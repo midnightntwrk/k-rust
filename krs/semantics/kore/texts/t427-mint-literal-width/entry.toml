@@ -1,0 +1,140 @@
+id = "t427-mint-literal-width"
+kind = "text"
+subject = "What \\dv{SortMInt{Sort64{}}}(\"…p64\") denotes when the integer its literal writes is the value of no machine integer of width 64, signed or unsigned: here 1180591620717411303424p64, the literal of 2^70, beside 0p64, the literal of its residue modulo 2^64. How the string of a \\dv of an MInt sort reads, and what K's text states of MInt's values and literals."
+rests_on = ["kk:t405-hook-attribute", "kk:t140-float-ieee-references", "kk:t02-step-successors"]
+
+[text]
+files = ["t427-mint-literal-width.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) MInt's values. MInt is an implementation of "arbitrarily large fixed-precision binary integers" (2872-2873), "machine integers of arbitrary bit width represented in 2's complement" (2886-2887), its sort parametric in the width (2881-2882, 2888). An MInt "does not have a sign": its value is read as a signed or as an unsigned integer by the operators, MInt2Signed and MInt2Unsigned (2911-2915). So MInt{N}'s values are the machine integers of N bits, each read as one unsigned and one signed integer, and two that one reading tells apart are two values. Whether there is an element besides them, and whether D's literal sentences hold at an MInt sort, is not ruled here: kk:t405-hook-attribute leaves MINT.MInt out (its reason (12)) and keys its sort convention on a sort with no parameter ([ruling.kore] (3)).
+(2) MInt's literals. The literal syntax is the integer literal's, "an optional sign followed by a sequence of digits", followed by a suffix pN, N the width in bits, "and this is reflected in the literals": the sort of 0p8 is MInt{8} (2878-2882). The token production admits an optional sign, one or more digits, p or P, and one or more digits, and its sentence is "Machine integer of bit width and value" (2890-2891). So a literal writes two integers: the width N, by its suffix's digits, and an integer v, by the digits before the suffix read as an Int literal is read (kk:t405-hook-attribute reason (11): base ten, negated after -, leading zeros and + changing nothing). It is a literal whatever v is: the token's pattern bounds neither part. Where 0 <= v < 2^(N-1), the signed and the unsigned reading of one machine integer of N bits both give v (2911-2915), so the literal is that machine integer under any account of which reading "value" means. 0p64 is the machine integer of 64 zero bits.
+(3) The \dv's string. The token attribute "signals to the Kore generator that the associated sort will be inhabited by domain values" (manual:610-611), and MInt's literals are its tokens (2891); a domain value is unparsed "by printing its string value verbatim" (manual:2925), so its string is the token as the syntax writes it. KORE gives \dv a sort and a string literal and nothing else (kore-syntax.md:210). So the string of a \dv of an MInt sort is read as a literal of MInt's token syntax, suffix included: "1180591620717411303424p64" and "0p64" are the literals 2^70 and 0 at width 64. A string that is no MInt literal, a bare decimal such as "1180591620717411303424" among them, is given no denotation by K's text, and nothing here states one, as kk:t405-hook-attribute reason (11) says of Int. Nothing in K's text names a decimal form of an MInt \dv.
+(4) Which key carries the width. The written sort is SortMInt{Sort64{}}, hooked MINT.MInt. The one sentence of K's text that ties a width to a literal is the suffix's (2878-2882), so this entry reads the width from the string's suffix; the text keeps the suffix and the sort's argument in agreement (Sort64{} and p64). How the KORE name of a sort argument writes a width, and a \dv whose suffix differs from its sort's width, are not ruled here.
+Where the readings part.
+(5) The point. A literal whose v is the value of no machine integer of N bits under either reading: v < -2^(N-1) or v >= 2^N. 2^70 at N = 64 is one. The literal sentence (2890-2891) says the literal is the machine integer of that width and that value, and at that width no machine integer has that value. No sentence of the MInt section speaks of a literal out of range: none says it is truncated, wrapped, refused or without a value. The section speaks of fitting an integer into a width twice, each in an operation's own sentence: soverflowMInt and uoverflowMInt check whether an Int "will be represented in an MInt with a specified width without any loss of precision" (2956-2958), and roundMInt to a smaller width is "truncated starting from the most significant bit" (3059-3061). An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)), and an example or a neighbouring operation's sentence states no rule of another: neither sentence states the value of a literal.
+(6) The readings and their sources.
+  - residue: the literal is the machine integer whose N bits are v's low-order bits in 2's complement, the one whose unsigned value is v modulo 2^N. Source: "represented in 2's complement" (2886-2887) read of the literal's v, with the section's one stated way of narrowing a value, truncation from the most significant bit (3059-3061), and its own words that an Int may be represented in an MInt with loss of precision (2956-2958). Neither of the last two is said of a literal.
+  - no-value: the literal names the machine integer of width N and value v (2890), there is none, so the \dv denotes nothing. Source: the literal sentence read by its letter, with (1)'s values.
+  - rest: the text does not say; in each interpretation the \dv denotes one element of the sort or none, and the text holds of it only what holds under every choice (SCHEMA.md, a value the text leaves open: whether a value exists is not stated, as at kk:t13-fn-no-equation).
+  Not a reading: invalid. KORE's validity conditions (kore-syntax.md:299-331) state nothing of a \dv's string, and the text here is valid. That a tool refuses or accepts such a literal is no source.
+(7) Why open and not silent. This is not Bytes in kk:t405-hook-attribute (12), where no sentence gives a literal any value and so no reading has a source. Here a sentence gives every literal a value (2890), and it describes a machine integer of the literal's width; at v out of range two of K's sentences, the literal's and the 2's complement representation, each point a way, and neither is written of this case. So the point has readings, as kk:t290-float-literal-neg-zero has where the literal sentence stops at the value and kk:t179-memset-bounds where the text says nothing of a value at stated points.
+(8) What the text here makes of it. The text declares a at SortMInt{Sort64{}} and b and c at SortS, with two rewrite axioms whose left sides apply a to a \dv: of 2^70 at :10, of 0 at :12 (t427-mint-literal-width.kore). Under residue the two \dv are one element and a(0p64) steps to b() and to c(). Under no-value the left side at :10 denotes nothing, so that axiom gives no step (kk:t02-step-successors), and a(0p64) steps to c() alone. Under rest, whether a(0p64) steps to b() is each interpretation's.
+(9) The step most open to reversal. Residue's source is the 2's complement sentence read past the range where a representation of v in N bits exists; t140's floor counts only the literal's own sentences, and if (2886-2887) is held to say nothing of an out-of-range v, residue loses its source and the readings are no-value and rest, still an open point. If the literal sentence is also held to say nothing at a value no machine integer has, only rest remains: then K's text names no value and there is nothing to choose, a silent point and no parameter. Where 2^(N-1) <= v < 2^N, or -2^(N-1) <= v < 0 (255p8, -1p8), only one of the two readings of "value" gives v: this entry does not rule those literals.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2872-2876 (K 7.1.337)"
+quote = '''Provided here is an implementation of arbitrarily large fixed-precision binary
+integers in K. This type is hooked to an implementation of integers provided
+by the backend, and in particular makes use of native machine integers for
+certain sizes of integer.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2888 (K 7.1.337)"
+quote = '''/*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */
+  syntax {Width} MInt{Width} [hook(MINT.MInt)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''/*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer. Thus, you can interpret a `MInt` as a signed integer witth
+`MInt2Signed`, or as an unsigned integer respectively using `MInt2Unsigned`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2956-2958 (K 7.1.337)"
+quote = '''You can check whether a specified `Int` will be represented in an `MInt`
+with a specified `width` without any loss of precision when interpreted as
+a signed or unsigned integer using `soverflowMInt` and `uoverflowMInt`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:3059-3063 (K 7.1.337)"
+quote = '''You can convert an `MInt` of one width to another width with `roundMInt`.
+The resulting `MInt` will be truncated starting from the most significant bit
+if the resulting width is smaller than the input. The resulting `MInt` will be
+zero-extended with the same low-order bits if the resulting width is larger
+than the input.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = '''The `token` attribute signals to the Kore generator that the associated sort
+will be inhabited by domain values. Sorts inhabited by domain values must not
+have any constructors declared.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2925 (K 7.1.337)"
+quote = "By default, a domain value is unparsed by printing its string value verbatim,"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3152-3156 (K 7.1.337)"
+quote = '''Backend features not yet given documentation:
+
+* Parser of KORE terms and definitions
+* Term representation of K terms
+* Hooked sorts and symbols'''
+
+[[reading]]
+name = "residue"
+statement = "A literal of width N whose integer v is the value of no machine integer of N bits denotes the machine integer of N bits whose unsigned value is v modulo 2^N, v's low-order bits in 2's complement."
+answer = '\dv{SortMInt{Sort64{}}}("1180591620717411303424p64") and \dv{SortMInt{Sort64{}}}("0p64") denote one element, the machine integer of 64 zero bits; a(0p64) steps to b() and to c().'
+consequence = "Every MInt literal denotes one element, and literals of one residue at one width denote the same one: 1180591620717411303424p64, 18446744073709551616p64 and 0p64 are one element."
+
+[[reading]]
+name = "no-value"
+statement = "A literal names the machine integer of its width and its value; where no machine integer of that width has that value, the \\dv denotes nothing."
+answer = '\dv{SortMInt{Sort64{}}}("1180591620717411303424p64") denotes the empty set; the axiom whose left side holds it gives no step, and a(0p64) steps to c() alone.'
+consequence = "A rule whose left side holds such a literal never applies, and one whose right side holds it gives no successor; a function's equation that returns one leaves the application with no value."
+
+[[reading]]
+name = "rest"
+statement = "The text does not say what such a literal denotes: in each interpretation its \\dv denotes one element of the sort or none, and the text holds of it only what holds under every choice."
+answer = '\dv{SortMInt{Sort64{}}}("1180591620717411303424p64") is what each interpretation gives: the element of 0p64, another element of SortMInt{Sort64{}}, or nothing; whether a(0p64) steps to b() varies with the interpretation.'
+consequence = "No point that depends on an out-of-range literal's element is stated; a consumer that computes one computes one interpretation's, not the text's."
+
+[[note]]
+implementation = "kompile"
+text = "K 7.1.337 (kompile --backend haskell, 2026-11-25, a scratch text beside this entry's question, not committed) accepts 1180591620717411303424p64, 18446744073709551616p64, -1p64, 18446744073709551615p64, 256p8, -129p8, -1p8, 255p8, 007p8 and +7P8 where MInt{64} and MInt{8} are declared (`syntax MInt{64}`; without the declaration it refuses: Could not find sorts). It writes each literal verbatim as \\dv{SortMInt{Sort64{}}}(\"…p64\") or \\dv{SortMInt{Sort8{}}}(\"…p8\"), sign, leading zeros and the suffix's case kept, so it writes no decimal form; the sort as hooked-sort SortMInt{SortS0} [hasDomainValues{}(), hook{}(\"MINT.MInt\")], and the width sorts as sort Sort64{} [nat{}(\"64\")] and sort Sort8{} [nat{}(\"8\")]. The attribute nat{}() is in neither of the manual's attribute indexes (user_manual.md:3031-3123). Evidence only."
+
+[[note]]
+implementation = "krust"
+text = "k-rust builds the residue of an out-of-range MInt literal when it internalizes it and marks the leaf (crates/k-rust-backend/src/literal.rs:1-17), that is, it computes the reading residue and records that the element is open. Its KORE parser and validity check, through the napi binding (KoreDefinition.parse, validity(); 2026-11-25), read this text as one module of 8 sentences and find it valid, with the two \\dv at SortMInt{Sort64{}} holding \"1180591620717411303424p64\" and \"0p64\". Evidence only."

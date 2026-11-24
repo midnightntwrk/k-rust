@@ -1,0 +1,13 @@
+[]
+module T427-MINT-LITERAL-WIDTH
+  sort Sort64{} []
+  hooked-sort SortMInt{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  sort SortS{} []
+  symbol Lbla{}(SortMInt{Sort64{}}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // the literal of 2^70 at width 64: no machine integer of width 64 has that value
+  axiom{} \rewrites{SortS{}} (Lbla{}(\dv{SortMInt{Sort64{}}}("1180591620717411303424p64")), Lblb{}()) []
+  // the literal of 0 at width 64, the residue of 2^70 modulo 2^64
+  axiom{} \rewrites{SortS{}} (Lbla{}(\dv{SortMInt{Sort64{}}}("0p64")), Lblc{}()) []
+endmodule []
