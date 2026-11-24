@@ -36,7 +36,8 @@ statement = '''What the written KORE carries of the reading free-sequences, whos
 - What the attributes carry is other entries' open point. Under kk:t397-functional-attribute-alone's reading functional-axiom they carry (a). Under kk:t396-ctor-attribute-alone's reading no-confusion they carry (b); under its reading constructors-for-sort, (b) and the no junk of introduction-to-matching-logic.tex:1002-1009.
 - Under no reading of either do they carry (c). No attribute names finiteness, and (a), (b) and that no junk hold of the finite and infinite sequences together.
 - So under free-sequences, (a) and (b) are what the attributes state under those readings, and (c) is a law of which the written KORE carries no trace. Were the entry settled for free-sequences, (c) would be meaning the written KORE does not carry (a frontend difference), not a sentence that a convention keyed on the text adds.
-- Under stated-laws-only the theory holds none of (a), (b) and (c).'''
+- Under stated-laws-only the theory holds none of (a), (b) and (c).
+- The K text about K that the reading cites, the tutorial's two constructors, roughly KItem ~> K and ".", and its cons-list (k-tutorial 13_rewrite_rules/README.md:41-43, 53-54), speaks of the sort K and of compiled rules, not of a sentence of the written KORE: it gives no attribute a meaning and writes none of (a)-(c).'''
 
 [[ruling.kore.basis]]
 source = "prelude"
