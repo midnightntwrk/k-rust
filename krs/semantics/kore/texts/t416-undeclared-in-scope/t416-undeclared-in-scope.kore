@@ -1,0 +1,10 @@
+[]
+module T416-UNDECLARED-IN-SCOPE-SORTS
+  sort SortA{} []
+endmodule []
+module T416-UNDECLARED-IN-SCOPE
+  sort SortB{} []
+  // SortA is declared in the module above, which this module does not import
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+endmodule []

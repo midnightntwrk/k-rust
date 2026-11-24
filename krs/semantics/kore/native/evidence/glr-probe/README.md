@@ -11,6 +11,7 @@
 - **`stubs/krun-stub.k`** carries WAVE0-PLAN 1.3's three variables, for step 5.
 - **`inputs/`** holds byte copies of `kkkrs` (`26692d5fd`): `krs/semantics/kore-native-krs/evidence/inputs/{small,builtin-names}.kore` (blobs `60069228…`, `b83788b9…`), and that branch's `parse-cases/*.KorePattern` and `*.KoreDefinition`. `t412-module.KoreId` is the module name of t412's text.
   - The spike commit `6b59e5f0d` (`q-kknative`) holds no `.kore` file.
+  - **`inputs/small.kore` is an ill-sorted, parse-only input.** At its line 18, the claim's `\left-assoc{}(kseq{}(X:SortK{}, dotk{}(), dotk{}()))` stands for `kseq` applied to a first argument `X:SortK{}` of sort `SortK{}` where `kseq`'s declaration (line 6) asks for `SortKItem{}`, which fails pattern condition 1b (`kk:t412-ill-sorted-application`). The probe only parses it, so its verdict stands. No case may treat it as a valid text. Its bytes are unchanged, since the digests cite them.
 - **`def-by-path.sh`** is the krun parser for a `$DEF` given by path: inline text over 128 KiB cannot be one argument (VERDICT.md).
 - **`digests.txt`** gives the sha256 of the three generated parsers, of both kompiled `definition.kore` files, and of the binding `compare.ts` loaded.
 - **`compare.ts`** reads outputs through the napi binding and prints one JSON line per check. `compare-args.txt` is its argument list, and `compare.{bun,node}.jsonl` its output under each runtime.

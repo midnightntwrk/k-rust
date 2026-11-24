@@ -1,0 +1,7 @@
+[]
+module N28-SORTVAR-UNLISTED
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // R is used as the argument sort, and the symbol's sort variable list is empty
+  symbol Lblf{}(R) : SortA{} []
+endmodule []

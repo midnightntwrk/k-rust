@@ -1,0 +1,7 @@
+[]
+module N24-IMPORT-UNDEFINED
+  // no module of this text has the imported name
+  import N24-IMPORT-UNDEFINED-BASE []
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+endmodule []

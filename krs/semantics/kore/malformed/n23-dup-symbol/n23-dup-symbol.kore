@@ -1,0 +1,10 @@
+[]
+module N23-DUP-SYMBOL-BASE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+endmodule []
+module N23-DUP-SYMBOL
+  import N23-DUP-SYMBOL-BASE []
+  // a is declared again, as a hooked symbol, in a module that imports the first declaration
+  hooked-symbol Lbla{}() : SortA{} []
+endmodule []

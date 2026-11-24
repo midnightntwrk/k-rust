@@ -1,0 +1,7 @@
+[]
+module N27-PARAM-REPEATED
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // the symbol's sort parameters name S twice; it is never applied
+  symbol Lblg{S, S}(S) : S []
+endmodule []

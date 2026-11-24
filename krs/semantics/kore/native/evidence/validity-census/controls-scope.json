@@ -1,0 +1,39 @@
+{
+ "nfiles": 9,
+ "nmods": 15,
+ "checked": {
+  "declSortNames": 18,
+  "patternSymbolUses": 9,
+  "patternSortUses": 26
+ },
+ "filesWith": {
+  "declOutOfScope": 1,
+  "declNowhere": 1,
+  "declArity": 1,
+  "patSymOutOfScope": 1,
+  "patSymNowhere": 1,
+  "patSortOutOfScope": 1,
+  "patSortNowhere": 1
+ },
+ "uses": {
+  "declOutOfScope": 1,
+  "declNowhere": 1,
+  "declArity": 1,
+  "patSymOutOfScope": 2,
+  "patSymNowhere": 1,
+  "patSortOutOfScope": 1,
+  "patSortNowhere": 3
+ },
+ "examples": [
+  "scope A: declOutOfScope f: SortB",
+  "scope A: declNowhere h: SortZ",
+  "scope A: declArity q: SortL/0",
+  "scope A: patSymOutOfScope g",
+  "scope A: patSymOutOfScope g",
+  "scope A: patSortOutOfScope SortB",
+  "scope A: patSymNowhere nope",
+  "scope A: patSortNowhere SortY",
+  "scope A: patSortNowhere SortY",
+  "scope A: patSortNowhere SortY"
+ ]
+}

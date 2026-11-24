@@ -1,0 +1,7 @@
+[]
+module T414-DUPLICATE-DECLARATION
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // a is declared a second time, with the same sorts: the name is declared twice, the signature is not changed
+  symbol Lbla{}() : SortA{} []
+endmodule []

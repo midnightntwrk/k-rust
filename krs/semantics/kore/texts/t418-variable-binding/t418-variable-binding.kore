@@ -1,0 +1,7 @@
+[]
+module T418-VARIABLE-BINDING
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // R is used in the axiom's pattern, and the axiom's sort variable list is empty
+  axiom{} \equals{SortA{}, R} (Lbla{}(), Lbla{}()) []
+endmodule []

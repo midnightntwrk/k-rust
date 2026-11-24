@@ -1,0 +1,14 @@
+[]
+module T417-UNDECLARED-USE-SORTS
+  sort SortA{} []
+endmodule []
+module T417-UNDECLARED-USE-B
+  import T417-UNDECLARED-USE-SORTS []
+  symbol Lblb{}() : SortA{} []
+endmodule []
+module T417-UNDECLARED-USE
+  import T417-UNDECLARED-USE-SORTS []
+  symbol Lbla{}() : SortA{} []
+  // b is declared earlier in the text, in a module this one does not import
+  axiom{R} \equals{SortA{}, R} (Lbla{}(), Lblb{}()) []
+endmodule []

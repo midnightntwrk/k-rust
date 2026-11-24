@@ -1,0 +1,13 @@
+[]
+module A
+ sort S{} []
+ sort L{E} []
+ symbol f{}(R) : S{} []
+ symbol g{R,R}() : S{} []
+ axiom{R,R} \top{S{}}() []
+ axiom{} \exists{S{}}(X:S{}, \equals{L{S{}}, S{}}(X:L{S{}}, X:L{S{}})) []
+ axiom{} \top{L{}}() []
+ alias h{}(S{}, S{}) : S{} where h{}(X:S{}, X:S{}) := X:S{} []
+ alias k{}(S{}) : S{} where k{}(X:L{S{}}) := X:L{S{}} []
+ alias p{}(S{}) : L{S{}} where p{}(X:S{}) := Y:S{} []
+endmodule []

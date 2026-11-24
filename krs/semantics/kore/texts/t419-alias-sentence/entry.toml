@@ -1,0 +1,54 @@
+id = "t419-alias-sentence"
+kind = "text"
+subject = "A hand-written KORE text whose alias sentence declares Lblg{}(SortA{}) : SortB{} and defines it by the right side X:SortA{}, a pattern of sort SortA{}: whether the text is a theory at all. The validity condition on alias sentences (the left side's variables distinct and of the declared number and sorts, the right side of the declared result sort and with no free variable the left side does not have) and what an implementation does with a text that fails it."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t417-undeclared-use", "kk:t418-variable-binding"]
+
+[text]
+files = ["t419-alias-sentence.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text is not a valid KORE definition. Its alias sentence (t419-alias-sentence.kore:7) declares the result sort SortB{} and gives the right side X:SortA{}, a valid pattern of sort SortA{}, where a valid alias sentence's pattern is of the declared result sort (definition condition 4c).
+(2) Its meaning: none. An application of the alias is declared a pattern of sort SortB{} and stands for a pattern of sort SortA{}; no pattern is of both sorts, so the alias stands for no pattern at its declared sort, and the text's patterns that apply it are not determined.
+(3) The class: an alias sentence alias g{V1, ..., Vk}(A1, ..., An) : R where g{...}(X1, ..., Xm) := P such that
+- the Xi are not variables (element or set variables), or two of them have one name (4a);
+- m is not n, or some Xi is not of the sort Ai (4b);
+- P, a valid pattern, is not of the sort R (4c);
+- a variable free in P, by name and sort, is none of the Xi (4d).
+Each case has no meaning, (2) of the reason. That P is a valid pattern, the first half of 4c, is the pattern conditions', ruled by kk:t417-undeclared-use and kk:t412-ill-sorted-application; this entry rules the second half, P's sort against R, which can be read only of a valid pattern.
+(4) What an implementation does. It refuses the text, naming this entry (kk:t419-alias-sentence), and may say that the text has no meaning. It does not read the alias at the right side's sort, nor at the declared one."""
+reason = '''
+(1) The condition. In any alias sentence the variables on the left-hand side are distinct, their number and sorts agree with the declaration of the alias, the pattern is valid and its sort agrees with the declared result sort, and the pattern contains no free variables other than the declared variables (kore-syntax.md:310-314, definition condition 4). The alias at t419-alias-sentence.kore:7 declares the result sort SortB{}; its right side X:SortA{} is a variable, a valid pattern whose sort is its written sort SortA{} (kore-syntax.md:176). SortA{} is not SortB{}, so the text fails 4c and is no valid definition.
+(2) Why it has no meaning. KORE's text is silent on whether an invalid text is read, so the meaning is argued from what an alias sentence says. It declares a name and says what an application of it stands for: the application g{S1, ..., Sk}(phi1, ..., phin), of the declared sort R at the Si, stands for P with each Xi replaced by phii (kore-syntax.md:271, the left side := the right side). In 4c an application declared of sort SortB{} stands for a pattern of sort SortA{}: a pattern of two sorts, which the sorted grammar has not (introduction-to-matching-logic.tex:615-623). In 4a, g{}(phi1, phi2) with X1 and X2 of one name replaces that one variable by two patterns. In 4b, an application at the declared argument sorts has an argument for which the left side has no variable, or one of another sort, so that the replacement puts a pattern of one sort where P has a variable of another. In 4d, P has a variable Y the application does not give, so the pattern an application stands for depends on the variable Y wherever the alias is applied, under a binder of Y as well as outside one, and is not determined by the application. In each case what an application of the alias stands for is not determined, so neither are the text's patterns that apply it, nor its theory. Reading the alias in any one way is reading another text.
+(3) The class. 4a and 4b speak of "the variables on the left-hand side" and of "their number and sorts": they ask the left side's arguments to be variables, distinct, as many as the declared argument sorts, each of the sort at its position. 4d asks every variable free in the right side to be one of those, by name and by sort, a variable being a name with its sort. 4c has two halves. That the pattern is valid is the pattern conditions' (kk:t417-undeclared-use, kk:t412-ill-sorted-application, which cites 4c for it); the second half reads the pattern's sort, which a pattern has only if it is valid. So a text whose alias's right side is ill is ruled by those entries first, and this entry rules the alias sentences whose right side is a valid pattern, and the left side and free-variable conditions. A left side's variables and the right side's free variables are read with the same notion of binding as kk:t418-variable-binding.
+(4) What follows for an implementation. A reader refuses the text and names this entry.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:310-314 (K 7.1.337)"
+quote = "4.  In any alias sentence, a. the variables on the left-hand side are distinct, and b. their number and sorts agrees with the declaration of the alias; c. the pattern is valid and its sort agrees with the declared result sort; d. the pattern contains no free variables other than the declared variables."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:271 (K 7.1.337)"
+quote = '''::= "alias" <alias> "(" <sorts> ")" ":" <sort> "where" <application-pattern> ":=" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:176 (K 7.1.337)"
+quote = '''::= <element-variable-identifier> ":" <sort>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[note]]
+implementation = "krust"
+text = "k-rust's validity check (kore::validity, main b6d783810, through the napi binding's validity(), 2026-11-24) refuses this text's class 4c as kk:t412-ill-sorted-application (OperandSort, 'pattern 4 and definition 4c'), and finds malformed/n32-alias-lhs-repeated, n32-alias-lhs-sorts and n32-alias-free-variable valid: it does not check 4a, 4b or 4d."
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: of the 579 alias sentences (three per text, each with a set variable as its left side's argument), none fails 4a, 4b, 4c or 4d (0 of 193 texts for each). The control text native/evidence/validity-census/controls/sentences is counted once for each condition but the left side's number."

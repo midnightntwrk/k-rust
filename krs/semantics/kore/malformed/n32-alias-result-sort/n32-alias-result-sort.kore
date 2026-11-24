@@ -1,0 +1,8 @@
+[]
+module N32-ALIAS-RESULT-SORT
+  sort SortA{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortA{} []
+  // the right side is of sort SortA, and the alias's result sort is SortB
+  alias Lblg{}(SortA{}) : SortB{} where Lblg{}(X:SortA{}) := X:SortA{} []
+endmodule []

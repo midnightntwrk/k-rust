@@ -1,0 +1,5 @@
+[]
+module A
+ sort S{} []
+ symbol S{}() : S{} []
+endmodule []

@@ -1,0 +1,7 @@
+[]
+module N32-ALIAS-FREE-VARIABLE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // Y is free in the right side and is not a variable of the left side
+  alias Lblg{}(SortA{}) : SortA{} where Lblg{}(X:SortA{}) := Y:SortA{} []
+endmodule []

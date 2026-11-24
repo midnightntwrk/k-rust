@@ -1,0 +1,50 @@
+id = "t416-undeclared-in-scope"
+kind = "text"
+subject = "A hand-written KORE text whose module declares a symbol of result sort SortA{}, where SortA is declared only in another module, which this one does not import: whether the text is a theory at all. The validity condition that a symbol or alias sentence's argument and result sorts have declarations in scope, the class it rules (a sort declared out of scope, declared nowhere, or named with another number of sort parameters than its declaration), and what an implementation does with such a text."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t413-inj-no-subsort-pair", "kk:t414-duplicate-declaration", "kk:t415-import-order", "kk:t418-variable-binding"]
+
+[text]
+files = ["t416-undeclared-in-scope.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text has no meaning: it is no valid KORE definition. The module T416-UNDECLARED-IN-SCOPE declares Lbla{}() : SortA{} (t416-undeclared-in-scope.kore:8), and no declaration of SortA is in scope there: SortA is declared in T416-UNDECLARED-IN-SCOPE-SORTS (:3), which the module does not import. A valid definition's symbol and alias sentences have argument and result sorts with declarations in scope (definition condition 2b). That the text declares SortA elsewhere changes nothing: the condition is on the scope.
+(2) The whole text has no meaning, not the one declaration: the module's signature has no sort SortA, so Lbla is no symbol of it, and the text declares as a symbol something that is none ((2) of the reason). Every case of (3) has no meaning for the same reason.
+(3) The class: a symbol or alias sentence, hooked or not, one of whose argument or result sorts has no declaration in scope in its module, the module's own declarations and those in scope in the modules it imports, transitively. A sort has a declaration in scope where it is an instance of a sort declaration in scope, at as many sorts as that declaration has sort parameters, each of which in turn has a declaration in scope or is a sort variable. So a text has no meaning where such a sort is declared in a module out of scope, as here; where it is declared nowhere; where a sort inside it, as SortA{} in SortList{SortA{}}, has no declaration in scope; and where it names a declared sort at another number of sort parameters, as SortList{} where SortList is declared with one. A sort variable has no declaration and is not asked for one here (kk:t413-inj-no-subsort-pair, reason (1)).
+(4) What an implementation does. It refuses the text, naming this entry (kk:t416-undeclared-in-scope), and may say that the text has no meaning. It does not look the sort up outside the scope."""
+reason = '''
+(1) The condition. In any symbol or alias sentence, the argument and result sorts have declarations in scope (kore-syntax.md:306, 308, definition condition 2b), and a declaration is in scope in a module if it appears in the module or is in scope, transitively, in a module it imports (kore-syntax.md:320). T416-UNDECLARED-IN-SCOPE imports nothing (t416-undeclared-in-scope.kore:5-10), and its own sentences declare SortB and not SortA; so SortA, the result sort of Lbla (:8), has no declaration in scope there, and the text is no valid definition. The declaration of SortA at :3 is in T416-UNDECLARED-IN-SCOPE-SORTS, which is not imported, and so is not in scope.
+(2) Why it has no meaning. KORE's text is silent on whether an invalid text is read, so the meaning is argued from what a module's theory is: the signature of a module's theory is made of its declarations in scope, and a symbol of that signature has argument and result sorts among the signature's sorts (introduction-to-matching-logic.tex:615-623, sigma in Sigma of argument sorts s1 ... sn and result sort s, all in S). A symbol declared with a sort outside the module's sorts is no symbol of its signature, and reading it as one is reading the sort from a module the text does not put in scope, another text. Validity is what kore-syntax.md states a definition must meet (kore-syntax.md:301), so an implementation refuses the text in any case, and here it may say that the text has no meaning.
+(3) The class. The condition asks a declaration of each argument and result sort. A sort is either a sort variable or a sort constructor applied to a list of sort parameters (kore-syntax.md:142); a sort constructor's declaration, with n sort parameters, declares the sorts it gives at n sorts, as a symbol's declaration with sort parameters stands for its instances (kk:t412-ill-sorted-application reason (5)). So SortList{SortA{}} has a declaration in scope only if SortList is declared in scope with one sort parameter and SortA{} has a declaration in scope too, and SortList{} has none where SortList is declared with one parameter. A sort variable is not declared by a sort sentence; read 2b of it and the prelude's declaration inj{From, To}(From) : To would fail it (kk:t413-inj-no-subsort-pair reason (1)); whether a sort variable a sentence uses is in its list is condition 1a, kk:t418-variable-binding. The scope is determined only when every import names an earlier module (kk:t415-import-order) and every name has one declaration (kk:t414-duplicate-declaration); a text failing either is ruled by that entry first.
+(4) What follows for an implementation. A reader refuses the text and names this entry; reading the sort from a module out of scope reads another text, the one in which the module imports it.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:306-308 (K 7.1.337)"
+quote = "2.  In any symbol or alias sentence, a. the sort parameters of the declared symbol or alias are distinct sort variables; b. the argument and result sorts have declarations in scope."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:320 (K 7.1.337)"
+quote = "A declaration is in scope in a particular module if it appears in the module or if it is in scope (transitively) in any module imported by the module."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:142 (K 7.1.337)"
+quote = "A sort is either a _sort variable_ or a _sort constructor_ applied to a list of _sort parameters_."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:615-623 (K 7.1.337)"
+quote = '''The set $\Pattern_s$ of patterns of sort $s \in S$ is generated by the following grammar: ... \sigma(\varphi_{s_1},...,\varphi_{s_n}) \quad\ \text{where $\sigma \in \Sigma_{s_1 \ldots s_n, s}$ and $\varphi_{s_1},...,\varphi_{s_n}$ of appropriate sorts}'''
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-scope.ts: of 61790 sort names in the argument and result sorts of symbol and alias sentences, each checked against its module's transitive scope, none is declared out of scope (0 of 193 texts), none is declared nowhere (0) and none is named at another number of sort parameters than its declaration (0). The control text native/evidence/validity-census/controls/scope is counted once for each."

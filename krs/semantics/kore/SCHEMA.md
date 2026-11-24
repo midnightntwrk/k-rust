@@ -131,9 +131,10 @@ A settled text entry has `statement`, in prose, and `form`:
 | `rejected` | there is no text: the frontend refuses the K text | none |
 | `no-model` | the sentences as written have no model at the stated point | none |
 | `hook-value` | the value of a hook at stated arguments | `hook`, `points` (argument and value pairs, or `unstated`) |
-| `invalid` | the text is no valid KORE definition: it names no theory and has no meaning | none |
+| `invalid` | the text is not a valid KORE definition (a condition of kore-syntax.md's Validity fails); every implementation refuses it, naming the entry | none |
 
-- `invalid` is not `no-model`. A text of form `no-model` is a theory, a set of patterns that no model satisfies, and that is its meaning. A text of form `invalid` is no set of patterns at all. An implementation refuses such a text, and its refusal cites the entry. Only a hand-written KORE text carries the form: one `.kore` file in `[text].files`, `kompile = "not-run"` (`tools/check.py` checks both).
+- `invalid` claims only invalidity. Whether the text would have a meaning is stated in the entry's statement, case by case: as no meaning, argued (a pattern of no sort is no pattern, `kk:t412-ill-sorted-application`), or as the definite theory the invalid text would otherwise have. An implementation refuses the text either way, and its refusal cites the entry. A refusal may say that the text has no meaning only for a case the entry argues as such; otherwise it says that the text is invalid KORE.
+- `invalid` is not `no-model`. A text of form `no-model` is a valid text and a theory, a set of patterns that no model satisfies, and that is its meaning. Only a hand-written KORE text carries the form `invalid`: one `.kore` file in `[text].files`, `kompile = "not-run"` (`tools/check.py` checks both).
 
 - A `hook-value` entry quotes the `domains.md` sentence in `ruling.basis` and needs no K text. A point the prose leaves open makes the entry `unsettled`, with the candidate values as readings.
 - `rejected`, `same-text` and `differs-in` are statements about what the frontend delivers.

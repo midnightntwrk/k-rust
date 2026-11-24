@@ -1,0 +1,7 @@
+[]
+module N25-SORT-UNDECLARED
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // f's argument sort SortZ is declared by no sentence of the text
+  symbol Lblf{}(SortZ{}) : SortA{} []
+endmodule []
