@@ -36,7 +36,7 @@ example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I :
 #print axioms ext_den_dvDet
 
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     (hm : Model.HypModelCore c) (hg : genWf c = true) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {φ : KoreAML.P} (h : RegistryItem c (DetachedB.names c ss ks) φ) :
@@ -44,7 +44,7 @@ example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks 
   sat_registry hd hI hm hg htr h
 
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     (hm : Model.HypModelCore c) (hg : genWf c = true) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {v : GroundTerm} {s : Srt} (hv : c.sortOf v = some s)

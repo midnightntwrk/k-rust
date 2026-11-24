@@ -51,10 +51,10 @@ inductive Key where
   | conv (C : Spec.ConvReading)
 
 def allKeys : List Key :=
-  [.spec .t396NoConfusion, .spec .t397FunctionalAxiom,
-   .conv .t03AppliedBlocks, .conv .t03UndefinedRhs, .conv .t104FreeSequences,
-   .conv .t400OneValue, .conv .t400AtLeastOne, .conv .t407OverloadEqual,
-   .conv .t407OverloadEqualCoveredOnly, .conv .t407Distinct, .conv .t407AsWritten]
+  [.spec .ctorNoConfusion, .spec .functionalAttr,
+   .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock, .conv .kFreeSequences,
+   .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
+   .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten]
 
 def Key.key : Key → String
   | .spec R => R.key
@@ -63,7 +63,7 @@ def Key.key : Key → String
 def keyOf? (s : String) : Option Key := allKeys.find? (·.key == s)
 
 def defaultKeys : List Key :=
-  [.spec .t396NoConfusion, .spec .t397FunctionalAxiom, .conv .t03AppliedBlocks, .conv .t104FreeSequences]
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .conv .appliedRuleBlocks, .conv .kFreeSequences]
 
 def specOf : Key → Option Spec.ReadingId
   | .spec R => some R
@@ -77,12 +77,14 @@ def whyName : Spec.OpenWhy → String
   | .clash ns => s!"clash {ns}"
   | .unread => "unread"
   | .form => "form"
+  | .setVar => "set-variable"
   | .dependsOn i => s!"depends-on {i}"
 
 def stepOpenJson : Spec.StepOpen → Json
   | .rule i w => Json.mkObj [("rule", toJson i), ("why", toJson (whyName w))]
-  | .closure S => Json.mkObj [("closure", toJson (Kore.Printer.sort S))]
-  | .config w => Json.mkObj [("config", toJson (reprStr w))]
+  | .closure S w => Json.mkObj [("closure", toJson (Kore.Printer.sort S)), ("why", toJson (whyName w))]
+  | .paramSort n => Json.mkObj [("param-sort", toJson n)]
+  | .injections ns => Json.mkObj [("injections", toJson ns)]
 
 /-- The counts of a list of names, in order of first occurrence. -/
 def countsJson (ns : List String) : Json :=

@@ -123,29 +123,12 @@ theorem mem_items_of {c : Semantics} {p : String × List KoreAML.Item} (hp : p �
 (`ΓsndC`); the own fallback premises; and the own closure. The checker is split the same way:
 `tieCheckSound` checks the finite items of `ΓownSound` (`itemsSound`, the parts `partsSound`),
 `closureOK` the closure's item, and `tieCheckComplete`, their conjunction, is `tieCheck`
-(`tieCheckComplete_eq`). -/
-
-/-- The six parts of `Γc c` other than `ΓFallback c`. -/
-def ΓsndC (c : Semantics) : Premises KoreAML.Sym :=
-  ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c ∪ Γcl c
-
-/-- The own premises of `ΓsndC`: `Γown` without its closure and its fallback premises. -/
-def ΓownSound (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
-  ΓsndC c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ
+(`tieCheckComplete_eq`). `ΓsndC`, `ΓownSound` and `sndC_Γc` are in RegistryOwn.lean, below the
+Cons* modules, whose extension lemma (`ext_model_sound`) reads only `ΓownSound`. -/
 
 /-- The own premises of `Γc c`: `Γown` without its closure. -/
 def ΓownC (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
   Γc c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ
-
-theorem sndC_Γc {c : Semantics} {φ : KoreAML.P} (h : ΓsndC c φ) : Γc c φ := by
-  rcases h with ((((((h | h) | h) | h) | h) | h) | h)
-  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inl h))))))
-  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inr h))))))
-  · exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
-  · exact .inl (.inl (.inl (.inl (.inr h))))
-  · exact .inl (.inl (.inl (.inr h)))
-  · exact .inl (.inl (.inr h))
-  · exact .inr h
 
 /-- A premise of `Γc c` is of `ΓsndC c` or of `ΓFallback c`. -/
 theorem sndC_or_fallback {c : Semantics} {φ : KoreAML.P} (h : Γc c φ) : ΓsndC c φ ∨ ΓFallback c φ := by

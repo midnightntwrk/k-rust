@@ -56,6 +56,56 @@ def RegistryItem (c : Semantics) (D : KoreAML.Sym → Prop) (φ : KoreAML.P) : P
 def Γown (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
   (Γc c ∪ Γstep c) φ ∧ ∀ σ ∈ psyms φ, ¬ D σ
 
+namespace TieCheck
+
+/-- The six parts of `Γc c` other than `ΓFallback c`: what `KCore` states of the text's own
+symbols, without the values it chooses where the text is silent. -/
+def ΓsndC (c : Semantics) : Premises KoreAML.Sym :=
+  ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c ∪ Γcl c
+
+/-- The own premises of `ΓsndC`: `Γown` without its closure and its fallback premises (the tie's
+sound part, lane L3c). -/
+def ΓownSound (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
+  ΓsndC c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ
+
+theorem sndC_Γc {c : Semantics} {φ : KoreAML.P} (h : ΓsndC c φ) : Γc c φ := by
+  rcases h with ((((((h | h) | h) | h) | h) | h) | h)
+  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inl h))))))
+  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inr h))))))
+  · exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
+  · exact .inl (.inl (.inl (.inl (.inr h))))
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inl (.inl (.inr h))
+  · exact .inr h
+
+section
+variable {c : Semantics} {D : KoreAML.Sym → Prop} {φ : KoreAML.P}
+
+/-! Each part of `ΓsndC`, where it names nothing of `D`, is a premise of `ΓownSound`. -/
+
+theorem ownSound_sig (h : ΓSig c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inl (.inl (.inl (.inl (.inl (.inl h))))), hn⟩
+theorem ownSound_cons (h : ΓCons c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inl (.inl (.inl (.inl (.inl (.inr h))))), hn⟩
+theorem ownSound_dom (h : ΓDomains c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inl (.inl (.inl (.inl (.inr h)))), hn⟩
+theorem ownSound_colls (h : ΓColls c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inl (.inl (.inl (.inr h))), hn⟩
+theorem ownSound_fns (h : ΓFns c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inl (.inl (.inr h)), hn⟩
+theorem ownSound_rules (h : ΓRules c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inl (.inr h), hn⟩
+theorem ownSound_cl (h : Γcl c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : ΓownSound c D φ :=
+  ⟨.inr h, hn⟩
+
+/-- A model of `Γown` is a model of its sound part. -/
+theorem ownSound_of_own {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c D) :
+    I ⊧ᴵP ΓownSound c D := fun φ h => hI φ ⟨.inl (sndC_Γc h.1), h.2⟩
+
+end
+
+end TieCheck
+
 /-- `D` is detached from `c`: it names registry sorts and interpreted hooked symbols only, and every
 premise of the theory that names one of them is the library's own; it names no library collection
 sort that has axioms at elements (Map, Set, List). For a text that does not declare one of those

@@ -56,11 +56,11 @@ variable {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I 
 include hD
 
 /-- **The extension satisfies every premise of `ΓDomains` that names nothing of `D`**, for a model
-of `Γown c D` and names `D` that are sort constants and symbols of the definition. -/
-theorem sat_own_domains (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓDomains c φ)
+of `ΓownSound c D` and names `D` that are sort constants and symbols of the definition. -/
+theorem sat_own_domains (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P} (hφ : ΓDomains c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inl (.inl (.inl (.inr hφ)))))), hn⟩
+  have hI' : I ⊧ᴵ φ := hI _ (TieCheck.ownSound_dom hφ hn)
   rcases hφ with ⟨k, vs, r, -, -, -, -, rfl⟩ | ⟨k, vs, -, -, rfl⟩ | ⟨v, s, -, rfl⟩ |
     ⟨v, w, s, -, -, -, -, rfl⟩ | ⟨k, -, rfl⟩
   · exact transfer0_sg hD hDI (own_graph_dm c k.name vs r) (.inl rfl) hn hI'
@@ -81,16 +81,16 @@ theorem sat_own_fallback_hook (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P}
         | some v => den c v
         | none => ⊥)))
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
-  have hDI := defOK_own_sg hD hI
+  have hDI := defOK_own_sg hD (TieCheck.ownSound_of_own hI)
   have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inr (Or.inl hφ))), hn⟩
   obtain ⟨k, vs, -, -, -, -, rfl⟩ := hφ
   exact transfer0_sg hD hDI (own_graph_dm c k.name vs _) (.inl rfl) hn hI'
 
 /-- **The extension satisfies the closure axiom of Bool where it names nothing of `D`.** -/
-theorem sat_own_cl (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : Γcl c φ)
+theorem sat_own_cl (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P} (hφ : Γcl c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inr hφ), hn⟩
+  have hI' : I ⊧ᴵ φ := hI _ (TieCheck.ownSound_cl hφ hn)
   obtain ⟨-, -, rfl⟩ := hφ
   exact transfer0_sg hD hDI (.included (.inhOf (.sortC id))
     (.toOld (.disj_ex (own_den_dm c _) (own_den_dm c _)))) (.inl rfl) hn hI'

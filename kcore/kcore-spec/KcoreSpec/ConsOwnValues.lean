@@ -43,14 +43,15 @@ open DetachedB in
 /-- **A model of the theory without the names of `ss` and `ks`**, where the decided check holds,
 gives `OwnVals` at the sorts without a name. -/
 theorem ownVals_of_decided {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) :
+    {M : Type} {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks)) :
     OwnVals c I (fun s => sOK c ss ks s = true) := by
   simp only [detachedB, Bool.and_eq_true] at hd
   obtain ⟨⟨⟨-, hL⟩, hV⟩, -⟩ := hd
   simp only [listsB, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true] at hL
   obtain ⟨⟨⟨-, hLi⟩, -⟩, -⟩ := hL
-  have mem : ∀ {φ : KoreAML.P}, Γ c φ → clean c ss ks φ = true → I ⊧ᴵ φ := fun {φ} h hc =>
-    hI φ ⟨Or.inl (Or.inl h), fun σ hσ hn => clean_spec hc ⟨σ, hσ, hn⟩⟩
+  have mem : ∀ {φ : KoreAML.P}, TieCheck.ΓsndC c φ → clean c ss ks φ = true → I ⊧ᴵ φ := fun {φ} h hc =>
+    hI φ ⟨h, fun σ hσ hn => clean_spec hc ⟨σ, hσ, hn⟩⟩
   refine ⟨?_, ?_, ?_, ?_, fun h => valuesB_sub hV h, fun k hk =>
     (valuesB_sig hV (List.mem_append_left _ hk)).2⟩
   · exact KoreAML.defOK_of fun x =>
@@ -987,7 +988,7 @@ end
 section
 open DetachedB
 variable {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-  {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+  {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
 include hd hI
 
 /-- **A value of a sort without a detached name denotes one element of its sort**, in a model of
@@ -1022,8 +1023,8 @@ theorem eqK_den_own (hk : kOK c ss ks kEq = true) {u u' : GroundTerm} (hu : c.so
   have hmem : (⟨kEq, [Srt.k, Srt.k], Srt.bool⟩ : CtorSig) ∈ hookSigs := by decide
   have hvs : c.sortsOf [u, u'] = some [Srt.k, Srt.k] :=
     sortsOf_cons.mpr ⟨_, _, hu, sortsOf_cons.mpr ⟨_, _, hu', sortsOf_nil, rfl⟩, rfl⟩
-  have hax := hI _ ⟨Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (Or.inl
-      ⟨_, [u, u'], some (bool (GroundTerm.cmp u u' == .eq)), hmem, hvs, rfl, (by intro h; cases h), rfl⟩))))))),
+  have hax := hI _ ⟨Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (Or.inl
+      ⟨_, [u, u'], some (bool (GroundTerm.cmp u u' == .eq)), hmem, hvs, rfl, (by intro h; cases h), rfl⟩))))),
     fun σ hσ hn => clean_spec (clean_graph hV hf hvs (fun s hs => by
         simp only [List.mem_cons, List.not_mem_nil, or_false, or_self] at hs; rw [hs]; exact hsk)
       (clean_val hV _ Srt.bool (sortOf_bool _) hsb)) ⟨σ, hσ, hn⟩⟩
