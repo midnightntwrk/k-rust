@@ -146,7 +146,8 @@ pub(super) fn program_pairs(
     let mut verdicts = Vec::new();
     for &(first, second) in pairs {
         let implementations = [selected[first], selected[second]];
-        for view in crate::manifest::paired_views(implementations[0], implementations[1], &projections)
+        for view in
+            crate::manifest::paired_views(implementations[0], implementations[1], &projections)
         {
             let entries = [
                 entry(&rows[first], &view.name),
@@ -166,9 +167,13 @@ pub(super) fn program_pairs(
                     .filter(|_| !rows[position]["failure"].is_object())
             };
             let judged = match (answered(first), answered(second)) {
-                (Some(one), Some(other)) => {
-                    judge(vocabulary, view, implementations, [one, other], not_compared)?
-                }
+                (Some(one), Some(other)) => judge(
+                    vocabulary,
+                    view,
+                    implementations,
+                    [one, other],
+                    not_compared,
+                )?,
                 _ => {
                     let silent = [first, second]
                         .into_iter()
@@ -189,7 +194,8 @@ pub(super) fn program_pairs(
                     )
                 }
             };
-            let definition = entries.map(|entry| entry.map_or(Value::Null, |e| e["verdict"].clone()));
+            let definition =
+                entries.map(|entry| entry.map_or(Value::Null, |e| e["verdict"].clone()));
             let mut row = json!({
                 "implementation": implementations[0].name,
                 "agrees_with": implementations[1].name,
@@ -327,7 +333,9 @@ fn judge(
             ),
             Judged::Equal { .. } => PairJudged::Agree,
             Judged::Different { difference, .. } => PairJudged::Disagree(difference),
-            Judged::NotCompared(reason) => PairJudged::NotCompared(reason.reason(), reason.detail()),
+            Judged::NotCompared(reason) => {
+                PairJudged::NotCompared(reason.reason(), reason.detail())
+            }
         },
     )
 }
@@ -337,7 +345,10 @@ fn judge(
 /// `expected_difference`, and the value is the document's `differences`, one per entry, `{
 /// implementation, program, view, reason, outcome, verdict}` (`verdict` null where the row has no
 /// entry of the view).
-pub(super) fn with_differences(selected: &[&ImplementationSection], rows: &mut [Value]) -> Vec<Value> {
+pub(super) fn with_differences(
+    selected: &[&ImplementationSection],
+    rows: &mut [Value],
+) -> Vec<Value> {
     let mut differences = Vec::new();
     for implementation in selected {
         for difference in &implementation.differences {
@@ -490,9 +501,7 @@ pub(super) fn kept_pairs(
                     program.clone(),
                 ))
             });
-            if rests
-                && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live))
-            {
+            if rests && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live)) {
                 let mut row = row.clone();
                 if let Some(members) = row.as_object_mut() {
                     members.retain(|key, _| live.get(key).is_some());
@@ -512,9 +521,7 @@ pub(super) fn kept_pairs(
 pub fn pairs_changed(recorded: Option<&toml::Table>, document: &Value) -> bool {
     let recorded = recorded_pairs(recorded);
     pair_rows(document).iter().any(|live| {
-        let compared = |row: &Value| {
-            json!([row["verdict"], row["reason"], row["difference"]])
-        };
+        let compared = |row: &Value| json!([row["verdict"], row["reason"], row["difference"]]);
         recorded
             .iter()
             .find(|row| pair_id(row) == pair_id(live))

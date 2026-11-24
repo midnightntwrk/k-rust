@@ -1181,7 +1181,13 @@ fn compare(text: &mut String, document: &Value) {
         } else {
             "\n[[compare.pair]]\n"
         });
-        for key in ["implementation", "agrees_with", "program", "view", "verdict"] {
+        for key in [
+            "implementation",
+            "agrees_with",
+            "program",
+            "view",
+            "verdict",
+        ] {
             line(text, key, &string(pair[key].as_str().unwrap_or_default()));
         }
         if let Some(reason) = pair["reason"].as_str() {

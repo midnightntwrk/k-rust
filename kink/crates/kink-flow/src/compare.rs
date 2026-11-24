@@ -3094,9 +3094,7 @@ pub fn row_status(row: &Value) -> u8 {
             status,
             match view["verdict"].as_str() {
                 // A `different` the implementation declares (`[[implementation.difference]]`).
-                Some("different") if claims::difference_status(view) == Some(EXIT_YES) => {
-                    EXIT_YES
-                }
+                Some("different") if claims::difference_status(view) == Some(EXIT_YES) => EXIT_YES,
                 Some("equal") => EXIT_YES,
                 Some("different" | "could-not-apply") => EXIT_NO,
                 Some("pending") => EXIT_UNANSWERED,
@@ -5023,8 +5021,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
     let mut document = document.clone();
     document["verdicts"] = json!(verdicts);
     if document[claims::PAIRS].is_array() {
-        document["pair_verdicts"] =
-            json!(claims::kept_pairs(lock.recorded_table().as_ref(), &document, &undecided));
+        document["pair_verdicts"] = json!(claims::kept_pairs(
+            lock.recorded_table().as_ref(),
+            &document,
+            &undecided
+        ));
     }
     Kept {
         document,

@@ -79,7 +79,7 @@ pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
     DifferenceSection, Given, IdentitySection, ImplementationSection, Protocol, ViewSection,
-    agreement_pairs, paired_views, pairable,
+    agreement_pairs, pairable, paired_views,
 };
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;

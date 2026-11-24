@@ -174,13 +174,20 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
     assert_eq!(status, EXIT_NO, "{plain:#}");
     assert!(plain.get("differences").is_none(), "{plain:#}");
     assert!(plain["summary"].get("differences").is_none(), "{plain:#}");
-    assert!(entry(&plain, "off", "print", "out").get("expected_difference").is_none());
+    assert!(
+        entry(&plain, "off", "print", "out")
+            .get("expected_difference")
+            .is_none()
+    );
 
     let (document, status) = compare(&dir, &implementation(&dir, "off", wrong, OFF), &[]);
     assert_eq!(status, EXIT_YES, "{document:#}");
     let off = entry(&document, "off", "print", "out");
     assert_eq!(off["verdict"], "different", "{document:#}");
-    assert_eq!(off["difference"], plain["rows"][0]["views"][1]["difference"]);
+    assert_eq!(
+        off["difference"],
+        plain["rows"][0]["views"][1]["difference"]
+    );
     assert_eq!(
         off["expected_difference"],
         json!({"reason": "it prints one more", "outcome": "expected"})
@@ -228,7 +235,10 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
     let (failed, status) = compare(&dir, &implementation(&dir, "off", crash, OFF), &[]);
     assert_eq!(status, EXIT_UNASKED, "{failed:#}");
     assert_eq!(
-        json!([failed["differences"][0]["outcome"], failed["differences"][0]["verdict"]]),
+        json!([
+            failed["differences"][0]["outcome"],
+            failed["differences"][0]["verdict"]
+        ]),
         json!(["unconfirmed", null]),
         "{failed:#}"
     );
@@ -253,7 +263,11 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
     assert_eq!(status, EXIT_UNASKED, "{nothing:#}");
     let entry = entry(&nothing, "off", "print", "out");
     assert_eq!(
-        json!([entry["verdict"], entry["reason"], entry["expected_difference"]["outcome"]]),
+        json!([
+            entry["verdict"],
+            entry["reason"],
+            entry["expected_difference"]["outcome"]
+        ]),
         json!(["not-compared", "compared-nothing", "unconfirmed"]),
         "{nothing:#}"
     );
@@ -334,8 +348,13 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
         assert_eq!(pairs.len(), 6, "{document:#}");
         for pair in pairs {
             assert_eq!(
-                json!([pair["implementation"], pair["agrees_with"], pair["verdict"],
-                       pair["status"], pair["definition"][0]]),
+                json!([
+                    pair["implementation"],
+                    pair["agrees_with"],
+                    pair["verdict"],
+                    pair["status"],
+                    pair["definition"][0]
+                ]),
                 json!(["a", "b", "agree", 0, "equal"]),
                 "{document:#}"
             );
@@ -363,7 +382,11 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
         .iter()
         .map(|pair| json!([pair["implementation"], pair["agrees_with"], pair["verdict"]]))
         .collect::<Vec<_>>();
-    assert_eq!(verdicts, vec![json!(["b", "a", "agree"]); 6], "{document:#}");
+    assert_eq!(
+        verdicts,
+        vec![json!(["b", "a", "agree"]); 6],
+        "{document:#}"
+    );
 
     // Each part that differs is the first difference, named by the pair's two sides.
     let other = Answers {
@@ -392,7 +415,11 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
     );
     assert_eq!(
         pair(&document, "seen", "out"),
-        json!(["disagree", cell("seen", "SetItem(1) SetItem(2)", "SetItem(1)"), null])
+        json!([
+            "disagree",
+            cell("seen", "SetItem(1) SetItem(2)", "SetItem(1)"),
+            null
+        ])
     );
     assert_eq!(
         pair(&document, "fail", "accepts"),
@@ -414,10 +441,7 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
         text.contains("a ~ c print out: disagree at cell `out`: a 3, c 4\n"),
         "{text}"
     );
-    assert!(
-        text.contains("a ~ c print accepts: agree\n"),
-        "{text}"
-    );
+    assert!(text.contains("a ~ c print accepts: agree\n"), "{text}");
     assert!(
         text.contains(
             "; pairs: 2 agree, 4 disagree, 0 both-differ-from-definition, 0 not-compared;"
@@ -530,8 +554,10 @@ fn a_pair_names_another_implementation_of_the_flow() {
             format!(
                 "{}{}",
                 implementation(&dir, "a", RIGHT, ""),
-                implementation(&dir, "b", RIGHT, "agrees_with = \"a\"\n")
-                    .replace("name = \"out\", compare = [\"out\", \"seen\"]", "name = \"out\", compare = [\"out\"]")
+                implementation(&dir, "b", RIGHT, "agrees_with = \"a\"\n").replace(
+                    "name = \"out\", compare = [\"out\", \"seen\"]",
+                    "name = \"out\", compare = [\"out\"]"
+                )
             ),
             "implementation[1].agrees_with: the view `out` of `b` and of `a` are declared otherwise",
         ),
@@ -593,7 +619,9 @@ fn a_lock_records_and_checks_the_pairs() {
     };
     for args in [
         vec!["--lock", &lock_arg, "--locked"],
-        vec!["--lock", &lock_arg, "--locked", "--only", "a", "--only", "b"],
+        vec![
+            "--lock", &lock_arg, "--locked", "--only", "a", "--only", "b",
+        ],
     ] {
         let (stale, status) = compare(&dir, &flow(worse), &args);
         assert_eq!(status, EXIT_NO, "{stale:#}");
@@ -619,12 +647,20 @@ fn a_lock_records_and_checks_the_pairs() {
     };
     let recorded = fs::read(&lock).unwrap();
     let (kept, _) = compare(&dir, &flow(crash), &["--lock", &lock_arg]);
-    assert_eq!(fs::read_to_string(&lock).unwrap(), String::from_utf8(recorded).unwrap(), "{kept:#}");
+    assert_eq!(
+        fs::read_to_string(&lock).unwrap(),
+        String::from_utf8(recorded).unwrap(),
+        "{kept:#}"
+    );
     let (undecided, _) = compare(&dir, &flow(crash), &["--lock", &lock_arg, "--locked"]);
     assert_eq!(undecided["lock"]["status"], "undecided", "{undecided:#}");
 
     // No pair, no pair row.
-    let _ = compare(&dir, &implementation(&dir, "a", RIGHT, ""), &["--lock", &lock_arg]);
+    let _ = compare(
+        &dir,
+        &implementation(&dir, "a", RIGHT, ""),
+        &["--lock", &lock_arg],
+    );
     let section = fs::read_to_string(&lock).unwrap();
     assert!(!section.contains("compare.pair"), "{section}");
 }

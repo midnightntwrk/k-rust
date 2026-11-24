@@ -644,9 +644,15 @@ impl Vocabulary for OwnVocabulary<'_> {
                 // Each reading against the other's content: the first decided answer, which a
                 // sound match gives in either order (a function the pattern applies may leave
                 // one order undecided, where the other's content is its normal form).
-                let matched = match reader.matcher.match_reading(&readings[0], &readings[1], cell) {
+                let matched = match reader
+                    .matcher
+                    .match_reading(&readings[0], &readings[1], cell)
+                {
                     Matched::Undecided(cause) => {
-                        match reader.matcher.match_reading(&readings[1], &readings[0], cell) {
+                        match reader
+                            .matcher
+                            .match_reading(&readings[1], &readings[0], cell)
+                        {
                             Matched::Undecided(_) => Matched::Undecided(cause),
                             decided => decided,
                         }
@@ -658,7 +664,9 @@ impl Vocabulary for OwnVocabulary<'_> {
                     Matched::No => differing.push((*cell, texts)),
                     Matched::Undecided(cause) => {
                         undecided.get_or_insert_with(|| {
-                            format!("whether the two answers' <{cell}> are one is not decided: {cause}")
+                            format!(
+                                "whether the two answers' <{cell}> are one is not decided: {cause}"
+                            )
                         });
                     }
                 }

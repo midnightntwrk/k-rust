@@ -895,14 +895,14 @@ pub(super) fn resolve_views(
 /// snapshot projection, which compare an answer with no other implementation's.
 #[must_use]
 pub fn pairable(view: &ViewSection, projections: &[ProjectionSection]) -> bool {
-    let projection = view
-        .projection
-        .as_deref()
-        .and_then(|name| projections.iter().find(|projection| projection.name == name));
+    let projection = view.projection.as_deref().and_then(|name| {
+        projections
+            .iter()
+            .find(|projection| projection.name == name)
+    });
     !view.is_trace()
-        && projection.is_none_or(|projection| {
-            projection.metric.is_none() && !projection.is_snapshot()
-        })
+        && projection
+            .is_none_or(|projection| projection.metric.is_none() && !projection.is_snapshot())
 }
 
 /// The views two implementations both declare that their pair is compared under, in the first's
