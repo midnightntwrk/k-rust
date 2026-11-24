@@ -197,6 +197,14 @@ def sortReach (k : Kore.Definition) (s : Srt) (S : Kore.KSort) : Option Bool :=
           | none => false
     | _ => false
 
+/-- A cell collection's sort declared with the sort hook of the registry domain `dom`
+(t405 `[ruling.kore]` (5): a collection hook is at a cell collection's sort only for that sort's own
+domain, SET.* at a sort hooked SET.Set, MAP.* at one hooked MAP.Map). -/
+def cellCollAt (k : Kore.Definition) (dom : Srt) (S : Kore.KSort) : Bool :=
+  cellCollSort k S && match S with
+    | .ctor C [] => (List.lookup dom domainHooks).any (sortHook? k C.ident.name == some ·)
+    | _ => false
+
 /-! ## Errata and held-open sentences -/
 
 /-- Where a form matches: at a sort t405 (2) states the domain at, at a cell collection's sort, or at
@@ -216,7 +224,8 @@ inductive SentenceForm where
     domain's sort hook, its `element{}()` symbol at `SortKItem{}`) and is no cell collection's sort;
   - `.cell`: `S` is declared with the domain's sort hook and is a cell collection's sort
     (`cellCollSort`, t405 (5)'s reader's test): kk:t207 `[ruling.kore]` (3)'s held-open form.
-  - `.foreign`: `S` passes neither test (t207 (7)): t207 `[ruling.kore]` (3)'s second held-open form. The axiom's own attributes
+  - `.foreign`: `S` passes neither t405 (2)'s test nor the cell form's (a signature of t207 (7)):
+    t207 `[ruling.kore]` (3)'s second held-open form. The axiom's own attributes
   (`idem{}()` among them) are not part of the form. `f{}` applies no sort arguments, as the form
   writes. -/
   | idemAtHook (hook : String) (dom : Srt) (kind : CollKind)
@@ -256,10 +265,8 @@ def SentenceForm.matches (k : Kore.Definition) : SentenceForm → Kore.Axiom →
     | some (f, S) =>
       let atKind := match kind with
         | .library => sortReach k dom S == some true && !cellCollSort k S
-        | .cell => cellCollSort k S && match S with
-          | .ctor C [] => (List.lookup dom domainHooks).any (sortHook? k C.ident.name == some ·)
-          | _ => false
-        | .foreign => sortReach k dom S != some true && !cellCollSort k S
+        | .cell => cellCollAt k dom S
+        | .foreign => sortReach k dom S != some true && !cellCollAt k dom S
       atKind && (symDecls k).any fun d =>
         d.name = f && d.params.isEmpty && d.args = [S, S] && d.result = S && hookAttr? d.attrs == some h
     | none => false
@@ -282,7 +289,7 @@ structure HeldOpen where
   unstated. Kept in spec with associativity it would fix `A·A = A` at an overlap: `dedup`, chosen by
   default.
 - kk:t207 `[ruling.kore]` (3), at (7)'s point: the same equation at a sort that passes neither t405
-  (2)'s test nor (5)'s. Under `hook-carries` and `dedup` (hook-carries' at (7)) it is false, under
+  (2)'s test nor the cell form's. Under `hook-carries` and `dedup` (hook-carries' at (7)) it is false, under
   `rest` unstated: no reading adds it back. Whether it is an erratum is t207 `[ruling]` (10), unruled.
 The library Set's idem equation is erratum kk:t35, matched at `.library`; with the two forms here the
 three reach every such equation at a symbol hooked SET.concat. -/
@@ -444,8 +451,9 @@ inductive HookReach where
   | spec
   /-- some sort fails it: outside t405, kk:t207 (6), (7) (`kk:t207#hook-carries`) -/
   | foreign
-  /-- a MAP or SET hook at a cell collection's sort (`cellCollSort`): in t405's reach by
-  `[ruling.kore]` (5), entry.toml:268-272. Its convention is stated over values with no KORE form,
+  /-- a MAP or SET hook at a cell collection's sort of its own domain (`cellCollAt`): in t405's reach
+  by `[ruling.kore]` (5). A collection hook at a cell collection's sort of the other domain is at no
+  sort at which K's text states it ((2)): `foreign`. Its convention is stated over values with no KORE form,
   and SET.concat at two collections sharing an instance is kk:t207 (5)'s open point (t405:272), so
   spec holds no sentence here and nilpotence goes to `cellCollHookCarries`. -/
   | cellColl
@@ -455,10 +463,13 @@ inductive HookReach where
 
 def hookReach? (k : Kore.Definition) (d : SymDecl) : Option HookReach := do
   let (_, sig) ← hookOf? d
-  if (hookAttr? d.attrs).any (fun H =>
-        decide (H.toList.take 4 = ['M', 'A', 'P', '.']) || decide (H.toList.take 4 = ['S', 'E', 'T', '.'])) &&
-      (d.result :: d.args).any (cellCollSort k) then
-    return .cellColl
+  let collDom? : Option Srt := (hookAttr? d.attrs).bind fun H =>
+    if H.toList.take 4 = ['M', 'A', 'P', '.'] then some Srt.map
+    else if H.toList.take 4 = ['S', 'E', 'T', '.'] then some Srt.set else none
+  if let some dom := collDom? then
+    let cs := (d.result :: d.args).filter (cellCollSort k)
+    if !cs.isEmpty then
+      return if cs.all (cellCollAt k dom) then .cellColl else .foreign
   let rs := (sig.args.zip d.args ++ [(sig.result, d.result)]).map fun (s, S) => sortReach k s S
   pure <| if rs.any (· = some false) then .foreign else if rs.all (· = some true) then .spec else .unread
 
@@ -990,7 +1001,8 @@ example : hookReach? hdef (declOf "Lbl'Unds'AcctCellMap'Unds'") = some .cellColl
 
 /-- hdef with the written idem axiom at the library Set, the cell Set and the cell map; then at a
 foreign sort (SET.concat hooked at Int, t207 (7)) and at a SET.Set sort whose element takes an Int,
-neither KItem nor a cell (t405 (2)'s test fails it, and it is no cell collection). -/
+neither KItem nor a cell (t405 (2)'s test fails it, and it is no cell collection); then SET.concat at
+the cell map's sort, a cell collection of the other domain. -/
 private def idemAt (f S : String) : Kore.Sentence :=
   .axiom ⟨[sv "R"], .equals (srt S) (.var (sv "R")) (.app ⟨⟨f⟩⟩ [] [kv "K" (srt S), kv "K" (srt S)])
     (kv "K" (srt S)), [ap "idem"]⟩
@@ -1003,16 +1015,23 @@ private def hdefIdem : Kore.Definition :=
      coll "SortQSet" "SET.Set" "LblQSetItem",
      psym "LblQSetItem" [srt "SortInt"] (srt "SortQSet"),
      hsym "qcat" [srt "SortQSet", srt "SortQSet"] (srt "SortQSet") (hk "SET.concat"),
-     idemAt "qcat" "SortQSet"] } }
+     idemAt "qcat" "SortQSet",
+     hsym "mcat" [srt "SortAcctCellMap", srt "SortAcctCellMap"] (srt "SortAcctCellMap") (hk "SET.concat"),
+     idemAt "mcat" "SortAcctCellMap"] } }
 
 /-- The erratum matches at the library Set only. The cell Set's idem sentence is held open under
 kk:t207 (5), and `dedup` gives it back. MAP.concat is no hook of either form, so the cell map's stays;
 the foreign sort's and the Int-element Set's are held open at t207 (7), and no reading adds them back. -/
 example : (droppedAxioms hdefIdem).map (fun p => (p.1.index, p.2)) =
-      [(1, "kk:t35"), (2, "kk:t207"), (4, "kk:t207"), (5, "kk:t207")] ∧
+      [(1, "kk:t35"), (2, "kk:t207"), (4, "kk:t207"), (5, "kk:t207"), (6, "kk:t207")] ∧
     (keptAxioms hdefIdem).map (·.index) = [3] ∧
     (readingAxioms hdefIdem .cellSetDedup).length = 1 ∧
     (readingAxioms hdefIdem .setIdemAsWritten).length = 1 := by
+  decide
+
+/-- A SET hook at a cell collection's sort hooked MAP.Map is at no sort at which K's text states it
+(t405 `[ruling.kore]` (2), (5): only the sort's own domain's hooks): outside the reach, t207 (7). -/
+example : (((symDecls hdefIdem).find? (·.name = "mcat")).map (hookReach? hdefIdem)) = some (some .foreign) := by
   decide
 
 /-- Int's token syntax, signs and leading zeros included. -/
