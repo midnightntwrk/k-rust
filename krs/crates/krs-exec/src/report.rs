@@ -73,13 +73,105 @@ pub const RUN_REPORT_SCHEMA: &str = "krs-exec/7";
 pub const RUN_REPORT_SCHEMA_DECLARED_ENDS: &str = "krs-exec/8";
 
 /// The schema name of a run document of a definition that declares ends (`declares_ends`) or
-/// none: [`RUN_REPORT_SCHEMA_DECLARED_ENDS`] or [`RUN_REPORT_SCHEMA`].
+/// none: [`RUN_REPORT_SCHEMA_DECLARED_ENDS`] or [`RUN_REPORT_SCHEMA`]. A run that rests on a
+/// reading or answered open has a version of its own ([`RunReport::schema`]).
 #[must_use]
 pub const fn run_report_schema(declares_ends: bool) -> &'static str {
     if declares_ends {
         RUN_REPORT_SCHEMA_DECLARED_ENDS
     } else {
         RUN_REPORT_SCHEMA
+    }
+}
+
+/// The schema name of a run document, of a definition that declares no end, whose run took a
+/// reading of a parameter K's text leaves open or answered one open ([`RunReport::reading_mode`]).
+///
+/// In k-rust's default reading mode a step whose successors depend on such a parameter takes its
+/// default (`readings`, [`RunReport::readings`]), and the run's end and observations are that
+/// reading's: another reading, or an implementation reading the text otherwise, may end
+/// elsewhere. A `krs-exec/7` reader ignores `readings` and takes the end for the definition's
+/// answer. In strict mode such a step answers `open(<parameter>)` (`open_point`,
+/// [`RunReport::open_point`]), which a `krs-exec/7` reader knows only as an `indeterminate` or
+/// `simplification-error` halt: it would read an answer the text leaves open as an engine's
+/// failure to compute one. So such a document is a format of its own version, the number after
+/// the highest any kind uses (`krs-exec/9`, [`PROVE_REPORT_SCHEMA`]); one that took no reading
+/// and answered nothing open keeps [`RUN_REPORT_SCHEMA`], and its bytes.
+pub const RUN_REPORT_SCHEMA_READINGS: &str = "krs-exec/10";
+
+/// [`RUN_REPORT_SCHEMA_READINGS`] for a definition that declares ends: a `krs-exec/8` reader
+/// misreads its `readings` and `open_point` as a `krs-exec/7` reader does.
+pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS: &str = "krs-exec/11";
+
+/// The schema name of a search document whose search took a reading of a parameter K's text
+/// leaves open or answered one open ([`SearchReport::reading_mode`]).
+///
+/// Its solutions and its completeness are that reading's (`readings`,
+/// [`SearchReport::readings`]): a `krs-exec/1` reader ignores `readings` and takes `complete`
+/// and the solutions for the definition's whole set. A strict search's `complete: false` where
+/// a state answered open (`open_point`, [`SearchReport::open_point`]) reads, to a `krs-exec/1`
+/// reader, as a bound a larger one could pass. So such a document is a format of its own
+/// version; one that took no reading and answered nothing open keeps [`SEARCH_REPORT_SCHEMA`],
+/// and its bytes.
+pub const SEARCH_REPORT_SCHEMA_READINGS: &str = "krs-exec/12";
+
+/// The schema name of a proof document one of whose claims' proofs took a reading of a
+/// parameter K's text leaves open or answered one open ([`ProofReport::reading_mode`]).
+///
+/// A `proven` or `failed` verdict whose proof took a reading (`readings`,
+/// [`ProofReport::readings`]) holds under that reading only, and a `krs-exec/9` reader, which
+/// ignores `readings`, reads it as the definition's. A strict proof's `indeterminate` verdict at
+/// a point the text leaves open (`open_point` on the claim and its leaf) reads, to a `krs-exec/9`
+/// reader, as an engine's failure to decide. So such a document is a format of its own version;
+/// one none of whose claims took a reading or answered open keeps [`PROVE_REPORT_SCHEMA`], and its
+/// bytes.
+pub const PROVE_REPORT_SCHEMA_READINGS: &str = "krs-exec/13";
+
+/// The schema name of a proof document whose claims' reports are `reports`: [`PROVE_REPORT_SCHEMA`],
+/// or [`PROVE_REPORT_SCHEMA_READINGS`] where one of them has a [`ProofReport::reading_mode`].
+#[must_use]
+pub fn prove_report_schema<'a>(reports: impl IntoIterator<Item = &'a ProofReport>) -> &'static str {
+    if reports
+        .into_iter()
+        .any(|report| report.reading_mode.is_some())
+    {
+        PROVE_REPORT_SCHEMA_READINGS
+    } else {
+        PROVE_REPORT_SCHEMA
+    }
+}
+
+/// The reading mode a document's result was computed in, and the registry its readings refer to
+/// (`reading_mode` on a run, search or proof document of a readings version,
+/// [`RUN_REPORT_SCHEMA_READINGS`]): an identity to key a stored result on.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct ReadingModeReport {
+    /// `"default"` or `"strict"`.
+    pub mode: &'static str,
+    /// k-rust's `open_point::registry_sha256()`: the SHA-256, in 64 lowercase hexadecimal
+    /// digits, of the UTF-8 bytes of krust's canonical registry text
+    /// (`open_point::registry_text()`), which is compiled into the build from the `PARAMETERS`
+    /// mirror, one `name=...` line per parameter, each ending in `\n`. It is not the bytes of
+    /// `KCore`'s `kcore/open-points.toml`; k-rust's equality test keeps the mirror equal in content
+    /// to that file.
+    pub registry_sha256: String,
+}
+
+impl ReadingModeReport {
+    /// The report of a result computed in `mode` that took `readings` or answered
+    /// `open_point`; `None` where it did neither, whose document keeps its version's bytes.
+    pub(crate) fn of(
+        mode: k_rust::backend::ReadingModeArg,
+        readings: &[ReadingOutput],
+        open_point: Option<&str>,
+    ) -> Option<Self> {
+        (!readings.is_empty() || open_point.is_some()).then(|| Self {
+            mode: match mode {
+                k_rust::backend::ReadingModeArg::Default => "default",
+                k_rust::backend::ReadingModeArg::Strict => "strict",
+            },
+            registry_sha256: k_rust::k_rust_backend::open_point::registry_sha256(),
+        })
     }
 }
 
@@ -813,6 +905,16 @@ pub struct RunReport {
     /// ([`crate::open_readings`]). Omitted when empty; a strict-mode run takes none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The parameter K's text leaves open at which the run's path stopped, taking no reading of
+    /// it (strict mode, or an undecided parameter): the run's answer is `open(<parameter>)`, its
+    /// `halt` `indeterminate` or `simplification-error`. Omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_point: Option<String>,
+    /// The reading mode and registry of a run that took a reading or answered open
+    /// ([`ReadingModeReport`]), whose document is of a readings version ([`Self::schema`]);
+    /// omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading_mode: Option<ReadingModeReport>,
     /// The terms with no value a rule's condition read, which the backend could not evaluate:
     /// those the state holds, which make an `undefined` run's state have none, or else those the
     /// condition built, where the rule did not apply; omitted when empty.
@@ -878,6 +980,19 @@ pub struct RunReport {
 }
 
 impl RunReport {
+    /// The schema name of this run's document, for a definition that declares ends
+    /// (`declares_ends`) or none: [`run_report_schema`]'s, or, where the run has a
+    /// [`Self::reading_mode`], [`RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS`] or
+    /// [`RUN_REPORT_SCHEMA_READINGS`].
+    #[must_use]
+    pub const fn schema(&self, declares_ends: bool) -> &'static str {
+        match (self.reading_mode.is_some(), declares_ends) {
+            (false, _) => run_report_schema(declares_ends),
+            (true, true) => RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS,
+            (true, false) => RUN_REPORT_SCHEMA_READINGS,
+        }
+    }
+
     /// [`Self::stops`] where the run has stop rules, as the report serializes it; `None`
     /// without them.
     #[must_use]
@@ -934,6 +1049,30 @@ pub struct SearchReport {
     /// Omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The parameter K's text leaves open at which a state of the search stopped, taking no
+    /// reading of it (strict mode, or an undecided parameter): the search is then not
+    /// `complete`, and what it leaves out is `open(<parameter>)`, no bound a larger one passes.
+    /// The first such state's; omitted where none stopped so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_point: Option<String>,
+    /// The reading mode and registry of a search that took a reading or answered open
+    /// ([`ReadingModeReport`]), whose document is of a readings version ([`Self::schema`]);
+    /// omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading_mode: Option<ReadingModeReport>,
+}
+
+impl SearchReport {
+    /// The schema name of this search's document: [`SEARCH_REPORT_SCHEMA_READINGS`] where it
+    /// has a [`Self::reading_mode`], [`SEARCH_REPORT_SCHEMA`] otherwise.
+    #[must_use]
+    pub const fn schema(&self) -> &'static str {
+        if self.reading_mode.is_some() {
+            SEARCH_REPORT_SCHEMA_READINGS
+        } else {
+            SEARCH_REPORT_SCHEMA
+        }
+    }
 }
 
 /// K's reachability modality.
@@ -1059,9 +1198,13 @@ pub struct ProofLeaf {
     /// words; absent for every other outcome.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// The parameter K's text leaves open at which an `indeterminate` leaf stopped, taking no
+    /// reading of it (k-rust's `ProofLeafOutput::open_point`); omitted on every other leaf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_point: Option<String>,
 }
 
-/// One provided hook of the definition a claim was proved in, and whether the claim's proof
+///One provided hook of the definition a claim was proved in, and whether the claim's proof
 /// evaluated it ([`ProofReport::provided_hooks`]).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct ProvidedHookReport {
@@ -1114,6 +1257,17 @@ pub struct ProofReport {
     /// How the proof process ended, for a [`Verdict::Crashed`] claim; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crash: Option<Crash>,
+    /// The parameter K's text leaves open at which a leaf of the proof stopped, taking no
+    /// reading of it (strict mode, or an undecided parameter), the first such leaf's
+    /// ([`ProofLeaf::open_point`]): the claim's verdict is then `indeterminate`, an answer the
+    /// text leaves open. Omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_point: Option<String>,
+    /// The reading mode and registry of a proof that took a reading or answered open
+    /// ([`ReadingModeReport`]), whose document is of a readings version
+    /// ([`prove_report_schema`]); omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reading_mode: Option<ReadingModeReport>,
 }
 
 impl ProofReport {
@@ -1131,6 +1285,8 @@ impl ProofReport {
             readings: Vec::new(),
             leaves: Vec::new(),
             crash: Some(crash),
+            open_point: None,
+            reading_mode: None,
         }
     }
 

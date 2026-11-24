@@ -1328,6 +1328,11 @@ impl RpcService {
 
 /// The `implies` answer of `antecedent` and `consequent` as received, read with their builtin
 /// collections associated (`associated_antecedent`, `associated_consequent`).
+#[expect(
+    clippy::needless_borrow,
+    reason = "The body is the handler's, which owned the patterns; it borrows them as it did."
+)]
+#[expect(clippy::too_many_lines, reason = "The handler's body, moved unchanged.")]
 fn implies_admitted(
     antecedent: &KorePattern,
     consequent: &KorePattern,

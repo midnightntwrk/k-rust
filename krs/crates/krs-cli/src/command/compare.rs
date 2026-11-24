@@ -2984,7 +2984,7 @@ mod tests {
             },
             value: None,
         };
-        let difference = Difference {
+        let difference = Box::new(Difference {
             format: DIFFERENCE_FORMAT,
             at: DifferenceAt::Cell,
             cell: Some("count".to_owned()),
@@ -2997,7 +2997,7 @@ mod tests {
             views: std::collections::BTreeMap::new(),
             left: difference_side("left"),
             right: difference_side("right"),
-        };
+        });
         let residue = [("rule-with-two-priorities", "priority-smaller")];
         let recorded = Produced {
             name: "left",

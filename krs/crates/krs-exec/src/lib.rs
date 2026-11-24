@@ -33,6 +33,7 @@
 //! A kind's version must change when a reader of its old version would read a document of the new shape falsely, a field that keeps its name and changes what it denotes included.
 //! Each document kind (run, search, proof) carries the version of its own last change, and the numbers are one sequence shared by every kind: a change to any kind's shape takes the number after the highest any kind uses, never a number another kind already uses.
 //! A version therefore names one shape of each kind, whatever kind a reader expects.
+//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter K's text leaves open, or answers one open, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), and every other document keeps the version and the bytes it had.
 
 mod cell_types;
 mod claims;
@@ -134,10 +135,12 @@ pub use origin::{Origins, item_spelling};
 pub use read_back::{PrintedCell, ReadBack};
 pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
-    NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PassedStop, ProofLeaf, ProofReport,
-    ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS, RuleKind, RunReport,
-    SEARCH_REPORT_SCHEMA, SearchReport, Solution, SolverBuild, SolverReport, SourceSpan, Step,
-    StepOrigin, Stop, StopAt, Term, Undecided, Verdict, run_report_schema,
+    NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, PassedStop,
+    ProofLeaf, ProofReport, ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
+    RuleKind, RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_READINGS, SearchReport,
+    Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt, Term,
+    Undecided, Verdict, prove_report_schema, run_report_schema,
 };
 pub use values::{Ctor, Decl, Float, SortRef, Value, ValueError, ValueIndex};
 pub use view::{CellError, StateView, View};
@@ -3357,6 +3360,14 @@ impl Semantics {
             None
         };
         let (state, resume) = self.reported(reached, proposal, options.end_kast)?;
+        let open_point = match &leaf.cause {
+            Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
+                Some(parameter.clone())
+            }
+            _ => None,
+        };
+        let reading_mode =
+            ReadingModeReport::of(options.reading_mode, &readings, open_point.as_deref());
         Ok(RunReport {
             halt,
             steps: taken_steps,
@@ -3367,6 +3378,8 @@ impl Semantics {
             log: log_lines(&leaf.effects),
             implementation_chosen_values,
             readings,
+            open_point,
+            reading_mode,
             valueless,
             coverage,
             stop,
@@ -4050,8 +4063,22 @@ impl Semantics {
             effects,
             implementation_chosen_values,
             readings,
+            incomplete,
             ..
         } = response;
+        let open_point = incomplete.iter().find_map(|entry| match entry {
+            k_rust::backend::IncompleteSearchOutput::Indeterminate {
+                reason: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
+                ..
+            }
+            | k_rust::backend::IncompleteSearchOutput::Simplification {
+                error: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
+                ..
+            } => Some(parameter.clone()),
+            _ => None,
+        });
+        let reading_mode =
+            ReadingModeReport::of(options.reading_mode, &readings, open_point.as_deref());
         let solutions = states
             .into_iter()
             .map(|solution| {
@@ -4072,6 +4099,8 @@ impl Semantics {
             log: log_lines(&effects),
             implementation_chosen_values,
             readings,
+            open_point,
+            reading_mode,
         })
     }
 
@@ -4134,7 +4163,10 @@ impl Semantics {
             prover.sort_hooks,
             &provided,
             claim,
-            (options.depth, options.reading_mode),
+            ProofBounds {
+                depth: options.depth,
+                reading_mode: options.reading_mode,
+            },
             options.claim_timeout,
         )
     }
@@ -4677,10 +4709,9 @@ fn prove_claim(
     sort_hooks: &HashMap<String, String>,
     provided: &[k_rust::backend::proving::ProvidedHook],
     claim: &ClaimInfo,
-    (depth, reading_mode): (Option<u64>, ReadingModeArg),
+    bounds: ProofBounds,
     timeout: Option<std::time::Duration>,
 ) -> Result<ProofReport, ExecError> {
-    let bounds = (depth, reading_mode);
     let Some(timeout) = timeout else {
         return prove_claim_within(backend, sort_hooks, provided, claim, bounds, None);
     };
@@ -4721,7 +4752,10 @@ fn prove_claim_within(
     sort_hooks: &HashMap<String, String>,
     provided: &[k_rust::backend::proving::ProvidedHook],
     claim: &ClaimInfo,
-    (depth, reading_mode): (Option<u64>, ReadingModeArg),
+    ProofBounds {
+        depth,
+        reading_mode,
+    }: ProofBounds,
     token: Option<&k_rust::backend::CancellationToken>,
 ) -> Result<ProofReport, ExecError> {
     let claim = claim.clone();
@@ -4782,6 +4816,7 @@ fn prove_claim_within(
                 depth: leaf.depth,
                 outcome: leaf.outcome.name().to_owned(),
                 detail: leaf.detail,
+                open_point: leaf.open_point,
                 certified: leaf.certified,
                 vacuous: leaf.vacuous,
                 claim_steps: leaf.claim_steps,
@@ -4815,6 +4850,9 @@ fn prove_claim_within(
     let provided_hooks = evaluated
         .map(|evaluated| provided_hook_reports(provided, &evaluated))
         .transpose()?;
+    let readings = readings.into_iter().collect::<Vec<_>>();
+    let open_point = leaves.iter().find_map(|leaf| leaf.open_point.clone());
+    let reading_mode = ReadingModeReport::of(reading_mode, &readings, open_point.as_deref());
     Ok(ProofReport {
         claim: claim.label,
         modality: claim.modality,
@@ -4822,10 +4860,20 @@ fn prove_claim_within(
         verdict,
         trusted_claims: trusted_claims.into_iter().collect(),
         provided_hooks,
-        readings: readings.into_iter().collect(),
+        readings,
+        open_point,
+        reading_mode,
         leaves,
         crash: None,
     })
+}
+
+/// How one claim's proof is bounded and read ([`ProveOptions`]): its depth bound, and the
+/// reading mode of the parameters K's text leaves open.
+#[derive(Clone, Copy, Debug)]
+struct ProofBounds {
+    depth: Option<u64>,
+    reading_mode: ReadingModeArg,
 }
 
 /// Each provided hook of `provided`, marked evaluated when `evaluated` names it.

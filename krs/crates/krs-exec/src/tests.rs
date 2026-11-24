@@ -906,7 +906,10 @@ endmodule
         &hooks,
         &provided,
         &claim,
-        (None, super::ReadingModeArg::Default),
+        super::ProofBounds {
+            depth: None,
+            reading_mode: super::ReadingModeArg::Default,
+        },
         Some(std::time::Duration::ZERO),
     )
     .unwrap();
@@ -919,7 +922,10 @@ endmodule
         &hooks,
         &provided,
         &claim,
-        (None, super::ReadingModeArg::Default),
+        super::ProofBounds {
+            depth: None,
+            reading_mode: super::ReadingModeArg::Default,
+        },
         None,
     )
     .unwrap()];
@@ -935,7 +941,10 @@ endmodule
         &hooks,
         &provided,
         &claim,
-        (None, super::ReadingModeArg::Default),
+        super::ProofBounds {
+            depth: None,
+            reading_mode: super::ReadingModeArg::Default,
+        },
         Some(std::time::Duration::from_secs(600)),
     )
     .unwrap();
@@ -1412,6 +1421,8 @@ fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
         readings: Vec::new(),
         leaves: Vec::new(),
         crash: None,
+        open_point: None,
+        reading_mode: None,
     };
     assert!(report.depends_on_provided_hooks());
     assert_eq!(
@@ -1456,5 +1467,92 @@ fn a_result_resting_on_readings_labels_each_reading() {
             "(mint-literal-out-of-range = residue, rule-with-two-priorities = priority-smaller)"
         ),
         "{reason}"
+    );
+}
+
+/// A search or proof document that took no reading and answered nothing open keeps its version
+/// and its keys (no `readings`, `open_point` or `reading_mode`); one that took a reading, or
+/// answered open in strict mode, is of its readings version and names its mode and registry.
+#[test]
+fn report_versions_follow_readings_and_open_answers() {
+    use super::ReadingModeArg::{Default, Strict};
+    let reading = vec![super::ReadingOutput {
+        parameter: "mint-literal-out-of-range".to_owned(),
+        reading: "residue".to_owned(),
+    }];
+    assert_eq!(super::ReadingModeReport::of(Default, &[], None), None);
+    let read = super::ReadingModeReport::of(Default, &reading, None).unwrap();
+    assert_eq!(read.mode, "default");
+    assert_eq!(
+        read.registry_sha256,
+        k_rust::k_rust_backend::open_point::registry_sha256()
+    );
+    assert_eq!(read.registry_sha256.len(), 64);
+    let open =
+        super::ReadingModeReport::of(Strict, &[], Some("mint-literal-out-of-range")).unwrap();
+    assert_eq!(open.mode, "strict");
+
+    let search = |readings: Vec<super::ReadingOutput>, open_point: Option<String>| {
+        let reading_mode = super::ReadingModeReport::of(
+            if open_point.is_some() {
+                Strict
+            } else {
+                Default
+            },
+            &readings,
+            open_point.as_deref(),
+        );
+        super::SearchReport {
+            complete: open_point.is_none(),
+            solutions: Vec::new(),
+            log: Vec::new(),
+            implementation_chosen_values: Vec::new(),
+            readings,
+            open_point,
+            reading_mode,
+        }
+    };
+    let plain = search(Vec::new(), None);
+    assert_eq!(plain.schema(), super::SEARCH_REPORT_SCHEMA);
+    assert_eq!(
+        serde_json::to_string(&plain).unwrap(),
+        r#"{"complete":true,"solutions":[]}"#
+    );
+    assert_eq!(
+        search(reading.clone(), None).schema(),
+        super::SEARCH_REPORT_SCHEMA_READINGS
+    );
+    let open_search = search(Vec::new(), Some("mint-literal-out-of-range".to_owned()));
+    assert_eq!(open_search.schema(), super::SEARCH_REPORT_SCHEMA_READINGS);
+    let document = serde_json::to_value(&open_search).unwrap();
+    assert_eq!(document["open_point"], "mint-literal-out-of-range");
+    assert_eq!(document["reading_mode"]["mode"], "strict");
+
+    let proof = |readings: Vec<super::ReadingOutput>| super::ProofReport {
+        claim: "SPEC.c".into(),
+        modality: super::Modality::AllPath,
+        origin: None,
+        verdict: super::Verdict::Proven,
+        trusted_claims: Vec::new(),
+        provided_hooks: None,
+        reading_mode: super::ReadingModeReport::of(Default, &readings, None),
+        readings,
+        leaves: Vec::new(),
+        crash: None,
+        open_point: None,
+    };
+    let unread = proof(Vec::new());
+    assert_eq!(
+        serde_json::to_string(&unread).unwrap(),
+        r#"{"claim":"SPEC.c","modality":"all-path","origin":null,"verdict":"proven","leaves":[]}"#
+    );
+    assert_eq!(
+        super::prove_report_schema([&unread]),
+        super::PROVE_REPORT_SCHEMA
+    );
+    let read = proof(reading);
+    assert_eq!(
+        super::prove_report_schema([&unread, &read]),
+        super::PROVE_REPORT_SCHEMA_READINGS
     );
 }

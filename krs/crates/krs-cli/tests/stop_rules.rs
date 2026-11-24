@@ -960,6 +960,23 @@ fn other_ends_of_a_run_that_took_a_reading_name_it() {
         let first = stopping(counted(&after("boundary"), 1));
         let mut report = semantics.run(&start, first.clone()).unwrap();
         assert_eq!(semantics.other_ends(&start, &first, &report).unwrap(), None);
+        // A run that took no reading keeps its version and its keys.
+        assert_eq!(
+            (report.schema(false), report.schema(true)),
+            ("krs-exec/7", "krs-exec/8")
+        );
+        let document = serde_json::to_value(&report).unwrap();
+        for key in ["readings", "open_point", "reading_mode"] {
+            assert!(document.get(key).is_none(), "{key}: {document}");
+        }
+        report.reading_mode = Some(krs_exec::ReadingModeReport {
+            mode: "default",
+            registry_sha256: k_rust::k_rust_backend::open_point::registry_sha256(),
+        });
+        assert_eq!(
+            (report.schema(false), report.schema(true)),
+            ("krs-exec/10", "krs-exec/11")
+        );
         report.readings = vec![krs_exec::ReadingOutput {
             parameter: "rule-with-two-priorities".to_owned(),
             reading: "priority-smaller".to_owned(),

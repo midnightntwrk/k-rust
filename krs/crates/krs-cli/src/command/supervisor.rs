@@ -45,7 +45,10 @@ use std::fmt::Write as _;
 use std::io::{BufRead as _, BufReader, Write};
 use std::process::{Command, ExitStatus, Stdio};
 
-use krs_exec::{ClaimInfo, Crash, PROVE_REPORT_SCHEMA, ProofReport, SolverReport, Verdict};
+use krs_exec::{
+    ClaimInfo, Crash, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, ProofReport, SolverReport,
+    Verdict,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -75,6 +78,9 @@ pub(super) struct ProveOutput<'a> {
     claims: usize,
     /// The [`exit_status::join`] of the finished claims' statuses ([`verdict_status`]).
     status: i32,
+    /// Whether a finished claim's report has a `reading_mode`: the batch's JSON document and
+    /// summary line are then of [`PROVE_REPORT_SCHEMA_READINGS`].
+    reads: bool,
 }
 
 impl<'a> ProveOutput<'a> {
@@ -96,6 +102,7 @@ impl<'a> ProveOutput<'a> {
             verdicts: BTreeMap::new(),
             claims: 0,
             status: exit_status::YES,
+            reads: false,
         }
     }
 
@@ -110,8 +117,10 @@ impl<'a> ProveOutput<'a> {
     }
 
     /// A claim's proof ended with `verdict`: `report` is its serialized report (needed only when
-    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook, `text`
-    /// what the text outputs print for it, `warnings` what its prints raised.
+    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook, `reads`
+    /// whether its report has a `reading_mode` (its proof took a reading or answered open, so a
+    /// JSON document holding it is of a readings version, [`krs_exec::prove_report_schema`]),
+    /// `text` what the text outputs print for it, `warnings` what its prints raised.
     ///
     /// Under `--require-implementation-independent` a dependent claim is a finding
     /// ([`exit_status::NO`]), whatever its verdict: its verdict holds for the functions its
@@ -121,9 +130,11 @@ impl<'a> ProveOutput<'a> {
         report: Option<Box<RawValue>>,
         verdict: Verdict,
         dependent: bool,
+        reads: bool,
         text: &str,
         warnings: &str,
     ) -> std::io::Result<()> {
+        self.reads |= reads;
         self.claims += 1;
         *self.verdicts.entry(verdict.as_str()).or_default() += 1;
         self.status = exit_status::join(self.status, verdict_status(verdict));
@@ -146,7 +157,11 @@ impl<'a> ProveOutput<'a> {
                 let report = report()?;
                 let line = Line {
                     proof: &report,
-                    schema: PROVE_REPORT_SCHEMA,
+                    schema: if reads {
+                        PROVE_REPORT_SCHEMA_READINGS
+                    } else {
+                        PROVE_REPORT_SCHEMA
+                    },
                 };
                 serde_json::to_writer(&mut *self.stdout, &line)?;
                 writeln!(self.stdout)?;
@@ -173,7 +188,7 @@ impl<'a> ProveOutput<'a> {
             .wants_report()
             .then(|| serialize_report(report))
             .transpose()?;
-        self.finished(value, Verdict::Crashed, false, &text, "")
+        self.finished(value, Verdict::Crashed, false, false, &text, "")
     }
 
     /// Print what follows the last claim, and return the batch's exit status, the
@@ -187,6 +202,11 @@ impl<'a> ProveOutput<'a> {
             count(Verdict::Crashed),
             count(Verdict::Timeout),
         );
+        let schema = if self.reads {
+            PROVE_REPORT_SCHEMA_READINGS
+        } else {
+            PROVE_REPORT_SCHEMA
+        };
         match self.output {
             TermOutput::Json => {
                 // The keys in the order a `serde_json::Value` object keeps them.
@@ -198,7 +218,7 @@ impl<'a> ProveOutput<'a> {
                 }
                 let document = Document {
                     prove: &self.reports,
-                    schema: PROVE_REPORT_SCHEMA,
+                    schema,
                     solver: &self.solver,
                 };
                 serde_json::to_writer(&mut *self.stdout, &document)?;
@@ -206,7 +226,7 @@ impl<'a> ProveOutput<'a> {
             }
             TermOutput::JsonLines => {
                 let summary = json!({
-                    "schema": PROVE_REPORT_SCHEMA,
+                    "schema": schema,
                     "solver": self.solver,
                     "summary": {"claims": self.claims, "verdicts": self.verdicts},
                 });
@@ -317,6 +337,7 @@ pub(super) fn send_finished(
             claim: Some(report.claim.clone()),
             verdict: Some(report.verdict),
             dependent: report.depends_on_provided_hooks(),
+            reads: report.reading_mode.is_some(),
             report: serialized,
             text: Some(text.to_owned()),
             warnings: Some(warnings.to_owned()),
@@ -621,6 +642,10 @@ struct Event {
     /// A `finished` claim's proof evaluated a provided hook; absent when it did not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     dependent: bool,
+    /// Whether the claim's report has a `reading_mode` ([`ProofReport::reading_mode`]): its proof
+    /// took a reading or answered open, so its document is of a readings version.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reads: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     report: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -640,6 +665,7 @@ impl Event {
             claim: None,
             verdict: None,
             dependent: false,
+            reads: false,
             report: None,
             text: None,
             warnings: None,
@@ -713,6 +739,7 @@ fn event(
                     event.report,
                     verdict,
                     event.dependent,
+                    event.reads,
                     event.text.as_deref().unwrap_or_default(),
                     event.warnings.as_deref().unwrap_or_default(),
                 )
@@ -791,7 +818,14 @@ mod tests {
                 &mut stderr,
             );
             printed
-                .finished(None, Verdict::Proven, dependent, "SPEC.c: proven\n", "")
+                .finished(
+                    None,
+                    Verdict::Proven,
+                    dependent,
+                    false,
+                    "SPEC.c: proven\n",
+                    "",
+                )
                 .unwrap();
             let status = printed.close().unwrap();
             (status, String::from_utf8(stderr).unwrap())

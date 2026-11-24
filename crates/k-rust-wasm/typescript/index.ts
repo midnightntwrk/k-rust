@@ -258,6 +258,8 @@ export interface BackendCapabilities {
   stopCount: boolean
   /** `execute`, every search and `prove` take `readingMode` and report `readings`. */
   readingModes: boolean
+  /** The SHA-256 (64 lowercase hex digits) of the UTF-8 bytes of krust's canonical open-parameter registry text, compiled into the build (one `name=...` line per parameter, each ending in a newline); not the bytes of KCore's `kcore/open-points.toml`. With the reading mode, the identity a stored result resting on readings is keyed on. */
+  registrySha256: string
 }
 
 /**
@@ -1648,6 +1650,8 @@ export interface ProofLeaf {
     | 'indeterminate'
   /** Why a 'timeout', 'stack-exhausted' or 'indeterminate' leaf ended there, for a reader only. */
   detail?: string
+  /** The parameter K's text leaves open at which an 'indeterminate' leaf stopped, taking no reading of it (strict mode, or an undecided parameter): its answer is `open(<parameter>)`. Absent otherwise. */
+  openPoint?: string
 }
 
 export interface ProofResult {

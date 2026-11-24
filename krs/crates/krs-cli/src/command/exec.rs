@@ -19,9 +19,9 @@ use krs_exec::{
     Coverage, CoverageOptions, DeclaredClass, Difference, DifferenceAt, EndError, EndKast,
     EndPattern, Ends, ExecError, Expectation, Halt, InputError, InputFiles, ObservationSpec,
     Observations, Observers, PrintStyle, Printed, ProgramFile, ProgramInput, ProofReport,
-    ProveOptions, ReadBack, Rendered, RunOptions, RunReport, SEARCH_REPORT_SCHEMA, SearchMode,
-    SearchOptions, Semantics, Side, SolverReport, SourceText, SpecStage, Step, StepOrigin, StopAt,
-    StopCriterion, Term, Verdict, canonical_text, json_document, open_values, run_report_schema,
+    ProveOptions, ReadBack, Rendered, RunOptions, RunReport, SearchMode, SearchOptions, Semantics,
+    Side, SolverReport, SourceText, SpecStage, Step, StepOrigin, StopAt, StopCriterion, Term,
+    Verdict, canonical_text, json_document, open_values, run_report_schema,
 };
 use krs_ir::measure::{Measurement, Timings};
 use krs_ir_levels::DefinitionIr;
@@ -1413,7 +1413,7 @@ fn run(
         }
     }
     let color = request.color.enabled();
-    let schema = run_report_schema(semantics.declares_ends());
+    let schema = report.schema(semantics.declares_ends());
     let end = (request.output == TermOutput::End)
         .then(|| end_line(semantics, &report))
         .transpose()?;
@@ -1776,7 +1776,8 @@ fn search(
         max_solutions: request.max_solutions,
         trace: request.trace,
         // `krs search` takes the defaults of K's open parameters (default reading mode); its
-        // report does not list the readings yet.
+        // report lists the readings it took (`readings`), and a document that has them is of
+        // its own version (`SearchReport::schema`).
         reading_mode: k_rust::backend::ReadingModeArg::Default,
     };
     if let Some(case) = &case {
@@ -1812,11 +1813,12 @@ fn search(
     let color = request.color.enabled();
     let mut prints = PrintCheck::new(request.output);
     if request.output == TermOutput::Json {
+        let schema = report.schema();
         stdout = json_line(&match &checked {
             Some(checked) => {
-                json!({"schema": SEARCH_REPORT_SCHEMA, "search": report, "expectation": checked.document()})
+                json!({"schema": schema, "search": report, "expectation": checked.document()})
             }
-            None => json!({"schema": SEARCH_REPORT_SCHEMA, "search": report}),
+            None => json!({"schema": schema, "search": report}),
         })?;
     } else {
         for (index, solution) in report.solutions.iter().enumerate() {
@@ -2411,6 +2413,7 @@ fn prove(semantics: &mut Semantics, request: &ProveRequest) -> Result<CommandOut
                 serialized,
                 report.verdict,
                 report.depends_on_provided_hooks(),
+                report.reading_mode.is_some(),
                 &text,
                 &warnings,
             )

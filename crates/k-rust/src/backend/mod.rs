@@ -713,6 +713,22 @@ pub struct BackendCapabilities {
     /// `open(<parameter>)` there. The backend schema version is unchanged: the field is
     /// optional in requests and omitted from results when empty.
     pub reading_modes: bool,
+    /// The identity of the open-parameter registry this build reads
+    /// (`k_rust_backend::open_point::registry_sha256`): the SHA-256, in 64 lowercase
+    /// hexadecimal digits, of the UTF-8 bytes of krust's canonical registry text
+    /// (`open_point::registry_text`), compiled into the build from its `PARAMETERS` mirror, one
+    /// `name=...` line per parameter each ending in `\n`; not the bytes of KCore's
+    /// `kcore/open-points.toml`, which the registry's equality test keeps the mirror equal in
+    /// content to. With the request's reading mode it is the identity a stored result that rests
+    /// on readings is keyed on.
+    pub registry_sha256: &'static str,
+}
+
+/// [`k_rust_backend::open_point::registry_sha256`], computed once per process: the registry is
+/// compiled into the build ([`BackendCapabilities::registry_sha256`]).
+fn registry_sha256() -> &'static str {
+    static DIGEST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIGEST.get_or_init(k_rust_backend::open_point::registry_sha256)
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -2910,6 +2926,36 @@ pub struct ProofLeafOutput<K> {
     /// is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// The parameter K's text leaves open at which an `indeterminate` leaf stopped, where it
+    /// stopped at one that its proof takes no reading of (strict mode, or an undecided
+    /// parameter): the leaf's answer is `open(<parameter>)`. Absent on every other leaf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_point: Option<String>,
+}
+
+/// The parameter at which a proof leaf of `outcome` stopped open, if it did
+/// ([`ProofLeafOutput::open_point`]).
+fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> Option<String> {
+    use k_rust_backend::proof::{ClaimIndeterminateReason, ProofIndeterminateReason};
+    use k_rust_backend::rewrite::IndeterminateReason;
+    let k_rust_backend::proof::ProofLeafOutcome::Indeterminate(reason) = outcome else {
+        return None;
+    };
+    let point = match reason {
+        ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { point, .. })
+        | ProofIndeterminateReason::Simplification(SimplificationError::OpenPoint {
+            point, ..
+        })
+        | ProofIndeterminateReason::Claim {
+            reason:
+                ClaimIndeterminateReason::Simplification(SimplificationError::OpenPoint {
+                    point, ..
+                }),
+            ..
+        } => point,
+        _ => return None,
+    };
+    Some(point.parameter.to_owned())
 }
 
 /// Where the proof left one state of the claim's search.
@@ -3313,6 +3359,7 @@ impl Backend {
             passed_stops: true,
             stop_count: true,
             reading_modes: true,
+            registry_sha256: registry_sha256(),
         }
     }
 
@@ -4510,7 +4557,9 @@ impl Backend {
                     .map(|leaf| {
                         let (outcome, detail) =
                             proof_leaf_outcome(&leaf.outcome, &leaf.pattern.term.sort())?;
+                        let open_point = proof_leaf_open_point(&leaf.outcome);
                         Ok(ProofLeafOutput {
+                            open_point,
                             state: K::from_source(&externalize::constrained_pattern(
                                 &leaf.pattern,
                             ))?,
