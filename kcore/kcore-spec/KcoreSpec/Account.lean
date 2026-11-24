@@ -75,8 +75,9 @@ def refusals (k : Kore.Definition) : List Refusal :=
   | none => [⟨none, "", .noModule, ""⟩]
   | some m =>
     let off := preludeLength k
-    -- an ill-sorted text names no theory (kk:t412-ill-sorted-application): `parse` refuses it first
-    let invalid := match Kore.wellSorted k with | .error v => [illSortedRefusal k v] | .ok () => []
+    -- a text that is no valid KORE definition is refused first, at its first violation in the
+    -- order of the validity entries (kk:t414-duplicate-declaration reason (5)), as `parse` does
+    let invalid := match Kore.valid k with | .error v => [validityRefusal k v] | .ok () => []
     let pre := invalid ++ if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
     let P := scanCtx m.sentences
     let cls := m.sentences.zipIdx.filterMap fun (s, i) => match classifyShapeIn P s with

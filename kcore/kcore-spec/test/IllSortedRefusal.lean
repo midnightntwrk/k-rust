@@ -1,7 +1,7 @@
 /-
   The reader refuses a text one of whose axioms is no valid KORE pattern as having no meaning
-  (kk:t412-ill-sorted-application), before anything else (`Parse.parse`, `Kore.wellSorted`,
-  `Parse.illSortedRefusal`). Every mutation below is made on the KORE data the KORE reader returns
+  (kk:t412-ill-sorted-application), before anything else (`Parse.parse`, `Kore.valid`,
+  `Parse.validityRefusal`). Every mutation below is made on the KORE data the KORE reader returns
   (`Kore.Definition`); no text is edited.
   - base's own module, the first application of `Lbl'Unds'List'Unds'` (declared
     `(SortList, SortList) : SortList`) whose first argument is an element variable: the variable
@@ -138,7 +138,7 @@ def t413 : String := "../../krs/semantics/kore/texts/t413-inj-no-subsort-pair/t4
     "KCore.Parse.RefusalReason.illSortedApplication no-meaning kk:t412-ill-sorted-application \
       (some 6) Lblb Lblf: argument 0 of sort SortC{}, declared SortA{}"
   let k ← readKore t413
-  check "t413 well sorted" (reprStr (Kore.wellSorted k)) "Except.ok ()"
+  check "t413 well sorted" (reprStr (Kore.valid k)) "Except.ok ()"
   match parse k with
   | .error r => check "t413 not no-meaning" r.reason.kind.name "unsupported"
   | .ok _ => pure ()
@@ -151,6 +151,6 @@ built so. -/
   for e in ← System.FilePath.readDir "f2-examples" do
     unless e.fileName.endsWith ".kore" do continue
     let .ok k := Kore.parseDefinition (← IO.FS.readFile e.path) | continue
-    if (Kore.wellSorted k).toOption.isNone then bad := bad.push e.fileName
+    if (Kore.valid k).toOption.isNone then bad := bad.push e.fileName
   check "ill-sorted f2-examples" (toString (bad.qsort (· < ·)).toList)
     "[rr-a-cell-shape.kore, rr-a-configuration.kore, rr-b-inj-shape.kore]"
