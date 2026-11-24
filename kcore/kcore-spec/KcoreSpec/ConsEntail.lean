@@ -135,6 +135,10 @@ private def g0 : KoreAML.Gen := .ctor ⟨"z", [], "N"⟩
 example : Rename.renEqB (img (Spec.oneValueAx dC)) (funPrem "N" gC) = true := by decide
 example : Rename.renEqB (img (Spec.oneValueAx d0)) (funPrem "N" g0) = true := by decide
 example : Rename.renEqB (img (Spec.functionalAxiom dC)) (funPrem "N" gC) = true := by decide
+/-- The written `[subsort]` one-value sentence of an injection (`KoreAML.subsortAx`). -/
+example : (match KoreAML.subsortAx "A" "N" with
+      | .axiom ax => Rename.renEqB (img ax) (funPrem "N" (.inj "A"))
+      | _ => false) = true := by decide
 example : Rename.renEqB (img (Spec.noConfusionSelf dC)) (injPrem "N" gC) = true := by decide
 example : Rename.renEqB (img (Spec.noConfusionPair dC dD)) (distPrem "N" gC gD) = true := by decide
 example : Rename.renEqB (img (Spec.injectiveAx "inj" (ks "A") (ks "N"))) (injPrem "N" (.inj "A")) = true := by
