@@ -8,7 +8,7 @@ rests_on = ["kk:t05-rule-ensures-result"]
 files = ["t03-applied-rule-blocks.k"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives a(0) no successor by the first rule (user_manual.md:1166-1173); the first axiom kompile writes has b(10 /Int X) in its right side (kore.txt:104), empty at X = 0, and read as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), rather than one where a(0) has no successor by that rule. Besides, the second axiom has the conjunct top beside its left side and no guard (kore.txt:108-114, 111), the first rule's priority being only its attribute priority{}(\"40\") (kore.txt:105); so as written it makes c(2) a successor of a(2) in every model, where every reading gives b(5) alone. The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] remove that successor under both readings; neither reaches the no-model point at a(0)."
+frontend_difference = "The manual gives a(0) no successor by the first rule (user_manual.md:1166-1173); the first axiom kompile writes has b(10 /Int X) in its right side (kore.txt:104), empty at X = 0, and read as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), rather than one where a(0) has no successor by that rule. Besides, the second axiom has the conjunct top beside its left side and no guard (kore.txt:108-114, 111), the first rule's priority being only its attribute priority{}(\"40\") (kore.txt:105); so as written it makes c(2) a successor of a(2) in every model, where every reading gives b(5) alone. The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] remove that successor under both readings. Its result restriction (3) keeps a(0) a configuration, where the readings give their two answers."
 
 [ruling]
 status = "unsettled"
@@ -88,7 +88,10 @@ The conventions of kk:t02-step-successors's [ruling.kore] complete the axioms, a
 - under applied-blocks, App(X) is P(X), the configuration pattern of a(X). The guard holds no a(n), and the second axiom asks nothing anywhere;
 - under undefined-rhs-does-not-block, App(X) is P(X) ∧ \ceil of the pattern of b(10 /Int X), which is empty at X = 0. The guard holds a(0) alone, and there the second axiom asks for the successor c(0).
 At a(2) both guards exclude a(2), and the closure gives b(5) alone, as every reading does.
-At a(0), under neither reading do the written sentences with the two conventions have a model holding a(0). The first axiom, of the least number, is unchanged, and still asks a(0) for a successor in the empty set. The readings' answers (no successor; c(0) alone) are what the sentences state only once the first axiom is restricted to the instances whose right side denotes a value. That restriction is keyed on no attribute and is neither convention (kk:t05-rule-ensures-result's [ruling.kore]). So in KORE the readings come apart only under that restriction.'''
+At a(0), the result restriction, (3) of the same entry, decides under both readings. The first axiom enters with \ceil of its right side, the pattern of b(10 /Int X), which is empty at X = 0, so that instance asks nothing. a(0) stays a configuration, and the first rule gives it no successor. The readings differ only in the guard of (1), as above:
+- under applied-blocks, the second axiom asks nothing at a(0), and the closure gives a(0) no successor;
+- under undefined-rhs-does-not-block, the second axiom asks for c(0), and the closure gives it no other: c(0) alone.
+These are the readings' answers. Without (3), the first axiom's written instance at a(0) would ask for a successor in the empty set, and under either reading no model would hold a(0): that is the frontend difference.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
