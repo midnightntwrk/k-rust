@@ -902,6 +902,52 @@ namespace Faithful
 open ML
 open KoreAML (R)
 
+/-! ## The theories that hold what the text states
+
+A statement whose proof reads only what the text states holds at a model of any theory that
+contains `Γsnd`: `SndIn c T` says that `T` is one. Its instances are the concrete theories, so a
+model of `Γ c`, `Γc c`, `Γsnd c` or `TieCheck.ΓsndC c` fixes `T` by the head of its type and `c` by
+the instance. No instance reads a union structurally. -/
+
+/-- **`T` contains what the text `c` states** (`Γsnd c ⊆ T`). `c` is an output: a theory names its
+text. -/
+class SndIn (c : outParam Semantics) (T : Premises KoreAML.Sym) : Prop where
+  sub : ∀ φ, φ ∈ Γsnd c → φ ∈ T
+
+/-- **`T` contains what the text `c` states and the closure axiom** (`TieCheck.ΓsndC c ⊆ T`). -/
+class SndCIn (c : outParam Semantics) (T : Premises KoreAML.Sym) : Prop extends SndIn c T where
+  subCl : ∀ φ, φ ∈ Γcl c → φ ∈ T
+
+theorem SndCIn.subC {c : Semantics} {T : Premises KoreAML.Sym} [SndCIn c T] :
+    ∀ φ, φ ∈ TieCheck.ΓsndC c → φ ∈ T :=
+  fun φ h => h.elim (SndIn.sub φ) (SndCIn.subCl φ)
+
+instance (c : Semantics) : SndIn c (Γsnd c) := ⟨fun _ h => h⟩
+instance (c : Semantics) : SndIn c (Γ c) := ⟨fun _ h => Or.inl h⟩
+instance (c : Semantics) : SndIn c (Γc c) := ⟨fun _ h => Or.inl (Or.inl h)⟩
+instance (c : Semantics) : SndIn c (TieCheck.ΓsndC c) := ⟨fun _ h => Or.inl h⟩
+instance (c : Semantics) : SndCIn c (Γc c) where
+  subCl _ h := Or.inr h
+instance (c : Semantics) : SndCIn c (TieCheck.ΓsndC c) where
+  subCl _ h := Or.inr h
+
+/-- A model of a theory that contains what the text states is a model of what it states. -/
+theorem SndIn.models {c : Semantics} {T : Premises KoreAML.Sym} [SndIn c T] {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP T) : I ⊧ᴵP Γsnd c :=
+  fun φ h => hI φ (SndIn.sub φ h)
+
+/-- A model of a theory that contains `TieCheck.ΓsndC` is a model of it. -/
+theorem SndCIn.models {c : Semantics} {T : Premises KoreAML.Sym} [SndCIn c T] {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP T) : I ⊧ᴵP TieCheck.ΓsndC c :=
+  fun φ h => hI φ (SndCIn.subC φ h)
+
+/-- **The closure axiom read in a model**: Bool holds only `true` and `false`, at a definition
+that reads a confined sort and whose Bool holds only its literals. -/
+theorem sat_boolClosed {c : Semantics} {T : Premises KoreAML.Sym} [SndCIn c T] {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP T) (hr : c.readsConfined = true)
+    (hl : c.litSort Srt.bool = true) : I ⊧ᴵ boolClosed c :=
+  hI _ (SndCIn.subCl _ ⟨hr, hl, rfl⟩)
+
 /-- A definition that reads no confined sort has the theory `Γ`. -/
 theorem Γc_plain {c : Semantics} (h : c.readsConfined = false) : Γc c = Γ c := by
   funext φ

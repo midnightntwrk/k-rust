@@ -304,8 +304,8 @@ theorem Res_closed (r : Option GroundTerm) (e e' : Valuation M) (m : M) : Res c 
 noncomputable def elemOf [Inhabited M] (c : Semantics) (I : Interpretation KoreAML.Sym M) (v : GroundTerm) : M :=
   Classical.epsilon fun a => ∀ m, (den c v).interpret I ⟨fun _ => default, fun _ _ => False⟩ m ↔ m = a
 
-theorem elemOf_spec [Inhabited M] (hI : I ⊧ᴵP Γ c) {v : GroundTerm} {s : Srt} (h : c.sortOf v = some s)
-    (e : Valuation M) :
+theorem elemOf_spec [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {v : GroundTerm}
+    {s : Srt} (h : c.sortOf v = some s) (e : Valuation M) :
     (∀ m, (den c v).interpret I e m ↔ m = elemOf c I v) ∧
       (KoreAML.inhOf (sortP (c.sortName s))).interpret I e (elemOf c I v) := by
   obtain ⟨a, ha, has⟩ := den_single hI h ⟨fun _ => default, fun _ _ => False⟩
