@@ -1991,3 +1991,49 @@ fn an_ambiguous_text_lists_its_readings_up_to_the_limit() {
     };
     assert!(readings.is_empty());
 }
+
+/// A module may declare its layout as several `#Layout` productions, as `DEFAULT-LAYOUT` does: a
+/// layout production builds no term, so none has a symbol, and each is one more layout regex the
+/// scanner skips. The declared layout replaces the default one, so a form feed, which only the
+/// default holds, is no layout here.
+#[test]
+fn a_module_may_declare_layout_as_several_productions() {
+    let definition = lowered(
+        indoc! {r#"
+            module MAIN
+              syntax #Layout ::= r"(;;[^\\n\\r]*)"
+                               | r"([\\ \\n\\r\\t])"
+              syntax Int ::= Int "+" Int [left, symbol(add)]
+                           | r"[0-9]+" [token]
+            endmodule
+        "#},
+        "MAIN",
+    );
+    let layouts = definition
+        .main_module()
+        .unwrap()
+        .local_sentences
+        .iter()
+        .filter_map(|sentence| match &**sentence {
+            k_rust::definition::Sentence::Production { sort, label, .. }
+                if sort.name == "#Layout" =>
+            {
+                Some(label)
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(layouts, [&None, &None]);
+    let resolved = k_rust::definition::ResolvedDefinition::resolve(&definition).unwrap();
+    assert!(
+        k_rust::definition::check_duplicate_klabels(&resolved).is_empty(),
+        "a layout production has no symbol to duplicate"
+    );
+    let parser = ProgramParser::new(&definition, "MAIN").expect("program grammar should build");
+    parser
+        .parse(&Sort::new("Int"), "0 ;; comment\n+ 3")
+        .expect("both layout productions are skipped");
+    parser
+        .parse(&Sort::new("Int"), "0 +\u{c}3")
+        .expect_err("a form feed is no layout of this module");
+}

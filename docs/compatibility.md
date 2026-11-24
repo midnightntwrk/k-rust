@@ -1072,6 +1072,14 @@ The comment's class excludes `\n` through `\r` (line feed, vertical tab, form fe
 This diverges from the pinned K's default layout, `//[^\n\r]*` and `[\ \n\r\t]`: there the comment in `a // c` U+2028 `b` runs on to the next `\n` or `\r` and takes `b` with it, and a vertical tab, form feed, U+0085, U+2028 or U+2029 outside a comment is a scanner error.
 (`the_default_line_comment_ends_at_every_line_end_a_location_counts` in [cli.rs](../crates/k-rust/tests/cli.rs), which runs both scanners; `the_default_layout_is_the_default_layout_module_of_the_prelude`, `the_default_line_comment_ends_at_every_line_terminator` and `every_line_terminator_is_default_layout` in [scanner.rs](../crates/k-rust/src/inner/parser/scanner.rs).)
 
+## Layout productions
+
+A `#Layout` production declares text the scanner skips, and a `#LineMarker` production text it would read as a line marker; neither builds a term, so neither is a constructor, and lowering gives it no symbol unless the production declares one.
+A module may therefore declare its layout as several productions, `syntax #Layout ::= r"(;;[^\n\r]*)" | r"([\ \n\r\t])"`, as `DEFAULT-LAYOUT` does: each is one more layout regex.
+A generated label would have named every such production of a module alike (`_MAIN_#Layout`), and the duplicate-label check refused a module that declared two.
+A module that declares a `#Layout` production uses its own layout for its programs in place of the default one, so a character only the default holds, such as a form feed, is no layout there.
+(`a_module_may_declare_layout_as_several_productions` in [inner_programs.rs](../crates/k-rust/tests/inner_programs.rs).)
+
 ## Definition text layout
 
 A definition is one text: its module, import, syntax and `requires` sentences and attribute lists surround the bubbles of its rules, claims, contexts and configurations, which are parsed with the default layout (see "Default layout line ends").

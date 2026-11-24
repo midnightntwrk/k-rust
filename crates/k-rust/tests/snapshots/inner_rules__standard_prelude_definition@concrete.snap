@@ -3,6 +3,6 @@ source: crates/k-rust/tests/inner_rules.rs
 description: "definition::json::to_string_pretty of `module MAIN endmodule` loaded with the embedded prelude, concrete excluded"
 ---
 ArtifactDigest {
-    bytes: 2158780,
-    sha256: "87ac1ce2ce864162b304b0b6fed63ad7317e44ed6ebeb1d3cf03000caced1c19",
+    bytes: 2158339,
+    sha256: "40dc836fe78673524264ce8c4c790ac38bf61e4ada3c593b4482869fed488ba1",
 }

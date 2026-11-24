@@ -568,9 +568,20 @@ fn effective_label(
         production.items.as_slice(),
         [ProductionItem::NonTerminal { .. }]
     );
+    // A `#Layout` or `#LineMarker` production declares text the scanner skips; it builds no
+    // term, so it is no constructor and has no symbol unless one is declared. A generated label
+    // would also name every such production of a module alike (`_MOD_#Layout`), so a module
+    // could declare only one.
+    let lexical_only = [
+        crate::kast::FrontendSort::Layout,
+        crate::kast::FrontendSort::LineMarker,
+    ]
+    .iter()
+    .any(|frontend| result_sort.name == frontend.as_str());
     if !bracket
         && declared.is_none()
         && (syntactic_subsort
+            || lexical_only
             || has_attribute(&production.attributes, AttributeKey::Token)
             || has_attribute(&production.attributes, AttributeKey::Bracket))
     {
