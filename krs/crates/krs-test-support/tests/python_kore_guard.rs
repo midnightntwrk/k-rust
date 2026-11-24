@@ -2,8 +2,11 @@
 //!
 //! The test reads every tracked `.py` file of the repository (`git ls-files -z -- '*.py'`) as raw
 //! bytes, comments and strings included, and flags the file when one of [`MARKERS`] occurs in it.
-//! A flagged file passes only when `python_kore_guard.allowlist` lists it; a listed file that is
-//! no longer flagged, or no longer tracked, fails the test as stale, so the list only shrinks.
+//! A flagged file passes only when `python_kore_guard.allowlist` lists it with the git blob id of
+//! its exact bytes. The list is debt, not permission: a listed file that changes in any way fails
+//! the test, so a listed file is never edited or grown, only ported (deleted, or rid of every
+//! marker, which makes its entry stale). A listed file that is no longer flagged, or no longer
+//! tracked, fails the test as stale, so the list only shrinks.
 //!
 //! The markers are KORE syntax that ordinary Python plumbing has no reason to spell:
 //! - `sentence`: a KORE sentence keyword at a token boundary: `axiom{` or `claim{` (the brace
@@ -220,8 +223,15 @@ fn tracked_python(root: &Path) -> Vec<String> {
     paths
 }
 
-/// The allowlist's entries, path to ticket; a malformed, duplicate or unsorted line is an error.
-fn parse_allowlist(text: &str) -> Result<BTreeMap<String, String>, String> {
+/// An allowlist entry: the port ticket, and the git blob id of the file's bytes when listed.
+#[derive(Debug)]
+struct Entry {
+    ticket: String,
+    blob: String,
+}
+
+/// The allowlist's entries by path; a malformed, duplicate or unsorted line is an error.
+fn parse_allowlist(text: &str) -> Result<BTreeMap<String, Entry>, String> {
     let mut entries = BTreeMap::new();
     let mut previous: Option<String> = None;
     for (index, line) in text.lines().enumerate() {
@@ -230,12 +240,18 @@ fn parse_allowlist(text: &str) -> Result<BTreeMap<String, String>, String> {
             continue;
         }
         let fields: Vec<&str> = line.split_whitespace().collect();
-        let [path, ticket] = fields[..] else {
+        let [path, ticket, blob] = fields[..] else {
             return Err(format!(
-                "line {}: expected `PATH TICKET`, found {line:?}",
+                "line {}: expected `PATH TICKET BLOB`, found {line:?}",
                 index + 1
             ));
         };
+        if blob.len() != 40 || !blob.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(format!(
+                "line {}: {blob:?} is not a git blob id (40 hex digits)",
+                index + 1
+            ));
+        }
         if previous.as_deref().is_some_and(|previous| previous >= path) {
             return Err(format!(
                 "line {}: {path} is out of order or repeated; keep the paths sorted",
@@ -243,15 +259,57 @@ fn parse_allowlist(text: &str) -> Result<BTreeMap<String, String>, String> {
             ));
         }
         previous = Some(path.to_owned());
-        entries.insert(path.to_owned(), ticket.to_owned());
+        entries.insert(
+            path.to_owned(),
+            Entry {
+                ticket: ticket.to_owned(),
+                blob: blob.to_ascii_lowercase(),
+            },
+        );
     }
     Ok(entries)
 }
 
-/// The problems of the tracked files against the allowlist, one line each.
+/// The git blob ids of the working-tree bytes of `paths` under `root` (no filters, so the id is
+/// that of the exact bytes the guard read).
+fn blob_ids(root: &Path, paths: &[&String]) -> BTreeMap<String, String> {
+    if paths.is_empty() {
+        return BTreeMap::new();
+    }
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["hash-object", "--no-filters", "--"])
+        .args(paths.iter().map(|path| path.as_str()))
+        .output()
+        .unwrap_or_else(|error| {
+            panic!("cannot run git hash-object in {}: {error}", root.display())
+        });
+    assert!(
+        output.status.success(),
+        "git hash-object failed in {}: {}",
+        root.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let ids: Vec<String> = String::from_utf8(output.stdout)
+        .expect("git hash-object prints hex")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        ids.len(),
+        paths.len(),
+        "git hash-object printed one id per path"
+    );
+    paths.iter().map(|path| (*path).clone()).zip(ids).collect()
+}
+
+/// The problems of the tracked files against the allowlist, one line each. `blobs` holds the blob
+/// id of every flagged file the allowlist lists.
 fn problems(
     flagged: &BTreeMap<String, Vec<(&'static str, usize)>>,
-    allowlist: &BTreeMap<String, String>,
+    allowlist: &BTreeMap<String, Entry>,
+    blobs: &BTreeMap<String, String>,
 ) -> Vec<String> {
     let mut problems = Vec::new();
     for (path, hits) in flagged {
@@ -266,10 +324,17 @@ fn problems(
             ));
         }
     }
-    for (path, ticket) in allowlist {
+    for (path, entry) in allowlist {
+        let ticket = &entry.ticket;
         if !flagged.contains_key(path) {
             problems.push(format!(
                 "{path}: on the allowlist ({ticket}) but no longer flagged or no longer tracked; remove its entry"
+            ));
+        } else if blobs.get(path).is_some_and(|blob| *blob != entry.blob) {
+            problems.push(format!(
+                "{path}: changed since it was listed (blob {}, listed {}); a listed file is debt, \
+                 never edited or grown: revert the change, or port the file ({ticket}) and remove its entry",
+                blobs[path], entry.blob
             ));
         }
     }
@@ -300,7 +365,12 @@ fn tracked_python_holds_no_kore_or_k_text_handling_beyond_the_allowlist() {
     let allowlist =
         parse_allowlist(&list).unwrap_or_else(|error| panic!("{}: {error}", list_path.display()));
     let flagged = flagged(&root, &tracked_python(&root));
-    let problems = problems(&flagged, &allowlist);
+    let listed: Vec<&String> = flagged
+        .keys()
+        .filter(|path| allowlist.contains_key(*path))
+        .collect();
+    let blobs = blob_ids(&root, &listed);
+    let problems = problems(&flagged, &allowlist, &blobs);
     if !problems.is_empty() {
         let mut message = format!("{RULE}\n\n");
         for problem in &problems {
@@ -390,17 +460,56 @@ fn the_allowlist_only_shrinks() {
     ]
     .into_iter()
     .collect();
-    let allowlist =
-        parse_allowlist("# header\n\nlisted.py PY.port-kk\nported.py PY.port-kk\n").unwrap();
-    let problems = problems(&flagged, &allowlist);
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    let allowlist = parse_allowlist(&format!(
+        "# header\n\nlisted.py PY.port-kk {id}\nported.py PY.port-kk {id}\n"
+    ))
+    .unwrap();
+    let same: BTreeMap<String, String> = [("listed.py".to_owned(), id.to_owned())].into();
+    let problems = problems(&flagged, &allowlist, &same);
     assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(problems[0].starts_with("new.py: handles KORE or K text (connective at line 4)"));
     assert!(
         problems[1].starts_with("ported.py: on the allowlist (PY.port-kk) but no longer flagged")
     );
-    assert!(parse_allowlist("b.py T\na.py T\n").is_err());
-    assert!(parse_allowlist("a.py T\na.py T\n").is_err());
-    assert!(parse_allowlist("a.py\n").is_err());
+    assert!(parse_allowlist(&format!("b.py T {id}\na.py T {id}\n")).is_err());
+    assert!(parse_allowlist(&format!("a.py T {id}\na.py T {id}\n")).is_err());
+    assert!(parse_allowlist("a.py T\n").is_err());
+    assert!(parse_allowlist("a.py T 1234\n").is_err());
+}
+
+#[test]
+fn a_listed_file_that_changes_fails() {
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    let flagged: BTreeMap<String, Vec<(&'static str, usize)>> =
+        [("listed.py".to_owned(), vec![("injection", 1)])].into();
+    let allowlist = parse_allowlist(&format!("listed.py PY.port-kk {id}\n")).unwrap();
+    let grown: BTreeMap<String, String> = [("listed.py".to_owned(), "f".repeat(40))].into();
+    let problems = problems(&flagged, &allowlist, &grown);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].starts_with("listed.py: changed since it was listed"));
+}
+
+#[test]
+fn blob_ids_are_git_blob_ids_of_the_bytes() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(
+        Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .arg("init")
+            .arg("-q")
+            .status()
+            .unwrap()
+            .success()
+    );
+    std::fs::write(dir.path().join("a.py"), b"hello\n").unwrap();
+    let path = "a.py".to_owned();
+    // git's blob id of b"hello\n" (`printf 'hello\n' | git hash-object --stdin`).
+    assert_eq!(
+        blob_ids(dir.path(), &[&path])["a.py"],
+        "ce013625030ba8dba906f756967f9e9ca394464a"
+    );
 }
 
 #[test]
