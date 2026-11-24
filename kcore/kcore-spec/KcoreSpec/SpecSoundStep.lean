@@ -30,8 +30,9 @@
   rule sentences are stronger than `Γc`'s, but its closure is weaker than `Γown`'s: where a
   competitor matches with its `requires` true and its right side undefined, the text gives a
   rule of a larger number a successor and `Γown`'s closure gives none. So the tie that asks the
-  closure fails at such a text; the non-vacuous form there is the tie at `Γown` without the closure
-  (D6, lane L3c), for which `ext_model_cv` is needed at that part.
+  closure does not hold at such a text unless no model of its theory has an element at that
+  configuration (not proved here: the shape is the reason). The non-vacuous form there is the tie
+  at `Γown` without the closure (D6, lane L3c), for which `ext_model_cv` is needed at that part.
 -/
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
@@ -181,7 +182,7 @@ def fullTheory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : Lis
 other readings `Cs`), from the forward tie at each. A `StepBy` step is a step under both readings
 (`NotApplies` under applied-blocks implies it under the other), so the statement over `StepBy` is
 the one for each theory. At a text where a competitor's right side can be undefined at a match, the
-tie at the second theory, which asks `Γown`'s closure, fails (header). -/
+tie at the second theory, which asks `Γown`'s closure, is not expected to hold (header). -/
 theorem specSound_t03 (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) {tieA tieU : Kore.Definition → Semantics → Bool}
     (hA : TieForwardOwn (fullTheory Rs (.t03AppliedBlocks :: Cs) Hs) tieA)
