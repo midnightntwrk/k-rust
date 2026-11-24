@@ -14,7 +14,7 @@
     subsorting, and an injection is a symbol like any other;
   - **4** (kore-syntax.md:330): in a matching-logic pattern, each operand's sort is the sort its
     connective's argument sort parameter names: the one sort parameter of `\not`, `\and`, `\or`,
-    `\implies`, `\iff`, `\exists`, `\forall`, `\next` and `\rewrites` (kore-syntax.md:188-209), which
+    `\implies`, `\iff`, `\exists`, `\forall`, `\next` and `\rewrites` (kore-syntax.md:187-208), which
     is the pattern's sort too; the first of the two of `\ceil`, `\floor`, `\equals` and `\in`, the
     second being the pattern's sort (the reading of kk:t412-ill-sorted-application, statement (3)).
 
@@ -26,7 +26,7 @@
   is an argument or an operand, and is accepted at the top of an axiom; `\mu` and `\nu` have no sort
   parameter (kore-syntax.md:199-200), and are of their set variable's sort, their body unchecked;
   `\left-assoc` and `\right-assoc` are syntactic sugar for a chain of applications whose sorts the
-  text does not state (kore-syntax.md:212-215): the symbol is checked against 1a and declared, each
+  text does not state (kore-syntax.md:212-219): the symbol is checked against 1a and declared, each
   argument is checked inside, and the chain's argument sorts are not. Condition 5 (binders) and the
   definition's conditions (kore-syntax.md:301-318: sort variables in scope, uniqueness, aliases'
   bodies, imports) are not decided here. Declarations are read from the whole definition, as the
