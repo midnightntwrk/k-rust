@@ -183,7 +183,7 @@ theorem subst_atElems {vars : List Srt} {R : Nat → Prop} {tbl : KoreAML.VarTab
 is one element y of s at a valuation that gives i an element of its sort; and where y is the
 element of a value of s, the valuation gives i the element of a value (`inj_value` at an
 injection). -/
-theorem fixSide_read (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) {vars : List Srt} {tbl : KoreAML.VarTable}
+theorem fixSide_read (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {vars : List Srt} {tbl : KoreAML.VarTable}
     {e : Valuation M} {i : Nat} {t : Term} {s : Srt}
     (hin : InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (canonKey c vars i))))
     (ht : sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s)
@@ -218,7 +218,7 @@ has y in the other side u, and u has a result whose evaluation is read (`TermUse
 substitution of values that agrees with the valuation on the variables `ok` admits and is τ beyond
 the variables in scope, the valuation gives i the element of a value. Only the variables R holds of
 are read, i and those of u among them. -/
-theorem fixesBy_valueT (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) (N : NodeFacts c I)
+theorem fixesBy_valueT (h : c.coreOK = true) {Θ : Premises KoreAML.Sym} [SndIn c Θ] (hI : I ⊧ᴵP Θ) (N : NodeFacts c I)
     {w : Prop} {T : Subst → Term → Option GroundTerm → Prop} (hT : TermUse c I w T) (τ : Subst)
     {vars : List Srt} {ok : Nat → Bool} {R : Nat → Prop} {i : Nat} {t u : Term} {s : Srt}
     {tbl : KoreAML.VarTable} {e : Valuation M}
@@ -300,7 +300,7 @@ sorted on the variables in scope; and each `ex` binder of the condition is of a 
 of a sort `val` admits (`Cond.boundV`). Of the variables in scope only those R holds of are read,
 i and the condition's among them; a substitution is sorted on those, and on all of them where `w`
 holds. -/
-theorem fixes_value_readT (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem fixes_value_readT (h : c.coreOK = true) (hrc : c.readsConfined = true) {Θ : Premises KoreAML.Sym} [SndCIn c Θ] (hIc : I ⊧ᴵP Θ)
     (N : NodeFacts c I) {w : Prop} {T : Subst → Term → Option GroundTerm → Prop} (hT : TermUse c I w T)
     {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s) (tl : Subst) :
     ∀ (p : Cond) (ok : Nat → Bool) (R : Nat → Prop) (i : Nat) (vars : List Srt) (tbl : KoreAML.VarTable)
@@ -320,7 +320,7 @@ theorem fixes_value_readT (h : c.coreOK = true) (hrc : c.readsConfined = true) (
       (KoreAML.tr ⟨tbl, []⟩ (Cond.kore c (canonVars c vars) (srtOf c S) p)).interpret I e a) →
     Witnessed c I tbl (canonVars c vars) vars e i
   | .mem s t u, ok, R, i, vars, tbl, e, S, hok, _, hfix, hi, hRi, hR, hσ0, hdec, hw, hin, _, hS, ⟨a, ha, hpa⟩ => by
-    have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+    have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
     rw [Semantics.condOK, Bool.and_eq_true] at hok
     have hs : s < nRegSorts + c.sortNames.length := of_decide_eq_true hok.2
     replace hok := hok.1; rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq] at hok
@@ -340,7 +340,7 @@ theorem fixes_value_readT (h : c.coreOK = true) (hrc : c.readsConfined = true) (
       rw [(hty x).mp h1] at h2
       exact h2
   | .equals s t u, ok, R, i, vars, tbl, e, S, hok, _, hfix, hi, hRi, hR, hσ0, hdec, hw, hin, _, hS, ⟨a, ha, hpa⟩ => by
-    have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+    have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
     rw [Semantics.condOK, Bool.and_eq_true] at hok
     have hs : s < nRegSorts + c.sortNames.length := of_decide_eq_true hok.2
     replace hok := hok.1; rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq] at hok
@@ -414,7 +414,7 @@ theorem fixes_value_readT (h : c.coreOK = true) (hrc : c.readsConfined = true) (
         cases hb with
         | or _ h2 => exact ⟨_, h2⟩) hw hin hkq hS ⟨a, ha, hpa'⟩
   | .ex s body, ok, R, i, vars, tbl, e, S, hok, hbd, hfix, hi, hRi, hR, hσ0, hdec, hw, hin, hk, hS, ⟨a, ha, hpa⟩ => by
-    have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+    have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
     rw [Semantics.condOK] at hok
     rw [Cond.boundV, Bool.and_eq_true, Bool.or_eq_true, Bool.and_eq_true] at hbd
     have hfix : Cond.fixes c.confined val (fun j => if j == vars.length then
@@ -584,7 +584,7 @@ variables in scope, and each `ex` binder of the condition is of a confined sort 
 `val` admits (`Cond.boundV`). Of the variables in scope only those R holds of are read, i and the
 condition's among them: of another, neither a value of its sort, nor its key in the table, nor
 its element is asked. -/
-theorem fixes_value_read (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem fixes_value_read (h : c.coreOK = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (F : AtomFacts c I) {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s) :
     ∀ (p : Cond) (ok : Nat → Bool) (R : Nat → Prop) (i : Nat) (vars : List Srt) (tbl : KoreAML.VarTable)
       (e : Valuation M) (S : Srt),
