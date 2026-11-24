@@ -79,6 +79,19 @@ describe('check mode, frozen files', () => {
     expect(checkEntry(b, manifest, base, 'texts/t90-float-literal-forms', undefined).status).toBe('unmarked')
   })
 
+  // kompile's [owise] disjunct order depends on the text's absolute path; t12's sentence 32 and
+  // t343's sentence 22 differ from the cache's only in it (KB-6, orderConnectiveOperands).
+  for (const [id, k, n] of [['t12-eq-priority-owise', 32, 34], ['t343-pred-user-equation', 22, 26]] as const) {
+    test(`${id}: passes with connective operands ordered, and its sentence ${k} differs without`, () => {
+      const row = entryRow(manifest, id)
+      expect(checkEntry(b, manifest, base, row.dir!, row)).toEqual({ status: 'pass', sentences: n })
+      const form = classify(b, koreTxt(row.dir!))
+      if ('status' in form) throw new Error(form.status)
+      const chosen = select(b, readDefinition(manifest, row), base)[k].sentence
+      expect(b.koreSentencesEqual(form.seq.sentences[k].sentence, chosen, DROP)).toBe(false)
+    })
+  }
+
   test('an index-form file with no row is missing-cache', () => {
     expect(checkEntry(b, manifest, base, 'cases/c01-fn-prio', undefined).status).toBe('missing-cache')
   })

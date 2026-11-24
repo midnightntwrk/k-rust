@@ -48,11 +48,13 @@
 //     index marker, and its sentences, in order, are the selection's: the same number, each N
 //     the selected sentence's, each koreSentencesEqual to it. The form is read before the cache
 //     is, so a hand-made file needs no row.
-// A frozen file can fail where it is right: kompile orders the disjuncts of an [owise]
-// premise by the absolute path of the text it kompiles (SCHEMA.md, kore.txt), so a frozen file
-// written from a kompile in another directory than the cache's differs there. Such a failure is
-// reported, never matched modulo the order: the files are not rewritten and nothing more is
-// identified than koreSentencesEqual identifies.
+// kompile orders the disjuncts of an [owise] premise by the absolute path of the text it kompiles
+// (SCHEMA.md, kore.txt), so a frozen file written from a kompile in another directory than the
+// cache's differs there in operand order only. A frozen file's sentence is therefore compared
+// after orderConnectiveOperands on both sides (KB-6): \and and \or are associative and
+// commutative, so ordering their operands keeps each sentence's theory, and the comparison
+// identifies only sentences with the same theory. The files are never rewritten. The selection
+// and the files this script writes compare by koreSentencesEqual alone.
 // The status is 1 when an entry fails or its row or cache entry is missing, else 0; `refused`,
 // `quote-form` and `unmarked` entries are reported as such and never counted as passed.
 import { createHash } from 'node:crypto'
@@ -84,6 +86,7 @@ type Binding = {
   koreSentenceAttributeString(sentence: KoreSentence, key: string): string | null
   printKoreSentence(sentence: KoreSentence, options?: KoreSentencePrintOptions): string
   koreSentencesEqual(left: KoreSentence, right: KoreSentence, dropAttributes?: string[]): boolean
+  orderConnectiveOperands(sentence: KoreSentence): KoreSentence
 }
 
 export function loadBinding(): Binding {
@@ -91,8 +94,8 @@ export function loadBinding(): Binding {
   const index = join(dir, 'dist', 'index.js')
   if (!existsSync(index)) throw new Error(`no built binding at ${index} (set K_RUST_NAPI to a built crates/k-rust-napi)`)
   const b = createRequire(import.meta.url)(index) as Partial<Binding>
-  for (const name of ['KoreDefinition', 'parseKoreSentences', 'koreSentenceAttributeString', 'printKoreSentence', 'koreSentencesEqual'] as const) {
-    if (b[name] === undefined) throw new Error(`the binding at ${dir} lacks ${name} (KB-1 to KB-5)`)
+  for (const name of ['KoreDefinition', 'parseKoreSentences', 'koreSentenceAttributeString', 'printKoreSentence', 'koreSentencesEqual', 'orderConnectiveOperands'] as const) {
+    if (b[name] === undefined) throw new Error(`the binding at ${dir} lacks ${name} (KB-1 to KB-6)`)
   }
   return b as Binding
 }
@@ -276,7 +279,9 @@ function firstDifference(b: Binding, seq: KoreSentenceSequence, ns: number[], se
   for (let k = 0; k < upTo; k++) {
     const line = seq.sentences[k].span.startLine
     if (ns[k] !== selected[k].n) return `; sentence ${k} (line ${line}) is marked //@ ${ns[k]}, the selection's is //@ ${selected[k].n}`
-    if (!b.koreSentencesEqual(seq.sentences[k].sentence, selected[k].sentence, DROP)) return `; sentence ${k} (line ${line}, //@ ${ns[k]}) is not the selection's`
+    const frozen = b.orderConnectiveOperands(seq.sentences[k].sentence)
+    const chosen = b.orderConnectiveOperands(selected[k].sentence)
+    if (!b.koreSentencesEqual(frozen, chosen, DROP)) return `; sentence ${k} (line ${line}, //@ ${ns[k]}) is not the selection's, even with connective operands ordered`
   }
   return ''
 }
