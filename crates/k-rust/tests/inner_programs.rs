@@ -531,9 +531,9 @@ program_snapshot!(
 #[test]
 fn reference_regex_backslash_d_is_refused_as_an_unknown_escape() {
     let definition = lowered(include_str!("fixtures/reference/inner/regex/rx.k"), "RX");
-    let error = ProgramParser::new(&definition, "RX-SYNTAX")
-        .err()
-        .expect(r"\d is no escape of a token regex");
+    let Err(error) = ProgramParser::new(&definition, "RX-SYNTAX") else {
+        panic!(r"\d is no escape of a token regex");
+    };
     assert!(
         error.to_string().contains("Unknown escape '\\d'"),
         "{error}"
@@ -2030,7 +2030,7 @@ fn a_module_may_declare_layout_as_several_productions() {
         "a layout production has no symbol to duplicate"
     );
     let parser = ProgramParser::new(&definition, "MAIN").expect("program grammar should build");
-    parser
+    let _ = parser
         .parse(&Sort::new("Int"), "0 ;; comment\n+ 3")
         .expect("both layout productions are skipped");
     parser
