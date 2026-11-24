@@ -4401,3 +4401,93 @@ fn collect_existentials(pattern: &Pattern, binders: &mut Vec<String>) {
         collect_existentials(child, binders);
     }
 }
+
+/// The symbols at the root of the left side of `definition`'s axioms tagged `attribute`, read with
+/// k-rust-kore's AST.
+fn tagged_axiom_roots(
+    definition: &k_rust::kore::ast::Definition,
+    attribute: k_rust_kore::names::KoreAttribute,
+) -> Vec<String> {
+    definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            let Pattern::Equals { left, .. } = pattern.as_ref() else {
+                return None;
+            };
+            let Pattern::Application { symbol, .. } = left.as_ref() else {
+                return None;
+            };
+            attributes.has(attribute).then(|| symbol.name.clone())
+        })
+        .collect()
+}
+
+/// `idem` states `K K = K`. `_Set_`, hooked to the nilpotent `SET.concat`, carries `idem` in
+/// `domains.md`, where `K K` has no value for every nonempty `K`; there the attribute states no
+/// axiom (ruling t35, point 5), while the set's `assoc` and unit axioms stay (`_Set_` is a function, so it
+/// has no `comm` axiom). An unhooked
+/// `idem` production keeps its axiom.
+#[test]
+fn an_idem_production_hooked_to_a_nilpotent_concatenation_has_no_idem_axiom() {
+    use k_rust::{
+        builtin::embedded,
+        kompile::{CompilationBackend, CompileOptions, compile_loaded_definition},
+        outer::{LoadOptions, ResolvedSource, load_with_options},
+    };
+    use k_rust_kore::names::KoreAttribute;
+    let source = r#"
+module MAIN
+  imports SET
+  syntax Exp ::= "e" [symbol(e)] | Exp "++" Exp [assoc, idem, symbol(plusplus)]
+endmodule
+"#;
+    for backend in [CompilationBackend::Rust, CompilationBackend::Llvm] {
+        let mut resolver = |_: &str, required: &str| {
+            embedded(required).ok_or_else(|| format!("unexpected require {required}"))
+        };
+        let loaded = load_with_options(
+            ResolvedSource::new("idem-probe.k", source),
+            "MAIN",
+            &mut resolver,
+            &LoadOptions {
+                implicit_sources: vec![embedded("prelude.md").unwrap()],
+                excluded_module_attributes: vec![backend.excluded_module_attribute().into()],
+                ..LoadOptions::default()
+            },
+        )
+        .unwrap();
+        let artifacts = compile_loaded_definition(
+            &loaded,
+            CompileOptions {
+                backend,
+                ..CompileOptions::default()
+            },
+        )
+        .unwrap();
+        let definition = parse_definition(&artifacts.definition_kore).unwrap();
+        let set = "Lbl'Unds'Set'Unds'";
+        assert_eq!(
+            tagged_axiom_roots(&definition, KoreAttribute::Idem),
+            ["Lblplusplus"],
+            "{backend}"
+        );
+        for attribute in [KoreAttribute::Assoc, KoreAttribute::Unit] {
+            assert!(
+                tagged_axiom_roots(&definition, attribute)
+                    .iter()
+                    .any(|root| root == set),
+                "{backend}: {attribute:?}"
+            );
+        }
+    }
+}
