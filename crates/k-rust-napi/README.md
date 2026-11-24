@@ -22,6 +22,19 @@ npm run build:debug
 npm test
 ```
 
+Which native build serves which runtime:
+
+- `npm run build:native`: the published build, which downloads its own Z3.
+- `npm run build:native:local`: links a Z3 already on the machine (`--features z3-inference`
+  under a wrapper that provides it) with the host's C toolchain, for a runtime that loads with the
+  host's glibc, such as a distribution's `node`.
+- `npm run build:native:nix -- NIXPKGS_FLAKE_REF`: the local build linked with the C toolchain of
+  that nixpkgs revision, its glibc and libstdc++ recorded as the module's RUNPATH, for a runtime
+  Nix packages from that revision (a Nix `bun`, which loads with its own glibc and does not search
+  the host's libraries). With `bun` on PATH, the script checks that it is that revision's.
+
+A module from the Nix build also loads in a host runtime whose glibc is at least as new.
+
 The tests run on the built `dist/` and native module. The `.test.mts` tests are TypeScript run by
 Node's type stripping, which needs Node 22.18 or later; they use erasable syntax only.
 

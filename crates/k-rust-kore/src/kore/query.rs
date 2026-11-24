@@ -317,6 +317,7 @@ pub fn collections<'a>(definition: &'a Definition) -> Vec<Collection<'a>> {
         Some(Collection {
             located,
             hook,
+            cell_collection: cell_collection_parts(definition, name),
             concat: role("concat", hooks.concat),
             unit: role("unit", hooks.unit),
             element: elements,
@@ -324,6 +325,154 @@ pub fn collections<'a>(definition: &'a Definition) -> Vec<Collection<'a>> {
         })
     })
     .collect()
+}
+
+/// The parts of kk:t405-hook-attribute [ruling.kore] (5)'s reader test of a cell collection's
+/// sort, read from the written text at the sort declared as `name`, or `None` when the sort is not
+/// declared exactly once with `hook{}("SET.Set")` or `hook{}("MAP.Map")`, the two hooks the test
+/// is stated at.
+#[must_use]
+pub fn cell_collection_parts<'a>(
+    definition: &'a Definition,
+    name: &str,
+) -> Option<CellCollectionParts<'a>> {
+    let declarations = sentences(
+        definition,
+        Filter {
+            kind: Some(SentenceKind::Sort),
+            ..Filter::default()
+        },
+    )
+    .into_iter()
+    .filter_map(|located| match located.sentence {
+        Sentence::SortDeclaration {
+            name: declared,
+            attributes,
+            ..
+        } if declared == name => Some(attributes),
+        _ => None,
+    })
+    .collect::<Vec<_>>();
+    let [attributes] = declarations.as_slice() else {
+        return None;
+    };
+    let map = match attribute_string(attributes, "hook")? {
+        "SET.Set" => false,
+        "MAP.Map" => true,
+        _ => return None,
+    };
+    let cell_symbols = cells(definition);
+    let signature = |located: Located<'a>| match located.sentence {
+        Sentence::SymbolDeclaration {
+            argument_sorts,
+            result_sort,
+            ..
+        } => Some((argument_sorts, result_sort)),
+        _ => None,
+    };
+    let collection_cells = cell_symbols
+        .iter()
+        .copied()
+        .filter(|cell| {
+            signature(cell.located).is_some_and(|(arguments, _)| {
+                arguments.iter().any(|argument| sort_is(argument, name))
+            })
+        })
+        .collect();
+    let element = match attribute(attributes, "element") {
+        Some(Pattern::Application { arguments, .. }) => match arguments.as_slice() {
+            [Pattern::Application { symbol, .. }] => sentences(
+                definition,
+                Filter {
+                    kind: Some(SentenceKind::Symbol),
+                    ..Filter::default()
+                },
+            )
+            .into_iter()
+            .find(|located| symbol_name(located.sentence) == Some(symbol.name.as_str())),
+            _ => None,
+        },
+        _ => None,
+    };
+    let instances = element
+        .and_then(signature)
+        .map(|(element_arguments, _)| {
+            cell_symbols
+                .iter()
+                .copied()
+                .filter_map(|cell| {
+                    let (cell_arguments, cell_result) = signature(cell.located)?;
+                    match (map, element_arguments.as_slice()) {
+                        (false, [instance]) if instance == cell_result => Some(Instance {
+                            cell,
+                            key_cell: None,
+                        }),
+                        (true, [key, instance]) if instance == cell_result => Some(Instance {
+                            cell,
+                            key_cell: Some(cell_arguments.first() == Some(key)),
+                        }),
+                        _ => None,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(CellCollectionParts {
+        map,
+        collection_cells,
+        element,
+        instances,
+    })
+}
+
+/// [`cell_collection_parts`]: what the written text holds of each part of the test.
+#[derive(Clone, Debug)]
+pub struct CellCollectionParts<'a> {
+    /// Whether the sort is hooked `MAP.Map` (else `SET.Set`).
+    pub map: bool,
+    /// (a) The symbols declared with `cell{}()` that take the sort as an argument: the
+    /// collection cells.
+    pub collection_cells: Vec<Cell<'a>>,
+    /// The symbol the sort's `element{}()` attribute names, where it is declared.
+    pub element: Option<Located<'a>>,
+    /// (b) The symbols declared with `cell{}()` whose result sort `C` is where the element is
+    /// declared: at `(C)` for `SET.Set`, at `(K, C)` for `MAP.Map`.
+    pub instances: Vec<Instance<'a>>,
+}
+
+impl CellCollectionParts<'_> {
+    /// Whether the sort passes the test: (a) holds, and (b) holds of some instance, whose first
+    /// argument sort is the key `K` for `MAP.Map`.
+    #[must_use]
+    pub fn passes(&self) -> bool {
+        !self.collection_cells.is_empty()
+            && self
+                .instances
+                .iter()
+                .any(|instance| instance.key_cell.unwrap_or(true))
+    }
+}
+
+/// A candidate instance cell of a collection ([`CellCollectionParts::instances`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Instance<'a> {
+    pub cell: Cell<'a>,
+    /// For `MAP.Map`, whether the cell's first argument sort is the element's key sort `K`, the
+    /// key cell; `None` for `SET.Set`.
+    pub key_cell: Option<bool>,
+}
+
+/// Whether the sort declared as `name` is a cell collection's sort by the reader's test of
+/// kk:t405-hook-attribute [ruling.kore] (5), from the written text alone:
+///
+/// - the sort is declared once, with `hook{}("SET.Set")` or `hook{}("MAP.Map")`;
+/// - (a) it is an argument sort of a symbol declared with `cell{}()`, the collection cell; and
+/// - (b) the symbol its `element{}()` attribute names is declared at `(C)` for `SET.Set`, and at
+///   `(K, C)` for `MAP.Map`, where `C` is the result sort of a symbol declared with `cell{}()`, the
+///   instance, and for `MAP.Map` `K` is that symbol's first argument sort, the key cell.
+#[must_use]
+pub fn cell_collection_sort(definition: &Definition, name: &str) -> bool {
+    cell_collection_parts(definition, name).is_some_and(|parts| parts.passes())
 }
 
 fn symbol_name(sentence: &Sentence) -> Option<&str> {
@@ -350,6 +499,9 @@ pub struct Collection<'a> {
     pub element: Vec<Located<'a>>,
     /// The cell symbols the collection's elements hold.
     pub cells: Vec<Cell<'a>>,
+    /// For a sort hooked `SET.Set` or `MAP.Map`, the parts of kk:t405-hook-attribute
+    /// [ruling.kore] (5)'s reader test ([`cell_collection_parts`]).
+    pub cell_collection: Option<CellCollectionParts<'a>>,
 }
 
 /// `{"module": ..., "index": ..., "sentence": ...}`, the sentence in [`super::definition_json`]
@@ -436,8 +588,73 @@ pub fn collections_node(answer: &[Collection<'_>]) -> Node {
                                 .collect(),
                         ),
                     ),
+                    (
+                        "cellCollection".to_owned(),
+                        collection
+                            .cell_collection
+                            .as_ref()
+                            .map_or(Node::Null, cell_collection_node),
+                    ),
                 ];
                 located_node(collection.located, extra)
+            })
+            .collect(),
+    )
+}
+
+/// `{passes, collectionCells, element, instances: [{...symbol, keyCell?}]}`.
+fn cell_collection_node(parts: &CellCollectionParts<'_>) -> Node {
+    let cells = |list: &[Cell<'_>]| {
+        Node::Array(list.iter().map(|cell| symbol_node(cell.located, cell.cell_name)).collect())
+    };
+    Node::Object(vec![
+        ("passes".to_owned(), Node::Bool(parts.passes())),
+        ("collectionCells".to_owned(), cells(&parts.collection_cells)),
+        (
+            "element".to_owned(),
+            parts
+                .element
+                .map_or(Node::Null, |element| symbol_node(element, None)),
+        ),
+        (
+            "instances".to_owned(),
+            Node::Array(
+                parts
+                    .instances
+                    .iter()
+                    .map(|instance| {
+                        let mut node = symbol_node(instance.cell.located, instance.cell.cell_name);
+                        if let (Node::Object(members), Some(key_cell)) =
+                            (&mut node, instance.key_cell)
+                        {
+                            members.push(("keyCell".to_owned(), Node::Bool(key_cell)));
+                        }
+                        node
+                    })
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+/// The JSON of [`COLLECTION_HOOKS`]: `[{sort, concat, unit, element}]`, each a hook string.
+#[must_use]
+pub fn collection_hooks_node() -> Node {
+    Node::Array(
+        COLLECTION_HOOKS
+            .iter()
+            .map(|hooks| {
+                Node::Object(
+                    [
+                        ("sort", hooks.sort),
+                        ("concat", hooks.concat),
+                        ("unit", hooks.unit),
+                        ("element", hooks.element),
+                    ]
+                    .into_iter()
+                    .map(|(key, value)| (key.to_owned(), Node::String(value.to_owned())))
+                    .collect(),
+                )
             })
             .collect(),
     )

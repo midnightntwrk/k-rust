@@ -531,6 +531,19 @@ impl NativeKoreDefinition {
         let answer = query::collections(&self.definition);
         k_rust::json_tree::to_string(&query::collections_node(&answer), false)
     }
+
+    /// Whether the sort declared as `sort` is a cell collection's sort by kk:t405-hook-attribute
+    /// [ruling.kore] (5)'s reader test (`kore::query::cell_collection_sort`).
+    #[napi]
+    pub fn cell_collection_sort(&self, sort: String) -> bool {
+        query::cell_collection_sort(&self.definition, &sort)
+    }
+}
+
+/// The collection sorts' hooks and their roles' hooks (`kore::query::COLLECTION_HOOKS`), as JSON.
+#[napi]
+pub fn collection_hooks_native() -> String {
+    k_rust::json_tree::to_string(&query::collection_hooks_node(), false)
 }
 
 /// Read a textual KORE definition into a native handle.

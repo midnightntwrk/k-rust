@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "3766b2a3b00c004868726b47d65e82fcf43bebd6b6c9fe9890af8ba2743d6035",
+  "t409-priority-not-numeral.k": "09bb48417afb221c89e4d7525db99996de5af8ee77fbbc80f74a2d3768564cde"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t409-priority-not-numeral.k -o out  (cwd: a directory holding the K file alone, this lane's scratch kompile)",
+  "exit": 0,
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

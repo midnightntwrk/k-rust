@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "813fdeaac080128b22dab4b727ff72aeb4db04693f875bd58c0ac42940eeb664",
+  "t411-rewrite-free-set-variable.k": "22561e42f3a7f5cfd8336e0c6f567448faf5cc6cfa409e6c04d1d5d250499122"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t411-rewrite-free-set-variable.k -o out  (cwd: a directory holding the K file alone, this lane's scratch kompile)",
+  "exit": 0,
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

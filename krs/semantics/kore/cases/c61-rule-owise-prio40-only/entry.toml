@@ -1,7 +1,7 @@
 id = "c61-rule-owise-prio40-only"
 kind = "case"
-subject = "A rewrite rule with both owise and priority(40), the text's only rule: its priority is undetermined, and both readings give the same step, so the case is settled by agreement."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t213-rule-owise-prio40"]
+subject = "A rewrite rule with both owise and priority(40), the text's only rule: its priority is undetermined, and every sentence the ruling uses has the same form under both numbers, so the case is settled."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -11,9 +11,17 @@ kompile = "accepts"
 status = "settled"
 reason = """
 (1) The rule is the text's only rule; its left side a(X) matches a(1) and it has no requires, so at either priority it applies (kk:t01-rule-applies): a(1) has the one successor b(1) (kk:t02-step-successors), and no rule's left side matches b(1), so it is the only final configuration (kk:t06-final-configuration).
-(2) owise sets the rule's priority to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); no sentence says which holds (kk:t213-rule-owise-prio40), and that entry's two readings are the two numbers. A priority orders a rule against other rules only (user_manual.md:1727-1730), and the text has no other rule: under either reading the rule applies at a(1) and a(1) steps to b(1) alone. The point the text leaves open decides nothing here, so the final configurations are the same under both readings and are the ruling."""
+(2) owise sets the rule's priority to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); no sentence says which holds, and that point is kk:t213-rule-owise-prio40's, whose two readings are the two numbers. A priority orders a rule against other rules only: rules are tried in increasing order of priority (user_manual.md:1727-1730), and the text has no other rule, so whatever the rule's number it is tried at a(1), and it applies. Nothing in (1) uses the number.
+(3) So the ruling does not rest on t213's open point: it is derived from sentences that hold whichever number the rule has, not from one reading or the other, and t213's two readings agree here only because each of them leaves those sentences as they are. Where a rule's marks state two numbers, the sentences whose form is the same under each keep it (kk:t02-step-successors [ruling.kore] (1)); here every one is (the [ruling.kore] below). That is why this case is settled while t213, which asks for the rule's number itself, is not; t213 is cited, and not rested on. The other reading the catalogue names beside two marks, kk:t112-prio-owise-written-rejected's not-a-definition (a text kompile writes and then rejects is no definition), is tied to a rejected text, and kompile accepts this one (evidence.json, exit 0): it does not reach here, and t213, which holds the point for an accepted text, names the two numbers only."""
 finals = ["b(1)"]
-agreement = ["kk:t213-rule-owise-prio40"]
+
+[ruling.kore]
+statement = '''The written text has one rewrite axiom, the rule's, with both marks, owise{}() and priority{}("40") (kore.txt:89-95), and no other rewrite axiom at SortGeneratedTopCell{} or at any other sort. Under kk:t02-step-successors's conventions: (1) its guard A_p is the disjunction over the other rewrite axioms of its sort of a smaller number, and there are none, so A_p is \bottom at 40 and at 200 alike, and its restricted axiom is the written one under either number; (3) the result restriction reads no number, and b(X) has a value at every X; (2) the closure at SortGeneratedTopCell{} has the one disjunct of this axiom, the same under either number, and at every other sort none. So each sentence of the theory has one form whichever of the two stated numbers the rule has, and t02 (1) keeps that form: the configuration of a(1) has the one successor b(1), which has none (kk:t06-final-configuration).'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:95"
+quote = '''  [UNIQUE'Unds'ID{}("8e8fd213eb58856b23724f727bf492802f3da307bb7ed0154069d032406c1787"), owise{}(), priority{}("40")]'''
 
 [[ruling.basis]]
 source = "manual"
@@ -29,3 +37,8 @@ quote = "You can specify the priority of a rule with the `priority` attribute."
 source = "manual"
 locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
 quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[disposition]]
+implementation = "kore.k"
+is = "difference"
+reason = "kore.k refuses the program with owisePriority, its refusal of an axiom whose marks state two numbers, the open point of kk:t213-rule-owise-prio40. Here that point decides nothing: every sentence of the theory has one form under both numbers ([ruling.kore]; kk:t02-step-successors [ruling.kore] (1)), so the text fixes the finals b(1) and the refusal is no answer of the text. Work for kore.k: refuse only where a sentence's form depends on which stated number holds."

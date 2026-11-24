@@ -1,0 +1,30 @@
+//@ definition.kore:81
+  sort SortIs{} []
+//@ definition.kore:161
+  symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,17,3,74)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/tmp/claude-1000/-home-sebastiengllmt-git-workspaces-starstream-fv-inspirations-midnightntwrk-k-rust/036db84a-195c-4e48-aad9-f84ba6f4a2be/scratchpad/k3/lst.k)"), symbol'Kywd'{}("isCons")]
+//@ definition.kore:175
+  symbol LblisNil{}() : SortIs{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,17,3,74)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/tmp/claude-1000/-home-sebastiengllmt-git-workspaces-starstream-fv-inspirations-midnightntwrk-k-rust/036db84a-195c-4e48-aad9-f84ba6f4a2be/scratchpad/k3/lst.k)"), symbol'Kywd'{}("isNil")]
+//@ definition.kore:206
+  symbol Lbls{}(SortInt{}) : SortSs{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(4,22,4,40)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/tmp/claude-1000/-home-sebastiengllmt-git-workspaces-starstream-fv-inspirations-midnightntwrk-k-rust/036db84a-195c-4e48-aad9-f84ba6f4a2be/scratchpad/k3/lst.k)"), symbol'Kywd'{}("s")]
+//@ definition.kore:221
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortIs{}, SortKItem{}} (From:SortIs{}))) [subsort{SortIs{}, SortKItem{}}()] // subsort
+//@ definition.kore:230
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortSs{}, SortKItem{}} (From:SortSs{}))) [subsort{SortSs{}, SortKItem{}}()] // subsort
+//@ definition.kore:234
+  axiom{R} \exists{R} (Val:SortSs{}, \equals{SortSs{}, R} (Val:SortSs{}, inj{SortIs{}, SortSs{}} (From:SortIs{}))) [subsort{SortIs{}, SortSs{}}()] // subsort
+//@ definition.kore:299
+  axiom{R} \exists{R} (Val:SortIs{}, \equals{SortIs{}, R} (Val:SortIs{}, LblisCons{}(K0:SortInt{}, K1:SortIs{}))) [functional{}()] // functional
+//@ definition.kore:300
+  axiom{}\implies{SortIs{}} (\and{SortIs{}} (LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisCons{}(Y0:SortInt{}, Y1:SortIs{})), LblisCons{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}), \and{SortIs{}} (X1:SortIs{}, Y1:SortIs{}))) [constructor{}()] // no confusion same constructor
+//@ definition.kore:301
+  axiom{}\not{SortIs{}} (\and{SortIs{}} (LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisNil{}())) [constructor{}()] // no confusion different constructors
+//@ definition.kore:315
+  axiom{R} \exists{R} (Val:SortIs{}, \equals{SortIs{}, R} (Val:SortIs{}, LblisNil{}())) [functional{}()] // functional
+//@ definition.kore:327
+  axiom{R} \exists{R} (Val:SortSs{}, \equals{SortSs{}, R} (Val:SortSs{}, Lbls{}(K0:SortInt{}))) [functional{}()] // functional
+//@ definition.kore:328
+  axiom{}\implies{SortSs{}} (\and{SortSs{}} (Lbls{}(X0:SortInt{}), Lbls{}(Y0:SortInt{})), Lbls{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ definition.kore:340
+  axiom{} \or{SortIs{}} (\exists{SortIs{}} (X0:SortInt{}, \exists{SortIs{}} (X1:SortIs{}, LblisCons{}(X0:SortInt{}, X1:SortIs{}))), LblisNil{}(), \bottom{SortIs{}}()) [constructor{}()] // no junk
+//@ definition.kore:345
+  axiom{} \or{SortSs{}} (\exists{SortSs{}} (X0:SortInt{}, Lbls{}(X0:SortInt{})), \exists{SortSs{}} (Val:SortIs{}, inj{SortIs{}, SortSs{}} (Val:SortIs{})), \bottom{SortSs{}}()) [constructor{}()] // no junk

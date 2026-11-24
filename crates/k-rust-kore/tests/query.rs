@@ -120,3 +120,148 @@ fn collections_list_each_roles_symbols_and_the_cells_they_hold() {
         ]
     );
 }
+
+mod cell_collection {
+    //! kk:t405-hook-attribute [ruling.kore] (5)'s reader test, on the shapes it cites:
+    //! t39-cell-collection-map/kore.txt:12, 24, 26, 30, 44, 48 (a Map collection of `<acct>`
+    //! keyed by `<id>`) and t261-cell-nojunk-finite/kore.txt:4, 20, 30, 32, 36, 38 (a Set
+    //! collection of `<x>`), each copied whole with the declarations of the sorts they name.
+
+    use k_rust_kore::kore::ast::{Definition, Sentence, Sort};
+    use k_rust_kore::kore::parser::parse_definition;
+    use k_rust_kore::kore::query::{
+        cell_collection_parts, cell_collection_sort, collection_hooks_node, collections,
+    };
+
+    fn map() -> Definition {
+        parse_definition(include_str!("fixtures/cell-collection-map.kore")).unwrap()
+    }
+
+    fn set() -> Definition {
+        parse_definition(include_str!("fixtures/cell-collection-set.kore")).unwrap()
+    }
+
+    fn symbol<'a>(definition: &'a mut Definition, name: &str) -> &'a mut Sentence {
+        definition.modules[0]
+            .sentences
+            .iter_mut()
+            .find(|sentence| {
+                matches!(sentence, Sentence::SymbolDeclaration { symbol, .. } if symbol.name == name)
+            })
+            .unwrap()
+    }
+
+    fn without(mut definition: Definition, name: &str) -> Definition {
+        definition.modules[0].sentences.retain(|sentence| {
+            !matches!(sentence, Sentence::SymbolDeclaration { symbol, .. } if symbol.name == name)
+        });
+        definition
+    }
+
+    fn sort(name: &str) -> Sort {
+        Sort::Application {
+            name: name.into(),
+            arguments: vec![],
+        }
+    }
+
+    fn names(cells: impl IntoIterator<Item = Sentence>) -> Vec<String> {
+        cells
+            .into_iter()
+            .map(|sentence| match sentence {
+                Sentence::SymbolDeclaration { symbol, .. } => symbol.name.clone(),
+                _ => String::new(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_t39_map_collection_passes_with_its_collection_instance_and_key_cells() {
+        let definition = map();
+        let parts = cell_collection_parts(&definition, "SortAcctCellMap").unwrap();
+        assert!(parts.map && parts.passes());
+        assert_eq!(
+            names(parts.collection_cells.iter().map(|cell| cell.located.sentence.clone())),
+            ["Lbl'-LT-'accts'-GT-'"]
+        );
+        assert_eq!(
+            names(parts.element.map(|element| element.sentence.clone())),
+            ["LblAcctCellMapItem"]
+        );
+        let instances = parts
+            .instances
+            .iter()
+            .map(|instance| (names([instance.cell.located.sentence.clone()]), instance.key_cell))
+            .collect::<Vec<_>>();
+        assert_eq!(instances, [(vec!["Lbl'-LT-'acct'-GT-'".to_owned()], Some(true))]);
+        assert!(cell_collection_sort(&definition, "SortAcctCellMap"));
+    }
+
+    #[test]
+    fn the_t261_set_collection_passes_with_its_collection_and_instance_cells() {
+        let definition = set();
+        let parts = cell_collection_parts(&definition, "SortXCellSet").unwrap();
+        assert!(!parts.map && parts.passes());
+        assert_eq!(
+            names(parts.collection_cells.iter().map(|cell| cell.located.sentence.clone())),
+            ["Lbl'-LT-'xs'-GT-'"]
+        );
+        assert_eq!(parts.instances.len(), 1);
+        assert_eq!(parts.instances[0].key_cell, None);
+        assert!(cell_collection_sort(&definition, "SortXCellSet"));
+    }
+
+    /// Without (a), the collection cell, the sort is not a cell collection's.
+    #[test]
+    fn a_sort_no_cell_takes_is_not_a_cell_collections() {
+        let definition = without(set(), "Lbl'-LT-'xs'-GT-'");
+        assert!(!cell_collection_sort(&definition, "SortXCellSet"));
+        let definition = without(map(), "Lbl'-LT-'accts'-GT-'");
+        assert!(!cell_collection_sort(&definition, "SortAcctCellMap"));
+    }
+
+    /// (b) fails where the element is not declared at an instance cell's sort, and for a Map
+    /// where its key sort is not the instance cell's first argument sort.
+    #[test]
+    fn an_element_not_at_an_instance_cell_fails_the_test() {
+        let mut definition = set();
+        if let Sentence::SymbolDeclaration { argument_sorts, .. } =
+            symbol(&mut definition, "LblXCellSetItem")
+        {
+            *argument_sorts = vec![sort("SortKItem")];
+        }
+        assert!(!cell_collection_sort(&definition, "SortXCellSet"));
+
+        let mut definition = map();
+        if let Sentence::SymbolDeclaration { argument_sorts, .. } =
+            symbol(&mut definition, "LblAcctCellMapItem")
+        {
+            argument_sorts[0] = sort("SortBalCell");
+        }
+        let parts = cell_collection_parts(&definition, "SortAcctCellMap").unwrap();
+        assert_eq!(parts.instances.len(), 1);
+        assert_eq!(parts.instances[0].key_cell, Some(false));
+        assert!(!parts.passes());
+    }
+
+    /// The test is stated at `SET.Set` and `MAP.Map` only: another sort, or one not declared,
+    /// has no parts.
+    #[test]
+    fn the_test_has_no_parts_at_other_sorts() {
+        assert!(cell_collection_parts(&set(), "SortXCell").is_none());
+        assert!(cell_collection_parts(&set(), "SortUndeclared").is_none());
+    }
+
+    #[test]
+    fn collections_report_the_tests_parts_and_the_hook_table_is_exported() {
+        let definition = map();
+        let answer = collections(&definition);
+        assert_eq!(answer.len(), 1);
+        assert!(answer[0].cell_collection.as_ref().unwrap().passes());
+        let hooks = k_rust_kore::json_tree::to_string(&collection_hooks_node(), false);
+        let hooks: serde_json::Value = serde_json::from_str(&hooks).unwrap();
+        assert_eq!(hooks.as_array().unwrap().len(), 4);
+        assert_eq!(hooks[1]["sort"], "MAP.Map");
+        assert_eq!(hooks[2]["element"], "RANGEMAP.elementRng");
+    }
+}

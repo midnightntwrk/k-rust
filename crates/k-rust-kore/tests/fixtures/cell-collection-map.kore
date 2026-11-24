@@ -1,0 +1,13 @@
+[]
+module T39
+  sort SortIdCell{} []
+  sort SortBalCell{} []
+  sort SortAcctCell{} []
+  sort SortAcctsCell{} []
+  hooked-sort SortAcctCellMap{} [concat{}(Lbl'Unds'AcctCellMap'Unds'{}()), element{}(LblAcctCellMapItem{}()), hook{}("MAP.Map"), unit{}(Lbl'Stop'AcctCellMap{}())]
+  hooked-symbol Lbl'Stop'AcctCellMap{}() : SortAcctCellMap{} [function{}(), hook{}("MAP.unit")]
+  symbol Lbl'-LT-'acct'-GT-'{}(SortIdCell{}, SortBalCell{}) : SortAcctCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'accts'-GT-'{}(SortAcctCellMap{}) : SortAcctsCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol Lbl'Unds'AcctCellMap'Unds'{}(SortAcctCellMap{}, SortAcctCellMap{}) : SortAcctCellMap{} [element{}(LblAcctCellMapItem{}()), function{}(), hook{}("MAP.concat"), unit{}(Lbl'Stop'AcctCellMap{}())]
+endmodule []

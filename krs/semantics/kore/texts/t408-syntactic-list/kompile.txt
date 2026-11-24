@@ -1,0 +1,9 @@
+command: kompile --backend haskell lst.k -o out  (cwd: a directory holding lst.k alone, the RULINGS-CONS lane's scratch kompile)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: e1aa98d2b26f7eed05da68d27421a3de2081b6b47a362d8361dcccb190d1de7a
+messages:
+  [Warning] Compiler: Could not find main syntax module with name LST-SYNTAX in
+  definition.  Use --syntax-module to specify one. Using LST as default.
+
+kore.txt: the declaration of the sort Is; the declarations of isCons, isNil and s; the subsort axioms of Is into KItem and Ss and of Ss into KItem; every other axiom of the main module that names isCons, isNil or s (their functional, no-confusion and no-junk axioms). No other sentence of the main module names the three symbols (found with a lister written in Rust on crates/k-rust-kore, over the module's 414 sentences). Written by hand from the kompiled text, cached at /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03/definition.kore, as t406-ctor-algebraic-attribute's: each excerpt follows a line //@ definition.kore:N that names its line in the kompiled definition.kore, and is that line whole, with no attribute taken out, so the three declarations keep their Location and Source attributes, and Source names the scratch path the text was kompiled from. Each excerpt line was checked, through k-rust-kore's parser, to be the sentence of its definition line (15 equal, attributes included). evidence.json holds the fields SCHEMA.md section 4 gives a text entry (inputs, kompile), hashes computed as tools/check.py's answer_hash and sha compute them, and no implementation row.

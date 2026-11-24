@@ -2522,6 +2522,18 @@ wall_s = 2.5
 peak_kib = 473504
 
 [[entry]]
+id = "t408-syntactic-list"
+dir = "texts/t408-syntactic-list"
+key = "ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03"
+command = "kompile --backend haskell lst.k -o out"
+files = ["lst.k"]
+file_sha256 = ["0d25002296928a8d5068609ca08b70fd118161a3d6cc77b33da3ecf5260d078d"]
+exit = 0
+definition_kore_sha256 = "e1aa98d2b26f7eed05da68d27421a3de2081b6b47a362d8361dcccb190d1de7a"
+wall_s = 6.2
+peak_kib = 383812
+
+[[entry]]
 id = "t90-float-literal-forms"
 dir = "texts/t90-float-literal-forms"
 key = "69504b9442e8c68edf2b9578e803e4e0a55cab7b21a61bdb760ac4b5b76fa615"
