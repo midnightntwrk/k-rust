@@ -51,6 +51,7 @@ import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.ConsEntail
+import KcoreSpec.ClosedEntail
 import Std.Data.HashMap
 
 set_option autoImplicit false
@@ -544,24 +545,28 @@ enumerated (`consData`): a datum that matches no item, or a premise the text doe
 certification, never soundness. -/
 
 /-- A generator datum: the item of Γ it names, with the premises that entail it. Dist reads the
-no-confusion image in either order (`swap`). -/
+no-confusion image in either order (`swap`). `noJunkSeq` is K's no-junk item, read from the μ
+sentence of kk:t104's reading free-sequences (ClosedEntail.lean). -/
 inductive ConsDatum where
   | fn (N : String) (g : KoreAML.Gen)
   | inj (N : String) (g : KoreAML.Gen)
   | dist (N : String) (g g' : KoreAML.Gen) (swap : Bool)
   | coh (A B C : String)
+  | noJunkSeq
 
 def ConsDatum.item : ConsDatum → KoreAML.Item
   | .fn N g => KoreAML.Cons.funItem N g
   | .inj N g => KoreAML.Cons.injItem N g
   | .dist N g g' _ => KoreAML.Cons.distItem N g g'
   | .coh A B C => KoreAML.Cons.cohItem A B C
+  | .noJunkSeq => ClosedEntail.seqNoJunkItem
 
 def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .fn N g => ConsEntail.funPremises N g
   | .inj N g => ConsEntail.injPremises N g
   | .dist N g g' swap => ConsEntail.distPremises N g g' swap
   | .coh A B C => ConsEntail.cohPremises A B C
+  | .noJunkSeq => [ClosedEntail.seqMuPrem]
 
 /-- **A datum's premises entail its item**, in every model of definedness. -/
 theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -570,10 +575,11 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .inj _ _, h => ConsEntail.injItem_entailed hD h
   | .dist _ _ _ _, h => ConsEntail.distItem_entailed hD h
   | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
+  | .noJunkSeq, h => ClosedEntail.seqNoJunk_entailed hD (h _ (List.mem_singleton_self _))
 
 /-- The generator data of `c`, as `consItemsK` enumerates its constructor items: per constructor
 sort, Fun, Inj and Dist (both orders) of its generators that are no open generator, then the
-coherence triangles of every chain of `subsorts`. -/
+coherence triangles of every chain of `subsorts`, and K's no-junk item. -/
 def consData (c : Semantics) : List ConsDatum :=
   let n := c.sortName
   let perSort := (consSorts c).flatMap fun N =>
@@ -582,7 +588,7 @@ def consData (c : Semantics) : List ConsDatum :=
       (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
   let coh := c.subsorts.flatMap fun (a, b) =>
     (c.subsorts.filter (·.1 == b)).map fun (_, e) => ConsDatum.coh (n a) (n b) (n e)
-  perSort ++ coh
+  perSort ++ coh ++ [.noJunkSeq]
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
