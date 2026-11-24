@@ -92,6 +92,14 @@ status = "decided"
 lean = "clashKeys' kk:t213 names (priority-40, owise-200), the N = 40 instance"
 
 [[parameter]]
+name = "equation-owise-beside-priority"
+entry = "kk:t212-eq-owise-prio40"
+default = "priority-40"
+reason = "The policy of rule-owise-beside-priority, for equations: an equation's priority is a restriction of its premise, as for rules (kk:t12, re-ruled), so the least number holds; here that is 40. An equation whose marks state other numbers takes the same policy once its entry rules readings (KRS EQ-TWO-NUMBERS); until then executions answer open there."
+status = "decided"
+lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
+
+[[parameter]]
 name = "overload-uncovered-arguments"
 entry = "kk:t407-overload-uncovered"
 reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197 and kk:t407 and checks as-written for a model."
