@@ -1,0 +1,9 @@
+[]
+module T415-IMPORT-ORDER
+  // the imported module is a module of this text, but it appears after this one
+  import T415-IMPORT-ORDER-BASE []
+  symbol Lbla{}() : SortA{} []
+endmodule []
+module T415-IMPORT-ORDER-BASE
+  sort SortA{} []
+endmodule []

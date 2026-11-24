@@ -1,0 +1,48 @@
+id = "t415-import-order"
+kind = "text"
+subject = "A hand-written KORE text whose first module imports a module the text defines only after it: whether the text is a valid KORE definition, and whether it would have a meaning. The validity condition of a KORE definition on import sentences (the imported module appears earlier in the definition; an import comes before the module's other sentences), the class it rules (an import of a later module, of the importing module itself, of a module the text does not define, an import after another sentence), which of its cases would have a definite theory and which none, and what an implementation does with such a text."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration"]
+
+[text]
+files = ["t415-import-order.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text is not a valid KORE definition. Its module T415-IMPORT-ORDER imports T415-IMPORT-ORDER-BASE (t415-import-order.kore:4), which the text defines after it (:7-9), where in a valid definition every import names a module that appears earlier in the definition (definition condition 6a).
+(2) Its meaning. The text would otherwise have a definite theory: a module's scope is its own declarations and those in scope in the modules it imports, wherever in the text they are, so T415-IMPORT-ORDER's theory is the sort SortA, the constant Lbla of sort SortA and no axiom, the theory of the same text with the two modules in the other order. The text is invalid all the same.
+(3) The class: an import sentence that fails condition 6. Each case is invalid; the meaning it would otherwise have differs.
+- An import of a module the text does not define at all (6a: a module that appears nowhere does not appear earlier): no meaning. The module's scope holds the declarations of a module the text does not give, so its signature, and with it which of its patterns are patterns at all, is not determined.
+- An import of a module the text defines later, as here, or of the importing module itself (6a: neither appears earlier): a definite theory, as (2); a module's import of itself adds nothing to its scope.
+- An import after another sentence of its module (6b): a definite theory, the scope being read from the module's imports wherever they stand in it. Every sentence other than an import is a declaration, so "non-import declarations" are the module's other sentences.
+(4) What an implementation does. It refuses the text, naming this entry (kk:t415-import-order). It may say that the text has no meaning only for an undefined import; otherwise it refuses the text as invalid KORE. It does not reorder the modules, move the import, or drop an import it cannot resolve."""
+reason = '''
+(1) The condition. A valid KORE definition conforms to the grammar and to six conditions (kore-syntax.md:301); the sixth is on import sentences: the imported module appears earlier in the definition, the modules being topologically sorted (6a), and the import appears before any non-import declaration of its module (6b) (kore-syntax.md:316-318). T415-IMPORT-ORDER imports T415-IMPORT-ORDER-BASE at its line 4, and the text defines T415-IMPORT-ORDER-BASE at lines 7-9, after it; a definition is a sequence of modules (kore-syntax.md:286), so the imported module does not appear earlier, and the text is no valid definition.
+(2) Whether the text would have a meaning. KORE's text is silent on whether a text that fails a condition is read, so it is argued per case from the rules that give a module its theory. A declaration is in scope in a module if it appears there or is in scope, transitively, in a module it imports (kore-syntax.md:320); the rule names the imported module and not its place, and it reads the module's imports, not their place among its sentences. Within a module the order of non-import sentences is not significant (kore-syntax.md:321). So for an import of a later module, of the module itself, or an import after another sentence, the scope, the signature it gives, and the module's theory are what they would be with the modules sorted and the import first: the theory is definite. An import of a module the text does not have is different: the scope then holds the declarations in scope in that module, which the text does not give, so the module's signature is not determined, and with it neither which of its sentences are patterns of its signature (kk:t412-ill-sorted-application (1)) nor its theory.
+(3) The class. 6a asks that the imported module "appears earlier in the definition". A module the definition does not define appears nowhere in it, so not earlier: an undefined import fails 6a, and so does an import of the importing module itself, which is not earlier than itself. 6b asks the import to come "before any non-import declarations in the module"; a sentence is a single declaration (kore-syntax.md:241), so a non-import declaration is any sentence that is not an import. Which module an import names is determined only when module names are unique, condition 5 (kk:t414-duplicate-declaration); a text failing both is ruled by t414 first.
+(4) What follows for an implementation. Validity is what kore-syntax.md states a definition must meet (kore-syntax.md:301), so an implementation refuses an invalid text, whatever it would otherwise mean, and names this entry. Where (2) argues no meaning, an undefined import, the refusal may say so; otherwise it says that the text is invalid KORE.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:316-318 (K 7.1.337)"
+quote = "6.  In any import sentence, a. the imported module appears earlier in the definition, i.e. the modules in the definition are topologically sorted; b. the sentence appears before any non-import declarations in the module."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:241 (K 7.1.337)"
+quote = "A sentence is a single declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:286 (K 7.1.337)"
+quote = "A definition is a non-empty sequence of modules."
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-definition.ts (772 import sentences): no text imports a module it does not define (6a, 0 of 193), none imports a module it defines later (6a, 0), and none has an import after another sentence of its module (6b, 0). Each of the three control texts in native/evidence/validity-census/controls is counted once."
