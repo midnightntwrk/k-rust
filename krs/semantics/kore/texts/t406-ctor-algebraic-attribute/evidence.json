@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t406-ctor-algebraic-attribute.k": "548adce3cef2f2355c8eb990920ffa6b38d622a20f959549c4eb6611f5b7a5de"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t406-ctor-algebraic-attribute.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "4f8b5130d20bdd6d9a522c689c27b87548b2a1df52d0e4cc99c7343e9c090082",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}
