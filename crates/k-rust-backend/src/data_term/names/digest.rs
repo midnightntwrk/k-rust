@@ -99,6 +99,7 @@ impl Writer {
         } = rule;
         let RuleAttributes {
             priority,
+            numbers,
             // What the readable part calls the sentence.
             label: _,
             unique_id: _,
@@ -176,6 +177,15 @@ impl Writer {
             self.text(b's', &sort);
         }
         self.number(b'p', u64::from(*priority));
+        // Marks of one number are their rank; marks of several state each candidate, so two
+        // rules that differ there are told apart (and every other rule's digest is unchanged).
+        if numbers.several().is_some() {
+            let candidates = numbers.candidates();
+            self.number(b'm', candidates.len() as u64);
+            for candidate in candidates {
+                self.number(b'm', candidate);
+            }
+        }
         self.number(b'b', u64::from(*simplification));
         self.number(b'b', u64::from(*preserves_definedness));
         self.number(b'b', u64::from(*smt_lemma));

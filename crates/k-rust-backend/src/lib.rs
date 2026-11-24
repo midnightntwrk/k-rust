@@ -39,6 +39,7 @@ pub mod proof;
 pub mod provided_hooks;
 pub mod rewrite;
 pub mod rule;
+pub(crate) mod rule_order;
 pub mod search;
 pub mod session;
 pub mod short_circuit;

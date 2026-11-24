@@ -61,6 +61,8 @@ mod provided_hooks;
 mod rewrite;
 #[path = "backend/rule_index.rs"]
 mod rule_index;
+#[path = "backend/rule_order.rs"]
+mod rule_order;
 #[path = "backend/search.rs"]
 mod search;
 #[path = "backend/set_aside_equations.rs"]

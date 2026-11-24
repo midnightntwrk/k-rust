@@ -70,7 +70,6 @@ use k_rust_kore::kore::walk;
 use k_rust_kore::measure::{self, Algorithm, Counter};
 use k_rust_kore::names::{
     DEFAULT_RULE_PRIORITY, KoreAttribute, MalformedAttribute, OWISE_RULE_PRIORITY, WellKnownSymbol,
-    rule_priority,
 };
 
 use crate::{
@@ -683,6 +682,23 @@ impl CellIndex {
             )
     }
 
+    /// Whether no term is matched by both a pattern keyed `self` and one keyed `other`: one of
+    /// them is `None`, which matches nothing, or they are two distinct rigid keys (a free
+    /// constructor, a domain value, a collection), which the matcher refutes against each other.
+    /// Every other pair may meet: a wildcard, an overloaded head through a common overload, an
+    /// `anywhere` head through its equations.
+    pub(crate) fn apart(&self, other: &Self) -> bool {
+        let rigid = |key: &Self| {
+            matches!(
+                key,
+                Self::Constructor(_) | Self::Value(_) | Self::Map | Self::List | Self::Set
+            )
+        };
+        matches!(self, Self::None)
+            || matches!(other, Self::None)
+            || (rigid(self) && rigid(other) && self != other)
+    }
+
     /// The key of a conjunction `left /\ right`. The matcher matches each conjunct against the
     /// same term, so the conjunction is refuted where either conjunct is, and the key must still
     /// cover every term that both conjuncts' keys cover. A function conjunct is `Anything` and
@@ -742,6 +758,86 @@ impl RuleIndex {
 
     pub fn cells(&self) -> &[CellIndex] {
         &self.0
+    }
+
+    /// Whether no `<k>` cell is matched by both a rule's cell with these keys and one with
+    /// `other`'s: at some position the two keys are apart ([`CellIndex::apart`]). Two rules may
+    /// still match one subject through two of its cells ([`left_sides_apart`]).
+    pub(crate) fn apart(&self, other: &Self) -> bool {
+        self.0.len() == other.0.len()
+            && self
+                .0
+                .iter()
+                .zip(&other.0)
+                .any(|(left, right)| left.apart(right))
+    }
+}
+
+/// Whether no term is matched by both left-hand sides: their roots are apart, or both reach their
+/// one `<k>` cell along one path ([`k_cell_path`]) and the keys of those cells
+/// ([`RuleIndex::apart`]) are apart. A root is keyed as a `<k>` cell item is, and as there a key
+/// read from a domain value an open literal may have put there is widened.
+///
+/// The cell keys alone do not show it: a rule's one `<k>` cell may be matched against any of a
+/// subject's several cells (threads under a collection), so two rules keyed on distinct heads
+/// may both match a subject, each through another cell. Along a path of free constructor
+/// applications and injections the matcher pairs the rule's cell with the subject's term at that
+/// same position, so two rules with one such path meet the subject's one term there.
+pub(crate) fn left_sides_apart(
+    definition: &BackendDefinition,
+    left: &IndexedRewriteRule,
+    right: &IndexedRewriteRule,
+) -> bool {
+    let root = |rule: &IndexedRewriteRule| match cell_index(definition, &rule.lhs, KeySide::Rule) {
+        CellIndex::Value(_) | CellIndex::None if rule.computed_attributes.open_literal_in_lhs => {
+            CellIndex::Anything
+        }
+        key => key,
+    };
+    if root(left).apart(&root(right)) {
+        return true;
+    }
+    let path = |rule: &IndexedRewriteRule| k_cell_path(definition, &rule.lhs);
+    matches!(
+        (path(left), path(right)),
+        (Some(left_path), Some(right_path)) if left_path == right_path
+    ) && left.index.apart(&right.index)
+}
+
+/// The path to the one `<k>` cell of a rule's left-hand side, when every term on the way is a
+/// free constructor application outside every overload relation (the symbol and the argument
+/// position the path takes at each) or an injection. `None` when the side holds no cell or
+/// several, or a collection, a function, an equation head, an overloaded head or a conjunction
+/// lies on the way, where the cell may meet a subject's term at another position.
+fn k_cell_path(definition: &BackendDefinition, term: &Term) -> Option<Vec<(Name, usize)>> {
+    if term.attributes().k_cells() != 1 {
+        return None;
+    }
+    let mut path = Vec::new();
+    let mut term = term;
+    loop {
+        match term.kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => {
+                if symbol.is(WellKnownSymbol::KCell) {
+                    return Some(path);
+                }
+                if symbol.attributes.head_role() != HeadRole::FreeConstructor
+                    || definition.overloads().is_overloaded(&symbol.name)
+                {
+                    return None;
+                }
+                let (position, argument) = arguments
+                    .iter()
+                    .enumerate()
+                    .find(|(_, argument)| argument.attributes().k_cells() > 0)?;
+                path.push((symbol.name.clone(), position));
+                term = argument;
+            }
+            TermKind::Injection { term: operand, .. } => term = operand,
+            _ => return None,
+        }
     }
 }
 
@@ -1065,6 +1161,81 @@ pub struct RuleAttributes {
     /// lesser one. An axiom with this attribute is made by the compiler from the overload
     /// relation, so the pair is what names it.
     pub overload: Option<(Name, Name)>,
+    /// The numbers the axiom's marks state, read as K's text reads them; [`Self::priority`] is
+    /// the backend's rank, the least of them.
+    pub numbers: RuleNumbers,
+}
+
+/// The number `owise{}()` states (kk:t02-step-successors [ruling.kore] (1); user_manual.md
+/// 1739-1741).
+pub const OWISE_NUMBER: u64 = 200;
+
+/// The number of an axiom no mark gives one (kk:t02-step-successors [ruling.kore] (1)).
+pub const UNSTATED_NUMBER: u64 = DEFAULT_RULE_PRIORITY as u64;
+
+/// The numbers an axiom's marks state, as K's text reads them (kk:t02-step-successors
+/// [ruling.kore] (1)): each `priority` attribute's decimal numeral of digits only, compared as
+/// numbers, [`OWISE_NUMBER`] for `owise{}()`, and [`UNSTATED_NUMBER`] where no mark states one.
+///
+/// A rule has one number. Marks that state several leave it open which one it has
+/// ([`SeveralNumbers`]); a run answers that point only where the order of the rewrite axioms at
+/// its sort differs between them (`definition::PriorityOrder`), and elsewhere every candidate
+/// gives the one order.
+#[derive(Clone, Default, Eq, PartialEq)]
+pub struct RuleNumbers {
+    /// The numbers the `priority` attributes state, each once.
+    pub stated: BTreeSet<u64>,
+    /// Whether `owise{}()` is among the marks.
+    pub owise: bool,
+}
+
+/// The form of marks that state more than one number.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum SeveralNumbers {
+    /// Two or more `priority` attributes stating different numbers, owise's 200 a candidate
+    /// beside them where `owise{}()` is written too (kk:t410-two-priority-attributes; its
+    /// ruling's form and kk:t424-rewrite-owise-beside-another-priority (6)).
+    TwoNumbers,
+    /// `owise{}()` beside `priority` attributes stating one number other than 200
+    /// (kk:t424-rewrite-owise-beside-another-priority).
+    OwiseBeside,
+}
+
+/// On one line, also under `{:#?}`, so that a rendering of a rule lists its numbers in one line.
+impl std::fmt::Debug for RuleNumbers {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "RuleNumbers {{ stated: {:?}, owise: {} }}",
+            self.stated, self.owise
+        )
+    }
+}
+
+impl RuleNumbers {
+    /// Every number the axiom may have: one where the marks state one.
+    pub fn candidates(&self) -> BTreeSet<u64> {
+        let mut candidates = self.stated.clone();
+        if self.owise {
+            candidates.insert(OWISE_NUMBER);
+        }
+        if candidates.is_empty() {
+            candidates.insert(UNSTATED_NUMBER);
+        }
+        candidates
+    }
+
+    /// The form of the marks, where they state more than one number. Marks that state one number
+    /// twice (`"40"` and `"040"`, or `owise{}()` with `"200"`) are of no form.
+    pub fn several(&self) -> Option<SeveralNumbers> {
+        if self.stated.len() >= 2 {
+            Some(SeveralNumbers::TwoNumbers)
+        } else if self.owise && self.stated.len() == 1 && !self.stated.contains(&OWISE_NUMBER) {
+            Some(SeveralNumbers::OwiseBeside)
+        } else {
+            None
+        }
+    }
 }
 
 /// One axiom sentence: its KORE `Source` and `Location` attributes, each absent when the
@@ -1157,11 +1328,35 @@ pub enum AxiomError {
     MalformedEquation,
     MalformedArgumentBinder,
     Unexpected,
+    /// An equation whose `simplification` attribute stands beside a `priority` or `owise` mark:
+    /// several numbers on an equation, which no catalogue entry rules.
     ConflictingPriorities(Vec<&'static str>),
+    /// A `priority` attribute whose string is no decimal numeral of digits only
+    /// (kk:t409-priority-not-numeral).
     InvalidPriority(String),
+    /// A stated number of 255 or more, which the backend does not rank (ticket
+    /// krust-priority-numbers); the text is valid KORE.
+    UnsupportedPriority(String),
+    /// An equation whose marks state several numbers ([`SeveralNumbers`]), which no catalogue
+    /// entry rules for equations.
+    EquationSeveralNumbers(Vec<u64>),
     InvalidConcreteness(String),
     ConcretenessOverlap(String),
     MalformedAttribute(String),
+}
+
+impl AxiomError {
+    /// Whether the axiom is valid KORE that the backend does not run (its message says
+    /// `unsupported:` and names a ticket), not a text the backend cannot read.
+    #[must_use]
+    pub fn is_unsupported(&self) -> bool {
+        matches!(
+            self,
+            Self::ConflictingPriorities(_)
+                | Self::UnsupportedPriority(_)
+                | Self::EquationSeveralNumbers(_)
+        )
+    }
 }
 
 impl From<MalformedAttribute> for AxiomError {
@@ -1194,12 +1389,30 @@ impl std::fmt::Display for AxiomError {
                 .write_str("the axiom is an implication whose conclusion is not an equation"),
             Self::ConflictingPriorities(attributes) => write!(
                 formatter,
-                "the attributes {} each set the priority, and an axiom may have one of them",
+                "unsupported: the attributes {} each state an equation's number, and no catalogue \
+                 entry rules an equation of several numbers (ticket equation-several-priorities); \
+                 the text is valid KORE",
                 attributes.join(", ")
             ),
             Self::InvalidPriority(value) => write!(
                 formatter,
-                "the priority '{value}' is not a whole number below {OWISE_RULE_PRIORITY}"
+                "the priority '{value}' is no decimal numeral of digits only"
+            ),
+            Self::UnsupportedPriority(value) => write!(
+                formatter,
+                "unsupported: the priority '{value}' is {OWISE_RULE_PRIORITY} or more, which this \
+                 backend does not rank (ticket krust-priority-numbers); the text is valid KORE"
+            ),
+            Self::EquationSeveralNumbers(numbers) => write!(
+                formatter,
+                "unsupported: the marks of an equation state the numbers {}, and no catalogue \
+                 entry rules an equation of several numbers (ticket equation-several-priorities); \
+                 the text is valid KORE",
+                numbers
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
             Self::InvalidConcreteness(text) => write!(
                 formatter,
@@ -1273,6 +1486,14 @@ pub fn classify_axiom(
     let attributes = RuleAttributes::parse(syntax_attributes)?;
     if let Some(facts) = algebraic_axiom_roots(pattern, syntax_attributes) {
         return facts.map(|_| None);
+    }
+    // Marks that state several numbers are ruled for rewrite axioms (`RuleNumbers`); an
+    // equation's are ruled by no entry.
+    if !matches!(pattern, kore::Pattern::Rewrites { .. }) && attributes.numbers.several().is_some()
+    {
+        return Err(AxiomError::EquationSeveralNumbers(
+            attributes.numbers.candidates().into_iter().collect(),
+        ));
     }
     match pattern {
         kore::Pattern::Rewrites { left, right, .. } => {
@@ -1784,8 +2005,10 @@ impl<'a> VariableRenaming<'a> {
             executable,
             origins: _,
             overload,
+            numbers,
         } = left;
         *priority == right.priority
+            && *numbers == right.numbers
             && *label == right.label
             && *unique_id == right.unique_id
             && *simplification == right.simplification
@@ -5079,36 +5302,73 @@ fn rename_concreteness(
     attributes
 }
 
+/// The number a `priority` (or `simplification`) attribute's string states: a decimal numeral of
+/// digits only, compared as a number, a leading zero changing nothing
+/// (kk:t420-priority-numerals). Any other string states no number
+/// (kk:t409-priority-not-numeral).
+fn stated_number(value: &str) -> Result<u64, AxiomError> {
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(AxiomError::InvalidPriority(value.to_owned()));
+    }
+    value
+        .parse()
+        .map_err(|_| AxiomError::UnsupportedPriority(value.to_owned()))
+}
+
+/// The backend's rank for a stated number: the backend ranks in a byte whose largest value is
+/// owise's, so it does not run a number of 255 or more (ticket krust-priority-numbers).
+fn backend_rank(number: u64, written: &str) -> Result<u8, AxiomError> {
+    u8::try_from(number)
+        .ok()
+        .filter(|&rank| rank < OWISE_RULE_PRIORITY)
+        .ok_or_else(|| AxiomError::UnsupportedPriority(written.to_owned()))
+}
+
 impl RuleAttributes {
     pub fn parse(attributes: &kore::Attributes) -> Result<Self, AxiomError> {
-        let priority = attributes
-            .string(KoreAttribute::Priority)?
-            .map(str::to_owned);
-        let simplification_priority = attributes
-            .string_or_empty(KoreAttribute::Simplification)?
-            .map(str::to_owned);
+        let priorities = attributes.strings(KoreAttribute::Priority)?;
+        let simplification_priority = attributes.string_or_empty(KoreAttribute::Simplification)?;
         let owise = attributes.has(KoreAttribute::Owise);
-        let present = [
-            priority.as_ref().map(|_| KoreAttribute::Priority.as_str()),
-            simplification_priority
-                .as_ref()
-                .map(|_| KoreAttribute::Simplification.as_str()),
-            owise.then_some(KoreAttribute::Owise.as_str()),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>();
-        if present.len() > 1 {
+        // A simplification's number is its own attribute's; beside a priority or owise mark it
+        // is an equation with several numbers, which no catalogue entry rules.
+        if simplification_priority.is_some() && (!priorities.is_empty() || owise) {
+            let present = [
+                (!priorities.is_empty()).then_some(KoreAttribute::Priority.as_str()),
+                Some(KoreAttribute::Simplification.as_str()),
+                owise.then_some(KoreAttribute::Owise.as_str()),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
             return Err(AxiomError::ConflictingPriorities(present));
         }
-        let priority = if owise {
-            OWISE_RULE_PRIORITY
-        } else {
-            priority
-                .or(simplification_priority)
-                .map(|value| rule_priority(&value).ok_or(AxiomError::InvalidPriority(value)))
-                .transpose()?
-                .unwrap_or(DEFAULT_RULE_PRIORITY)
+        let mut stated = BTreeSet::new();
+        for value in priorities {
+            stated.insert(if value.is_empty() {
+                UNSTATED_NUMBER
+            } else {
+                stated_number(value)?
+            });
+        }
+        let numbers = RuleNumbers { stated, owise };
+        let priority = match simplification_priority {
+            Some("") => DEFAULT_RULE_PRIORITY,
+            Some(value) => backend_rank(stated_number(value)?, value)?,
+            None => {
+                for &number in &numbers.stated {
+                    backend_rank(number, &number.to_string())?;
+                }
+                let least = *numbers.candidates().first().expect("an axiom has a number");
+                // An owise rule keeps the backend's owise rank: the backend orders it after
+                // every explicit rank (`OWISE_RULE_PRIORITY`), where K's text gives it 200
+                // (ticket krust-priority-numbers; the definition refuses a sort where the two
+                // orders can differ).
+                if owise && least == OWISE_NUMBER {
+                    OWISE_RULE_PRIORITY
+                } else {
+                    backend_rank(least, &least.to_string())?
+                }
+            }
         };
         let label = attributes.string(KoreAttribute::Label)?.map(str::to_owned);
         let unique_id = attributes
@@ -5118,6 +5378,7 @@ impl RuleAttributes {
             .unwrap_or_else(|| UNKNOWN_UNIQUE_ID.into());
         Ok(Self {
             priority,
+            numbers,
             label,
             unique_id,
             simplification: attributes.has(KoreAttribute::Simplification),
@@ -6205,20 +6466,84 @@ mod tests {
         );
     }
 
+    /// The numbers each mark states (kk:t02-step-successors [ruling.kore] (1)): a rewrite axiom
+    /// whose marks state several keeps them all and ranks by the least
+    /// (`rule_order` answers where the readings differ); an equation's several numbers are
+    /// unsupported; a priority beside `simplification` is unsupported.
     #[test]
-    fn rejects_conflicting_priority_attributes() {
+    fn several_numbers_are_kept_on_a_rewrite_and_unsupported_on_an_equation() {
+        let rewrite = |attributes: &str| {
+            classify(&format!(
+                r#"axiom{{}} \rewrites{{S{{}}}}(
+                    \and{{S{{}}}}(lhs{{}}(), \top{{S{{}}}}()), rhs{{}}()
+                ) [{attributes}]"#
+            ))
+        };
+        let Ok(Some(ClassifiedAxiom::Rewrite { attributes, .. })) =
+            rewrite(r#"priority{}("10"), owise{}()"#)
+        else {
+            panic!("expected a rewrite rule")
+        };
+        assert_eq!(attributes.priority, 10);
+        assert_eq!(
+            attributes.numbers.several(),
+            Some(SeveralNumbers::OwiseBeside)
+        );
+        assert_eq!(
+            attributes.numbers.candidates(),
+            BTreeSet::from([10, OWISE_NUMBER])
+        );
+        let Ok(Some(ClassifiedAxiom::Rewrite { attributes, .. })) =
+            rewrite(r#"priority{}("60"), priority{}("40")"#)
+        else {
+            panic!("expected a rewrite rule")
+        };
+        assert_eq!(attributes.priority, 40);
+        assert_eq!(
+            attributes.numbers.several(),
+            Some(SeveralNumbers::TwoNumbers)
+        );
+        let Ok(Some(ClassifiedAxiom::Rewrite { attributes, .. })) =
+            rewrite(r#"priority{}("40"), priority{}("040")"#)
+        else {
+            panic!("expected a rewrite rule")
+        };
+        assert_eq!(
+            (attributes.priority, attributes.numbers.several()),
+            (40, None)
+        );
+        let Ok(Some(ClassifiedAxiom::Rewrite { attributes, .. })) =
+            rewrite(r#"priority{}("200"), owise{}()"#)
+        else {
+            panic!("expected a rewrite rule")
+        };
+        assert_eq!(
+            (attributes.priority, attributes.numbers.several()),
+            (OWISE_RULE_PRIORITY, None)
+        );
         assert_eq!(
             classify(
-                r#"axiom{} \rewrites{S{}}(
-                    \and{S{}}(lhs{}(), \top{S{}}()), rhs{}()
-                ) [priority{}("10"), owise{}()]"#
+                r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(f{}(), g{}()))
+                    [priority{}("40"), owise{}()]"#
             ),
-            Err(AxiomError::ConflictingPriorities(vec!["priority", "owise"]))
+            Err(AxiomError::EquationSeveralNumbers(vec![40, OWISE_NUMBER]))
         );
+        assert_eq!(
+            classify(
+                r#"axiom{R} \implies{R}(\top{R}(), \equals{S{}, R}(f{}(), g{}()))
+                    [priority{}("40"), simplification{}()]"#
+            ),
+            Err(AxiomError::ConflictingPriorities(vec![
+                "priority",
+                "simplification"
+            ]))
+        );
+        assert!(AxiomError::EquationSeveralNumbers(vec![]).is_unsupported());
     }
 
     /// An `owise` rule ranks after every explicit priority, so no explicit priority names its
-    /// rank: a rule ranked beside the `owise` rules would be their alternative.
+    /// rank. A number the byte does not rank is valid KORE the backend does not run; a string
+    /// that is no numeral of digits only states no number (kk:t409-priority-not-numeral).
     #[test]
     fn owise_ranks_after_every_explicit_priority() {
         let rank = |attributes: &str| {
@@ -6235,9 +6560,15 @@ mod tests {
         };
         assert_eq!(rank("owise{}()"), Ok(OWISE_RULE_PRIORITY));
         assert_eq!(rank(r#"priority{}("254")"#), Ok(254));
+        assert_eq!(rank(r#"priority{}("060")"#), Ok(60));
+        for unranked in ["255", "300", "99999999999999999999999"] {
+            let error = rank(&format!(r#"priority{{}}("{unranked}")"#)).unwrap_err();
+            assert_eq!(error, AxiomError::UnsupportedPriority(unranked.into()));
+            assert!(error.is_unsupported());
+        }
         assert_eq!(
-            rank(r#"priority{}("255")"#),
-            Err(AxiomError::InvalidPriority("255".into()))
+            rank(r#"priority{}("+40")"#),
+            Err(AxiomError::InvalidPriority("+40".into()))
         );
     }
 
@@ -6610,6 +6941,7 @@ mod tests {
                 executable: true,
                 origins: vec![],
                 overload: None,
+                numbers: RuleNumbers::default(),
             },
         );
         assert_eq!(

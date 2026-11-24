@@ -354,6 +354,10 @@ fn witness_rule(lhs: &Term, rhs: &Term, origins: Vec<RuleOrigin>) -> Arc<Rewrite
         executable: true,
         origins,
         overload: None,
+        numbers: crate::rule::RuleNumbers {
+            stated: std::collections::BTreeSet::from([u64::from(WITNESS_PRIORITY)]),
+            owise: false,
+        },
     };
     Arc::new(make_rule(
         lhs.clone(),

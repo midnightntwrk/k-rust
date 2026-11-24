@@ -453,6 +453,32 @@ impl Attributes {
         }
     }
 
+    /// The string of every application of `attribute`, in written order: each must be `[String(s)]`
+    /// (else an error, as `string`). An attribute may be written more than once, and the order of
+    /// attributes is never significant (kore-syntax.md:228), so a reader that needs one value
+    /// decides what several mean; it does not take the first.
+    pub fn strings(&self, attribute: KoreAttribute) -> Result<Vec<&str>, MalformedAttribute> {
+        self.0
+            .iter()
+            .filter_map(|pattern| match pattern {
+                Pattern::Application { symbol, arguments } if symbol.name == attribute.as_str() => {
+                    Some(arguments.as_slice())
+                }
+                _ => None,
+            })
+            .map(|arguments| match arguments {
+                [Pattern::String(value)] => value.as_utf8().map_err(|_| MalformedAttribute {
+                    attribute,
+                    expected: "one UTF-8 string",
+                }),
+                _ => Err(MalformedAttribute {
+                    attribute,
+                    expected: "one string",
+                }),
+            })
+            .collect()
+    }
+
     /// As `string`, and `[]` → `Some("")` (`simplification` without a priority).
     pub fn string_or_empty(
         &self,

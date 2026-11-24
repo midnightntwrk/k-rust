@@ -65,11 +65,14 @@ use crate::support::{
 /// kind, which the rendering already shows, so the pins were re-taken with it and still state
 /// the results they were taken from. A result's count of polls (`ExecutionResult::polls`) was
 /// added later still and is left out, whatever its value: it counts the work, not the result.
+/// A rule's numbers (`RuleAttributes::numbers`, one line) were added after that and are left
+/// out: they restate the marks its rank was read from.
 fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     let rendered = format!("{value:#?}")
         .lines()
         .filter(|line| {
             !line.trim().starts_with("polls: ")
+                && !line.trim().starts_with("numbers: RuleNumbers {")
                 && !matches!(
                     line.trim(),
                     "state_matches: None,"

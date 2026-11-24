@@ -744,6 +744,21 @@ impl<'r> SequentialGuards<'r> {
     }
 }
 
+/// The step from `pattern` where the order of the rewrite axioms at its sort is an open point
+/// (`rule_order`): it gives no successors and names the point, whichever rule would apply, since
+/// the readings of the point give the sort's rules different guards (t410's and t424's
+/// [ruling.kore], "Where it bears").
+fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<RewriteResult> {
+    let (point, rule) = definition.open_rule_order(|| pattern.term.sort())?;
+    Some(RewriteResult::Indeterminate {
+        pattern: pattern.clone(),
+        reason: IndeterminateReason::OpenPoint {
+            rule_id: rule.to_owned(),
+            point,
+        },
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
     definition: &BackendDefinition,
@@ -759,6 +774,9 @@ pub(super) fn rewrite_step_all(
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
     let _span = measure::algorithm_span(Algorithm::BackendRewriteStep);
+    if let Some(open) = open_rule_order(definition, pattern) {
+        return Ok(open);
+    }
     let subject = subject_index(definition, &pattern.term);
     let priority_groups = applicable_rewrite_groups(definition, &subject);
     if priority_groups.is_empty() {
@@ -845,6 +863,9 @@ pub(crate) fn rewrite_step_all_first_group_for_tests(
     assume_initial_defined: bool,
 ) -> Stoppable<RewriteResult> {
     let _span = measure::algorithm_span(Algorithm::BackendRewriteStep);
+    if let Some(open) = open_rule_order(definition, pattern) {
+        return Ok(open);
+    }
     let subject = subject_index(definition, &pattern.term);
     let priority_groups = applicable_rewrite_groups(definition, &subject);
     if priority_groups.is_empty() {
@@ -1389,6 +1410,9 @@ pub(super) fn rewrite_step_any(
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
     let _span = measure::algorithm_span(Algorithm::BackendRewriteStep);
+    if let Some(open) = open_rule_order(definition, pattern) {
+        return Ok(open);
+    }
     let subject = subject_index(definition, &pattern.term);
     let priority_groups = applicable_rewrite_groups(definition, &subject);
     if priority_groups.is_empty() {

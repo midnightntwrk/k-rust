@@ -19,6 +19,20 @@ impl OpenPoint {
     pub const T207: Self = Self {
         id: "kk:t207-hook-result-sort",
     };
+
+    /// kk:t410-two-priority-attributes: the number of a rewrite axiom whose priority attributes
+    /// state two or more numbers, where the order of the rewrite axioms at the run's sort differs
+    /// between them (`rule_order`).
+    pub const T410: Self = Self {
+        id: "kk:t410-two-priority-attributes",
+    };
+
+    /// kk:t424-rewrite-owise-beside-another-priority: the number of a rewrite axiom marked
+    /// `owise{}()` beside a priority of another number, where the order of the rewrite axioms at
+    /// the run's sort differs between the two (`rule_order`).
+    pub const T424: Self = Self {
+        id: "kk:t424-rewrite-owise-beside-another-priority",
+    };
 }
 
 impl std::fmt::Display for OpenPoint {

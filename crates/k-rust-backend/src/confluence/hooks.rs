@@ -243,6 +243,7 @@ impl Builder<'_, '_> {
                 sentence: None,
             }],
             overload: None,
+            numbers: crate::rule::RuleNumbers::default(),
         };
         self.rules.push(make_rule(
             lhs,
