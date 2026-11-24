@@ -19,9 +19,7 @@
 # test/constructs/modifiers.py run --check: the modifier computation over every same_as /
 # differs_from pair (the texts from kfix.py's cache, `kcore sem-fields`, no kompile) equals the
 # committed test/constructs/modifiers.txt. Then
-# test/constructs/kklink.py: every Kore-in-K entry id a row or a fixture names (kk) is an entry of
-# krs/semantics/kore, and every row's kk_sha is that entry's present ruling hash (a row whose hash
-# is not current is reported stale, not failed). Then
+# (kklink.py, which checked rows' kk and kk_sha against krs/semantics/kore, is retired: test/RETIRED.toml.) Then
 # test/constructs/provisional.py: no entry of ../core-manifest.toml is provisional (outside its
 # allowance: an entry a pending ticket owes, pinned by declaration), and each entry
 # relabelled stable names the rows.toml entries it leaves refused or parameter, or the sentence "no
@@ -102,7 +100,6 @@ python3 -I test/constructs/units.py || rc=1
 python3 -I test/constructs/closed.py || rc=1
 python3 -I test/constructs/modifiers.py check || rc=1
 python3 -I test/constructs/modifiers.py run --check || rc=1
-python3 -I test/constructs/kklink.py || rc=1
 python3 -I test/constructs/provisional.py || rc=1
 python3 -I test/constructs/silentkeys.py || rc=1
 python3 -I test/constructs/e6map.py --check || rc=1

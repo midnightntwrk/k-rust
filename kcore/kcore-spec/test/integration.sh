@@ -67,7 +67,9 @@
 #   agree       `kcore agree` over test/agree.jsonl, the cases built from the reference backends' cached
 #               results (test/agree.sh, test/agree.expected; after corpus, whose extraction holds
 #               the cases' definitions)
-#   agree-kore-in-k  `kcore agree` over kk/agree-kore-in-k.jsonl, the kore-in-k corpus's 61 cases
+#   (retired 2026-11-24: agree-kore-in-k, kk-tie, kk-tie-data, kk-tie-atvalues and the TieKk* test/X
+#               files, the tie of KCore to the old kore.k; test/RETIRED.toml says why and what replaces them)
+#   (was) agree-kore-in-k  `kcore agree` over kk/agree-kore-in-k.jsonl, the kore-in-k corpus's 61 cases
 #               against each backend's recorded finals (kk/agree-kore-in-k.py builds the case file
 #               and the kompiled texts in .lake/kore-in-k; kk/agree-kore-in-k.expected);
 #               `skipped` (neither ok nor red) when .lake/kore-in-k is absent: the texts are built
@@ -138,7 +140,7 @@ testxFiles() {
   local f
   for f in "$1"/test/*.lean; do
     case $(basename "$f" .lean) in
-      Pins|PinsPeano|PinsKimp|PinsKk|Axioms|Witnesses|ConeV|ReviewCone|PrintNames|Member|PredSorted|TieKimpHints|TieKimpAtValues|TieKimpRefuted|TieKimpReach|TieKkAtValues|TieKkRefuted|TieKkCountEmpty) continue;;
+      Pins|PinsPeano|PinsKimp|PinsKk|Axioms|Witnesses|ConeV|ReviewCone|PrintNames|Member|PredSorted|TieKimpHints|TieKimpAtValues|TieKimpRefuted|TieKimpReach|TieKkAtValues|TieKkRefuted|TieKkCountEmpty|TieKk|TieKkAttrs|TieKkCeilLemmaFnUndecided|TieKkCons|TieKkDecls|TieKkFns|TieKkNoJunk|TieKkOwise|TieKkRegistry|TieKkRules|TieKkSig|TieKkW2|TotalsAgreeKk) continue;;
     esac
     echo "test/$(basename "$f" .lean)"
   done
@@ -247,10 +249,6 @@ axiomsPackages() {
   done
   [ $n -gt 0 ] || { echo "no row package"; return 1; }
 }
-agreeKoreInK() {
-  [ -d .lake/kore-in-k ] || { echo "texts not built"; return 77; }
-  test/agree.sh kk/agree-kore-in-k.jsonl kk/agree-kore-in-k.expected
-}
 predSorted() {
   [ -d .lake/regen/peano ] || { echo "no regenerated peano (test/regen.sh)"; return 1; }
   gen/build.sh .lake/regen/peano > "$R/pred-sorted-build.log" 2>&1 \
@@ -330,7 +328,7 @@ fi
 LP=$(lake env printenv LEAN_PATH)
 
 # native checks
-order="$order regen roundtrip corpus corpus-closed agree agree-kore-in-k imp-kompile imp-tie kk-tie kk-tie-data kk-kompile"
+order="$order regen roundtrip corpus corpus-closed agree imp-kompile imp-tie kk-kompile"
 order="$order imp-account kk-account"
 check regen scoreboard test/regen.sh -j "$J"
 check roundtrip scoreboard test/roundtrip.sh
@@ -338,17 +336,14 @@ check corpus scoreboard python3 -I test/corpus.py -j "$J" --expected test/corpus
 check corpus-closed required python3 -I -B test/constructs/closed.py corpus --log .lake/corpus/log \
   --expected test/corpus.expected
 check agree scoreboard test/agree.sh
-check agree-kore-in-k scoreboard agreeKoreInK
 check imp-kompile scoreboard test/imp-kompile.sh
 check imp-tie scoreboard test/imp-tie.sh
-check kk-tie scoreboard test/kk-tie.sh
-check kk-tie-data scoreboard python3 -I kk/tie-data.py --check
 check kk-kompile scoreboard test/kk-kompile.sh
 check imp-account required test/imp-account.sh
 check kk-account required test/kk-account.sh
 
 # Lean checks, the longest first
-order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone guards member not-plain"
+order="$order pins pins-peano pins-kimp imp-tie-atvalues axioms witnesses cone guards member not-plain"
 order="$order open-gen pred-sorted user self-tests"
 testx=""
 while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n; done
@@ -357,7 +352,6 @@ pool pred-sorted scoreboard predSorted
 pool pins-peano required test/pins-peano.sh
 pool pins-kimp required test/pins-kimp.sh
 pool imp-tie-atvalues required test/imp-tie-atvalues.sh
-pool kk-tie-atvalues required test/kk-tie-atvalues.sh
 pool member scoreboard test/member.sh
 pool not-plain scoreboard test/not-plain.sh
 pool open-gen required openGen

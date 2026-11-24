@@ -42,6 +42,8 @@ axiom from the expected list); each mutation makes the file fail. What the resta
 
 ## The integration run: `test/integration.sh`
 
+Retired on 2026-11-24, and listed with the reason and what replaces each in `test/RETIRED.toml`: the rows agree-kore-in-k, kk-tie, kk-tie-data and kk-tie-atvalues, the test/X files `TieKk*` and `TotalsAgreeKk`, and `test/constructs/kklink.py`. Recorded runs below that name them are history.
+
 One command, from anywhere, run alone in its workspace (the library and `kcore` are built by it,
 from whatever `.lake/build` holds). It prints one table (check, kind, verdict, seconds, note) and
 keeps the logs in `.lake/integration/`. The exit status is 1 only when a `required` row is not `ok`;
@@ -67,7 +69,6 @@ added after that run gives the time of one run of its command alone.
 | cone | required | `test/ConeV.lean` writes cone (v) to `.lake/cone-v.txt`; `test/cone-row.sh` runs `test/cone.py`, which compares its declaration names, line count, each declaration's own line count and each declaration's text with `../core-cone.txt` (or `$KCORE_CONE`), whose texts are read at the revision its `# computed at git REV` line names, printing what was added, removed, resized or changed; never rewrites it (`test/cone-freeze.sh` writes it) | the committed cone | 2 |
 | silent-keys | required | `python3 -I test/constructs/silentkeys.py`: `core-manifest.toml`'s rows and key counts for `silentTable` are the table's keys, read from the sources (the registry hook or KORE name of each) | exits 0 | 0 |
 | imp-tie-atvalues | required | `test/imp-tie-atvalues.sh`: the files of imp-tie's record that import the generated package (`test/TieKimpAtValues.lean`, `test/TieKimpRefuted.lean`, `test/TieKimpReach.lean`), each over its own build of examples/ref-kimp in `.lake/pins/kimp-tie` with `#axioms_here` appended, whose verdict the row requires; required since 2026-11-21: these files hold C14 theorems of row imp, and their axioms are checked here only (C5 part 2) | every file checks, with its verdict | 111 |
-| kk-tie-atvalues | required | `test/kk-tie-atvalues.sh`: the same of kk-tie's record (`test/TieKkAtValues.lean`, `test/TieKkRefuted.lean`, `test/TieKkCountEmpty.lean`), over examples/ref-kk in `.lake/pins/kk-tie`; required for the same reason, row KORE in K | every file checks, with its verdict | 185 |
 | open-gen | required | `test/open-gen.sh`: the generator's packages for the texts with an open generator (commctor, openrule, idemctor, bandctor) and their user modules (`test/open-gen/NS/User.lean`), built in `.lake/open-gen`; then `#axioms_modules NS` over each package with its user module; required: the packages' axioms are checked here only (C5 part 2) | builds; each package's axioms within the three | 250 |
 | imp-account | required | `test/imp-account.sh`: row imp, read (DONE-0 C9 parts 1 and 6): `kcore account` on ref-kimp's text refuses nothing (no sentence classified refused, no stage refusal, nothing read and unaccounted, nothing refused by the account), `parse: ok; wf true`, `coreOK: true`, no constructor the text does not declare, and the account equals `test/imp-account.expected`; prints the reading notes the text uses | exits 0 | 1 |
 | kk-account | required | `test/kk-account.sh`: row KORE in K, read (C10 part 1): `kcore account` on ref-kk's text, the `text` of `test/kk-kompile.toml` (whose SHA-256 kk-kompile checks), refuses nothing, `parse: ok; wf true`, `coreOK: true`; no expected file (the conditions are the criterion's); prints the reading notes the text uses (ruleRightDefined 10, owiseAsPriority 9) | exits 0 | 1 |
@@ -77,10 +78,8 @@ added after that run gives the time of one run of its command alone.
 | roundtrip | scoreboard | `test/roundtrip.sh` | `test/roundtrip.expected` | 38 |
 | corpus | scoreboard | `test/corpus.py`: the reference cache's kompiled texts, extracted once into `.lake/corpus/defs` (by sha256 prefix, `index.json` names the entries), each through `kcore gen TEXT PKG Cov --core`; `clean` when no refusal is printed, `coreOK` when `kcore gen` succeeds | `test/corpus.expected` (one line a text) | 30 |
 | agree | scoreboard | `test/agree.sh`: `kcore agree test/agree.jsonl` (after corpus: the cases' texts are its extraction) | `test/agree.expected` (one line a case) | 1 |
-| agree-kore-in-k | scoreboard | `test/agree.sh kk/agree-kore-in-k.jsonl kk/agree-kore-in-k.expected`: the kore-in-k corpus's cases (section "The kore-in-k corpus"); its kompiled texts in `.lake/kore-in-k`, built once by hand (that section); `skipped` (neither `ok` nor `red`) when `.lake/kore-in-k` is absent, the note `texts not built` | `kk/agree-kore-in-k.expected` (one line a case and backend) | 4 |
 | imp-kompile | scoreboard | `test/imp-kompile.sh`: the kompile command recorded for ref-kimp's text (`test/imp-kompile.toml`) is within the option set the rows are stated for, and the text has the recorded SHA-256 (nothing is kompiled) | exits 0 | 0 |
 | imp-tie | scoreboard | `test/imp-tie.sh`: the record of ref-kimp's tie per class (`test/imp-tie.toml`) has the account's classes and counts, `tieClasses`' directions, and names stated theorems (nothing is run as Lean) | exits 0 | 0 |
-| kk-tie | scoreboard | `test/kk-tie.sh`: `test/imp-tie.sh`'s checks on ref-kk's record (`test/kk-tie.toml`), the account read from the record's `[layer1]` file (nothing is run as Lean) | exits 0 | 0 |
 | kk-kompile | scoreboard | `test/kk-kompile.sh`: the same as imp-kompile of the command recorded for ref-kk's text (`test/kk-kompile.toml`), kore.k's kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled) | exits 0 | 0 |
 | member | scoreboard | `test/member.sh` | exits 0 | 5 |
 | not-plain | scoreboard | `test/not-plain.sh`: the generator's text for a definition that is not `plain`, on peano (`--core`) and prio (`--wf`) | builds | 122 |
@@ -269,6 +268,8 @@ catalogue names for its `kore.k` (at c42 the finals of `value-false`, which the 
 its `kore.k` reaches by a route the text excludes). `catalogue-differences.toml` lists nothing.
 
 ## The kore-in-k corpus: `kk/agree-kore-in-k.jsonl`
+
+Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which built this file through the corpus's Python encoder, is deleted; the committed file is the record of its last build.
 
 An external case file: the 52 cases of the kore-in-k corpus (`krs/semantics/kore` on the kore-in-k
 branch, its README), each a small K definition chosen by mutation testing of a KORE interpreter to

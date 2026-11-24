@@ -1,0 +1,20 @@
+# Checks retired on 2026-11-24, and why. A retired check is not run and is not a failure; what it
+# checked is recorded evidence of its last run, not a current claim. Each entry says what replaces it.
+
+[[retired]]
+check = "test/constructs/kklink.py (constructs.sh)"
+was = "every Kore-in-K entry id a rows.toml row names exists in krs/semantics/kore, and each row's kk_sha is that entry's ruling hash, through krs/semantics/kore/tools/check.py --ruling-sha"
+why = "it ran KORE-in-K's Python encoder tools, which the native kore.k replaces; rows.toml is evidence only, so its kk and kk_sha are no longer checked"
+replaced_by = "the native kore.k's catalogue, which owns its rulings; KCore cites a ruling as kk:ID or kk:ID#reading"
+
+[[retired]]
+check = "kk/agree-kore-in-k.py, kk/compare.py, integration row agree-kore-in-k"
+was = "KCore's answers on the Kore-in-K cases, built through the corpus's Python encoder (tools/korek.py)"
+why = "they import the encoder that the native kore.k removes; no new Python that touches KORE lands"
+replaced_by = "kink-flow compare over the native corpus, with KCore as an implementation"
+
+[[retired]]
+check = "integration rows kk-tie, kk-tie-data, kk-tie-atvalues; test/X files TieKk*, TotalsAgreeKk"
+was = "the per-sentence tie of KCore's reading to the kompiled text of the old kore.k (test/kk-tie.toml, kk/tie-data.py)"
+why = "a per-text tie, which the generic tie replaces (kcore-reset plan, M0); the old kore.k is replaced by the native one"
+replaced_by = "the verified tie checker over spec k (M1), applied to the native kore.k's kompiled text"
