@@ -23,9 +23,10 @@ module KORE-NATIVE-SYNTAX
 
   // Comments are whitespace: a non-nested block comment, a line comment to the next line feed,
   // and one of space, tab, line feed, vertical tab, form feed, carriage return (`\n-\r`). One
-  // regex: as three `|`-separated #Layout productions of a user module, k-rust reports
-  // Error[DuplicateKLabel] (Symbol _KORE-NATIVE-SYNTAX_#Layout is not unique); and `\f` in a
-  // k-rust regex is the letter f, not a form feed, hence the range.
+  // regex, written when k-rust refused three `|`-separated #Layout productions of a user module
+  // with Error[DuplicateKLabel]; since k-rust 49b42e2ee a layout production has no generated
+  // symbol, so three no longer share one label, and the one regex is kept. `\f` in a k-rust
+  // regex is the letter f, not a form feed, hence the range.
   syntax #Layout ::= r"(\\/\\*([^\\*]|(\\*+([^\\*\\/])))*\\*+\\/)|(\\/\\/[^\\n]*)|([\\ \\t\\n-\\r])"
 
   // <identifier> ::= ['A'..'Z','a'..'z'] (['A'..'Z','a'..'z','0'..'9','\'','-'])*
