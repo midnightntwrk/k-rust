@@ -224,7 +224,8 @@ def mapHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
    (mapKeys, fun vs => match vs with | [.map _ m] => some (.set Srt.set (keysOf m)) | _ => none)]
 
 /-- Sets. `_Set_` is the union of two disjoint sets, undefined where they share a member (as
-`_Map_` is undefined where two maps share a key; KCORE-SPEC.md Q29); `|Set` is the union of any
+`_Map_` is undefined where two maps share a key): SET.concat's nilpotence, kk:t405 `[ruling.kore]`
+(4) at the library Set. At a cell Set the overlap is open (kk:t207 (5)); `|Set` is the union of any
 two sets. `<=Set` is true where every member of the first set is a member of the second
 (domains.md 780-786: inclusion; the sentence at 782 speaks of two different sets, where a subset is
 a strict subset), so true at two equal sets. -/

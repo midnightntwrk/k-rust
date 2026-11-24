@@ -529,11 +529,9 @@ theorem witness_isSome : ∀ (G : List (String × List KP)) (q : KP),
 /-! ## The text's theory -/
 
 /-- The text's full theory under the chosen readings: `specFull k ∪ readingsFull k Rs Cs Hs`.
-
-TODO (owner, L2c): add `Spec.hookSpec k` (t405's hook models, a schema: the equations at literal
-tuples and `\not(\ceil(f(..)))` at stated-none points) as a third union member once L2c's
-Spec.lean lands, so that `SchemaDomains` can be discharged against it; the proofs here read the
-union only through `sat_textSentences` and `sat_definedness`, which stay as they are. -/
+`specFull` holds t405's hook models (`Spec.hookSpec`, a schema: the equations at literal tuples and
+`\not(\ceil(f(..)))` at stated-none points); `certify1` reads the finite sentences only, so an item
+the schema alone gives is not certified yet. -/
 def theory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
     (k : Kore.Definition) : Premises KoreAML.Sym :=
   Spec.specFull k ∪ Spec.readingsFull k Rs Cs Hs

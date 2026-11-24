@@ -51,7 +51,7 @@ inductive Key where
   | conv (C : Spec.ConvReading)
 
 def allKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr,
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .cellSetDedup,
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock, .conv .kFreeSequences,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten]
