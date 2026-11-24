@@ -1151,7 +1151,8 @@ module KORE-NATIVE
   // axiom stands alone at the start's sort (badBears): there its guard is \bottom under every
   // candidate and the closure holds its one disjunct (t409 [ruling.kore], "Where it bears"), so the
   // step reads its number against no other and any candidate gives the one run. 50 is one,
-  // unread-is-50's.
+  // unread-is-50's: the axiom's one candidate here, and its span below (spanOf), from which
+  // ruleList reads the number the step uses.
   rule candsOf(badNum) => SetItem(50)
   rule candsOf(_) => .Set [owise]
   // The span of candsOf(M), case by case: withOwise's adds 200 to its Set's.
@@ -1302,7 +1303,7 @@ module KORE-NATIVE
   //     (badBears): its candidates (50, an integer the attribute states, and every number under
   //     unstated) lie on both sides of every other axiom's number, so its guard, the other's and
   //     the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). Alone at S its guard is
-  //     \bottom under every candidate and the step runs, with the number candsOf gives it;
+  //     \bottom under every candidate and the step runs, with the number spanOf gives it, 50;
   //   kk:t410-two-priority-attributes, a rule stating two numbers, where the order at S differs
   //     between them (orderVaries); its form presupposes that every priority argument is digits
   //     only (t410 [ruling.kore]), so t409 comes first;

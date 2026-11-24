@@ -109,9 +109,9 @@ const ONE_SIDED: { name: string; side: "reference" | "krust"; reason: string }[]
     side: "reference",
     reason:
       "the reference's sort predicate of #Layout; both declare the sort, and krust declares the predicate isS only for " +
-      "a sort whose role has one, which parser scaffolding such as #Layout has not " +
-      "(crates/k-rust/src/kast/sort_role.rs:243-267, used at crates/k-rust/src/kompile/passes/generate_sort_helpers.rs:106-120; " +
-      "its test pins is#Layout absent, :747)",
+      "a sort whose role has one (crates/k-rust/src/kast/sort_role.rs:243-267, used at " +
+      "crates/k-rust/src/kompile/passes/generate_sort_helpers.rs:106-120), which a #-prefixed sort, parser scaffolding, " +
+      "has not (sort_role.rs:117-118, 162-172); generate_sort_helpers.rs's test pins is#Layout absent (:747)",
   },
   {
     name: "Lbl'Hash'KConfigValue",
