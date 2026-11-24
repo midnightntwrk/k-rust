@@ -56,6 +56,13 @@ cases = "texts/*/kore-k.toml"
 [[program]]
 cases = "malformed/*/kore-k.toml"
 
+# The controls (README.md, "Controls"): hand-written KORE programs, no catalogue entries, each with
+# an axiom of kk:t409's, kk:t410's or kk:t424's form where the form does not bear (alone at its sort,
+# or beside numbers outside its interval only); end.toml beside each states and argues its end. The
+# pattern is relative to the corpus root, as the two above are.
+[[program]]
+cases = "native/controls/*/kore-k.toml"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's three inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

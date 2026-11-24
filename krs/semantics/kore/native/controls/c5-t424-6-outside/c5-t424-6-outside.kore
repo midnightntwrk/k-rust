@@ -1,0 +1,19 @@
+[]
+module C5-T424-6-OUTSIDE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // r: a => b with owise{}() (200), priority{}("40") and priority{}("60"), three numbers; r': a => c
+  // with priority{}("30"), a number below r's interval [40, 200]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) [owise{}(), priority{}("40"), priority{}("60")]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) [priority{}("30")]
+endmodule []

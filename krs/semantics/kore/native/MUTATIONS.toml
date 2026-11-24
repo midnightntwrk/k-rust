@@ -19,6 +19,9 @@
 #     one number state that number (kk:t02-step-successors (1))
 #   final: a configuration no rule applies to is final, and the step's successors are the results
 #     of the applying rules of the least number (kk:t02-step-successors (2), kk:t06-final-configuration)
+#   t409: a rewrite axiom with a priority attribute of another form leaves the closure at its sort
+#     open where another rewrite axiom stands at that sort, and alone at its sort keeps every
+#     sentence's form (kk:t409-priority-not-numeral [ruling.kore], "Where it bears")
 #   t410: a rewrite axiom whose priority attributes state two numbers leaves the closure at its
 #     sort open where the order of two rewrite axioms of that sort differs between the numbers
 #     (another axiom's number q with N1 <= q <= N2): neither number is the axiom's there
@@ -238,3 +241,17 @@ misunderstanding = "owise{}() beside a priority attribute of another number give
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))"
   replace = "rule numOfMarks(marks(nums(N, K, span(_, _)), true)) => nums(SetItem(200), K, span(200, 200))"
+
+# --- where the forms bear (t409, t410, t424; KK-POSTL6, the controls) ---------------------------
+
+[[mutation]]
+id = "opens-wherever-the-form-stands"
+misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves the closure at its sort open wherever it stands at the start's sort, alone or beside numbers outside its interval only: the narrowed open predicates (badBears for t409, formMeets for t410's and t424's orderVaries and numbersFixed) replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading each entry once had [premise: t409, t410, t424]. Each control of native/controls/ has one such axiom where it does not bear, so each kills it under the form it holds"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"
+  replace = "rule badBears(Rs) => anyNum(Rs, badNum)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> (ofForm(M, F) andBool (meets(Seen, M, Fixed) orBool meets(Rs, M, Fixed)))"
+  replace = "=> ofForm(M, F)"

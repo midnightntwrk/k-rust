@@ -1,0 +1,13 @@
+[]
+module C4-T424-ALONE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // r: a => b with owise{}() (200) and priority{}("40"), two numbers, alone at SortS{}
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) [owise{}(), priority{}("40")]
+endmodule []

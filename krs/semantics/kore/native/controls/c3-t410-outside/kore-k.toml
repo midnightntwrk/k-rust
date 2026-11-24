@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3-t410-outside.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, r = a => b with priority{}("40") and priority{}("60"), the form
+#   of kk:t410-two-priority-attributes's point (readings priority-smaller, 40, and priority-larger,
+#   60), beside r' = a => c with priority{}("61"), one digits-only attribute, so the number 61
+#   (kk:t02-step-successors [ruling.kore] (1)). The text states that a, b and c each denote one
+#   element and that no two share one. It is kk:t410-two-priority-attributes's text with r''s number
+#   moved from 50, inside [40, 60], to 61, outside it.
+#   The end. kk:t410-two-priority-attributes [ruling.kore], "Where it bears": the forms differ only
+#   "where another rewrite axiom of its sort has a number q with N1 <= q <= N2", and "An axiom of the
+#   form ... beside axioms of numbers outside that interval only, keeps every sentence's form". Here
+#   N1 = 40, N2 = 60 and q = 61 > N2, so by kk:t02-step-successors [ruling.kore] (1) every sentence
+#   keeps the one form both readings give: under either, r's number is below 61, so A for r holds no
+#   disjunct (\bottom{SortS{}}()) and r is unrestricted, and A_61 is r's App, a, which holds the element
+#   of a, so r' is restricted to \and(a, \not(a)) and applies nowhere. By the closure (2) the element
+#   of a (one, stated) steps to the element of b alone, which exists (one, stated; result restriction
+#   (3)). The element of b is in neither left side (b shares no element with a, stated), so it has no
+#   successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
+
+[inputs]
+DEF = { "$file" = "c3-t410-outside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3-T410-OUTSIDE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

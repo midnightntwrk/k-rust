@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4-t424-alone.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, one rewrite axiom r = a => b whose attributes are owise{}() and
+#   priority{}("40"): owise beside priority attributes stating one number other than 200, the form of
+#   kk:t424-rewrite-owise-beside-another-priority's point, its readings priority-attribute (40) and
+#   priority-owise (200). No other rewrite axiom stands at SortS{}. The text states that a and b each
+#   denote one element and that they share none.
+#   The end. kk:t424-rewrite-owise-beside-another-priority [ruling.kore], "Where it bears": the forms
+#   differ only "where another rewrite axiom of its sort has a number q with min(N, 200) <= q <=
+#   max(N, 200)", and "An axiom of the form alone at its sort ... keeps every sentence's form
+#   (kk:c61-rule-owise-prio40-only's text is one)". This text is such an axiom alone at its sort, so by
+#   kk:t02-step-successors [ruling.kore] (1) every sentence keeps the one form both readings give: A_40
+#   and A_200 are both \bottom{SortS{}}(), r is unrestricted, and the closure (2) at SortS{} has r's
+#   disjunct alone. The element of a (one, stated) steps to the element of b alone, which exists (one,
+#   stated; result restriction (3)); the element of b is in no left side (a and b share no element,
+#   stated), so it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}.
+
+[inputs]
+DEF = { "$file" = "c4-t424-alone.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4-T424-ALONE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -18,6 +18,12 @@
 //     module.
 //   - malformed/<id>/: every malformed program with `end.toml`, which holds by hand its module and
 //     its end, in `[end]`, in the form of `[ruling.kore].end`. Its text is `<id>.kore`.
+//   - native/controls/<id>/: every control program with `end.toml`, by the rule named
+//     CONTROLS_ARGUE_THEIR_END below: as a malformed program's, with a third key `argument`.
+// CONTROLS_ARGUE_THEIR_END: a control is no catalogue entry and no malformed program, so no
+// `[ruling.kore].end` and no README row states its end; its `end.toml` states the end by hand and
+// `argument` derives it from the entries' rulings, citing each by full id. The document carries the
+// argument as its comment, so that the end and its argument are read together.
 // One rule leaves a program unwritten, by name (`CONDITIONED_END_WAITS`): a `finals` end one of
 // whose patterns is no term (an application of symbols to terms, a variable or a domain value),
 // read through the binding's KORE parser (`parseKore`) and judged on its typed KORE JSON. Under
@@ -71,6 +77,13 @@ type KorePattern = { tag: string; args?: KorePattern[] };
 const CONDITIONED_END_WAITS =
   "a conditioned finals end waits for the normal-form ruling (../SCHEMA.md 2.3, \"The patterns\")";
 
+// The rule that reads the control programs (the head of this file), and their directory.
+const CONTROLS_ARGUE_THEIR_END =
+  "a control is no catalogue entry: end.toml states its end by hand and argues it from the entries' rulings";
+const CONTROLS_DIR = "native/controls";
+// The directories whose `kore-k.toml` this file writes, for `--check`'s unwritten files.
+const PROGRAM_DIRS = ["texts", "malformed", CONTROLS_DIR];
+
 // A term: an application of symbols to terms, a variable, or a domain value. Any other node is a
 // connective, and a finals pattern holding one carries a condition.
 function isTerm(p: KorePattern): boolean {
@@ -91,6 +104,7 @@ interface Program {
   text: string;        // the `.kore` file, relative to the program's directory
   module: string;
   end: End;
+  argument?: string;   // a control's, CONTROLS_ARGUE_THEIR_END
 }
 
 class Refusal extends Error {}
@@ -200,6 +214,28 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     }
     out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed });
   }
+  for (const name of sortedDirs(CONTROLS_DIR)) {
+    const id = `${CONTROLS_DIR}/${name}`;
+    const endFile = path.join(corpusRoot, id, "end.toml");
+    if (!fs.existsSync(endFile)) continue;
+    const doc = readToml(endFile);
+    const keys = Object.keys(doc).sort();
+    if (JSON.stringify(keys) !== JSON.stringify(["argument", "end", "module"])) {
+      throw new Refusal(`${id}/end.toml: keys must be module, end and argument (${CONTROLS_ARGUE_THEIR_END}), found ${JSON.stringify(keys)}`);
+    }
+    if (typeof doc.module !== "string") throw new Refusal(`${id}/end.toml: module is not a string`);
+    if (typeof doc.argument !== "string" || doc.argument.trim() === "") throw new Refusal(`${id}/end.toml: argument is not a non-empty string`);
+    const text = `${name}.kore`;
+    const modules = binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames();
+    if (!modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
+    const where = `${id}/end.toml end`;
+    const parsed = endOf(doc.end, where);
+    if (conditioned(binding, parsed, where)) {
+      waiting.add(id);
+      continue;
+    }
+    out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed, argument: doc.argument.trim() });
+  }
   return out;
 }
 
@@ -249,10 +285,14 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     throw new Refusal(`${p.id}: the printed answer does not read back as the term built`);
   }
   const toml = (s: string): string => JSON.stringify(s);   // a TOML basic string
+  const argument = p.argument === undefined
+    ? []
+    : [`#`, `# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):`, ...p.argument.split("\n").map((l) => `#   ${l}`)];
   return [
     `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
     `# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.`,
     `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
+    ...argument,
     ``,
     `[inputs]`,
     `DEF = { "$file" = ${toml(p.text)} }`,
@@ -312,7 +352,7 @@ function main(): number {
       differ++;
     }
   }
-  for (const dir of ["texts", "malformed"]) {
+  for (const dir of PROGRAM_DIRS) {
     for (const name of sortedDirs(dir)) {
       const file = `${dir}/${name}/kore-k.toml`;
       if (fs.existsSync(path.join(corpusRoot, file)) && !docs.has(file)) {

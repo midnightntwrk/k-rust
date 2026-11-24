@@ -1,0 +1,19 @@
+[]
+module C3-T410-OUTSIDE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // r: a => b with two priority attributes, "40" and "60"; r': a => c with priority{}("61"), a
+  // number just above r's interval [40, 60]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) [priority{}("40"), priority{}("60")]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) [priority{}("61")]
+endmodule []

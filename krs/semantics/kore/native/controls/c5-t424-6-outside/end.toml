@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c5-t424-6-outside (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C5-T424-6-OUTSIDE"
+argument = '''
+The text: at the one sort SortS{}, r = a => b with owise{}(), priority{}("40") and
+priority{}("60"), beside r' = a => c with priority{}("30"), the number 30
+(kk:t02-step-successors [ruling.kore] (1)). The text states that a, b and c each denote one
+element and that no two share one.
+r's form. kk:t424-rewrite-owise-beside-another-priority [ruling.kore], the form: owise beside
+priority attributes that "state two or more" numbers is "kk:t410-two-priority-attributes's point,
+with owise's 200 a candidate beside the numbers they state (reason (6); t02 (1): owise{}() gives
+200), so that it bears where another rewrite axiom of the sort has a number q between the least
+and the largest of those numbers and 200, both included". r's candidates are 40, 60 and 200
+(kk:t410-two-priority-attributes (3): where three or more numbers are stated each is a candidate),
+and the interval is [40, 200].
+The end. q = 30 lies below 40, outside [40, 200], so the point does not bear here: "An axiom of the
+form ... beside axioms of numbers outside that interval only, keeps every sentence's form"
+(kk:t410-two-priority-attributes [ruling.kore], "Where it bears"), and by kk:t02-step-successors
+[ruling.kore] (1) every sentence keeps the one form all candidates give. Under every candidate r's
+number is above 30: A_30 holds no disjunct, so r' is unrestricted; r's A holds r''s App, a, which
+holds the element of a, so r is restricted to \and(a, \not(a)) and applies nowhere. By the closure
+(2) the element of a (one, stated) steps to the element of c alone, which exists (one, stated;
+result restriction (3)). The element of c is in neither left side (c shares no element with a,
+stated), so it has no successor and is final (kk:t06-final-configuration). The end is {Lblc{}()}.
+'''
+
+[end]
+finals = ["Lblc{}()"]

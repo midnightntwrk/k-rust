@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2-t410-alone.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, one rewrite axiom r = a => b whose attributes are
+#   priority{}("40") and priority{}("60"), two digits-only priority attributes stating two numbers:
+#   the form of kk:t410-two-priority-attributes's point, its readings priority-smaller (40) and
+#   priority-larger (60). No other rewrite axiom stands at SortS{}. The text states that a and b each
+#   denote one element and that they share none.
+#   The end. kk:t410-two-priority-attributes [ruling.kore], "Where it bears": the forms differ "for one
+#   axiom of the form whose stated numbers range from N1 to N2, where another rewrite axiom of its sort
+#   has a number q with N1 <= q <= N2", and "An axiom of the form alone at its sort ... keeps every
+#   sentence's form". Here no other axiom has a number, so by kk:t02-step-successors [ruling.kore] (1)
+#   ("A sentence whose form is the same under every candidate keeps that form") the theory is the one
+#   both readings give: A_40 and A_60 are both \bottom{SortS{}}(), r is unrestricted, and the closure (2)
+#   at SortS{} has r's disjunct alone. The element of a (one, stated) steps to the element of b alone,
+#   which exists (one, stated; result restriction (3)); the element of b is in no left side (a and b
+#   share no element, stated), so it has no successor and is final (kk:t06-final-configuration). The
+#   end is {Lblb{}()}.
+
+[inputs]
+DEF = { "$file" = "c2-t410-alone.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2-T410-ALONE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
