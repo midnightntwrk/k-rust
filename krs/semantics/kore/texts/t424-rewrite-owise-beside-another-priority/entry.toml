@@ -103,3 +103,10 @@ text = "kompile 7.1.337 writes the pair owise{}(), priority{}(\"40\") on a rewri
 [[note]]
 implementation = "krust"
 text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), 2026-11-24) read the hand-written text, one module of 12 sentences, and find it valid (validity() is null); start.kore parses as a pattern (parseKore). Evidence only."
+
+[default]
+parameter = "rule-owise-beside-priority"
+policy = "least-candidate"
+picks = ["priority-attribute", "priority-owise"]
+decided_by = "KCore"
+reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (t424 (6))."

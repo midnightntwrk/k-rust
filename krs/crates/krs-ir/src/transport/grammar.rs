@@ -1834,16 +1834,14 @@ pub struct DescriptorRulePriority {
 }
 
 impl DescriptorRulePriority {
-    /// The rank K gives an `owise` rule or equation: after the default priority.
+    /// The number K gives an `owise` rule or equation (kk:t04-rule-priority-owise).
     pub const OWISE: u32 = 200;
-    /// The largest rule priority k-rust ranks.
-    pub const MAX: u32 = 254;
 
     /// The provenance role this priority must carry on a sentence of `kind`,
     /// or `None` when the kind has no priority or the pair is invalid.
     ///
     /// A transition carries `owise` (value 200, [`ProvenanceRole::RuleOwise`])
-    /// or `priority = N` ([`ProvenanceRole::RulePriority`], `N <= 254`); an
+    /// or `priority = N` ([`ProvenanceRole::RulePriority`], any `u32`); an
     /// equation carries `priority = N` ([`ProvenanceRole::EquationPriority`])
     /// or `owise` (value 200, [`ProvenanceRole::EquationOwise`]).
     #[must_use]
@@ -1852,7 +1850,7 @@ impl DescriptorRulePriority {
         let valid = match kind {
             SentenceKind::Transition => {
                 (role == ProvenanceRole::RuleOwise && self.value == Self::OWISE)
-                    || (role == ProvenanceRole::RulePriority && self.value <= Self::MAX)
+                    || role == ProvenanceRole::RulePriority
             }
             SentenceKind::Equation => {
                 role == ProvenanceRole::EquationPriority

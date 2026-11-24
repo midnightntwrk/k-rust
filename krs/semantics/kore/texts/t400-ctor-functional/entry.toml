@@ -120,3 +120,9 @@ consequence = "The at-most-one part of each written functional axiom of a constr
 [[note]]
 implementation = "kcore"
 text = "KCore's Cons-Fun items at the constructor productions of a K text rest on the written functional axioms. They are no erratum under kk:t400-ctor-functional#one-value; under #at-least-one their at-most part would be one, so while this entry is unsettled, excluding nothing, the K-level faithfulness of those items rests on #one-value as a named hypothesis; KCore's form of the item differs from kompile's (\\exists Val. Val = c(K0)) only up to that equivalence. At kseq and dotk, Cons-Fun rests on kk:t397-functional-attribute-alone#functional-axiom while t397 is unsettled."
+
+[default]
+parameter = "constructor-term-value-count"
+reading = "one-value"
+decided_by = "KCore"
+reason = "A configuration is a ground term taken as one state. Under at-least-one a term may denote several states, and a step from it would not be a step from one configuration."

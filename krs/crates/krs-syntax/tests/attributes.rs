@@ -395,6 +395,10 @@ fn equation_accepts_owise_or_one_priority_and_anchors_them() {
     let anchors = priority.provenance().unwrap();
     assert_eq!(anchors.len(), 1);
     assert_eq!(anchors[0].role(), ProvenanceRole::EquationPriority);
+
+    // K's text sets a priority no largest value; the IR carries every `u32`.
+    let edge = krs_syntax::EquationAttribute::parse_source("priority = 4294967295").unwrap();
+    assert_eq!(edge.priority(), Some(u32::MAX));
 }
 
 #[test]
@@ -412,12 +416,7 @@ fn equation_rejects_owise_with_priority_out_of_range_and_duplicates() {
                 reason: "owise applies where no other rule or equation applies, which no priority orders; write one of them",
             },
         ),
-        (
-            "priority = 255",
-            SyntaxErrorKind::InvalidRuleKey {
-                reason: "k-rust ranks rule priorities 0..=254",
-            },
-        ),
+        ("priority = 4294967296", SyntaxErrorKind::PriorityBeyondIr),
         (
             "priority = 40, priority = 41",
             SyntaxErrorKind::DuplicateArgument { name: "priority" },
@@ -487,6 +486,9 @@ fn simplification_accepts_empty_or_one_typed_priority() {
     let anchors = hinted.provenance().unwrap();
     assert_eq!(anchors.len(), 1);
     assert_eq!(anchors[0].role(), ProvenanceRole::SimplificationPriority);
+
+    let edge = krs_syntax::SimplificationAttribute::parse_source("priority = 4294967295").unwrap();
+    assert_eq!(edge.priority(), Some(u32::MAX));
 }
 
 #[test]
@@ -504,10 +506,7 @@ fn simplification_rejects_unknown_duplicate_and_invalid_hints() {
             "priority = 1, priority = 2",
             SyntaxErrorKind::DuplicateArgument { name: "priority" },
         ),
-        (
-            "priority = 4294967296",
-            SyntaxErrorKind::RustSyntax("number too large to fit in target type".into()),
-        ),
+        ("priority = 4294967296", SyntaxErrorKind::PriorityBeyondIr),
         (
             "label = 1",
             SyntaxErrorKind::InvalidArgumentValue {
@@ -706,8 +705,27 @@ fn rule_accepts_a_transition_priority_and_anchors_its_literal() {
         owise.transition_priority(),
         Some((ProvenanceRole::RuleOwise, 200))
     );
-    let edge = krs_syntax::RuleAttribute::parse_source("priority = 254").unwrap();
-    assert_eq!(edge.priority(), Some(254));
+    let edge = krs_syntax::RuleAttribute::parse_source("priority = 4294967295").unwrap();
+    assert_eq!(edge.priority(), Some(u32::MAX));
+}
+
+/// A priority above 2^32-1 is refused as KRS's own limit, the range its IR carries, under a code
+/// of its own: K's text sets a priority no largest value, so the text is not called invalid.
+#[test]
+fn a_priority_beyond_the_ir_is_krs_own_limit() {
+    let error = krs_syntax::RuleAttribute::parse_source("priority = 4294967296").unwrap_err();
+    assert_eq!(error.kind(), &SyntaxErrorKind::PriorityBeyondIr);
+    assert_eq!(
+        error.to_string(),
+        "priority exceeds 2^32-1, the range KRS's IR carries"
+    );
+    assert_eq!(
+        krs_diagnostic::ToDiagnostic::to_diagnostic(&error)
+            .code
+            .as_str(),
+        "krs::syntax::priority-capacity"
+    );
+    assert_eq!(u64::from(u32::MAX), (1 << 32) - 1);
 }
 
 #[test]
@@ -786,12 +804,7 @@ fn rule_rejects_unknown_duplicate_non_string_and_invalid_labels() {
                 reason: "owise applies where no other rule or equation applies, which no priority orders; write one of them",
             },
         ),
-        (
-            "priority = 255",
-            SyntaxErrorKind::InvalidRuleKey {
-                reason: "k-rust ranks rule priorities 0..=254",
-            },
-        ),
+        ("priority = 4294967296", SyntaxErrorKind::PriorityBeyondIr),
         (
             "priority = 40u8",
             SyntaxErrorKind::InvalidArgumentValue {

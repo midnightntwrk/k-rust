@@ -7,6 +7,9 @@
     against its declaration). Coverage.
   - **open**: the text's meaning at the construct rests on an unsettled catalogue entry, the
     entry's full id. A named silence; coverage.
+  - **invalid**: a cited catalogue ruling says the KORE is no valid definition, though it would
+    have a definite theory (a name declared twice the same way, an import out of order), the
+    entry's full id. Coverage.
   - **unsupported**: a meaningful theory (possibly one with no model, or one whose models disagree
     on what the reading would fix) that KCore does not read. A KCore gap, never coverage.
   A reason carries no payload, so it takes the weakest kind over every way it fires: `noMeaning`
@@ -43,6 +46,9 @@ inductive RefusalKind where
   /-- K's text fixes no answer at the construct: the unsettled catalogue entry `entry` (its full
   id, as `t260-cell-collection-subsort`) leaves it open. -/
   | openPoint (entry : String)
+  /-- The settled catalogue entry `entry` (its full id) rules the text no valid KORE definition,
+  where the text would otherwise have a definite theory. -/
+  | invalid (entry : String)
   deriving Repr, DecidableEq, Inhabited
 
 /-- The kind's name as the refusal's data writes it. -/
@@ -50,6 +56,7 @@ def RefusalKind.name : RefusalKind → String
   | .noMeaning => "no-meaning"
   | .unsupported => "unsupported"
   | .openPoint _ => "open"
+  | .invalid _ => "invalid"
 
 /-- The kind of each reason. One arm per reason, no wildcard. -/
 def RefusalReason.kind : RefusalReason → RefusalKind
@@ -229,6 +236,19 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .rhsOperandSort => .noMeaning
   -- `syntax B ::= K` states an injection of K into B, meaningful; KCore has no subsort below K
   | .sortAboveK => .unsupported
+  -- the validity family (kk:t414-duplicate-declaration reason (5)): each reason is one entry's
+  -- cases of one kind, `noMeaning` where the entry argues no meaning, `invalid` where the text
+  -- would have a definite theory and is invalid KORE all the same
+  | .ambiguousName => .noMeaning
+  | .duplicateDeclaration => .invalid "t414-duplicate-declaration"
+  | .unboundSortVariable => .noMeaning
+  | .binderVariableSort => .invalid "t418-variable-binding"
+  | .undefinedImport => .noMeaning
+  | .importOrder => .invalid "t415-import-order"
+  | .undeclaredInScope => .noMeaning
+  | .undeclaredUse => .noMeaning
+  | .sortArity => .noMeaning
+  | .illFormedAlias => .noMeaning
 
 /-- The ticket that is to lift each reason: a ticket named by meaning or a lane; a `noMeaning` or `openPoint` arm's is its `kk:` id. One arm per reason, no
 wildcard. Each arm's comment is the lift. -/
@@ -373,6 +393,16 @@ def RefusalReason.ticket : RefusalReason → String
   | .rhsOperandSort => "kk:t412-ill-sorted-application"
   -- a subsort pair with K below
   | .sortAboveK => "reader-sort-params"
+  | .ambiguousName => "kk:t414-duplicate-declaration"
+  | .duplicateDeclaration => "kk:t414-duplicate-declaration"
+  | .unboundSortVariable => "kk:t418-variable-binding"
+  | .binderVariableSort => "kk:t418-variable-binding"
+  | .undefinedImport => "kk:t415-import-order"
+  | .importOrder => "kk:t415-import-order"
+  | .undeclaredInScope => "kk:t416-undeclared-in-scope"
+  | .undeclaredUse => "kk:t417-undeclared-use"
+  | .sortArity => "kk:t412-ill-sorted-application"
+  | .illFormedAlias => "kk:t419-alias-sentence"
 
 /-- The catalogue ruling that backs a `noMeaning` or `openPoint` reason (NORTH-STAR: such a
 refusal cites a ruling), as its `kk:` id, its ticket. `none` for an `unsupported` reason, which
@@ -380,7 +410,7 @@ claims nothing about the text. -/
 def RefusalReason.ruling (r : RefusalReason) : Option String :=
   match r.kind with
   | .unsupported => none
-  | .noMeaning | .openPoint _ => some r.ticket
+  | .noMeaning | .openPoint _ | .invalid _ => some r.ticket
 
 /-- Every reason, once each (`RefusalReason.mem_all`), for the checks over all of them. -/
 def RefusalReason.all : List RefusalReason :=
@@ -396,7 +426,9 @@ def RefusalReason.all : List RefusalReason :=
    .rangeMapPattern, .openLaw, .unheldVariable, .manyValuedRightSide, .setVariable, .openRight,
    .registrySymbolName, .equationAttribute, .constructorEquation, .openGeneratorEquation,
    .existentialAxiom, .ctorResultSort, .hookEquation, .hookEqualityUnstated, .generatedEquation,
-   .attrOutsideE2, .unkompiledForm, .symbolAttrUnkeyed, .rhsOperandSort, .sortAboveK]
+   .attrOutsideE2, .unkompiledForm, .symbolAttrUnkeyed, .rhsOperandSort, .sortAboveK,
+   .ambiguousName, .duplicateDeclaration, .unboundSortVariable, .binderVariableSort, .undefinedImport,
+   .importOrder, .undeclaredInScope, .undeclaredUse, .sortArity, .illFormedAlias]
 
 theorem RefusalReason.mem_all (r : RefusalReason) : r ∈ RefusalReason.all := by
   cases r <;> decide
@@ -408,5 +440,26 @@ def RefusalReason.ticketCites (r : RefusalReason) : Bool :=
   | .unsupported => !r.ticket.startsWith "kk:"
   | .noMeaning => r.ticket.startsWith "kk:"
   | .openPoint e => r.ticket == "kk:" ++ e
+  | .invalid e => r.ticket == "kk:" ++ e
+
+/-- A text refused as no valid KORE definition (`validityRefusal`) is refused with the kind and the
+ruling of its first violation's entry: `noMeaning` where the entry argues that the text has no
+meaning, `invalid` with the entry's id where it would have a definite theory; the ticket is the
+entry's `kk:` id. -/
+theorem validityRefusal_kind (k : Kore.Definition) (v : Kore.Violation) :
+    (validityRefusal k v).reason.kind =
+      (if v.cond.noMeaning then .noMeaning else .invalid v.cond.entry.id) ∧
+    (validityRefusal k v).reason.ticket = "kk:" ++ v.cond.entry.id := by
+  rcases v with ⟨_, _, c⟩
+  cases c with
+  | pattern f =>
+    cases f <;>
+      simp only [validityRefusal, Kore.Condition.noMeaning, Kore.PatternFault.noMeaning,
+        Kore.Condition.entry, Kore.PatternFault.entry, Kore.Entry.id, ite_true, ite_false,
+        Bool.false_eq_true] <;>
+      (try split) <;> exact ⟨rfl, rfl⟩
+  | alias f => cases f <;> exact ⟨rfl, rfl⟩
+  | redeclared n e same => cases same <;> exact ⟨rfl, rfl⟩
+  | _ => exact ⟨rfl, rfl⟩
 
 end KCore.Parse

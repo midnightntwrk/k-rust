@@ -1,7 +1,6 @@
-//! A transition at priority 250 overlaps an `owise` one: `owise` comes after
-//! every other transition that applies, but the emitted `owise` attribute
-//! fixes no rank against priorities 200 to 254, so the two have no single
-//! order.
+//! A transition at priority 200 overlaps an `owise` one: K gives `owise` the
+//! number 200, so neither is tried first (kk:t248-owise-beside-prio200), and
+//! the overlap check of one priority refuses the pair.
 
 use k::Term;
 use k::builtin::KSequence;
@@ -32,7 +31,7 @@ impl Machine {
     }
 }
 
-#[k::rule(priority = 250)]
+#[k::rule(priority = 200)]
 fn flip_low(k::term![Coin::Flip()]: Term<Pgm>) -> Term<Pgm> {
     k::term![Coin::Low()]
 }

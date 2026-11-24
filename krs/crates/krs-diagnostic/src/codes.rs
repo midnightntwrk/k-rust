@@ -181,6 +181,7 @@ register_codes! {
         COMPILE: "krs::native::compile" => "A native frontend stage rejected the definition.",
         KORE_REPARSE: "krs::native::kore-reparse" [Internal] => "A produced KORE artifact failed to reparse under the pin.",
         RAW_K_PARSE: "krs::native::raw-k-parse" => "The pinned K parser rejected the text of a `raw_k!` sentence.",
+        PRIORITY_LIMIT: "krs::native::priority-limit" => "A rule, equation or simplification priority exceeds the largest rank the native backend carries (k-rust's `MAX_RULE_PRIORITY`): a limit of the backend, not of K's text.",
     }
     /// Diagnostics from host descriptor collection.
     collect {
@@ -241,7 +242,7 @@ register_codes! {
         AMBIGUOUS_LIST_PATTERN: "krs::analysis::ambiguous-list-pattern" => "A builtin `List` pattern of a rule, equation, or simplification holds two or more parts that are not single elements (`Left ListItem(V) Right`), so it matches some lists in several ways.",
         INVALID_CONS_LIST: "krs::analysis::invalid-cons-list" => "A `#[k::cons_list]` enum's two-field constructor does not take the enum's own sort as its second field, or two cons-list declarations construct one sort.",
         AMBIGUOUS_OR_PATTERN: "krs::analysis::ambiguous-or-pattern" => "Two alternatives of one `A | B` or-pattern can match the same term with different bindings.",
-        PRIORITY_AFTER_OWISE: "krs::analysis::priority-after-owise" => "A `priority = N` of 200 or more on an equation beside an `owise` equation of its function, or on a transition that overlaps an `owise` transition: `owise` comes after every other sentence that applies, but the emitted `owise` attribute fixes no rank against priorities 200 to 254, so the two have no single order.",
+        OWISE_ROUTE_SPLIT: "krs::analysis::owise-route-split" => "An `owise` equation and an equation of its function of a number above 200 can apply to one argument: K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of the function, so in the definition kompile builds from the emitted K the other equation gives the value there, and in the native definition the `owise` one does: the two definitions disagree.",
         NONDET_GROUP: "krs::analysis::nondet-group" => "A `nondet` group has one rule, mixes priorities, or names a rule that overlaps no other rule of the group.",
         SYMBOL_NAME_COLLISION: "krs::analysis::symbol-name-collision" => "Two declarations have the same emitted symbol name, or a declaration takes a name K itself gives a meaning: a symbol K generates or a builtin module the definition imports declares, one of K's own sorts or a sort K generates for a cell, a cell K adds, or a sentence keyword as a terminal.",
         NAME_COLLISION: "krs::analysis::name-collision" => "Two declarations have the same name in a lowering namespace.",
@@ -414,6 +415,7 @@ register_codes! {
         TOO_MANY_PROVENANCE_OCCURRENCES: "krs::syntax::too-many-provenance-occurrences" => "A single invocation contained more same-role nodes than `u32` can key.",
         REPEATED_PROVENANCE_KEY: "krs::syntax::repeated-provenance-key" [Internal] => "A descriptor's pieces, or two nodes of one piece, held the same provenance key; the macro refuses the authored input that does this first.",
         INVALID_RULE_KEY: "krs::syntax::invalid-rule-key" => "A rule, equation, simplification, alias, or desugar attribute combines keys K does not accept together, or an alias or desugar clause carries `recursive` or `#[k::requires]`.",
+        PRIORITY_CAPACITY: "krs::syntax::priority-capacity" => "A `priority = N` of a rule, equation or simplification exceeds 2^32-1, the largest priority KRS's IR carries: a limit of KRS, not of K's text.",
         RETIRED_ATTRIBUTE: "krs::syntax::retired-attribute" => "A retired KRS attribute was used; its replacement is named in the message.",
         INVALID_TOKEN_ATTRIBUTE: "krs::syntax::invalid-token-attribute" => "A token attribute or `k::lexeme!` term was malformed: a token attribute takes exactly one nonempty `regex` or single-terminal `terminal`, `prec` only with `regex`, and no stacked duplicate.",
         INVALID_LEXICAL_MACRO: "krs::syntax::invalid-lexical-macro" => "A `k::lexical!` or `k::layout!` block was malformed: it is empty, repeats a lexical name, names a lexical outside `[A-Z][A-Za-z0-9]*`, or has a malformed entry.",

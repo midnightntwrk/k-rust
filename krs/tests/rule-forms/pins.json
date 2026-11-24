@@ -791,7 +791,7 @@
       "error[krs::syntax::invalid-rule-key]: owise applies where no other rule or equation applies, which no priority orders; write one of them"
     ],
     "priority-out-of-range": [
-      "error[krs::syntax::invalid-rule-key]: k-rust ranks rule priorities 0..=254"
+      "error[krs::syntax::priority-capacity]: priority exceeds 2^32-1, the range KRS's IR carries"
     ],
     "retired-priority": [
       "error[krs::syntax::retired-attribute]: `#[k::priority(..)]` is retired; write `#[k::equation(priority = 60)]`"
@@ -895,11 +895,11 @@
     "alias-without-clause": [
       "error[krs::analysis::invalid-static-clause]: `Static::Flip` is marked `#[k::alias]` but no `#[k::alias]` clause expands it, so nothing expands it; add a `#[k::alias] fn` whose pattern is headed by `Static::Flip`"
     ],
-    "owise-after-priority": [
-      "error[krs::analysis::priority-after-owise]: rule `flip_low` has priority 250 and can apply where the `owise` rule `flip_high` does; `owise` comes after every other rule that applies, but the emitted `owise` attribute fixes no rank against priorities 200 to 254, so the two rules have no single order"
+    "owise-beside-priority-200": [
+      "error[krs::analysis::overlapping-rule-heads]: rules `flip_high` and `flip_low` can both apply to the same configuration at the same priority; K would take either one (nondeterminism). If that is intended, put both in one group with `#[k::rule(nondet = NAME)]`; otherwise refine a pattern, add disjoint `where` sorts or complementary requires guards, or order them with `owise` or `priority = N`."
     ],
-    "owise-equation-after-priority": [
-      "error[krs::analysis::priority-after-owise]: equation `grade_a` of `Grade` has priority 200 beside the `owise` equation `grade_f`; `owise` gives the value only where no other equation of `Grade` applies, but the emitted `owise` attribute fixes no rank against priorities 200 to 254, so a route that tries equations in order may try the `owise` one first"
+    "owise-equation-beside-priority-200": [
+      "error[krs::analysis::overlapping-equations]: equations `grade_a` and `grade_f` of `Grade` both apply to `Grade(90)` at the same priority and give it different results, `Grades::A()` and `Grades::F()`; equations are unordered, so the definition would state that these are equal. Make the equations disjoint (a pattern, or a `requires` that excludes the argument), or give one of them another priority (`owise` or `priority = N`)."
     ]
   },
   "known_divergences": {

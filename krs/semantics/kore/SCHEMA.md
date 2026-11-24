@@ -102,6 +102,7 @@ reason = "Why the result is not the ruling, or no reading."
 | `unsupported_ticket` | `[ruling]` | with `interpreter = "unsupported"` | the ticket that covers the construct `kore.k` does not, as a non-empty string |
 | `separates` | `[ruling]` | no, unsettled case | the mutations of `MUTATIONS.toml` that tell the readings apart |
 | `[[reading]]` | top | unsettled: at least two | `name`, `statement`, `consequence`, and `finals` (or `finals_canonical`) or `answer` |
+| `[default]` | top | unsettled only, exactly where KCore's registry decides a default for the entry | KCore's default reading of the open point: `parameter`, one of `reading` and `policy` (with `picks`), `decided_by`, `reason` (section 2.4) |
 | `[[disposition]]` | top | one per implementation result that is not the ruling | `implementation`, `is`, `reason` |
 | `[[observe]]` | top | no | `file` (`kore.txt` or `kompile.txt`) and one of `contains`, `absent`: a substring that must, or must not, occur in that file |
 | `[[note]]` | top | no | `implementation`, `text`: an observation of an implementation that is no disposition. Never part of the reason |
@@ -147,6 +148,30 @@ finals = ["<KORE pattern>", ...]   # or
 - **Which end.** `finals` is an answer, so only a settled entry has it; an unsettled entry's end is `open`, `refused` or `unsupported`. A text of form `invalid` has the end `refused`, where it has an end.
 - **`end` alone.** At a hand-written KORE text, `[ruling]` already rules the written sentences, so `[ruling.kore]` may hold `end` alone, with no statement and no basis; the end then follows from `[ruling]`.
 - `end` is part of `[ruling]`, so it is inside the ruling hash (section 6): setting or changing an end moves it.
+
+### 2.4 The default, `[default]`
+
+An execution that meets an unsettled entry's open point runs in one of two modes. In strict mode it answers open there. In default mode it takes one named reading, the default, and records in its result the reading it used. KCore decides each default and records it in its parameter registry, `kcore/open-points.toml`, which is the authority. The entry records the same default, and `tools/check.py` checks that the two agree (section 5, cause 4).
+
+```toml
+[default]                                           # unsettled only; a table of its own, outside [ruling], last in the file
+parameter  = "<the registry's descriptive name>"    # never a kk or ticket id
+reading    = "<one [[reading]].name>"               # exactly one of reading | policy
+policy     = "<a stated policy>"                    # picks one named reading per instance
+picks      = ["<reading>", ...]                     # with policy only: the readings it can pick
+decided_by = "KCore"
+reason     = "<KCore's reason>"
+```
+
+- **A default is execution's choice, never the ruling.** The ruling stays strict: `[ruling]`, the readings and `[ruling.kore].end` (`open` at an unsettled entry) are what the entry rules, and `[default]` changes none of them. It stands outside `[ruling]`, so it is outside the ruling hash (section 6) and the answer hash (section 4), and adding or changing it moves neither. It is written last in `entry.toml`, so that adding it moves no line that a citation of the form `entry.toml:LINE` names. A reading being the default is no argument for it. Settling the entry is a ruling change, argued from K's text as any other.
+- **`parameter`** is the registry row's `name`: a stable descriptive name of lower-case words joined by hyphens, never a catalogue or ticket id. No two entries name one parameter.
+- **`reading` or `policy`**, exactly one. `reading` is the registry's `default`, one of the entry's `[[reading]]` names. `policy` is the registry's `policy`, a stated rule that picks one named reading per instance. A run under a policy records the reading picked at each instance. `picks` stands beside a `policy` only: the two or more readings it can pick, each one of the entry's `[[reading]]` names.
+- **`decided_by`** is `"KCore"`. **`reason`** is KCore's reason, as the registry states it. It is a reason for a default, not a derivation from K's text, so the rule on implementation words in `[ruling].reason` (section 2.2) does not reach it.
+- **Agreement with the registry.** The registry row whose `entry` is `kk:<id>` gives the entry's default.
+  - The entry has `[default]` exactly where that row is `status = "decided"`.
+  - Its `parameter`, `reading`, `policy` and `picks` are the row's `name`, `default`, `policy` and `picks`, with the picks in any order. `reason` is copied, and not compared.
+  - An undecided row gives no default. Its entry has no `[default]`, and default mode answers open there, as strict mode does.
+- **Where a default differs from another implementation**, `kore.k`'s case documents record the difference, not the entry.
 
 ## 3. The ruling of a text entry
 
@@ -205,21 +230,25 @@ Written by `tools/case.py`, never by hand.
 
 ## 5. What `tools/check.py` checks
 
-An entry fails for one of three causes.
+An entry fails for one of four causes.
 
-1. **Schema fault.** `entry.toml` does not parse; a field of section 2.1 is missing, has a value outside its list, or is not one of the fields; no `ruling.basis`, or one without `locator` and `quote`; an unsettled entry with fewer than two readings, or a reading without an answer and a consequence; a settled entry resting on an entry that is not settled; `rests_on` naming no entry; an unsettled case without `interpreter`; `interpreter = "refused"` where no unsettled entry of `rests_on` has its open point named by a reason of `kore.k`'s refusals; `interpreter = "unsupported"` without `unsupported_ticket`, or `unsupported_ticket` beside another `interpreter`; a word of an implementation in `reason` (`haskell`, `llvm`, `krust`, `kcore`, `backend`, `compatibility.md`); `[text].kompile` against the exit code in `evidence.json`; an `[[observe]]` pointer that does not hold; a field of `[ruling.kore]` other than `statement`, `basis` and `end`, or a `[ruling.kore]` with no statement that is not `end` alone at a hand-written KORE text; an `end` (section 2.3) that is not exactly one of its four keys, `finals` that is not a list of strings or stands at an unsettled entry, `open` that names no unsettled entry that is the entry or one of `rests_on`, `refused` that names no settled entry or names the entry itself at a form other than `invalid`, `unsupported` that is no ticket's name, an end at a text entry that is no hand-written KORE text, `finals` or `open` there without `start.kore`, or an end other than `refused` at a text of form `invalid`; a `start.kore` beside a text that is no hand-written KORE text.
+1. **Schema fault.** `entry.toml` does not parse; a field of section 2.1 is missing, has a value outside its list, or is not one of the fields; no `ruling.basis`, or one without `locator` and `quote`; an unsettled entry with fewer than two readings, or a reading without an answer and a consequence; a settled entry resting on an entry that is not settled; `rests_on` naming no entry; an unsettled case without `interpreter`; `interpreter = "refused"` where no unsettled entry of `rests_on` has its open point named by a reason of `kore.k`'s refusals; `interpreter = "unsupported"` without `unsupported_ticket`, or `unsupported_ticket` beside another `interpreter`; a word of an implementation in `reason` (`haskell`, `llvm`, `krust`, `kcore`, `backend`, `compatibility.md`); `[text].kompile` against the exit code in `evidence.json`; an `[[observe]]` pointer that does not hold; a field of `[ruling.kore]` other than `statement`, `basis` and `end`, or a `[ruling.kore]` with no statement that is not `end` alone at a hand-written KORE text; an `end` (section 2.3) that is not exactly one of its four keys, `finals` that is not a list of strings or stands at an unsettled entry, `open` that names no unsettled entry that is the entry or one of `rests_on`, `refused` that names no settled entry or names the entry itself at a form other than `invalid`, `unsupported` that is no ticket's name, an end at a text entry that is no hand-written KORE text, `finals` or `open` there without `start.kore`, or an end other than `refused` at a text of form `invalid`; a `start.kore` beside a text that is no hand-written KORE text; a `[default]` (section 2.4) at a settled entry, with a field not of its list, without exactly one of `reading` and `policy`, with `picks` beside a `reading`, with a `policy` and fewer than two `picks` or a pick twice, with a `reading` or a pick that is no `[[reading]]` name of the entry, with a `parameter` that is no descriptive name or that another entry's `[default]` names too, with `decided_by` other than `"KCore"`, or without `reason`.
 2. **Stale.** A hash in `evidence.json` is not the present one (the answer, a file of the K text, `kore.txt`), the canonical text of the ruling is missing, or there is no `evidence.json`.
 3. **Unrecorded or outlived difference**, for each implementation result of a case, `kore.k`'s included:
    - settled: the result equals `ruling_canonical.settled`, or a disposition names the implementation. Equal and named fails: a disposition does not outlive its difference.
    - unsettled: the result equals one reading's finals and no disposition names the implementation; or a disposition names it, and then `difference` requires that the result equal no reading, and `coincides:<name>` that it equal that reading's finals. `reading:<name>` is not compared.
    - `kore.k` at an unsettled case: its result equals the finals of the reading `interpreter` names (not compared where that reading's answer is prose); or `interpreter` is `"outside"` and a disposition names `kore.k`; or `interpreter` is `"refused"` and `kore.k` refuses the text for a reason that names the open point of an unsettled entry the case rests on. A refusal is no reading's finals, so at an entry whose `interpreter` is not `"refused"` it fails, and at a settled entry it is a difference. Where `interpreter` is `"unsupported"`, `kore.k` is not run, its result is not compared and needs no disposition, and the line names the ticket (`kore.k:unsupported:<ticket>`).
    - a disposition names an implementation of which no result is recorded.
+4. **Registry disagreement** (section 2.4), checked after cause 1 and before cause 2: KCore's registry has a decided row for the entry and the entry has no `[default]`; the entry has a `[default]` and no row names it, or its row is undecided; or the row's `name`, `default`, `policy` or `picks` is not the `[default]`'s `parameter`, `reading`, `policy` or `picks`. The line reads `FAIL registry:`.
+   - The registry is `$KORE_IN_K_OPEN_POINTS`, else `kcore/open-points.toml` at the root of the checkout that holds the package.
+   - Where that file is absent, cause 4 is skipped, and the run prints one line saying so. Each `[default]` is then checked against its entry only (cause 1).
+   - The registry's own rows are checked as the catalogue reads them, and a fault there fails the run, on a line `open points: FAIL registry:`: a file that does not parse; a row whose `entry` names no entry by its full id; two rows of one `name` or of one `entry`; a `name` that is no descriptive name; a `status` other than `decided` and `undecided`; a decided row without exactly one of `default` and `policy`, an undecided row with either, or `picks` that do not stand beside a `policy`.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever implementation it is.
-A text entry is checked for causes 1 and 2.
+A text entry is checked for causes 1, 2 and 4.
 What the script does not check: that a `quote` stands at its `locator`, that the reason follows from the basis, and the rule on `source = "kompiled"`.
 
-It prints one line per entry, its status and, for a case, how each implementation stands (`=`, `reading:<name>`, `coincides:<name>`, `refused:<reason>`, `unsupported:<ticket>`, `differs`), then a summary: the entries that pass, how many are settled and unsettled, and per implementation the number of recorded differences, `kore.k`'s apart. `kore.k`'s count is the list of cases where the catalogue's interpreter does not compute the settled ruling or computes no reading of the text: work for `kore.k`, not a fault of the entry.
+It prints one line per entry, its status and, for a case, how each implementation stands (`=`, `reading:<name>`, `coincides:<name>`, `refused:<reason>`, `unsupported:<ticket>`, `differs`), then a summary: the entries that pass, how many are settled and unsettled, and per implementation the number of recorded differences, `kore.k`'s apart. `kore.k`'s count is the list of cases where the catalogue's interpreter does not compute the settled ruling or computes no reading of the text: work for `kore.k`, not a fault of the entry. Before the entries it prints one `open points:` line where the registry is skipped, and one per fault of the registry; the summary ends with the registry the run read, or `open points: not checked`.
 
 ## 6. The ruling hash
 
@@ -229,4 +258,4 @@ A reader of the catalogue that rests on an entry (a `rows.toml` row of kcore-spe
 {"reading": <the [[reading]] blocks, in order, or []>, "ruling": <the [ruling] table, with its [ruling.kore] and [[ruling.basis]]>}
 ```
 
-The dispositions, notes, `[[observe]]` pointers, `subject`, `rests_on` and `[text]` are outside it: a change of those leaves a citing row current, and a change of the ruling, of a quoted sentence or of a reading marks it stale.
+The dispositions, notes, `[[observe]]` pointers, `subject`, `rests_on`, `[text]` and `[default]` are outside it: a change of those leaves a citing row current, and a change of the ruling, of a quoted sentence or of a reading marks it stale. A default is execution's choice and no part of the ruling (section 2.4), so setting or changing one moves no ruling hash.

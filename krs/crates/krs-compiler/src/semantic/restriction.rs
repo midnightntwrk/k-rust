@@ -22,6 +22,7 @@ use krs_ir_levels::{
 
 use super::error::DescriptorLoweringError;
 use super::origin::semantic_origin;
+use crate::equation_domain::equation_rank;
 use crate::partition::production_display_name;
 
 /// Lowers the keys of an equation or simplification, resolving each listed
@@ -169,7 +170,7 @@ fn check_disjoint(
 /// other equation of the function applies where the restriction skips this
 /// one, for that equation would give the application its own value where the
 /// restricted one, which still holds, may give another. An equation ordered
-/// after it (an `owise` one, or one at a later priority) is defined to apply
+/// after it (one of a larger number, `owise` being 200) is defined to apply
 /// exactly where the earlier ones do not, so it is such an equation unless
 /// its own restriction skips it wherever this one is skipped:
 ///
@@ -230,34 +231,26 @@ pub(super) fn check_equation_restrictions(
     Ok(())
 }
 
-/// The order of an equation among its function's: its priority, the default
-/// 50 when it has none, an `owise` one after every other.
-fn order(rule: &SemanticRule) -> (bool, u32) {
-    rule.priority()
-        .map_or((false, DEFAULT_PRIORITY), |priority| {
-            (priority.is_owise(), priority.value())
-        })
-}
-
 /// Whether `later` is ordered after `rule`: it applies only where `rule` does
-/// not.
+/// not. Equations are ordered by their numbers, `owise` being 200
+/// ([`equation_rank`]): an `owise` equation comes after one of a smaller
+/// number and before one of a larger (kk:t211-eq-owise-prio250), and is of
+/// one order with a written 200 (kk:t248-owise-beside-prio200).
 fn ordered_after(later: &SemanticRule, rule: &SemanticRule) -> bool {
-    let ((later_owise, later_value), (owise, value)) = (order(later), order(rule));
-    (later_owise && !owise) || (later_owise == owise && later_value > value)
+    equation_rank(later) > equation_rank(rule)
 }
-
-/// The priority an equation without one has.
-const DEFAULT_PRIORITY: u32 = 50;
 
 /// Why the equation `later`, ordered after the `name`-restricted `rule`, would
 /// apply where the restriction skips `rule`.
 fn later_equation_applies(name: &str, rule: &SemanticRule, later: &SemanticRule) -> String {
     let (rule_name, later_name) = (rule.id().item_name(), later.id().item_name());
-    let (later_owise, later_value) = order(later);
-    let order = if later_owise {
+    let order = if later
+        .priority()
+        .is_some_and(krs_ir_levels::SemanticRulePriority::is_owise)
+    {
         "`owise`".to_owned()
     } else {
-        format!("`priority = {later_value}`")
+        format!("`priority = {}`", equation_rank(later))
     };
     let (skipped, fix) = if name == "concrete" {
         (

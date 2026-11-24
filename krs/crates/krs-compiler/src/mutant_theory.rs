@@ -14,8 +14,8 @@
 //! checks lowering makes before resolution (a fresh binder's generator, a heat or cool rule's
 //! hole), then the rule-level tail (smtlib symbols, equation restrictions, or-pattern positions,
 //! list patterns, smt lemmas, result sorts, the static rewriting, proof visibility, spec lemmas
-//! and identifiers, the overlap of transitions and their nondet groups, `priority-after-owise`,
-//! the overlap of equations and of match arms). Overlap is never restated over K: a second
+//! and identifiers, the overlap of transitions and their nondet groups, `owise-route-split`, the
+//! overlap of equations and of match arms). Overlap is never restated over K: a second
 //! implementation would drift from KRS's in both directions, and nothing would show where.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,9 +60,9 @@ pub struct TheoryRefusal {
     pub code: &'static str,
     /// The diagnostic's message, as `krs check` prints it after the code.
     pub message: String,
-    /// The items the error names, in its order: the first and second of an overlap, the rule
-    /// and the `owise` sentence of `priority-after-owise`, the rule of a nondet-group or
-    /// or-pattern error, else its subject.
+    /// The items the error names, in its order: the first and second of an overlap, the
+    /// equation above 200 and the `owise` equation of `owise-route-split`, the rule of a
+    /// nondet-group or or-pattern error, else its subject.
     pub items: Vec<StableItemId>,
     /// The sentences of the checked theory those items lower to, by sentence key, in the
     /// items' order and, for one item, in theory order.
@@ -285,7 +285,7 @@ fn named_items(error: &DescriptorLoweringError) -> Vec<StableItemId> {
         DescriptorLoweringError::OverlappingEquationChoices { equation, .. } => {
             vec![equation.as_ref().clone()]
         }
-        DescriptorLoweringError::PriorityAfterOwise { rule, owise, .. } => {
+        DescriptorLoweringError::OwiseRouteSplit { rule, owise, .. } => {
             vec![rule.as_ref().clone(), owise.as_ref().clone()]
         }
         other => other.subject_item().cloned().into_iter().collect(),

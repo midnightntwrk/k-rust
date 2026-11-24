@@ -43,7 +43,7 @@ The diagnostic does not guess that source order makes `first_foo` win.
 
 `owise` marks an explicit fallback rule that applies when the ordinary alternatives do not.
 It is semantic fallback, not “the last Rust match arm,” and its location in the source table does not select it.
-`owise` applies where no other rule, or no other equation of the function, applies, and is emitted as K's `owise`; `#[k::rule(priority = N)]` gives a transition any priority in `0..=254` (the default is 50), below 200 where it can meet an `owise` rule; equations take the same keys, below 200 beside an `owise` equation; and simplifications have a separate priority hint.
+`owise` gives its sentence the number 200, after the default 50, and is emitted as K's `owise`; `#[k::rule(priority = N)]` gives a transition any `u32` priority: below 200 it is tried before an `owise` rule, at 200 the two are overlap-checked as one priority's pair, and above 200 the `owise` rule is tried first; equations take the same keys, but an equation above 200 that can apply where an `owise` equation does is refused (`krs::analysis::owise-route-split`), since the premise kompile writes for the `owise` equation excludes the other, so the definition kompile builds from the emitted K and the native definition would give that argument different values; and simplifications have a separate priority hint.
 
 
 `tests/tour-negatives/verify.py` also pins four focused authoring failures to their exact tokens: a wrapper-free field missing `#[k::cell]`, forbidden initializer control flow, a constructor omitted from an exhaustive precedence chain, and an invalid rule-result update base.
