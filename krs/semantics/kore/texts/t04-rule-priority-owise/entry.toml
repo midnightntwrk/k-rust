@@ -7,6 +7,8 @@ rests_on = ["kk:t01-rule-applies"]
 [text]
 files = ["t04-rule-priority-owise.k"]
 kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives a(7) the successor d(7) alone and no a(n) the successor e(n). The axioms kompile writes carry owise and the priorities only as attributes (kore.txt:131, 153, 162) and have no guard; as written they make b(7), c(7) and e(7) successors of a(7), and e(n) a successor of every a(n), in every model. The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] give the ruling; a finding about how the written KORE encodes priority and owise, not an erratum."
 
 [ruling]
 status = "settled"
@@ -14,7 +16,8 @@ form = "means"
 statement = "Each rule has a priority number: N for priority(N), 200 for owise, and 50 without either. A rule is tried only where every rule of a smaller number has been shown not to apply. In the text the four rules have the numbers 200, 50, 40 and 250, and are tried in the order 40, 50, 200, 250: a(7) steps to d(7) alone; a(3) to c(3) alone; a(0) to b(0) alone; no configuration of the form a(n) steps to e(n)."
 reason = """
 (1) Each rule is assigned a numerical priority, and rules are tried in increasing order of it (user_manual.md:1727-1730); the priority attribute gives the number (user_manual.md:1732-1733); owise sets it to 200 (user_manual.md:1739-1741); a rule with no attribute indicating its priority has 50 (user_manual.md:1748-1749). A rule of a larger number is tried only after a rule of a smaller one "has been shown not to apply" (user_manual.md:1722-1724); rules of a number above 200 apply after the owise rules have been tried (user_manual.md:1745-1746).
-(2) A rule applies where its left side matches and its requires evaluates to true (kk:t01-rule-applies). At a(7) the rule of priority 40 applies (7 >Int 5): a(7) steps to d(7) and no other rule is tried. At a(3) it does not apply (3 >Int 5 is false) and the rule of 50 does (3 >Int 0): a(3) steps to c(3). At a(0) neither applies, the owise rule of 200 does: a(0) steps to b(0). The owise rule applies at every a(n), so the rule of 250 is never tried at one."""
+(2) A rule applies where its left side matches and its requires evaluates to true (kk:t01-rule-applies). At a(7) the rule of priority 40 applies (7 >Int 5): a(7) steps to d(7) and no other rule is tried. At a(3) it does not apply (3 >Int 5 is false) and the rule of 50 does (3 >Int 0): a(3) steps to c(3). At a(0) neither applies, the owise rule of 200 does: a(0) steps to b(0). The owise rule applies at every a(n), so the rule of 250 is never tried at one.
+(3) What the written KORE sentences state, and the conventions that complete them, are in [ruling.kore]."""
 
 [[ruling.basis]]
 source = "manual"
@@ -45,3 +48,51 @@ quote = "a rule with no attributes indicating its priority is assigned the prior
 source = "manual"
 locator = "docs/user_manual.md:1722-1724 (K 7.1.337)"
 quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[ruling.kore]
+statement = '''The written axioms. Each of the four rules is one rewrite axiom. Its left side is P(X), the configuration pattern of a(X), with a conjunct:
+- top for the rule marked owise (kore.txt:125-131, 128) and for the rule of priority 250 (kore.txt:156-162, 159);
+- \equals(X >Int 0, true) for the rule without an attribute (kore.txt:134-142);
+- \equals(X >Int 5, true) for the rule of priority 40 (kore.txt:145-153).
+The marks are attributes only: owise{}() (kore.txt:131), none (kore.txt:142), priority{}("40") (kore.txt:153) and priority{}("250") (kore.txt:162). KORE's own text gives an attribute no meaning (kore-syntax.md:222-228). As written, then, a(7) has the successors b(7), c(7), d(7) and e(7), a(3) has b(3), c(3) and e(3), and every a(n) has e(n); the axioms, all positive, deny none.
+The priority restriction of kk:t02-step-successors's [ruling.kore] reads each number from those attributes: 200 for owise{}(), 50 for none, then 40 and 250, which are the ruling's numbers. So:
+- the axiom of 40 is unchanged;
+- the axiom of 50 enters guarded by \not(\exists X. (P(X) ∧ \equals(X >Int 5, true)));
+- the owise axiom, of 200, enters guarded by the negation of the disjunction of that pattern and \exists X. (P(X) ∧ \equals(X >Int 0, true));
+- the axiom of 250 enters guarded by the negation of a disjunction that also holds \exists X. P(X). That holds every a(n), so this axiom asks nothing.
+With the closure of the same entry, a(7) steps to d(7) alone, a(3) to c(3) alone and a(0) to b(0) alone, and no a(n) steps to e(n): the ruling. Every competitor's right side is a constructor applied to X, which denotes a value at every X, so the guards do not depend on kk:t03-applied-rule-blocks's open point. An owise rewrite rule is written with no premise of its own: all its meaning beyond the unguarded axiom is the number its attribute gives.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:128"
+quote = '''\top{SortGeneratedTopCell{}}()),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:131"
+quote = '''owise{}()'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:153"
+quote = '''priority{}("40")'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:162"
+quote = '''priority{}("250")'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
+quote = "All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1702-1707 (K 7.1.337)"
+quote = "Sometimes, it is simply not convenient to explicitly describe every single negative case under which a rule should **not** apply. Instead, we simply wish to say that a rule should only apply after some other set of rules have been tried. K introduces two different attributes that can be added to rules which will automatically generate the necessary matching conditions"
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
