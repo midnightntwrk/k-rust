@@ -575,6 +575,36 @@ impl NativeKoreDefinition {
         ))
     }
 
+    /// The first place the text breaks a condition of `kore-syntax.md`'s validity
+    /// (`kore::validity::first_violation`), as JSON, or `null` for a valid text: its
+    /// `condition`, `citation`, `entry` (the catalogue entry that rules such a text, where one
+    /// does), `module`, `modulePosition`, `sentence`, `message`, and, for a definition read from
+    /// KORE text, the sentence's `span`.
+    #[napi]
+    pub fn validity(&self) -> Option<String> {
+        let violation = k_rust::kore::validity::first_violation(&self.definition)?;
+        let mut node = k_rust::kore::validity::violation_node(&violation);
+        if let (Some(lines), Some(index), k_rust::json_tree::Node::Object(members)) =
+            (&self.lines, violation.sentence, &mut node)
+            && let Some(span) = lines.get(violation.module_position, index)
+        {
+            members.push((
+                "span".to_owned(),
+                k_rust::json_tree::Node::Object(vec![
+                    (
+                        "startLine".to_owned(),
+                        k_rust::json_tree::Node::Number(span.start_line.to_string()),
+                    ),
+                    (
+                        "endLine".to_owned(),
+                        k_rust::json_tree::Node::Number(span.end_line.to_string()),
+                    ),
+                ]),
+            ));
+        }
+        Some(k_rust::json_tree::to_string(&node, false))
+    }
+
     /// The cell symbols the text declares (`kore::query::cells`), as JSON.
     #[napi]
     pub fn cells(&self) -> String {

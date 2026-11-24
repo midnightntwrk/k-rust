@@ -39,6 +39,9 @@ def finishWith (rd : Names → String → Kore.Axiom → Rd (Rule × RulePres)) 
 /-- `parse` with the rules read by `rd`. -/
 def parseWith (rd : Names → String → Kore.Axiom → Rd (Rule × RulePres)) (k : Kore.Definition) :
     Except Refusal Definition :=
+  match Kore.wellSorted k with
+  | .error v => .error (illSortedRefusal k v)
+  | .ok () =>
   match k.modules.getLast? with
   | none => .error ⟨none, "", .noModule, ""⟩
   | some m =>
@@ -62,5 +65,13 @@ def ruleOfUncut (N : Names) (msrc : String) (a : Kore.Axiom) : Rd (Rule × RuleP
 
 /-- With the landed rule reader, `parseWith` is `parse`. -/
 theorem parseWith_ruleOf (k : Kore.Definition) : parseWith ruleOf k = parse k := rfl
+
+/-- A text `parseWith` reads, with any rule reading, is well sorted (`parse_wellSorted`). -/
+theorem parseWith_wellSorted {rd : Names → String → Kore.Axiom → Rd (Rule × RulePres)}
+    {k : Kore.Definition} {d : Definition} (h : parseWith rd k = .ok d) :
+    Kore.wellSorted k = .ok () := by
+  cases hw : Kore.wellSorted k with
+  | error v => simp [parseWith, hw] at h
+  | ok u => rfl
 
 end KCore.Parse

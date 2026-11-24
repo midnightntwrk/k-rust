@@ -15,6 +15,7 @@ pub mod parser;
 pub mod printer;
 pub mod query;
 pub mod string;
+pub mod validity;
 pub mod walk;
 
 #[cfg(test)]

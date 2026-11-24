@@ -1,0 +1,10 @@
+[]
+module T412
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  symbol Lblf{}(SortA{}) : SortB{} [constructor{}()]
+  symbol Lblb{}() : SortB{} [constructor{}()]
+  symbol Lblc{}() : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortB{}} (Lblb{}(), Lblf{}(Lblc{}())) []
+endmodule []

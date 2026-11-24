@@ -1,0 +1,5 @@
+[Error] Inner Parser: Parse error: unexpected token 'S' following token '{'.
+	Source(<scratch>/./krs/semantics/kore/native/evidence/glr-probe/inputs/reject-mu-with-sort.KorePattern)
+	Location(1,5,1,6)
+	1 |	\mu{S}(@X:S, @X:S)
+	  .	    ^

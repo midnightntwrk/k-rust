@@ -1,0 +1,5 @@
+[Error] Inner Parser: Scanner error: unexpected character sequence '*'.
+	Source(<scratch>/./krs/semantics/kore/native/evidence/glr-probe/inputs/reject-nested-comment.KorePattern)
+	Location(1,16,1,17)
+	1 |	/* a /* b */ c */ f{}()
+	  .	               ^

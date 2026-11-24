@@ -1,0 +1,5 @@
+[Error] Inner Parser: Scanner error: unexpected character sequence '"'.
+	Source(<scratch>/./krs/semantics/kore/native/evidence/glr-probe/inputs/reject-unknown-escape.KorePattern)
+	Location(1,1,1,2)
+	1 |	"\q"
+	  .	^

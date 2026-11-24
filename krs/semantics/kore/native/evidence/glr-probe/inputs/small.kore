@@ -1,0 +1,19 @@
+// A hand-written KORE text with every sentence kind, and the names kseq and inj.
+[topCellInitializer{}()]
+module BASIC-K
+  sort SortK{} []
+  sort SortKItem{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}()]
+endmodule []
+module DEMO
+  import BASIC-K []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  hooked-symbol Lbl'UndsPlus'Int'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [hook{}("INT.add"), left{}(Lbl'UndsPlus'Int'Unds'{}())]
+  symbol \foo{}() : SortK{} []
+  alias rewrites{}(SortK{}, SortK{}) : SortK{} where rewrites{}(X:SortK{}, Y:SortK{}) := \rewrites{SortK{}}(X:SortK{}, Y:SortK{}) []
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) [functional{}()]
+  axiom{} \and{SortK{}}(\top{SortK{}}(), \not{SortK{}}(\bottom{SortK{}}())) [comment{}("a \"quoted\" \x41 string")]
+  claim{} \implies{SortK{}}(X:SortK{}, \left-assoc{}(kseq{}(X:SortK{}, dotk{}(), dotk{}()))) []
+endmodule [left{}()]

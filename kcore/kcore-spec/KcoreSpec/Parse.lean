@@ -34,6 +34,7 @@ import KcoreSpec.RightHeld
 import KcoreSpec.OvlHeldDefs
 import KcoreSpec.ParseAttr
 import KcoreSpec.ClausePlainEx
+import KoreParser.WellSorted
 
 set_option autoImplicit false
 
@@ -121,8 +122,15 @@ inductive RefusalReason where
   definition has (`instName`): a hooked or constructor instance, one of a symbol outside the user's
   files, or one at sorts the definition does not have. -/
   | parametricSymbol
-  /-- `inj` not applied to two sorts and one argument. -/
+  /-- `inj` not applied to two sorts and one argument; or, by `Kore.wellSorted` before the reader
+  (`illSortedRefusal`), an application of the text's declared `inj` with another number of sort
+  arguments or arguments than its declaration. -/
   | injShape
+  /-- An application in an axiom or claim against its symbol's or alias's declaration in the text
+  (`Kore.wellSorted`): another number of sort arguments (validity condition 1a, kore-syntax.md:325)
+  or of arguments than declared, or an argument of another sort than the declared one at the
+  application's sort arguments (1b, kore-syntax.md:326). `inj`'s numbers are `injShape`. -/
+  | illSortedApplication
   /-- `Lblite` applied to one sort X in a text that declares its own sort-parametric function
   `Lblite` at one sort, where the instance `Lblite{X}` is neither a parameter nor a function of
   the definition: X is no sort the definition has, so no instance is declared. The application is
@@ -448,7 +456,8 @@ inductive RefusalReason where
   a conjunct `\equals(B, true)` out of a conjunction, distributes a disjunction over applications,
   or reads a conjunction or a disjunction of terms as a fresh variable, and that keeps the right
   side's elements only where they agree; it checks them before it reads the right side. The detail
-  names the connective, its sort and the operand's. -/
+  names the connective, its sort and the operand's. Every axiom and claim is checked for the same
+  condition first, by `Kore.wellSorted` (`illSortedRefusal`), the detail the operand's position. -/
   | rhsOperandSort
   /-- A subsort axiom whose lower sort is K (`[subsort{SortK{}, B}()]`, `∃v. v = inj{K, B}(x)`:
   kompile's sentence for `syntax B ::= K`, `sortAboveKOf?`). It states that `inj{K, B}` gives every
@@ -9358,10 +9367,38 @@ def preludeRefusal (k : Kore.Definition) : Refusal :=
 /-- The number of sentences in the modules before the user module. -/
 def preludeLength (k : Kore.Definition) : Nat := (k.modules.dropLast.map (·.sentences.length)).sum
 
-/-- KCore's reading of a KORE text: its last module is the user module, the modules before it K's
-prelude; the user module's sentences classified read are scanned, and the definition is built from
-the scan (`finish`). -/
+/-- The refusal of a text one of whose axioms or claims is no valid KORE pattern (`Kore.wellSorted`),
+at the first violation: the sentence's position in the file and head, and the place in it. An
+application against its declaration is `illSortedApplication` (`injShape` for `inj`'s numbers of
+sorts and arguments), a connective's operand of another sort than its argument sort parameter
+`rhsOperandSort` (both kk:t412-ill-sorted-application); an undeclared symbol or sort keeps the
+reader's reasons for one, `unknownSymbol` and `unknownSort`. -/
+def illSortedRefusal (k : Kore.Definition) (v : Kore.Violation) : Refusal :=
+  let at_ := fun (r : RefusalReason) (detail : String) =>
+    (⟨some v.sentence, (k.sentencesFlat[v.sentence]?.map headOf).getD "", r, detail⟩ : Refusal)
+  let found := fun (o : Option Kore.KSort) => (o.map Kore.Printer.sort).getD "a string literal (no sort)"
+  match v.cause with
+  | .undeclaredSymbol h => at_ .unknownSymbol h.ident.name
+  | .undeclaredSort s => at_ .unknownSort (Kore.Printer.sort s)
+  | .sortArgCount h e n =>
+    at_ (if h.ident.name == "inj" then .injShape else .illSortedApplication)
+      s!"{h.ident.name}: {n} sort arguments, declared with {e} sort parameters"
+  | .argCount h e n =>
+    at_ (if h.ident.name == "inj" then .injShape else .illSortedApplication)
+      s!"{h.ident.name}: {n} arguments, declared with {e}"
+  | .argSort h i e o =>
+    at_ .illSortedApplication s!"{h.ident.name}: argument {i} of sort {found o}, declared {Kore.Printer.sort e}"
+  | .operandSort c i e o =>
+    at_ .rhsOperandSort s!"{c}\{{Kore.Printer.sort e}}: operand {i} of sort {found o}"
+
+/-- KCore's reading of a KORE text: a text one of whose axioms or claims is no valid KORE pattern
+has no meaning (kk:t412-ill-sorted-application) and is refused first (`illSortedRefusal`); else its
+last module is the user module, the modules before it K's prelude; the user module's sentences
+classified read are scanned, and the definition is built from the scan (`finish`). -/
 def parse (k : Kore.Definition) : Except Refusal Definition :=
+  match Kore.wellSorted k with
+  | .error v => .error (illSortedRefusal k v)
+  | .ok () =>
   match k.modules.getLast? with
   | none => .error ⟨none, "", .noModule, ""⟩
   | some m =>
@@ -9375,10 +9412,19 @@ def parse (k : Kore.Definition) : Except Refusal Definition :=
 /-- `parse` from its stages: the prelude, the scan of the user module's sentences (none refused),
 and `finish`. -/
 theorem parse_of_scan {k : Kore.Definition} {m : Kore.Module} {S : Scan} {d : Definition}
+    (hw : Kore.wellSorted k = .ok ())
     (h₁ : k.modules.getLast? = some m) (h₀ : k.modules.dropLast = preludeModules)
     (h₂ : scan m.sentences = S) (hr : S.refused = []) (h₃ : finish m S = .ok d) :
     parse k = .ok d := by
-  simp only [parse, h₁, h₀, ite_true, h₂, hr, h₃]
+  simp only [parse, hw, h₁, h₀, ite_true, h₂, hr, h₃]
   rfl
+
+/-- A text `parse` reads is well sorted: every application and connective of its axioms and claims
+meets KORE's validity conditions 1a, 1b and 4 (`Kore.wellSorted_occurs`). -/
+theorem parse_wellSorted {k : Kore.Definition} {d : Definition} (h : parse k = .ok d) :
+    Kore.wellSorted k = .ok () := by
+  cases hw : Kore.wellSorted k with
+  | error v => simp [parse, hw] at h
+  | ok u => rfl
 
 end KCore.Parse

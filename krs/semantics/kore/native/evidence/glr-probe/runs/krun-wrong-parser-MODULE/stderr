@@ -1,0 +1,9 @@
++ parsers/KoreDefinition /tmp/.krun-2026-11-24-18-39-27-FGUeBqPIrw/tmp.DEF.pretty.FktsmXtE6e
++ ret=0
++ parsers/KorePattern /tmp/.krun-2026-11-24-18-39-27-FGUeBqPIrw/tmp.PGM.pretty.SdSHyi8AKV
++ ret=0
++ parsers/KorePattern /tmp/.krun-2026-11-24-18-39-27-FGUeBqPIrw/tmp.MODULE.pretty.iPysrk1YP7
+/tmp/.krun-2026-11-24-18-39-27-FGUeBqPIrw/tmp.MODULE.pretty.iPysrk1YP7:1:0:1:26:syntax error, unexpected end of file, expecting {
++ ret=1
+[Error] krun: parsers/KorePattern 
+/tmp/.krun-2026-11-24-18-39-27-FGUeBqPIrw/tmp.MODULE.pretty.iPysrk1YP7

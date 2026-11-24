@@ -1,0 +1,12 @@
+[]
+module N20-ARITY-COUNT
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  symbol Lblf{}(SortA{}) : SortB{} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortC{} []
+  // f is declared with one argument of sort A; it is applied to two, each of sort A
+  axiom{} \rewrites{SortB{}} (Lblb{}(), Lblf{}(Lbla{}(), Lbla{}())) []
+endmodule []

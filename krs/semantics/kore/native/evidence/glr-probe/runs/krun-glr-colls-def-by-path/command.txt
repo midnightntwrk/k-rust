@@ -1,0 +1,3 @@
+K_OPTS=-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2
+GHCRTS=-M8G
+cd <scratch> && k/result/bin/krun -v -d krun-kompiled --output kore -cDEF=kcore/kcore-spec/examples/colls/Colls/definition.kore -pDEF=krs/semantics/kore/native/evidence/glr-probe/def-by-path.sh -cPGM=@@krs/semantics/kore/native/evidence/glr-probe/inputs/accept-left-assoc.KorePattern -pPGM=parsers/KorePattern -cMODULE=@@krs/semantics/kore/native/evidence/glr-probe/inputs/t412-module.KoreId -pMODULE=parsers/KoreId

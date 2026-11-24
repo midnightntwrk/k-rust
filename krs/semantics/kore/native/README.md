@@ -1,9 +1,10 @@
 # Native kore.k: KORE's grammar as a K syntax module
 
 This directory is the base of the native `kore.k`, the rebuild of `../kore.k` in which a case's program is the real `.kore` text, with no encoder (`../README.md`, "Retired").
-It holds the grammar only:
+It holds the grammar and the reader:
 
 - `kore-syntax.k`: module `KORE-NATIVE-SYNTAX`, every production of `haskell-backend/docs/kore-syntax.md` written as K syntax. A program of this module is a KORE text.
+- `kore.k`: module `KORE-NATIVE`, the reader (WAVE0-PLAN lane L2, "The reader" below).
 - `parse-cases.sh`: `KRUST=…/krust ./parse-cases.sh`. It runs two `krust kast` sessions over `kore-syntax.k`. The first holds 45 one-construct texts, each of which must parse. The second holds 29 texts KORE does not admit, each of which must be refused. It exits 0 only if both hold. The cases are written inline, so there are no separate input files.
 
 ## Where it came from
@@ -56,8 +57,44 @@ The krust used was a release build of main `fda11df14`, from `cargo +stable buil
   - It gave 49 warnings, each "Symbol … defined but not used": the same 48 symbol names as krust's (the lists compared), plus `_KORE-NATIVE-SYNTAX_#Layout`, which krust does not report.
   - It was not run with `--warnings-to-errors`.
 
+## The reader
+
+`kore.k` reads three inputs: `configuration <k> start($DEF:KoreDefinition, $PGM:KorePattern, $MODULE:KoreId) </k>`.
+`$MODULE` names the module whose theory is read.
+Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing` and `answer`.
+
+- **Scope.** The named module and its imports, transitively. Each module is read once, so a diamond or a cycle of imports terminates. A name in scope that no module of the text has goes in `<missing>`.
+- **Signature by name.** Sort and symbol declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. A name declared twice is marked as duplicated (`dupSort`, `dupSymbol`).
+- **Validity.** It checks the conditions `kk:t412-ill-sorted-application` rules, and no other:
+  - 1a, the number of sort parameters;
+  - 1b, the number of arguments, and each argument's sort at the declaration's instance;
+  - 4, a connective's operand at its argument sort parameter, the first of `\ceil`, `\floor`, `\equals` and `\in`'s two.
+
+  The declaration's sort parameters are replaced once, in its own sorts, so an axiom's sort variables stay free. Attributes are not checked.
+- **The answer.** It does not depend on sentence order.
+  - An ill pattern anywhere in scope refuses the whole text: `refused("kk:t412-ill-sorted-application")`.
+  - Otherwise a construct not read answers `unsupported`, with its ticket:
+    - `KK-WAVE0-S2`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence;
+    - `KK-WAVE0-L2`: a module name in scope that no module has, or that two modules have; an application of a symbol declared twice or not at all; an application of a declaration that repeats a sort parameter. These are validity conditions no entry rules yet. A symbol declared twice and never applied, and a sort declared twice, change no answer. `KK-WAVE0-L2` is a ticket name, not a catalogue id.
+      - Candidate validity entry: a duplicate declaration of a sort, symbol or alias is invalid KORE (kore-syntax.md:309, a definition's condition 3), but no catalogue entry rules it yet.
+  - Otherwise the text is valid. Its rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`. It answers `unsupported("KK-WAVE0-L3")`, since the step is lane L3's.
+- **Unused answers.** `done(Set)` and `open(String)` are declared `unused` until L3 produces them.
+  - L2 never answers `done(SetItem(start))`, even for t413's text, which has no rewrite axiom.
+  - Closure (2) of `kk:t02-step-successors` makes every element final there. But whether the start `Lbla{}()` denotes exactly one element is the open point of `kk:t396-ctor-attribute-alone` and `kk:t397-functional-attribute-alone`.
+
+Every labelled production of `kore-syntax.k` is named by a sentence of `kore.k`, so `krust kcompile -w all --warnings-to-errors` passes with `kore-syntax.k` unchanged.
+VariableShadowsToken is on: every variable at a sort above `KoreId` carries a written cast.
+
+```sh
+krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -w all --warnings-to-errors -o OUT
+krust krun --definition OUT --sort KorePattern -c "DEF=$(cat TEXT.kore)" -c MODULE=MODULE-NAME start.kore
+```
+
+The negatives `../malformed/n20-arity`, `n20-arity-count`, `n20-arity-sorts` and `n21-connective-operand` are native texts of this reader (`../README.md`, "Malformed programs").
+
 ## Next
 
-WAVE0-PLAN lane L2, the `kore.k` reader, in `kore.k` (module `KORE-NATIVE`) over this module.
-It covers the inputs, module scope, the signature by name, validity 1a, 1b and 4 with refusal by name, axiom classification with `unsupported`, and the answer cells.
-Lane L3 then adds the step.
+- **L3** adds the step: t02 (1) to (3), with t409, t410 and t411 recognised and ending in `open`.
+- **L2b: validity over every module, each in its own import scope.**
+  - t412 rules the *text* invalid. A module's patterns are well-sorted relative to that module's own imports, so "the text is valid" means every module of the definition is valid in its own scope.
+  - Today the reader checks only `$MODULE` and its transitive imports. An ill pattern in a module `$MODULE` does not import is not read, and a text that is otherwise valid answers `unsupported("KK-WAVE0-L3")`.

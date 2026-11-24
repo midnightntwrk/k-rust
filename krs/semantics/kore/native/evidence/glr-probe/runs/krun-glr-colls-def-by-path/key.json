@@ -1,0 +1,35 @@
+{
+  "k_pin": "k-7.1.337-4a46d1231473",
+  "k_store": "18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406",
+  "command": [
+    "k/result/bin/krun",
+    "-v",
+    "-d",
+    "krun-kompiled",
+    "--output",
+    "kore",
+    "-cDEF=kcore/kcore-spec/examples/colls/Colls/definition.kore",
+    "-pDEF=krs/semantics/kore/native/evidence/glr-probe/def-by-path.sh",
+    "-cPGM=@@krs/semantics/kore/native/evidence/glr-probe/inputs/accept-left-assoc.KorePattern",
+    "-pPGM=parsers/KorePattern",
+    "-cMODULE=@@krs/semantics/kore/native/evidence/glr-probe/inputs/t412-module.KoreId",
+    "-pMODULE=parsers/KoreId"
+  ],
+  "k_opts": "-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2",
+  "ghcrts": "-M8G",
+  "scope_memory_max": "16G",
+  "timeout_seconds": 240,
+  "inputs": {
+    "krs/semantics/kore/native/kore-syntax.k": "540b6b8736e7ca4af085facc4303052d61cdc06647756f48988cc6d4f7d0bd60",
+    "krs/semantics/kore/native/evidence/glr-probe/stubs/krun-stub.k": "473298bbd2d47cd8ea9c44de7f1dc513286df1000440ca553ac873d4b0bfd1ff",
+    "kcore/kcore-spec/examples/colls/Colls/definition.kore": "4c1d788c9063ea5a6138adfe20ccf4ad7bcdafa625a36bb70b20d1c260cd830b",
+    "krs/semantics/kore/native/evidence/glr-probe/inputs/accept-left-assoc.KorePattern": "5478e9c6c91e473d89dbd470a94ce671317ab04f5ed9489fdcf1307d00739293",
+    "krs/semantics/kore/native/evidence/glr-probe/inputs/t412-module.KoreId": "68b158232f92a260f83241d3b48350d822b8007af7e5b22573ea23fee5941d2a",
+    "krs/semantics/kore/native/evidence/glr-probe/def-by-path.sh": "317ae341cd7b3f8ef68e930f534e3a0b70f34cdcc0b2af6ca701391a69054bc2"
+  },
+  "derived": {
+    "parsers/KoreDefinition": "511a59f9adbebe3befcbcdc470b423ae8065f8a2226928032345de4c4b232091",
+    "parsers/KorePattern": "8a1c4ea115c73414581ff3f5788885a9d79e295b306a522ef3a9776233e7d59d",
+    "parsers/KoreId": "f7de64a6147b86cda7745aa95c43e1217df46ced9265a0669c3055a53a94596f"
+  }
+}

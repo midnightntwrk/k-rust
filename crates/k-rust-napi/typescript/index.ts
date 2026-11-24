@@ -246,6 +246,23 @@ export interface KoreSentenceSpan {
   endLine: number
 }
 
+/**
+ * Where a KORE text breaks a condition of kore-syntax.md's validity (`KoreDefinition.validity`).
+ * `entry` is the full id of the catalogue entry that rules such a text (`kk:t412-ill-sorted-application`,
+ * `kk:t414-duplicate-declaration`), where one does; `sentence` is absent for a module declared
+ * twice; `span` is present for a definition read from text.
+ */
+export interface KoreViolation {
+  condition: string
+  citation: string
+  entry?: string
+  module: string
+  modulePosition: number
+  sentence?: number
+  message: string
+  span?: KoreSentenceSpan
+}
+
 /** A symbol declared with the `cell` attribute; `cellName` and `topcell` only where written. */
 export interface KoreCell {
   module: string
@@ -2893,6 +2910,15 @@ export class KoreDefinition {
   sentences(filter: KoreSentenceFilter = {}): LocatedKoreSentence[] {
     refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label'], 'filter')
     return JSON.parse(this.native.sentences(JSON.stringify(filter))) as LocatedKoreSentence[]
+  }
+
+  /**
+   * The first place the text breaks a condition of kore-syntax.md's validity, or `null` for a
+   * valid text. Every module is checked in its own import scope.
+   */
+  validity(): KoreViolation | null {
+    const json = this.native.validity()
+    return json == null ? null : (JSON.parse(json) as KoreViolation)
   }
 
   /** The cell symbols the text declares; none where no symbol has the `cell` attribute. */

@@ -11,9 +11,10 @@
     on what the reading would fix) that KCore does not read. A KCore gap, never coverage.
   A reason carries no payload, so it takes the weakest kind over every way it fires: `noMeaning`
   only where a ruling backs each firing, `openPoint` only where each rests on that one entry. As
-  the reader is cut (2026-11-24, lane L16) two reasons are `noMeaning`, the ill-sorted applications
-  of kk:t412-ill-sorted-application, and none is `openPoint`: each other reason fires on a settled
-  entry or on a clause no entry rules (owner's verdict on the L16 table). A refusal wrongly tagged
+  the reader is cut (2026-11-24, lanes L16 and L17) three reasons are `noMeaning`, the ill-sorted
+  patterns of kk:t412-ill-sorted-application (`injShape`, `illSortedApplication`,
+  `rhsOperandSort`), and none is `openPoint`: each other reason fires on a settled entry or on a
+  clause no entry rules (owner's verdict on the L16 table). A refusal wrongly tagged
   `noMeaning` or `open` would hide a gap; the converse only leaves one visible.
   Attributes are not sentences: an unreadable place, an unknown key, or a `hooked-symbol` that
   names no hook leaves the theory's sentences intact, so refusing it is KCore's choice,
@@ -111,6 +112,9 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- (kk:t412-ill-sorted-application, settled `invalid`); `inj` at a pair with no written subsort is
   -- valid (kk:t413-inj-no-subsort-pair) and does not reach this reason
   | .injShape => .noMeaning
+  -- an application against its declaration in the text fails validity condition 1a or 1b
+  -- (kore-syntax.md:325-326), so the text is no theory (kk:t412-ill-sorted-application)
+  | .illSortedApplication => .noMeaning
   -- `Lblite{X}` at an X the definition lacks: ill-formed if X is undeclared, a cascade if X's
   -- declaration was refused; no entry decides it (kk:t335-ite-own-symbol rules the own `ite`)
   | .iteShape => .unsupported
@@ -232,7 +236,7 @@ def RefusalReason.ticket : RefusalReason → String
   -- read a moduleless text as the empty theory with no configuration
   | .noModule => "reader-forms"
   -- read another prelude's sentences as the text's own
-  | .preludeDiffers => "reader-forms"
+  | .preludeDiffers => "reader-any-prelude"
   -- drop the unreadable place
   | .moduleSource => "reader-attrs"
   -- drop the unreadable place
@@ -275,6 +279,8 @@ def RefusalReason.ticket : RefusalReason → String
   | .parametricSymbol => "reader-sort-params"
   -- the ruling: an ill-sorted application makes the text no theory
   | .injShape => "kk:t412-ill-sorted-application"
+  -- the ruling: an ill-sorted application makes the text no theory
+  | .illSortedApplication => "kk:t412-ill-sorted-application"
   -- number a text's own `ite` instance
   | .iteShape => "reader-names"
   -- read matching logic connectives in terms
@@ -382,7 +388,7 @@ def RefusalReason.all : List RefusalReason :=
    .missingEquation, .counterShape, .pgmSort, .builtinIncomplete, .macroSymbol, .inertMismatch,
    .cellCollectionInjection, .aliasDeclaration, .overloadAxiom, .axiomShape, .parametricSort,
    .unknownSort, .registrySortName, .unknownSymbol, .aliasApplication, .parametricSymbol,
-   .injShape, .iteShape, .patternConnective, .variableName, .variableSort, .literal,
+   .injShape, .illSortedApplication, .iteShape, .patternConnective, .variableName, .variableSort, .literal,
    .requiresShape, .ruleShape, .exclusionShape, .owisePriority, .functionInPattern,
    .sentenceInfo, .location, .hookAttribute, .collectionShape, .unaccounted, .overloadForm,
    .projectionDomainShape, .openGenerator, .lawAxiom, .sortAttribute, .userHookedSort,

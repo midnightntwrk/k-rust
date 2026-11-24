@@ -1519,14 +1519,34 @@ endmodule
     fn a_request_whose_alias_unfolds_to_a_term_read_as_a_predicate_is_refused() {
         static KORE: shared::Shared<String> = shared::Shared::new();
         let kore = KORE.get(|| {
-            let aliases = r#"
-  alias both{}(SortBool{}, SortBool{}) : SortBool{} where both{}(X:SortBool{}, Y:SortBool{}) := \and{SortBool{}}(X:SortBool{}, Y:SortBool{}) []
-  alias eqfalse{R}(SortBool{}, SortBool{}) : R where eqfalse{R}(X:SortBool{}, Y:SortBool{}) := \equals{SortBool{}, R}(\and{SortBool{}}(X:SortBool{}, Y:SortBool{}), \dv{SortBool{}}("false")) []
-"#;
-            let kore = super::compile(SOURCE);
-            let header = "module DEFPROBE\n";
-            let at = kore.find(header).expect("the main module") + header.len();
-            format!("{}{aliases}{}", &kore[..at], &kore[at..])
+            use k_rust::kore::{
+                ast::Sentence,
+                parser::{parse_definition, parse_sentence},
+                printer::Printer,
+            };
+            let aliases = [
+                r#"alias both{}(SortBool{}, SortBool{}) : SortBool{} where both{}(X:SortBool{}, Y:SortBool{}) := \and{SortBool{}}(X:SortBool{}, Y:SortBool{}) []"#,
+                r#"alias eqfalse{R}(SortBool{}, SortBool{}) : R where eqfalse{R}(X:SortBool{}, Y:SortBool{}) := \equals{SortBool{}, R}(\and{SortBool{}}(X:SortBool{}, Y:SortBool{}), \dv{SortBool{}}("false")) []"#,
+            ];
+            // The aliases go after the main module's imports: an import follows no declaration
+            // of its module (kore-syntax.md, "Validity", 6b).
+            let mut definition = parse_definition(&super::compile(SOURCE)).unwrap();
+            let module = definition
+                .modules
+                .iter_mut()
+                .find(|module| module.name == "DEFPROBE")
+                .expect("the main module");
+            let imports = module
+                .sentences
+                .iter()
+                .take_while(|sentence| matches!(sentence, Sentence::Import { .. }))
+                .count();
+            for (offset, alias) in aliases.into_iter().enumerate() {
+                module
+                    .sentences
+                    .insert(imports + offset, parse_sentence(alias).unwrap());
+            }
+            Printer::compact().print_definition(&definition)
         });
         let mut backend = super::backend_over(&kore);
         let boolean =

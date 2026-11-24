@@ -1,0 +1,14 @@
++ krs/semantics/kore/native/evidence/glr-probe/def-by-path.sh /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/tmp.DEF.pretty.1XiVBt4IUo
++ ret=0
++ parsers/KorePattern /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/tmp.PGM.pretty.N6ocYjtf8d
++ ret=0
++ parsers/KoreId /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/tmp.MODULE.pretty.9nltAHyi69
++ ret=0
++ llvm-krun -c DEF tmp.in.DEF.jyKYKbzuy0 KoreDefinition korefile -c PGM tmp.in.PGM.CYSOYKDWXQ KorePattern korefile -c MODULE tmp.in.MODULE.9RuGLTtUbB KoreId korefile --directory <scratch>/krun-kompiled -v --dry-run -nm -o tmp.in.hGMtZ0h85j
++ ret=0
++ kore-expand-macros krun-kompiled /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/tmp.in.hGMtZ0h85j
++ ret=0
++ kore-exec krun-kompiled/haskellDefinition.bin --module KORE-NATIVE-KRUN-STUB --pattern /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/tmp.in.XljrQFcsqw --output /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/result.kore
++ ret=0
++ kore-print --definition krun-kompiled --output kore /tmp/.krun-2026-11-24-18-46-23-0KAZ2MW4g5/result.kore --color off
++ ret=0
