@@ -37,6 +37,11 @@ Which native build serves which runtime:
 
 A module from the Nix build also loads in a host runtime whose glibc is at least as new.
 
+A built module and `dist/` do not follow the sources: they are what the last build made. A
+checkout whose scripts load this package rebuilds both (the native build its runtime needs, then
+`npm run build:typescript`) after every change to the binding's sources lands there, so a script
+never meets an older binding than the code it was written against.
+
 The tests run on the built `dist/` and native module. The `.test.mts` tests are TypeScript run by
 Node's type stripping, which needs Node 22.18 or later; they use erasable syntax only.
 
