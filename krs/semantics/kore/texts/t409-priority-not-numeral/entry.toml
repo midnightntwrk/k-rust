@@ -14,9 +14,12 @@ What every reading shares:
 (1) Both rules match every a(n) with no requires (kk:t01-rule-applies). The second rule carries no attribute indicating its priority and has 50 (user_manual.md:1748-1749).
 What the text does not determine:
 (2) The first rule carries an attribute indicating its priority, so the 50 of user_manual.md:1748-1749, which is for a rule with none, is not its number. K's text calls a rule's priority a numerical priority, tried from zero up (user_manual.md:1727-1730), "an integer priority" (07_side_conditions/README.md:124-127), and says a priority can be any non-negative integer (07_side_conditions/README.md:155): -1 is no priority it says can be assigned, and no sentence says what a rule written with one has. So the first rule's number is open, with no default (kk:t02-step-successors [ruling.kore] (1)), and with it the guard of every other rule of its sort and the closure at that sort.
-(3) The readings, as kk:t02-step-successors names them: unread-is-50, unstated, as-integer, not-a-rule. They part on a(n): both successors, either or both by interpretation, b(n) alone, c(n) alone.
-(4) The same point stands for every other form of the argument that is no non-negative decimal numeral ("+5", " 5", "5.0", "x1", "", no argument, several, a non-string argument, sort parameters): the readings are the same four, read of that form. kompile accepts priority(-1) and writes it (the [ruling.kore]); it refuses priority(x1) ("Invalid value for priority attribute: x1. Must be an integer."), so the forms that are no integer reach a KORE text only by hand.
-(5) not-a-rule stays a reading here, though kk:t410-two-priority-attributes (4) rules it out where the marks state two numbers. What rules it out there is t02 (1)'s clause for stated numbers: "For two stated numbers, it is the sentences whose form differs between the two. A sentence whose form is the same under every candidate keeps that form." (kk:t02-step-successors [ruling.kore] (1)), which keeps the form of each sentence the stated numbers agree on, so that a reading which drops the axiom would drop it where the convention keeps it. Here the attribute states no number, so there are no stated numbers for that clause to compare, and it keeps no sentence. For this form t02 (1) says instead: "For a number no sentence states, that is the rule's own restricted axiom, the restricted axiom of every other rule of its sort, and the closure (2) at that sort." Those sentences are open wherever such an axiom stands, alone at its sort or not, so no settled convention gives the axiom a sentence that not-a-rule would remove.'''
+(3) The readings, as kk:t02-step-successors names them: unread-is-50, unstated, as-integer. They part on a(n): both successors, either or both by interpretation, b(n) alone.
+(4) The same point stands for every other form of the argument that is no non-negative decimal numeral ("+5", " 5", "5.0", "x1", "", no argument, several, a non-string argument, sort parameters): the readings are the same three, read of that form. kompile accepts priority(-1) and writes it (the [ruling.kore]); it refuses priority(x1) ("Invalid value for priority attribute: x1. Must be an integer."), so the forms that are no integer reach a KORE text only by hand.
+(5) not-a-rule (the axiom is no rule of the step, and is not in the theory as a rewrite axiom) is no reading of the form: no sentence of K's text gives it.
+- K's text says nothing of a rule whose priority attribute states no non-negative integer ((2)). No sentence says that such a rule is no rule, or that its axiom states nothing.
+- Its one stated source was kk:t112-prio-owise-written-rejected's not-a-definition, "A K definition is a text kompile accepts; a text it writes and then rejects is no definition.": a reading of which K texts are definitions. A KORE text is a definition where it meets the conditions of validity (kore-syntax.md:301), and no condition names a tool's acceptance of a K text. So not-a-definition reaches no KORE text, this entry's included, as kk:t410-two-priority-attributes (4) and kk:t424-rewrite-owise-beside-another-priority (3) rule for two stated numbers.
+So the readings are the three of (3), and under each the axiom is a rule of the step.'''
 
 [[ruling.basis]]
 source = "manual"
@@ -38,12 +41,16 @@ source = "tutorial"
 locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:124-127 (K 7.1.337)"
 quote = "In essence, each rule is assigned an integer priority. Rules are tried in increasing order of priority, starting with a rule with priority zero, and trying each increasing numerical value successively."
 
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
 [ruling.kore]
 statement = '''kompile writes each rule as one rewrite axiom at SortGeneratedTopCell{}, the first with the attribute priority{}("-1") and the second with no priority attribute (the kompiled text cached as /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f/definition.kore, its main module's sentence #297, listed through k-rust-kore). The exact form of the point: an axiom \rewrites{S}(L, R) whose attributes hold priority{}(A) where A is a string literal whose string, after its escapes, is not one or more of the digits 0 to 9 and nothing else, or a priority attribute with no argument, several, or one that is no string literal (kk:t02-step-successors [ruling.kore] (1)). At such an axiom r of sort S:
 - unread-is-50: r's number is 50;
 - unstated: r has a number no sentence names, fixed by each interpretation; the guards A_p at S and the closure at S are those of that number;
-- as-integer: where A is an optional sign followed by digits, r's number is that integer ("-1" is -1, tried before 0); any other form is open under this reading as well;
-- not-a-rule: r enters neither (1) nor (2) of kk:t02-step-successors's conventions: it is no rule of the step, and is not in the theory as a rewrite axiom.
+- as-integer: where A is an optional sign followed by digits, r's number is that integer ("-1" is -1, tried before 0); any other form is open under this reading as well.
 What stays open, by t02 (1): r's restricted axiom, that of every other rewrite axiom of sort S, and the closure at S. In this text, the second axiom's guard (A_50 holds a(X) exactly when r's number is below 50) and r's own.'''
 
 [[ruling.kore.basis]]
@@ -68,12 +75,6 @@ name = "as-integer"
 statement = "An integer numeral with a sign is that integer: the first rule has -1, tried before 0."
 answer = "-1 is below 50: the first rule blocks the second, and a(n) steps to b(n) alone."
 consequence = "K's order of trying rules, from zero up, is extended below zero; \"+5\" is 5; a form that is no integer stays open."
-
-[[reading]]
-name = "not-a-rule"
-statement = "The axiom is no rule of the step, as kk:t112-prio-owise-written-rejected's not-a-definition reads a text the tool refuses."
-answer = "Only the second rule steps: a(n) steps to c(n) alone."
-consequence = "A malformed priority drops the rule from the step; its axiom states nothing a reader uses."
 
 [[note]]
 implementation = "kompile"
