@@ -3,8 +3,9 @@
 //! implementations: `kink-flow compare`").
 //!
 //! An `[[implementation]]` ([`ImplementationSection`]) is a command kink runs once per program,
-//! one JSON request on its stdin ([`PROTOCOL`]: the program's id, its inputs as typed values,
-//! the corpus's stop count, and the definition's start when `given = "start"`), and whose
+//! one JSON request on its stdin ([`PROTOCOL`]: the program's id, which a request of
+//! [`Protocol::V5`] leaves out, its inputs as typed values, the corpus's stop count, and the
+//! definition's start when `given = "start"`), and whose
 //! answer is one JSON document on its stdout: how its run ended, `stopped` (it reached the
 //! corpus's `[stop]`), `final` (it ended on its own) or `could-not-apply` (with a `reason`), and
 //! for the first two its end's cells in the definition's cell vocabulary. The definition's side
@@ -14,16 +15,19 @@
 //! side names a rule or the computation: the words are the corpus's observation, which both
 //! sides share.
 //!
-//! The comparison of cells is the front end's ([`Vocabulary`]): only a front end that reads the
-//! definition's values has a cell vocabulary an implementation can write (krs: cells by Rust
-//! field path, values as documents of the typed encoding) and views, functions of those values.
-//! kink-flow's own front end reads K terms and has neither, so on a K flow it compares only what
-//! needs no cell vocabulary ([`crate::own_vocabulary`]): an implementation given `inputs` (the
-//! program's K texts) that omits no cell and has only acceptance views and metric views. Every
-//! other implementation it selects refuses the command before anything runs (stage
-//! `implementation`, reason `unsupported-front-end`, naming what needs the vocabulary: `given =
-//! "start"`, `omits`, an end view or a trace view); [`front_end_compares`] is that rule, by which
-//! `check` reports the same declarations refused.
+//! The comparison of cells is the front end's ([`Vocabulary`]): a front end that reads the
+//! definition's values has a cell vocabulary of typed values an implementation can write (krs:
+//! cells by Rust field path, values as documents of the typed encoding) and views, functions of
+//! those values. kink-flow's own front end reads K terms ([`crate::own_vocabulary`]): on a K flow
+//! it compares an implementation given `inputs` (the program's K texts) by its acceptance views
+//! and its metric views and, under [`Protocol::V5`], by end views of K cells, each cell's content
+//! stated as K text, read by the reader of a K flow's expectations and compared with the
+//! definition's end as an expectation is matched (so up to the definition's own structure), and a
+//! refusal's reason stated as K text, compared as a term. Every other implementation it selects
+//! refuses the command before anything runs (stage `implementation`, reason
+//! `unsupported-front-end`, naming what needs typed values: `given = "start"`, `omits`, a trace
+//! view, an end view under an earlier protocol, one of functions of values or of a snapshot);
+//! [`front_end_compares`] is that rule, by which `check` reports the same declarations refused.
 //!
 //! Each (implementation, program, view) has one verdict: `equal`, `different` (with the first
 //! difference), `could-not-apply` (the implementation's own answer, a disagreement with a reason
@@ -45,8 +49,10 @@
 //! the implementation that exits non-zero, writes no answer the protocol reads, cannot be
 //! started, answers that it is not set up on this host (`unavailable`, [`Protocol::V4`]: a fact
 //! of the host, which says nothing of the program and is read as a command that cannot be
-//! started is), or that the clock cancels is a failure of the
-//! implementation, not a verdict: its row has `failure` and no verdicts, but for a crash (a
+//! started is), answers that its run spent a deterministic budget of its own (`exhausted`,
+//! [`Protocol::V5`]: no answer within that budget, which is a function of the request and the
+//! build, so it is cached as an answer, and is status 3 for a required view), or that the clock
+//! cancels is a failure of the implementation, not a verdict: its row has `failure` and no verdicts, but for a crash (a
 //! failure of kind `exit`) on a program whose acceptance the definition states, which its
 //! acceptance views judge `different`. The clock (`time_ms`) only cancels a run, which then has
 //! no answer; it never decides a verdict.
@@ -115,9 +121,10 @@
 //! ([`keep`]): no verdict was decided, so none can contradict the record.
 //!
 //! An implementation that declares `identity` has its answers cached
-//! ([`IMPLEMENTATION_ANSWER_VERSION`]): the protocol answer of a run that exited 0 is stored in
-//! the result cache (`--cache DIR`) under the protocol, the identity's digest, the command and
-//! the request's digest, and a later run with the same four reads it instead of starting the
+//! ([`IMPLEMENTATION_ANSWER_VERSION`]): the protocol answer of a run that exited 0 (an answer the
+//! protocol reads, `exhausted` included, and no other failure) is stored in the result cache
+//! (`--cache DIR`) under the protocol, the identity's digest (of its `file`, or of the digests of
+//! its `files` in the order written), the command and the request's digest, and a later run with the same four reads it instead of starting the
 //! implementation. What the cache trusts
 //! is that the same binary, given the same request, gives the same answer. An implementation
 //! one of whose views measures a host-dependent metric is never answered from the cache and
@@ -268,7 +275,18 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// answer's `message` on a line of its row, cut and on one line, as it prints the reason of an
 /// `unavailable` answer. A flow without an implementation of the fourth protocol gives version
 /// 16's document but for its version.
-pub const COMPARE_VERSION: u64 = 17;
+/// 18 (kc3, KC3-A) since an implementation may be of `kink-implementation/5`: its request names
+/// no `program`; its answer may be `exhausted` (with its `reason`), a failure of the run of kind
+/// `exhausted` with the reason as its `detail`, which gives no verdict (status 3 for a required
+/// view) and is cached under its key as an answer is, and which `--output text` prints as
+/// `exhausted: REASON`; on a K flow its end views compare K cells, the answer's `cells` stating
+/// each as K text, a `different` entry's difference having the format `kink-k-cell/1`, and its
+/// `rejected` answer's `refused` may state a `reason` as K text, compared as a term, an agreeing
+/// entry's `refused` holding the definition's reason and a difference of reasons naming both in
+/// `kink-k-refusal/1`; and an `identity` may name several files (`{files}`, its `sha256` the
+/// digest of their digests). A flow without an implementation of the fifth protocol or an
+/// identity of several files gives version 17's document but for its version.
+pub const COMPARE_VERSION: u64 = 18;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -579,8 +597,8 @@ pub struct Question<'a> {
 
 /// What a front end that reads the definition's values adds for `compare`: its cell
 /// vocabulary, in which the implementation is given the start and writes its end, and the
-/// comparison of an end under a view. kink-flow's own front end has no cell vocabulary: on a K
-/// flow it compares by acceptance alone (`crate::own_vocabulary::OwnVocabulary`).
+/// comparison of an end under a view. kink-flow's own front end reads K terms: on a K flow its
+/// cell vocabulary is K cells stated as K text (`crate::own_vocabulary::OwnVocabulary`).
 pub trait Vocabulary {
     /// Check `implementation`'s declaration against the definition before any run: each cell
     /// of `omits` is a cell of the definition, and each view's front-end keys (`compare`,
@@ -3044,9 +3062,10 @@ pub struct FrontEndRefusal {
 /// which runs compare's comparison) and `check` both apply, so `check` reports refused exactly
 /// the declarations `compare` refuses. An end view compares cells in the vocabulary, a trace view
 /// asks channels in it and `start` is a document in it, so a front end with none compares only
-/// what needs none: on a K flow, an implementation given `inputs` that omits no cell and has only
-/// acceptance and metric views (`crate::own_vocabulary::refusal`, which kink-flow's own front end
-/// then compares); anything else is `unsupported-front-end`.
+/// what kink-flow's own front end states in K text: on a K flow, an implementation given
+/// `inputs` that omits no cell and has acceptance and metric views and, under
+/// [`Protocol::V5`], end views of K cells (`crate::own_vocabulary::refusal`, which kink-flow's
+/// own front end then compares); anything else is `unsupported-front-end`.
 ///
 /// # Errors
 ///
@@ -3398,8 +3417,8 @@ fn compared_selected(
     vocabulary: Option<&dyn Vocabulary>,
     observed_values: &mut Vec<SnapshotObserved>,
 ) -> Value {
-    // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations by
-    // acceptance alone (`crate::own_vocabulary`); `front_end_compares` refuses the rest.
+    // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations in K
+    // text (`crate::own_vocabulary`); `front_end_compares` refuses the rest.
     let own = OwnVocabulary::new(manifest);
     if manifest.implementations.is_empty() {
         return refused(
@@ -3439,8 +3458,8 @@ fn compared_selected(
     {
         return refused(manifest, refusal.reason, refusal.detail);
     }
-    // `front_end_compares` admits an implementation without a vocabulary only on a K flow, by
-    // acceptance alone.
+    // `front_end_compares` admits an implementation without a vocabulary only on a K flow, where
+    // kink-flow's own front end compares it.
     let vocabulary = vocabulary.unwrap_or(&own);
     let Ok(root) = std::fs::canonicalize(&manifest.directory) else {
         return refused(

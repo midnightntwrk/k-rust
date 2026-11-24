@@ -483,7 +483,7 @@ Every such answer states a metric of its run, `commands`, the number of commands
 A slug is always returned: the definition lets the machine keep or return a worn coin, and `vending.sh` is the machine that returns it.
 Its protocol is the fourth, which may also answer `{"end": "unavailable", "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
 
-A K flow has no cell vocabulary an implementation could state its cells in, so kink-flow's own front end gives `vending-sh` the inputs alone (`given = "inputs"`) and compares it under views that need no cell: an acceptance view, the `session` projection, and a metric view, `commands`:
+Under the fourth protocol an answer on a K flow states no cells (under `kink-implementation/5` an end view such as `till` would compare the cells it states as K text, [kink-flow's README](../../crates/kink-flow/README.md), "Comparing implementations on a K flow"), so kink-flow's own front end gives `vending-sh` the inputs alone (`given = "inputs"`) and compares it under views that need no cell: an acceptance view, the `session` projection, and a metric view, `commands`:
 
 <!-- example: excerpt FLOW.toml -->
 ```toml

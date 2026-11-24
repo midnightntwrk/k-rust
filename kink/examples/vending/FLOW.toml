@@ -61,9 +61,10 @@ expect = { rejected = "parse" }
 
 # Another implementation of the machine: vending.sh, an interpreter of sessions in POSIX sh and
 # awk (README.md, "compare"). `compare` runs it once per case with one JSON request on its stdin,
-# the session's text as `inputs.PGM`, and compares its answer with the definition's ends. A K
-# flow has no cell vocabulary an implementation could write, so it is given the inputs alone and
-# compared by acceptance (`session`) and by the metric it states (`commands`).
+# the session's text as `inputs.PGM`, and compares its answer with the definition's ends. Under
+# the fourth protocol an answer on a K flow states no cells, so it is given the inputs alone and
+# compared by acceptance (`session`) and by the metric it states (`commands`); under
+# `kink-implementation/5` an end view such as `till` compares cells it states as K text.
 [[implementation]]
 name = "vending-sh"
 protocol = "kink-implementation/4"   # /3, and an answer `unavailable` where awk is missing

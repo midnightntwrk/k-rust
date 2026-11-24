@@ -1793,9 +1793,9 @@ pub struct FrontEnd<'a> {
     /// The front end's cell vocabulary, in which `compare` gives an implementation the start and
     /// reads its end, and the comparison of an end under a view ([`crate::compare::Vocabulary`]);
     /// `None` for a front end with none. kink-flow's own front end reads K terms, which have no
-    /// such vocabulary: `compare` then compares a K flow's implementations by acceptance alone
-    /// and refuses any other (stage `implementation`, reason `unsupported-front-end`;
-    /// `crate::own_vocabulary`).
+    /// typed values: `compare` then compares a K flow's implementations by acceptance, metrics
+    /// and K cells stated as K text, and refuses any other (stage `implementation`, reason
+    /// `unsupported-front-end`; `crate::own_vocabulary`).
     pub implementations: Option<&'a (dyn crate::compare::Vocabulary + Sync)>,
     /// The patterns of each `[[patterns]] krs` package of the manifest, which a front end that
     /// compiles KRS provides ([`crate::pattern::KrsPatternPackages`]), and which `query` and a
@@ -3812,6 +3812,12 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow with no unmet K flow
 /// expectation gives version 26's document but for its version. (The check document states no
 /// declared class, so D5's null `reason_text` does not reach it.)
+/// Still 27 (kc3, KC3-A) since kink-flow's own front end compares a K flow's implementation of
+/// `kink-implementation/5` by end views of K cells (`crate::own_vocabulary`, `compare` version
+/// 18): its `implementations` entry is `ok`, and the detail of an `unsupported-front-end` refusal
+/// of a K flow's implementation names what needs typed values. No protocol before the fifth
+/// existed, every reason keeps its meaning, and a flow none of whose implementations is refused
+/// on a K flow gives the document it gave.
 pub const CHECK_VERSION: u64 = 27;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every

@@ -49,7 +49,9 @@
 //! compare gives its snapshot view, and its file is left as it is (absent, or the value accepted
 //! before): an answer `could-not-apply` states nothing of the program (README D6), so it is no
 //! value to accept and no reason to drop the one accepted; a failure other than a crash under an
-//! `accepts` projection (`spawn`, `malformed`, `timeout`; a crash under an `end` projection,
+//! `accepts` projection (`spawn`, `malformed`, `timeout`, `unavailable`, `exhausted`: a run
+//! that spent the implementation's own budget has no answer within it; a crash under an `end`
+//! projection,
 //! which states no end) states none either; and a case compare does not ask (its baseline has no
 //! end, its inputs cannot be read) has no observed value. A case outside the projection's
 //! `domain` has no snapshot: it is listed only where `--only` names it.
@@ -73,7 +75,7 @@
 //!
 //! 2 for a refused command (an unknown projection, one whose relation is not a snapshot or that
 //! no view names, a host-dependent metric's, a `--only` case the flow does not hold, a refused manifest, specification or
-//! comparison, an implementation a K flow cannot compare by acceptance alone), a snapshot that
+//! comparison, an implementation a K flow cannot compare in K text), a snapshot that
 //! cannot be written, or a result
 //! record that cannot (compare's `cache_error`); else 3 where a selected case is `not-accepted`;
 //! else 0 (a `skipped` case included).
@@ -107,7 +109,12 @@ pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 /// `unavailable` and the implementation's reason as its detail, as a case whose command cannot
 /// be started is with the reason `spawn`, and its file is left as it is; a flow without an
 /// implementation of the fourth protocol gives version 3's document but for its version.
-pub const ACCEPT_VERSION: u64 = 4;
+/// 5 (kc3, KC3-A) since an implementation of `kink-implementation/5` may answer `exhausted`
+/// (`compare` version 18): a case whose answer it is is `not-accepted` with the reason
+/// `exhausted` and the implementation's reason as its detail, as a case whose answer is
+/// `unavailable` is, and its file is left as it is; a flow without an implementation of the fifth
+/// protocol gives version 4's document but for its version.
+pub const ACCEPT_VERSION: u64 = 5;
 
 /// The outcome of a case rejected before it runs (module documentation, "Cases rejected before
 /// they run").

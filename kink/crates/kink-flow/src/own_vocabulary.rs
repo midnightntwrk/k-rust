@@ -38,9 +38,20 @@
 //! projection without `compare` (every observable cell), and `omits` (every compared cell is one
 //! the view names or the answer states, so a cell left unstated is said by the view).
 //!
+//! # Refusals
+//!
 //! A `rejected` answer's `refused` names a declared refused end of the flow by its function's K
 //! label, as a summary's `declared_by` does. Where the definition rejects the program, it is
 //! compared with each end's declared class: the same refused end agrees, any other class differs.
+//! Before `kink-implementation/5` it states no `reason`. Under `/5` its `reason` may be K text,
+//! read by the same reader as a term at the sort of the declared end's reason function
+//! ([`KEnds::reason_pattern`]: a pattern whose condition is that function's value at the
+//! configuration `==K` the text as a strict cast to the sort, checked to compare one ground term),
+//! so a text of another sort makes the answer `malformed`. It is compared only where both sides
+//! state a reason, as `refused.end` is: matched at each end of that refused class, so the reason
+//! agrees where the two are one term, whatever their spellings. An agreeing entry holds the
+//! definition's reason ([`RefusalJudged::AgreeAs`]), so no spelling of an agreeing answer changes
+//! the record; a difference names both reasons.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
