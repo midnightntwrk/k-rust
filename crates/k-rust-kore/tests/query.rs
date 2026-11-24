@@ -252,6 +252,24 @@ mod cell_collection {
         assert!(cell_collection_parts(&set(), "SortUndeclared").is_none());
     }
 
+    /// A sort declared twice makes the text invalid (`kore-syntax.md`, "Validity", 3): it has no
+    /// parts, and is not counted a cell collection's.
+    #[test]
+    fn a_sort_declared_twice_has_no_parts() {
+        let mut definition = set();
+        let declaration = definition.modules[0]
+            .sentences
+            .iter()
+            .find(|sentence| {
+                matches!(sentence, Sentence::SortDeclaration { name, .. } if name == "SortXCellSet")
+            })
+            .unwrap()
+            .clone();
+        definition.modules[0].sentences.push(declaration);
+        assert!(cell_collection_parts(&definition, "SortXCellSet").is_none());
+        assert!(!cell_collection_sort(&definition, "SortXCellSet"));
+    }
+
     #[test]
     fn collections_report_the_tests_parts_and_the_hook_table_is_exported() {
         let definition = map();

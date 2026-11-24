@@ -40,7 +40,7 @@ mod kompile_checks;
 mod label_parameters;
 mod labels;
 mod ml_positions;
-mod production_shapes;
+pub(crate) mod production_shapes;
 mod regexes;
 mod rhs_variables;
 mod root_aliases;

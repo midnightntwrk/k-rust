@@ -5,7 +5,11 @@ import {
   createBackendNative,
   decodeKoreLabelNative,
   formatKoreDefinitionNative,
+  kastFirstDifferenceNative,
+  kastSequenceItemsNative,
+  kastTokensNative,
   koreDefinitionFromJsonNative,
+  openRunnableDefinitionNative,
   parseKoreDefinitionNative,
   parseKastNative,
   parseKoreNative,
@@ -18,6 +22,7 @@ import {
   type NativeCompileDefinitionOptions,
   type NativeFuzzDefinition,
   type NativeKoreDefinition,
+  type NativeRunnableDefinition,
   type NativeParseProgramOptions,
 } from '../native.js'
 
@@ -287,6 +292,41 @@ export interface CollectionHooks {
   concat: string
   unit: string
   element: string
+}
+
+/** A place in a KAST term: one child step per level, as `Term::children` steps them (annotations are not nodes). */
+export type KastPath = number[]
+
+/** A subterm of a KAST term and the path that leads to it. */
+export interface LocatedKast {
+  path: KastPath
+  term: Kast
+}
+
+/** A token of a KAST term, with its path and its sort as KAST text. */
+export interface KastToken {
+  path: KastPath
+  token: string
+  sort: string
+}
+
+/** A cell of a KAST term: its name, as its declaration's syntax `<name> ... </name>` gives it. */
+export interface KastCell extends LocatedKast {
+  name: string
+}
+
+/** A KAST term converted from KORE, with its text where textual KAST can spell it. */
+export interface ConvertedKast {
+  text: string | null
+  kast: Kast
+}
+
+/** Options of a program read against a runnable definition. */
+export interface RunnableProgramOptions {
+  /** The sort to parse at, as KAST text. */
+  sort: string
+  /** The source name diagnostics and locations use; `<program>` by default. */
+  sourceName?: string
 }
 
 /** One axiom sentence: where its author wrote it, when it says so, and its place in the KORE definition, which no other sentence shares. */
@@ -2846,6 +2886,77 @@ export function collectionHooks(): CollectionHooks[] {
 /** The K label a KORE symbol name encodes (`Lbl'-LT-'k'-GT-'` is `<k>`). */
 export function decodeKoreLabel(symbol: string): string {
   return decodeKoreLabelNative(symbol)
+}
+
+/**
+ * A runnable compiled definition, the directory `krust kcompile` writes, opened once. Programs and
+ * patterns are read against it as `krust kast --definition DIR` and `krun --definition DIR` read
+ * them, and KORE results are read back as KAST as krun reads them.
+ */
+export class RunnableDefinition {
+  private constructor(private readonly native: NativeRunnableDefinition) {}
+
+  /** Open the runnable directory `directory`. */
+  static open(directory: string): RunnableDefinition {
+    return new RunnableDefinition(openRunnableDefinitionNative(directory))
+  }
+
+  get mainModule(): string {
+    return this.native.mainModule
+  }
+
+  get syntaxModule(): string {
+    return this.native.syntaxModule
+  }
+
+  /** A program text parsed with the syntax module at `options.sort`, as KAST. */
+  parseProgram(text: string, options: RunnableProgramOptions): SerializedKast {
+    refuseUnknownFields(options, ['sort', 'sourceName'], 'options')
+    const parsed = this.native.parseProgram(text, options.sort, options.sourceName)
+    return { text: parsed.text, kast: JSON.parse(parsed.json) as Kast }
+  }
+
+  /** The KORE pattern a program text at `options.sort` denotes, typed as krun types `$PGM`. */
+  programKore(text: string, options: RunnableProgramOptions, width?: number): SerializedKore {
+    refuseUnknownFields(options, ['sort', 'sourceName'], 'options')
+    const parsed = this.native.programKore(text, options.sort, options.sourceName, width)
+    return { text: parsed.text, kore: JSON.parse(parsed.json) as Kore }
+  }
+
+  /** The KORE target of a pattern text, compiled as `krun --pattern` compiles one. */
+  patternKore(text: string, sourceName?: string, width?: number): SerializedKore {
+    const parsed = this.native.patternKore(text, sourceName, width)
+    return { text: parsed.text, kore: JSON.parse(parsed.json) as Kore }
+  }
+
+  /**
+   * A KORE pattern over this definition, such as a krun or kprove result, as KAST. `text` is
+   * `null` where textual KAST cannot spell the term, as for a variable with a sort.
+   */
+  koreToKast(kore: Kore): ConvertedKast {
+    const converted = this.native.koreToKast(JSON.stringify(kore))
+    return { text: converted.text ?? null, kast: JSON.parse(converted.json) as Kast }
+  }
+
+  /** The cells of `kast` in pre-order, nested ones included; with `name`, only that cell's. */
+  cells(kast: Kast, name?: string): KastCell[] {
+    return JSON.parse(this.native.cells(JSON.stringify(kast), name)) as KastCell[]
+  }
+}
+
+/** The path of the first place, in pre-order, where two KAST terms differ; `null` when they are equal (annotations aside). */
+export function kastFirstDifference(left: Kast, right: Kast): KastPath | null {
+  return kastFirstDifferenceNative(JSON.stringify(left), JSON.stringify(right)) ?? null
+}
+
+/** The items of `kast` read as a computation: `~>` flattened, `.K` none, any other term itself. */
+export function kastSequenceItems(kast: Kast): LocatedKast[] {
+  return JSON.parse(kastSequenceItemsNative(JSON.stringify(kast))) as LocatedKast[]
+}
+
+/** The tokens of `kast` in pre-order; with `sort` (KAST text), only that sort's. */
+export function kastTokens(kast: Kast, sort?: string): KastToken[] {
+  return JSON.parse(kastTokensNative(JSON.stringify(kast), sort)) as KastToken[]
 }
 
 /**

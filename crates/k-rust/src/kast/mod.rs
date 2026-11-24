@@ -8,6 +8,7 @@ pub mod json;
 pub mod names;
 pub mod parser;
 pub mod printer;
+pub mod query;
 pub(crate) mod sort_role;
 pub(crate) mod string;
 #[cfg(test)]
