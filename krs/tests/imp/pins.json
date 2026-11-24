@@ -2050,8 +2050,8 @@
   },
   "reference_sha256": {
     "kompile-tests": "e47d317e4e87bb9f5adeec1e95975b60c34e8e4fbdf3847ddd197966be220442",
-    "source-definitions": "88cd105143f346ddc27efb0d3934458edd8a22c85188e03917eed39d1b820da0",
-    "native-claims": "59069d0a8b093cb8257ba03868f7784732c0b118e75207d5729d013a719dc9ef",
+    "source-definitions": "718cb0c88e0b3ede43cbb2ed678bf1e6b668c80f32a0540f05920772caf3a3c7",
+    "native-claims": "0282e25f85b69c810d5290ea4cbfa996f09a2ed8ba8b7a7529d33be74012e789",
     "behavior": "287b59718da1fcebcddd482578867761e5b0a916001628c21185aeb1bd1ed9f9",
     "proofs": "d66d69496bbe9dd82ba3d6bf07007a1d3faedc0ed80524d8ef515c0515447314",
     "frontend-diagnostic": "ade44fedc6dffac1dc809ac02268ba0a93d6bf93215537578f4f6de75616df63"

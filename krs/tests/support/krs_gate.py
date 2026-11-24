@@ -13,7 +13,7 @@ import signal
 import subprocess
 import tempfile
 import threading
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from support import GateError, ROOT
 from support import process
@@ -84,6 +84,37 @@ def compile(
         command.extend(("--timings", os.fspath(timings)))
     command.extend((os.fspath(definition_ir), os.fspath(output)))
     process.run(command, environment=environment, timeout=900)
+
+
+def kore_canonicalizer(
+    krs_gate: Path, directory: Path, *, compact: bool = False,
+    environment: Mapping[str, str] | None = None,
+) -> Callable[[str], str]:
+    """A reference-snapshot reducer that stores a K tool's KORE as `krs-gate kore-canonicalize` writes it.
+
+    The command replaces Nix store paths in attributes, renumbers each
+    sentence's generated variables, renumbers generated lambda families, and
+    orders each module's sentences, which K writes differently between runs
+    of one invocation (`kore_compare::canonicalize_definition`); `compact`
+    prints one sentence per line. The text passes through files in
+    `directory`, which each call overwrites.
+    """
+
+    def reduce(text: str) -> str:
+        directory.mkdir(parents=True, exist_ok=True)
+        source = directory / "written.kore"
+        canonical = directory / "canonical.kore"
+        source.write_text(text, encoding="utf-8")
+        process.run(
+            [
+                os.fspath(krs_gate), "kore-canonicalize", *(["--compact"] if compact else []),
+                os.fspath(source), os.fspath(canonical),
+            ],
+            environment=environment, timeout=600,
+        )
+        return canonical.read_text(encoding="utf-8")
+
+    return reduce
 
 
 def digest(

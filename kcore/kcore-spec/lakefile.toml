@@ -22,3 +22,7 @@ root = "GammaD"
 [[lean_exe]]
 name = "kcore"
 root = "KcoreGen"
+
+[[lean_exe]]
+name = "tiecount"
+root = "TieCount"

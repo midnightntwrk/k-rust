@@ -40,7 +40,7 @@ from support.process import compact, run  # noqa: E402
 from support.imp_oracle import reduce_stored_definition  # noqa: E402
 from support.reference import (  # noqa: E402
     Cache, Key, Output, Pin, Promotion, Snapshot, add_refresh_argument, child_arguments,
-    reduce_kore_definition, reduce_kprove_temp, repository_inputs, sorted_kore_claims,
+    reduce_kprove_temp, repository_inputs,
 )
 from support.tools import checkout_scratch, executable, k_executable, k_version_matches, z3_environment  # noqa: E402
 
@@ -291,6 +291,8 @@ class SourceDefinitions:
     reference_failure: Path
     actual_execution_k: Path
     comparison: Mapping[str, Any]
+    actual_kore: Path
+    """The stored `definition.kore` of `actual`, the reference side of IMP.5's comparison."""
 
     @property
     def detail(self) -> str:
@@ -670,7 +672,15 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
     # The reference side is keyed by the upstream revision and the adjunct
     # fixture; the actual side by the digest of the emitted definition.k.
     # Replay restores what the later layers read: both projected definitions
-    # and the actual KORE that IMP.5 compares with the native build.
+    # and the actual KORE that IMP.5 compares with the native build. That KORE
+    # is stored beside the kompiled directory, as kore-canonicalize writes it
+    # (one sentence per line, so its bytes do not follow the length of the
+    # workspace path), and later live K runs read the directory's own file.
+    actual_kore = context.workspace / "actual-execution-kore" / "definition.kore"
+    canonical_kore = krs_gate.kore_canonicalizer(
+        context.gate, context.workspace / "actual-execution-kore-canonical", compact=True,
+        environment=context.environment,
+    )
     k = context.snapshot("source-definitions", ("kompile",), source_inputs(actual_source))
     commands: list[tuple[str, list[str | os.PathLike[str]], int, tuple[Output, ...]]] = [
         (
@@ -683,7 +693,7 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
             (
                 Output(actual / "parsed.json", reduce_stored_definition),
                 Output(actual / "compiled.json", reduce_stored_definition),
-                Output(actual / "definition.kore", reduce_kore_definition),
+                Output(actual_kore, canonical_kore, locate=lambda: actual / "definition.kore"),
             ),
         ),
         (
@@ -730,7 +740,7 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
         for output in outputs:
             if not output.path.is_file():
                 raise GateError(f"source frontend omitted {output.path.parent.name}/{output.path.name}")
-    return SourceDefinitions(actual, reference, actual_failure, reference_failure, actual_source, {})
+    return SourceDefinitions(actual, reference, actual_failure, reference_failure, actual_source, {}, actual_kore)
 
 
 def source_inputs(actual_source: Path) -> dict[str, Path]:
@@ -799,7 +809,7 @@ def phase_source_definition(context: Context, artifacts: Artifacts) -> SourceDef
 def phase_native(context: Context, artifacts: Artifacts, definitions: SourceDefinitions) -> str:
     env = {**context.environment, "CARGO_TARGET_DIR": os.fspath(context.target)}
     native_kore = artifacts.native_build / "definition.kore"
-    reference_kore = definitions.actual / "definition.kore"
+    reference_kore = definitions.actual_kore
     comparator = [context.gate, "kore-compare", reference_kore, native_kore, MODULE]
     native_policy = table(context.pins.get("native_comparison"), "pins.native_comparison")
     expected_native_policy_fields = {"status", "label_map", "reference_claims_module"}
@@ -845,9 +855,14 @@ def phase_native(context: Context, artifacts: Artifacts, definitions: SourceDefi
             "--spec-module", spec_module, "--dry-run", "--temp-dir", spec_temp,
         ],
         timeout=900,
-        # kprove writes the claims in a run-dependent order; the comparator reads them by label.
+        # kprove writes the claims in a run-dependent order, which kore-canonicalize
+        # orders; the comparator reads them as a multiset.
         outputs=(Output(
-            spec_kore, sorted_kore_claims,
+            spec_kore,
+            krs_gate.kore_canonicalizer(
+                context.gate, context.workspace / "native-spec-canonical", compact=True,
+                environment=context.environment,
+            ),
             locate=lambda: unique_file(spec_temp, "spec.kore", "kprove --dry-run"),
         ),),
         streams={"stdout": reduce_kprove_temp},

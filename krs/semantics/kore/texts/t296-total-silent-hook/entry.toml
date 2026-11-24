@@ -1,7 +1,7 @@
 id = "t296-total-silent-hook"
 kind = "text"
 subject = "What the total attribute states of a hooked symbol at an argument at which the hook's prose gives no value and no sentence of the text states one, here Float2Int(NaN): Float2Int is [function, total, hook(FLOAT.float2int)] and its prose converts a floating-point number to the nearest integer. And how the symbol's functional sentence stands against an interpretation of the hook that gives no value there."
-rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t190-eq-ens-total"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t190-eq-ens-total", "kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1662 (K 7.1.337)", quote = "syntax Int ::= Float2Int(Float)    [function, total, hook(FLOAT.float2int)]" }
@@ -53,7 +53,7 @@ locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.
 quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
 
 [ruling.kore]
-statement = '''For a symbol declared total, kompile writes the functional axiom \exists Val. Val = f(K0) (kk:t190-eq-ens-total, its [ruling.kore], kore.txt:50 there). The axiom states that in every model f applied at every element denotes exactly one element. For Float2Int it states that Float2Int(NaN) denotes one element of Int's carrier. An interpretation of the hook under which Float2Int(NaN) denotes the empty set falsifies the axiom: it is no model of the written sentences.'''
+statement = '''For a symbol declared total, kompile writes the functional axiom \exists Val. Val = f(K0) (kk:t190-eq-ens-total, its [ruling.kore], kore.txt:50 there). The axiom states that in every model f applied at every element denotes exactly one element. For Float2Int it states that Float2Int(NaN) denotes one element of Int's carrier. An interpretation of the hook under which Float2Int(NaN) denotes the empty set falsifies the axiom: it is no model of the written sentences. The hook attribute hook{}("FLOAT.float2int") adds Float2Int's value only where K's text states one, and at NaN, of which the text says nothing, it adds nothing (kk:t405-hook-attribute, A and B): the functional axiom alone speaks of Float2Int(NaN), and the one element it gives is an integer, Int having no other element (kk:t405-hook-attribute, D).'''
 
 [[ruling.kore.basis]]
 source = "matching-logic"

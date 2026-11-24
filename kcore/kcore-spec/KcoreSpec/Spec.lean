@@ -10,6 +10,7 @@
   - the signature of `Theory.ofDefinition k`, as it is;
   - its axioms, translated by the same `trAxiom` at the same positions, minus
     - those whose attributes include `simplification`: claims, kk:t217-simp-ens;
+    - the rewrite axioms as written: they enter restricted (kk:t02 (1), (3)), in `SpecConv.lean`;
     - those of a ruled erratum form (`errata`): kk:t35-set-concat-overlap. The drop is by the
       sentence's form, whoever wrote the text: KCore reads any KORE text, and no theorem rests on
       provenance. The evidence that a compiler writes the form is a field no definition reads.
@@ -38,10 +39,8 @@
   literal-level equation here; `hooked-sort-values` (a hooked sort's values denote one element
   each, distinct values distinct elements, no junk in collections) is not written.
 
-  **Not in L2a (L2b):** the priority-guarded rule sentences (a `\rewrites` axiom entering guarded
-  by its conditions, `⌈rhs⌉` (t127) and "no rule of a smaller priority number applies", t02, t04,
-  t246) and the step closure, which wait for t02's KORE-level ruling; injections along subsort
-  chains (t298); t03's reading (`kk:t03#applied-blocks`).
+  **In `SpecConv.lean` (L2b):** the restricted rule sentences and the step closure (t02, t03's two
+  readings), injection coherence and injectivity (t399), injections apart (t401).
 -/
 import KcoreSpec.Kore.Gamma
 import KcoreSpec.Hooks
@@ -145,9 +144,16 @@ def ErratumForm.matches (k : Kore.Definition) : ErratumForm → Kore.Axiom → B
 
 /-! ## `spec` -/
 
-/-- Why `spec` leaves an axiom out: the id of the ruling, or `none` if it keeps it. -/
+/-- A written rewrite axiom `\rewrites{S}(L, R)`. -/
+def isRewrite : Kore.Pattern → Bool
+  | .rewrites .. => true
+  | _ => false
+
+/-- Why `spec` leaves an axiom out: the id of the ruling, or `none` if it keeps it. A rewrite axiom
+that is no claim is left out as written and enters restricted (kk:t02 (1), (3): `SpecConv.lean`). -/
 def dropOf? (k : Kore.Definition) (ad : AxiomDecl) : Option String :=
   if hasAttr ad.ax.attributes "simplification" then some "kk:t217"
+  else if isRewrite ad.ax.pattern then some "kk:t02"
   else (errata.find? (·.form.matches k ad.ax)).map (·.ruling)
 
 def keptAxioms (k : Kore.Definition) : List AxiomDecl :=
@@ -157,7 +163,9 @@ def keptAxioms (k : Kore.Definition) : List AxiomDecl :=
 def droppedAxioms (k : Kore.Definition) : List (AxiomDecl × String) :=
   k.axiomDecls.filterMap fun ad => (dropOf? k ad).map (ad, ·)
 
-/-- The sentences the text states: `Theory.ofDefinition k`'s signature and its kept axioms. -/
+/-- The written sentences the text's theory keeps: `Theory.ofDefinition k`'s signature and its kept
+axioms. The conventions (the restricted rule sentences, the step closure, t399, t401) are added by
+`SpecConv.lean`'s `specFull`. -/
 def specSentences (k : Kore.Definition) : List Item :=
   (Theory.ofDefinition k).signature ++ (keptAxioms k).map (axiomItem k)
 
