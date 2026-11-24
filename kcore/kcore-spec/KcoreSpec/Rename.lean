@@ -342,8 +342,8 @@ def sortedNot (p : P) : Bool :=
   | _ => false
 
 /-- The operands of a conjunction whatever its nesting, a sorted negation `(∼φ) ⋀ ⟦s⟧` below the top
-kept whole (so a sorted disjunction too: its operands are compared as a chain, and a sorted
-negation within its sort, by `renLe`). -/
+kept whole (so a sorted disjunction too): `renLe` compares it as one operand, its operands as a
+chain, and the negated unit of a sorted disjunction under it. -/
 def conjOps : Nat → P → List P
   | 0, p => [p]
   | n + 1, p => match conjParts p with
