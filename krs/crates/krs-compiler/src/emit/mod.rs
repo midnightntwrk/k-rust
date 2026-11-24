@@ -442,7 +442,9 @@ impl<'a> EmitContext<'a> {
     }
 
     /// Spells a token bare when K's rule parser lexes that spelling back to the same token of the
-    /// same sort, and as `#token("<value>","<Sort>")` otherwise.
+    /// same sort, and as `#token("<value>","<Sort>")::<Sort>` otherwise: the `#token` term is
+    /// of the rule parser's bottom sort, whose sort string the parse does not read, so the strict
+    /// cast states the token's sort (see the `token` module).
     fn token(&self, value: &str, sort: &DefinitionSortRef) -> Result<String, EmitError> {
         if let DefinitionSortRef::Builtin(builtin) = sort
             && self.lexicon.is_bare(*builtin, value)
@@ -459,7 +461,9 @@ impl<'a> EmitContext<'a> {
         }
         let sort = self.sort_name_ref(sort)?;
         match (token::token_literal(value), token::token_literal(&sort)) {
-            (Some(value), Some(sort)) => Ok(format!("#token({value},{sort})")),
+            (Some(value), Some(sort_literal)) => {
+                Ok(format!("#token({value},{sort_literal})::{sort}"))
+            }
             _ => Err(EmitError::UnsupportedShape {
                 node: "token",
                 detail: format!("{value:?} of sort {sort} has no exact `#token` spelling"),

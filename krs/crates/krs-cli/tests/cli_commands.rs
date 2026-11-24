@@ -835,8 +835,8 @@ module ORG-KRS-CLI-FOO-BAR-SPEC
 
   // KRS krs-cli-foo-bar-fixture/src/lib.rs: assign_x
   claim [assign-x]:
-    <k> #token("$x","Id") = 1 ; ~> Tail:K => .K ~> Tail:K </k>
-    <env> .Map => #token("$x","Id") |-> 1 </env>
+    <k> #token("$x","Id")::Id = 1 ; ~> Tail:K => .K ~> Tail:K </k>
+    <env> .Map => #token("$x","Id")::Id |-> 1 </env>
 endmodule
 "#
     );
