@@ -7,6 +7,7 @@
  "kompile": {
   "command": "kompile --backend haskell t411-rewrite-free-set-variable.k -o out  (cwd: a directory holding the K file alone, this lane's scratch kompile)",
   "exit": 0,
+  "kore.txt": "598742a4d39ba2f6d905784cb9e843bbaa247337a58b5ba2ba16a4c07710c039",
   "message": null,
   "release": "K v7.1.337"
  }

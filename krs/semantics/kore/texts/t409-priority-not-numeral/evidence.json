@@ -7,6 +7,7 @@
  "kompile": {
   "command": "kompile --backend haskell t409-priority-not-numeral.k -o out  (cwd: a directory holding the K file alone, this lane's scratch kompile)",
   "exit": 0,
+  "kore.txt": "0035f28769456859f5f77cf8821239c97c1e52ecc893b83e4fe6f4d1f70d50d8",
   "message": null,
   "release": "K v7.1.337"
  }

@@ -2558,6 +2558,28 @@ wall_s = 6.2
 peak_kib = 383812
 
 [[entry]]
+id = "t409-priority-not-numeral"
+dir = "texts/t409-priority-not-numeral"
+key = "cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f"
+command = "kompile --backend haskell t409-priority-not-numeral.k -o out"
+files = ["t409-priority-not-numeral.k"]
+file_sha256 = ["09bb48417afb221c89e4d7525db99996de5af8ee77fbbc80f74a2d3768564cde"]
+exit = 0
+definition_kore_sha256 = "b1cc395b3f46e7d80e2e3de41a4427f5340cec4f22bdcd185c1b898920396ddd"
+excerpt = "tools/excerpt.ts"
+
+[[entry]]
+id = "t411-rewrite-free-set-variable"
+dir = "texts/t411-rewrite-free-set-variable"
+key = "b8eacc16e9c08dd55a4c87bc7fab75499c31b46e1b76075f6659aebaf6bcc4a4"
+command = "kompile --backend haskell t411-rewrite-free-set-variable.k -o out"
+files = ["t411-rewrite-free-set-variable.k"]
+file_sha256 = ["22561e42f3a7f5cfd8336e0c6f567448faf5cc6cfa409e6c04d1d5d250499122"]
+exit = 0
+definition_kore_sha256 = "2cfd761877107a8e3985083ff59385850a8b8efc6126e961fcbbde4cbafdc46f"
+excerpt = "tools/excerpt.ts"
+
+[[entry]]
 id = "t90-float-literal-forms"
 dir = "texts/t90-float-literal-forms"
 key = "69504b9442e8c68edf2b9578e803e4e0a55cab7b21a61bdb760ac4b5b76fa615"

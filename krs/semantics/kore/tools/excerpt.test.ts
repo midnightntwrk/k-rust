@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  DROP, PACKAGE, cacheKey, checkEntry, checkFrozen, classify, emptyBase, entryRow, loadBinding, readDefinition,
+  DROP, PACKAGE, WRITER, cacheKey, checkEntry, checkFrozen, classify, emptyBase, entryRow, loadBinding, readDefinition,
   readManifest, render, select,
 } from './excerpt.ts'
 
@@ -93,4 +93,11 @@ describe('write mode', () => {
     expect(checkFrozen(b, form.seq, form.ns, selected)).toEqual({ status: 'pass', sentences: 54 })
   })
 
+  for (const id of ['t409-priority-not-numeral', 't411-rewrite-free-set-variable']) {
+    test(`${id}: its kore.txt is what write mode prints, byte for byte`, () => {
+      const row = entryRow(manifest, id)
+      expect(row.excerpt).toBe(WRITER)
+      expect(checkEntry(b, manifest, base, row.dir!, row)).toEqual({ status: 'pass', sentences: 54 })
+    })
+  }
 })
