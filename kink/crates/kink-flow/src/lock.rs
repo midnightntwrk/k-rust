@@ -4275,12 +4275,7 @@ identity_sha256 = "aa"
         );
         assert_eq!(
             lock.header.keys().collect::<Vec<_>>(),
-            [
-                "profile",
-                "settings.depth",
-                "settings.mcdc",
-                "spec.outcome",
-            ]
+            ["profile", "settings.depth", "settings.mcdc", "spec.outcome",]
         );
         assert_eq!(lock.argued["rules"], ["rule:a"]);
         assert_eq!(lock.open["rules"], ["rule:b"]);

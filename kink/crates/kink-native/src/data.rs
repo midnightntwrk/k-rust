@@ -66,13 +66,9 @@ use serde_json::{Value, json};
 /// what it refuses on them: a mutation is unknown while the baseline has a finding no
 /// `assume_joined` name assumes (`baseline-findings`), or when the claim-free mutant's findings
 /// outside the heads its edit can change differ from the baseline's (`mutant-findings`). A
-/// component of kink's semantics identity (kink-campaign `identity`, key `data_facts`), so no
-/// store made before kink read these facts (a tier-1 outcome, a pattern answer, a result) is
-/// honoured. Bump it whenever what these facts refuse changes. v1 (fz26 KINK-BASELINE-FINDINGS).
-/// v2 (KINK-FINDING-NAMES): a finding is named by its kind, sentences and a digest of its compiled
-/// sentences, not by its generated-K positions; a premise assumes the findings whose name is
-/// byte-equal to it, a genuine finding is never assumed, and the baseline and a mutant are
-/// compared by these names, so a patch that only moves lines no longer changes them.
+/// component of kink's semantics identity (kink-campaign `identity`, key `data_facts`), so no store
+/// made before kink read these facts (a tier-1 outcome, a pattern answer, a result) is honoured.
+/// Bump it whenever what these facts refuse changes. Its history is in git.
 pub const DATA_FACTS_VERSION: &str = "kink-native/data-facts/v2";
 
 /// The K label a KORE symbol name encodes (the name itself when it does not decode): how every
@@ -628,33 +624,9 @@ pub(crate) fn symbolic(rule: &RewriteRule) -> bool {
     }
 }
 
-/// The version of what kink admits as a compared end (TV-01), [`data_ends`] and the
-/// terminal-value walk it parameterizes (`step_events::ObservationDecider::terminal_value`): v1
-/// (fz26 KINK-OVERLOAD-VALUE) admits an instance-normal application of an overload data head
-/// where k-rust's [`BackendDefinition::is_data`] holds, and judges every compared end of a pair
-/// under the other side's definition too, so an end that is not data there makes its slot
-/// unknown for that pair. v2 (fz26 KRUST-ANYWHERE-HEAD) reads k-rust's wider data heads: also an
-/// `anywhere` production whose equations are plain `anywhere` equations (SIMPLE's `_[_]`), when
-/// it is declared total or `value-production` and has no hook, lemma or ceil equation, so an
-/// end holding an instance-normal `a[4]` is now compared; and it drops an overload head declared
-/// neither total nor `value-production` (hand-written KORE only), whose irreducible applications
-/// need not be elements. The walk itself is unchanged; the heads it delegates to moved. A
-/// component of kink's semantics identity (kink-campaign `identity`, key `terminal_value`): it
-/// changes which slots compare, so a verdict. Bump it whenever what the walk admits changes.
-/// v3 (kink27 R5-BYTES-ENDS): a domain value of a sort hooked `BYTES.Bytes` has a trusted
-/// injective codec, its payload in its sort's stored form, so an end holding one (a cell, a Map
-/// key or value, a List or Set element) is compared. The same codec admits it in step-event
-/// patterns, configuration existence and shared feasibility.
-/// v4 (PJ-35, U35b): an end of one side of a pair judged under the other side's definition may
-/// hold a context freezer of its own side that the other definition does not declare
-/// ([`Freezers`]): the walk reads such an application as a free constructor of `KItem` and judges
-/// its arguments as terms of `K`, so a strictness mutant's end holding the freezer of a position
-/// only its definition makes strict is compared, where it was not data there. Extended before its
-/// release (U35b review): a freezer is read so only where its name denotes the same context on
-/// both sides ([`FreezerReadings::between`]); one whose hint's contexts differ between the sides,
-/// or declared with another arity, makes the end not data (it was judged as the judging definition
-/// declares it), and every free-constructor application the walk admits has its symbol's arity
-/// (on the bindings' path too).
+/// The version of what kink admits as a compared end (TV-01), [`data_ends`] and the terminal-value
+/// walk it parameterizes (`step_events::ObservationDecider::terminal_value`). Bump it when what it
+/// names changes. Its history is in git.
 pub const TERMINAL_VALUE_VERSION: &str = "kink-native/terminal-value/v4";
 
 /// The context freezers of one compiled definition: the `KItem` productions k-rust's

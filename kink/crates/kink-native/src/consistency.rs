@@ -143,20 +143,8 @@ use crate::ValidatedDefinition;
 use crate::data::DataFacts;
 
 /// The version of the consistency check: a mutant's admission depends on it, so kink's semantics
-/// identity names it (kink-campaign `identity`), on which every store keys. v2 (re-pin
-/// R0c-fix-4): the guard also reads the equation and skipped-pair counts. v3 (k-rust
-/// FZ-CONFLUENCE): k-rust pairs the equations at evaluated hooks with the hooks' written meanings
-/// (a hook pair is read for its first equation only) and refutes more overlaps (equality classes,
-/// linear integer arithmetic, deferred unifier equations, disjunctions), so a mutant whose guards
-/// those refute is admitted and one whose equation disagrees with its hook is refused. v4 (fz26
-/// phase 8): k-rust refutes more overlaps (membership literals, collection memberships, the map
-/// rule, literal bounds of `INT.max` and `INT.min`) and splits a residual into the cases its
-/// equations distinguish, so more mutants are admitted; it joins pairs over sorts with no normal
-/// form through the witness equations it adopts, whose adoption can flip between a baseline and
-/// its mutant, and withdraws claims through such pairs; and the gate reads the mutant's full check
-/// from its per-definition facts ([`crate::data::DataFacts`], KINK-BASELINE-FINDINGS) on kink's
-/// own load route instead of a probe copy's second check, with the completeness guard those facts
-/// hold.
+/// identity names it (kink-campaign `identity`), on which every store keys. Bump it when what it
+/// names changes. Its history is in git.
 pub const MUTANT_CONSISTENCY_VERSION: &str = "kink-native/mutant-consistency/v4";
 
 /// The version of the reading of a mutant's effect from the compiled definitions

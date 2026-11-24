@@ -546,7 +546,7 @@ certification, never soundness. -/
 
 /-- A generator datum: the item of Γ it names, with the premises that entail it. Dist reads the
 no-confusion image in either order (`swap`). `noJunkSeq` is K's no-junk item, read from the μ
-sentence of kk:t104's reading free-sequences, and `boolClosed` Bool's closure (`bool-closed`, at the
+sentence of kk:t104-kseq-attributes's reading free-sequences, and `boolClosed` Bool's closure (`bool-closed`, at the
 sort named `N`), read from t405 D's sentence `\or{N}(\dv{N}("true"), \dv{N}("false"))`
 (ClosedEntail.lean). -/
 inductive ConsDatum where

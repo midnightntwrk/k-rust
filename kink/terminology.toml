@@ -38,7 +38,7 @@ status = 'rename'
 
 [[term]]
 name = 'specification'
-definition = '''The subject defined by the flow's K definition, run by k-rust. It is the reference subject: implementations and variants are checked against it.'''
+definition = '''The subject defined by the flow's K definition, run by k-rust. It is the reference subject: implementations and mutants are checked against it.'''
 in_kink = '[spec]; "the definition", "baseline"'
 status = 'exists'
 
@@ -49,14 +49,14 @@ in_kink = '[[implementation]]'
 status = 'exists'
 
 [[term]]
-name = 'variant'
-definition = 'A subject derived from the specification by a mutation: a reading of the language known to differ in its text. Variants measure the corpus, not the specification.'
+name = 'mutant'
+definition = '''A subject derived from the specification by a mutation: a reading of the language known to differ in its text. Mutants measure the corpus, not the specification. Kept over "variant", which kink's code and messages already use for enum variants.'''
 in_kink = 'mutant'
-status = 'rename'
+status = 'exists'
 
 [[term]]
 name = 'mutation'
-definition = '''A declared edit of the specification's text that yields one variant.'''
+definition = '''A declared edit of the specification's text that yields one mutant.'''
 in_kink = 'MUTATIONS.toml entry'
 status = 'exists'
 
@@ -113,7 +113,7 @@ status = 'proposed'
 
 [[term]]
 name = 'oracle'
-definition = '''The source of a check's expectation: the ruling for the specification; the specification for implementations and variants; an accepted snapshot for a snapshot projection.'''
+definition = '''The source of a check's expectation: the ruling for the specification; the specification for implementations and mutants; an accepted snapshot for a snapshot projection.'''
 in_kink = 'implicit'
 status = 'proposed'
 
@@ -137,7 +137,7 @@ status = 'rename'
 
 [[term]]
 name = 'kill'
-definition = 'A case on which the check of a variant against the specification is DoesNotHold. A variant with no kill survives.'
+definition = 'A case on which the check of a mutant against the specification is DoesNotHold. A mutant with no kill survives.'
 in_kink = 'kill'
 status = 'exists'
 
@@ -233,5 +233,5 @@ generator = 'search'
 measure = 'projection, or objective when a search climbs it'
 pair = 'check between implementations; agrees_with goes'
 partition = 'a view of a relation that is an equivalence'
-mutant = 'variant'
+variant = '''mutant: "variant" names enum variants throughout kink's code and messages'''
 verdict = 'determination'

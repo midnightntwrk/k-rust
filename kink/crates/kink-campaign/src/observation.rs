@@ -373,44 +373,8 @@ use k_rust::definition::configuration::CellMultiplicity;
 /// The version of kink's observation slot ([`Observe`]): how a declaration is resolved, what an
 /// element is and how two are compared, how a channel ends, which baseline runs are prefix
 /// programs, which mutants are admitted, and when the slot distinguishes. A component of kink's
-/// semantics identity ([`crate::identity::KINK_IDENTITY`], key `observation`). A campaign without
-/// a declaration is outside all of it. v1: K-level declarations, one path per side (a channel
-/// opens where its path first branches). v2: a path that returns to an earlier state of itself
-/// with nothing new observed closes its channels complete and silent ([`Closure::Cycle`]), so a
-/// mutant that idles forever where the baseline still emits is killed, and one that agrees with
-/// a baseline closed so and returns too survives with no horizon (module documentation,
-/// "Cycles"). A front end's functions of an observer ([`Observe::with_functions`]) are named by
-/// the declaration's value, which a declaration without them keeps as it was, so they need no
-/// version of their own: no record made without them can be read as one made with them. v3: the
-/// probe follows every path of a run, and a run that splits is compared by its channels' prefix
-/// sets (module documentation, "Several paths"), where v2 opened every channel at the first
-/// branch; a run that never splits is compared as under v2.
-/// v4: a mutant's run decided to have no start (the runner's `no_start`)
-/// closes every channel by UNDEF at 0 and keeps nothing its probe read at its vacuous leaf
-/// ([`Comparison::without_start`]),
-/// where v3 left its channels open, the run's end undecided.
-/// v5 (R2-1): a mutant's request whose one path returns to an earlier state at a settled leaf,
-/// with sides, on a baseline that is no prefix program, has the empty set of ends, which every
-/// state slot compares (`Comparison::diverged`, the runner's `compared_run`), so a cycling
-/// mutant v4 left `unknown` is killed against a baseline with ends; and a test's stop set
-/// ([`Observe::with_test_stops`]) makes its mutant's probe latch a difference outside the set at
-/// a mark and go on (module documentation, "Stop sets and latches"), the run judged at the mark.
-/// v6 (Foldiboy round 3, R3-3 and R3-1): a kill at a mark rests on the facts known at its point,
-/// the contradicted claims seen up to it included, never on a claim the request found after it,
-/// so the run's own slot and each channel judged alone are decided as the request ended at the
-/// point is, whatever other channels its stop set lets it go on past; and under a stop set the
-/// probe also latches where a mutant's one path first holds more elements on a channel than the
-/// baseline's closed channel (`ChannelTrace::passed`), where the mutant's count is decided to
-/// differ; an undecided difference ends no request (A2: the run is judged at its first mark that
-/// kills, else as far as its request went), and a return closes a count only where it is proven.
-/// Also (Foldiboy round 3, R3-4): a return is recognized up to the content of a cell no step of
-/// the definition reads that no channel, log or observer function reads, and a settled channel's
-/// further elements are no part of the probe's progress, so a loop that emits only on settled
-/// channels returns, its run then having no end, where v5 ran it to its bound.
-/// v7 (Foldiboy round 4, R4-1): k-rust recognizes a cell no step reads through a rule that holds
-/// an ancestor of it by an alias (`P #as V`, which k-rust's frontend writes for a cell group a
-/// rule reads a cell of and puts back unchanged), so a loop appending to a log inside such a group
-/// returns, its run then having no end, where v6 ran it to its bound.
+/// semantics identity ([`crate::identity::KINK_IDENTITY`], key `observation`). A campaign without a
+/// declaration is outside all of it. Bump it when what it names changes. Its history is in git.
 pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v7";
 
 /// The domain of a prefix's chain ([`ChannelSets`]).

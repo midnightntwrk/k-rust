@@ -355,6 +355,54 @@ fn a_version_5_lock_records_no_killer() {
 mod kink_tier {
     use super::*;
 
+    /// A lock written while the rendering named its version (`version = N` in the section's
+    /// header) is current under `--locked` when its verdicts are, with and without `--only`, and
+    /// is left as it is; a run without `--locked` rewrites it without the line.
+    #[test]
+    #[ignore = "kink"]
+    fn a_section_that_still_names_a_version_is_current_under_locked() {
+        let manifest = calc("versioned", &CALC);
+        let first = locked_run(&manifest);
+        assert_eq!(first["lock"]["status"], "created", "{:#}", first["lock"]);
+        let lock = lock_of(&manifest);
+        let written = fs::read_to_string(&lock).unwrap();
+        assert!(!written.contains("\nversion = "), "{written}");
+        let at = written.find("\n[run]\n").expect("a run section");
+        let profile = at + written[at..].find("\nprofile = ").expect("a profile line") + 1;
+        let versioned = format!(
+            "{}version = 29\n{}",
+            &written[..profile],
+            &written[profile..]
+        );
+        fs::write(&lock, &versioned).unwrap();
+        for only in [Vec::new(), vec!["add-becomes-sub".to_owned()]] {
+            let (document, ok) = run_as(
+                &manifest,
+                "MUTATIONS.toml",
+                &RunOptions {
+                    locked: true,
+                    only: only.clone(),
+                    ..options(Some(&lock))
+                },
+                RunMode::Search,
+            );
+            assert!(ok, "{only:?}: {document:#}");
+            assert_eq!(
+                document["lock"]["status"], "unchanged",
+                "{only:?}: {:#}",
+                document["lock"]
+            );
+            assert_eq!(fs::read_to_string(&lock).unwrap(), versioned, "{only:?}");
+        }
+        let rewritten = locked_run(&manifest);
+        assert_eq!(
+            rewritten["lock"]["status"], "written",
+            "{:#}",
+            rewritten["lock"]
+        );
+        assert_eq!(fs::read_to_string(&lock).unwrap(), written);
+    }
+
     /// CF-23 §3.3's example inverted: corpus `[nested, inline]` records `nested` as the killer of
     /// `add-becomes-sub`; with `add`, also a killer and first in the search's order, prepended,
     /// the killer stays `nested`, warm (no call) and cold (one call over `nested`), and the lock

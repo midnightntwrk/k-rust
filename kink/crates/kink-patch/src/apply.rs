@@ -24,26 +24,9 @@ use std::mem::discriminant;
 use std::sync::Arc;
 
 /// The version of the rule by which [`apply`] admits a patch before compilation: a mutant's
-/// admission depends on it, so kink's semantics identity names it (kink-campaign `identity`).
-/// Bump it whenever apply, or the typing it records, starts or stops refusing a patch.
-/// v1 (re-pin L2-2-fix-1, L2-2 review 2 minor 1): no typing error refuses a patch; apply refuses
-/// only an edit that does not apply or resolve, records the edited rules' typing errors in
-/// compilation's view as [`Mutant::typing_diagnostics`], and compilation decides whether the
-/// mutant is valid. Builds before packet CACHE-ID name no version: 1ee9955 refused a typing
-/// error in the module's own view, and 977dc0c (L2-2) a Sort or semantic-cast error in
-/// compilation's view.
-/// v2 (PJ-34, U34a): a production, a lexical declaration, a priority declaration or an
-/// associativity declaration may be replaced (by one of its own variant) or inserted, where only
-/// rules, claims and contexts could before; every other check is unchanged. Extended before
-/// release (PJ-34, U34c): a production replaced in place has another content identity, and every
-/// term built with the baseline's production is pointed at its replacement, where it named a
-/// production the mutant does not declare (which compilation, under debug assertions, refused by
-/// a panic); no patch is admitted or refused otherwise. Extended again before release (PJ-34,
-/// FX2): the retarget is per module, a term pointed at a replacement only in a module that no
-/// longer sees the replaced production and sees exactly one replacement, where it was pointed at
-/// the replacement in every module (a module that still saw an equivalent copy of the replaced
-/// production elsewhere was given an identity it cannot see); no patch is admitted or refused
-/// otherwise.
+/// admission depends on it, so kink's semantics identity names it (kink-campaign `identity`). Bump
+/// it whenever apply, or the typing it records, starts or stops refusing a patch. Its history is in
+/// git.
 pub const PATCH_ADMISSION_VERSION: &str = "kink-patch/patch-admission/v2";
 
 /// Keys no edit may write: the rule label, kompile identities and source positions.

@@ -19,22 +19,9 @@ use kink_patch::{
 };
 use serde_json::{Value, json};
 
-/// The report's version. Re-pin R0c-fix-3 added each mutant's `inconsistent_pairs`
-/// (`[{first, second, position, reason}]`, the pairs of equations that refuse an
-/// `InconsistentMutant`; empty otherwise) without a new version, as R0c-fix-2 added `claims`:
-/// the SI-04 replay row `malformed_reports_and_digest_mismatches_fail_in_check_order` forges
-/// the next version as a foreign one, and replay compares rows by status, killers and tests only.
-/// Version 5 names the status of a mutant kink did not admit for judging
-/// `not-admitted`, in a mutant's `status` and as the tally key, where version 4 named it
-/// `invalid`, a name a reader could not tell from kink-flow's `invalid-mutation` (a mutation
-/// that does not resolve);
-/// a stored version 4 report is foreign, as for any change of the report's names.
-/// Version 6 writes each KORE pattern of a side (an end of a `whole-term` value, a term at a
-/// path, a pattern binding, a semantic crash's pattern) as its compact KORE text, a JSON string,
-/// where version 5 wrote k-rust's KORE JSON object of it, which nests two levels per application
-/// and so two per entry of a collection as k-rust writes it; the text denotes the same pattern
-/// (k-rust's KORE parser reads it back to it), and a side's JSON depth no longer depends on its
-/// terms.
+/// The campaign report's format version. A report is read across builds (replay, kink-corpus
+/// resume and its summary refuse one of another version), so bump it whenever the report's
+/// shape or what a member means changes. Its history is in git.
 pub const CAMPAIGN_REPORT_VERSION: u64 = 6;
 
 #[derive(Clone, Debug, Eq, PartialEq)]

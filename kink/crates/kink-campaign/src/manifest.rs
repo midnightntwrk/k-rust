@@ -101,21 +101,9 @@ fn digest_value(domain: &str, value: &Value) -> String {
     payload_digest(domain, canonical_json(value).as_bytes()).to_string()
 }
 
-/// The campaign manifest's version. Version 6 adds `backend_options.smt_resource_limit`, the
-/// first attempt's Z3 resource units of every run's backend (null in clock mode), and its runs
-/// are bounded as `backend_options` states, by resource units unless a caller selects the clock
-/// ([`crate::RunOptions::smt_resource_limit`], [`kink_native::BACKEND_OPTIONS`]), where version
-/// 5's were bounded by the clock: a version-5 manifest describes runs whose undecided answers
-/// depended on the host's load. Version 7 adds `z3` under the Z3 profile, the Z3 build of every
-/// run's solver (kink-campaign `identity::z3_build`: `{version, library_sha256}`; absent under the
-/// no-Z3 profile): whether a query is decided within `backend_options.smt_resource_limit` units is
-/// a function of the query, the units and the build that counts them, so the report's statuses
-/// are a function of the build as much as of `profile`, and a version-6 manifest does not say on
-/// which build they were decided. The member keeps a report independent of kink's executable,
-/// which a dynamically linked Z3 is outside of. Version 8 makes `backend_options.smt_timeout_ms`
-/// null outside clock mode: a budget is either units or a clock (k-rust `SmtBudget`), so exactly
-/// one of `smt_timeout_ms` and `smt_resource_limit` is a number, where version 7 also gave the
-/// unused timeout of a resource-bounded run.
+/// The campaign manifest's format version. A manifest is read across builds (replay and
+/// kink-corpus's summary refuse one of another version), so bump it whenever its shape or what a
+/// member means changes. Its history is in git.
 pub const CAMPAIGN_MANIFEST_VERSION: u64 = 8;
 
 pub fn campaign_manifest(input: &ManifestInput<'_>) -> Result<CampaignManifest, ManifestError> {

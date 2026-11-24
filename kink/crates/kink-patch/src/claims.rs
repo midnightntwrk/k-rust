@@ -123,53 +123,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The version of the claim-removal algorithm ([`ClaimSupport::withdraw`]): a mutant's identity
 /// depends on it, so kink's semantics identity names it (kink-campaign `identity`), on which every
-/// store keys. v2
-/// (re-pin R0c-fix-3): the reach follows kompile's generated overload and unit axioms. v3 (re-pin
-/// R0c-fix-4): a rule written with configuration context (`[[ F ]] C`) is read as an equation of
-/// `F`'s head. v4 (PJ-34, U34a): an edit of a lexical, priority or associativity declaration,
-/// or a production replacement that changes only its terminals or regex (`parse_only`),
-/// redefines no symbol, where every symbol counted as redefined before; a claim an inserted
-/// production carries is unsupported, and one a replacing production carries over is dropped
-/// from the replacement when its support is touched; an inserted production counts every symbol
-/// as redefined. v5 (PJ-34, U34f): an inserted fresh constructor redefines the symbols a claim or
-/// an equation is about that take a value of a sort it grows ([`ClaimSupport::growth`]), but the
-/// prelude's generic symbols (the parametric premise, kink `trust.md`), and the heads of the
-/// equations that bind a variable of a grown sort; a sentence that binds one has its claims
-/// withdrawn unless it is a generic prelude sentence. Every other inserted production still counts
-/// every symbol as redefined. v5 was extended before its release (U34f review fix): a sentence
-/// that names an equationally defined symbol into a grown sort, or a grown sort's predicate
-/// `isS`, binds a grown value as one with a variable of the sort does (a `total` function no
-/// equation decides may be the new constructor), and a fresh constructor's label must be new to
-/// every sentence, the prelude's included, and not begin with `is`. Extended again before its
-/// release (PJ-34, FX2): the source reading ([`ClaimSupport::effect`]) states which affected
-/// labels only modules outside the main module's import closure declare
-/// ([`SourceEffect::unimported`]), which kink-native's admission leaves out of the checked heads
-/// where the compiled definition has no symbol for them; what is withdrawn is unchanged.
-/// Extended again before its release (PJ-35, U35d): an inserted fresh macro ([`fresh_macro`])
-/// and the plain rules headed by it redefine only the macro's label, where every symbol counted
-/// as redefined before. Extended again before its release (PJ-35, U35b): a production edit that
-/// changes only its `strict` or `seqstrict` positions ([`strictness_only`] or an attribute edit
-/// of those keys, at a [`strictness_site`]) redefines nothing where both definitions have
-/// infinitely many freezer values ([`open_freezers`]) and no context of the production may share
-/// its freezer's hint with another on either side ([`shares_hint`], U35b review), where every
-/// symbol counted as redefined before; an edited or inserted context or context alias, which redefined nothing, now does so
-/// only under the same condition (no route builds such a patch).
+/// store keys. Bump it when what it names changes. Its history is in git.
 pub const CLAIM_REMOVAL_VERSION: &str = "kink-patch/claim-removal/v5";
 
 /// The version of the weakening test ([`ClaimSupport::weakening`]): whether a mutation is
 /// `unkillable` is a verdict this algorithm decides, so kink's semantics identity names it
-/// (kink-campaign `identity`), on which every store keys. v1: kink27 R5-WEAKENING. v2 (its fix
-/// round 1): a label is a conjunction only when it denotes conjunction in every model (a
-/// `function` hooked `BOOL.and` or `BOOL.andThen`, not macro-like, heading no rule outside the
-/// builtin catalog), so a macro production hooked `BOOL.and` no longer makes an edit a narrowing.
-/// v3: a replacement by an instance of the sentence (a narrower pattern or `requires`,
-/// [`ClaimSupport::weakening`]) is a narrowing, and a lemma may be narrowed. v4: the instance
-/// test reads each variable's sort from the loaded sentence, the sort written for it or the one
-/// sort inference gave it, so a narrowing whose variables are written without their sorts is
-/// one, and two mutations that load to one sentence get one verdict; and a replacement whose
-/// `requires` adds only conjuncts that hold under every valuation of their variables (the sort
-/// predicate of a variable of that sort) is the same axiom, kind
-/// [`WeakeningKind::ValidCondition`], not a narrowing.
+/// (kink-campaign `identity`), on which every store keys. Bump it when what it names changes. Its
+/// history is in git.
 pub const WEAKENING_VERSION: &str = "kink-patch/weakening/v4";
 
 /// One kind of claim k-rust trusts, how kink removes it from a mutant, and where k-rust 0068938b1

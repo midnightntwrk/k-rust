@@ -250,65 +250,11 @@ use k_rust_backend::{
 
 use crate::execution::{AdaptedExecution, AdaptedLeaf, HaltClass, RunFacts};
 
-/// The version of the definition exclusions ([`DefinitionExclusions`], with the hook lists and
-/// the scans it reads): whether a comparison is made at all depends on it, so kink's semantics
-/// identity names it (kink-campaign `identity`), and every store keys on that identity: the
-/// campaign manifest's `kink` member, kink-flow's result key and its tier-1 context (packet
-/// CACHE-ID). Bump it whenever this module changes what it excludes. v1 (re-pin R0-tail, R0c-fix-4 review minor 4): the first
-/// named version, with the `ensures` of a rewrite rule read under the `\exists` of its existential
-/// variables. v2 (re-pin adoption A-1): a run is also excluded by k-rust's run-level lists, any
-/// entry of `contradictedClaims` (`contradicted-claim`), `implementationChosenValues`
-/// (`implementation-chosen-value`), `allowanceRefusals` (`allowance-refusal`) or
-/// `unsupportedHooks` (`unsupported-hook`). v3 (fz26 KS-PIN-SCDEF and KINK-CENSUS-RUNLIST): a
-/// short-circuit operator is flagged only when a term its skipped operand may leave undefined is
-/// not one another operand must evaluate (the must/may rule), and the definition-level census
-/// reads only the open hooks k-rust evaluates without a record ([`census_hook`]); the others
-/// ([`RUN_LIST_HOOKS`]) are judged per run through `unsupportedHooks`. Both only narrow what is
-/// excluded. v4 (kink27 R3-CENSUS-RUNLEVEL): k-rust's classes
-/// ([`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`]) leave the census and, `IO.read` aside, the
-/// initial-state check ([`state_references_implementation_chosen`]); a run that reads one is
-/// excluded by its list (`implementation-chosen-value`). It narrows what is excluded, and so
-/// widens what a kill rests on: a run's Float arithmetic, which the census used to refuse, is
-/// read through k-rust's roundTiesToEven and one NaN per format (kink's `trust.md`, P-F1, P-F3, P-F4).
-/// v5 (CF-01): a condition's matching-logic connectives (`\or`, `\not`, `\iff`, `\exists`,
-/// `\forall`, beside `\and` and `\implies`) are walked into down to their `\equals(C, true)`
-/// leaves, so an `owise` guard over an `andThenBool`/`andBool` condition no longer excludes,
-/// and a partial application that owes nothing under the definition's ceil theory no longer
-/// counts as possibly undefined. Both only narrow what is excluded. v6 (CF-03): the short-circuit
-/// reading is judged per run by k-rust's `shortCircuitReadings` list where the analysis flags a
-/// rule, and is no longer an exclusion of the definition; only the operand after the deciding
-/// left one is skippable (a Boolean operator's left operand no longer is). Both narrow what is
-/// excluded; a run of a flagged definition is excluded only by an entry that counts, or when its
-/// backend lists none. v7 (CF-03): a run whose initial state applies a reading-dependent function
-/// is judged by its list too, on every definition ([`DefinitionExclusions::state_exclusion`]):
-/// it is excluded only by an entry that counts, or when its backend lists none, where before a
-/// definition the analysis clears excluded it whatever the list held and a flagged one did not
-/// read the state. It narrows what is excluded on a cleared definition, and excludes no run of a
-/// flagged one that its list did not already exclude. v8 (CF-21): a run is also excluded by any
-/// entry of k-rust's `passedStops` (`passed-stop`), a stop rule it went on past; a run without
-/// stop rules lists none, so no such run is excluded that v7 judged. v9 (rtb2 RTB2-1): the
-/// `KRYPTO`, `HASH` and `SECP256K1` hooks k-rust evaluates ([`K_RUST_CRYPTO_CONTRACT_HOOKS`])
-/// leave the census and the initial-state check: their values are determined by k-rust's crypto
-/// contract, and the ones it leaves open (`outside-domain`) are on the run's
-/// `implementationChosenValues` list wherever a run reads one. A definition that applies one is
-/// no longer excluded as a whole (`implementation-chosen-hook`); a run of it that reads an
-/// `outside-domain` value is excluded by its list (`implementation-chosen-value`), and every
-/// other run is judged. It narrows what is excluded, and so widens what a kill rests on: a kill
-/// through a digest rests on the named hash function and AM-2's lowercase hex, one through BN128
-/// on AM-3's curve (kink's `trust.md`). v10 (hook-modules HM-41b): a hook the definition's own
-/// hook table serves ([`provided_hook`], read from the table the side was loaded with: the
-/// default table's providers and one per hook module, whose entries are the module's manifest)
-/// leaves the census and the initial-state check whatever list names it, and is judged as the
-/// crypto hooks are since v9: its provider evaluates it, not k-rust's dispatch, a value or
-/// `\bottom` whose outcome carries no class is the provider's function's, and one whose outcome
-/// carries a class its entry declares is on the run's `implementationChosenValues` list wherever
-/// a run reads one. It narrows what is excluded only on a definition loaded with a table that
-/// serves a name of [`IMPLEMENTATION_CHOSEN_HOOKS`] outside the host's namespaces (a module
-/// serving `KREFLECTION.getenv`, whose application in a test's initial state no longer excludes
-/// the run): the census hooks are the `BYTES` pair, which no table serves, and the default table
-/// serves only [`K_RUST_CRYPTO_CONTRACT_HOOKS`], which no list holds, so no verdict on a
-/// definition loaded with the default table, every load kink makes at this version, moves. A
-/// kill through a provided hook trusts its provider, a module by its digest (kink's `trust.md`).
+/// The version of the definition exclusions ([`DefinitionExclusions`], with the hook lists and the
+/// scans it reads): whether a comparison is made at all depends on it, so kink's semantics identity
+/// names it (kink-campaign `identity`), and every store keys on that identity: the campaign
+/// manifest's `kink` member, kink-flow's result key and its tier-1 context (packet CACHE-ID). Bump
+/// it whenever this module changes what it excludes. Its history is in git.
 pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v10";
 
 /// The hooks for which k-rust 8f8ad57c5 says it may compute a value the definition leaves open,
