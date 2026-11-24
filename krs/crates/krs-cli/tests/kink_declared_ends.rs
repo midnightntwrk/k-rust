@@ -164,6 +164,16 @@ impl Package {
     /// The package, with `assumed` as the reason of an assumed totality (none for `None`), and
     /// its corpus `kink` of `cases` (a name and the case document's text).
     fn new(assumed: Option<&str>, cases: &[(&str, &str)]) -> Self {
+        Self::with_implementations(cases, IMPLEMENTATIONS, assumed)
+    }
+
+    /// The package of [`Self::new`], its corpus declaring `implementations` (`[[implementation]]`
+    /// tables, as TOML text).
+    fn with_implementations(
+        cases: &[(&str, &str)],
+        implementations: &str,
+        assumed: Option<&str>,
+    ) -> Self {
         let krs = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../krs")
             .canonicalize()
@@ -184,7 +194,7 @@ impl Package {
             "kink/FLOW.toml",
             &format!(
                 "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[budget]\ntime_ms = 600000\n\n\
-                 [[program]]\ncases = \"cases/*.toml\"\n\n{IMPLEMENTATIONS}"
+                 [[program]]\ncases = \"cases/*.toml\"\n\n{implementations}"
             ),
         );
         package.write("kink/fake.sh", FAKE);
@@ -550,6 +560,72 @@ fn assert_acceptance_record(package: &Package) {
              required = true\nverdict = \"different\"\n"
         ),
         "{record}"
+    );
+}
+
+/// `krs kink compare` prints the lines of the committed answer records on stderr, as kink-flow's
+/// own front end does: under `--locked`, a record missing from `answers` is named with its
+/// implementation and program, the answer is read from the cache and written nowhere, and the
+/// run exits 1. Without `--locked` the record is written again, and `--locked` then passes with
+/// no such line.
+#[test]
+fn compare_names_a_missing_answer_record() {
+    const RECORDED: &str = "[[implementation]]\nname = \"recorded\"\n\
+         protocol = \"kink-implementation/3\"\ncommand = [\"sh\", \"fake.sh\", \"rejects\"]\n\
+         given = \"inputs\"\nomits = [\"k\"]\nidentity = { file = \"fake.sh\" }\n\
+         answers = \"answers\"\n\
+         views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
+    let package = Package::with_implementations(&CASES[..2], RECORDED, None);
+    let output = package.kink("compare", &[]);
+    assert_status(&output, 0);
+    let document = json_of(&output);
+    let written = document["records"]["written"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .clone();
+    assert_eq!(written.len(), 2, "{document:#}");
+    let trap = written
+        .iter()
+        .find(|entry| entry["program"] == "cases/trap.toml")
+        .unwrap_or_else(|| panic!("{document:#}"));
+    let record = trap["record"].as_str().unwrap().to_owned();
+    let bytes = fs::read(package.directory.path().join("kink").join(&record)).unwrap();
+    fs::remove_file(package.directory.path().join("kink").join(&record)).unwrap();
+
+    let output = package.kink("compare", &["--locked"]);
+    assert_status(&output, 1);
+    let document = json_of(&output);
+    assert_eq!(
+        document["records"]["missing"].as_array().map(Vec::len),
+        Some(1),
+        "{document:#}"
+    );
+    assert!(!package.directory.path().join("kink").join(&record).exists());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines = stderr
+        .lines()
+        .filter(|line| line.contains("no record of"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        lines,
+        [format!(
+            "krs kink: {record}: no record of recorded's answer to cases/trap.toml (--locked \
+             writes none: run compare without it and commit the record)"
+        )],
+        "{stderr}"
+    );
+
+    assert_status(&package.kink("compare", &[]), 0);
+    assert_eq!(
+        fs::read(package.directory.path().join("kink").join(&record)).unwrap(),
+        bytes
+    );
+    let output = package.kink("compare", &["--locked"]);
+    assert_status(&output, 0);
+    assert!(
+        !String::from_utf8_lossy(&output.stderr).contains("no record of"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 
