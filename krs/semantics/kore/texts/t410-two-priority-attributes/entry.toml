@@ -12,7 +12,8 @@ status = "unsettled"
 reason = '''
 (1) The priority attribute specifies a rule's number (user_manual.md:1732-1733), written as one attribute with one numeral (user_manual.md:1736). A rule has one number, by which it is tried (user_manual.md:1727-1730). No K sentence speaks of a rule carrying two priority attributes, and the K text cannot write one: kompile refuses a duplicate attribute at the outer parser ("Duplicate attribute: priority"). A KORE text can: the attributes of an axiom are a list of patterns (kore-syntax.md's grammar of attributes), and nothing in KORE's text forbids two applications of one attribute symbol.
 (2) Where the two attributes state one number ("40" and "040") the axiom has that number (kk:t02-step-successors [ruling.kore] (1)). Where they state two, no sentence says which holds, as for owise with a priority (kk:t213-rule-owise-prio40): the point is open, with no default.
-(3) The readings, as kk:t02-step-successors names them: the axiom has each stated number in turn (priority-40, priority-60), or it is no rule of the step (not-a-rule, as kk:t112-prio-owise-written-rejected's not-a-definition). This entry has no K text, since no K source produces the form; its text is hand-written KORE (t410-two-priority-attributes.kore), the form of [ruling.kore], and the attribute as the manual writes it is quoted in the basis.'''
+(3) The readings, as kk:t02-step-successors names them: the axiom has each stated number in turn, or it is no rule of the step (not-a-rule, as kk:t112-prio-owise-written-rejected's not-a-definition). A stated number is told from the other by its value, not by its place in the list: the order of attributes is never significant (kore-syntax.md:229), so an axiom with priority{}("40"), priority{}("60") and one with priority{}("60"), priority{}("40") are the same sentence, and a reading that gives the axiom "the first stated number" or "the second" would give the one sentence two numbers. So the readings that give the axiom a stated number are keyed by its value: priority-smaller (the smaller of the two stated numbers, here 40) and priority-larger (the larger, here 60). Where three or more different numbers are stated, each is a candidate in the same way; this text states two.
+(4) This entry has no K text, since no K source produces the form; its text is hand-written KORE (t410-two-priority-attributes.kore), the form of [ruling.kore], and the attribute as the manual writes it is quoted in the basis.'''
 
 [[ruling.basis]]
 source = "manual"
@@ -29,10 +30,15 @@ source = "manual"
 locator = "docs/user_manual.md:1736 (K 7.1.337)"
 quote = "rule foo(_) => 1 [priority(200)]"
 
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:229 (K 7.1.337)"
+quote = "The order of attributes is _never_ significant."
+
 [ruling.kore]
 statement = '''The form: a rewrite axiom r = \rewrites{S}(L, R) whose attributes hold two or more applications priority{}("N1"), priority{}("N2"), ..., each with one string-literal argument of digits only (else kk:t409-priority-not-numeral's point), stating at least two different numbers. The text this entry speaks of, t410-two-priority-attributes.kore: at the one sort SortS{}, r = \rewrites{SortS{}}(Lbla{}(), Lblb{}()) with priority{}("40") and priority{}("60") (:16), beside r' = \rewrites{SortS{}}(Lbla{}(), Lblc{}()) with no priority attribute, so 50 (:17); neither has a requires. Its axioms at :8-10 state that each of the constants a, b and c denotes one element, and those at :12-14 that no two share one, so that the ends below turn on r's number alone. The run starts at Lbla{}() (start.kore), at the module T410-TWO-PRIORITY-ATTRIBUTES. Under kk:t02-step-successors's conventions:
-- priority-40: r has 40; r' is guarded by r's App, which holds a: a steps to b alone, and the end is {Lblb{}()};
-- priority-60: r has 60; r is guarded by r', and a steps to c alone: the end is {Lblc{}()};
+- priority-smaller: r has the smaller stated number, 40; r' is guarded by r's App, which holds a: a steps to b alone, and the end is {Lblb{}()};
+- priority-larger: r has the larger stated number, 60; r is guarded by r', and a steps to c alone: the end is {Lblc{}()};
 - not-a-rule: r enters neither (1) nor (2): a steps to c alone, and the end is {Lblc{}()}.
 The readings give two ends, so the end is this entry's open point.
 What stays open, by t02 (1): the sentences whose form differs between the stated numbers, here r's guard and r''s; a sentence whose form is the same under each keeps it (kk:c61-rule-owise-prio40-only's text, with owise in place of the second attribute, is such a case: one axiom, no competitor).'''
@@ -46,14 +52,14 @@ quote = "The meaning of particular attributes is implementation-defined."
 open = "kk:t410-two-priority-attributes"
 
 [[reading]]
-name = "priority-40"
-statement = "The first stated number holds: the axiom has 40."
+name = "priority-smaller"
+statement = "The smaller of the stated numbers holds, whatever the order of the attributes: the axiom has 40."
 answer = "a steps to b alone: the axiom of 40 blocks the axiom of 50."
 consequence = "Beside an axiom of 50 that matches, the axiom blocks it."
 
 [[reading]]
-name = "priority-60"
-statement = "The second stated number holds: the axiom has 60."
+name = "priority-larger"
+statement = "The larger of the stated numbers holds, whatever the order of the attributes: the axiom has 60."
 answer = "a steps to c alone: the axiom of 50 blocks it."
 consequence = "Beside an axiom of 50 that matches, that axiom blocks this one."
 
@@ -61,7 +67,7 @@ consequence = "Beside an axiom of 50 that matches, that axiom blocks this one."
 name = "not-a-rule"
 statement = "An axiom whose attributes state two numbers is no rule of the step."
 answer = "a steps to c alone: the axiom gives no step and blocks nothing."
-consequence = "In this text it agrees with priority-60 on a; beside no other rule it leaves a final where the others step it."
+consequence = "In this text it agrees with priority-larger on a; beside no other rule it leaves a final where the others step it."
 
 [[note]]
 implementation = "kompile"
