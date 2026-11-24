@@ -4,7 +4,7 @@
 
 use super::{ARGUED, FIELD_VALUE, HEATING, PRODUCTION, REACHED, UNREACHED, at_of, ids, measure};
 use super::{FIRED, MATCHED, UNMATCHED, position, without};
-use crate::results::{ProgramRow, ResultClass};
+use crate::results::ProgramRow;
 use kink_corpus::admission::AdmissionRefusal;
 use kink_native::coverage::GrammarGraph;
 use kink_patch::SentenceRef;
@@ -145,7 +145,7 @@ pub(super) fn family(
         let Some(record) = &row.record else {
             continue;
         };
-        let slot = usize::from(!ResultClass::can_kill(&record["class"]));
+        let slot = usize::from(!row.counts());
         for sentence in record["coverage"]["bindings"]["paths"]
             .as_array()
             .into_iter()

@@ -41,6 +41,7 @@ mod raw_k;
 mod record_updates;
 pub(crate) use cell_states::variable_occurrences;
 pub(crate) use record_updates::structured_rule_long_form;
+mod binder_names;
 mod elaborate;
 mod references;
 mod restriction;
@@ -522,6 +523,10 @@ fn lower_bundle(
         })
     })?;
     let admitted = if retain { modules.clone() } else { Vec::new() };
+    // A binder's name is judged against what the author declared and how the author wrote the
+    // sentence: the bundle's own descriptors, before constants are inlined and readable rules
+    // elaborated.
+    binder_names::check_binder_names(&modules, &DescriptorIndex::new(bundle))?;
     let modules = admit_rules(modules, &declarations, &semantic_sort_parents)?;
     let pre_derivation = if retain { modules.clone() } else { Vec::new() };
     let modules = local_functions::lift_local_functions(modules)?;
@@ -791,18 +796,6 @@ pub(crate) fn admit_rules(
                 second,
                 range: range.map(Box::new),
             },
-            OverlapViolation::AfterOwise {
-                owise,
-                rule,
-                priority,
-                range,
-            } => DescriptorLoweringError::PriorityAfterOwise {
-                rule: Box::new(rule),
-                owise: Box::new(owise),
-                priority,
-                function: None,
-                range: range.map(Box::new),
-            },
             OverlapViolation::StaleGroupMember { group, rule } => {
                 DescriptorLoweringError::NondetGroup {
                     range: range(&rule),
@@ -810,15 +803,6 @@ pub(crate) fn admit_rules(
                     problem: NondetGroupProblem::StaleMember { group },
                 }
             }
-        });
-    }
-    if let Some(after) = crate::equation_domain::first_equation_after_owise(&modules) {
-        return Err(DescriptorLoweringError::PriorityAfterOwise {
-            rule: Box::new(after.equation),
-            owise: Box::new(after.owise),
-            priority: after.priority,
-            function: Some(after.function),
-            range: after.range.map(Box::new),
         });
     }
     // In krs-compiler's own test builds, the guard families' reading of

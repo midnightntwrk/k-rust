@@ -7,14 +7,22 @@
                                          its ruling (SCHEMA.md, "The ruling hash"); writes nothing
 
 An entry is a directory with a hand-written entry.toml (SCHEMA.md) and tool-written evidence.
-This script writes neither. An entry fails for one of three causes, and for nothing else:
+This script writes neither. An entry fails for one of four causes, and for nothing else:
 
   schema   entry.toml does not parse or does not have the form SCHEMA.md states;
   stale    a hash the evidence records is not the present one (the answer fields of entry.toml,
            the K text, kore.txt), or the entry has no evidence;
   differs  an implementation's result is not the ruling (or, at an unsettled entry, no reading)
            and no disposition names the implementation; or a disposition names one whose result
-           is the ruling (a disposition does not outlive its difference).
+           is the ruling (a disposition does not outlive its difference);
+  registry its [default] disagrees with KCore's open-point registry (SCHEMA.md, section 2.4): the
+           registry's parameter for the entry names another parameter, reading, policy or picks,
+           the registry decides a default for the entry and the entry has no [default], or the
+           entry has a [default] and the registry decides none for it. Checked after schema.
+
+The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
+that holds the package. Where that file is absent the registry rule is skipped, and one line says
+so; a registry that does not parse, or whose rows are not of its form, fails the run.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever
 implementation it is. The implementations are the rows of evidence.json and, for a case, kore.k
@@ -50,7 +58,14 @@ import time
 import tomllib
 
 PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPOSITORY = os.path.dirname(os.path.dirname(os.path.dirname(PACKAGE)))
+
+
+def repository_of(package):
+    """The root of the checkout that holds the package (krs/semantics/kore)."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(package)))
+
+
+REPOSITORY = repository_of(PACKAGE)
 sys.path.insert(0, os.path.join(PACKAGE, 'tools'))
 import korek  # noqa: E402
 
@@ -77,16 +92,28 @@ REFUSED = 'refused'
 UNSUPPORTED = 'unsupported'
 
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
-            'disposition', 'observe', 'note'}
+            'default', 'disposition', 'observe', 'note'}
 TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference'}
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
 KORE_KEYS = {'statement', 'basis', 'end'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
-END_KEYS = ('finals', 'open', 'refused', 'unsupported')
+END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
 # the start of the run an end is of, beside a hand-written KORE text
 START = 'start.kore'
+# [default], KCore's default for an unsettled entry's open point (SCHEMA.md, section 2.4): execution's
+# choice, never the ruling, so it stands outside [ruling] and outside the ruling hash
+DEFAULT_KEYS = {'parameter', 'reading', 'policy', 'picks', 'decided_by', 'reason'}
+DECIDED_BY = 'KCore'
+# a parameter's name is descriptive: lower-case words joined by hyphens, none a catalogue id
+PARAMETER_FORM = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z')
+CATALOGUE_ID_WORD = re.compile(r'(?:\A|-)(?:kk|[tc]\d+)(?=-|\Z)')
+# KCore's open-point registry: this variable, else kcore/open-points.toml at the checkout's root
+OPEN_POINTS_ENV = 'KORE_IN_K_OPEN_POINTS'
+OPEN_POINTS = os.path.join('kcore', 'open-points.toml')
+# the status of a registry row: only a decided one has a default or a policy
+OPEN_POINT_STATUSES = ('decided', 'undecided')
 
 
 def sha(path):
@@ -148,8 +175,9 @@ def basis_faults(basis, where):
     return out
 
 
-def schema_faults(entry, directory, index):
-    """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id."""
+def schema_faults(entry, directory, index, parameters=None):
+    """The schema faults of a parsed entry.toml; `index` gives the status of every entry by id, and
+    `parameters`, where given, the ids of the entries whose [default] names each parameter."""
     out = []
     cid = os.path.basename(directory)
     kind = entry.get('kind')
@@ -216,6 +244,13 @@ def schema_faults(entry, directory, index):
     if not isinstance(readings, list) or not isinstance(dispositions, list):
         return out + ['reading and disposition are arrays of tables']
     names = [r.get('name') for r in readings]
+    if 'default' in entry:
+        out += default_faults(entry['default'], names, status)
+        parameter = entry['default'].get('parameter') if isinstance(entry['default'], dict) else None
+        others = [i for i in (parameters or {}).get(parameter, []) if i != cid]
+        if others:
+            out.append(f'default.parameter {parameter} is also the parameter of '
+                       + ', '.join(f'kk:{i}' for i in others) + ': a parameter names one entry')
 
     seen = set()
     for i, d in enumerate(dispositions):
@@ -362,6 +397,156 @@ def schema_faults(entry, directory, index):
     return out
 
 
+def default_faults(default, names, status):
+    """The faults of [default] (SCHEMA.md, section 2.4) against the entry alone: its fields, exactly
+    one of reading and policy, picks with a policy only, every name it gives one of the entry's
+    [[reading]] names, and an unsettled entry. Agreement with KCore's registry is open_point_faults'."""
+    if not isinstance(default, dict):
+        return ['default is not a table']
+    out = [f'unknown field default.{k}' for k in sorted(set(default) - DEFAULT_KEYS)]
+    if status != 'unsettled':
+        out.append('[default] stands at an unsettled entry only: a settled entry leaves no point open')
+    parameter = default.get('parameter')
+    if not is_text(parameter) or not PARAMETER_FORM.match(parameter) or CATALOGUE_ID_WORD.search(parameter):
+        out.append('default.parameter is a descriptive name, lower-case words joined by hyphens, '
+                   'never a catalogue or ticket id')
+    if ('reading' in default) == ('policy' in default):
+        out.append('[default] has exactly one of reading and policy')
+    if 'reading' in default:
+        if not is_text(default['reading']) or default['reading'] not in names:
+            out.append(f'default.reading {default["reading"]!r} is no [[reading]] of the entry')
+        if 'picks' in default:
+            out.append('default.picks stands with policy only')
+    if 'policy' in default:
+        picks = default.get('picks')
+        if not is_text(default['policy']):
+            out.append('default.policy is not a text')
+        if not is_texts(picks) or len(set(picks)) != len(picks) or len(picks) < 2:
+            out.append('a policy needs picks, the two or more readings it can pick, each once')
+        else:
+            for p in picks:
+                if p not in names:
+                    out.append(f'default.picks: {p!r} is no [[reading]] of the entry')
+    if default.get('decided_by') != DECIDED_BY:
+        out.append(f'default.decided_by is "{DECIDED_BY}", who decides a default')
+    if not is_text(default.get('reason')):
+        out.append('default: no reason')
+    return out
+
+
+def open_points_path(package):
+    """The registry the [default]s are checked against: $KORE_IN_K_OPEN_POINTS, else
+    kcore/open-points.toml at the root of the checkout that holds the package."""
+    return os.environ.get(OPEN_POINTS_ENV) or os.path.join(repository_of(package), OPEN_POINTS)
+
+
+def load_open_points(path):
+    """(the registry's [[parameter]] rows, None); (None, the fault) where it does not parse or has
+    no list of rows; (None, None) where there is no file."""
+    if not os.path.exists(path):
+        return None, None
+    try:
+        with open(path, 'rb') as f:
+            rows = tomllib.load(f).get('parameter', [])
+    except tomllib.TOMLDecodeError as err:
+        return None, f'does not parse: {err}'
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return None, 'parameter is not an array of tables'
+    return rows, None
+
+
+def open_point_text(row, key):
+    """A registry row's text field, None where absent or empty (an undecided row may write default = "")."""
+    value = row.get(key)
+    return value if is_text(value) else None
+
+
+def registry_faults(rows, index):
+    """The faults of the registry's rows as the catalogue reads them: a name of the parameter's form,
+    an entry of the catalogue, one row per name and per entry, a status, and a decided row with
+    exactly one of default and policy (picks with a policy only), an undecided one with neither.
+    Whether a default or a pick is one of the entry's [[reading]] names is checked at the entry,
+    whose [default] must agree with the row and name its own readings."""
+    out = []
+    names, entries = {}, {}
+    for i, row in enumerate(rows):
+        name, entry = row.get('name'), row.get('entry')
+        where = f'parameter[{i}] ({name})' if is_text(name) else f'parameter[{i}]'
+        if not is_text(name) or not PARAMETER_FORM.match(name) or CATALOGUE_ID_WORD.search(name):
+            out.append(f'{where}: name is not a descriptive name')
+        else:
+            names.setdefault(name, []).append(i)
+        if not is_text(entry) or not entry.startswith('kk:') or entry[3:] not in index:
+            out.append(f'{where}: entry {entry!r} names no entry of the catalogue by its full id')
+        else:
+            entries.setdefault(entry, []).append(i)
+        status = row.get('status')
+        has_default, has_policy = open_point_text(row, 'default'), open_point_text(row, 'policy')
+        if status not in OPEN_POINT_STATUSES:
+            out.append(f'{where}: status is not one of {", ".join(OPEN_POINT_STATUSES)}')
+        elif status == 'decided' and (has_default is None) == (has_policy is None):
+            out.append(f'{where}: a decided parameter has exactly one of default and policy')
+        elif status == 'undecided' and (has_default or has_policy or 'picks' in row):
+            out.append(f'{where}: an undecided parameter has no default, policy or picks')
+        if has_policy is not None and not is_texts(row.get('picks')):
+            out.append(f'{where}: a policy needs picks, a list of readings')
+        if has_policy is None and 'picks' in row:
+            out.append(f'{where}: picks stands with policy only')
+    for name, at in sorted(names.items()):
+        if len(at) > 1:
+            out.append(f'parameters {", ".join(map(str, at))} have one name, {name}')
+    for entry, at in sorted(entries.items()):
+        if len(at) > 1:
+            out.append(f'parameters {", ".join(map(str, at))} name one entry, {entry}')
+    return out
+
+
+def open_point_faults(entry, rows):
+    """The disagreements of the entry's [default] with KCore's registry rows (SCHEMA.md, section
+    2.4): the row whose entry is this one gives the parameter's name, its default (the reading) or
+    its policy and picks, and only a decided row gives a default."""
+    own = f'kk:{entry.get("id")}'
+    mine = [r for r in rows if r.get('entry') == own]
+    if len(mine) > 1:
+        return [f'{len(mine)} registry parameters name this entry']
+    row = mine[0] if mine else None
+    decided = row is not None and row.get('status') == 'decided'
+    default = entry.get('default')
+    if default is None:
+        if decided:
+            return [f'the registry decides parameter {row.get("name")} of this entry, which has no [default]']
+        return []
+    if row is None:
+        return ['[default] stands where no registry parameter names this entry']
+    if not decided:
+        return [f'[default] stands where the registry\'s parameter {row.get("name")} is undecided']
+    out = []
+    for key, theirs in (('parameter', 'name'), ('reading', 'default'), ('policy', 'policy')):
+        if default.get(key) != open_point_text(row, theirs):
+            out.append(f'default.{key} is {default.get(key)!r} where the registry\'s {theirs} is '
+                       f'{open_point_text(row, theirs)!r}')
+    picks, their_picks = default.get('picks'), row.get('picks')
+    if as_set(picks) != as_set(their_picks):
+        out.append(f'default.picks is {picks!r} where the registry\'s picks is {their_picks!r}')
+    return out
+
+
+def as_set(picks):
+    """A list of picks in an order of its own, the order of picks meaning nothing; else as given."""
+    return sorted(picks) if is_texts(picks) else picks
+
+
+def parameters_of(package):
+    """The ids of the entries whose [default] names each parameter."""
+    out = {}
+    for d in entries_of(package):
+        entry, _ = load(d)
+        default = (entry or {}).get('default')
+        if isinstance(default, dict) and is_text(default.get('parameter')):
+            out.setdefault(default['parameter'], []).append(os.path.basename(d))
+    return out
+
+
 def hand_written_kore(entry):
     """Whether the entry is a text entry whose text is one hand-written KORE file, not kompiled."""
     text = entry.get('text') if isinstance(entry.get('text'), dict) else {}
@@ -389,14 +574,31 @@ def end_faults(entry, directory, index):
             out.append('ruling.kore.end.finals is not a list of patterns, each a string')
         if status != 'settled':
             out.append('ruling.kore.end.finals is an answer, which an unsettled entry has not')
-    elif key in ('open', 'refused'):
+    elif key == 'open':
+        # one id, or the set of the ids whose readings part the ends (a list, each once)
+        ids = [value] if is_text(value) else value
+        if not is_texts(ids) or not ids or len(set(ids)) != len(ids):
+            out.append('ruling.kore.end.open is an id, or a non-empty list of ids, each once')
+            ids = []
+        for one in ids:
+            if not one.startswith('kk:') or one[3:] not in index:
+                out.append(f'ruling.kore.end.open: {one!r} names no entry by its full id')
+            elif index[one[3:]] != 'unsettled':
+                out.append(f'ruling.kore.end.open: {one} is settled and has no open point')
+            elif one != own and one not in rests:
+                out.append(f'ruling.kore.end.open: {one} is neither this entry nor one of rests_on')
+    elif key == 'nomodel':
+        if status != 'settled':
+            out.append('ruling.kore.end.nomodel is an answer, which an unsettled entry has not')
+        if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
+            out.append(f'ruling.kore.end.nomodel: {value!r} names no entry by its full id')
+        elif index[value[3:]] != 'settled':
+            out.append(f'ruling.kore.end.nomodel: {value} is not settled')
+        elif value != own and value not in rests:
+            out.append(f'ruling.kore.end.nomodel: {value} is neither this entry nor one of rests_on')
+    elif key == 'refused':
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'ruling.kore.end.{key}: {value!r} names no entry by its full id')
-        elif key == 'open':
-            if index[value[3:]] != 'unsettled':
-                out.append(f'ruling.kore.end.open: {value} is settled and has no open point')
-            elif value != own and value not in rests:
-                out.append(f'ruling.kore.end.open: {value} is neither this entry nor one of rests_on')
         elif index[value[3:]] != 'settled':
             out.append(f'ruling.kore.end.refused: {value} is not settled')
         elif value == own and ruling.get('form') != 'invalid':
@@ -408,7 +610,7 @@ def end_faults(entry, directory, index):
     if entry.get('kind') == 'text':
         if not hand_written_kore(entry):
             out.append('an end at a text entry is of a hand-written KORE text only')
-        elif key in ('finals', 'open') and not os.path.isfile(os.path.join(directory, START)):
+        elif key in ('finals', 'open', 'nomodel') and not os.path.isfile(os.path.join(directory, START)):
             out.append(f'an end of {key} needs its start, {START}, in the entry')
     return out
 
@@ -585,16 +787,22 @@ def load(directory):
         return None, f'entry.toml does not parse: {err}'
 
 
-def check_entry(directory, index, live=None):
-    """Judge one entry. Returns (passes, line, status, the implementations that differ as recorded)."""
+def check_entry(directory, index, live=None, open_points=None, parameters=None):
+    """Judge one entry. Returns (passes, line, status, the implementations that differ as recorded).
+    `open_points` is KCore's registry rows, None where the registry rule is skipped; `parameters`
+    gives the entries that name each parameter (parameters_of), None where not checked."""
     cid = os.path.basename(directory)
     entry, fault = load(directory)
     if entry is None:
         return False, f'{cid}: FAIL schema: {fault}', None, []
-    faults = schema_faults(entry, directory, index)
+    faults = schema_faults(entry, directory, index, parameters)
     if faults:
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
+    if open_points is not None:
+        disagreements = open_point_faults(entry, open_points)
+        if disagreements:
+            return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)
     if ev is None:
         return False, f'{cid}: FAIL stale: no evidence.json; run tools/case.py {cid}', status, []
@@ -716,6 +924,20 @@ def main(args, package=PACKAGE):
         entries = entries_of(package)
     entries = [os.path.abspath(e) for e in entries]
     index = index_of(package)
+    parameters = parameters_of(package)
+    registry = open_points_path(package)
+    open_points, fault = load_open_points(registry)
+    registry_fine = fault is None
+    if open_points is None and fault is None:
+        print(f'open points: skipped: no registry at {registry}; each [default] is checked against its '
+              f'entry only (set {OPEN_POINTS_ENV} to check against another file)')
+    elif fault is not None:
+        print(f'open points: FAIL registry: {registry} {fault}')
+    else:
+        faults = registry_faults(open_points, index)
+        registry_fine = not faults
+        for f in faults:
+            print(f'open points: FAIL registry: {f}')
     exe = kc = None
     kompile_ms = 0
     if run:
@@ -729,14 +951,14 @@ def main(args, package=PACKAGE):
         if run and os.path.exists(os.path.join(e, 'kore.pgm')) and not is_unsupported(e):
             live, ms = run_interpreter(e, exe, kc)
             total_ms += ms
-        ok, line, status, differing = check_entry(e, index, live)
+        ok, line, status, differing = check_entry(e, index, live, open_points, parameters)
         passed += ok
         if status:
             statuses[status] += 1
         for impl in differing:
             differences[impl] = differences.get(impl, 0) + 1
         print(line)
-    fine = passed == len(entries)
+    fine = passed == len(entries) and registry_fine
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
     recorded = ', '.join(f'{impl} {n}' for impl, n in sorted(differences.items())) or 'none'
@@ -746,7 +968,8 @@ def main(args, package=PACKAGE):
         ran = f'krun {total_ms} ms in all, ' + (f'kcompile {kompile_ms} ms' if kompile_ms else 'kcompile cached')
     print(f'{"PASS" if fine else "FAIL"} kore-in-k: {passed} of {len(entries)} entries pass ({counted}); '
           f'recorded differences: {recorded}; {INTERPRETER} is not the ruling, or is outside the readings, '
-          f'at {own}; {ran}')
+          f'at {own}; {ran}; ' + (f'open points: {len(open_points)} parameters of {registry}'
+                                   if open_points is not None else 'open points: not checked'))
     return 0 if fine else 1
 
 

@@ -915,6 +915,8 @@ fn query_unnamed(
         poll_floor: poll_floor(&update.rows),
         bound_clock: update.rows.iter().any(|row| row.clock_stopped),
     };
+    // The programs a pattern's obligation may ask (`asked_programs`), the same for every pattern.
+    let asked = asked_programs(manifest, &update.rows);
     for entry in list
         .patterns
         .iter()
@@ -988,7 +990,7 @@ fn query_unnamed(
         let walk = if lowered.is_err() && entry.programs.is_some() {
             Vec::new()
         } else {
-            walk_order(manifest, recorded_witness, options.full)
+            walk_order(manifest, &asked, recorded_witness, options.full)
         };
         for (index, claim) in claims
             .into_iter()
@@ -1045,7 +1047,14 @@ fn query_unnamed(
                 break;
             }
         }
-        let mut obligation = obligation(manifest, entry, recorded_witness, &answered, options.full);
+        let mut obligation = obligation(
+            manifest,
+            entry,
+            recorded_witness,
+            &answered,
+            options.full,
+            &asked,
+        );
         obligation["explain"] = Value::Null;
         if !options.no_explain
             && let Ok(lowered) = &lowered
@@ -1066,8 +1075,7 @@ fn query_unnamed(
                 }
             }
             if obligation["status"] == "open" && entry.expect.is_none() {
-                let corpus = asked_programs(manifest);
-                obligation["explain"] = asker.explain(&entry.id, lowered, &corpus);
+                obligation["explain"] = asker.explain(&entry.id, lowered, &asked);
             }
         }
         obligations.push(obligation);
@@ -1187,26 +1195,35 @@ fn chain_steps(steps: &[crate::pattern::StepText], lowered: Option<&LoweredChain
 /// names a program of the corpus, then every other program in corpus order. Under `--full`
 /// every program is asked, in corpus order. The order decides only what is asked, not the
 /// witness ([`obligation`]). A program whose entry states that it must be rejected before it
-/// runs is never asked ([`asked_programs`]).
-fn walk_order(manifest: &FlowManifest, recorded: Option<&str>, full: bool) -> Vec<usize> {
-    let asked = asked_programs(manifest);
+/// runs, or whose run refutes its own expectation, is never asked ([`asked_programs`]).
+fn walk_order(
+    manifest: &FlowManifest,
+    asked: &[usize],
+    recorded: Option<&str>,
+    full: bool,
+) -> Vec<usize> {
     let first = recorded
         .filter(|_| !full)
         .and_then(|id| manifest.programs.iter().position(|p| p.id == id))
         .filter(|index| asked.contains(index));
     first
         .into_iter()
-        .chain(asked.into_iter().filter(|index| Some(*index) != first))
+        .chain(asked.iter().copied().filter(|index| Some(*index) != first))
         .collect()
 }
 
 /// The programs a pattern can be asked of, by corpus index, in corpus order: every program but
 /// those whose entry states that it must be rejected before it runs (`Program::rejected`,
-/// PJ-32), which run nothing by their statement. Every program of a flow whose entries state no
-/// rejection.
-fn asked_programs(manifest: &FlowManifest) -> Vec<usize> {
+/// PJ-32), which run nothing by their statement, and those whose run refutes their own
+/// expectation (`crate::expect::refutes`, by `rows`, the command's program rows in corpus order):
+/// a hit by such a run would rest an obligation on behaviour the ruling says is wrong.
+fn asked_programs(manifest: &FlowManifest, rows: &[ProgramRow]) -> Vec<usize> {
     (0..manifest.programs.len())
         .filter(|index| manifest.programs[*index].rejected.is_none())
+        .filter(|index| {
+            rows.get(*index)
+                .is_none_or(|row| !crate::expect::refutes(&row.row["expectation"]))
+        })
         .collect()
 }
 
@@ -1238,7 +1255,15 @@ fn obligation(
     recorded: Option<&str>,
     answered: &[(usize, Value)],
     full: bool,
+    asked: &[usize],
 ) -> Value {
+    // A claimed program is answered whether or not it counts; only one that counts witnesses.
+    let answered = answered
+        .iter()
+        .filter(|(index, _)| asked.contains(index))
+        .cloned()
+        .collect::<Vec<_>>();
+    let answered = answered.as_slice();
     let mut by_index = answered.iter().collect::<Vec<_>>();
     by_index.sort_by_key(|(index, _)| *index);
     let id_of = |index: usize| manifest.programs[index].id.clone();
@@ -1259,8 +1284,8 @@ fn obligation(
                 .map(|(index, _)| *index)
         });
     let witness = witness_index.map(id_of);
-    let every_no = by_index.len() == asked_programs(manifest).len()
-        && by_index.iter().all(|(_, row)| row["answer"] == "no");
+    let every_no =
+        by_index.len() == asked.len() && by_index.iter().all(|(_, row)| row["answer"] == "no");
     let status = if witness.is_some() {
         "hit"
     } else if every_no {
@@ -2153,13 +2178,13 @@ mod tests {
             answered(0, "A", "no", None),
             answered(1, "B", "hit", None),
         ];
-        let kept = obligation(&manifest, &entry(None), Some("C"), &rows, true);
+        let kept = obligation(&manifest, &entry(None), Some("C"), &rows, true, &[0, 1, 2]);
         assert_eq!(kept["witness"], "C");
         assert!(kept["witness_change"].is_null());
         assert_eq!(kept["hitters"], json!(["B", "C"]));
         assert_eq!(kept["clock_stopped"], json!([]));
         // Without a record the first hitter in corpus order is the witness.
-        let first = obligation(&manifest, &entry(None), None, &rows, false);
+        let first = obligation(&manifest, &entry(None), None, &rows, false, &[0, 1, 2]);
         assert_eq!(
             (&first["witness"], &first["witness_change"]),
             (&json!("B"), &json!("no-record"))
@@ -2171,7 +2196,7 @@ mod tests {
             answered(0, "A", "no", None),
             answered(2, "C", "hit", None),
         ];
-        let stopped = obligation(&manifest, &entry(None), Some("B"), &rows, false);
+        let stopped = obligation(&manifest, &entry(None), Some("B"), &rows, false, &[0, 1, 2]);
         assert_eq!(stopped["status"], "hit");
         assert_eq!(stopped["witness"], "C");
         assert_eq!(stopped["witness_change"], "clock-stopped");
@@ -2259,6 +2284,7 @@ mod tests {
             None,
             &rows,
             false,
+            &[0, 1, 2],
         );
         assert_eq!(undecided["status"], "undecided");
         assert_eq!(undecided["unanswered"], json!(["B"]));

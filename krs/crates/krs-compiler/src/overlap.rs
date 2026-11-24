@@ -3179,14 +3179,6 @@ pub(crate) enum OverlapViolation {
     },
     /// A rule of a nondet group overlaps no other rule of the group.
     StaleGroupMember { group: String, rule: StableItemId },
-    /// A transition with a written priority that has no single order with
-    /// `owise` ([`OWISE_UNORDERED_FROM`]) overlaps an `owise` transition.
-    AfterOwise {
-        owise: StableItemId,
-        rule: StableItemId,
-        priority: u32,
-        range: Option<krs_ir::SourceRange>,
-    },
     /// Two alternatives of one or-pattern can match the same term with
     /// different bindings (clause 8, KF-030).
     AmbiguousAlternatives {
@@ -3216,23 +3208,20 @@ pub(crate) fn group_cell_sorts(modules: &[SemanticModule]) -> Vec<SemanticSortRe
     groups.into_iter().map(|(_, sort, _)| sort).collect()
 }
 
-/// The lowest written priority that the emitted `owise` attribute is not
-/// ordered after: a transition or equation ranked from here to 254 and an
-/// `owise` one it meets have no single order.
-pub(crate) const OWISE_UNORDERED_FROM: u32 = 200;
-
 /// Returns the first deterministic violation of the overlap check over every
-/// transition: a transition at a priority that has no single order with an
-/// `owise` one it overlaps, an overlapping pair at one priority outside one
-/// nondet group, then each group's validation.
+/// transition: an overlapping pair at one priority outside one nondet group,
+/// then each group's validation.
 ///
-/// `owise` on a transition means it comes after every other transition that
-/// applies. The emitted `owise` attribute orders it after every priority
-/// below [`OWISE_UNORDERED_FROM`] and fixes no rank against the priorities
-/// from there to 254, so a transition at such a priority that meets an
-/// `owise` one has no single order with it, and is refused. Transitions that
-/// cannot match one configuration need no order, so only an overlapping pair
-/// is refused.
+/// An `owise` transition is one of priority 200 (kk:t04-rule-priority-owise),
+/// and is checked as one. Beside a transition of a smaller number it is tried
+/// only where that one does not apply, and beside one of a larger number it
+/// is tried first (kk:t211-eq-owise-prio250 reads the same sentences of an
+/// equation): both orders are single, so neither pair is refused. Beside a
+/// written 200 neither is tried first (kk:t248-owise-beside-prio200), so the
+/// two are a pair of one priority, which is refused where they overlap.
+/// Nothing warns of a sentence above 200 that an `owise` one pre-empts: it is
+/// a sentence behind one of a smaller number, which the check reports for no
+/// other pair of numbers either.
 pub(crate) fn first_overlap_violation(modules: &[SemanticModule]) -> Option<OverlapViolation> {
     let siblings = Siblings::of(modules);
     let graph = &siblings.graph;
@@ -3242,24 +3231,6 @@ pub(crate) fn first_overlap_violation(modules: &[SemanticModule]) -> Option<Over
     let rules = &siblings.views;
     if rules.is_empty() {
         return None;
-    }
-    for owise in rules.iter().filter(|rule| rule.owise) {
-        let after = rules.iter().find(|rule| {
-            !rule.owise
-                && rule.priority >= OWISE_UNORDERED_FROM
-                && transitions_overlap(owise, rule, graph)
-        });
-        if let Some(rule) = after {
-            return Some(OverlapViolation::AfterOwise {
-                owise: owise.id().clone(),
-                rule: rule.id().clone(),
-                priority: rule.priority,
-                range: rule
-                    .rule
-                    .priority()
-                    .and_then(|priority| priority.origin().origin().exact_authored_range()),
-            });
-        }
     }
     // Each pair is decided as it is built, so the first overlap ends the
     // check and no pair's unifications outlive its decision.

@@ -1396,7 +1396,7 @@ page = "/semantics/applicability-and-failure"
 concept = "rule-priority-and-owise"
 prerequisites = ["declarative-relational-rules", "requires"]
 evidence = ["crates/krs-macros/tests/fixtures/positive/src/main.rs"]
-note = "owise applies where no other rule, or no other equation of the function, applies, and is emitted as K's owise; transitions and equations also take priority = N (0..=254), below 200 beside owise. Never imply that source order is a priority."
+note = "owise is the number 200 and is emitted as K's owise; transitions and equations also take priority = N (any u32): at 200 beside owise neither is tried first and both apply (KRS asks that overlapping rules of one priority be declared in a nondet group, which may hold the owise rule; that is KRS's language rule, not K's meaning), and above 200 owise is tried first, for equations too, where the definition kompile builds differs (kk:t211-eq-owise-prio250: kompile's owise premise excludes every other equation). Never imply that source order is a priority."
 
 [[topic]]
 id = "outcomes"

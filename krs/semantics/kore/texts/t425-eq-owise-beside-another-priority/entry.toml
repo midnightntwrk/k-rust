@@ -1,0 +1,86 @@
+id = "t425-eq-owise-beside-another-priority"
+kind = "text"
+subject = "An equation axiom whose attributes hold owise{}() and priority{}(\"40\"), two marks stating two numbers, beside an equation axiom of the same function with priority{}(\"50\"), each premise its argument pattern alone: which number the first has at the KORE level, and so the end of the run from d. kk:t424-rewrite-owise-beside-another-priority's form on equation axioms, and the KORE-level side of kk:t212-eq-owise-prio40; it covers equations whose marks state two numbers in any way, and simplification axioms. The text is hand-written KORE."
+rests_on = ["kk:t02-step-successors", "kk:t12-eq-priority-owise", "kk:t212-eq-owise-prio40", "kk:t217-simp-ens", "kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority", "kk:t426-eq-owise-beside-numbered-sibling"]
+
+[text]
+files = ["t425-eq-owise-beside-another-priority.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) At the K level the point is ruled open. An equation carrying owise and priority(40) is kk:t212-eq-owise-prio40's: owise states 200 (user_manual.md:1739-1741), priority(40) states 40 (user_manual.md:1732-1733), and no sentence says which holds; its readings are priority-40 and owise-200. kk:t02-step-successors [ruling.kore] (1) names it among the marks that state two numbers. Two priority attributes on one rule are spoken of by no K sentence (kk:t410-two-priority-attributes (1)), and the sentences that number rules number a function's equations (user_manual.md:1716-1749, whose example is a function). A rule has one number (user_manual.md:1727-1730).
+(2) At the KORE level an equation's number bears through kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations: an equation axiom holds only where no equation axiom of its function of a smaller number applies, the number read from the marks as kk:t02-step-successors [ruling.kore] (1) reads a rule's (kk:t426-eq-owise-beside-numbered-sibling). Where the marks state two numbers, the number is open, and t02 (1)'s clause "A sentence whose form is the same under every candidate keeps that form" reaches equations through that convention as it reaches rewrite axioms: the sentences whose form differs between the candidate numbers stay open, and each other keeps its form. The reading that an equation axiom's marks state no sentence is no reading (kk:t426-eq-owise-beside-numbered-sibling reason (4)).
+(3) The readings are kk:t424-rewrite-owise-beside-another-priority's, of the kind of kk:t410-two-priority-attributes's: each gives the axiom one stated number. The two numbers are stated by two attribute symbols, told apart by the mark and not by its place, the order of attributes being never significant (kore-syntax.md:229): priority-attribute (the priority attribute's number holds, here 40) and priority-owise (owise's 200 holds). Where the marks are two or more priority attributes, or owise beside priority attributes of several numbers, every stated number is a candidate, 200 among them where owise stands (kk:t410-two-priority-attributes (3), kk:t424-rewrite-owise-beside-another-priority (6)), with the names keyed by value as t410's are. A reading that drops the axiom has no source: its only one, kk:t112-prio-owise-written-rejected's not-a-definition, reaches no KORE text (kk:t410-two-priority-attributes (4), kk:t424-rewrite-owise-beside-another-priority (3)).
+(4) A simplification axiom has no rank in the theory, whatever numbers its marks state. It is a claim and no sentence of the theory (kk:t217-simp-ens; kk:t02-step-successors [ruling.kore] (2)), ordered by its own simplification priority, an order a sound simplification does not depend on (user_manual.md:1405-1411), and K's text makes a priority attribute on it an error (user_manual.md:1413-1414). Nothing in this entry is open for it, and its form excludes it.
+(5) The text. With priority-attribute, e has 40 and e' (50) is restricted by e's premise, which holds at a: f(a) = b. With priority-owise, e has 200 and is restricted by e''s premise: f(a) = c.
+(6) This entry has no K text: the K text that carries this pair on an equation is kk:t212-eq-owise-prio40's, and the owise axiom of its kompiled text has a premise that negates its sibling, under which the readings coincide ([ruling.kore], where it bears). Its text is hand-written KORE (t425-eq-owise-beside-another-priority.kore), in t424's form.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1733 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1720 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1405-1414 (K 7.1.337)"
+quote = "**Order**: The `simplification` attribute accepts an optional integer argument which is the rule's _simplification priority_; ... Because of this, users must ensure that simplification rules are sound regardless of their order of application. ... It is an error to have the `priority` attribute on a `simplification` rule."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:229 (K 7.1.337)"
+quote = "The order of attributes is _never_ significant."
+
+[ruling.kore]
+statement = '''The form: an equation axiom r of a function symbol f (an axiom \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute) whose attributes hold owise{}() and one or more applications priority{}("N"), each with one string-literal argument of digits only (else kk:t409-priority-not-numeral's point), stating a number other than 200, or two or more priority attributes stating two or more numbers. The candidates are the stated numbers, 200 among them where owise{}() stands. The text this entry speaks of, t425-eq-owise-beside-another-priority.kore: at the one sort SortS{}, f declared a function (:8); e, f(X0) = b where X0 is a, with owise{}() and priority{}("40") (:19); e', f(X0) = c where X0 is a, with priority{}("50") (:21), a number between 40 and 200; each premise the argument pattern alone; and the one rewrite axiom d => f(a) (:23). Its axioms at :10-13 state that each constant denotes one element, and those at :15-17 that b, c and d denote three. It is kk:t424-rewrite-owise-beside-another-priority's text with its two rewrite axioms made equation axioms of f. The run starts at Lbld{}() (start.kore), at the module T425-EQ-OWISE-BESIDE-ANOTHER-PRIORITY. Under kk:t02-step-successors's conventions for the rewrite axiom (d steps to the element f(a) denotes, and that element, not d, has no successor), and kk:t12-eq-priority-owise [ruling.kore]'s priority restriction for the equations:
+- priority-attribute: e has 40 and is unchanged; e' has 50 and is restricted by e's premise, which holds at a, so it states nothing there: f(a) = b, d steps to b, and the end is {Lblb{}()};
+- priority-owise: e has 200 and is restricted by e''s premise; e' has 50 and is unchanged: f(a) = c, d steps to c, and the end is {Lblc{}()}.
+The two readings give the ends {b} and {c}, so the end is this entry's open point.
+Where it bears. The restricted forms differ between the candidates exactly where another equation axiom of f has a number q from the least candidate to the largest, both included, and a premise that holds together with r's: then r's restriction (q below the largest candidate), that axiom's (q above the least) and the value of f at the arguments where both premises hold differ, and stay open; every other sentence keeps its form. Where r's written premise excludes the applications of every such sibling, as the premise kompile writes for an owise equation does (kk:t212-eq-owise-prio40 [ruling.kore]), each restriction negates what the premises already exclude. The restricted forms still differ between the candidates (the \not conjunct falls on r under one and on its sibling under another), so t02 (1)'s clause on forms does not rule them; each is equivalent to its written form, so the theory has the same models under every reading (kk:t426-eq-owise-beside-numbered-sibling, reason (6)). So kk:t212-eq-owise-prio40's kompiled text, and kk:c59-eq-owise-prio40's, whose owise axiom has the same premise, have one theory under every reading of this entry: f(x) = x at x > 0 and 0 elsewhere, though their K text leaves the number open. c59's reading priority-40 (out(0, 0)) is the end of no reading of its KORE text. This text's premises overlap at a, and its end is open.'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "The meaning of particular attributes is implementation-defined."
+
+[ruling.kore.end]
+open = "kk:t425-eq-owise-beside-another-priority"
+
+[[reading]]
+name = "priority-attribute"
+statement = "Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, the priority attribute's number holds, whatever owise states: the axiom has 40."
+answer = "f(a) = b: e of 40 restricts e' of 50; d steps to b."
+consequence = "Beside an equation of a number between 40 and 200 whose premise overlaps its own, the axiom restricts it."
+
+[[reading]]
+name = "priority-owise"
+statement = "Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, owise's number holds, whatever the priority attribute states: the axiom has 200, the number owise alone states."
+answer = "f(a) = c: e' of 50 restricts e of 200; d steps to c."
+consequence = "Beside an equation of a number between 40 and 200 whose premise overlaps its own, that equation restricts this one."
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), main checkout build of 2026-11-25) read the hand-written text, one module of 16 sentences, and find it valid (validity() is null); start.kore parses as a pattern (parseKore). Evidence only."
+
+[default]
+parameter = "equation-owise-beside-priority"
+policy = "least-candidate"
+picks = ["priority-attribute", "priority-owise"]
+decided_by = "KCore"
+reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."

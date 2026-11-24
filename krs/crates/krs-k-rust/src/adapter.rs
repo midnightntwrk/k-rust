@@ -263,6 +263,31 @@ pub enum AdapterError {
         /// Parser explanation.
         message: String,
     },
+    /// A rule, equation or simplification priority exceeds
+    /// [`k_rust::names::MAX_RULE_PRIORITY`], the largest rank the native backend carries: a limit
+    /// of the backend, not of K's text. The IR carries a priority as a `u32`, below that bound, so
+    /// no Definition IR reaches it while that holds.
+    PriorityBeyondBackend {
+        /// Origin of the priority.
+        key: SourceMapKey,
+        /// The priority.
+        priority: u64,
+    },
+}
+
+/// The native attribute value of a priority `value` written at `origin`: its decimal numeral, or
+/// [`AdapterError::PriorityBeyondBackend`] above the largest rank the native backend carries.
+pub(crate) fn backend_priority(value: u32, origin: &NodeOrigin) -> Result<String, AdapterError> {
+    let priority = u64::from(value);
+    // Unreachable while the IR carries a `u32`: 2^32-1 is below the backend's 2^53-1. The check
+    // states the backend's limit where the adapter hands it a rank, for an IR that carries more.
+    if priority > k_rust::names::MAX_RULE_PRIORITY {
+        return Err(AdapterError::PriorityBeyondBackend {
+            key: origin.key().clone(),
+            priority,
+        });
+    }
+    Ok(priority.to_string())
 }
 
 impl ToDiagnostic for AdapterError {
@@ -273,6 +298,7 @@ impl ToDiagnostic for AdapterError {
             Self::EmptyProductionGroup { key, .. } => (codes::native::ADAPTER_EMPTY_GROUP, key),
             Self::TokenRegexGuard { key } => (codes::native::ADAPTER_TOKEN_GUARD, key),
             Self::RawK { key, .. } => (codes::native::RAW_K_PARSE, key),
+            Self::PriorityBeyondBackend { key, .. } => (codes::native::PRIORITY_LIMIT, key),
         };
         Diagnostic::error(code, self.to_string(), Location::Definition(key.clone()))
     }
@@ -298,6 +324,11 @@ impl fmt::Display for AdapterError {
                 "the token regex at {key} has a precede or follow guard, which the native frontend does not read"
             ),
             Self::RawK { message, .. } => write!(formatter, "raw K text rejected: {message}"),
+            Self::PriorityBeyondBackend { key, priority } => write!(
+                formatter,
+                "priority {priority} at {key} exceeds {}, the largest rank the native backend carries",
+                k_rust::names::MAX_RULE_PRIORITY
+            ),
         }
     }
 }
@@ -309,7 +340,8 @@ impl Error for AdapterError {
             | Self::MissingReference { .. }
             | Self::EmptyProductionGroup { .. }
             | Self::TokenRegexGuard { .. }
-            | Self::RawK { .. } => None,
+            | Self::RawK { .. }
+            | Self::PriorityBeyondBackend { .. } => None,
         }
     }
 }

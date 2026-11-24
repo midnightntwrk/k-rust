@@ -2302,7 +2302,7 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
     let comparable = programs
         .iter()
-        .filter(|row| ResultClass::can_kill(&row["class"]))
+        .filter(|row| crate::results::counts(row))
         .map(|row| {
             let id = &row["id"];
             let ids = |keep: &dyn Fn(&Value) -> bool| {

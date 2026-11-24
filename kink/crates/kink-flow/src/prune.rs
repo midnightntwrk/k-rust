@@ -2400,11 +2400,16 @@ impl Facts {
                     .to_owned()
             })
             .collect::<Vec<_>>();
-        // The cases a mutant runs on: the comparable ones (`run`'s O). Every other case has no
-        // cell of the kill matrix, which reads it as no discharge.
-        let comparable = classes
+        // The cases a mutant runs on: the ones that count (`run`'s O: comparable, and no run
+        // refuting its own expectation, `crate::results::counts`). Every other case has no cell
+        // of the kill matrix, which reads it as no discharge.
+        let comparable = cases
             .iter()
-            .map(|class| ResultClass::can_kill(&json!(class)))
+            .map(|case| {
+                rows.iter()
+                    .find(|row| row["id"] == case.as_str())
+                    .is_some_and(crate::results::counts)
+            })
             .collect::<Vec<_>>();
         // The cases whose entry states that they must be rejected before they run (PJ-32): no
         // command runs or asks them, so they have no cell of any family, and none is asked.
@@ -2423,9 +2428,12 @@ impl Facts {
                 keeps[at].push(Keep::Rejected(class.clone()));
             }
         }
-        // A case's own expectation that its run does not meet.
+        // A case's own expectation that its run does not meet, waived by a `[[spec.gap]]` or not:
+        // the case is the evidence of the gap, which shows it closed once the specification
+        // meets the ruling.
         for row in rows {
-            if row["expectation"]["verdict"] == "unmet"
+            if (row["expectation"]["verdict"] == "unmet"
+                || row["expectation"]["verdict"] == crate::expect::WAIVED)
                 && let Some(at) = row["id"].as_str().and_then(index)
             {
                 keeps[at].push(Keep::Refutes("expectations", cases[at].clone(), None));

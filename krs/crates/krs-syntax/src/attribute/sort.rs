@@ -8,7 +8,8 @@ use crate::parse::{KeyAllocator, KrsSyntax, ParseError, structured};
 use crate::{ProvenanceAnchor, ProvenanceRole, SyntaxError, SyntaxErrorKind, TokenRange};
 
 use super::rule::{
-    OWISE_PRIORITY, OWISE_WITH_PRIORITY, PriorityValue, parse_priority_value, rule_key_error,
+    OWISE_PRIORITY, OWISE_WITH_PRIORITY, PriorityValue, parse_priority_value, priority_in_ir,
+    rule_key_error,
 };
 
 use super::placement::{Marker, taken, untaken};
@@ -1177,7 +1178,7 @@ impl KrsSyntax for EquationAttribute {
     /// # Errors
     ///
     /// Rejects labels and other unknown keys, repeated keys, `owise` with
-    /// `priority`, and priorities outside `0..=254`.
+    /// `priority`, and priorities above 2^32-1, the range KRS's IR carries.
     fn parse_tokens(tokens: TokenStream) -> Result<Self, SyntaxError> {
         structured(tokens, parse_equation_stream)
     }
@@ -1315,7 +1316,7 @@ fn parse_simplification_stream(
             }
             input.parse::<Token![=]>()?;
             let literal: LitInt = input.parse()?;
-            let value = literal.base10_parse::<u32>()?;
+            let value = priority_in_ir(&literal)?;
             priority = Some((literal, value));
         } else {
             untaken(Marker::Simplification, &key_name);

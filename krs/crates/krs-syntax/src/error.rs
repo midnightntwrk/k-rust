@@ -368,6 +368,9 @@ pub enum SyntaxErrorKind {
         /// Complete stable explanation, naming the fix.
         reason: &'static str,
     },
+    /// A `priority = N` of a rule, equation or simplification is larger than 2^32-1, the largest
+    /// priority KRS's IR carries: a limit of KRS, not a property of K's text.
+    PriorityBeyondIr,
     /// A retired attribute was used.
     RetiredAttribute {
         /// Retired attribute as written, such as `#[k::priority(..)]`.
@@ -621,6 +624,7 @@ impl SyntaxErrorKind {
             }
             Self::RepeatedProvenanceKey { .. } => codes::syntax::REPEATED_PROVENANCE_KEY,
             Self::InvalidRuleKey { .. } => codes::syntax::INVALID_RULE_KEY,
+            Self::PriorityBeyondIr => codes::syntax::PRIORITY_CAPACITY,
             Self::RetiredAttribute { .. } => codes::syntax::RETIRED_ATTRIBUTE,
             Self::InvalidTokenAttribute { .. } => codes::syntax::INVALID_TOKEN_ATTRIBUTE,
             Self::InvalidLexicalMacro { .. } => codes::syntax::INVALID_LEXICAL_MACRO,
@@ -950,6 +954,9 @@ impl fmt::Display for SyntaxError {
             | SyntaxErrorKind::FreshBinderPosition { reason }
             | SyntaxErrorKind::MisplacedFresh { reason }
             | SyntaxErrorKind::MisplacedExistential { reason } => formatter.write_str(reason),
+            SyntaxErrorKind::PriorityBeyondIr => {
+                formatter.write_str("priority exceeds 2^32-1, the range KRS's IR carries")
+            }
             SyntaxErrorKind::UnboundRemainder { name } => write!(
                 formatter,
                 "`{name}` is not bound in this sentence: a bare snake-case name is a binder, and only the pattern (or a `let`, `#[k::exists]`, or `#[k::fresh]`) introduces one"

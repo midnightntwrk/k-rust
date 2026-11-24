@@ -861,6 +861,7 @@ mod tests {
                     ExpectFor {
                         scoped: scoped("X", "class = \"refused\""),
                         definitions: names(&["X", "Y"]),
+                        gap: None,
                     }
                 ),
                 (
@@ -869,6 +870,7 @@ mod tests {
                     ExpectFor {
                         scoped: stuck(),
                         definitions: names(&["X"]),
+                        gap: None,
                     }
                 ),
                 (
@@ -882,6 +884,7 @@ mod tests {
                     ExpectFor {
                         scoped: stuck(),
                         definitions: names(&["X"]),
+                        gap: None,
                     }
                 ),
                 ("cases/named.toml#b", None, ExpectFor::default()),
@@ -891,6 +894,7 @@ mod tests {
                     ExpectFor {
                         scoped: None,
                         definitions: names(&["Y"]),
+                        gap: None,
                     }
                 ),
             ]
@@ -934,6 +938,7 @@ mod tests {
             ExpectFor {
                 scoped: scoped("main", "halt = \"stuck\""),
                 definitions: names(&["EMITTED", "main", "pkg:main"]),
+                gap: None,
             }
         );
     }

@@ -1149,10 +1149,7 @@ fn run_flips(
         .programs
         .iter()
         .zip(&context.update.rows)
-        .filter(|(_, row)| {
-            row.class()
-                .is_some_and(|class| ResultClass::can_kill(&json!(class)))
-        })
+        .filter(|(_, row)| row.counts())
         .filter(|(_, row)| {
             row.record
                 .as_ref()
@@ -1843,7 +1840,7 @@ fn rule_items(
         let Some(record) = &row.record else {
             continue;
         };
-        let counted = ResultClass::can_kill(&record["class"]);
+        let counted = row.counts();
         if counted {
             comparable.push((program.id.as_str(), record));
         } else {
@@ -1878,11 +1875,7 @@ fn rule_items(
         let Some(record) = &row.record else {
             continue;
         };
-        let offset = if ResultClass::can_kill(&record["class"]) {
-            0
-        } else {
-            2
-        };
+        let offset = if row.counts() { 0 } else { 2 };
         for (key, slot) in [("matched", offset), ("fired", offset + 1)] {
             for id in record["coverage"]["strictness"][key]
                 .as_array()
@@ -2337,7 +2330,7 @@ fn syntax_family(
         let Some(record) = &row.record else {
             continue;
         };
-        let slot = usize::from(!ResultClass::can_kill(&record["class"]));
+        let slot = usize::from(!row.counts());
         let coverage = &record["coverage"];
         let mut seen: [BTreeSet<&str>; 3] = Default::default();
         for at in coverage["fired_sentences"]
@@ -5020,7 +5013,7 @@ fn percent(measure: &Value) -> String {
 }
 
 /// The `expectations:` line of the text rendering ([`text`]): the programs whose expectation is
-/// `met`, `unmet` and `inconclusive`, then the programs that state none (their row carries no
+/// `met`, `unmet`, `waived` (only where one is) and `inconclusive`, then the programs that state none (their row carries no
 /// `expectation`: the case states no expectation its flow checks), so the four counts add up to
 /// the programs. Every program that states one has a row with its `expectation` (a refused case's
 /// is `inconclusive`), so none is stated and unchecked, as a mutation of the run document's
@@ -5029,17 +5022,23 @@ fn percent(measure: &Value) -> String {
 fn expectations_line(document: &Value) -> Option<String> {
     use crate::expect::ExpectationVerdict;
     let programs = document["programs"].as_array()?;
-    let verdicts = [
-        ExpectationVerdict::Met,
-        ExpectationVerdict::Unmet,
-        ExpectationVerdict::Inconclusive,
-    ];
-    let count = |verdict: ExpectationVerdict| {
+    let count = |verdict: &str| {
         programs
             .iter()
-            .filter(|program| program["expectation"]["verdict"] == verdict.as_str())
+            .filter(|program| program["expectation"]["verdict"] == verdict)
             .count()
     };
+    // `waived` (a `[[spec.gap]]`'s, `crate::expect::WAIVED`) is counted where a program is, so a
+    // flow without a gap prints the line it printed.
+    let waived = count(crate::expect::WAIVED);
+    let verdicts = [
+        ExpectationVerdict::Met.as_str(),
+        ExpectationVerdict::Unmet.as_str(),
+        crate::expect::WAIVED,
+        ExpectationVerdict::Inconclusive.as_str(),
+    ]
+    .into_iter()
+    .filter(|verdict| *verdict != crate::expect::WAIVED || waived > 0);
     let stating_none = programs
         .iter()
         .filter(|program| program.get("expectation").is_none_or(Value::is_null))
@@ -5048,8 +5047,7 @@ fn expectations_line(document: &Value) -> Option<String> {
         return None;
     }
     let counts = verdicts
-        .into_iter()
-        .map(|verdict| format!("{} {}", count(verdict), verdict.as_str()))
+        .map(|verdict| format!("{} {verdict}", count(verdict)))
         .collect::<Vec<_>>()
         .join(", ");
     let none = if stating_none == 1 {

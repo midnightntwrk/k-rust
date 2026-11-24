@@ -447,10 +447,9 @@ struct Candidate<'r> {
 }
 
 fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
-    if !row
-        .class()
-        .is_some_and(|class| ResultClass::can_kill(&Value::from(class)))
-    {
+    // A program whose class cannot kill, or whose run refutes its own expectation, kills nothing
+    // (`ProgramRow::counts`).
+    if !row.counts() {
         return None;
     }
     let record = row.record.as_ref()?;

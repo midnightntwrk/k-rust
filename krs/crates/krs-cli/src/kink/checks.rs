@@ -188,10 +188,6 @@ fn krs_next(code: &str, siblings: bool, one_item: bool) -> &'static str {
              another member at one priority, and a group keeps two rules; mutate the group's \
              rules so that they still overlap, or mutate another rule"
         }
-        "krs::analysis::priority-after-owise" => {
-            "keep the priority below 200, or make the rule unable to apply where the `owise` rule \
-             does"
-        }
         "krs::analysis::overlapping-equations" | "krs::analysis::overlapping-match-arms"
             if one_item && siblings =>
         {
@@ -2129,7 +2125,6 @@ mod tests {
         for code in [
             "krs::analysis::overlapping-rule-heads",
             "krs::analysis::nondet-group",
-            "krs::analysis::priority-after-owise",
             "krs::analysis::overlapping-equations",
             "krs::analysis::overlapping-match-arms",
         ] {

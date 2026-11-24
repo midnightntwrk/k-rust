@@ -64,6 +64,7 @@ Pass `--message-format=json` for machine consumption: every diagnostic is a sche
 - Z3 5.3.3, the release `Krs.lock` `[solver] linked` names, in its published build.
   Whether a query bounded by Z3's resources is decided depends on the Z3 build, so KRS's and `k-rust`'s tests and the solve budgets measured with them hold for that build; `cargo test -p krs-cli --test z3_version` fails a build that links another release, though it cannot tell two builds of one release apart.
   The default features of `krs-cli`, `krs-exec`, `krs-k-rust` and `krs-gate` (`z3-inference-gh-release`) download that build from Z3's GitHub releases at build time and link it statically, so a default build needs nothing more, whether it builds KRS's crates alone or the whole workspace.
+  `krs-exec`'s defaults also hold `hook-modules`, its native hook provider through wasmtime, the feature `k-rust` names the same way: a dependent with `default-features = false` names it to run stages that carry hook modules, which without it are refused at load, and a build for a wasm target never has it.
   The download is `z3-sys`'s build script, which runs again for each new build-script output directory (a new target directory, profile or feature set) and which `--offline` does not stop, so an offline build takes the environment route.
   To link a Z3 5.3.3 the build environment provides instead (the environment route), build with `--no-default-features --features z3-inference` (`z3-inference,kink` for `krs-cli`), which `z3-sys` finds through a `pkg-config` file for it (`PKG_CONFIG_PATH`, with `Z3_STATIC=1` for a static archive), through `Z3_LIBRARY_PATH_OVERRIDE`, or on the link path.
   The Python gates, `scripts/krs-class.sh`, the browser parity scripts and the krs benchmark take the route from `KRUST_GATE_Z3`, as the repository's other gates do.
@@ -106,6 +107,37 @@ On the environment route, select one crate that links Z3 at a time, for example 
 
 Set `UPDATE_EXPECT=1` for a workspace test run to re-record Rust test snapshots after an intended output change.
 Review the resulting golden files and inline expectations before running the tests again without it.
+
+### Hook modules in a browser host
+
+A compiled stage carries its hook modules, each a namespace its package declares and the identity (SHA-256) of the module's bytes.
+`Semantics::from_stage` evaluates them through the build's own provider, wasmtime, which a wasm32 build never has, so there it refuses a stage that carries a module.
+A host that already holds a provider for each module passes them to `Semantics::from_stage_with_providers` instead, each as a `HookModuleProvider`: the identity of the module it evaluates and the provider.
+For each module of the stage, the loader binds the one provider of that identity, checks that its manifest serves exactly the declared namespace, which must be neither reserved nor already served, and registers it in the default table.
+It refuses the load, naming the module's namespace and identity, when no provider has the identity (naming the identity of a provider that serves the namespace, if there is one), when several have it, or when a check or the table refuses the provider.
+A provider that no module of the stage names is not registered.
+The semantics is then the one `from_stage` builds, with the same configure, run and read interface.
+
+A wasm32 host links `k-rust-wasm` as a library into its own module (`k-rust-wasm` is an `rlib` as well as a `cdylib`), beside `krs-exec` with `default-features = false`.
+The modules' registry is per instance of that wasm module, so the page performs these steps in the instance whose export then loads the stage, before it loads it:
+
+1. installs `globalThis.kRustHooks.callHook`, through which a provider calls its module; its contract (the call, the reply tags, the fuel meter) is the module documentation of `crates/k-rust-wasm/src/hooks.rs`, which `krs/browser/worker/src/hooks.ts` implements;
+2. for each module's bytes, calls `validateHookModule`, which checks them and returns their identity and the fuel-metered bytes to instantiate;
+3. compiles and instantiates those bytes, calls `manifest` once, and passes the reply to `registerHookModule` with the identity.
+
+The host's Rust code then loads the stage with the registered providers:
+
+```rust
+let providers = k_rust_wasm::hooks::registered_providers()
+    .into_iter()
+    .map(|provider| HookModuleProvider::new(provider.identity(), provider))
+    .collect::<Vec<_>>();
+let semantics = Semantics::from_stage_with_providers(
+    &definition, stage, None, BackendOptions::DEFAULT, &providers, &mut Timings::disabled(),
+)?;
+```
+
+`registerHookModule` refuses the namespaces of the default table and of the modules registered before, so modules of several stages may be registered at once only when their namespaces differ.
 
 ### Gates
 

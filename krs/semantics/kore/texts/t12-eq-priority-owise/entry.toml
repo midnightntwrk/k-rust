@@ -2,13 +2,13 @@ id = "t12-eq-priority-owise"
 kind = "text"
 subject = "Three equations of one function at three priorities, f(X) => 1 requires X >Int 0 [priority(40)], f(X) => 2 requires X >Int 10 (priority 50), f(_) => 3 [owise]: which equation gives the value where several apply, and what premise kompile writes for each."
 retro = ["P1"]
-rests_on = ["kk:t11-eq-applies"]
+rests_on = ["kk:t02-step-successors", "kk:t11-eq-applies"]
 
 [text]
 files = ["t12-eq-priority-owise.k"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual orders the equations by priority, so an equation of a larger priority number applies only where those of smaller numbers do not. kompile writes that order into the premise of the [owise] equation alone (kore.txt:103-152): the priority-50 equation's premise is its own requires (kore.txt:83-99), with no negation of the priority-40 equation, and the priorities stand as attributes (kore.txt:80)."
+frontend_difference = "The manual orders the equations by priority, so an equation of a larger priority number applies only where those of smaller numbers do not. kompile writes that order into the premise of the [owise] equation alone (kore.txt:103-152): the priority-50 equation's premise is its own requires (kore.txt:83-99), with no negation of the priority-40 equation, and the priorities stand as attributes (kore.txt:80). This is how the written KORE encodes the order, a finding and not an erratum: the priority restriction of equations, the convention [ruling.kore] states, gives the ruling from the written sentences."
 
 [ruling]
 status = "settled"
@@ -49,7 +49,25 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1
 quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
 
 [ruling.kore]
-statement = '''The kompiled text has no model. The priority-40 axiom states f(X0) = 1 where X0 > 0 (kore.txt:63-79), the priority-50 axiom f(X0) = 2 where X0 > 10 (kore.txt:83-99), each premise being its own requires and the priority an attribute (kore.txt:80), which states no sentence (kore-syntax.md:223-228). At X0 = 20 both premises are the whole carrier, so both equalities hold there: f(20) denotes {1} and {2} (introduction-to-matching-logic.tex:880-885), and 1 and 2 are distinct integers. The [owise] axiom's premise negates the matches of both other equations with their requires (kore.txt:103-152) and states f(X0) = 3 at X0 <= 0, as the K text does. Read as written, the kompiled sentences give f two values wherever the first two requires overlap; the order of the K text is not in them.'''
+statement = '''The kompiled text has a model, and its theory states what [ruling] states. The written axioms: the priority-40 axiom states f(X0) = 1 where X0 > 0, with priority{}("40") (kore.txt:63-80); the priority-50 axiom f(X0) = 2 where X0 > 10, with no priority mark (kore.txt:83-100), each premise its own requires; the [owise] axiom f(X0) = 3 under a premise that negates the matches of both other equations with their requires, with owise{}() (kore.txt:103-152).
+What the marks mean. KORE's text calls the meaning of particular attributes implementation-defined (kore-syntax.md:223-228). The implementation is K, so where K's text gives an attribute a meaning, that is its meaning (kk:t02-step-successors [ruling.kore], its reading of those lines; NORTH-STAR's conventions, draft-personal/k-semantics-core-2026-11/NORTH-STAR.md, whose example for equations names this entry). K's text gives priority and owise their meaning on a function's equations first: K introduces the two attributes to "automatically generate the necessary matching conditions" under which a rule applies only after some other set of rules have been tried (user_manual.md:1702-1707), and the section's example is a function's two equations, the second "only tried after the first rule has been shown not to apply" (user_manual.md:1716-1724). An equation applies where its premise holds (kk:t11-eq-applies), so the conditions those sentences describe are the negated premises of the equations of smaller numbers. kore-syntax.md:223-228 also says that the semantic information an attribute carries should correspond to axioms declared explicitly; this text declares none for these marks, so the convention below states them.
+The priority restriction of equations, a convention. This entry is its home; other entries cite it here.
+- An equation axiom of a function symbol f, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute, of number p, enters the theory as \implies{R}(\and{R}(P, \not{R}(A_p)), \equals{S,R}(f(T1, ..., Tn), Q)). The written form does not enter.
+- The form is the key, read as written (ruled 2026-11-25). An axiom is an equation axiom of f exactly when its pattern is \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)), the application of f the first operand of \equals, and it has no simplification attribute. P is any pattern, \top{R}() among them: \implies{R}(\top{R}(), \equals{S,R}(f(T1, ..., Tn), Q)) is an equation axiom whose premise holds everywhere. No other axiom is one, whatever it states: neither a bare \equals{S,R}(f(T1, ..., Tn), Q) nor an \equals whose first operand is no application of f, as the mirrored \equals{S,R}(Q, f(T1, ..., Tn)), bare or under \implies. Three reasons. (a) A convention is keyed on what the written text carries, an attribute or a sentence's kind, and reads another sentence only where that key selects it (kk:t401-inj-ctor-distinct [ruling.kore] (7); NORTH-STAR's conventions). The closure takes the rewrite axioms by their kind as written in the same way: an axiom \implies{S}(L, \next{S}(R)) states what \rewrites{S}(L, R) states and is no rule of the step (kk:t02-step-successors [ruling.kore] (2)). (b) The restriction cannot read what a sentence states, because it must know whose equation the sentence is. An equality is symmetric in what it denotes (introduction-to-matching-logic.tex:880-885). A rule f(X) => g(X) is one of "the rules of this function", f, ordered among f's rules (07_side_conditions/README.md:185-188), and nothing in K's text orders it among g's. Read by what it states, the axiom written for it would be an equation of g as much as of f, and g's restriction would read it. So which function an axiom is an equation of comes from its written form, and the form is the key. (c) K's text states the laws of assoc, comm, idem and unit as properties of a production, for which K generates axioms itself (user_manual.md:958-963), and it numbers rules (user_manual.md:1727-1730), not laws. Such an axiom equates a term of the production's symbol with another term, and the symbol is a function symbol where the production is a function's. In t398's written text, hadd and hmax carry function{}() (../t398-hooked-algebraic-attribute/kore.txt:6, 8), and their associativity, unit and idempotency axioms are bare equalities whose first operand applies them, with assoc{}(), unit{}() or idem{}() and no priority mark (../t398-hooked-algebraic-attribute/kore.txt:24-26, 28-29). A key that took a bare \equals for an equation axiom would number each such law 50, make it a competitor of the function's equations, and restrict it by the smaller ones.
+- An axiom that applies f and is no equation axiom is neither restricted nor a competitor under this convention: it is in no A_p, so it restricts nothing, and its marks give it no rank here, as a simplification axiom's give it none (kk:t425-eq-owise-beside-another-priority, reason (4)). The other rulings on it stand: a simplification axiom is a claim and no sentence of the theory (kk:t217-simp-ens), a rewrite axiom is ruled by kk:t02-step-successors's conventions, and a ruled erratum is dropped. Any other such axiom is a sentence of the theory as written, and where it and an equation axiom of f, restricted, state values of one application that no model makes equal, the text has no model there (kk:t401-inj-ctor-distinct [ruling.kore] (7)).
+- Two equation axioms are read alike where the form is the same. The restriction reads P and Q through what they denote, and the arguments through \in. So equation axioms whose premises or right sides differ only in the order or nesting of \and or \or operands, which denote the same sets (introduction-to-matching-logic.tex:732-736, 679-684), are restricted alike and restrict alike. The key is not read through the laws that make \implies{R}(\top{R}(), φ) and φ, or \equals(φ, ψ) and \equals(ψ, φ), denote the same: their written sentences have the same models, and they do not have the same theory under this convention wherever f has another equation axiom whose number orders against the one written.
+- A_p is the disjunction, over the other equation axioms of f of a number smaller than p, of \exists x'. \and{R}(P', \in(T1, T1'), ..., \in(Tn, Tn')), with that axiom's variables renamed apart from this one's, x' those variables, P' its premise as written and Ti' its arguments. Where there is no such axiom, A_p is \bottom{R}() and the axiom is unchanged.
+- \exists x' ranges over every valuation, so a sibling restricts the axiom wherever it applies under some matching: an equation applies at every valuation under which its premise holds (kk:t11-eq-applies), and the \exists of kk:t02-step-successors [ruling.kore] ranges over every substitution in the same way (its last bullets).
+- The disjunction over every smaller number holds the same arguments whether its siblings are taken restricted or not: a sibling's restricted premise fails where its written one holds only where one of a still smaller number holds, which is in the disjunction too. So A_p reads the written premises.
+- The number is read from the marks as kk:t02-step-successors [ruling.kore] (1) reads a rule's: N for priority{}("N"), 200 for owise{}(), 50 for neither. Where the marks state two numbers the number is open, and so is every sentence whose form depends on it (kk:t212-eq-owise-prio40, kk:t425-eq-owise-beside-another-priority).
+- A simplification axiom is neither restricted nor a competitor: it is a claim and no sentence of the theory (kk:t217-simp-ens, kk:t216-simp-owise). Whether an equation axiom with non-executable{}() is one is kk:t214-eq-nonexec-owise's open point.
+- It is the analogue, for equation axioms, of the restriction kk:t02-step-successors [ruling.kore] (1) states of rewrite axioms. A restricted axiom states less than the written one and the convention adds no sentence, so every model of the written axioms is a model of the restricted ones.
+In this text. The priority-40 axiom has no sibling of a smaller number and is unchanged: f(x) = 1 at every x > 0. The priority-50 axiom's A_50 is the priority-40 premise under \exists, which holds exactly at X0 > 0; its premise becomes X0 > 10 and not X0 > 0, which no integer satisfies, so it states nothing anywhere. The [owise] axiom has 200, and A_200 holds exactly at X0 > 0 (the priority-40 premise, or the priority-50 one, which implies it); its written premise holds exactly at X0 <= 0, so its restricted premise holds where the written one does: f(x) = 3 at every x <= 0. At X0 = 20 the priority-40 axiom holds and the priority-50 axiom does not: f(20) = 1. The function that is 1 at x > 0 and 3 at x <= 0 satisfies all three restricted axioms (the comparisons of domains.md:1324-1325), so the kompiled text has a model, and its theory gives f(20) = 1, f(5) = 1 and f(-1) = 3, as [ruling] does. Taken unrestricted, the first two axioms would give f(20) the two values 1 and 2 (introduction-to-matching-logic.tex:880-885), which no model gives; the order of the K text is carried by the marks, and the restriction writes it out.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:63-79"
+quote = '''axiom{R} \implies{R} ( \and{R}( \equals{SortBool{},R}( Lbl'Unds-GT-'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("0")), \dv{SortBool{}}("true")), \and{R} ( \in{SortInt{}, R} ( X0:SortInt{}, VarX:SortInt{} ), \top{R} () )), \equals{SortInt{},R} ( Lblf{}(X0:SortInt{}), \and{SortInt{}} ( \dv{SortInt{}}("1"), \top{SortInt{}}())))'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -75,3 +93,72 @@ quote = "Attributes are hints to the backend, often collected by the frontend. .
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
 quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1702-1707 (K 7.1.337)"
+quote = "Sometimes, it is simply not convenient to explicitly describe every single negative case under which a rule should **not** apply. Instead, we simply wish to say that a rule should only apply after some other set of rules have been tried. K introduces two different attributes that can be added to rules which will automatically generate the necessary matching conditions"
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1724 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise] ``` Here `foo(0)` is defined explicitly as `0`. Any other integer yields the integer `1`. In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.kore.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[ruling.kore.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:185-188 (K 7.1.337)"
+quote = "In this example, we have explicitly expressed the order in which the rules of this function are tried. Since rules are tried in increasing numerical priority, we first try the rule with priority 50, then 51, then 52, 53, and finally 54."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:958-963 (K 7.1.337)"
+quote = "These attributes are used to indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit. ... K will generate axioms related to each of these concepts into your definition for you automatically."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t398-hooked-algebraic-attribute/kore.txt:6 (K 7.1.337)"
+quote = '''hooked-symbol Lblhadd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), symbol'Kywd'{}("hadd"), total{}(), unit{}(Lblzero{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t398-hooked-algebraic-attribute/kore.txt:24 (K 7.1.337)"
+quote = '''axiom{R} \equals{SortInt{}, R} (Lblhadd{}(Lblhadd{}(K1:SortInt{},K2:SortInt{}),K3:SortInt{}),Lblhadd{}(K1:SortInt{},Lblhadd{}(K2:SortInt{},K3:SortInt{}))) [assoc{}()] // associativity'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t398-hooked-algebraic-attribute/kore.txt:25 (K 7.1.337)"
+quote = '''axiom{R}\equals{SortInt{}, R} (Lblhadd{}(K:SortInt{},Lblzero{}()),K:SortInt{}) [unit{}()] // right unit'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t398-hooked-algebraic-attribute/kore.txt:8 (K 7.1.337)"
+quote = '''hooked-symbol Lblhmax{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.max"), idem{}(), symbol'Kywd'{}("hmax"), total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t398-hooked-algebraic-attribute/kore.txt:29 (K 7.1.337)"
+quote = '''axiom{R} \equals{SortInt{}, R} (Lblhmax{}(K:SortInt{},K:SortInt{}),K:SortInt{}) [idem{}()] // idempotency'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:679-684 (K 7.1.337)"
+quote = '''\top_{\!\!s} & \equiv & \exists x\!:\!s \,.\, x & \varphi_1 \ra \varphi_2 & \equiv & \neg\varphi_1 \vee \varphi_2 \\ \bot_{s} & \equiv & \neg \top_{\!\!s} & \varphi_1 \lra \varphi_2 & \equiv & (\varphi_1 \ra \varphi_2) \wedge (\varphi_2 \ra \varphi_1) \\ \varphi_1 \vee \varphi_2 & \equiv & \neg(\neg\varphi_1\wedge\neg\varphi_2) &'''
+
+[[note]]
+implementation = "krust"
+text = "k-rust's canonical steps, through the prebuilt napi binding of the main checkout (build of 2026-11-25, main 0b8df7989): eleven hand-written sentences of the shapes of [ruling.kore]'s key bullets, compared pairwise by koreSentencesEqual, as written and after orderConnectiveOperands. The only pairs identified differ by the order of \\and operands, in a premise or in a right side; the step identifies none of a bare \\equals, \\implies(\\top, ..) or a mirrored \\equals with another of the three or with the form. The binding does not expose alpha_normalize_sentence or sort_attributes, so the full per-sentence canonical form was not queried; by canonical.rs's module doc its laws (alpha renaming, adjacent \\exists commuting, attribute order, the sentence multiset) keep every pattern constructor and the operand order of \\implies and \\equals. Evidence only (EQ-RULINGS-Q2-Q4-Q5 progress log)."

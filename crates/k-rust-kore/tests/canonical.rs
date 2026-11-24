@@ -3,8 +3,8 @@
 
 use k_rust_kore::kore::ast::Sentence;
 use k_rust_kore::kore::canonical::{
-    alpha_normalize_generated_variables, drop_attributes, equal_modulo, order_connective_operands,
-    renumber_generated_variables,
+    alpha_normalize_generated_variables, alpha_normalize_sentence, drop_attributes, equal_modulo,
+    normalize_sort_variables, order_connective_operands, renumber_generated_variables,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::printer::Printer;
@@ -131,4 +131,51 @@ fn ordered_operands_make_one_sentence_of_two_disjunct_orders() {
     assert!(!equal_modulo(&sentences[5], &sentences[6], &[]));
     assert!(equal_modulo(&ordered(5), &ordered(6), &[]));
     assert!(!equal_modulo(&ordered(5), &ordered(7), &[]));
+}
+
+/// An equation axiom is keyed on its written form `\implies(P, \equals(f(T), Q))`, `\top` as
+/// `P` included (kk:t12-eq-priority-owise): a bare `\equals`, or one whose operands are
+/// mirrored, is no equation axiom, neither restricted nor ranked, so the texts have different
+/// theories. No canonical step identifies `\implies(\top, φ)` with `φ`, nor `\equals(a, b)`
+/// with `\equals(b, a)`, at an axiom's top or in an equation's `\equals`.
+#[test]
+fn the_written_form_of_an_equation_axiom_is_kept() {
+    let text = "[]\nmodule M\n  sort SortS{} []\n  symbol Lblf{}(SortS{}) : SortS{} [function{}()]\n\
+        \x20 axiom{R} \\implies{R}(\\top{R}(), \\equals{SortS{}, R}(Lblf{}(X:SortS{}), X:SortS{})) []\n\
+        \x20 axiom{R} \\equals{SortS{}, R}(Lblf{}(X:SortS{}), X:SortS{}) []\n\
+        \x20 axiom{R} \\implies{R}(\\top{R}(), \\equals{SortS{}, R}(X:SortS{}, Lblf{}(X:SortS{}))) []\n\
+        \x20 axiom{R} \\equals{SortS{}, R}(X:SortS{}, Lblf{}(X:SortS{})) []\n\
+        endmodule []\n";
+    let definition = parse_definition(text).unwrap();
+    assert_eq!(violations(&definition), []);
+    let sentences = &definition.modules[0].sentences;
+    let canonical = |index: usize| {
+        let mut sentence = sentences[index].clone();
+        normalize_sort_variables(&mut sentence);
+        order_connective_operands(&mut sentence);
+        alpha_normalize_sentence(&mut sentence);
+        sentence
+    };
+    let written = 2;
+    // Bare, mirrored, and both together.
+    for other in [3, 4, 5] {
+        assert!(!equal_modulo(&sentences[written], &sentences[other], &[]), "{other}");
+        assert!(!equal_modulo(&canonical(written), &canonical(other), &[]), "{other}");
+        assert_ne!(canonical(written), canonical(other), "{other}");
+    }
+    // The canonical steps do identify a mere renaming, so the pins above are not vacuous.
+    let mut renamed = sentences[written].clone();
+    let Sentence::Axiom { pattern, .. } = &mut renamed else {
+        panic!("an axiom")
+    };
+    **pattern = parse_pattern(
+        "\\implies{R}(\\top{R}(), \\equals{SortS{}, R}(Lblf{}(Y:SortS{}), Y:SortS{}))",
+    )
+    .unwrap();
+    assert_eq!(canonical(written), {
+        normalize_sort_variables(&mut renamed);
+        order_connective_operands(&mut renamed);
+        alpha_normalize_sentence(&mut renamed);
+        renamed
+    });
 }

@@ -984,12 +984,16 @@ pub fn unread_scopes(
 }
 
 /// The coverage of the cached results of `manifest`'s programs under the admitted `spec`, in the
-/// cache directory `cache`, read without running a program.
+/// cache directory `cache`, read without running a program. `admissions` are the programs'
+/// admissions, one per program in order, with their expectations checked ([`expect_recorded`]):
+/// a program whose run refutes its own expectation counts for nothing, as in `run`
+/// (`crate::results::counts`).
 pub fn corpus_coverage(
     spec: &AdmittedSpec,
     manifest: &FlowManifest,
     inputs: &InputSession<'_>,
     cache: &Path,
+    admissions: &[ProgramAdmission],
 ) -> CorpusCoverage {
     let execution = execution_digest(manifest, spec);
     let mut coverage = CorpusCoverage {
@@ -997,7 +1001,14 @@ pub fn corpus_coverage(
         no_signal: no_coverage_signal(spec),
         ..CorpusCoverage::default()
     };
-    for program in &manifest.programs {
+    for (program, admission) in manifest.programs.iter().zip(admissions) {
+        if admission
+            .expectation
+            .as_ref()
+            .is_some_and(crate::expect::refutes)
+        {
+            continue;
+        }
         // A program stated rejected before it runs runs nothing (met or unmet): no record, and
         // no rule it could witness.
         if program.rejected.is_some() {
@@ -1059,7 +1070,7 @@ pub(crate) fn rows_coverage(
                 .push(row.row["id"].as_str().unwrap_or_default().to_owned());
             continue;
         };
-        if !ResultClass::can_kill(&record["class"]) {
+        if !row.counts() {
             continue;
         }
         if record["coverage"]["complete"] != true {

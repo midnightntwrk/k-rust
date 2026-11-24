@@ -563,8 +563,8 @@ examples = ["readable ; subject ; - ; leaf Int ; Some(x) ; -", "cells ; subject 
 advice = "none"
 
 [class.priority-range]
-code = "krs::syntax::invalid-rule-key"
-doc = "a priority outside the range rule priorities are ranked in, `0..=254`"
+code = "krs::syntax::priority-capacity"
+doc = "a priority above 2^32-1, the range KRS's IR carries: a limit of KRS, not of K's text, which sets a priority no largest value"
 advice = "none"
 
 [class.redundant-initial]

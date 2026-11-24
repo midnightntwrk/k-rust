@@ -32,6 +32,9 @@
 // yet, so every executor answers `unsupported` where one is due: the native kore.k's answer there
 // is no end the entry states, and the document waits for that ruling. Such a program is named on
 // stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
+// Outside that rule, an entry whose end kore.k does not reach yet, because it answers `unsupported`
+// there, is written as any other: its document states the entry's end, and native/FLOW.toml states
+// what kore.k reaches today as the program's `[[spec.gap]]`, with the work that closes it.
 //
 // The answer term (done, open, refused, unsupported) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
@@ -169,8 +172,9 @@ function conditioned(binding: Binding, end: End, where: string): boolean {
 }
 
 // The programs: entries with an end, then malformed programs with end.toml, each sorted by name.
-// `waiting` receives the program directories CONDITIONED_END_WAITS leaves unwritten.
-function programs(binding: Binding, waiting: Set<string>): Program[] {
+// `waiting` receives the program directories CONDITIONED_END_WAITS leaves unwritten, each with the
+// rule.
+function programs(binding: Binding, waiting: Map<string, string>): Program[] {
   const out: Program[] = [];
   for (const name of sortedDirs("texts")) {
     const id = `texts/${name}`;
@@ -190,7 +194,7 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     const where = `${id}/entry.toml ruling.kore.end`;
     const parsed = endOf(end, where);
     if (conditioned(binding, parsed, where)) {
-      waiting.add(id);
+      waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
     out.push({ id, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed });
@@ -209,7 +213,7 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     const where = `${id}/end.toml end`;
     const parsed = endOf(doc.end, where);
     if (conditioned(binding, parsed, where)) {
-      waiting.add(id);
+      waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
     out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed });
@@ -231,7 +235,7 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     const where = `${id}/end.toml end`;
     const parsed = endOf(doc.end, where);
     if (conditioned(binding, parsed, where)) {
-      waiting.add(id);
+      waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
     out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed, argument: doc.argument.trim() });
@@ -324,7 +328,7 @@ function main(): number {
   }
   let progs: Program[];
   const docs = new Map<string, string>();
-  const waiting = new Set<string>();
+  const waiting = new Map<string, string>();
   try {
     progs = programs(binding, waiting);
     for (const p of progs) docs.set(`${p.id}/kore-k.toml`, documentOf(binding, kore, p));
@@ -335,10 +339,11 @@ function main(): number {
     }
     throw e;
   }
-  for (const id of waiting) process.stdout.write(`waiting: ${id} (${CONDITIONED_END_WAITS})\n`);
+  for (const [id, why] of waiting) process.stdout.write(`waiting: ${id} (${why})\n`);
+  const counts = `${waiting.size} waiting`;
   if (!check) {
     for (const [file, text] of docs) fs.writeFileSync(path.join(corpusRoot, file), text);
-    process.stdout.write(`wrote ${docs.size} documents\n`);
+    process.stdout.write(`wrote ${docs.size} documents, ${counts}\n`);
     return 0;
   }
   let differ = 0;
@@ -356,13 +361,13 @@ function main(): number {
     for (const name of sortedDirs(dir)) {
       const file = `${dir}/${name}/kore-k.toml`;
       if (fs.existsSync(path.join(corpusRoot, file)) && !docs.has(file)) {
-        const why = waiting.has(`${dir}/${name}`) ? CONDITIONED_END_WAITS : "no end states it";
+        const why = waiting.get(`${dir}/${name}`) ?? "no end states it";
         process.stdout.write(`unwritten: ${file} (${why})\n`);
         differ++;
       }
     }
   }
-  process.stdout.write(`${docs.size} documents, ${differ} differ\n`);
+  process.stdout.write(`${docs.size} documents, ${differ} differ, ${counts}\n`);
   return differ === 0 ? 0 : 1;
 }
 

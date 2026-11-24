@@ -1,0 +1,237 @@
+# kink's vocabulary: the terms kink's documents, manifests and code use, each defined once.
+# Each [[term]] has a `definition`, what kink calls it today and where (`in_kink`), and a `status`:
+#   exists   - the concept and the name are kink's today
+#   rename   - the concept exists today under another name (`in_kink`); the name here is the target
+#   proposed - the concept is new or only partly built
+# [retired] maps words this vocabulary replaces to the term that replaces them.
+# kink-flow's test `terminology` checks the file's shape.
+
+# ---------------------------------------------------------------------------------------------
+# What is tested
+
+[[term]]
+name = 'case'
+definition = 'The smallest unit of test: one program of the language with its inputs, and its case document (expectations, provenance).'
+in_kink = '[[program]] entry; case document `*.toml`'
+status = 'exists'
+
+[[term]]
+name = 'corpus'
+definition = 'The set of cases a flow declares. It aims to tell apart every subject the flow distinguishes.'
+in_kink = 'corpus root and [[program]] globs'
+status = 'exists'
+
+[[term]]
+name = 'flow'
+definition = 'The manifest that names one specification, its corpus, its subjects, projections and checks.'
+in_kink = 'FLOW.toml'
+status = 'exists'
+
+# ---------------------------------------------------------------------------------------------
+# What runs on a case
+
+[[term]]
+name = 'subject'
+definition = 'A procedure that produces a result for a case. Projections are applied to its result; checks compare subjects through the same projection.'
+in_kink = '"side" (P1); the definition, an [[implementation]], a mutant'
+status = 'rename'
+
+[[term]]
+name = 'specification'
+definition = '''The subject defined by the flow's K definition, run by k-rust. It is the reference subject: implementations and variants are checked against it.'''
+in_kink = '[spec]; "the definition", "baseline"'
+status = 'exists'
+
+[[term]]
+name = 'implementation'
+definition = 'A subject kink runs as an external command under the implementation protocol, identified by its identity. It is hosted when it runs the specification on another engine, direct when it implements the language itself.'
+in_kink = '[[implementation]]'
+status = 'exists'
+
+[[term]]
+name = 'variant'
+definition = 'A subject derived from the specification by a mutation: a reading of the language known to differ in its text. Variants measure the corpus, not the specification.'
+in_kink = 'mutant'
+status = 'rename'
+
+[[term]]
+name = 'mutation'
+definition = '''A declared edit of the specification's text that yields one variant.'''
+in_kink = 'MUTATIONS.toml entry'
+status = 'exists'
+
+[[term]]
+name = 'result'
+definition = 'What a subject produces for a case: its ends, an answer, or a failure (could not start, exited, timed out, exhausted its budget).'
+in_kink = 'run ends; implementation answer; failure'
+status = 'exists'
+
+[[term]]
+name = 'identity'
+definition = '''The digest of a subject's build inputs. Results are recorded under it, and a changed identity invalidates them.'''
+in_kink = '''[[implementation]] identity; the specification's digest'''
+status = 'exists'
+
+[[term]]
+name = 'answer record'
+definition = 'Evidence: one implementation result, keyed by request and identity, committed so that a host without the implementation reads it instead of running.'
+in_kink = '[[implementation]] answers = "<dir>"; --cache'
+status = 'exists'
+
+# ---------------------------------------------------------------------------------------------
+# What is observed and judged
+
+[[term]]
+name = 'projection'
+definition = '''A computation that derives a value from a subject's result on a case, applying no expectation. Examples: the content of an end cell, acceptance, a trace of channels, a count such as memory used.'''
+in_kink = '[[projection]] (its observation: compare, kind, observer, views)'
+status = 'exists'
+
+[[term]]
+name = 'domain'
+definition = 'The set of cases a projection applies to. Outside it a check is not run, and that is no failure.'
+in_kink = '[[projection]] domain'
+status = 'exists'
+
+[[term]]
+name = 'expectation'
+definition = '''A required value, or set of admitted values, for a projection on a case: from a ruling, from the specification's value, or from an accepted snapshot.'''
+in_kink = '''[expect]; the definition's end compared by `compare`; snapshots/'''
+status = 'exists'
+
+[[term]]
+name = 'ruling'
+definition = '''An expectation argued from the language's text and stated in the case. Where the text leaves a point open, the ruling gives one expectation per mode.'''
+in_kink = '''[expect] ends (kore-in-k: a catalogue entry's [ruling.kore])'''
+status = 'exists'
+
+[[term]]
+name = 'mode'
+definition = '''A named reading of a point the language's text leaves open. A subject follows a mode, and a result that matches a mode's expectation is that reading, not a failure.'''
+in_kink = 'kore-in-k catalogue readings; not in kink'
+status = 'proposed'
+
+[[term]]
+name = 'oracle'
+definition = '''The source of a check's expectation: the ruling for the specification; the specification for implementations and variants; an accepted snapshot for a snapshot projection.'''
+in_kink = 'implicit'
+status = 'proposed'
+
+[[term]]
+name = 'relation'
+definition = '''The rule by which a check compares projected values: equality up to the definition's structure, agreement up to a horizon, membership in a set of admitted values, distance within a tolerance. It need not be an equivalence.'''
+in_kink = '[[projection]] relation (P1); binary, against the specification only'
+status = 'proposed'
+
+[[term]]
+name = 'check'
+definition = 'A computation that applies an expectation to projected values under a relation and produces one determination.'
+in_kink = 'expectation check (coverage, run, query); compare row; kill test; pair'
+status = 'rename'
+
+[[term]]
+name = 'determination'
+definition = 'The answer a check gives: Holds, DoesNotHold, or Inconclusive. A check that is not run (outside the domain, not asked) gives none.'
+in_kink = 'met / unmet / inconclusive; equal / different / undecided; killed / survived / unknown; agree / disagree'
+status = 'rename'
+
+[[term]]
+name = 'kill'
+definition = 'A case on which the check of a variant against the specification is DoesNotHold. A variant with no kill survives.'
+in_kink = 'kill'
+status = 'exists'
+
+[[term]]
+name = 'waiver'
+definition = 'A recorded, reasoned acceptance of one determination, so that it is tracked and not a failure.'
+in_kink = '[[implementation.difference]]; [[coverage.argued]]; an argued surviving mutant'
+status = 'rename'
+
+# ---------------------------------------------------------------------------------------------
+# What the corpus must reach
+
+[[term]]
+name = 'obligation'
+definition = 'A part of the specification the corpus is expected to reach: a production, a rule, a requirement, a path of a given depth.'
+in_kink = 'coverage obligation'
+status = 'exists'
+
+[[term]]
+name = 'coverage'
+definition = 'The projection from the corpus to the obligations its cases reach.'
+in_kink = 'kink-flow coverage'
+status = 'exists'
+
+# ---------------------------------------------------------------------------------------------
+# How the corpus grows
+
+[[term]]
+name = 'objective'
+definition = 'A projection with a direction, which a search climbs over candidate inputs. Climbing an objective admits nothing.'
+in_kink = 'fuzz fitness; `newly_discharged`'
+status = 'proposed'
+
+[[term]]
+name = 'search'
+definition = 'A procedure that proposes candidates, guided by an objective. A search that needs knowledge of the language (validity, shrinking) belongs with the language, not with kink.'
+in_kink = '''fuzz; query; k-rust's KORE grower; a shrinker'''
+status = 'rename'
+
+[[term]]
+name = 'candidate'
+definition = 'A case proposed to the corpus and not yet admitted.'
+in_kink = 'admit FILE...'
+status = 'exists'
+
+[[term]]
+name = 'admission'
+definition = 'The check that decides whether a candidate enters the corpus, by the admission policy. It writes nothing; a candidate that passes is added by its fragment.'
+in_kink = 'kink-flow admit (with --compare)'
+status = 'exists'
+
+[[term]]
+name = 'lock verification'
+definition = '''The check that recomputes what the lock records and determines DoesNotHold where they differ. It is how a tree shows that its lock is current.'''
+in_kink = '--locked'
+status = 'exists'
+
+[[term]]
+name = 'admission policy'
+definition = 'What a candidate must show to enter the corpus: its expectations hold, and it adds an obligation, a kill, or a split between subjects.'
+in_kink = '''admit's class, newly_discharged, kills, compare'''
+status = 'proposed'
+
+# ---------------------------------------------------------------------------------------------
+# What is kept and shown
+
+[[term]]
+name = 'lock'
+definition = 'The pinned record of what kink derives from a flow (determinations, digests, provenance), which --locked recomputes and compares.'
+in_kink = 'kink.lock'
+status = 'exists'
+
+[[term]]
+name = 'snapshot'
+definition = 'An accepted value of a projection on a case, stored beside the flow and used as an expectation.'
+in_kink = 'snapshots/<projection>/<case>'
+status = 'exists'
+
+[[term]]
+name = 'report'
+definition = 'A document a command prints. No computation consumes a report.'
+in_kink = 'the JSON documents of check, coverage, run, compare, admit, ...'
+status = 'exists'
+
+# ---------------------------------------------------------------------------------------------
+# Words this vocabulary retires
+
+[retired]
+gate = 'admission (admit), or lock verification (--locked); "gate" is kept for CI'
+side = 'subject'
+producer = '''subject (P1's sense), or search (the corpus-growing sense)'''
+generator = 'search'
+measure = 'projection, or objective when a search climbs it'
+pair = 'check between implementations; agrees_with goes'
+partition = 'a view of a relation that is an equivalence'
+mutant = 'variant'
+verdict = 'determination'

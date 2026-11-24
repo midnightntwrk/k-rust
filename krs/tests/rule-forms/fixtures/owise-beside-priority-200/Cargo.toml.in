@@ -1,5 +1,5 @@
 [package]
-name = "krs-rule-forms-owise-equation-after-priority"
+name = "krs-rule-forms-owise-beside-priority-200"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -8,7 +8,7 @@ publish = false
 k = { package = "krs", path = @KRS_CRATE_PATH@ }
 
 [package.metadata.krs]
-k-namespace = "KRS-OWISE-EQUATION-AFTER-PRIORITY"
+k-namespace = "KRS-OWISE-BESIDE-PRIORITY-200"
 
 [package.metadata.krs.definitions.main]
 

@@ -1,6 +1,6 @@
 id = "t14-total-no-equation"
 kind = "text"
-subject = "A function declared total whose equations do not cover an argument: even(1), where even is [function, total] with the one equation even(0) => true. What the text states of the application there."
+subject = "A function declared total whose equations do not cover an argument: even(1), where even is [function, total] with the one equation even(0) => true. What the text states of the application there. Since 2026-11-25 the point also stands where such a function's equations apply and fix no value, as kk:t13-fn-no-equation [ruling.kore] states ([ruling.kore])."
 retro = ["F2"]
 rests_on = ["kk:t11-eq-applies"]
 
@@ -44,7 +44,8 @@ answer = "even(1) is true in the interpretations where it is true and false in t
 consequence = "Of a rule whose requires is even(1) the text states only that it applies in the interpretations where even(1) is true, and that a rule of a larger priority number or [owise] beside it is tried in the others."
 
 [ruling.kore]
-statement = '''The kompiled text holds even's functional axiom: for every integer K0 one Bool element equals even(K0) (kore.txt:50, the form of introduction-to-matching-logic.tex:960-964), and one equation, even(X0) = true where X0 is 0. So even(1) is one of the two Bool values, and no sentence says which.'''
+statement = '''The kompiled text holds even's functional axiom: for every integer K0 one Bool element equals even(K0) (kore.txt:50, the form of introduction-to-matching-logic.tex:960-964), and one equation, even(X0) = true where X0 is 0. So even(1) is one of the two Bool values, and no sentence says which.
+Where else the point stands (widened 2026-11-25). An application covered by such a one-value fact whose equations apply and fix no value, a member of a set C of kk:t13-fn-no-equation [ruling.kore] (a self-application f(0) = f(0), a cycle, or a chain with no end), is free as even(1) is: the fact gives it exactly one value, shared by every member linked to it, and no sentence names it. That is this entry's point, its readings read of that application: each value of the result sort, and rest. It is a value the text names none of, so the end of a run there holds the unnamed application, conditioned where the run inspects its value, and is never open (SCHEMA.md 2.3).'''
 
 [[ruling.kore.basis]]
 source = "kompiled"

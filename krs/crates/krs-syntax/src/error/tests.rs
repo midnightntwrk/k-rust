@@ -87,6 +87,7 @@ fn syntax_categories_have_distinct_registered_codes() {
         },
         SyntaxErrorKind::InvalidColor { reason: "example" },
         SyntaxErrorKind::InvalidRuleKey { reason: "example" },
+        SyntaxErrorKind::PriorityBeyondIr,
         SyntaxErrorKind::RetiredAttribute {
             attribute: "example",
             replacement: Some(String::from("example")),

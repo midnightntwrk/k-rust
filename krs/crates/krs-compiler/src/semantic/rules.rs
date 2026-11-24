@@ -1909,6 +1909,7 @@ pub(super) fn lower_structured_rule_descriptor(
         .as_ref()
         .map(|result| builder.lower(result, Some(&result_sort), false))
         .transpose()?;
+    let rewrite_sort = rule_rewrite_sort(&builder, subject.sort(), result_sort);
     let requires = lower_rule_requires(&mut builder, rule.requires.as_ref())?;
     // The subject's guarded set elements and the function context's guarded keys hold only where
     // the sentence's condition holds their guards.
@@ -2006,7 +2007,7 @@ pub(super) fn lower_structured_rule_descriptor(
         let rewrite = match result {
             Some(result) => SemanticTerm::rewrite(
                 semantic_origin_from_primary(descriptor, "rule-rewrite")?,
-                result_sort,
+                rewrite_sort,
                 subject,
                 result,
             )?,
@@ -2039,6 +2040,36 @@ pub(super) fn lower_structured_rule_descriptor(
         .with_fresh(fresh)
         .with_evaluation(lower_rule_evaluation(descriptor, rule.evaluation.as_ref())?)
         .with_requires(requires)?)
+}
+
+/// The sort of a rule fn's rewrite of its subject, of sort `subject`, into its result, of the
+/// sort `result` its signature states: the least sort both sides inject into.
+///
+/// A rewrite is a term of one sort whose two sides are terms of that sort, each injected into it
+/// where its own sort is below. Where the subject is below `result`, that is `result`. Otherwise
+/// the sentence still has a meaning wherever its sides share a sort:
+/// - a transition replaces the computation's first item, which its subject matches, by its
+///   result, and every item of the computation is a `KItem`; so any sort both sides are below
+///   states the step, and the least one, where there is one, states it most narrowly. Where the
+///   sides have several least common sorts, no one of them is the step's, and `KItem`, the sort
+///   of the item's place, is;
+/// - an equation, a simplification, an alias or desugar clause and an `anywhere` rule replace a
+///   term in place, where only a term of the subject's sort stands, so their result must be
+///   below the subject: then the least common sort is the subject's. A result that is not below
+///   it is the author's mistake, which the checks of each kind refuse with its reason
+///   ([`super::result_sorts`], and [`super::statics`] for a clause); the sort this gives such a
+///   sentence only lets it reach them.
+fn rule_rewrite_sort(
+    builder: &StructuredTermBuilder<'_>,
+    subject: &SemanticSortRef,
+    result: SemanticSortRef,
+) -> SemanticSortRef {
+    if semantic_is_subsort(subject, &result, builder.sort_parents) {
+        return result;
+    }
+    builder
+        .join_sort(subject, &result)
+        .unwrap_or_else(|| builder.k_item_sort.clone())
 }
 
 /// Whether `term`'s value is a cell: a cell term, or a `let` block whose body's value is one.

@@ -844,6 +844,28 @@ pub struct ExpectFor {
     /// The name of every definition the case scopes an expectation to, the flow's own included,
     /// as written.
     pub definitions: BTreeSet<String>,
+    /// The flow's `[[spec.gap]]` for the program, when it declares one ([`SpecGap`]).
+    pub gap: Option<SpecGap>,
+}
+
+/// A `[[spec.gap]]` entry: the flow waives the program's expectation, which states what the
+/// language's text rules and which the specification does not meet yet, and states instead what
+/// the specification reaches today, `reaches` (the entry's keys but `program` and `reason`, read
+/// as an expectation is: `ends` on a K flow, a front end's own keys on a flow it reads). The
+/// expectation stays the ruling, true of every flow that reads the case: the gap is this flow's
+/// account of its specification, so it lives in the flow, not in the case.
+///
+/// Against the baseline, an unmet expectation whose `reaches` is met is `waived` (status 0); one
+/// whose `reaches` is not met either stays `unmet`; a met expectation makes the gap a finding,
+/// `gap-closed` (status 1), since the specification now does what the ruling says and the gap
+/// should go. A waived program, as an unmet one, counts towards no obligation and no kill
+/// (`crate::expect`, module documentation).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpecGap {
+    /// Why the specification does not meet the ruling yet, as written; reported, never compared.
+    pub reason: String,
+    /// What the specification reaches today, as an expectation table.
+    pub reaches: Table,
 }
 
 /// A case's `provenance`, `{ found_by, reason }`: which tool or person found the case, and why it
@@ -1273,6 +1295,9 @@ impl ManifestFile {
                 origins.insert(program.id.clone(), origin);
                 programs.push(program);
             }
+        }
+        if let Some(gaps) = table(spec_value, "spec")?.get("gap") {
+            attach_gaps(gaps, &mut programs)?;
         }
         projection::domains_hold(&projections, &programs)?;
         implementation::claims_hold(
@@ -1988,6 +2013,7 @@ fn spec(value: &Value) -> Result<SpecDecl, ManifestError> {
             "assume_joined",
             "hook_modules",
             "krs",
+            "gap",
         ],
     )?;
     if let Some(krs) = spec.get("krs") {
@@ -2319,6 +2345,77 @@ fn invariants(value: &Value) -> Result<Vec<Invariant>, ManifestError> {
 /// stands in for a program, so one that says nothing is no argument; one item argued twice would
 /// leave its document to choose between two texts; an invariant no table declares is nothing the
 /// argument can rest on.
+/// `[[spec.gap]]` ([`SpecGap`]): each entry names a program of the flow that states an
+/// expectation the flow checks and no rejection, at most one entry per program, with a
+/// nonblank `reason` and at least one key of what the specification reaches; attached to its
+/// program's [`ExpectFor::gap`]. What `reaches` states is read when the program is admitted, as
+/// its expectation is.
+fn attach_gaps(value: &Value, programs: &mut [Program]) -> Result<(), ManifestError> {
+    let Value::Array(entries) = value else {
+        return Err(ManifestError::new(
+            "spec.gap",
+            "expected [[spec.gap]] tables",
+        ));
+    };
+    let mut first = BTreeMap::<String, usize>::new();
+    for (index, entry) in entries.iter().enumerate() {
+        let prefix = format!("spec.gap[{index}]");
+        let entry = table(entry, &prefix)?;
+        let key = join(&prefix, "program");
+        let id = string(entry.get("program").ok_or_else(|| missing(&key))?, &key)?;
+        let reason_key = join(&prefix, "reason");
+        let reason = string(
+            entry.get("reason").ok_or_else(|| missing(&reason_key))?,
+            &reason_key,
+        )?;
+        if reason.trim().is_empty() {
+            return Err(ManifestError::new(
+                reason_key,
+                "is blank: say why the specification does not meet the ruling yet",
+            ));
+        }
+        let mut reaches = entry.clone();
+        reaches.remove("program");
+        reaches.remove("reason");
+        if reaches.is_empty() {
+            return Err(ManifestError::new(
+                prefix,
+                "states nothing the specification reaches: write it as an expectation is \
+                 written (`ends = [..]` on a K flow)",
+            ));
+        }
+        if let Some(earlier) = first.insert(id.clone(), index) {
+            return Err(ManifestError::new(
+                key,
+                format!("`{id}` has two gaps (spec.gap[{earlier}] declares it first)"),
+            ));
+        }
+        let Some(program) = programs.iter_mut().find(|program| program.id == id) else {
+            return Err(ManifestError::new(
+                key,
+                format!("`{id}` is no program of the flow"),
+            ));
+        };
+        if program.rejected.is_some() {
+            return Err(ManifestError::new(
+                key,
+                format!(
+                    "`{id}` states that it is rejected before it runs: it has no end, so no \
+                     gap of its ends"
+                ),
+            ));
+        }
+        if program.expect.is_none() && program.expect_for.scoped.is_none() {
+            return Err(ManifestError::new(
+                key,
+                format!("`{id}` states no expectation this flow checks: the gap waives nothing"),
+            ));
+        }
+        program.expect_for.gap = Some(SpecGap { reason, reaches });
+    }
+    Ok(())
+}
+
 fn argued(value: &Value, invariants: &[Invariant]) -> Result<Vec<ArguedItem>, ManifestError> {
     let Value::Array(entries) = value else {
         return Err(ManifestError::new(
@@ -3177,6 +3274,7 @@ fn document_program(
         expect_for: ExpectFor {
             definitions: case.expect_for.keys().cloned().collect(),
             scoped: case.expect_for.remove_entry(scope),
+            gap: None,
         },
         provenance: case.provenance,
         rejected: case.rejected,
