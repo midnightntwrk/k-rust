@@ -1332,7 +1332,10 @@ impl RpcService {
     clippy::needless_borrow,
     reason = "The body is the handler's, which owned the patterns; it borrows them as it did."
 )]
-#[expect(clippy::too_many_lines, reason = "The handler's body, moved unchanged.")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "The handler's body, moved unchanged."
+)]
 fn implies_admitted(
     antecedent: &KorePattern,
     consequent: &KorePattern,
