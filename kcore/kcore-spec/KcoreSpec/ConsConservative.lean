@@ -50,7 +50,7 @@ theorem bool_ok_cv : sOK c ss ks Srt.bool = true := by
 /-- **Some sort of a model of the theory without the detached names has an element**: the value
 `true` of Bool. -/
 theorem ownSort_inhabited_cv {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m := by
+    (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks)) : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m := by
   have hb := bool_ok_cv hd
   have hnD : ¬ DetachedB.names c ss ks (.sort ("Sort" ++ c.sortName Srt.bool)) := fun hh => by
     have := isName_iff.mpr hh
@@ -149,19 +149,23 @@ theorem Cons.clauseFacts_cv {c : Semantics} (h : c.coreOK = true) (hm : HypModel
   rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi] at hnum
 
 open Cons in
-/-- **The extension of a model of the theory without the detached names is a model of the whole
-theory**, at the decided form of `Detached`, for a definition `coreOK` accepts whose functions meet
-`FnDet`, whatever its clauses' predicates are. The two facts of the clauses the functions'
-equations are transferred by are hypotheses (`clauseFacts_cv` gives them); lemma A, which carries a
-definedness or a membership at a term, holds in the model (`wsound_own`). -/
-theorem Cons.ext_model_cv {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c.coreOK = true) (hf : FnDet c)
-    (hd : detachedB c ss ks = true)
+/-- **The extension of a model of the sound part is a model of the sound part's whole theory**
+(`ΓsndC`, `Γc` without `ΓFallback`), at the decided form of `Detached`, for a definition `coreOK`
+accepts whose functions meet `FnDet`, whatever its clauses' predicates are. It reads, of the model,
+only the premises of `ΓownSound`: no fallback premise and not the step's closure. A premise that
+names nothing detached holds in the extension because it held in the model (`sat_own_sig_cons`,
+`sat_own_fns`, `sat_own_rules`, `sat_own_domains`, `sat_own_cl`); one that names a detached name is
+of the registry family (`detached_of_decided`), which the extension satisfies (`sat_registry`). The
+two facts of the clauses the functions' equations are transferred by are hypotheses
+(`clauseFacts_cv` gives them); lemma A holds in the model (`lemmaA_own`). -/
+theorem Cons.ext_model_sound {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c.coreOK = true)
+    (hf : FnDet c) (hd : detachedB c ss ks = true)
     (hcond : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses,
       c.condOK cl.vars cl.pre = true ∧ cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
     (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
     {M : Type} [Inhabited M]
-    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) :
-    extModel c (DetachedB.names c ss ks) I ⊧ᴵP (Γc c ∪ Γstep c) := by
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks)) :
+    extModel c (DetachedB.names c ss ks) I ⊧ᴵP TieCheck.ΓsndC c := by
   have hD : ∀ σ, DetachedB.names c ss ks σ → plainSym σ := names_plain_rs
   have hm : HypModelCore c := hypModel_of_fn h hf
   obtain ⟨-, -, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
@@ -194,23 +198,67 @@ theorem Cons.ext_model_cv {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c
       exact ⟨hns, hnf, sortSing_own_fn hD hI (consSorts_numbered hm (genWf_raw_cons hg hp hr)) hns⟩
   intro φ hφ
   by_cases hcl : ∀ σ ∈ psyms φ, ¬ DetachedB.names c ss ks σ
-  · have hfr : ΓFns c φ ∨ ΓRules c φ ∨ Γstep c φ ∨ ΓDomains c φ ∨ ΓFallback c φ ∨ Γcl c φ →
-        extModel c (DetachedB.names c ss ks) I ⊧ᴵ φ := fun hφ' =>
-      sat_own_fns_rules hD hI hne (fun fn hfn => hm.fnSorts hfn) hvars (fun fn hfn cl hcl => (hcond fn hfn cl hcl).1)
-        (fun fn hfn cl hcl => (hcond fn hfn cl hcl).2) (lemmaA_own hd hI hg) hφ' hcl
-    rcases hφ with (((((((hφ | hφ) | hφ) | hφ) | hφ) | hφ) | hφ) | hφ) | hφ
+  · rcases hφ with ((((((hφ | hφ) | hφ) | hφ) | hφ) | hφ) | hφ)
     · exact sat_own_sig_cons hD hlaw hI (.inl hφ) hcl
     · exact sat_own_sig_cons hD hlaw hI (.inr (.inl hφ)) hcl
-    · exact hfr (.inr (.inr (.inr (.inl hφ))))
+    · exact sat_own_domains hD hI hφ hcl
     · exact sat_own_sig_cons hD hlaw hI (.inr (.inr hφ)) hcl
-    · exact hfr (.inl hφ)
-    · exact hfr (.inr (.inl hφ))
-    · exact hfr (.inr (.inr (.inr (.inr (.inl hφ)))))
-    · exact hfr (.inr (.inr (.inr (.inr (.inr hφ)))))
-    · exact hfr (.inr (.inr (.inl hφ)))
+    · exact sat_own_fns hD hI hne (fun fn hfn => hm.fnSorts hfn) hvars
+        (fun fn hfn cl hcl => (hcond fn hfn cl hcl).1) (fun fn hfn cl hcl => (hcond fn hfn cl hcl).2)
+        (lemmaA_own hd hI hg) hφ hcl
+    · exact sat_own_rules hD hI hφ hcl
+    · exact sat_own_cl hD hI hφ hcl
   · have hname : ∃ σ ∈ psyms φ, DetachedB.names c ss ks σ :=
       Classical.byContradiction fun hno' => hcl fun σ hσ hn => hno' ⟨σ, hσ, hn⟩
-    exact sat_registry hd hI hm hg hm.trans (hdet.2.2 φ hφ hname)
+    exact sat_registry hd hI hm hg hm.trans (hdet.2.2 φ (.inl (TieCheck.sndC_Γc hφ)) hname)
+
+open Cons in
+/-- **The extension of a model of the theory without the detached names is a model of the whole
+theory**, at the decided form of `Detached`, for a definition `coreOK` accepts whose functions meet
+`FnDet`, whatever its clauses' predicates are: the sound part (`ext_model_sound`), the own fallback
+premises (`sat_own_fallback`) and the own step's closure (`sat_own_step`); a fallback premise or
+the closure that names a detached name is of the registry family (`sat_registry`). -/
+theorem Cons.ext_model_cv {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c.coreOK = true) (hf : FnDet c)
+    (hd : detachedB c ss ks = true)
+    (hcond : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses,
+      c.condOK cl.vars cl.pre = true ∧ cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
+    (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
+    {M : Type} [Inhabited M]
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) :
+    extModel c (DetachedB.names c ss ks) I ⊧ᴵP (Γc c ∪ Γstep c) := by
+  have hD : ∀ σ, DetachedB.names c ss ks σ → plainSym σ := names_plain_rs
+  have hS := TieCheck.ownSound_of_own hI
+  have hsnd := ext_model_sound h hf hd hcond hvars hS
+  have hm : HypModelCore c := hypModel_of_fn h hf
+  obtain ⟨-, -, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
+  haveI : OvlOK c := hno
+  have hdet := detached_of_decided c ss ks h hd
+  have hne := ownSort_inhabited_cv hd hS
+  have hother : ∀ {φ}, (Γc c ∪ Γstep c) φ → (ΓFallback c φ → (∀ σ ∈ psyms φ, ¬ DetachedB.names c ss ks σ) →
+      extModel c (DetachedB.names c ss ks) I ⊧ᴵ φ) →
+      (Γstep c φ → (∀ σ ∈ psyms φ, ¬ DetachedB.names c ss ks σ) →
+      extModel c (DetachedB.names c ss ks) I ⊧ᴵ φ) → extModel c (DetachedB.names c ss ks) I ⊧ᴵ φ :=
+    fun {φ} hφ hfb hst => by
+      by_cases hcl : ∀ σ ∈ psyms φ, ¬ DetachedB.names c ss ks σ
+      · rcases hφ with (((((((hφ | hφ) | hφ) | hφ) | hφ) | hφ) | hφ) | hφ) | hφ
+        · exact hsnd φ (.inl (.inl (.inl (.inl (.inl (.inl hφ))))))
+        · exact hsnd φ (.inl (.inl (.inl (.inl (.inl (.inr hφ))))))
+        · exact hsnd φ (.inl (.inl (.inl (.inl (.inr hφ)))))
+        · exact hsnd φ (.inl (.inl (.inl (.inr hφ))))
+        · exact hsnd φ (.inl (.inl (.inr hφ)))
+        · exact hsnd φ (.inl (.inr hφ))
+        · exact hfb hφ hcl
+        · exact hsnd φ (.inr hφ)
+        · exact hst hφ hcl
+      · have hname : ∃ σ ∈ psyms φ, DetachedB.names c ss ks σ :=
+          Classical.byContradiction fun hno' => hcl fun σ hσ hn => hno' ⟨σ, hσ, hn⟩
+        exact sat_registry hd hS hm hg hm.trans (hdet.2.2 φ hφ hname)
+  intro φ hφ
+  exact hother hφ
+    (fun hfb hcl => sat_own_fallback hD hI hne (fun fn hfn => hm.fnSorts hfn) hvars
+      (fun fn hfn cl hcl => (hcond fn hfn cl hcl).1) (fun fn hfn cl hcl => (hcond fn hfn cl hcl).2)
+      (lemmaA_own hd hS hg) hfb hcl)
+    (fun hst hcl => sat_own_step hD hI hst hcl)
 
 open Cons in
 /-- **The registry family at detached names is conservative**, at the decided form of `Detached`:
@@ -259,7 +307,7 @@ theorem exact_own (c : Semantics) (hpreTop : c.clausesPreTop = true) (ss : List 
     .impEO (hden x) (OwnSorted.toOld (.neg_ex (.appE (.sym trivial hnext) (hden y).toOld)))
   refine (exact_hyp c h hf x y).mpr ⟨Ext M, ⟨.inl default⟩, extModel c (DetachedB.names c ss ks) I,
     ext_model_cv h hdet hd hc.1 hc.2 hI, fun hall => hn ?_⟩
-  exact transfer_back (gs := []) hD (defOK_own_sg hD hI) nil_sub hb hall
+  exact transfer_back (gs := []) hD (defOK_own_sg hD (TieCheck.ownSound_of_own hI)) nil_sub hb hall
 
 open Classical in
 /-- **A detached set of names is the names of two lists**: `Detached`'s first conjunct puts every

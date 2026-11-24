@@ -452,11 +452,11 @@ theorem transfer_trAxiom_fg (hDI : DefOK I) {P : Kore.Pattern} (hP : KFrag P) {C
   exact transferG_sg hD hDI hsg hb (.inl rfl) (fun σ hσ => hn σ (psyms_impConj_fg hσ)) h
 
 /-- **The extension satisfies every premise of `ΓRules` that names nothing of `D`**, for a model of
-`Γown c D` and names `D` that are sort constants and symbols of the definition. -/
-theorem sat_own_rules (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓRules c φ)
+`ΓownSound c D` and names `D` that are sort constants and symbols of the definition. -/
+theorem sat_own_rules (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P} (hφ : ΓRules c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inr hφ))), hn⟩
+  have hI' : I ⊧ᴵ φ := hI _ (TieCheck.ownSound_rules hφ hn)
   rcases hφ with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩
   · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hit
     have hs : KoreAML.sortOf [] (prioRuleK c r) = some (srtOf c topCellSort) := by
@@ -585,7 +585,7 @@ theorem transfer_closure_fg (hDI : DefOK I) {y : EVar} {ψ : KoreAML.P} (hψ : O
 `Γown c D` and names `D` that are sort constants and symbols of the definition. -/
 theorem sat_own_step (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : Γstep c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
-  have hDI := defOK_own_sg hD hI
+  have hDI := defOK_own_sg hD (TieCheck.ownSound_of_own hI)
   have hI' : I ⊧ᴵ φ := hI _ ⟨.inr hφ, hn⟩
   rw [hφ] at hn hI' ⊢
   unfold stepClosureItem at hn hI' ⊢

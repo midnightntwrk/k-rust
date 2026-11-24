@@ -779,7 +779,7 @@ include hD
 
 /-- A numbered sort outside `D` denotes one sort, in a model of the theory without the detached
 names: its sort constant names no other sort or symbol. -/
-theorem sortSing_own_fn (hI : I ⊧ᴵP Γown c D) {s : Srt} (hs : s < nRegSorts + c.sortNames.length)
+theorem sortSing_own_fn (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {s : Srt} (hs : s < nRegSorts + c.sortNames.length)
     (hn : ¬ D (.sort ("Sort" ++ c.sortName s))) :
     ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName s)) a ↔ a = σ := by
   have hDI := defOK_own_sg hD hI
@@ -800,10 +800,10 @@ theorem sortSing_own_fn (hI : I ⊧ᴵP Γown c D) {s : Srt} (hs : s < nRegSorts
   exact ⟨σ, h2, h1⟩
 
 /-- **The extension satisfies a kernel sentence at `R` whose pattern is of the class at `TermA`**
-over the numbered sorts, where it names nothing of `D`, for a model of `Γown c D` in which some sort
+over the numbered sorts, where it names nothing of `D`, for a model of `ΓownSound c D` in which some sort
 has an element and lemma A holds of `I` at `D`: `transfer_trAxiom_R` with `WA`. How `sat_own_fns`
 and `sat_own_fallback` carry the functions' equations and their guarded fallback equations. -/
-theorem sat_own_kernelR (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
+theorem sat_own_kernelR (hI : I ⊧ᴵP TieCheck.ΓownSound c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
     (hA : LemmaAAt c D I) {P : Kore.Pattern}
     (hfrag : RFragA (fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s) (TermA c) P)
     (hsort : KoreAML.sortOf [] P = some KoreAML.R)
@@ -832,18 +832,18 @@ theorem sat_own_kernelR (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ �
     exact List.mem_map.mpr ⟨_, List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨hk, by simp⟩), rfl⟩
 
 /-- **The extension satisfies every premise of `ΓFns` that names nothing of `D`**, for a model of
-`Γown c D` in which some sort has an element and names `D` that are sort constants and symbols of
+`ΓownSound c D` in which some sort has an element and names `D` that are sort constants and symbols of
 the definition, where the sorts of every function and of its clauses' variables are numbered, every
 clause's predicate is well sorted (`condOK`) with its binders' sorts numbered, and lemma A holds of
 `I` at `D` (`LemmaAAt`; `lemmaA_own` proves it at the decided names). -/
-theorem sat_own_fns (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
+theorem sat_own_fns (hI : I ⊧ᴵP TieCheck.ΓownSound c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
     (hsig : ∀ fn ∈ c.allFns, ∀ s ∈ fn.result :: fn.args, s < nRegSorts + c.sortNames.length)
     (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
     (hok : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, c.condOK cl.vars cl.pre = true)
     (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
     (hA : LemmaAAt c D I)
     {φ : KoreAML.P} (hφ : ΓFns c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inl (.inr hφ)))), hn⟩
+  have hI' : I ⊧ᴵ φ := hI _ (TieCheck.ownSound_fns hφ hn)
   rcases hφ with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩
   · obtain ⟨f, hf, hit⟩ := List.mem_flatMap.mp hit
     obtain ⟨sen, hsen, hs⟩ := List.mem_filterMap.mp hit
@@ -870,6 +870,7 @@ theorem sat_own_fallback (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ �
     (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
     (hA : LemmaAAt c D I)
     {φ : KoreAML.P} (hφ : ΓFallback c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
+  have hS := TieCheck.ownSound_of_own hI
   have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inr hφ)), hn⟩
   rcases hφ with hφ | ⟨f, vs, hf, -, -, it, hit, rfl⟩
   · exact sat_own_fallback_hook hD hI hφ hn
@@ -883,7 +884,7 @@ theorem sat_own_fallback (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ �
     rw [hP] at hs
     obtain rfl : KoreAML.trAxiom [] [] ⟨0, "kernel",
         { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩ = it := Option.some.inj hs
-    exact sat_own_kernelR hD hI hne hA hfrag hsort hI' hn
+    exact sat_own_kernelR hD hS hne hA hfrag hsort hI' hn
 
 /-- **The extension satisfies every premise of the functions, the rules, the step's closure, the
 domains, the interpretation's values at silent points and the closure axiom of Bool that names
@@ -897,13 +898,14 @@ theorem sat_own_fns_rules (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ 
     {φ : KoreAML.P}
     (hφ : ΓFns c φ ∨ ΓRules c φ ∨ Γstep c φ ∨ ΓDomains c φ ∨ ΓFallback c φ ∨ Γcl c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
+  have hS := TieCheck.ownSound_of_own hI
   rcases hφ with hφ | hφ | hφ | hφ | hφ | hφ
-  · exact sat_own_fns hD hI hne hsig hvars hok hb hA hφ hn
-  · exact sat_own_rules hD hI hφ hn
+  · exact sat_own_fns hD hS hne hsig hvars hok hb hA hφ hn
+  · exact sat_own_rules hD hS hφ hn
   · exact sat_own_step hD hI hφ hn
-  · exact sat_own_domains hD hI hφ hn
+  · exact sat_own_domains hD hS hφ hn
   · exact sat_own_fallback hD hI hne hsig hvars hok hb hA hφ hn
-  · exact sat_own_cl hD hI hφ hn
+  · exact sat_own_cl hD hS hφ hn
 
 end
 

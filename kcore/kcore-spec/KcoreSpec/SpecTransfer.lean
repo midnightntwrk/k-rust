@@ -124,7 +124,7 @@ def FamExClean (c : Semantics) (ss : List Srt) (ks : List Sym) : Prop :=
 detached names, for a step whose rule's instances name none of them. -/
 theorem sentences_pull_back {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) {x y : Config c} {r : Rule} {σ : Subst}
+    (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks)) {x y : Config c} {r : Rule} {σ : Subst}
     (hcl : DetachedB.clean c ss ks (famEx c r σ) = true)
     (h1 : extModel c (DetachedB.names c ss ks) I ⊧ᴵ (den c x.val ⇒ KoreAML.sNext (famEx c r σ)))
     (h2 : extModel c (DetachedB.names c ss ks) I ⊧ᴵ (den c y.val ⇒ famEx c r σ)) :
@@ -165,7 +165,7 @@ theorem sound_own (c : Semantics) (ss : List Srt) (ks : List Sym) (h : c.coreOK 
     haveI : Inhabited (Ext M) := ⟨.inl default⟩
     have hext := ext_model_cv h hdet hd hc.1 hc.2 hI
     have hΓ : extModel c (DetachedB.names c ss ks) I ⊧ᴵP Γc c := fun φ hφ => hext φ (.inl hφ)
-    exact sentences_pull_back hd hI (hcl r hs.mem σ hs.hσ) (hsnd.1 hΓ) (hsnd.2 hΓ)
+    exact sentences_pull_back hd (TieCheck.ownSound_of_own hI) (hcl r hs.mem σ hs.hσ) (hsnd.1 hΓ) (hsnd.2 hΓ)
   exact ⟨fun hI => (key hI).1, fun hI => (key hI).2⟩
 
 /-! ## The agreement clauses alone -/
@@ -404,8 +404,9 @@ then gives the expansion (`extModel`), and the sentences come back from it (`sen
 An expansion given only up to the agreement clauses of `RegistryConservative` does not suffice
 (`restrict_agrees`). `Γown` is cut from `Γc c ∪ Γstep c` and the step's closure names nothing
 detached (`listsB`), so this tie asks a model of `spec k` to satisfy the closure, which `spec k`
-(without `closure k`) does not state: the form for `SpecSound` is this one at the `Γc` part of
-`Γown`, and it needs `ext_model_cv` at that part (its helpers read `Γown`), which is not done. -/
+(without `closure k`) does not state. The form for soundness is the tie at the sound part
+(`TieCheck.TieForwardSound`, at `ΓownSound`), whose extension is a model of `ΓsndC`
+(`ext_model_sound`). -/
 def TieForwardOwn (tieCheck : Kore.Definition → Semantics → Bool) : Prop :=
   ∀ (k : Kore.Definition) (c : Semantics), tieCheck k c = true →
     ∃ (ss : List Srt) (ks : List Sym), detachedB c ss ks = true ∧

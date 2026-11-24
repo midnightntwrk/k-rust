@@ -35,7 +35,9 @@
   rule of a larger number a successor and `Γown`'s closure gives none. So the tie that asks the
   closure does not hold at such a text unless no model of its theory has an element at that
   configuration (not proved here: the shape is the reason). The non-vacuous form there is the tie
-  at `Γown` without the closure (D6, lane L3c), for which `ext_model_cv` is needed at that part.
+  at the sound part (`TieForwardSound`, D6): `ext_model_sound` makes the extension of a model of
+  `ΓownSound` a model of `ΓsndC`, and `specSound_of_sndC` carries what `ΓsndC c` proves of a step
+  to the text's theory, with no `SchemaFallback`.
 -/
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
@@ -61,7 +63,7 @@ theorem own_of_Γc (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss k
   have hc := clauseFacts_cv h (hypModel_of_fn h hdet)
   have hext := ext_model_cv h hdet hd hc.1 hc.2 hI
   have hΓ : extModel c (DetachedB.names c ss ks) I ⊧ᴵP Γc c := fun ψ hψ => hext ψ (.inl hψ)
-  exact pull_back names_plain_rs (defOK_own_sg names_plain_rs hI) hb (hφ hΓ)
+  exact pull_back names_plain_rs (defOK_own_sg names_plain_rs (TieCheck.ownSound_of_own hI)) hb (hφ hΓ)
 
 /-- The pattern of a configuration is of the class at any variables, at decided detached names. -/
 theorem own_den (hd : detachedB c ss ks = true) (V : List EVar) (v : Config c) :
@@ -74,6 +76,44 @@ theorem own_den (hd : detachedB c ss ks = true) (V : List EVar) (v : Config c) :
 
 theorem not_next_names : ¬ DetachedB.names c ss ks .next := by
   rintro (⟨_, _, hh⟩ | ⟨_, _, hh⟩) <;> cases hh
+
+/-! ### The sound part: `ΓsndC` to `ΓownSound`, reading neither `ΓFallback` nor the closure -/
+
+/-- **A theorem of `ΓsndC c` of the class is a theorem of `ΓownSound`**: the extension of a model
+of `ΓownSound` is a model of `ΓsndC c` (`ext_model_sound`), and the pattern comes back
+(`pull_back`). No fallback premise and not the step's closure is read, of the model or of `c`. -/
+theorem ownSound_of_sndC (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss ks = true)
+    {V : List EVar} {W : List SVar} {k : OwnKind} {φ : KoreAML.P}
+    (hb : OwnSorted (DetachedB.names c ss ks) V W k φ) (hφ : TieCheck.ΓsndC c ⊧ φ) :
+    TieCheck.ΓownSound c (DetachedB.names c ss ks) ⊧ φ := by
+  intro M _ I hI
+  haveI : Inhabited (Ext M) := ⟨.inl default⟩
+  have hc := clauseFacts_cv h (hypModel_of_fn h hdet)
+  exact pull_back names_plain_rs (defOK_own_sg names_plain_rs hI) hb
+    (hφ (ext_model_sound h hdet hd hc.1 hc.2 hI))
+
+/-- **A step's two sentences, from `ΓsndC` to `ΓownSound`**: where `ΓsndC c` proves them, so does
+the tie's sound part at decided detached names. The instances of the application name nothing
+detached (`famExClean_of`, from `ruleVarsClean_of`, decided). -/
+theorem sentences_ownSound (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss ks = true)
+    {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
+    (h1 : TieCheck.ΓsndC c ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ)))
+    (h2 : TieCheck.ΓsndC c ⊧ (den c y.val ⇒ famEx c r σ)) :
+    (TieCheck.ΓownSound c (DetachedB.names c ss ks) ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+    (TieCheck.ΓownSound c (DetachedB.names c ss ks) ⊧ (den c y.val ⇒ famEx c r σ)) := by
+  have hcl := DetachedB.famExClean_of hd (DetachedB.ruleVarsClean_of h hd) r hs.mem σ hs.hσ
+  obtain ⟨V, hV0⟩ := own0_famEx c r σ
+  have hfam : OwnSorted (DetachedB.names c ss ks) V [] .ex (famEx c r σ) :=
+    ownSorted_clean_sg hV0 fun σ' hσ hn => DetachedB.clean_spec hcl ⟨σ', hσ, hn⟩
+  exact ⟨ownSound_of_sndC h hdet hd (own_impNext not_next_names (own_den hd V x) hfam) h1,
+    ownSound_of_sndC h hdet hd (own_imp (own_den hd V y) hfam) h2⟩
+
+/-- **The closed form, from `ΓsndC` to `ΓownSound`**: both sides are patterns of configurations,
+of the class. -/
+theorem closed_ownSound (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss ks = true)
+    {x y : Config c} (h1 : TieCheck.ΓsndC c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) :
+    TieCheck.ΓownSound c (DetachedB.names c ss ks) ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) :=
+  ownSound_of_sndC h hdet hd (own_impNext not_next_names (own_den hd [] x) (own_den hd [] y)) h1
 
 /-- **The two sentences of a step over `Γown`**, without `FnHyp`: `sound_at` over `Γc c`, carried
 by `own_of_Γc`. The instances of the application name nothing detached (`famExClean_of`, from
@@ -173,14 +213,7 @@ theorem condDecided_of_none {c : Semantics} (hr : ∀ r ∈ c.rules, r.needsWitn
   ⟨fun r' hr' _ hn _ => absurd hn (by rw [hr r' hr']; decide),
    fun fn hfn cl hcl hn => absurd hn (by rw [hf fn hfn cl hcl]; decide)⟩
 
-/-! ## The text's theory with the readings, and the two t03 readings -/
-
-/-- The text's theory under the chosen readings: `TieCheck.theory` (`specFull k` with `Spec.lean`'s
-readings `Rs`, the hook readings `Hs` and the conventions' readings `Cs`), named here for the
-statements. -/
-abbrev fullTheory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
-    (k : Kore.Definition) : Premises KoreAML.Sym :=
-  TieCheck.theory Rs Cs Hs k
+/-! ## The text's theory with the readings (`TieCheck.theory`), and the two t03 readings -/
 
 /-- **Soundness per step and the closed form, at each t03 reading** (Q1): for the theory with
 `kk:t03#applied-blocks` and the theory with `kk:t03#undefined-rhs-does-not-block` (each beside the
@@ -190,21 +223,21 @@ the one for each theory. At a text where a competitor's right side can be undefi
 tie at the second theory, which asks `Γown`'s closure, is not expected to hold (header). -/
 theorem specSound_t03 (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) {tieA tieU : Kore.Definition → Semantics → Bool}
-    (hA : TieForwardOwn (fullTheory Rs (.appliedRuleBlocks :: Cs) Hs) tieA)
-    (hU : TieForwardOwn (fullTheory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs) tieU)
+    (hA : TieForwardOwn (TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs) tieA)
+    (hU : TieForwardOwn (TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs) tieU)
     {k : Kore.Definition} {c : Semantics} (h : c.coreOK = true) (hdet : FnDet c)
     {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
     (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
       (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
     (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
     (tieA k c = true →
-      (fullTheory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-      (fullTheory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
-      (r.exs = [] → fullTheory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) ∧
+      (TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+      (TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+      (r.exs = [] → TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) ∧
     (tieU k c = true →
-      (fullTheory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-      (fullTheory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
-      (r.exs = [] → fullTheory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) :=
+      (TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+      (TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+      (r.exs = [] → TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) :=
   ⟨fun ht => ⟨(specSound_step _ hA ht h hdet hs hw hc).1, (specSound_step _ hA ht h hdet hs hw hc).2,
       fun hex => specSound_closed _ hA ht h hdet hs hex hw hc⟩,
    fun ht => ⟨(specSound_step _ hU ht h hdet hs hw hc).1, (specSound_step _ hU ht h hdet hs hw hc).2,
@@ -223,7 +256,7 @@ theorem tieForwardOwn_mono {T T' : Kore.Definition → Premises KoreAML.Sym}
 
 /-- **Soundness per step and the closed form, from `TieCheck`'s tie** (`tieForwardOwn_of`, under its
 three schema hypotheses): at a text `tieCheck Rs Cs` accepts, the sentences hold over
-`fullTheory Rs Cs Hs k`. The conventions' readings `Cs` (so the t03 reading) are those the tie was
+`TieCheck.theory Rs Cs Hs k`. The conventions' readings `Cs` (so the t03 reading) are those the tie was
 checked under. -/
 theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId)
@@ -236,12 +269,41 @@ theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadin
     (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
       (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
     (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
-    (fullTheory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-    (fullTheory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
-    (r.exs = [] → fullTheory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) :=
-  have hT : TieForwardOwn (fullTheory Rs Cs Hs) (TieCheck.tieCheck Rs Cs) :=
+    (TieCheck.theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+    (TieCheck.theory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+    (r.exs = [] → TieCheck.theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) :=
+  have hT : TieForwardOwn (TieCheck.theory Rs Cs Hs) (TieCheck.tieCheck Rs Cs) :=
     TieCheck.tieForwardOwn_of Rs Cs Hs hdv hdom hfb
   ⟨(specSound_step _ hT ht h hdet hs hw hc).1, (specSound_step _ hT ht h hdet hs hw hc).2,
     fun hex => specSound_closed _ hT ht h hdet hs hex hw hc⟩
 
+
+/-! ## From the tie's sound part, without `SchemaFallback` -/
+
+/-- **The step's sentences over the text's theory, from the tie's sound part**
+(`TieCheck.TieForwardSound`, at `ΓownSound`): whatever `ΓsndC c` proves of a step, the text's
+theory proves. It reads no fallback premise and not the step's closure, so neither
+`SchemaFallback` nor the closure's item is asked of the text. The sentences over `ΓsndC c` are what
+a Clean step (one that reads no `Eval.rest`, silent `EvalTerm.hook` or `EvalTerm.param`) is to
+have; `sound_at` gives them over `Γc c` only, its chain reading `Γ c` (L5d hand-back). -/
+theorem specSound_of_sndC {check : Kore.Definition → Semantics → Bool}
+    (hT : TieCheck.TieForwardSound T check) {k : Kore.Definition} {c : Semantics} (ht : check k c = true)
+    (h : c.coreOK = true) (hdet : FnDet c) {x y : Config c} {r : Rule} {σ : Subst}
+    (hs : StepBy c r σ x y)
+    (h1 : TieCheck.ΓsndC c ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ)))
+    (h2 : TieCheck.ΓsndC c ⊧ (den c y.val ⇒ famEx c r σ)) :
+    (T k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧ (T k ⊧ (den c y.val ⇒ famEx c r σ)) := by
+  obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
+  have hsnd := Cons.sentences_ownSound h hdet hd hs h1 h2
+  exact ⟨fun {M} _ {I} hI => hsnd.1 (hown M inferInstance I hI),
+    fun {M} _ {I} hI => hsnd.2 (hown M inferInstance I hI)⟩
+
+/-- **The closed form over the text's theory, from the tie's sound part.** -/
+theorem specClosed_of_sndC {check : Kore.Definition → Semantics → Bool}
+    (hT : TieCheck.TieForwardSound T check) {k : Kore.Definition} {c : Semantics} (ht : check k c = true)
+    (h : c.coreOK = true) (hdet : FnDet c) {x y : Config c}
+    (h1 : TieCheck.ΓsndC c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) :
+    T k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
+  obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
+  exact fun {M} _ {I} hI => Cons.closed_ownSound h hdet hd h1 (hown M inferInstance I hI)
 end KCore.M1

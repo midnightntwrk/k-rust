@@ -20,9 +20,9 @@ example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I :
           | none => ⊥))) ∨ Γcl c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   rcases hφ with hφ | hφ | hφ
-  · exact sat_own_domains hD hI hφ hn
+  · exact sat_own_domains hD (TieCheck.ownSound_of_own hI) hφ hn
   · exact sat_own_fallback_hook hD hI hφ hn
-  · exact sat_own_cl hD hI hφ hn
+  · exact sat_own_cl hD (TieCheck.ownSound_of_own hI) hφ hn
 
 /-- info: 'KCore.Cons.sat_own_domains' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms sat_own_domains

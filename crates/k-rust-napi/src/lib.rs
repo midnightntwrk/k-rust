@@ -6,7 +6,11 @@
 mod campaign;
 pub mod fuzz;
 
-use std::{collections::BTreeMap, path::Path, sync::Mutex};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+    sync::{Mutex, OnceLock},
+};
 
 use k_rust::{
     backend::{
@@ -32,7 +36,19 @@ use k_rust::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
     },
 };
+use k_rust::definition::ResolvedDefinition;
+use k_rust::kast::{
+    Term as KastTerm,
+    convert::{Converter, sort_hooks},
+    query::{self as kast_query, CellCatalog},
+};
+use k_rust::kompile::{
+    CompileSearchPatternError, ConfigurationAssembler, ProgramGrammar, compile_search_pattern,
+    inline_pattern_attributes,
+};
+use k_rust::kore::ast::{Pattern as KorePattern, Sentence as KoreSentence};
 use k_rust::kore::query;
+use k_rust::native::{RunnableArtifact, load_runnable_artifact};
 use napi::{Error, Result};
 use napi_derive::napi;
 
@@ -100,6 +116,13 @@ pub struct NativeParsedProgram {
 #[napi(object)]
 pub struct NativeSerializedTerm {
     pub text: String,
+    pub json: String,
+}
+
+/// A KAST term converted from KORE: its JSON, and its text where textual KAST can spell it.
+#[napi(object)]
+pub struct NativeConvertedKast {
+    pub text: Option<String>,
     pub json: String,
 }
 
@@ -531,6 +554,19 @@ impl NativeKoreDefinition {
         let answer = query::collections(&self.definition);
         k_rust::json_tree::to_string(&query::collections_node(&answer), false)
     }
+
+    /// Whether the sort declared as `sort` is a cell collection's sort by kk:t405-hook-attribute
+    /// [ruling.kore] (5)'s reader test (`kore::query::cell_collection_sort`).
+    #[napi]
+    pub fn cell_collection_sort(&self, sort: String) -> bool {
+        query::cell_collection_sort(&self.definition, &sort)
+    }
+}
+
+/// The collection sorts' hooks and their roles' hooks (`kore::query::COLLECTION_HOOKS`), as JSON.
+#[napi]
+pub fn collection_hooks_native() -> String {
+    k_rust::json_tree::to_string(&query::collection_hooks_node(), false)
 }
 
 /// Read a textual KORE definition into a native handle.
@@ -554,6 +590,253 @@ pub fn kore_definition_from_json_native(json: String) -> Result<NativeKoreDefini
 #[napi]
 pub fn decode_kore_label_native(symbol: String) -> Result<String> {
     k_rust::kast::identifier::decode_label(&symbol).map_err(napi_error)
+}
+
+/// A runnable compiled definition (a `krust kcompile` directory) held natively, opened once: K
+/// terms are read against it as `krust kast --definition DIR` and `krun --definition DIR` read
+/// them, and KORE results are read back as KAST as krun reads them.
+#[napi]
+pub struct NativeRunnableDefinition {
+    artifact: RunnableArtifact,
+    grammar: ProgramGrammar,
+    cells: CellCatalog,
+    /// The parser of the syntax module, built on the first program read.
+    parser: OnceLock<std::result::Result<ProgramParser, String>>,
+    /// The execution definition, decoded on the first pattern compiled.
+    execution: OnceLock<std::result::Result<ResolvedDefinition, String>>,
+    /// The sort hooks of `definition.kore` (`kast::convert::sort_hooks`), read on the first
+    /// KORE term converted.
+    sort_hooks: OnceLock<std::result::Result<HashMap<String, String>, String>>,
+}
+
+#[napi]
+impl NativeRunnableDefinition {
+    #[napi(getter)]
+    pub fn main_module(&self) -> String {
+        self.artifact.main_module.clone()
+    }
+
+    #[napi(getter)]
+    pub fn syntax_module(&self) -> String {
+        self.artifact.syntax_module.clone()
+    }
+
+    /// A program text at `sort`, parsed with the syntax module, as KAST.
+    #[napi]
+    pub fn parse_program(
+        &self,
+        text: String,
+        sort: String,
+        source_name: Option<String>,
+    ) -> Result<NativeSerializedTerm> {
+        let parser = self
+            .parser
+            .get_or_init(|| {
+                ProgramParser::from_resolved(self.grammar.resolved(), &self.artifact.syntax_module)
+                    .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(napi_error)?;
+        let sort = parse_sort(&sort).map_err(napi_error)?;
+        let file = source_name.unwrap_or_else(|| PROGRAM_SOURCE.to_owned());
+        let program = parser.present(parser.parse_file(&sort, &text, &file).map_err(napi_error)?);
+        Ok(NativeSerializedTerm {
+            text: program.to_kast_text(),
+            json: program.to_kast_json().map_err(napi_error)?,
+        })
+    }
+
+    /// The KORE pattern a program text at `sort` denotes, typed and converted as krun converts
+    /// `$PGM`.
+    #[napi]
+    pub fn program_kore(
+        &self,
+        text: String,
+        sort: String,
+        source_name: Option<String>,
+        width: Option<u32>,
+    ) -> Result<NativeSerializedTerm> {
+        let sort = parse_sort(&sort).map_err(napi_error)?;
+        let file = source_name.unwrap_or_else(|| PROGRAM_SOURCE.to_owned());
+        let mut assembler = ConfigurationAssembler::new(
+            &self.grammar,
+            self.artifact.main_module.clone(),
+            self.artifact.syntax_module.clone(),
+            &self.artifact.configuration_variables,
+        );
+        let pattern = assembler
+            .program_kore(&sort, &text, &file)
+            .map_err(napi_error)?;
+        serialized_kore(&pattern, width)
+    }
+
+    /// The KORE target of a pattern text, compiled as `krun --pattern` compiles one.
+    #[napi]
+    pub fn pattern_kore(
+        &self,
+        text: String,
+        source_name: Option<String>,
+        width: Option<u32>,
+    ) -> Result<NativeSerializedTerm> {
+        let execution = self
+            .execution
+            .get_or_init(|| {
+                self.artifact
+                    .execution
+                    .decode()
+                    .map_err(|error| error.to_string())
+                    .and_then(|definition| {
+                        ResolvedDefinition::resolve(&definition).map_err(|error| error.to_string())
+                    })
+            })
+            .as_ref()
+            .map_err(napi_error)?;
+        let source = source_name.unwrap_or_else(|| PATTERN_SOURCE.to_owned());
+        let compiled = compile_search_pattern(
+            self.grammar.resolved(),
+            execution,
+            &self.artifact.main_module,
+            &text,
+            inline_pattern_attributes(&source, &text),
+        )
+        .map_err(|error| match &error {
+            CompileSearchPatternError::CellConcretization(cell_error) => Error::from_reason(
+                format!("{error}\n{}", format_diagnostics(&cell_error.diagnostics)),
+            ),
+            _ => napi_error(error),
+        })?;
+        serialized_kore(&compiled.pattern, width)
+    }
+
+    /// A KORE JSON v1 pattern over this definition, such as a krun or kprove result, as KAST.
+    #[napi]
+    pub fn kore_to_kast(&self, kore: String) -> Result<NativeConvertedKast> {
+        let hooks = self
+            .sort_hooks
+            .get_or_init(|| definition_sort_hooks(&self.artifact.definition_kore))
+            .as_ref()
+            .map_err(napi_error)?;
+        let pattern = kore_json::from_str(&kore).map_err(napi_error)?;
+        let term = Converter::new(hooks).convert(&pattern).map_err(napi_error)?;
+        Ok(NativeConvertedKast {
+            // A pattern's variables carry sorts, which textual KAST cannot spell.
+            text: KastPrinter::new().try_print_term(&term).ok(),
+            json: kast_json::to_string(&term).map_err(napi_error)?,
+        })
+    }
+
+    /// The cells of a KAST JSON v4 term, in pre-order, as JSON `[{name, path, term}]`; with
+    /// `name`, only that cell's. A cell is an application of a label the definition declares a
+    /// cell.
+    #[napi]
+    pub fn cells(&self, kast: String, name: Option<String>) -> Result<String> {
+        let term = kast_json::from_str(&kast).map_err(napi_error)?;
+        let found = kast_query::cells(&term, &self.cells, name.as_deref());
+        let mut answer = Vec::with_capacity(found.len());
+        for cell in found {
+            answer.push(serde_json::json!({
+                "name": cell.name,
+                "path": cell.located.path,
+                "term": kast_value(cell.located.term)?,
+            }));
+        }
+        Ok(serde_json::Value::Array(answer).to_string())
+    }
+}
+
+/// The source name a program read without one is given.
+const PROGRAM_SOURCE: &str = "<program>";
+/// The source name a pattern read without one is given.
+const PATTERN_SOURCE: &str = "<pattern>";
+
+/// Open a runnable compiled directory, as `krust kast --definition DIR` opens it.
+#[napi]
+pub fn open_runnable_definition_native(directory: String) -> Result<NativeRunnableDefinition> {
+    let artifact = load_runnable_artifact(Path::new(&directory)).map_err(napi_error)?;
+    let grammar = ProgramGrammar::new(&artifact.frontend_definition).map_err(napi_error)?;
+    let cells = CellCatalog::of(&artifact.frontend_definition);
+    Ok(NativeRunnableDefinition {
+        artifact,
+        grammar,
+        cells,
+        parser: OnceLock::new(),
+        execution: OnceLock::new(),
+        sort_hooks: OnceLock::new(),
+    })
+}
+
+/// The path, in pre-order, of the first place where two KAST JSON v4 terms differ, or `null`
+/// when they are equal (annotations aside).
+#[napi]
+pub fn kast_first_difference_native(left: String, right: String) -> Result<Option<Vec<u32>>> {
+    let left = kast_json::from_str(&left).map_err(napi_error)?;
+    let right = kast_json::from_str(&right).map_err(napi_error)?;
+    Ok(kast_query::first_difference(&left, &right))
+}
+
+/// The items of a KAST JSON v4 term read as a computation, as JSON `[{path, term}]`.
+#[napi]
+pub fn kast_sequence_items_native(kast: String) -> Result<String> {
+    let term = kast_json::from_str(&kast).map_err(napi_error)?;
+    let mut answer = Vec::new();
+    for item in kast_query::sequence_items(&term) {
+        answer.push(serde_json::json!({ "path": item.path, "term": kast_value(item.term)? }));
+    }
+    Ok(serde_json::Value::Array(answer).to_string())
+}
+
+/// The tokens of a KAST JSON v4 term in pre-order, as JSON `[{path, token, sort}]`; with `sort`,
+/// only that sort's.
+#[napi]
+pub fn kast_tokens_native(kast: String, sort: Option<String>) -> Result<String> {
+    let term = kast_json::from_str(&kast).map_err(napi_error)?;
+    let sort = sort.as_deref().map(parse_sort).transpose().map_err(napi_error)?;
+    let answer = kast_query::tokens(&term, sort.as_ref())
+        .into_iter()
+        .map(|found| {
+            let KastTerm::Token { token, sort } = found.term.unannotated() else {
+                unreachable!("kast::query::tokens finds tokens only")
+            };
+            serde_json::json!({ "path": found.path, "token": token, "sort": sort.to_string() })
+        })
+        .collect();
+    Ok(serde_json::Value::Array(answer).to_string())
+}
+
+/// The sort hooks of a textual KORE definition, as `kast::convert::Converter` takes them.
+fn definition_sort_hooks(
+    definition_kore: &str,
+) -> std::result::Result<HashMap<String, String>, String> {
+    let definition = parse_definition(definition_kore).map_err(|error| error.to_string())?;
+    let sorts = query::sentences(
+        &definition,
+        query::Filter {
+            kind: Some(query::SentenceKind::Sort),
+            ..query::Filter::default()
+        },
+    );
+    Ok(sort_hooks(sorts.iter().filter_map(|located| {
+        let KoreSentence::SortDeclaration {
+            name, attributes, ..
+        } = located.sentence
+        else {
+            return None;
+        };
+        Some((name.as_str(), query::attribute_string(attributes, "hook")?))
+    })))
+}
+
+/// One KAST term as its KAST JSON v4 document, a JSON value to place in an answer.
+fn kast_value(term: &KastTerm) -> Result<serde_json::Value> {
+    serde_json::from_str(&kast_json::to_string(term).map_err(napi_error)?).map_err(napi_error)
+}
+
+
+fn serialized_kore(pattern: &KorePattern, width: Option<u32>) -> Result<NativeSerializedTerm> {
+    Ok(NativeSerializedTerm {
+        text: kore_printer(width).print_pattern(pattern),
+        json: kore_json::to_string(pattern).map_err(napi_error)?,
+    })
 }
 
 fn kore_printer(width: Option<u32>) -> KorePrinter {

@@ -2093,27 +2093,7 @@ fn select_match_target_source(
 }
 
 fn command_line_pattern_attributes(contents: &str) -> Attributes {
-    let mut end_line = 1_u32;
-    let mut end_column = 1_u32;
-    for character in contents.chars() {
-        if character == '\n' {
-            end_line += 1;
-            end_column = 1;
-        } else {
-            end_column += 1;
-        }
-    }
-    let mut attributes = Attributes::default();
-    attributes.set(AttributeKey::Source, serde_json::json!("<command line>"));
-    attributes.set(AttributeKey::SourceId, serde_json::json!(0));
-    attributes.set(
-        AttributeKey::Location,
-        serde_json::json!([1, 1, end_line, end_column]),
-    );
-    attributes.set(AttributeKey::ContentStartOffset, serde_json::json!(0));
-    attributes.set(AttributeKey::ContentStartLine, serde_json::json!(1));
-    attributes.set(AttributeKey::ContentStartColumn, serde_json::json!(1));
-    attributes
+    k_rust::kompile::inline_pattern_attributes("<command line>", contents)
 }
 
 impl From<KproveArgs> for KproveOptions {

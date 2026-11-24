@@ -1,0 +1,10 @@
+command: kompile --backend haskell t411-rewrite-free-set-variable.k -o out  (cwd: a directory holding the K file alone, this lane's scratch kompile)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: 2cfd761877107a8e3985083ff59385850a8b8efc6126e961fcbbde4cbafdc46f
+messages:
+  [Warning] Compiler: Could not find main syntax module with name
+  T411-REWRITE-FREE-SET-VARIABLE-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T411-REWRITE-FREE-SET-VARIABLE as default.
+
+kore.txt: not written. The kompiled text is cached at /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/b8eacc16e9c08dd55a4c87bc7fab75499c31b46e1b76075f6659aebaf6bcc4a4/definition.kore (with meta.json); its rewrite axioms were listed through a lister written in Rust on crates/k-rust-kore (this lane's progress log), but the lines that hold them in definition.kore were not located, so no excerpt of whole lines was made. evidence.json records the kompile run without a kore.txt hash.

@@ -12,7 +12,7 @@ example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I :
     (hD : ∀ σ, D σ → plainSym σ) (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P}
     (hφ : ΓRules c φ ∨ Γstep c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   rcases hφ with hφ | hφ
-  · exact sat_own_rules hD hI hφ hn
+  · exact sat_own_rules hD (TieCheck.ownSound_of_own hI) hφ hn
   · exact sat_own_step hD hI hφ hn
 
 example (c : Semantics) (r : Rule) : KFrag (prioRuleK c r) := kfrag_prioRuleK_fg c r

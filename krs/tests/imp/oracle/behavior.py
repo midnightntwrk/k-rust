@@ -7,7 +7,9 @@ their verifiers.
 Every `kast` and `krun` invocation of both routes goes through one reference
 snapshot (`support.reference`): a default run replays the cached Java K
 results its pin names, and a cache miss or `--refresh-reference` runs Java K
-live. The KRS normalization and comparison of those results always runs live.
+live, except for an invocation whose answer an earlier live run kept. Each
+invocation declares the compiled definition it reads, whose whole contents key
+that answer. The KRS normalization and comparison of those results always runs live.
 """
 
 from __future__ import annotations
@@ -170,6 +172,7 @@ def _parse(
             str(path),
         ],
         timeout=timeout,
+        reads=(route.definition,),
     )
 
 
@@ -191,6 +194,7 @@ def _unparse(
             str(path),
         ],
         timeout=timeout,
+        reads=(route.definition,),
     )
 
 
@@ -230,6 +234,7 @@ def _execute(
         timeout = kill_after + 7
     return k.run(
         label, "krun", command, timeout=timeout, prefix=prefix, streams={"stderr": reduce_kore_exec_log},
+        reads=(route.definition,),
     )
 
 

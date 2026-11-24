@@ -501,16 +501,16 @@ theorem sat_consItem_cs (hlaw : ∀ p ∈ c.params, p.raw = true →
     · exact absurd hit List.not_mem_nil
 
 
-/-- **The extension satisfies every premise of `ΓCons` that names nothing of `D`**, for a model of
-`Γown c D`, names `D` that are sort constants and symbols of the definition, and open generators
+/-- **The extension satisfies every premise of `ΓCons` that names nothing of `D`**, for a model of the sound part
+(`ΓownSound c D`), names `D` that are sort constants and symbols of the definition, and open generators
 whose symbol and result sort are outside `D`, the sort denoting one sort of the model (`hlaw`:
 their law sentences are transferred as written). -/
 theorem sat_own_cons (hlaw : ∀ p ∈ c.params, p.raw = true →
       ¬ D (.sort ("Sort" ++ c.sortName p.sig.result)) ∧ ¬ D (.symbol (c.symName p.sig.name)) ∧
-      ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName p.sig.result)) a ↔ a = σ) (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P}
+      ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName p.sig.result)) a ↔ a = σ) (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P}
     (hφ : ΓCons c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inl (.inl (.inl (.inl (.inr hφ))))))), hn⟩
+  have hI' : I ⊧ᴵ φ := hI _ (TieCheck.ownSound_cons hφ hn)
   rcases hφ with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩
   · exact sat_consItem_cs hD hlaw (hI _ (own_of_sig_sg
       (.inl (.inl ⟨KoreAML.ceilDefItem, by unfold sigItems; simp, rfl⟩))
@@ -518,12 +518,12 @@ theorem sat_own_cons (hlaw : ∀ p ∈ c.params, p.raw = true →
   · exact sat_definedness_sg x
 
 /-- **The extension satisfies every premise of `ΓSig`, `ΓCons` and `ΓColls` that names nothing of
-`D`** (the definedness schema and `dvArityAll` among them), for a model of `Γown c D`, names `D`
+`D`** (the definedness schema and `dvArityAll` among them), for a model of `ΓownSound c D`, names `D`
 that are sort constants and symbols of the definition, and open generators whose symbol and
 result sort are outside `D`, the sort denoting one sort of the model. -/
 theorem sat_own_sig_cons (hlaw : ∀ p ∈ c.params, p.raw = true →
       ¬ D (.sort ("Sort" ++ c.sortName p.sig.result)) ∧ ¬ D (.symbol (c.symName p.sig.name)) ∧
-      ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName p.sig.result)) a ↔ a = σ) (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P}
+      ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName p.sig.result)) a ↔ a = σ) (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P}
     (hφ : ΓSig c φ ∨ ΓCons c φ ∨ ΓColls c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   rcases hφ with hφ | hφ | hφ
   · exact sat_own_sig hD hI hφ hn

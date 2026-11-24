@@ -501,7 +501,7 @@ end
 section
 open DetachedB
 variable {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-  (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+  (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
 include hd hI
 
 omit hd hI in
@@ -605,7 +605,7 @@ variable {ss : List Srt} {ks : List Sym}
 open Faithful.Model (HypModelCore) in
 /-- **The extension satisfies the registry family at the decided form of `Detached`**, given what the values of a detached sort other than its
 literals denote and the no-junk items of the library collections whose sort is detached. -/
-theorem sat_registry_decided (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+theorem sat_registry_decided (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     (hm : HypModelCore c) (hg : Faithful.genWf c = true) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     (hrest : ∀ {v : GroundTerm} {s : Srt}, c.sortOf v = some s → DSort c (DetachedB.names c ss ks) s →
@@ -894,7 +894,7 @@ open DetachedB
 open Faithful.Model (HypModelCore)
 variable {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Type} [Inhabited M]
   {I : Interpretation KoreAML.Sym M}
-  (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) (hm : HypModelCore c)
+  (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks)) (hm : HypModelCore c)
   (hg : Faithful.genWf c = true) [OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
 include hd hI hm hg htr
