@@ -1,0 +1,48 @@
+# Python files that handle KORE or K text today, each with the ticket that ports it to Rust.
+#
+# Rule (owner, 2026-11-24): no Python parses, prints, encodes, decodes, compares, normalizes or
+# interprets KORE or K text (terms, sorts, symbols, attributes, patterns, sentences, kompiled
+# texts); Python may only plumb the JSON or TOML that the Rust tools emit, plus process glue.
+# Use crates/k-rust-kore (KORE parse, print, normalize, compare), the krs crates, or `krust kore`.
+#
+# Only the owner may add an entry. This list only shrinks: python_kore_guard.rs (next to this
+# file) fails on a flagged file missing from it and on an entry that is no longer flagged.
+# Format: one `PATH TICKET` per line, paths relative to the repository root, sorted.
+# `unassigned`: flagged, but no port ticket names the file yet.
+benchmarks/programs/toy/growth/fill-placeholders/gen.py unassigned
+benchmarks/programs/toy/growth/kore-implies-memory/gen.py unassigned
+benchmarks/programs/toy/growth/predicate-chains/gen.py unassigned
+crates/k-rust/tests/fixtures/reference/execution/branching-execution/refresh.py unassigned
+k2lean/tests/krs-imp-ill-typed.py unassigned
+kcore/kcore-spec/kk/agree-kore-in-k.py PY.port-kcore-constructs
+kcore/kcore-spec/kk/compare.py unassigned
+kcore/kcore-spec/kk/coverage.py PY.port-kcore-constructs
+kcore/kcore-spec/kk/tie-data.py PY.port-kcore-constructs
+kcore/kcore-spec/prelude/extract_builtin.py unassigned
+kcore/kcore-spec/test/carried/variants.py unassigned
+kcore/kcore-spec/test/constructs/e4e5.py PY.port-kcore-constructs
+kcore/kcore-spec/test/constructs/e6map.py PY.port-kcore-constructs
+kcore/kcore-spec/test/constructs/extract.py PY.port-kcore-constructs
+kcore/kcore-spec/test/constructs/kfix.py PY.port-kcore-constructs
+kcore/kcore-spec/test/constructs/nodirgen.py PY.port-kcore-constructs
+kcore/kcore-spec/test/constructs/rest.py PY.port-kcore-constructs
+kcore/kcore-spec/test/constructs/seed-rows.py unassigned
+kcore/kcore-spec/test/constructs/simp-count.py unassigned
+kcore/kcore-spec/test/constructs/tiegen.py PY.port-kcore-constructs
+kcore/kcore-spec/test/place/flip.py unassigned
+kcore/kcore-spec/test/place/flipnorm.py unassigned
+krs/semantics/kore/tools/case.py PY.port-kk
+krs/semantics/kore/tools/expect.py PY.port-kk
+krs/semantics/kore/tools/korek.py PY.port-kk
+krs/semantics/kore/tools/test_case.py PY.port-kk
+krs/semantics/kore/tools/test_check.py unassigned
+krs/semantics/kore/tools/test_expect.py PY.port-kk
+krs/semantics/kore/tools/test_korek.py PY.port-kk
+krs/tests/builtin-domains/verify.py unassigned
+krs/tests/repo-hygiene/verify.py unassigned
+krs/tests/support/reference.py unassigned
+krs/tests/support/test_reference.py unassigned
+scripts/conformance/run.py unassigned
+scripts/conformance/summarize.py unassigned
+scripts/conformance/test_stdout_stream.py unassigned
+scripts/reference-llvm-verification.py unassigned
