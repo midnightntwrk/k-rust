@@ -183,3 +183,84 @@ theorem restrict_agrees {M' : Type} (I' : Interpretation KoreAML.Sym M') (S : M'
   ⟨fun _ _ h => Subtype.ext h, fun _ _ => Iff.rfl, fun _ _ _ => Iff.rfl⟩
 
 end KCore.Cons
+
+/-! ## Reducing `FamExClean` to the rule -/
+
+namespace KCore.DetachedB
+
+open ML Faithful
+
+theorem cleanBy_den_andC {bad : KoreAML.Sym → Bool} [NoBuiltin bad] {C : Kore.KSort}
+    (hC : cleanBy bad (KoreAML.trSort [] C) = true) :
+    ∀ ps : List Kore.Pattern, (∀ p ∈ ps, cleanBy bad (KoreAML.den p) = true) →
+      cleanBy bad (KoreAML.den (.and C ps)) = true
+  | [], _ => by simp only [KoreAML.den, KoreAML.tr, KoreAML.trAndList, cleanBy_sTop, hC]
+  | [p], h => by
+    have hp := h p (List.mem_singleton_self _)
+    simp only [KoreAML.den, KoreAML.tr, KoreAML.trAndList] at hp ⊢
+    exact hp
+  | p :: q :: ps, h => by
+    have ih := cleanBy_den_andC hC (q :: ps) fun p' hp' => h p' (List.mem_cons_of_mem _ hp')
+    have hp := h p (List.mem_cons_self ..)
+    simp only [KoreAML.den, KoreAML.tr] at ih hp ⊢
+    rw [KoreAML.trAndList]
+    simp only [KoreAML.sAnd, cleanBy_and, hp, ih, Bool.and_self]
+
+variable {c : Semantics} {ss : List Srt} {ks : List Sym}
+
+theorem cleanBy_srtOf (s : Srt) : cleanBy (isName c ss ks) (KoreAML.trSort [] (srtOf c s)) = sOK c ss ks s := by
+  unfold srtOf; rw [cleanBy_srt]; rfl
+
+/-- **The instances of an application name none of the names** where σ gives each variable a value
+of its sort, the rule's right side names none, and neither does the sort of a variable that is not
+existential: the sort of configurations is not detached (`top_ok_cv`), and a value of a sort without
+a name names none (`clean_val`). -/
+theorem clean_famEx (hd : detachedB c ss ks = true) {r : Rule} {σ : Subst} (hσ : c.WellSorted r.vars σ)
+    (hR : clean c ss ks (KoreAML.den (ruleRight c r)) = true)
+    (hvs : ∀ (i : Nat) (s : Srt), r.vars[i]? = some s → r.exs.contains i = false → sOK c ss ks s = true) :
+    clean c ss ks (famEx c r σ) = true := by
+  have hV : valuesB c ss ks = true := by
+    simp only [detachedB, Bool.and_eq_true] at hd
+    exact hd.1.2
+  have hfix : ∀ i ∈ (List.range r.vars.length).filter (fun i => !r.exs.contains i), r.exs.contains i = false :=
+    fun i hi => by simpa using (List.mem_filter.mp hi).2
+  rw [Cons.famEx_eq, clean_eq_cleanBy]
+  unfold KoreAML.denB
+  rw [cleanBy_tr_den]
+  unfold Cons.famExK
+  rw [cleanBy_den_existsAll, Bool.and_eq_true]
+  constructor
+  · rw [List.all_eq_true]
+    intro b hb
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hb
+    obtain ⟨i, hi, hvi⟩ := List.mem_filterMap.mp hv
+    have hlt : i < r.vars.length := by
+      have := (List.getElem?_eq_some_iff.mp hvi).1
+      rwa [canonVars_length] at this
+    have hgd : (canonVars c r.vars).getD i default = v := by
+      rw [List.getD_eq_getElem?_getD, hvi]; rfl
+    rw [canonVars_getD c hlt] at hgd
+    subst hgd
+    have hs : r.vars[i]? = some (r.vars.getD i 0) := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]; rfl
+    have := hvs i _ hs (hfix i hi)
+    show cleanBy _ (KoreAML.trSort [] (KoreAML.srt _)) = true
+    rw [cleanBy_srt]; exact this
+  · refine cleanBy_den_andC (by rw [cleanBy_srtOf]; exact Cons.top_ok_cv hd) _ fun p hp => ?_
+    rcases List.mem_append.mp hp with hp | hp
+    · unfold fixK at hp
+      obtain ⟨i, hi, hp⟩ := List.mem_filterMap.mp hp
+      split at hp
+      · rename_i v s g _ hs hg
+        cases hp
+        obtain ⟨g', hg', hgs⟩ := hσ i s hs
+        rw [hg] at hg'
+        cases hg'
+        have hsok := hvs i s hs (hfix i hi)
+        refine cleanBy_den_equals (by rw [cleanBy_srtOf]; exact hsok) (by rw [cleanBy_srtOf]; exact Cons.top_ok_cv hd)
+          (by simp [KoreAML.den, KoreAML.tr]) ?_
+        exact clean_val hV g s hgs hsok
+      · cases hp
+    · rw [List.mem_singleton.mp hp]; exact hR
+
+end KCore.DetachedB
