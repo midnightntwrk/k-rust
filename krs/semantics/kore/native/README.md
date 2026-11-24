@@ -18,10 +18,10 @@ The KK-native spike, branch `q-kknative` at `6b59e5f0d`.
 These are k-rust frontend gaps the spike met. They are k-rust's, and the grammar writes around them as they are.
 A k-rust fix of one of them changes the text that writes around it.
 1. **`#Layout` alternatives.** When the spike was written, three `|`-separated `#Layout` productions in a user module gave `Error[DuplicateKLabel]`, so `#Layout` is one alternation regex (`kore-syntax.k:30`). Since k-rust `49b42e2ee` a layout production has no generated symbol, so three productions no longer share one label (that commit's message; not tried here); the one regex is kept.
-2. **Regex escapes.** A k-rust regex reads only `\n`, `\r` and `\t` as escapes: `\f` is the letter f, and `\x0b` is three characters. So the whitespace class is the range `\n-\r` (line 29), and the token regexes use bracket classes rather than escapes.
+2. **Regex escapes.** A k-rust regex reads only `\n`, `\r` and `\t` as escapes: `\f` is the letter f, and `\x0b` is three characters. So the whitespace class is the range `\n-\r` (line 30), and the token regexes use bracket classes rather than escapes.
 3. **The default layout is looser than KORE's.** It also takes U+0085, U+2028 and U+2029 as whitespace. The module declares KORE's own `#Layout`, and the reject case `u2028-layout` holds it to that.
 4. **`endmodule` and `claim` end a K sentence inside open brackets.** This leaves no trace in `kore-syntax.k`, but it constrains the rules over it: a rule writes a module or a claim by its symbol (`` `kore'Module`(..) ``), not in KORE's concrete syntax.
-5. **String-token precedence.** At equal precedence every `"…"` of a rule scans as `KoreString`, not as K's `String`. `KoreString` keeps `prec(-1)` (line 43).
+5. **String-token precedence.** At equal precedence every `"…"` of a rule scans as `KoreString`, not as K's `String`. `KoreString` keeps `prec(-1)` (line 44).
 
 The spike's findings 6 (KORE names in rule text read as K variables) and 7 (program-parse speed) are not grammar workarounds. WAVE0-PLAN P2 and R4 carry finding 6.
 
