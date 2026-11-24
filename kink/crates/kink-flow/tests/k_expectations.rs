@@ -799,3 +799,231 @@ fn an_expectation_may_state_cells_by_name_and_content() {
     }
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
 }
+
+/// The flow's `[[spec.gap]]` for `program`: the specification reaches `ends` today.
+fn gap(program: &str, ends: &str) -> String {
+    format!(
+        "\n[[spec.gap]]\nprogram = \"cases/{program}\"\nreason = \"the text rules otherwise; \
+         the specification is behind\"\nends = [\"{ends}\"]\n"
+    )
+}
+
+/// `[[spec.gap]]` (`kink_flow::manifest::SpecGap`): an unmet expectation whose gap the baseline
+/// reaches is `waived`, status 0, counted on its own; one whose gap it does not reach stays
+/// `unmet` (status 1), the gap's own verdict beside it; a met expectation with a gap is met with
+/// the finding `gap-closed` (status 1). `check` reads the same from the records.
+#[test]
+fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
+    let waived = flow(
+        "gap-waived",
+        "",
+        &gap("wrong.toml", "<k> 3 </k>"),
+        &[
+            ("wrong.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+            ("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+        ],
+    );
+    let (document, status) = coverage(&waived);
+    let wrong = &row(&document, "cases/wrong.toml")["expectation"];
+    assert_eq!(wrong["verdict"], "waived", "{document:#}");
+    // The ruling's difference is kept: the gap explains it, it does not erase it.
+    assert_eq!(
+        wrong["difference"]["ends"],
+        serde_json::json!(["<k> 4 </k>"]),
+        "{wrong:#}"
+    );
+    assert_eq!(wrong["gap"]["reaches"], "met", "{wrong:#}");
+    assert!(
+        wrong["gap"]["reason"].as_str().unwrap().contains("behind"),
+        "{wrong:#}"
+    );
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    let text = kink_flow::coverage::text(&document).unwrap();
+    assert!(
+        text.contains(
+            "\nexpectations: 1 met, 0 unmet, 1 waived, 0 inconclusive; 0 programs state none\n"
+        ),
+        "{text}"
+    );
+    let (checked, _) = check(&waived);
+    assert_eq!(
+        verdict(&checked, "cases/wrong.toml"),
+        "waived",
+        "{checked:#}"
+    );
+
+    let missed = flow(
+        "gap-missed",
+        "",
+        &gap("wrong.toml", "<k> 5 </k>"),
+        &[("wrong.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]"))],
+    );
+    let (document, status) = coverage(&missed);
+    let wrong = &row(&document, "cases/wrong.toml")["expectation"];
+    assert_eq!(wrong["verdict"], "unmet", "{document:#}");
+    assert_eq!(wrong["gap"]["reaches"], "unmet", "{wrong:#}");
+    assert_eq!(status, EXIT_NO, "{document:#}");
+
+    let closed = flow(
+        "gap-closed",
+        "",
+        &gap("met.toml", "<k> 5 </k>"),
+        &[("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]"))],
+    );
+    let (document, status) = coverage(&closed);
+    let met = &row(&document, "cases/met.toml")["expectation"];
+    assert_eq!(met["verdict"], "met", "{document:#}");
+    assert_eq!(met["gap"]["finding"], "gap-closed", "{met:#}");
+    assert_eq!(status, EXIT_NO, "{document:#}");
+}
+
+/// What a gap states is read as an expectation is: a pattern that does not parse refuses the
+/// case, naming `spec.gap`.
+#[test]
+fn a_spec_gap_that_does_not_read_refuses_the_case() {
+    let dir = flow(
+        "gap-unread",
+        "",
+        &gap("wrong.toml", "<k> ( </k>"),
+        &[("wrong.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]"))],
+    );
+    let (document, _) = coverage(&dir);
+    let wrong = row(&document, "cases/wrong.toml");
+    assert_eq!(wrong["class"], "refused", "{wrong:#}");
+    assert!(
+        wrong["cause"]
+            .as_str()
+            .unwrap()
+            .contains("expectation-value: spec.gap"),
+        "{wrong:#}"
+    );
+}
+
+/// A gap names one program of the flow, once, which states an expectation the flow checks, with
+/// a reason and something the specification reaches; anything else refuses the manifest.
+#[test]
+fn a_spec_gap_names_a_program_with_an_expectation() {
+    let refusal = |name: &str, extra: &str| {
+        let dir = flow(
+            name,
+            "",
+            extra,
+            &[
+                ("wrong.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+                ("bare.toml", "[inputs]\nPGM = \"1 + 2\"\n"),
+            ],
+        );
+        FlowManifest::read(&dir.join("FLOW.toml"))
+            .err()
+            .unwrap_or_else(|| panic!("{name}: the manifest reads"))
+            .to_string()
+    };
+    let unknown = refusal("gap-unknown", &gap("nothing.toml", "<k> 3 </k>"));
+    assert!(unknown.contains("is no program of the flow"), "{unknown}");
+    let twice = refusal(
+        "gap-twice",
+        &format!(
+            "{}{}",
+            gap("wrong.toml", "<k> 3 </k>"),
+            gap("wrong.toml", "<k> 3 </k>")
+        ),
+    );
+    assert!(twice.contains("has two gaps"), "{twice}");
+    let nothing = refusal("gap-nothing", &gap("bare.toml", "<k> 3 </k>"));
+    assert!(nothing.contains("the gap waives nothing"), "{nothing}");
+    let blank = refusal(
+        "gap-blank",
+        "\n[[spec.gap]]\nprogram = \"cases/wrong.toml\"\nreason = \" \"\nends = [\"<k> 3 </k>\"]\n",
+    );
+    assert!(blank.contains("spec.gap[0].reason"), "{blank}");
+    let empty = refusal(
+        "gap-empty",
+        "\n[[spec.gap]]\nprogram = \"cases/wrong.toml\"\nreason = \"r\"\n",
+    );
+    assert!(
+        empty.contains("states nothing the specification reaches"),
+        "{empty}"
+    );
+}
+
+/// The rule `add` doubles instead of adding: `1 + 2` ends in 2, not 3.
+const MULTIPLIED: &str = "[[mutation]]\nid = \"multiplied\"\nnote = \"add multiplies\"\n\n  \
+     [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 *Int I2\"\n";
+
+/// A program whose run refutes its own expectation, unmet or waived, counts towards no kill and
+/// no obligation (`kink_flow::results::counts`): `add`'s mutant differs from the baseline on it,
+/// and is not killed by it; `add` is fired by it, and the program is listed as uncounted. With
+/// the expectation met, the same program kills the mutant and covers `add`.
+#[test]
+fn a_run_its_own_expectation_refutes_counts_for_nothing() {
+    let run = |name: &str, expect: &str, extra: &str| {
+        let dir = flow(
+            name,
+            "",
+            extra,
+            &[
+                ("sum.toml", &case("1 + 2", expect)),
+                (
+                    "choice.toml",
+                    &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
+                ),
+            ],
+        );
+        write(&dir.join("MUTATIONS.toml"), MULTIPLIED);
+        let (coverage, _) = coverage(&dir);
+        let manifest = manifest(&dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        let (run, _) = on_stack(move || {
+            run_command(
+                &manifest,
+                &FlowCommand::Run {
+                    mutations,
+                    options: kink_flow::search::RunOptions::default(),
+                    mode: kink_flow::search::RunMode::Search,
+                    output: OutputFormat::Json,
+                    progress: false,
+                },
+                &FrontEnd::default(),
+            )
+        });
+        let add = coverage["families"]["rules"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == "rule:ENDS.add")
+            .cloned()
+            .unwrap_or_else(|| panic!("no item of `add`: {coverage:#}"));
+        let mutation = run["mutations"][0].clone();
+        (add, mutation, run)
+    };
+    let sum = serde_json::json!("cases/sum.toml");
+    let (add, mutation, document) = run("counts-met", "ends = [\"<k> 3 </k>\"]", "");
+    assert!(
+        add["fired_by"].as_array().unwrap().contains(&sum),
+        "{add:#}"
+    );
+    assert_eq!(mutation["killer"], sum, "{document:#}");
+    for (name, expect, extra) in [
+        ("counts-unmet", "ends = [\"<k> 4 </k>\"]", String::new()),
+        (
+            "counts-waived",
+            "ends = [\"<k> 4 </k>\"]",
+            gap("sum.toml", "<k> 3 </k>"),
+        ),
+    ] {
+        let (add, mutation, document) = run(name, expect, &extra);
+        assert!(
+            !add["fired_by"].as_array().unwrap().contains(&sum),
+            "{name}: {add:#}"
+        );
+        assert!(
+            add["uncounted"]["fired_by"]
+                .as_array()
+                .unwrap()
+                .contains(&sum),
+            "{name}: {add:#}"
+        );
+        assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
+        assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
+    }
+}

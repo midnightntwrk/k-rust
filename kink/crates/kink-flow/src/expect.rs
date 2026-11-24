@@ -11,14 +11,19 @@
 //!
 //! An expectation states what the specification computes for its case, so a baseline that does
 //! not meet it is a finding about the specification against the reference the case was written
-//! from. It is reported, and the case is kept: every kill by the case is still a difference
-//! between a mutant's ends and the baseline's, which is what a kill means whatever the case
-//! expects. So no verdict or status depends on an expectation, and no run does: it
-//! is in no digest, no cache key and no stored record, and it is checked again by every command
-//! that reports it, from the baseline's ends (a live run's, or the stored record's). Only the
-//! exit status of `coverage`, which asks whether each baseline meets its expectation, joins it
-//! (`crate::cli::coverage_status`): an unmet expectation is a finding, an inconclusive one no
-//! answer.
+//! from. It is reported, and the case is kept (`prune` keeps it), but it counts towards no
+//! obligation and no kill ([`refutes`], `crate::results::counts`): a mutant whose ends differ
+//! from a baseline the ruling refutes may be the one that is right there, so the difference
+//! says nothing of the corpus's power to tell a fault, and an obligation covered only by such a
+//! run is covered by behaviour the ruling says is wrong. This is the rule a program whose
+//! rejection statement is unmet already follows, which runs nothing. A flow may waive an unmet
+//! expectation (`[[spec.gap]]`, [`crate::manifest::SpecGap`]): a waived one is no finding, and
+//! counts for nothing either. No run depends on an expectation: it is in no digest, no cache key
+//! and no stored record, and it is checked again by every command that reads it, from the
+//! baseline's ends (a live run's, or the stored record's). The exit status of `coverage`, which
+//! asks whether each baseline meets its expectation, joins it (`crate::cli::coverage_status`):
+//! an unmet expectation or a closed gap is a finding, an inconclusive one no answer. A corpus
+//! whose expectations are all met counts what it counted before the rule.
 //!
 //! An expectation of a value is a document of a front end's encoding of ends, which only the
 //! front end that reads the definition's ends at its own level can read, the [`EndRenderer`] of
@@ -213,9 +218,14 @@ pub(crate) fn admit_expectation(
     root: &CaseRoot,
     program: &Program,
 ) -> Result<(), AdmissionRefusal> {
-    let expectations = expectations(program);
+    let mut expectations = expectations(program);
     if expectations.is_empty() {
         return Ok(());
+    }
+    // What the flow's gap states the specification reaches is read as an expectation is, so a
+    // gap that does not read is refused as an expectation that does not read is.
+    if let Some(gap) = &program.expect_for.gap {
+        expectations.push(("spec.gap".to_owned(), &gap.reaches));
     }
     let Some(renderer) = renderer.get() else {
         let Level::Ends(reader) = level else {
@@ -275,28 +285,79 @@ pub(crate) fn expectation_value(
     if expectations.is_empty() {
         return None;
     }
+    let checked_against = |expect: &Table| match &baseline {
+        Err(reason) => CheckedExpectation::inconclusive(*reason),
+        Ok(baseline) => check(
+            renderer,
+            level,
+            root,
+            program,
+            expect,
+            baseline,
+            not_compared,
+            stop,
+        )
+        .unwrap_or_else(CheckedExpectation::inconclusive),
+    };
     let checked = expectations
         .into_iter()
-        .map(|(key, expect)| {
-            let checked = match &baseline {
-                Err(reason) => CheckedExpectation::inconclusive(*reason),
-                Ok(baseline) => check(
-                    renderer,
-                    level,
-                    root,
-                    program,
-                    expect,
-                    baseline,
-                    not_compared,
-                    stop,
-                )
-                .unwrap_or_else(CheckedExpectation::inconclusive),
-            };
-            (key, checked)
-        })
+        .map(|(key, expect)| (key, checked_against(expect)))
         .collect();
-    Some(combined(checked).value())
+    let ruling = combined(checked);
+    let Some(gap) = &program.expect_for.gap else {
+        return Some(ruling.value());
+    };
+    Some(with_gap(ruling, gap, || checked_against(&gap.reaches)))
 }
+
+/// An expectation's member under the flow's `[[spec.gap]]` for its program
+/// ([`crate::manifest::SpecGap`]), `reaches` checking what the gap states against the same
+/// baseline: an unmet expectation whose `reaches` is met is [`WAIVED`] (its `difference` still
+/// the ruling's); a met one is met with the finding [`GAP_CLOSED`]; any other keeps its verdict.
+/// Each has `gap`: the gap's `reason`, and `reaches`, the verdict of what the gap states where it
+/// was checked (an unmet expectation's), with its `detail`.
+fn with_gap(
+    ruling: CheckedExpectation,
+    gap: &crate::manifest::SpecGap,
+    reaches: impl FnOnce() -> CheckedExpectation,
+) -> Value {
+    let verdict = ruling.verdict;
+    let mut value = ruling.value();
+    let mut member = json!({"reason": gap.reason});
+    match verdict {
+        ExpectationVerdict::Unmet => {
+            let reached = reaches();
+            if reached.verdict == ExpectationVerdict::Met {
+                value["verdict"] = json!(WAIVED);
+            }
+            member["reaches"] = json!(reached.verdict.as_str());
+            member["detail"] = json!(reached.detail);
+        }
+        ExpectationVerdict::Met => member["finding"] = json!(GAP_CLOSED),
+        ExpectationVerdict::Inconclusive => {}
+    }
+    value["gap"] = member;
+    value
+}
+
+/// The `expectation` verdict of a program whose expectation is unmet and whose flow's gap states
+/// what its specification reaches ([`with_gap`]): the specification is known not to meet the
+/// ruling, in the way the gap says. Status 0, counted apart; no obligation or kill rests on it.
+pub const WAIVED: &str = "waived";
+
+/// Whether `expectation`, a program row's `expectation` member (null where it states none),
+/// says that the program's run refutes the ruling: `unmet`, or [`WAIVED`] (unmet, and the
+/// flow says how). Such a program counts towards no obligation and no kill
+/// ([`crate::results::counts`]): its run shows a fault of the specification, and a kill or a
+/// covered obligation resting on it would rest on behaviour the ruling says is wrong.
+#[must_use]
+pub fn refutes(expectation: &Value) -> bool {
+    expectation["verdict"] == ExpectationVerdict::Unmet.as_str() || expectation["verdict"] == WAIVED
+}
+
+/// The finding of a `[[spec.gap]]` whose program's expectation is met ([`with_gap`]): the
+/// specification meets the ruling now, so the gap is stale. Status 1.
+pub const GAP_CLOSED: &str = "gap-closed";
 
 /// The one check of the expectations a flow checks of a case, each named by its key: one
 /// expectation's check as it is; of two, the first unmet one, else the first inconclusive one,

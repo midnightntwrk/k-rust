@@ -5,7 +5,7 @@
 use super::{
     ARGUED, FIRED, HEATING, RULE, at_of, ids, listed, measure, position, rule_status, without,
 };
-use crate::results::{BaselineRunner, ProgramRow, ResultClass};
+use crate::results::{BaselineRunner, ProgramRow};
 use k_rust::definition::Sentence;
 use kink_corpus::admission::AdmissionRefusal;
 use kink_native::coverage::MayFollow;
@@ -176,7 +176,7 @@ pub(super) fn family(
         let Some(record) = &row.record else {
             continue;
         };
-        let slot = usize::from(!ResultClass::can_kill(&record["class"]));
+        let slot = usize::from(!row.counts());
         for window in record["coverage"]["windows"]
             .as_array()
             .into_iter()

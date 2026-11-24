@@ -355,10 +355,32 @@ A scope is never inferred from `expect`'s own keys: `[expect.static]` is a membe
 `expect_for` that is no table, scopes no definition, names a definition by an empty string or scopes one to a value that is no table is refused at the case document, before any front end reads it.
 Like `expect`, it is in no digest, cache key or lock.
 
-A baseline that misses its own expectation is a finding about the specification against the reference the case was written from; it is reported, and the case is kept.
-Every kill by the case is still a difference between a mutant's ends and the baseline's, which is what a kill means whatever the case expects, so no verdict or status depends on an expectation.
-Only `coverage`, which asks whether each baseline meets its expectation, exits by it: 1 for an `unmet` one, 3 for an `inconclusive` one ("Exit status").
-No run depends on one either: it is in no digest, no cache key and no stored record, and every command that reports it checks it again from the baseline's ends.
+A baseline that misses its own expectation is a finding about the specification against the reference the case was written from; it is reported, and the case is kept (`prune` keeps it).
+It counts towards no obligation and no kill, as a program whose rejection statement is unmet counts for nothing: a mutant whose ends differ from a baseline the ruling refutes may be right there, so the difference says nothing of the corpus's power to tell a fault, and an obligation covered only by such a run is covered by behaviour the ruling says is wrong.
+`run` runs no mutant on it, `coverage` lists it with the programs that do not count, `query` asks no pattern of it, and `check` reads no witness from its record.
+A corpus whose expectations are all met counts what it counted before this rule.
+`coverage` exits by an expectation: 1 for an `unmet` one, 3 for an `inconclusive` one ("Exit status").
+No run depends on one: it is in no digest, no cache key and no stored record, and every command that reads it checks it again from the baseline's ends.
+
+#### Gaps of the specification
+
+A case's expectation is the ruling, true of every flow that reads the case; a flow whose specification does not meet it yet states so in `FLOW.toml`, not in the case:
+
+```toml
+[[spec.gap]]
+program = "cases/t425/case.toml"
+reason = "the specification does not order owise equations yet"
+ends = ["<k> refused(owise) </k>"]
+```
+
+`program` names a program of the flow that states an expectation the flow checks and no rejection, at most once; `reason` is reported, never compared; the other keys state what the specification reaches today, written as an expectation is (`ends` on a K flow) and read when the program is admitted, which refuses the case where they do not read (`inputs`/`expectation-value`, naming `spec.gap`).
+Against the baseline:
+
+- an unmet expectation whose gap is met is `waived`: no finding (status 0), counted apart in the `expectations:` line, and, as an unmet one, counted towards no obligation and no kill;
+- an unmet expectation whose gap is not met stays `unmet` (status 1);
+- a met expectation makes the gap a finding, `gap-closed` (status 1): the specification does what the ruling says, and the gap should go.
+
+The row's `expectation` has `gap`: its `reason`, and `reaches` with its `detail` where the expectation is unmet, or `finding` where it is met.
 
 #### Expectations of a K flow
 

@@ -2509,6 +2509,25 @@ impl ProgramRow {
             .as_ref()
             .and_then(|record| record["class"].as_str())
     }
+
+    /// Whether the program counts towards obligations and kills: it has a record whose class can
+    /// kill, and its expectation is not refuted by its run ([`counts`]).
+    pub fn counts(&self) -> bool {
+        self.record
+            .as_ref()
+            .is_some_and(|record| ResultClass::can_kill(&record["class"]))
+            && !crate::expect::refutes(&self.row["expectation"])
+    }
+}
+
+/// Whether the program of `row`, a document's program row, counts towards obligations and kills:
+/// its class can kill ([`ResultClass::can_kill`]) and its expectation, where it states one, is
+/// neither unmet nor waived ([`crate::expect::refutes`]). A run its own ruling refutes is a fault
+/// of the specification, and no kill or covered obligation rests on one, as none rests on a
+/// program whose rejection statement is unmet.
+#[must_use]
+pub fn counts(row: &Value) -> bool {
+    ResultClass::can_kill(&row["class"]) && !crate::expect::refutes(&row["expectation"])
 }
 
 /// The result cache brought up to date for one admitted specification: one row per manifest

@@ -2116,6 +2116,9 @@ fn spec_refused(document: &Value) -> bool {
 /// definition against what the mutation claims of them), inconclusive [`EXIT_UNANSWERED`];
 /// [`EXIT_YES`] for a row without one.
 fn expectation_status(row: &Value) -> u8 {
+    if row["expectation"]["gap"]["finding"] == crate::expect::GAP_CLOSED {
+        return EXIT_NO;
+    }
     match row["expectation"]["verdict"].as_str() {
         Some("unmet") => EXIT_NO,
         Some("inconclusive") => EXIT_UNANSWERED,
@@ -3549,11 +3552,8 @@ pub fn check_corpus_mutations(
         crate::check::expect_recorded(&spec, manifest, &session, &cache, &mut programs);
         let metrics =
             crate::check::definition_metrics(&spec, manifest, &session, &cache, &programs);
-        (
-            programs,
-            corpus_coverage(&spec, manifest, &session, &cache),
-            metrics,
-        )
+        let coverage = corpus_coverage(&spec, manifest, &session, &cache, &programs);
+        (programs, coverage, metrics)
     };
     let mutations = list
         .as_ref()
