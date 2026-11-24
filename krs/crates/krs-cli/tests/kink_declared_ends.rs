@@ -117,7 +117,8 @@ pub fn Same(x: Term<Int>) -> Term<Int> {
 /// naming the definition's refusal (`crate::trapped`, reason 1) with a message, and rejects
 /// `n >= 2` with a message alone; `wrong-reason` names the reason 2 for `n = 1`; `misnamed` names
 /// the finished end `crate::halted` as its refusal for `n = 1`; `crash` exits 3; `off` ends every
-/// program on its own with `n + 1` in `n`.
+/// program on its own with `n + 1` in `n`; `call` names the reason `Same(1)`, an application of
+/// the function [`ASSUMED`] declares, for `n = 1`.
 const FAKE: &str = r#"#!/bin/sh
 mode=${1:-final}
 request=$(cat)
@@ -131,6 +132,7 @@ case "$mode:$n" in
   rejects:1) printf '{"end":"rejected","message":"trap at %s","refused":{"end":"crate::trapped","reason":1}}\n' "$n";;
   wrong-reason:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":2}}\n';;
   misnamed:1) printf '{"end":"rejected","refused":{"end":"crate::halted"}}\n';;
+  call:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":{"$call":{"Same":{"x":1}}}}}\n';;
   *) printf '{"end":"rejected","message":"no rule for %s"}\n' "$n";;
 esac
 "#;
@@ -808,6 +810,33 @@ fn a_pair_is_not_compared_on_a_cell_the_corpus_leaves_out() {
         assert_eq!(row["views"][0]["reason"], "left-out", "{row:#}");
     }
     assert_status(&output, 2);
+}
+
+/// A reason that applies a function (`$call`) states a computation, whose value another
+/// spelling may state: where the two reasons of a pair's refusals are other terms and one of
+/// them applies a function, the pair is `not-compared` (`undecided`, status 3), never a
+/// disagreement.
+#[test]
+fn a_pair_whose_reason_applies_a_function_is_undecided() {
+    let implementations = [
+        paired("first", "rejects", "[\"k\"]", ACCEPTS, None),
+        paired("call", "call", "[\"k\"]", ACCEPTS, Some("first")),
+    ]
+    .concat();
+    let package =
+        Package::with_implementations(&CASES[1..2], &implementations, Some("the identity"));
+    let output = package.kink("compare", &[]);
+    let document = json_of(&output);
+    let undecided = pair(&document, "call", "trap", "accepts");
+    assert_eq!(undecided["verdict"], "not-compared", "{undecided:#}");
+    assert_eq!(undecided["reason"], "undecided", "{undecided:#}");
+    assert_eq!(undecided["status"], 3, "{undecided:#}");
+    assert!(
+        undecided["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("applies a function")),
+        "{undecided:#}"
+    );
 }
 
 /// Every file under `dir` with its bytes, by its path relative to `dir`.
