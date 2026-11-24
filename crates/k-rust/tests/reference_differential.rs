@@ -7212,8 +7212,9 @@ fn execution_comparator_renames_rule_existentials_without_a_search_pattern() {
 /// without an initial pattern; here no definition is at hand, so the implication oracle (N15) is
 /// unavailable. A term that pairs with no disjunct of the other side is a difference with or
 /// without it, but two results that pair only through it cannot be told apart here and fail.
-/// Each open-point program's committed reference result is a KORE pattern, and names a full
-/// catalogue id; the gate checks the reference's live result against it.
+/// Each open-point program's committed reference result is a KORE pattern, and names a parameter
+/// of KCore's registry (`open_point::PARAMETERS`); the gate checks the reference's live result
+/// against it.
 #[test]
 fn committed_execution_open_point_references_parse() {
     let manifest = include_str!("../../../scripts/reference-differential.toml")
@@ -7228,8 +7229,11 @@ fn committed_execution_open_point_references_parse() {
             .into_iter()
             .flatten()
         {
-            let point = open["point"].as_str().expect("open point id");
-            assert!(point.starts_with("kk:t") && point.contains('-'), "{point}");
+            let parameter = open["parameter"].as_str().expect("open point parameter");
+            assert!(
+                k_rust::k_rust_backend::open_point::Parameter::named(parameter).is_some(),
+                "{parameter} is no parameter of KCore's registry"
+            );
             let value = open["reference"].as_str().expect("open point reference");
             let relative = value
                 .strip_prefix("${workspace}/")

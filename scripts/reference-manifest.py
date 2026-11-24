@@ -275,17 +275,19 @@ def validate_divergent_axioms(manifest: dict) -> None:
             )
 
 
-CATALOGUE_ID = re.compile(r"kk:[a-z][0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*")
 READING_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+# A parameter of KCore's registry is named like a reading; it is never a catalogue id (t<digits>).
+CATALOGUE_ID_PART = re.compile(r"(?:^|-)t[0-9]+(?:-|$)")
 
 
 def validate_open_points(manifest: dict) -> None:
-    """An [[execution]] case lists each program at which krust answers that K's text leaves the
-    result open (execution.open-point): the program, one of the case's programs; the point, the
-    full catalogue id krust names (`kk:<id>`); the reference's result there, a committed file
-    (reference), and the reading of the point's entry it is (reading); and why (reason). The gate
-    runs the reference and requires that file, runs krust and requires it to halt naming the
-    point, and compares nothing else at that program."""
+    """An [[execution]] case lists each program at which krust, run with --strict-readings,
+    answers that K's text leaves the result open (execution.open-point): the program, one of the
+    case's programs; the parameter krust names (open(<parameter>), a name of KCore's registry);
+    the reference's result there, a committed file (reference), and the reading of the
+    parameter's catalogue entry it is (reading); and why (reason). The gate runs the reference
+    and requires that file, runs krust and requires it to halt naming the parameter, and compares
+    nothing else at that program."""
     for section in ("compile", "kast", "proof", "rpc", "symbolic"):
         for case in manifest.get(section, []):
             if "open-point" in case:
@@ -303,9 +305,9 @@ def validate_open_points(manifest: dict) -> None:
             raise ValueError(f"open-point on execution case {name} must be a non-empty array")
         seen = set()
         for entry in entries:
-            if set(entry) != {"program", "point", "reference", "reading", "reason"}:
+            if set(entry) != {"program", "parameter", "reference", "reading", "reason"}:
                 raise ValueError(
-                    f"open-point on execution case {name} needs exactly program, point, "
+                    f"open-point on execution case {name} needs exactly program, parameter, "
                     "reference, reading and reason"
                 )
             program = entry["program"]
@@ -318,9 +320,15 @@ def validate_open_points(manifest: dict) -> None:
                     f"open-point {program} on execution case {name} is also an oracle-exception"
                 )
             seen.add(program)
-            if not isinstance(entry["point"], str) or not CATALOGUE_ID.fullmatch(entry["point"]):
+            parameter = entry["parameter"]
+            if (
+                not isinstance(parameter, str)
+                or not READING_NAME.fullmatch(parameter)
+                or CATALOGUE_ID_PART.search(parameter)
+            ):
                 raise ValueError(
-                    f"open-point {program} on execution case {name} needs a full catalogue id"
+                    f"open-point {program} on execution case {name} needs a parameter name of "
+                    "KCore's registry, not a catalogue id"
                 )
             if not isinstance(entry["reading"], str) or not READING_NAME.fullmatch(entry["reading"]):
                 raise ValueError(f"open-point {program} on execution case {name} needs a reading")

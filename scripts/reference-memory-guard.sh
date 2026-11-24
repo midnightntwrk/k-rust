@@ -55,6 +55,13 @@ esac
 # The release binary that `cargo build --release "${krust_gate_cargo_args[@]}"` writes.
 # shellcheck disable=SC2034  # the gate scripts that source this file execute it
 krust_gate_binary="$krust_gate_target_dir/release/krust"
+# The arguments every krust run, search, proof and kore-exec a gate compares passes: a gate
+# compares against what every reading of K's text gives, so a step whose successors depend on a
+# parameter K's text leaves open answers open(<parameter>) instead of taking its default
+# (k_rust_backend::open_point). crates/k-rust/tests/differential_manifest.rs pins that each
+# gate's krust execution passes them.
+# shellcheck disable=SC2034  # the gate scripts that source this file pass it
+krust_gate_reading_args=(--strict-readings)
 
 reference_announce_krust_gate_build() {
   echo "[gate] krust is built $krust_gate_build_description into $krust_gate_target_dir"

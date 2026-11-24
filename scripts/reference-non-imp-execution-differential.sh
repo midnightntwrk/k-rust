@@ -340,6 +340,7 @@ for name in "${selected[@]}"; do
         --depth "$execution_depth" \
         --strategy all \
         --io off \
+        "${krust_gate_reading_args[@]}" \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
         </dev/null >"$work/$name-$program_name.rust.kore" 2>"$work/$name-$program_name.rust.stderr"
     )
@@ -347,20 +348,20 @@ for name in "${selected[@]}"; do
     set -e
     cat "$work/$name-$program_name.rust.stderr" >&2
 
-    # A program at which krust answers that K's text leaves the result open: krust must halt
-    # naming the point, and the reference's result is kept as one reading's answer, checked
-    # against its committed file and not compared with krust's (scripts/reference-manifest.py
-    # validates the entry).
+    # A program at which krust, run with --strict-readings, answers that K's text leaves the
+    # result open: krust must halt naming the parameter, and the reference's result is kept as
+    # one reading's answer, checked against its committed file and not compared with krust's
+    # (scripts/reference-manifest.py validates the entry).
     open_point=$(jq -c --arg program "$program" \
       '(."open-point" // [])[] | select(.program == $program)' <<<"$suite")
     if [[ -n "$open_point" ]]; then
-      point=$(jq -r '.point' <<<"$open_point")
+      parameter=$(jq -r '.parameter' <<<"$open_point")
       recorded_reference=$(jq -r '.reference' <<<"$open_point")
       reading=$(jq -r '.reading' <<<"$open_point")
-      echo "[$name:$program_name] open-point $point: $(jq -r '.reason' <<<"$open_point")"
+      echo "[$name:$program_name] open-point $parameter: $(jq -r '.reason' <<<"$open_point")"
       if ((rust_status != 1)) ||
-        ! grep -qF "open($point)" "$work/$name-$program_name.rust.stderr"; then
-        echo "error: krust krun exited $rust_status without naming open($point)" >&2
+        ! grep -qF "open($parameter)" "$work/$name-$program_name.rust.stderr"; then
+        echo "error: krust krun exited $rust_status without naming open($parameter)" >&2
         exit 1
       fi
       compare_execution \
@@ -368,7 +369,7 @@ for name in "${selected[@]}"; do
         "$work/$name-$program_name.reference.kore" \
         "$definition/definition.kore" \
         "$main_module"
-      echo "[$name:$program_name] reference: the reading $reading of $point ($recorded_reference)"
+      echo "[$name:$program_name] reference: the reading $reading of $parameter ($recorded_reference)"
       continue
     fi
 
@@ -483,6 +484,7 @@ for name in "${selected[@]}"; do
         "${rust_result_bound_args[@]}" \
         --strategy all \
         --io off \
+        "${krust_gate_reading_args[@]}" \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
         </dev/null >"$work/$name-$search_name.rust.kore"
     )
@@ -529,6 +531,7 @@ for name in "${selected[@]}"; do
         "${configuration_args[@]}" \
         --depth "$depth" \
         --io off \
+        "${krust_gate_reading_args[@]}" \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
         </dev/null >"$work/$name-$any_name.rust.kore"
     )

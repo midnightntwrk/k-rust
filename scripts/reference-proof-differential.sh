@@ -170,6 +170,7 @@ for name in "${selected[@]}"; do
         "${rust_claim_args[@]}" \
         --depth "$proof_depth" \
         -I "$semantics_dir" \
+        "${krust_gate_reading_args[@]}" \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin"
     ) >"$work/$name-proven.rust.log" 2>&1; then
       echo "error: k-rust did not prove every selected claim for $name" >&2
@@ -206,7 +207,7 @@ for name in "${selected[@]}"; do
   echo "[$name:$failure_claim] checking the k-rust $failure_verdict verdict"
   if (
     ulimit -v "$rust_memory_kib"
-    "$krust_gate_binary" kprove "$specification"       --main-module "$spec_module"       --definition-module "$definition_module"       --claim "$failure_claim"       --depth "$proof_depth"       -I "$semantics_dir"       --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin"
+    "$krust_gate_binary" kprove "$specification"       --main-module "$spec_module"       --definition-module "$definition_module"       --claim "$failure_claim"       --depth "$proof_depth"       -I "$semantics_dir"       "${krust_gate_reading_args[@]}"       --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin"
   ) >"$work/$name-$failure_claim.rust.log" 2>&1; then
     echo "error: k-rust unexpectedly proved $name:$failure_claim" >&2
     exit 1

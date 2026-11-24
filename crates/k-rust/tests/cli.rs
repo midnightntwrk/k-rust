@@ -23501,7 +23501,7 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     assert!(!output.status.success(), "Set-cell variant: {stdout}");
     assert!(
         stderr.contains("halted at depth 9")
-            && stderr.contains("reaches open(kk:t207-hook-result-sort)"),
+            && stderr.contains("reaches open(hook-at-declared-sort)"),
         "{stderr}"
     );
     assert_eq!(stdout.trim(), "", "{stdout}");
@@ -23663,7 +23663,7 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{program}: {stderr}");
         assert!(
-            stderr.contains("reaches open(kk:t207-hook-result-sort)"),
+            stderr.contains("reaches open(hook-at-declared-sort)"),
             "{program}: {stderr}"
         );
         assert_eq!(

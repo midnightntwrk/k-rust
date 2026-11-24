@@ -139,6 +139,9 @@ pub(super) struct RpcService {
     /// definition is internalized once per session and warned about once
     /// (`backend::execution::value_claim_warnings`).
     warned: BTreeSet<usize>,
+    /// How an `execute` request that names no `reading-mode` reads the parameters K's text
+    /// leaves open: the server's `--strict-readings` asks for strict.
+    reading_mode: k_rust::backend::ReadingModeArg,
 }
 
 #[derive(Debug)]
@@ -386,12 +389,13 @@ struct ExecuteParams {
     /// program, listing them in k-rust's documented order; its states must not feed a proof.
     #[serde(default)]
     evaluation_mode: EvaluationModeParam,
-    /// k-rust extension: `"default"` (when absent) or `"strict"`, how the run reads the
-    /// parameters K's text leaves open (`k_rust::backend::ReadingModeArg`). In default mode the
-    /// answer lists the readings the run took as `readings`; in strict mode a step whose
-    /// successors depend on one answers open(<parameter>).
+    /// k-rust extension: `"default"` or `"strict"`, how the run reads the parameters K's text
+    /// leaves open (`k_rust::backend::ReadingModeArg`); absent, the server's (`kore-rpc
+    /// --strict-readings` makes it strict). In default mode the answer lists the readings the run
+    /// took as `readings`; in strict mode a step whose successors depend on one answers
+    /// open(<parameter>).
     #[serde(default)]
-    reading_mode: k_rust::backend::ReadingModeArg,
+    reading_mode: Option<k_rust::backend::ReadingModeArg>,
 }
 
 /// The `evaluation-mode` of an `execute` request (`k_rust_backend::evaluation::EvaluationMode`).
@@ -623,7 +627,15 @@ impl RpcService {
         Self {
             backend,
             warned: BTreeSet::new(),
+            reading_mode: k_rust::backend::ReadingModeArg::Default,
         }
+    }
+
+    /// The service whose `execute` requests read the parameters K's text leaves open in `mode`
+    /// unless a request names its own `reading-mode`.
+    pub(super) fn with_reading_mode(mut self, mode: k_rust::backend::ReadingModeArg) -> Self {
+        self.reading_mode = mode;
+        self
     }
 
     /// The definition of `module`, selected and loaded; the first selection of each definition
@@ -809,6 +821,7 @@ impl RpcService {
             evaluation_mode,
             reading_mode,
         } = params;
+        let reading_mode = reading_mode.unwrap_or(self.reading_mode);
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
         let syntax = state.0;
@@ -2491,10 +2504,16 @@ fn implication_result(
     Ok(output)
 }
 
-pub(super) fn serve(backend: Backend, address: impl ToSocketAddrs) -> Result<(), Box<dyn Error>> {
+pub(super) fn serve(
+    backend: Backend,
+    address: impl ToSocketAddrs,
+    reading_mode: k_rust::backend::ReadingModeArg,
+) -> Result<(), Box<dyn Error>> {
     let listener = TcpListener::bind(address)?;
     eprintln!("KORE JSON-RPC listening on {}", listener.local_addr()?);
-    let service = Arc::new(Mutex::new(RpcService::with_backend(backend)));
+    let service = Arc::new(Mutex::new(
+        RpcService::with_backend(backend).with_reading_mode(reading_mode),
+    ));
     #[cfg(feature = "measure")]
     let dispatch = tracing::dispatcher::get_default(Clone::clone);
     #[cfg(all(feature = "measure", unix))]

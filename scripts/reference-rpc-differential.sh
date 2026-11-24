@@ -622,7 +622,8 @@ echo "[$name:rpc] collecting Rust responses"
   ulimit -v "$rust_memory_kib"
   exec "$krust_gate_binary" kore-rpc "$work/kompiled/definition.kore" \
     --module "$main_module" \
-    --server-port "$rust_port"
+    --server-port "$rust_port" \
+    "${krust_gate_reading_args[@]}"
 ) >"$work/server.log" 2>&1 &
 server_pid=$!
 server_log="$work/server.log"

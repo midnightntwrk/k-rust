@@ -287,6 +287,7 @@ for name in "${selected[@]}"; do
         "${rust_search_args[@]}" \
         "${rust_bound_args[@]}" \
         "${stop_args[@]}" \
+        "${krust_gate_reading_args[@]}" \
         --output "$stem.rust.kore"
 
       comparison_environment=(

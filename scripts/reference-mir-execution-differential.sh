@@ -121,6 +121,7 @@ cargo run --quiet --release "${krust_gate_cargo_args[@]}" --manifest-path "$work
   kore-exec "$rust_definition/definition.kore" \
   --module KMIR \
   --pattern "$initial" \
+  "${krust_gate_reading_args[@]}" \
   >"$rust_result"
 
 K_REFERENCE_EXECUTION="$reference_result" \

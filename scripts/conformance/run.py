@@ -35,6 +35,9 @@ K_CHECKOUT = os.environ.get("K_CHECKOUT", f"{KR}/k")
 KBIN = os.path.dirname(os.environ["K_KOMPILE"]) if os.environ.get("K_KOMPILE") else f"{K_CHECKOUT}/result/bin"
 BUILTIN = f"{K_CHECKOUT}/k-distribution/include/kframework/builtin"
 KRUST = os.environ.get("CONFORMANCE_KRUST", f"{KR}/target/release/krust")
+# Every krust run and proof the conformance gate compares reads K's open parameters strictly: a
+# step whose successors depend on one answers open(<parameter>) instead of taking its default.
+KRUST_READING_ARGS = ["--strict-readings"]
 SRC_TREE = f"{K_CHECKOUT}/k-distribution"
 WORK_TREE = "/tmp/k-rust-conformance/k-distribution"
 REG = "tests/regression-new"
@@ -1317,7 +1320,7 @@ def default_parser_script(case, value):
 
 def krust_krun_args(case, prog, stdin_path, extra, sort, syntax_module):
     args = [KRUST, "krun", "--definition", case.krust_runtime_definition,
-            "--sort", sort]
+            "--sort", sort, *KRUST_READING_ARGS]
     if prog: args.append(prog)
     elif stdin_path: args.append("-")
     args += extra
@@ -2326,7 +2329,7 @@ def krust_kprove_args(case, rec):
     def_module = (opts.get("--def-module") or [case.main_module])[-1]
     args = [KRUST, "kprove", spec, "--compiled-definition", "krust-kompiled-proof",
             "--main-module", spec_module, "--definition-module", def_module, "-I", ".",
-            "--builtin-directory", BUILTIN] + extra
+            "--builtin-directory", BUILTIN, *KRUST_READING_ARGS] + extra
     inference_mode = (opts.get("--type-inference-mode") or [None])[-1]
     info = dict(spec=spec, spec_module=spec_module, def_module=def_module,
                 inference_mode=inference_mode, unsupported=unsupported)

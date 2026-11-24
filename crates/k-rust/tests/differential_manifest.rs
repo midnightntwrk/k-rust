@@ -98,6 +98,61 @@ fn every_gate_builds_krust_with_the_gate_cargo_arguments() {
     }
 }
 
+/// A gate compares krust against what every reading of K's text gives, so every krust run,
+/// search, proof, kore-exec and RPC server a gate starts reads K's open parameters strictly: it
+/// passes `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is `--strict-readings`,
+/// and the conformance runner passes its `KRUST_READING_ARGS` to every krun and kprove.
+#[test]
+fn every_gate_runs_krust_with_strict_readings() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let guard = fs::read_to_string(workspace.join("scripts/reference-memory-guard.sh"))
+        .expect("read the memory guard");
+    assert!(guard.contains("\nkrust_gate_reading_args=(--strict-readings)\n"));
+    const EXECUTING: [&str; 4] = ["krun", "kore-exec", "kprove", "kore-rpc"];
+    for script in [
+        "scripts/reference-non-imp-execution-differential.sh",
+        "scripts/reference-proof-differential.sh",
+        "scripts/reference-rpc-differential.sh",
+        "scripts/reference-mir-execution-differential.sh",
+        SYMBOLIC_EXECUTION_SCRIPT_PATH,
+    ] {
+        let text = fs::read_to_string(workspace.join(script)).expect("read gate script");
+        let mut executions = 0;
+        for starter in ["\"$krust_gate_binary\"", "\"$krust\" ", "cargo run "] {
+            for (at, _) in text.match_indices(starter) {
+                let line_start = text[..at].rfind('\n').map_or(0, |offset| offset + 1);
+                let command = shell_command_at(&text, line_start);
+                let words = command
+                    .split_whitespace()
+                    .skip_while(|word| !word.contains("krust"))
+                    .collect::<Vec<_>>();
+                if !words.iter().any(|word| EXECUTING.contains(word)) {
+                    continue;
+                }
+                executions += 1;
+                assert!(
+                    command.contains("\"${krust_gate_reading_args[@]}\""),
+                    "{script} runs krust without the strict reading arguments:\n{command}"
+                );
+            }
+        }
+        assert!(executions > 0, "{script} no longer executes krust");
+    }
+    let conformance = fs::read_to_string(workspace.join("scripts/conformance/run.py"))
+        .expect("read the conformance runner");
+    assert!(conformance.contains("\nKRUST_READING_ARGS = [\"--strict-readings\"]\n"));
+    let executing = ["[KRUST, \"krun\"", "[KRUST, \"kprove\""]
+        .iter()
+        .map(|form| conformance.matches(form).count())
+        .sum::<usize>();
+    assert_eq!(executing, 2, "the conformance runner builds krun and kprove once each");
+    assert_eq!(
+        conformance.matches("*KRUST_READING_ARGS]").count(),
+        executing,
+        "every krust krun and kprove of the conformance runner passes KRUST_READING_ARGS"
+    );
+}
+
 /// `KRUST_GATE_Z3` selects how Z3 is acquired for every Rust build a gate makes, so the
 /// comparator builds carry the guard's Z3 arguments as the krust builds do (through
 /// `krust_gate_cargo_args`, checked above): `reference_build_comparator` receives
@@ -788,10 +843,10 @@ fn differential_gate_scripts_wire_the_runtime_contract() {
         );
     }
     assert!(EXECUTION_SCRIPT.contains("oracle-exception"));
-    // An open-point program: krust must halt naming the point, and the reference's result is
-    // checked against its committed file, not compared with krust's.
+    // An open-point program: krust must halt naming the parameter, and the reference's result
+    // is checked against its committed file, not compared with krust's.
     assert!(EXECUTION_SCRIPT.contains(r#"(."open-point" // [])[]"#));
-    assert!(EXECUTION_SCRIPT.contains(r#"grep -qF "open($point)""#));
+    assert!(EXECUTION_SCRIPT.contains(r#"grep -qF "open($parameter)""#));
     assert!(EXECUTION_SCRIPT.contains("expected_exit_code"));
     assert!(EXECUTION_SCRIPT.contains("rust_status != expected_exit_code"));
     assert!(PROOF_SCRIPT.contains("if ((${#proven_claims[@]})); then"));
@@ -1780,10 +1835,10 @@ fn execution_gate_requires_the_open_point_and_the_committed_reference() {
         execution_gate_with_reference_simplifier("star-cell-heating-set", &[]);
     assert_eq!(status, Some(0), "{stdout}{stderr}");
     assert!(
-        stdout.contains("[star-cell-heating-set:two.pgm] open-point kk:t207-hook-result-sort: ")
+        stdout.contains("[star-cell-heating-set:two.pgm] open-point hook-at-declared-sort: ")
             && stdout.contains(
                 "[star-cell-heating-set:two.pgm] reference: the reading hook-carries of \
-                 kk:t207-hook-result-sort"
+                 hook-at-declared-sort"
             ),
         "{stdout}"
     );
@@ -1794,7 +1849,7 @@ fn execution_gate_requires_the_open_point_and_the_committed_reference() {
     );
     assert_eq!(status, Some(1), "{stderr}");
     assert!(
-        stderr.contains("krust krun exited 0 without naming open(kk:t207-hook-result-sort)"),
+        stderr.contains("krust krun exited 0 without naming open(hook-at-declared-sort)"),
         "{stderr}"
     );
 
@@ -4402,7 +4457,7 @@ if [[ ${FAKE_OPEN_POINT:-1} == 1 ]]; then
       */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm | \
         */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
         */star-cell-map-nested-set/two.pgm)
-        echo "error: rule r reaches open(kk:t207-hook-result-sort): K's text leaves it open" >&2
+        echo "error: rule r reaches open(hook-at-declared-sort): K's text leaves it open" >&2
         exit 1
         ;;
     esac

@@ -374,7 +374,7 @@ baseline_stage = "kompile"
 exclusion = ""
 reason = "Configuration-variable casts and sort selection agree with the reference: when $PGM occurs at Int and KItem, the concrete sort supersedes the generic one. The emitted definition also agrees on associativity attributes. The krun step differs only where a rule writes two equal cells into a type=\"Set\" cell collection (step exclusion below)."
 step_exclusions = [
-  { test = "1.test", exclusion = "reference-merges-overlapping-set", reason = "The rule rewrites the empty <ss> collection to <x> 1 </x> <x> 1 </x>, a concatenation of two equal cells in a type=\"Set\" cell collection. Whether that has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5)), so krust stops the run at that step with open(kk:t207-hook-result-sort) and prints no configuration; the expected output shows one merged <x> 1 </x>, one reading's answer. See docs/compatibility.md#at-other-set-sorts-an-overlap-is-open." },
+  { test = "1.test", exclusion = "reference-merges-overlapping-set", reason = "The rule rewrites the empty <ss> collection to <x> 1 </x> <x> 1 </x>, a concatenation of two equal cells in a type=\"Set\" cell collection. Whether that has no value or is the collection of the one cell is open (kk:t207-hook-result-sort (5)), so krust stops the run at that step with open(hook-at-declared-sort) and prints no configuration; the expected output shows one merged <x> 1 </x>, one reading's answer. See docs/compatibility.md#at-other-set-sorts-an-overlap-is-open." },
 ]
 [[case]]
 name = "constant-folding"

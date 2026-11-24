@@ -1129,6 +1129,10 @@ struct KoreRpcArgs {
     #[arg(long, default_value = "127.0.0.1", value_name = "ADDRESS")]
     host: String,
 
+    /// The reading mode of an `execute` request that names no `reading-mode`.
+    #[command(flatten)]
+    readings: ReadingArgs,
+
     #[command(flatten)]
     smt: SmtArgs,
 }
@@ -3417,7 +3421,12 @@ fn kore_rpc(options: KoreRpcArgs) -> Result<(), Box<dyn Error>> {
         )
     })?;
     let backend = Backend::from_definition(definition, options.module, options.smt.options())?;
-    rpc::serve(backend, (options.host.as_str(), options.port))
+    let reading_mode = if options.readings.strict_readings {
+        k_rust::backend::ReadingModeArg::Strict
+    } else {
+        k_rust::backend::ReadingModeArg::Default
+    };
+    rpc::serve(backend, (options.host.as_str(), options.port), reading_mode)
 }
 
 fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
@@ -6769,6 +6778,64 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("used for both"), "{error}");
+    }
+
+    /// `--strict-readings` asks krun, kore-exec, kprove and the RPC server for strict readings;
+    /// without it each reads K's open parameters by their defaults.
+    #[test]
+    fn parses_strict_readings() {
+        use k_rust_backend::open_point::ReadingMode;
+        let mode = |arguments: &[&str]| -> ReadingMode {
+            let cli = Cli::try_parse_from(arguments).unwrap();
+            match cli.command {
+                Command::Krun(options) => options.readings.mode(),
+                Command::KoreExec(options) => options.readings.mode(),
+                Command::Kprove(options) => options.readings.mode(),
+                Command::KoreRpc(options) => options.readings.mode(),
+                other => panic!("unexpected command {other:?}"),
+            }
+        };
+        for strict in [false, true] {
+            let flag: &[&str] = if strict { &["--strict-readings"] } else { &[] };
+            let expected = if strict {
+                ReadingMode::Strict
+            } else {
+                ReadingMode::Default
+            };
+            let with = |base: &[&'static str]| -> Vec<&'static str> { [base, flag].concat() };
+            assert_eq!(
+                mode(&with(&["krust", "krun", "--sort", "Pgm", "test.k", "program"])),
+                expected
+            );
+            assert_eq!(
+                mode(&with(&[
+                    "krust",
+                    "kore-exec",
+                    "definition.kore",
+                    "--module",
+                    "MAIN",
+                    "--pattern",
+                    "pattern.kore",
+                ])),
+                expected
+            );
+            assert_eq!(
+                mode(&with(&["krust", "kprove", "--main-module", "SPEC", "spec.k"])),
+                expected
+            );
+            assert_eq!(
+                mode(&with(&[
+                    "krust",
+                    "kore-rpc",
+                    "definition.kore",
+                    "--module",
+                    "MAIN",
+                    "--server-port",
+                    "0",
+                ])),
+                expected
+            );
+        }
     }
 
     #[test]
