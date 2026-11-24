@@ -286,7 +286,13 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// that normal form as kink prints it and a difference of reasons naming both in
 /// `kink-k-refusal/1`; and an `identity` may name several files (`{files}`, its `sha256` the
 /// digest of their digests). A flow without an implementation of the fifth protocol or an
-/// identity of several files gives version 17's document but for its version.
+/// identity of several files gives version 17's document but for its version. Also in 18 (kc3,
+/// KC3-A), on every flow: an end view of a program whose definition's ends are of both
+/// acceptance kinds is `not-compared` (`several-ends`, the acceptance view's reason) where the
+/// answer accepts or rejects in another word than the ends', where version 17 called it
+/// `different` (`kink-end/1`): its acceptance is among the definition's outcomes, so the word
+/// decides nothing the acceptance view cannot. A program whose ends agree on acceptance keeps
+/// its verdict.
 pub const COMPARE_VERSION: u64 = 18;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
@@ -2141,7 +2147,11 @@ fn observe_value(shapes: &[Value], asked: &[AskedChannel]) -> Value {
     json!({"channels": channels})
 }
 
-/// The verdict of one end view of one (implementation, program) whose definition has ends.
+/// The verdict of one end view of one (implementation, program) whose definition has ends;
+/// `acceptance` is the definition's acceptance of the program. Where its ends are of both
+/// acceptance kinds (`several-ends`), an answer that accepts or rejects is among the definition's
+/// outcomes, so a word that differs from the ends' is `not-compared` for that reason, never
+/// `different`: the end view decides nothing the acceptance view cannot.
 fn end_view_row(
     vocabulary: &dyn Vocabulary,
     implementation: &ImplementationSection,
@@ -2149,6 +2159,7 @@ fn end_view_row(
     stated: &Stated,
     definition: (&BTreeSet<Pattern>, &BTreeSet<&'static str>),
     not_compared: &[String],
+    acceptance: Option<&Acceptance>,
 ) -> Result<Value, String> {
     let (ends, words) = definition;
     let mut row = view_row(view);
@@ -2169,6 +2180,17 @@ fn end_view_row(
                     .to_owned(),
             ),
         );
+    } else if let Some(Acceptance::NotCompared(reason @ NotCompared::SeveralEnds(_))) = acceptance
+        .filter(|_| {
+            matches!(stated.end, StatedEnd::Ended(_) | StatedEnd::Rejected { .. })
+                && words.first().is_some_and(|word| *word != stated.word())
+        })
+    {
+        // The definition's ends are of both acceptance kinds (`ends_acceptance_of`): an answer
+        // that ends otherwise than its word, by accepting or rejecting, has its acceptance among
+        // the definition's outcomes, so the words decide nothing the acceptance view does not,
+        // and only a comparison of ends could, which is inclusion with several ends.
+        not_compared_row(&mut row, reason);
     } else if let Some(word) = words.first().filter(|word| **word != stated.word()) {
         row["verdict"] = json!("different");
         row["difference"] = json!({
@@ -2359,7 +2381,15 @@ fn answered_rows(
             // answer rejects it too.
             acceptance_row(view, &Acceptance::Rejected, stated, side.refusal)
         } else if let Some(ends) = ends {
-            end_view_row(vocabulary, implementation, view, stated, ends, not_compared)?
+            end_view_row(
+                vocabulary,
+                implementation,
+                view,
+                stated,
+                ends,
+                not_compared,
+                acceptance.map(|side| side.definition),
+            )?
         } else {
             let mut row = view_row(view);
             not_compared_row(&mut row, &no_end(implementation));
@@ -7489,6 +7519,7 @@ mod tests {
                 stated,
                 (&ends, &words),
                 &[],
+                None,
             )
             .unwrap()
         };
@@ -7522,10 +7553,53 @@ mod tests {
         };
         assert_eq!(end_row(named, &ended)["verdict"], "different");
         let stopped = stated(StatedEnd::Ended(EndWord::Stopped), true, false);
-        let row = end_row(nothing, &stopped);
+        let row = end_row(nothing.clone(), &stopped);
         assert_eq!(row["verdict"], "different", "{row:#}");
         assert_eq!(row["difference"]["format"], "kink-end/1", "{row:#}");
         assert!(row["distance"].is_null(), "{row:#}");
+
+        // Ends of both acceptance kinds: an answer that accepts or rejects in another word is
+        // among the definition's outcomes, `not-compared` for the acceptance view's reason;
+        // where every end agrees on acceptance, the word still differs.
+        let mock = Mock {
+            end: nothing,
+            ..Mock::judging(Vec::new())
+        };
+        let judged = |acceptance: &Acceptance, stated: &Stated| {
+            end_view_row(
+                &mock,
+                &implementation,
+                &implementation.views[0],
+                stated,
+                (&ends, &words),
+                &[],
+                Some(acceptance),
+            )
+            .unwrap()
+        };
+        let mixed = Acceptance::NotCompared(NotCompared::SeveralEnds("both".to_owned()));
+        let rejected = stated(
+            StatedEnd::Rejected {
+                message: None,
+                refused: None,
+            },
+            false,
+            false,
+        );
+        for answer in [&stopped, &rejected] {
+            let row = judged(&mixed, answer);
+            assert_eq!(
+                json!([row["verdict"], row["reason"]]),
+                json!(["not-compared", "several-ends"]),
+                "{row:#}"
+            );
+        }
+        assert_eq!(
+            judged(&Acceptance::Accepted, &rejected)["verdict"],
+            "different"
+        );
+        let horizon = stated(StatedEnd::Horizon, false, true);
+        assert_eq!(judged(&mixed, &horizon)["verdict"], "different");
     }
 
     /// Every entry says how far apart the two sides are (README "Verdicts", `distance`), and the
@@ -7548,6 +7622,7 @@ mod tests {
                 stated,
                 (&ends, &words),
                 &[],
+                None,
             )
             .unwrap()
         };

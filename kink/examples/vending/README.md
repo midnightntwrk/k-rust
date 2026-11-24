@@ -504,7 +504,7 @@ Under `session` both sides accept `cases/exact.toml`, and both reject `cases/sho
 The parse negative is rejected by the definition before it runs and by `vending.sh` as no session, so it is `equal` too; its answer names no refused end, and none would be compared, since a text that does not parse has no end.
 `cases/slug.toml` is outside `session`'s domain, so that view is `not-compared` there (`outside-domain`, status 0); its metric view applies to every case, so the implementation is still asked.
 Under `till`, `cases/exact.toml`'s answer states `<credit>` 0 and `<vended>` 1, and both match the definition's end (`distance` counts the two cells); a case the definition rejects at every end, `cases/short.toml` and the parse negative, is judged by acceptance, as under `session`.
-`cases/slug.toml` is `different` under `till`: the definition's run has two ends, one where the slug was kept and the item sold, and `vending.sh`, which returns the slug, rejects the session, so its word (`rejected`) is not the definition's (`final`, `kink-end/1`); `till` is reported only, so this decides no exit status.
+`cases/slug.toml` is `not-compared` under `till` (`several-ends`): the definition's run has two ends, one where the slug was kept and the item sold (finished) and one where it was returned and the sale refused (`unpaid`), so it accepts the session on one path and rejects it on the other, and `vending.sh`, which returns the slug and rejects, answers one of the definition's outcomes; one answer against both is a question of inclusion, which `compare` does not decide.
 No baseline of `commands` is accepted yet, so each metric entry is `pending`: no answer, but the view is reported only (a metric without `max_regression` decides no exit status), so `compare` exits 0.
 
 <!-- example: output /rows -->
@@ -524,9 +524,7 @@ No baseline of `commands` is accepted yet, so each metric entry is `pending`: no
   {"program": "cases/slug.toml",
    "views": [{"view": "session", "verdict": "not-compared", "reason": "outside-domain"},
              {"view": "commands", "verdict": "pending", "metric": {"value": 1}},
-             {"view": "till", "verdict": "different",
-              "difference": {"format": "kink-end/1", "at": "end", "definition": "final",
-                             "implementation": "rejected"}}]},
+             {"view": "till", "verdict": "not-compared", "reason": "several-ends"}]},
   {"program": "malformed/missing-semicolon.vend",
    "answer": {"end": "rejected", "refused": null},
    "views": [{"view": "session", "verdict": "equal"},
@@ -538,7 +536,7 @@ No baseline of `commands` is accepted yet, so each metric entry is `pending`: no
 <!-- example: output /summary/views -->
 ```json
 [{"implementation": "vending-sh", "view": "session", "required": true, "compared": 3, "agreeing": 3},
- {"implementation": "vending-sh", "view": "till", "required": false, "compared": 4, "agreeing": 3}]
+ {"implementation": "vending-sh", "view": "till", "required": false, "compared": 3, "agreeing": 3}]
 ```
 
 The text output prints, on a line of the row before its verdicts, a rejection's `message`, which no verdict compares: the implementation's own diagnostic, on one line and cut after 160 characters (the document holds it whole):
@@ -554,11 +552,10 @@ vending-sh cases/exact.toml session (required): equal
 vending-sh cases/exact.toml till (reported): equal
 vending-sh cases/short.toml: rejected: short by 1
 vending-sh cases/short.toml session (required): equal
-vending-sh cases/slug.toml till (reported): different at end
 vending-sh malformed/missing-semicolon.vend: rejected: the session does not parse: `buy` at character 8 follows a command with no `;` between them
 vending-sh malformed/missing-semicolon.vend session (required): equal
 vending-sh session (required): 3 of 3 programs compared agree
-vending-sh till (reported): 3 of 4 programs compared agree
+vending-sh till (reported): 3 of 3 programs compared agree
 ```
 
 ## 8. `accept`: the metric's baselines, then `stayed`
