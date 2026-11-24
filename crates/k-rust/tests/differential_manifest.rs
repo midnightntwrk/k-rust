@@ -150,7 +150,10 @@ fn every_gate_runs_krust_with_strict_readings() {
     // every krust it spawns: it builds each child's environment from `os.environ`, and replaces it
     // nowhere.
     for (script, start) in [
-        ("scripts/conformance-ratchet.sh", "driver_command=(\"$driver\")"),
+        (
+            "scripts/conformance-ratchet.sh",
+            "driver_command=(\"$driver\")",
+        ),
         ("scripts/conformance/run.sh", "exec python3 run.py"),
     ] {
         let text = fs::read_to_string(workspace.join(script)).expect("read conformance entry");

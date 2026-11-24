@@ -3451,7 +3451,9 @@ fn kore_rpc(options: KoreRpcArgs) -> Result<(), Box<dyn Error>> {
     let backend = Backend::from_definition(definition, options.module, options.smt.options())?;
     let reading_mode = match options.readings.mode() {
         k_rust_backend::open_point::ReadingMode::Strict => k_rust::backend::ReadingModeArg::Strict,
-        k_rust_backend::open_point::ReadingMode::Default => k_rust::backend::ReadingModeArg::Default,
+        k_rust_backend::open_point::ReadingMode::Default => {
+            k_rust::backend::ReadingModeArg::Default
+        }
     };
     rpc::serve(backend, (options.host.as_str(), options.port), reading_mode)
 }
@@ -6856,7 +6858,10 @@ mod tests {
         assert_eq!(read(Some("strict")), Ok(Some(ReadingMode::Strict)));
         assert_eq!(read(Some("default")), Ok(Some(ReadingMode::Default)));
         let error = read(Some("Strict")).unwrap_err();
-        assert!(error.contains("KRUST_READING_MODE") && error.contains("Strict"), "{error}");
+        assert!(
+            error.contains("KRUST_READING_MODE") && error.contains("Strict"),
+            "{error}"
+        );
     }
 
     /// `--strict-readings` asks krun, kore-exec, kprove and the RPC server for strict readings;
