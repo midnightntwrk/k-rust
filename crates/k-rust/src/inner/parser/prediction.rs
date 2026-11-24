@@ -173,15 +173,18 @@ impl PredictionAnalysis {
                 let production = &grammar.productions[*index];
                 // Prediction follows the recognizer's item sort ids, which can name a wider
                 // parse sort than the declared item sort (`Production::item_sort_ids`).
+                // A lexical item's lexeme is the one its production registered: a regex is one
+                // lexeme per precedence, so the item alone does not name it.
                 let items = production
                     .items
                     .iter()
                     .zip(&production.item_sort_ids)
-                    .map(|(item, sort_id)| match item {
+                    .zip(&production.item_lexeme_ids)
+                    .map(|((item, sort_id), lexeme)| match item {
                         Item::NonTerminal(_) => {
                             Symbol::NonTerminal(sort_id.expect("nonterminal item has a sort id"))
                         }
-                        _ => Symbol::Lexical(grammar.scanner.lexeme_id(item)),
+                        _ => Symbol::Lexical(*lexeme),
                     })
                     .collect::<Vec<_>>();
                 first_items[*index] = items.first().copied();
@@ -781,7 +784,7 @@ mod tests {
                             }
                             ProductionItem::Terminal(text) => {
                                 first[*result].insert(
-                                    grammar.scanner.lexeme_id(&Item::Terminal(text.clone())).unwrap(),
+                                    grammar.scanner.terminal_lexeme_id(text).unwrap(),
                                 );
                                 break;
                             }
@@ -823,9 +826,9 @@ mod tests {
         let sort_id = grammar.sort_id(&sort).unwrap();
         let winners = [
             None,
-            grammar.scanner.lexeme_id(&Item::Terminal("a".into())),
-            grammar.scanner.lexeme_id(&Item::Terminal("b".into())),
-            grammar.scanner.lexeme_id(&Item::Terminal("c".into())),
+            grammar.scanner.terminal_lexeme_id("a"),
+            grammar.scanner.terminal_lexeme_id("b"),
+            grammar.scanner.terminal_lexeme_id("c"),
         ];
         for winner in winners {
             let (actual, excluded) = analysis.candidates(sort_id, winner);
@@ -869,9 +872,9 @@ mod tests {
             let sort = Sort::new("Choice");
             let winner = match winner_choice {
                 0 => None,
-                1 => grammar.scanner.lexeme_id(&Item::Terminal("a".into())),
-                2 => grammar.scanner.lexeme_id(&Item::Terminal("b".into())),
-                _ => grammar.scanner.lexeme_id(&Item::Terminal("c".into())),
+                1 => grammar.scanner.terminal_lexeme_id("a"),
+                2 => grammar.scanner.terminal_lexeme_id("b"),
+                _ => grammar.scanner.terminal_lexeme_id("c"),
             };
             let (expected, terminal_skipped, nonterminal_skipped) =
                 analysis.candidates_by_iteration(&grammar, &sort, winner);
@@ -1756,12 +1759,7 @@ mod tests {
         }
         let analysis = PredictionAnalysis::new(&grammar);
         let id = |sort: &Sort| grammar.sort_id(sort).unwrap();
-        let token = |text: &str| {
-            grammar
-                .scanner
-                .lexeme_id(&Item::Terminal(text.into()))
-                .unwrap()
-        };
+        let token = |text: &str| grammar.scanner.terminal_lexeme_id(text).unwrap();
         for sort in ["E", "F"] {
             assert!(analysis.epsilon[id(&Sort::new(sort))]);
         }
@@ -1855,13 +1853,15 @@ mod tests {
         assert!(filtered(&grammar, "a").is_ok());
         assert_eq!(PREDICTION_ANALYSIS_BUILDS.get(), 3);
 
+        // A literal is one lexeme, so a second precedence for it fails to register. (A regex at a
+        // second precedence is a second lexeme, `kk:t429-token-two-prec-int-syntax`.)
         grammar
-            .add_token_with_precedence(Sort::new("Token"), ProductionItem::regex("c+"), "1")
+            .add_token_with_precedence(Sort::new("Token"), terminal("cc"), "1")
             .unwrap();
         assert!(filtered(&grammar, "a").is_ok());
         assert!(
             grammar
-                .add_token_with_precedence(Sort::new("Token"), ProductionItem::regex("c+"), "2")
+                .add_token_with_precedence(Sort::new("Token"), terminal("cc"), "2")
                 .is_err()
         );
         assert!(grammar.prediction_analysis.get().is_none());
@@ -1899,10 +1899,7 @@ mod tests {
         assert!(!analysis.epsilon[index]);
         assert_eq!(
             analysis.first[index],
-            BTreeSet::from([grammar
-                .scanner
-                .lexeme_id(&Item::Terminal("a".into()))
-                .unwrap()])
+            BTreeSet::from([grammar.scanner.terminal_lexeme_id("a").unwrap()])
         );
         assert!(grammar.parse(&Sort::new("List"), "").is_err());
         assert!(grammar.parse(&Sort::new("List"), "a").is_ok());

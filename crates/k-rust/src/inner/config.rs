@@ -1440,8 +1440,12 @@ endmodule
         );
     }
 
+    /// A module's token production with the regex of a K lexeme at another precedence is a token
+    /// production of its own beside K's, each at its precedence (`kk:t429-token-two-prec-int-syntax`):
+    /// the grammar holds both, so K's lexeme is accepted where it wins, and the module's at
+    /// `prec(1)` loses every text to K's at `prec(2)`.
     #[test]
-    fn builtin_lexemes_declared_with_another_precedence_are_rejected() {
+    fn builtin_lexemes_declared_with_another_precedence_are_kept_beside_the_module_s() {
         let mut attributes = Attributes::default();
         attributes.insert("token", serde_json::json!(""));
         attributes.insert("prec", serde_json::json!("1"));
@@ -1454,9 +1458,18 @@ endmodule
         }];
         let mut grammar = Grammar::from_sentences(&sentences).unwrap();
 
-        assert!(matches!(
-            add_builtin_tokens(&mut grammar, BuiltinTokenGrammar::Rule),
-            Err(ParseError::InconsistentTokenPrecedence { .. })
-        ));
+        add_builtin_tokens(&mut grammar, BuiltinTokenGrammar::Rule).unwrap();
+
+        assert_eq!(
+            grammar.equivalent_production_count(
+                &Sort::new("#UpperId"),
+                &[ProductionItem::regex(r"[A-Z][a-zA-Z0-9]*")],
+                true,
+            ),
+            2
+        );
+        // K's `prec(2)` lexeme, which wins `Foo`, is accepted by K's production: no lexeme is
+        // left without a production to read it.
+        assert!(grammar.parse(&Sort::new("#UpperId"), "Foo").is_ok());
     }
 }

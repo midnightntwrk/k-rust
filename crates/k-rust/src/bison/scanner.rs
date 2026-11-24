@@ -13,7 +13,8 @@ pub(super) enum TokenKey {
     /// A regex token, identified and ordered by its canonical form
     /// ([`crate::definition::Regex::to_canonical_string`]), as the in-process scanner identifies
     /// and orders its regex lexemes: regexes with the same canonical form have the same syntax
-    /// tree, so they are one token whatever their spelling, and two different regex tokens of
+    /// tree, so at one precedence they are one token whatever their spelling (at two, two
+    /// tokens, see [`TokenIdentity`]), and two different regex tokens of
     /// equal precedence that match equal-length text are tried in the same order by both
     /// scanners (the token order is the Flex rule order, see [`Scanner::new`]).
     ///
@@ -21,6 +22,28 @@ pub(super) enum TokenKey {
     /// holds no restriction on its neighbours (the KAST JSON reader refuses a document that states
     /// a precede or follow restriction), so the canonical form is the whole token language.
     Regex(String),
+}
+
+/// What makes two mentions one token of the export, as the in-process scanner makes them one
+/// lexeme (`inner::parser::scanner::LexemeIdentity`): a literal by its text, a regex by its
+/// canonical form and the precedence of the production that mentions it. A regex at two
+/// precedences is two tokens; the Flex rule of the higher precedence comes first and takes every
+/// text both match, so the other is never produced (`kk:t429-token-two-prec-int-syntax`).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct TokenIdentity {
+    key: TokenKey,
+    /// The precedence of a regex token; `None` for a literal.
+    regex_precedence: Option<i32>,
+}
+
+impl TokenIdentity {
+    fn new(key: TokenKey, precedence: i32) -> Self {
+        let regex_precedence = matches!(key, TokenKey::Regex(_)).then_some(precedence);
+        Self {
+            key,
+            regex_precedence,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -33,7 +56,7 @@ pub(super) struct Token {
 #[derive(Clone, Debug)]
 pub(super) struct Scanner {
     tokens: Vec<Token>,
-    kinds: BTreeMap<TokenKey, usize>,
+    kinds: BTreeMap<TokenIdentity, usize>,
     lexical: Vec<(String, String)>,
     layout: Vec<FlexRule>,
 }
@@ -57,7 +80,7 @@ pub(super) struct FlexRule {
 
 impl Scanner {
     pub fn new(sentences: &[Sentence]) -> Result<Self, Error> {
-        let mut precedences = BTreeMap::<TokenKey, i32>::new();
+        let mut precedences = BTreeMap::<TokenIdentity, i32>::new();
         let mut lexical = BTreeMap::<String, String>::new();
         let mut layout = Vec::new();
         let mut layout_declared = false;
@@ -95,30 +118,20 @@ impl Scanner {
                         layout.push(render_rule(regex)?);
                     }
 
-                    let declared = attributes
-                        .string(AttributeKey::Prec)
-                        .map(|value| {
-                            value.parse::<i32>().map_err(|_| {
-                                Error::render(format!("invalid token precedence {value:?}"))
-                            })
-                        })
-                        .transpose()?;
+                    let declared = declared_precedence(attributes.string(AttributeKey::Prec))?;
                     for item in items {
                         let Some(key) = TokenKey::from_item(item)? else {
                             continue;
                         };
-                        // The in-process scanner's rule (`inner::parser::scanner::token_precedence`):
-                        // the production's `prec`, else the largest precedence for a literal and 0
-                        // for a regex; every mention must agree.
-                        let precedence = declared.unwrap_or(match key {
-                            TokenKey::Literal(_) => i32::MAX,
-                            TokenKey::Regex(_) => 0,
-                        });
+                        // Every mention of a literal must agree on its precedence; a regex at
+                        // another precedence is another token (`TokenIdentity`).
+                        let precedence = token_precedence(&key, declared);
+                        let key = TokenIdentity::new(key, precedence);
                         match precedences.get(&key) {
                             Some(existing) if *existing != precedence => {
                                 return Err(Error::render(format!(
                                     "inconsistent token precedence for {}: {existing} and {precedence}",
-                                    key.description()
+                                    key.key.description()
                                 )));
                             }
                             Some(_) => {}
@@ -161,9 +174,9 @@ impl Scanner {
             .collect::<BTreeMap<_, _>>();
         let mut tokens = precedences
             .into_iter()
-            .map(|(key, precedence)| Token {
-                kind: kinds[&key],
-                key,
+            .map(|(identity, precedence)| Token {
+                kind: kinds[&identity],
+                key: identity.key,
                 precedence,
             })
             .collect::<Vec<_>>();
@@ -184,11 +197,18 @@ impl Scanner {
         })
     }
 
-    pub fn kind(&self, item: &ProductionItem) -> Result<usize, Error> {
+    /// The token kind of terminal or regex `item` as a production whose `prec` attribute is
+    /// `declared` mentions it.
+    pub fn kind(&self, item: &ProductionItem, declared: Option<&str>) -> Result<usize, Error> {
         let key = TokenKey::from_item(item)?
             .ok_or_else(|| Error::render("a nonterminal has no scanner token"))?;
-        self.kinds.get(&key).copied().ok_or_else(|| {
-            Error::render(format!("missing scanner token for {}", key.description()))
+        let precedence = token_precedence(&key, declared_precedence(declared)?);
+        let identity = TokenIdentity::new(key, precedence);
+        self.kinds.get(&identity).copied().ok_or_else(|| {
+            Error::render(format!(
+                "missing scanner token for {}",
+                identity.key.description()
+            ))
         })
     }
 
@@ -510,6 +530,26 @@ impl FlexRule {
     }
 }
 
+/// A production's `prec` attribute, parsed.
+fn declared_precedence(value: Option<&str>) -> Result<Option<i32>, Error> {
+    value
+        .map(|value| {
+            value
+                .parse::<i32>()
+                .map_err(|_| Error::render(format!("invalid token precedence {value:?}")))
+        })
+        .transpose()
+}
+
+/// The in-process scanner's rule (`inner::parser::scanner::token_precedence`): the production's
+/// `prec`, else the largest precedence for a literal and 0 for a regex.
+fn token_precedence(key: &TokenKey, declared: Option<i32>) -> i32 {
+    declared.unwrap_or(match key {
+        TokenKey::Literal(_) => i32::MAX,
+        TokenKey::Regex(_) => 0,
+    })
+}
+
 impl TokenKey {
     fn from_item(item: &ProductionItem) -> Result<Option<Self>, Error> {
         match item {
@@ -603,8 +643,8 @@ mod tests {
             unreachable!()
         };
         assert_eq!(
-            scanner.kind(&left_items[0]).unwrap(),
-            scanner.kind(&right_items[0]).unwrap()
+            scanner.kind(&left_items[0], None).unwrap(),
+            scanner.kind(&right_items[0], None).unwrap()
         );
         assert_eq!(
             scanner
@@ -689,6 +729,47 @@ mod tests {
                     .starts_with("inconsistent token precedence for \"ab\"")
             );
         }
+    }
+
+    /// A regex two productions write at two precedences is two tokens, one per precedence, and
+    /// the Flex rule of the higher precedence comes first, so it takes every text both match
+    /// (`kk:t429-token-two-prec-int-syntax`: `Int`'s `r"[0-9]+"` at `prec(2)` beside
+    /// `syntax Foo ::= r"[0-9]+" [token]`). The same regex at the same precedence stays one token.
+    #[test]
+    fn a_regex_at_two_precedences_is_two_tokens_the_higher_first() {
+        let digits = |sort: &str, prec: Option<&str>| {
+            let mut attributes = Attributes::default();
+            attributes.insert("token", serde_json::json!(""));
+            if let Some(prec) = prec {
+                attributes.insert("prec", serde_json::json!(prec));
+            }
+            Sentence::Production {
+                label: None,
+                parameters: Vec::new(),
+                sort: Sort::new(sort),
+                items: vec![ProductionItem::regex("[0-9]+")],
+                attributes,
+            }
+        };
+        let item = ProductionItem::regex("[0-9]+");
+        for sentences in [
+            [digits("Foo", None), digits("Int", Some("2"))],
+            [digits("Int", Some("2")), digits("Foo", None)],
+        ] {
+            let scanner = Scanner::new(&sentences).unwrap();
+            let precedences = scanner
+                .tokens
+                .iter()
+                .map(|token| token.precedence)
+                .collect::<Vec<_>>();
+            assert_eq!(precedences, [2, 0]);
+            let foo = scanner.kind(&item, None).unwrap();
+            let int = scanner.kind(&item, Some("2")).unwrap();
+            assert_ne!(foo, int);
+            assert_eq!(scanner.tokens[0].kind, int);
+        }
+        let shared = Scanner::new(&[digits("Foo", None), digits("Bar", None)]).unwrap();
+        assert_eq!(shared.tokens_by_kind().len(), 1);
     }
 
     #[test]

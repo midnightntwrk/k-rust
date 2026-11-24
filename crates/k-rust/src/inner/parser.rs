@@ -4070,7 +4070,7 @@ impl Grammar {
             in_phrase: bool,
             label: bool,
         }
-        let token_literal = self.scanner.lexeme_id(&Item::Terminal("#token".to_owned()));
+        let token_literal = self.scanner.terminal_lexeme_id("#token");
         let token_literals = token_literal.is_some();
         let continues =
             |state: &State| next.is_none_or(|next| self.continues_with(charts, state, next));
@@ -4264,10 +4264,7 @@ impl Grammar {
             construct,
             sort: self.sorts[original].clone(),
             phrase_sorts: self.phrase_sorts(charts, state),
-            literals: self
-                .scanner
-                .lexeme_id(&Item::Terminal("#token".to_owned()))
-                .is_some(),
+            literals: self.scanner.terminal_lexeme_id("#token").is_some(),
         })
     }
 
