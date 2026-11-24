@@ -1,0 +1,114 @@
+id = "t426-eq-owise-beside-numbered-sibling"
+kind = "text"
+subject = "An equation axiom with owise{}() beside an equation axiom of the same function with priority{}(\"250\"), each premise its argument pattern alone, so that both state a value of f(a): whether the marks rank the two at the KORE level, and so the end of the run from d. Where an owise equation ranks against a numbered sibling is ruled at the K level (kk:t12-eq-priority-owise, kk:t248-owise-beside-prio200, kk:t211-eq-owise-prio250); the point left open is the KORE-level one beneath it, whether an equation's number restricts the equation at all, as kk:t02-step-successors [ruling.kore] (1) restricts a rewrite axiom. The text is hand-written KORE."
+rests_on = ["kk:t02-step-successors", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t211-eq-owise-prio250", "kk:t248-owise-beside-prio200"]
+
+[text]
+files = ["t426-eq-owise-beside-numbered-sibling.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The rank at the K level is ruled. The section that gives rules their numbers is illustrated by a function's equations (user_manual.md:1716-1724), and the tutorial's lesson on priority speaks of functions only (k-tutorial 1_basic/07_side_conditions/README.md:58-60). owise gives 200 (user_manual.md:1739-1741; tutorial :129-130), and a rule of a number above 200 is tried after the owise rules (user_manual.md:1745-1746; tutorial :190-191). So an owise equation is tried after a sibling of a number below 200 (kk:t12-eq-priority-owise), beside one of 200 with no order between them (kk:t248-owise-beside-prio200), and before one of a number above 200 (kk:t211-eq-owise-prio250, at 250; its reason reads no number but "above 200", so it holds from 201 up, 254 included). In the K reading of this text e' is tried first at a and applies: f(a) = c.
+(2) owise-last, the reading that tries an owise equation after every other equation of its function whatever their numbers, is no reading. The sentences that say so (user_manual.md:1711-1713, "Very roughly"; tutorial :72-77 and :109-111) speak where every other rule has the default number: the tutorial's lesson has given no rule a number by then ("So far, all the rules we have introduced have had the same priority", :58), names the owise rule's place by priority ("lower priority than other rules ... after all the other, higher-priority rules", :75-77), gives the ground in its next section, 50 against 200 (:129-131), and then says that a rule of a number above 200 is tried after the owise rule (:190-191). kk:t211-eq-owise-prio250 (2) reads the manual's sentence with its ground and settles the order at 250; a reading that tries the owise equation after one of 250 contradicts that settled entry. The tutorial's sentences add no reading: their own lesson gives the same ground.
+(3) The open point is at the KORE level, and it is not owise's. kk:t02-step-successors [ruling.kore] (1) restricts rewrite axioms only: its form is that of \rewrites{S}(L, R), and a written axiom that is not a rewrite axiom is none of its sentences and no competitor in it. No convention of the catalogue restricts an equation axiom by its marks. Two readings, each with its source:
+- priority-restriction. An equation axiom of a function symbol f, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute, of number p, enters the theory as \implies{R}(\and{R}(P, \not{R}(A_p)), \equals{S,R}(f(T1, ..., Tn), Q)). A_p is the disjunction, over the other equation axioms of f of a number smaller than p, of \exists x'. \and{R}(P', \in(T1, T1'), ..., \in(Tn, Tn')), with P' that axiom's premise as written, Ti' its arguments and x' its variables; where there is none, A_p is \bottom and the axiom is unchanged. The number is read from the marks as t02 (1) reads a rule's: N for priority{}("N"), 200 for owise{}(), 50 for neither. Its sources: K introduces the two attributes to "automatically generate the necessary matching conditions" so that a rule applies only after others have been tried (user_manual.md:1702-1707); the section's example is a function's two equations, the second "only tried after the first rule has been shown not to apply" (:1716-1724); rules with the priority attribute "must be applied in their priority order" (:1411-1414); and the tutorial orders a function's equations by their numbers, "the order in which the rules of this function are tried" (:185-188). An equation applies where its premise holds (kk:t11-eq-applies), so the condition those sentences describe is the negated premises of the equations of smaller numbers: the form t02 (1) gives the same condition on rewrite axioms. The meaning of an attribute is the one K's text gives it (kk:t02-step-successors [ruling.kore], its reading of kore-syntax.md:223-228), and K's text gives these two their meaning on a function's equations first.
+- as-written. An equation axiom's marks state no sentence: the theory holds the equation axioms as written. Its source: attributes are hints, and the semantic information they carry should correspond to axioms declared explicitly (kore-syntax.md:223-228). It is the reading of kk:t12-eq-priority-owise [ruling.kore], which reads priority{}("40") on an equation axiom as an attribute that states no sentence and rules that the kompiled text has no model.
+(4) Neither reading is settled here, because each contradicts a settled statement:
+- priority-restriction gives kk:t12-eq-priority-owise's kompiled text a model: its equation of 50 restricted by the premise of the equation of 40 states nothing, and f(x) is 1 for x > 0 and 3 elsewhere. That entry's [ruling.kore] says the kompiled text has none.
+- as-written denies the equations' marks the meaning K's text gives them, against kk:t02-step-successors [ruling.kore]'s reading of kore-syntax.md:223-228: "where K's text gives an attribute a meaning, that is its meaning". That reading is stated of attributes generally and applied there to rewrite axioms only.
+The point stays open, with no default, until one of the two statements is re-ruled. A ruling for priority-restriction re-rules t12 [ruling.kore]; one for as-written narrows t02's reading of kore-syntax.md to rewrite axioms and leaves the K order of every case that orders equations by number unwritten in its KORE.
+(5) What owise{}() adds beyond a written premise. Under priority-restriction it adds the number 200 and nothing else: it restricts the owise axiom by the siblings of smaller numbers, and enters the restriction of each sibling of a larger number through its premise as written. Under as-written it adds nothing. No sentence of K's text or of KORE's makes an attribute remove a conjunct of a written premise, and readings only add, so no reading widens it. So where an owise axiom's written premise excludes the applications of every sibling (a premise \and(\not(\or(\exists ...)), ...), the form of kk:t12-eq-priority-owise's and kk:t211-eq-owise-prio250's kompiled owise axioms), both readings give the same sentences for the owise axiom and each sibling against it. Its own restriction negates applications its premise already excludes; a sibling's restriction by it, \and(P', \not(\and(P, ...))) with P excluding P', holds wherever P' does. Then the owise axiom states its value only where no sibling applies, whatever the sibling's number. That is the written premise's order, not K's order beside a sibling above 200 (kk:t211-eq-owise-prio250 [ruling.kore]), and no reading reaches K's order from that premise. The readings part beside an owise axiom only where its premise holds together with a sibling's of another number, as in this text.
+(6) This entry has no K text: its point is one of the written KORE, where an owise axiom's premise is whatever the text writes, and the catalogue's K texts of owise equations have kompiled premises that negate their siblings. Its text is hand-written KORE (t426-eq-owise-beside-numbered-sibling.kore), the form of [ruling.kore].'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1702-1707 (K 7.1.337)"
+quote = "Sometimes, it is simply not convenient to explicitly describe every single negative case under which a rule should **not** apply. Instead, we simply wish to say that a rule should only apply after some other set of rules have been tried. K introduces two different attributes that can be added to rules which will automatically generate the necessary matching conditions"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1724 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise] ``` Here `foo(0)` is defined explicitly as `0`. Any other integer yields the integer `1`. In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1711-1713 (K 7.1.337)"
+quote = "Very roughly, rules without an attribute indicating their priority apply first, followed by rules with the `owise` attribute only if all the other rules have been tried and failed."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1746 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`. This has a couple of implications: 1. Multiple rules with the owise attribute all have the same priority and thus can apply in any order. 2. Rules with priority higher than `200` apply **after** all rules with the `owise` attribute have been tried."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1411-1414 (K 7.1.337)"
+quote = "This differs from the `priority` attribute in that rules with the `priority` attribute _must_ be applied in their priority order by the backend."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:58-60 (K 7.1.337)"
+quote = "So far, all the rules we have introduced have had the same **priority**. ... We have only discussed functions so far in K"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:72-77 (K 7.1.337)"
+quote = "It can be very convenient to express that a particular rule applies if no other rules for that function are applicable. This can be expressed by adding the `owise` attribute to a rule. What this means, in practice, is that this rule has lower priority than other rules, and will only be tried to be applied after all the other, higher-priority rules have been tried and they have failed."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:109-111 (K 7.1.337)"
+quote = "What this means in practice is that all of the non-`owise` rules are tried first, in any order, followed by all the `owise` rules, in any order."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:129-131 (K 7.1.337)"
+quote = "By default, a rule is assigned a priority of 50. If the rule has the `owise` attribute, it is instead given the priority 200. You can see why this will cause `owise` rules to be tried after regular rules."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:185-188 (K 7.1.337)"
+quote = "In this example, we have explicitly expressed the order in which the rules of this function are tried. Since rules are tried in increasing numerical priority, we first try the rule with priority 50, then 51, then 52, 53, and finally 54."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:190-193 (K 7.1.337)"
+quote = "As a final note, remember that if you assign a rule a priority higher than 200, it will be tried **after** a rule with the `owise` attribute, and if you assign a rule a priority less than 50, it will be tried **before** a rule with no explicit priority."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. ... All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[ruling.kore]
+statement = '''The form: two or more equation axioms of one function symbol f (axioms \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute), whose marks give them different numbers as t02 (1) reads a rule's marks, and whose premises hold together at some arguments. An owise axiom beside a sibling of a number from 201 to 254, or of 200, is the case of question here; the form holds wherever the numbers differ. The text this entry speaks of, t426-eq-owise-beside-numbered-sibling.kore: at the one sort SortS{}, f declared a function (:8); e, f(X0) = b where X0 is a, with priority{}("250") (:19); e', f(X0) = c where X0 is a, with owise{}() (:21), its premise the argument pattern alone; and the one rewrite axiom d => f(a) (:23). Its axioms at :10-13 state that each constant denotes one element, and those at :15-17 that b, c and d denote three. The run starts at Lbld{}() (start.kore), at the module T426-EQ-OWISE-BESIDE-NUMBERED-SIBLING. Under kk:t02-step-successors's conventions for the rewrite axiom (d steps to the element f(a) denotes, and that element, not d, has no successor):
+- priority-restriction: e' has 200 and no sibling of a smaller number, so it is unchanged: f(a) = c. e has 250 and is restricted by the premise of e', which holds at a, so it states nothing there. d steps to c, and the end is {Lblc{}()}.
+- as-written: e and e' state f(a) = b and f(a) = c, and b and c are two elements (:15): the text has no model.
+The readings give two ends, so the end is this entry's open point.
+Where it bears. Under as-written no sentence of an equation reads a number. Under priority-restriction an equation axiom's restricted form differs from the written one exactly where an equation axiom of the same function of a smaller number has a premise that holds together with its own. So the readings part at every function with two equation axioms of different numbers whose premises overlap, owise or not. That includes the kompiled text of kk:t12-eq-priority-owise, whose equations of 40 and 50 overlap at X0 > 10, and the kompiled texts of the settled cases whose finals order overlapping equations by number (kk:c01-fn-prio, kk:c55-eq-prio200-no-owise). Beside an owise axiom whose premise excludes every sibling's applications, the form of kk:t12-eq-priority-owise's and kk:t211-eq-owise-prio250's kompiled owise axioms, the two readings give the same sentences for that axiom and its siblings against it (reason (5)). A run reads the equations of the functions its terms apply, so its end is open where such an overlap stands at a function it evaluates, and nowhere else.'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "The meaning of particular attributes is implementation-defined."
+
+[ruling.kore.end]
+open = "kk:t426-eq-owise-beside-numbered-sibling"
+
+[[reading]]
+name = "priority-restriction"
+statement = "An equation axiom of number p holds only where no equation axiom of its function of a smaller number applies, as t02 (1) restricts a rewrite axiom; owise{}() gives 200. e' (200) is unchanged and e (250) is restricted by it."
+answer = "f(a) = c: d steps to c, and the end is {c}."
+consequence = "Beside an owise equation whose premise holds where its own does, an equation of a number above 200 states nothing; beside one of a number below 200 the owise equation states nothing there."
+
+[[reading]]
+name = "as-written"
+statement = "An equation axiom's marks state no sentence: e and e' hold as written."
+answer = "No model: f(a) = b by e and f(a) = c by e'."
+consequence = "Equation axioms of one function whose premises overlap and whose values differ there leave the text without a model, whatever their marks."
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), main checkout build of 2026-11-25) read the hand-written text, one module of 16 sentences, and find it valid (validity() is null); start.kore parses as a pattern (parseKore). Evidence only."
