@@ -22,11 +22,11 @@
   detached (`top_ok_cv`); σ gives each variable a value of its sort (`WellSorted`) and a value of a
   sort outside the names names none (`clean_val`); the rule's right side names none
   (`clean_ruleRight`, from the rule's item and `listsB`) (`clean_famEx`). `RuleVarsClean`, that the
-  sort of a rule's non-existential variable is not detached, is the open point: `ruleSorted` puts
-  every variable in the left side, a condition, the right side, the `ensures` or the right side's
-  predicate, and the item's guards hold the sorts of its free variables; the missing lemma is that
-  such a variable is free in the item's pattern (`Model.kore_freeOf` is the term case; the
-  conditions and the right side's binder are not done).
+  sort of a rule's non-existential variable is not detached, holds for every semantics `coreOK`
+  accepts (`ruleVarsClean_of`): `ruleSorted` puts every variable in the left side, a condition, the
+  right side, the `ensures` or the right side's predicate, so one that is not existential is free in
+  the rule's axiom (`ruleVar_free`), and the item guards each free variable by its sort, which then
+  names none of the names (`ruleItem_keys`).
 
   `TieForwardOwn` is the forward tie the statements need: a model of the text's theory is a model of
   `Γown` at decided detached names. With it, `specSound_of_tieForwardOwn` gives `SpecSound`'s two
@@ -296,16 +296,96 @@ theorem clean_ruleRight (hd : detachedB c ss ks = true) {r : Rule} (hr : r ∈ c
   dsimp only at hP
   split at hP <;> exact cleanBy_den_rewrites_right hP
 
-/-- The sort of every variable of every rule that is not existential names none of the names.
-The open point: `ruleSorted` puts each variable in the rule, so it is free in the rule's item or
-bound by its right side, and the item names none; the lemma that such a variable is free in the
-item's pattern is not proved here. -/
+/-- The sort of every variable of every rule that is not existential names none of the names
+(`ruleVarsClean_of`). -/
 def RuleVarsClean (c : Semantics) (ss : List Srt) (ks : List Sym) : Prop :=
   ∀ r ∈ c.rules, ∀ (i : Nat) (s : Srt), r.vars[i]? = some s → r.exs.contains i = false → sOK c ss ks s = true
 
 /-- `FamExClean` from `RuleVarsClean`. -/
 theorem famExClean_of (hd : detachedB c ss ks = true) (hv : RuleVarsClean c ss ks) : Cons.FamExClean c ss ks :=
   fun r hr _ hσ => clean_famEx hd hσ (clean_ruleRight hd hr) (hv r hr)
+
+/-- A variable of a rule's left side, `requires` or left predicate is free in the left side's
+conjunction, whatever follows it. -/
+theorem ruleLeft_free {r : Rule} {i : Nat} (hi : i < r.vars.length)
+    (hocc : i ∈ varOccs r.lhs ∨ (∃ t, r.req = some t ∧ i ∈ varOccs t) ∨ i ∈ varOccsCond r.vars.length r.pre)
+    (tl : List Kore.Pattern) :
+    canonKey c r.vars i ∈ KoreAML.freeOf [] (.and (srtOf c topCellSort)
+      (([Term.kore c (canonVars c r.vars) r.lhs,
+        reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+        Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre) ++ tl)) := by
+  rcases hocc with hL | ⟨t, ht, hit⟩ | hP
+  · exact Model.freeOf_and_memB (Model.kore_freeOf c _ r.lhs hL) (List.mem_cons_self ..)
+  · refine Model.freeOf_and_memB ?_ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    rw [ht]; simp only [Option.map_some, reqPat]
+    rw [KoreAML.freeOf]
+    exact List.mem_append_left _ (Model.kore_freeOf c _ t hit)
+  · have hT : r.pre.isTop = false := by
+      cases hq : r.pre
+      case top => rw [hq] at hP; simp [varOccsCond] at hP
+      all_goals rfl
+    refine Model.freeOf_and_memB (Model.condKore_keys (bound := []) (srtOf c topCellSort) r.pre hi hP rfl).1 ?_
+    simp [Cond.conj, hT]
+
+/-- **Every variable of a rule but the existential ones is free in its axiom's pattern**: by
+`ruleSorted` it occurs in the left side, a condition (both in the axiom's left conjunction), or
+the right side, the `ensures` or `post`, which are free in the right side (`ruleRight_keysPP`). -/
+theorem ruleVar_free (h : c.coreOK = true) {r : Rule} (hr : r ∈ c.rules) {i : Nat} (hi : i < r.vars.length)
+    (hex : r.exs.contains i = false) : canonKey c r.vars i ∈ KoreAML.freeOf [] (prioRuleK c r) := by
+  have hrule : c.ruleSorted r = true := by
+    have hok := Semantics.sortedOK_sorted (Semantics.coreOK_parts h).1
+    simp only [Bool.and_eq_true, List.all_eq_true] at hok
+    exact hok.2 r hr
+  obtain ⟨-, hocc, -⟩ := Model.ruleSorted_partsPP hrule
+  have hx : i ∉ r.exs := fun hm => by simp [hm] at hex
+  have hR : (i ∈ varOccs r.rhs ∨ (∃ t, r.ens = some t ∧ i ∈ varOccs t) ∨ i ∈ varOccsCond r.vars.length r.post) →
+      canonKey c r.vars i ∈ KoreAML.freeOf [] (ruleRight c r) :=
+    (Model.ruleRight_keysPP hrule).1 i hi hx
+  unfold prioRuleK
+  dsimp only
+  split
+  · rw [KoreAML.freeOf]
+    rcases hocc i hi with hL | hQ | hP | hO
+    · exact List.mem_append_left _ (ruleLeft_free hi (.inl hL) _)
+    · exact List.mem_append_left _ (ruleLeft_free hi (.inr (.inl hQ)) _)
+    · exact List.mem_append_left _ (ruleLeft_free hi (.inr (.inr hP)) _)
+    · exact List.mem_append_right _ (hR hO)
+  · rw [KoreAML.freeOf]
+    rcases hocc i hi with hL | hQ | hP | hO
+    · exact List.mem_append_left _ (ruleLeft_free hi (.inl hL) _)
+    · exact List.mem_append_left _ (ruleLeft_free hi (.inr (.inl hQ)) _)
+    · exact List.mem_append_left _ (ruleLeft_free hi (.inr (.inr hP)) _)
+    · exact List.mem_append_right _ (hR hO)
+
+/-- **The guard of every free variable of a rule's axiom names none of the names**: the rule's
+item names none (`listsB`), and it guards each free variable of its pattern by its sort. -/
+theorem ruleItem_keys (hd : detachedB c ss ks = true) {r : Rule} (hr : r ∈ c.rules) :
+    ∀ k ∈ KoreAML.freeOf [] (prioRuleK c r), keyClean (isName c ss ks) k = true := by
+  have hL : listsB c ss ks = true := by
+    simp only [detachedB, Bool.and_eq_true] at hd
+    exact hd.1.1.2
+  simp only [listsB, Bool.and_eq_true, List.all_eq_true] at hL
+  have hit := hL.1.1.2 _ (List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun r => KoreAML.trAxiom [] []
+      ⟨0, "kernel", { sortVars := [], pattern := prioRuleK c r, attributes := [] }⟩) hr)))
+  rw [clean_eq_cleanBy] at hit
+  unfold KoreAML.trAxiom at hit
+  simp only [cleanBy_imp, cleanBy_conjList, List.all_map, Function.comp_def, cleanBy_guardOf, all_eraseDups,
+    List.map_nil, List.nil_append, Bool.and_eq_true] at hit
+  exact fun k hk => List.all_eq_true.mp hit.1 k hk
+
+/-- **`RuleVarsClean` holds** for a semantics `coreOK` accepts, at decided detached names: the
+sort of a rule's variable that is not existential is the sort its axiom's item guards it by, since
+the variable is free in the axiom's pattern (`ruleVar_free`), and that item names none of the names
+(`ruleItem_keys`). -/
+theorem ruleVarsClean_of (h : c.coreOK = true) (hd : detachedB c ss ks = true) : RuleVarsClean c ss ks := by
+  intro r hr i s hs hex
+  have hi : i < r.vars.length := (List.getElem?_eq_some_iff.mp hs).1
+  have hk := ruleItem_keys hd hr _ (ruleVar_free h hr hi hex)
+  have hgd : r.vars.getD i 0 = s := by rw [List.getD_eq_getElem?_getD, hs]; rfl
+  rw [canonKey_eq c hi, hgd] at hk
+  simp only [keyClean, cleanBy_srt] at hk
+  exact hk
 
 end KCore.DetachedB
 
@@ -334,7 +414,8 @@ def TieForwardOwn (tieCheck : Kore.Definition → Semantics → Bool) : Prop :=
 
 /-- **Soundness over the text's theory from the forward tie**, for a semantics `coreOK` accepts,
 whose functions meet `FnHyp`, where the sorts of the rules' non-existential variables are not
-detached at any decided detached names (`RuleVarsClean`, the open point). It needs no
+detached at any decided detached names (`RuleVarsClean`, which `ruleVarsClean_of` gives, so
+`specSound_of_tieForwardOwn'` drops it). It needs no
 `Determined`: `sound_hyp` covers every step under `FnHyp`. -/
 theorem specSound_of_tieForwardOwn {tieCheck : Kore.Definition → Semantics → Bool}
     (hT : TieForwardOwn spec tieCheck) {k : Kore.Definition} {c : Semantics} (ht : tieCheck k c = true)
@@ -346,5 +427,15 @@ theorem specSound_of_tieForwardOwn {tieCheck : Kore.Definition → Semantics →
   obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
   have hsnd := Cons.sound_own c ss ks h hf hd (DetachedB.famExClean_of hd (hv ss ks hd)) hs
   exact ⟨fun {M} _ {I} hI => hsnd.1 (hown M inferInstance I hI), fun {M} _ {I} hI => hsnd.2 (hown M inferInstance I hI)⟩
+
+/-- **Soundness over the text's theory from the forward tie**, for a semantics `coreOK` accepts and
+whose functions meet `FnHyp`: `specSound_of_tieForwardOwn` with `RuleVarsClean` discharged
+(`ruleVarsClean_of`). -/
+theorem specSound_of_tieForwardOwn' {tieCheck : Kore.Definition → Semantics → Bool}
+    (hT : TieForwardOwn spec tieCheck) {k : Kore.Definition} {c : Semantics} (ht : tieCheck k c = true)
+    (h : c.coreOK = true) (hf : FnHyp c) :
+    ∀ (x y : Config c) (r : Rule) (σ : Subst), StepBy c r σ x y →
+      (spec k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧ (spec k ⊧ (den c y.val ⇒ famEx c r σ)) :=
+  specSound_of_tieForwardOwn spec hT ht h hf fun _ _ hd => DetachedB.ruleVarsClean_of h hd
 
 end KCore.M1
