@@ -19,6 +19,13 @@
   premises that name no detached name (`EntailsOwn`): `Γown` asks no more. The family lanes
   discharge them generically; here they are hypotheses, never dropped.
 
+  **The tie per part** (lane L3c, `own_split`). `Γown` is its sound part `ΓownSound` (the own
+  premises of `Γc` but the fallback), its own fallback premises and its own closure.
+  `tieCheckSound` checks the sound part's items only (`partsSound`), `closureOK` the closure's item,
+  and `tieCheckComplete`, both, is `tieCheck` (`tieCheckComplete_eq`). `tieForwardSound_of`: under
+  `SchemaDvArity` and `SchemaDomains`, a model of the text's theory is one of `ΓownSound`; with
+  `SchemaFallback`, of `ΓownC`, `Γown` without the closure (`ownC_of_tieCheckSound`).
+
   **Family 1** (`certify1`): an item is certified when some sentence of the finite list
   `textSentences Rs Cs k` is equal to it up to a renaming of variables (`renEqB`) or entails it
   pointwise (`renLeB`). That list is `specFull`'s sentences (`specSentences k`, `convSentences k`)
@@ -109,57 +116,167 @@ theorem mem_items_of {c : Semantics} {p : String × List KoreAML.Item} (hp : p �
     {it : KoreAML.Item} (hit : it ∈ p.2) : it ∈ items c :=
   List.mem_flatMap.mpr ⟨p, hp, hit⟩
 
-/-- **Every premise of `Γc c ∪ Γstep c`** is an item of `items c`, a definedness instance, or a
-premise of one of the three schemas. -/
-theorem mem_items {c : Semantics} {φ : KoreAML.P} (h : (Γc c ∪ Γstep c) φ) :
-    (∃ it ∈ items c, it.pat = φ) ∨ (∃ x : EVar, φ = @definedness KoreAML.Sym _ x) ∨
-      KoreAML.dvArityAll φ ∨ domainsSchema c φ ∨ ΓFallback c φ := by
-  have hit : ∀ {p : String × List KoreAML.Item}, p ∈ parts c → ∀ it ∈ p.2, it.pat = φ →
-      ∃ it ∈ items c, it.pat = φ := fun hp it hi he => ⟨it, mem_items_of hp hi, he⟩
-  rcases h with h | h
-  rotate_left
-  · -- the step's closure
-    exact .inl (hit (p := ("closure", [stepClosureItem c])) (by unfold parts; exact .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))) _ (List.mem_singleton.mpr rfl) h.symm)
-  rcases h with h | h
-  rotate_left
-  · -- the closure of Bool
-    obtain ⟨h1, h2, rfl⟩ := h
-    refine .inl (hit (p := ("cl", clItems c)) (by unfold parts; exact .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) (patItem "bool-closed" "Bool-Closed" (boolClosed c))
-      ?_ rfl)
-    simp [clItems, h1, h2]
-  rcases h with (((((h | h) | h) | h) | h) | h) | h
+/-! ## The tie per part: the sound part and the closure (lane L3c)
+
+`Γown c D` is cut from `Γc c ∪ Γstep c`, and `Γc c` holds `ΓFallback c`. It splits in three
+(`own_split`): `ΓownSound`, the own premises of the six parts of `Γc` other than the fallback
+(`ΓsndC`); the own fallback premises; and the own closure. The checker is split the same way:
+`tieCheckSound` checks the finite items of `ΓownSound` (`itemsSound`, the parts `partsSound`),
+`closureOK` the closure's item, and `tieCheckComplete`, their conjunction, is `tieCheck`
+(`tieCheckComplete_eq`). -/
+
+/-- The six parts of `Γc c` other than `ΓFallback c`. -/
+def ΓsndC (c : Semantics) : Premises KoreAML.Sym :=
+  ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c ∪ Γcl c
+
+/-- The own premises of `ΓsndC`: `Γown` without its closure and its fallback premises. -/
+def ΓownSound (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
+  ΓsndC c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ
+
+/-- The own premises of `Γc c`: `Γown` without its closure. -/
+def ΓownC (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
+  Γc c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ
+
+theorem sndC_Γc {c : Semantics} {φ : KoreAML.P} (h : ΓsndC c φ) : Γc c φ := by
+  rcases h with ((((((h | h) | h) | h) | h) | h) | h)
+  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inl h))))))
+  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inr h))))))
+  · exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
+  · exact .inl (.inl (.inl (.inl (.inr h))))
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inl (.inl (.inr h))
+  · exact .inr h
+
+/-- A premise of `Γc c` is of `ΓsndC c` or of `ΓFallback c`. -/
+theorem sndC_or_fallback {c : Semantics} {φ : KoreAML.P} (h : Γc c φ) : ΓsndC c φ ∨ ΓFallback c φ := by
+  rcases h with (((((((h | h) | h) | h) | h) | h) | h) | h)
+  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inl h))))))
+  · exact .inl (.inl (.inl (.inl (.inl (.inl (.inr h))))))
+  · exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
+  · exact .inl (.inl (.inl (.inl (.inr h))))
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inl (.inl (.inr h))
+  · exact .inr h
+  · exact .inl (.inr h)
+
+/-- **`Γown` in three**: its sound part, its own fallback premises and its own closure. -/
+theorem own_split {c : Semantics} {D : KoreAML.Sym → Prop} {φ : KoreAML.P} :
+    Γown c D φ ↔ ΓownSound c D φ ∨ (ΓFallback c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ) ∨
+      (Γstep c φ ∧ ∀ σ ∈ psyms φ, ¬ D σ) := by
+  constructor
+  · rintro ⟨h | h, hn⟩
+    · rcases sndC_or_fallback h with h | h
+      · exact .inl ⟨h, hn⟩
+      · exact .inr (.inl ⟨h, hn⟩)
+    · exact .inr (.inr ⟨h, hn⟩)
+  · rintro (⟨h, hn⟩ | ⟨h, hn⟩ | ⟨h, hn⟩)
+    · exact ⟨.inl (sndC_Γc h), hn⟩
+    · exact ⟨.inl (.inl (.inr h)), hn⟩
+    · exact ⟨.inr h, hn⟩
+
+section Models
+variable {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} {I : Interpretation KoreAML.Sym M}
+
+theorem ownC_of_own (hI : I ⊧ᴵP Γown c D) : I ⊧ᴵP ΓownC c D := fun φ h => hI φ ⟨.inl h.1, h.2⟩
+
+theorem ownSound_of_ownC (hI : I ⊧ᴵP ΓownC c D) : I ⊧ᴵP ΓownSound c D := fun φ h =>
+  hI φ ⟨sndC_Γc h.1, h.2⟩
+
+/-- The sound part and the own fallback premises give `ΓownC`. -/
+theorem ownC_of_sound (hI : I ⊧ᴵP ΓownSound c D)
+    (hfb : ∀ φ, ΓFallback c φ → (∀ σ ∈ psyms φ, ¬ D σ) → I ⊧ᴵ φ) : I ⊧ᴵP ΓownC c D := fun φ h =>
+  (sndC_or_fallback h.1).elim (fun h' => hI φ ⟨h', h.2⟩) (fun h' => hfb φ h' h.2)
+
+/-- `ΓownC` and the closure, where it is own, give `Γown`. -/
+theorem own_of_ownC (hI : I ⊧ᴵP ΓownC c D)
+    (hcl : (∀ σ ∈ psyms (stepClosureItem c).pat, ¬ D σ) → I ⊧ᴵ (stepClosureItem c).pat) :
+    I ⊧ᴵP Γown c D := by
+  rintro φ ⟨h | h, hn⟩
+  · exact hI φ ⟨h, hn⟩
+  · have h : φ = (stepClosureItem c).pat := h
+    subst h
+    exact hcl hn
+
+end Models
+
+/-- The finite parts of `ΓsndC c`: `parts c` without the closure. -/
+def partsSound (c : Semantics) : List (String × List KoreAML.Item) :=
+  [("sig", sigItems c), ("cons", consItemsK c), ("fns", fnItems c), ("rules", ruleItems c),
+   ("colls", collItems c), ("cl", clItems c)]
+
+/-- The closure's part. -/
+def closurePart (c : Semantics) : String × List KoreAML.Item := ("closure", [stepClosureItem c])
+
+theorem parts_eq (c : Semantics) : parts c = partsSound c ++ [closurePart c] := rfl
+
+/-- The finite part of `ΓsndC c`. -/
+def itemsSound (c : Semantics) : List KoreAML.Item := (partsSound c).flatMap (·.2)
+
+theorem items_eq (c : Semantics) : items c = itemsSound c ++ [stepClosureItem c] := by
+  simp [items, itemsSound, parts_eq, closurePart, List.flatMap_append]
+
+/-- **Every premise of `ΓsndC c`** is an item of `itemsSound c`, a definedness instance, or a
+premise of the schemas `dvArityAll` and `domainsSchema`. -/
+theorem mem_itemsSound {c : Semantics} {φ : KoreAML.P} (h : ΓsndC c φ) :
+    (∃ it ∈ itemsSound c, it.pat = φ) ∨ (∃ x : EVar, φ = @definedness KoreAML.Sym _ x) ∨
+      KoreAML.dvArityAll φ ∨ domainsSchema c φ := by
+  have hit : ∀ {p : String × List KoreAML.Item}, p ∈ partsSound c → ∀ it ∈ p.2, it.pat = φ →
+      ∃ it ∈ itemsSound c, it.pat = φ := fun hp it hi he => ⟨it, List.mem_flatMap.mpr ⟨_, hp, hi⟩, he⟩
+  rcases h with ((((((h | h) | h) | h) | h) | h) | h)
   · -- the signature
     rcases h with (⟨it, hi, rfl⟩ | ⟨x, rfl⟩) | h
-    · exact .inl (hit (p := ("sig", sigItems c)) (by unfold parts; exact .head _) it hi rfl)
+    · exact .inl (hit (p := ("sig", sigItems c)) (by unfold partsSound; exact .head _) it hi rfl)
     · exact .inr (.inl ⟨x, rfl⟩)
     · exact .inr (.inr (.inl h))
   · -- the constructors
     rcases h with ⟨it, hi, rfl⟩ | ⟨x, rfl⟩
-    · exact .inl (hit (p := ("cons", consItemsK c)) (by unfold parts; exact .tail _ (.head _)) it hi rfl)
+    · exact .inl (hit (p := ("cons", consItemsK c)) (by unfold partsSound; exact .tail _ (.head _)) it hi rfl)
     · exact .inr (.inl ⟨x, rfl⟩)
   · -- the domains
     by_cases hj : ∃ k ∈ c.allColls, φ = collNoJunk c k
     · obtain ⟨k, hk, rfl⟩ := hj
-      refine .inl (hit (p := ("colls", collItems c)) (by unfold parts; exact .tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+      refine .inl (hit (p := ("colls", collItems c))
+        (by unfold partsSound; exact .tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
         (patItem s!"no-junk {c.sortName k.sort}" "Coll-NoJunk" (collNoJunk c k)) ?_ rfl)
       exact List.mem_flatMap.mpr ⟨k, hk, List.mem_cons_self⟩
-    · exact .inr (.inr (.inr (.inl ⟨h, hj⟩)))
+    · exact .inr (.inr (.inr ⟨h, hj⟩))
   · -- the collections
     obtain ⟨k, hk, hφ⟩ := h
-    refine .inl (hit (p := ("colls", collItems c)) (by unfold parts; exact .tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+    refine .inl (hit (p := ("colls", collItems c))
+      (by unfold partsSound; exact .tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
       (patItem s!"coll-axiom {c.sortName k.sort}" "Coll-Axiom" φ) ?_ rfl)
     exact List.mem_flatMap.mpr ⟨k, hk, List.mem_cons_of_mem _ (List.mem_map_of_mem hφ)⟩
   · -- the functions
     rcases h with ⟨it, hi, rfl⟩ | ⟨x, rfl⟩
-    · exact .inl (hit (p := ("fns", fnItems c)) (by unfold parts; exact .tail _ (.tail _ (.head _))) it hi rfl)
+    · exact .inl (hit (p := ("fns", fnItems c)) (by unfold partsSound; exact .tail _ (.tail _ (.head _))) it hi rfl)
     · exact .inr (.inl ⟨x, rfl⟩)
   · -- the rules
     rcases h with ⟨it, hi, rfl⟩ | ⟨x, rfl⟩
-    · exact .inl (hit (p := ("rules", ruleItems c)) (by unfold parts; exact .tail _ (.tail _ (.tail _ (.head _)))) it hi rfl)
+    · exact .inl (hit (p := ("rules", ruleItems c))
+        (by unfold partsSound; exact .tail _ (.tail _ (.tail _ (.head _)))) it hi rfl)
     · exact .inr (.inl ⟨x, rfl⟩)
-  · -- the fallback
-    exact .inr (.inr (.inr (.inr h)))
+  · -- the closure of Bool
+    obtain ⟨h1, h2, rfl⟩ := h
+    refine .inl (hit (p := ("cl", clItems c))
+      (by unfold partsSound; exact .tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+      (patItem "bool-closed" "Bool-Closed" (boolClosed c)) ?_ rfl)
+    simp [clItems, h1, h2]
 
+/-- **Every premise of `Γc c ∪ Γstep c`** is an item of `items c`, a definedness instance, or a
+premise of one of the three schemas: `mem_itemsSound` at `ΓsndC`, and the closure's item. -/
+theorem mem_items {c : Semantics} {φ : KoreAML.P} (h : (Γc c ∪ Γstep c) φ) :
+    (∃ it ∈ items c, it.pat = φ) ∨ (∃ x : EVar, φ = @definedness KoreAML.Sym _ x) ∨
+      KoreAML.dvArityAll φ ∨ domainsSchema c φ ∨ ΓFallback c φ := by
+  rcases h with h | h
+  · rcases sndC_or_fallback h with h | h
+    · rcases mem_itemsSound h with ⟨it, hi, he⟩ | h | h | h
+      · exact .inl ⟨it, by rw [items_eq]; exact List.mem_append_left _ hi, he⟩
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inr (.inr (.inr h)))
+  · exact .inl ⟨stepClosureItem c, by rw [items_eq]; exact List.mem_append_right _ (List.mem_singleton_self _),
+      h.symm⟩
 
 /-! ## Family 1: renaming and inclusion -/
 
@@ -535,27 +652,127 @@ theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadi
   simp only [tieCheck, items, List.all_flatMap, witness_isSome]
   rfl
 
+/-! ### The sound check, the closure's check and the complete check -/
+
+/-- **The sound part's checker**: the detached names are detached (`detachedB`), and every own item
+of `itemsSound c` is certified by family 1 from the text's finite sentences. It reads neither the
+closure's item nor a fallback premise. -/
+def tieCheckSound (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) : Bool :=
+  let G := kgroups (groups Rs Cs k)
+  detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G k c)
+
+/-- The closure's item passes. -/
+def closureOK (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) : Bool :=
+  itemOK (kgroups (groups Rs Cs k)) k c (stepClosureItem c)
+
+/-- **The complete checker**: the sound part and the closure. It is `tieCheck`
+(`tieCheckComplete_eq`). -/
+def tieCheckComplete (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) : Bool :=
+  tieCheckSound Rs Cs k c && closureOK Rs Cs k c
+
+theorem tieCheckComplete_eq (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) : tieCheckComplete Rs Cs k c = tieCheck Rs Cs k c := by
+  simp only [tieCheckComplete, tieCheckSound, closureOK, tieCheck, items_eq, List.all_append,
+    List.all_cons, List.all_nil, Bool.and_true, Bool.and_assoc]
+
+/-- `tieCheckSound` part by part, through the witnesses `tiecount` reports. -/
+theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) :
+    tieCheckSound Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
+      p.2.all fun it => !own k c it.pat ||
+        (witness (kgroups (groups Rs Cs k)) (kp it.pat)).isSome) := by
+  simp only [tieCheckSound, itemsSound, List.all_flatMap, witness_isSome]
+  rfl
+
+/-- `closureOK` through the closure item's witness. -/
+theorem closureOK_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) :
+    closureOK Rs Cs k c = (!own k c (stepClosureItem c).pat ||
+      (witness (kgroups (groups Rs Cs k)) (kp (stepClosureItem c).pat)).isSome) := by
+  simp only [closureOK, itemOK, witness_isSome]
+
+theorem detachedB_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
+    {k : Kore.Definition} {c : Semantics} (ht : tieCheckSound Rs Cs k c = true) :
+    detachedB c (detSorts k) (detSyms k) = true := by
+  simp only [tieCheckSound, Bool.and_eq_true] at ht
+  exact ht.1
+
+/-- An own item that passes holds in every model of the text's theory. -/
+theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
+    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) {it : KoreAML.Item}
+    (h : itemOK (kgroups (groups Rs Cs k)) k c it = true)
+    (hcl : ∀ σ ∈ psyms it.pat, ¬ detNames k c σ) : I ⊧ᴵ it.pat := by
+  simp only [itemOK, Bool.or_eq_true, Bool.not_eq_true'] at h
+  rcases h with h | h
+  · rw [own_of_clean hcl] at h; cases h
+  · rw [certifyG_kgroups] at h
+    exact certify1_sound h (sat_textSentences hI)
+
+/-- **The sound part of the tie at one pair `tieCheckSound` accepts**: under `SchemaDvArity` and
+`SchemaDomains`, every model of the text's theory is a model of `ΓownSound` at the detached names.
+`SchemaFallback` is not taken because `ΓownSound` holds no fallback premise, not because soundness
+does without them: evaluation through a function's rest reads them (`sat_rest`, FaithfulStep.lean). -/
+theorem ownSound_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
+    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics}
+    (ht : tieCheckSound Rs Cs k c = true)
+    (hdv : SchemaDvArity Rs Cs Hs k c) (hdom : SchemaDomains Rs Cs Hs k c)
+    (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵP ΓownSound c (detNames k c) := by
+  rintro φ ⟨hmem, hcl⟩
+  simp only [tieCheckSound, Bool.and_eq_true, List.all_eq_true] at ht
+  rcases mem_itemsSound hmem with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩ | h | h
+  · exact sat_itemOK hI (ht.2 it hit) hcl
+  · exact sat_definedness hI x
+  · exact hdv M hM I hI _ h hcl
+  · exact hdom M hM I hI _ h hcl
+
+/-- **`Γown` without the closure (`ΓownC`) at one pair `tieCheckSound` accepts**, under the three
+schema hypotheses: the sound part and the own fallback premises. -/
+theorem ownC_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
+    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics}
+    (ht : tieCheckSound Rs Cs k c = true)
+    (hdv : SchemaDvArity Rs Cs Hs k c) (hdom : SchemaDomains Rs Cs Hs k c)
+    (hfb : SchemaFallback Rs Cs Hs k c)
+    (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵP ΓownC c (detNames k c) :=
+  ownC_of_sound (ownSound_of_tieCheckSound ht hdv hdom M I hI) (hfb M hM I hI)
+
 /-- **The forward tie at one accepted pair**: under the three schema hypotheses, every model of the
-text's theory is a model of `Γown` at the detached names. -/
+text's theory is a model of `Γown` at the detached names: `ΓownC` (`ownC_of_tieCheckSound`) and the
+closure's item (`closureOK`), `tieCheck` being `tieCheckComplete`. -/
 theorem own_of_tieCheck {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} (ht : tieCheck Rs Cs k c = true)
     (hdv : SchemaDvArity Rs Cs Hs k c) (hdom : SchemaDomains Rs Cs Hs k c)
     (hfb : SchemaFallback Rs Cs Hs k c)
     (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
     I ⊧ᴵP Γown c (detNames k c) := by
-  intro φ hφ
-  obtain ⟨hmem, hcl⟩ := hφ
-  simp only [tieCheck, itemOK, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true,
-    Bool.not_eq_true'] at ht
-  rcases mem_items hmem with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩ | h | h | h
-  · rcases ht.2 it hit with h | h
-    · rw [own_of_clean hcl] at h; cases h
-    · rw [certifyG_kgroups] at h
-      exact certify1_sound h (sat_textSentences hI)
-  · exact sat_definedness hI x
-  · exact hdv M hM I hI _ h hcl
-  · exact hdom M hM I hI _ h hcl
-  · exact hfb M hM I hI _ h hcl
+  have hc : tieCheckComplete Rs Cs k c = true := (tieCheckComplete_eq Rs Cs k c).trans ht
+  simp only [tieCheckComplete, Bool.and_eq_true] at hc
+  exact own_of_ownC (ownC_of_tieCheckSound hc.1 hdv hdom hfb M I hI) (sat_itemOK hI hc.2)
+
+/-- **The forward tie at the sound part**: for every text and semantics `check` accepts, there are
+registry sorts and hooked symbols, detached as decided, such that every model of the text's theory
+is a model of `ΓownSound` at their names. -/
+def TieForwardSound (T : Kore.Definition → Premises KoreAML.Sym)
+    (check : Kore.Definition → Semantics → Bool) : Prop :=
+  ∀ (k : Kore.Definition) (c : Semantics), check k c = true →
+    ∃ (ss : List Srt) (ks : List Sym), detachedB c ss ks = true ∧
+      ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
+        I ⊧ᴵP T k → I ⊧ᴵP ΓownSound c (DetachedB.names c ss ks)
+
+/-- **`tieCheckSound`'s tie, generic**, from `SchemaDvArity` and `SchemaDomains` at every accepted
+pair. -/
+theorem tieForwardSound_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (Hs : List Spec.HookReadingId)
+    (hdv : ∀ k c, tieCheckSound Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
+    (hdom : ∀ k c, tieCheckSound Rs Cs k c = true → SchemaDomains Rs Cs Hs k c) :
+    TieForwardSound (theory Rs Cs Hs) (tieCheckSound Rs Cs) := fun k c ht =>
+  ⟨detSorts k, detSyms k, detachedB_of_tieCheckSound ht, fun M _ I hI =>
+    ownSound_of_tieCheckSound ht (hdv k c ht) (hdom k c ht) M I hI⟩
 
 /-- **The forward tie, generic** (`TieForwardOwn`), for the text's full theory under the chosen
 readings, from one hypothesis per schema part at every accepted pair. -/
@@ -571,6 +788,15 @@ theorem tieForwardOwn_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     exact ht.1
   exact ⟨detSorts k, detSyms k, hd, fun M _ I hI =>
     own_of_tieCheck ht (hdv k c ht) (hdom k c ht) (hfb k c ht) M I hI⟩
+
+/-- **`tieCheckComplete`'s tie** is `tieForwardOwn_of`'s: the checker is `tieCheck`. -/
+theorem tieForwardOwn_complete (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (Hs : List Spec.HookReadingId)
+    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
+    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
+    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c) :
+    M1.TieForwardOwn (theory Rs Cs Hs) (tieCheckComplete Rs Cs) := fun k c ht =>
+  tieForwardOwn_of Rs Cs Hs hdv hdom hfb k c ((tieCheckComplete_eq Rs Cs k c).symm.trans ht)
 
 /-- **Soundness over the text's full theory** at an accepted pair, for a semantics `coreOK` accepts
 whose functions meet `FnHyp`, under the three schema hypotheses
