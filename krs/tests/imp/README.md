@@ -152,7 +152,8 @@ The gate pins one snapshot per layer:
 - `native-claims` (IMP.5): `kprove --dry-run` on the emitted claims, storing the `spec.kore` the native comparator merges.
   The spec module imports only the emitted definition: the emitted claims spell every `Id` token as `#token`, so they need no upstream `Id` syntax;
 - `behavior` (IMP.6): every `kast` and `krun` run of both routes, storing their output;
-- `proofs` (IMP.7): the two `kompile` runs, the 21 reference, 21 actual, and 21 dry-run `kprove` runs, the residual KORE `kprove` run of each incomplete proof, and the 21 `kore-exec` runs on the native build.
+- `proofs` (IMP.7): the two `kompile` runs, the 21 reference, 21 actual, and 21 dry-run `kprove` runs, the residual KORE `kprove` run of each incomplete proof with the claim KORE of that same run (its `--temp-dir` `spec.kore`, which `--debug` keeps), and the 21 `kore-exec` runs on the native build.
+  A residual's free variables are its claim's, so `krs-gate proof compare-patterns` renames each residual with the claim its own run proved as context, after checking that the two claims are one claim in those names.
   Each proof's exit status is in the manifest, and its JSON result and emitted claim are stored one member per line, without source locations, so a proof result reads and diffs as text;
 - `frontend-diagnostic` (IMP.8): the `kompile` run of the K frontend probe's induced spec failure.
 

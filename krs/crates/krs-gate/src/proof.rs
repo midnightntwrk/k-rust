@@ -13,8 +13,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::kore_compare::normalize_standalone_pattern;
 use k_rust::kore::ast::{Attributes, Definition, Module, Pattern, Sentence};
+use k_rust::kore::canonical::normalize_with_context;
 use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::printer::Printer;
 
@@ -51,8 +51,10 @@ pub fn run(mut arguments: impl Iterator<Item = OsString>) -> Result<(), Box<dyn 
         "compare-patterns" => {
             let left = path(arguments.next(), "missing left proof result")?;
             let right = path(arguments.next(), "missing right proof result")?;
+            let left_spec = path(arguments.next(), "missing left proof's spec.kore")?;
+            let right_spec = path(arguments.next(), "missing right proof's spec.kore")?;
             no_more(arguments)?;
-            compare_patterns(&left, &right)
+            compare_patterns(&left, &right, &left_spec, &right_spec)
         }
         command => Err(failure(format!(
             "unknown command {command:?}; expected split, classify, assert-spec, or compare-patterns"
@@ -117,18 +119,64 @@ fn assert_spec(
     Ok(())
 }
 
-fn compare_patterns(left: &Path, right: &Path) -> Result<(), Box<dyn Error>> {
-    let mut left_pattern = parse_pattern(&fs::read_to_string(left)?)?;
-    let mut right_pattern = parse_pattern(&fs::read_to_string(right)?)?;
-    normalize_residual_pattern(&mut left_pattern);
-    normalize_residual_pattern(&mut right_pattern);
-    normalize_standalone_pattern(&mut left_pattern);
-    normalize_standalone_pattern(&mut right_pattern);
-    if left_pattern != right_pattern {
+/// Compare two proofs' residuals, each with the claim its run proved (the one claim of its
+/// `spec.kore`).
+///
+/// A residual's free variables are its claim's: each stands for the value the claim gave it, so
+/// two residuals agree only where they say the same of the same claim variables. Each residual is
+/// therefore renamed with its own claim as context ([`normalize_with_context`]): a claim variable
+/// is named by its first free occurrence in the claim, whatever each run wrote it as (a claim's
+/// anonymous variable has no name of its own, and each frontend gives it one). That pairs the two
+/// residuals' claim variables only if the two claims are one claim in those names, which is
+/// checked first.
+fn compare_patterns(
+    left: &Path,
+    right: &Path,
+    left_spec: &Path,
+    right_spec: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let left_claim = only_claim(left_spec)?;
+    let right_claim = only_claim(right_spec)?;
+    if residual_form(&left_claim, &left_claim) != residual_form(&right_claim, &right_claim) {
+        return Err(failure(
+            "the two proofs' claims differ, so their residuals' claim variables cannot be paired",
+        ));
+    }
+    let left_pattern = parse_pattern(&fs::read_to_string(left)?)?;
+    let right_pattern = parse_pattern(&fs::read_to_string(right)?)?;
+    if residual_form(&left_pattern, &left_claim) != residual_form(&right_pattern, &right_claim) {
         return Err(failure("normalized parsed proof-result patterns differ"));
     }
     println!("PASS proof patterns: normalized parsed results are identical");
     Ok(())
+}
+
+/// `pattern` renamed with `claim` as its context, then with its conjunctions and maps ordered.
+fn residual_form(pattern: &Pattern, claim: &Pattern) -> Pattern {
+    let mut pattern = pattern.clone();
+    normalize_with_context(&mut pattern, claim);
+    normalize_residual_pattern(&mut pattern);
+    pattern
+}
+
+/// The pattern of the one claim of the definition in `spec`.
+fn only_claim(spec: &Path) -> Result<Pattern, Box<dyn Error>> {
+    let definition = parse_definition(&fs::read_to_string(spec)?)?;
+    let mut claims = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Claim { pattern, .. } => Some(pattern.as_ref().clone()),
+            _ => None,
+        });
+    match (claims.next(), claims.next()) {
+        (Some(claim), None) => Ok(claim),
+        _ => Err(failure(format!(
+            "{} does not hold exactly one claim",
+            spec.display()
+        ))),
+    }
 }
 
 fn normalize_residual_pattern(pattern: &mut Pattern) {
@@ -521,5 +569,73 @@ mod tests {
             outputs.push((definition, spec));
         }
         assert_eq!(outputs[0], outputs[1]);
+    }
+
+    /// Residuals compare in their claims' names: a claim variable is paired by its place in the
+    /// claim, whatever each side writes it as, and two different claims pair nothing.
+    #[test]
+    fn residuals_compare_in_their_claims_names() {
+        let temporary = krs_test_support::temp_dir();
+        let directory = temporary.path();
+        let write = |name: &str, text: String| {
+            let path = directory.join(name);
+            fs::write(&path, text).unwrap();
+            path
+        };
+        let spec = |name: &str, claims: &[&str]| {
+            let mut sentences = String::new();
+            for claim in claims {
+                sentences.push_str("  claim{} ");
+                sentences.push_str(claim);
+                sentences.push_str(" []\n");
+            }
+            write(
+                name,
+                format!(
+                    "[]\nmodule M\n  sort SortS{{}} []\n  symbol Lblf{{}}(SortS{{}}, SortS{{}}) : SortS{{}} []\n{sentences}endmodule []\n"
+                ),
+            )
+        };
+        let claim = |first: &str, second: &str, right: &str| {
+            format!(
+                "\\equals{{SortS{{}}, SortS{{}}}}(Lblf{{}}({first}:SortS{{}}, {second}:SortS{{}}), {right}:SortS{{}})"
+            )
+        };
+        let residual = |name: &str, first: &str, second: &str| {
+            write(
+                name,
+                format!("Lblf{{}}({first}:SortS{{}}, {second}:SortS{{}})"),
+            )
+        };
+        let named = spec("named.kore", &[&claim("VarX", "VarY", "VarX")]);
+        let ordered = residual("ordered.kore", "VarX", "VarY");
+        let swapped = residual("swapped.kore", "VarY", "VarX");
+        assert!(compare_patterns(&ordered, &ordered, &named, &named).is_ok());
+        let error = compare_patterns(&ordered, &swapped, &named, &named).unwrap_err();
+        assert!(error.to_string().contains("patterns differ"));
+
+        // One claim whose second variable each side writes otherwise.
+        let generated = spec("generated.kore", &[&claim("VarX", "VarGen0", "VarX")]);
+        let counted = spec("counted.kore", &[&claim("VarX", "VarCounter7", "VarX")]);
+        let left = residual("left.kore", "VarGen0", "VarX");
+        let right = residual("right.kore", "VarCounter7", "VarX");
+        assert!(compare_patterns(&left, &right, &generated, &counted).is_ok());
+
+        let other = spec("other.kore", &[&claim("VarX", "VarY", "VarY")]);
+        let error = compare_patterns(&ordered, &ordered, &named, &other).unwrap_err();
+        assert!(error.to_string().contains("claims differ"));
+
+        for (name, claims) in [
+            ("none.kore", Vec::new()),
+            (
+                "two.kore",
+                vec![claim("VarX", "VarY", "VarX"), claim("VarX", "VarY", "VarY")],
+            ),
+        ] {
+            let claims: Vec<&str> = claims.iter().map(String::as_str).collect();
+            let path = spec(name, &claims);
+            let error = compare_patterns(&ordered, &ordered, &path, &named).unwrap_err();
+            assert!(error.to_string().contains("exactly one claim"));
+        }
     }
 }

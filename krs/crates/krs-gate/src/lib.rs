@@ -13,7 +13,7 @@
 //! `krs-gate proof split DEFINITION OUTPUT-DIR MODULE SPEC-MODULE LABEL...` extracts one-claim specifications and a claim-free definition through [`proof`].
 //! `krs-gate proof classify RESULT` parses and classifies a proof result through [`proof`].
 //! `krs-gate proof assert-spec SPEC SPEC-MODULE MODULE LABEL` validates a specification's module, import, and claim through [`proof`].
-//! `krs-gate proof compare-patterns LEFT RIGHT` compares normalized proof residuals through [`proof`] and [`kore_compare::normalize_standalone_pattern`].
+//! `krs-gate proof compare-patterns LEFT RIGHT LEFT-SPEC RIGHT-SPEC` compares two proof residuals, each renamed with the claim its spec holds as context, through [`proof`] and [`k_rust::kore::canonical::normalize_with_context`].
 //! The proof commands use [`k_rust::kore::parser::parse_definition`], [`k_rust::kore::parser::parse_pattern`], and [`k_rust::kore::printer::Printer`] to read and write their artifacts.
 //!
 //! # Session protocol

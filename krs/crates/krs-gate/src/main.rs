@@ -12,7 +12,7 @@ const USAGE: &str = "usage:
   krs-gate proof split DEFINITION OUTPUT-DIR MODULE SPEC-MODULE LABEL...
   krs-gate proof classify RESULT
   krs-gate proof assert-spec SPEC SPEC-MODULE MODULE LABEL
-  krs-gate proof compare-patterns LEFT RIGHT";
+  krs-gate proof compare-patterns LEFT RIGHT LEFT-SPEC RIGHT-SPEC";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let mut arguments = env::args_os().skip(1);

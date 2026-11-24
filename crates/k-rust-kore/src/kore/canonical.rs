@@ -10,11 +10,11 @@
 //! - `\or` and `\and` are associative and commutative: a constructor's no-junk alternatives, a
 //!   constructor no-confusion pair, an `owise` equation's negated competitor disjunction, and,
 //!   for comparison, every nest of one connective at one sort, are ordered.
-//! - Attributes are no part of a sentence's pattern: attribute lists are ordered, and none is
-//!   dropped. Their order can carry meaning only where one key is written twice; ordering may
-//!   reorder such a pair while [`super::query::attribute`] reads the first. What a text that
-//!   repeats a key means is open (kk:t410-two-priority-attributes), and this form identifies
-//!   the two orders.
+//! - The order of attributes is never significant (kore-syntax.md:228): attribute lists are
+//!   ordered, and none is dropped. Two attributes with one key are both kept; a reader that
+//!   takes "the first" of them, as [`super::query::attribute`] does, picks one of two the text
+//!   states alike, which decides an open point of its own (kk:t410-two-priority-attributes) and
+//!   is that reader's defect, not this form's.
 //! - A module's sentences are a set: within a module, the order of non-import sentences is not
 //!   significant (kore-syntax.md:321). They are read as a multiset, which identifies fewer
 //!   texts than a set would.
@@ -36,11 +36,11 @@ use super::query::{sentence_attributes_mut, sentence_patterns_mut};
 
 /// Order `attributes`; none is dropped.
 ///
-/// Attributes with distinct keys say the same whatever their order. Two with one key are both
-/// kept but ordered by their whole pattern, so after this step a reader that takes the first,
-/// as [`super::query::attribute`] does, sees the same one whichever order was written. Whether
-/// that order carries meaning is open (kk:t410-two-priority-attributes), and this step
-/// identifies the two orders (see the module documentation).
+/// The order of attributes is never significant (kore-syntax.md:228), so ordering them keeps
+/// what the sentence says. Two with one key are both kept, ordered by their whole pattern; a
+/// reader that takes the first of them, as [`super::query::attribute`] does, picks one of two
+/// the text states alike (kk:t410-two-priority-attributes), which is that reader's defect, not
+/// this step's.
 pub fn sort_attributes(attributes: &mut Attributes) {
     attributes.0.sort();
 }
@@ -508,7 +508,7 @@ fn no_confusion_conjunct_key(pattern: &Pattern) -> (Symbol, Vec<Sort>) {
     (symbol.clone(), sorts)
 }
 
-/// Normalize one standalone pattern, such as a proof's result: adjacent existential binders
+/// Normalize one standalone pattern, read on its own: adjacent existential binders
 /// commute, then every variable is renamed in order of first occurrence; all remaining
 /// structure is exact.
 ///
@@ -516,10 +516,120 @@ fn no_confusion_conjunct_key(pattern: &Pattern) -> (Symbol, Vec<Sort>) {
 /// patterns exactly when one is the other under an injective renaming of all its variables.
 /// That keeps the meaning only of a pattern read on its own. Where a pattern's free variables
 /// are shared with something outside it, such as a proof residual whose free variables are its
-/// claim's, this form identifies `P(x, y)` with `P(y, x)`, which can differ in meaning there.
+/// claim's, this form identifies `P(x, y)` with `P(y, x)`, which can differ in meaning there;
+/// such a pattern is compared by [`normalize_with_context`].
 pub fn normalize_standalone_pattern(pattern: &mut Pattern) {
     normalize_commuting_exists(pattern);
     alpha_normalize_pattern(pattern, &mut Names::default());
+}
+
+/// Rename the variables of `pattern`, which shares its free variables with `context` (a proof
+/// residual with the claim it was proved from), so that its names depend only on its context.
+///
+/// A free variable of `context` is the context's: in a residual, a claim variable stands for the
+/// value the claim gave it, so two residuals agree only where they say the same of the same
+/// claim variables. Each one is named after its first free occurrence in `context`
+/// (`VarContext<i>`), the same table renaming both, so that table is a renaming of the pair, not
+/// of `pattern` alone; it identifies `P(x, y)` and `P(y, x)` only where the context does too.
+/// A free variable of `pattern` that `context` does not have is `pattern`'s own; those are named
+/// in order of their first free occurrence in `pattern` (`VarFree<j>`). Such a variable is shared
+/// with nothing outside `pattern`, so the quantifier that closes it (in a proof residual, the
+/// universal closure of the obligation it states) covers `pattern` alone, and quantifiers of one
+/// kind over one pattern commute: any injective renaming among these variables keeps what the
+/// pattern says, which is why they, unlike the context's, may be renamed. Each binder gets a name of
+/// its own, in preorder (`VarBound<k>`), and so does every occurrence it binds, so a bound name
+/// never depends on what it was written as and never captures.
+///
+/// The three name families are disjoint and each is injective, so the renaming is injective on the
+/// pair. Two residuals compared this way are compared in the same names only when their contexts
+/// are equal under the same renaming of themselves ([`normalize_with_context`] of the context
+/// with itself as its context), which a caller checks.
+///
+/// Adjacent existential binders are first ordered ([`normalize_commuting_exists`]), which does
+/// not depend on their names.
+pub fn normalize_with_context(pattern: &mut Pattern, context: &Pattern) {
+    let mut free = BTreeMap::new();
+    for variable in free_in_order(context) {
+        let name = format!("VarContext{}", free.len());
+        free.insert(variable, name);
+    }
+    let mut own = 0;
+    for variable in free_in_order(pattern) {
+        free.entry(variable).or_insert_with(|| {
+            own += 1;
+            format!("VarFree{}", own - 1)
+        });
+    }
+    normalize_commuting_exists(pattern);
+    rename_in_scope(pattern, &mut Vec::new(), &free, &mut 0);
+}
+
+/// The free variables of `pattern`, each once, in order of first free occurrence (preorder).
+fn free_in_order(pattern: &Pattern) -> Vec<Variable> {
+    fn walk(pattern: &Pattern, bound: &mut Vec<Variable>, output: &mut Vec<Variable>) {
+        match pattern {
+            Pattern::Variable(variable) => {
+                if !bound.contains(variable) && !output.contains(variable) {
+                    output.push(variable.clone());
+                }
+            }
+            Pattern::Exists { variable, body, .. }
+            | Pattern::Forall { variable, body, .. }
+            | Pattern::Mu { variable, body }
+            | Pattern::Nu { variable, body } => {
+                bound.push((**variable).clone());
+                walk(body, bound, output);
+                bound.pop();
+            }
+            _ => {
+                for child in super::walk::children(pattern) {
+                    walk(child, bound, output);
+                }
+            }
+        }
+    }
+    let mut output = Vec::new();
+    walk(pattern, &mut Vec::new(), &mut output);
+    output
+}
+
+/// Rename every variable of `pattern`: a bound one after its binder's new name, the innermost
+/// binder of that variable first; a free one by `free`.
+fn rename_in_scope(
+    pattern: &mut Pattern,
+    scope: &mut Vec<(Variable, String)>,
+    free: &BTreeMap<Variable, String>,
+    next: &mut usize,
+) {
+    match pattern {
+        Pattern::Variable(variable) => {
+            let name = scope
+                .iter()
+                .rev()
+                .find(|(binder, _)| binder == variable)
+                .map(|(_, name)| name)
+                .or_else(|| free.get(variable))
+                .expect("every free variable is named")
+                .clone();
+            variable.name = name;
+        }
+        Pattern::Exists { variable, body, .. }
+        | Pattern::Forall { variable, body, .. }
+        | Pattern::Mu { variable, body }
+        | Pattern::Nu { variable, body } => {
+            let name = format!("VarBound{next}");
+            *next += 1;
+            scope.push(((**variable).clone(), name.clone()));
+            rename_in_scope(body, scope, free, next);
+            scope.pop();
+            variable.name = name;
+        }
+        _ => {
+            for child in children_mut(pattern) {
+                rename_in_scope(child, scope, free, next);
+            }
+        }
+    }
 }
 
 /// Order every run of adjacent existential binders in `pattern`.
@@ -1237,5 +1347,75 @@ mod tests {
             unreachable!()
         };
         assert_eq!(attributes.0, [attribute]);
+    }
+
+    fn in_context(pattern: &Pattern, context: &Pattern) -> Pattern {
+        let mut pattern = pattern.clone();
+        normalize_with_context(&mut pattern, context);
+        pattern
+    }
+
+    fn exists(name: &str, body: Pattern) -> Pattern {
+        Pattern::Exists {
+            sort: sort(),
+            variable: Box::new(Variable {
+                kind: VariableKind::Element,
+                name: name.to_owned(),
+                sort: sort(),
+            }),
+            body: Box::new(body),
+        }
+    }
+
+    #[test]
+    fn a_context_variable_keeps_its_place_in_the_context() {
+        let claim = application("f", vec![variable("X"), variable("Y")]);
+        let residual = application("g", vec![variable("X"), variable("Y")]);
+        let swapped = application("g", vec![variable("Y"), variable("X")]);
+        assert_ne!(in_context(&residual, &claim), in_context(&swapped, &claim));
+        // The same residual of a claim that names its variables otherwise.
+        let renamed_claim = application("f", vec![variable("A"), variable("B")]);
+        let renamed = application("g", vec![variable("A"), variable("B")]);
+        assert_eq!(
+            in_context(&residual, &claim),
+            in_context(&renamed, &renamed_claim)
+        );
+        assert_eq!(
+            in_context(&claim, &claim),
+            in_context(&renamed_claim, &renamed_claim)
+        );
+    }
+
+    #[test]
+    fn a_context_variable_written_otherwise_on_each_side_is_paired_by_its_place() {
+        // One claim, its anonymous variable written `Gen0` on one side and `Counter7` on the other.
+        let left_claim = application("f", vec![variable("N"), variable("Gen0")]);
+        let right_claim = application("f", vec![variable("N"), variable("Counter7")]);
+        let left = application("g", vec![variable("Gen0"), variable("N")]);
+        let right = application("g", vec![variable("Counter7"), variable("N")]);
+        assert_eq!(
+            in_context(&left_claim, &left_claim),
+            in_context(&right_claim, &right_claim)
+        );
+        assert_eq!(
+            in_context(&left, &left_claim),
+            in_context(&right, &right_claim)
+        );
+    }
+
+    #[test]
+    fn own_free_variables_are_renamed_and_bound_ones_never_capture() {
+        let claim = application("f", vec![variable("Y")]);
+        // A residual's own free variables, which the claim does not have, are renamed.
+        assert_eq!(
+            in_context(&application("g", vec![variable("Fresh1")]), &claim),
+            in_context(&application("g", vec![variable("Fresh2")]), &claim),
+        );
+        // A binder named like a claim variable binds only its own occurrences.
+        let shadowing = exists("Y", application("h", vec![variable("Y"), variable("Y")]));
+        let shared = exists("Z", application("h", vec![variable("Z"), variable("Y")]));
+        let bound = exists("Z", application("h", vec![variable("Z"), variable("Z")]));
+        assert_eq!(in_context(&shadowing, &claim), in_context(&bound, &claim));
+        assert_ne!(in_context(&shadowing, &claim), in_context(&shared, &claim));
     }
 }

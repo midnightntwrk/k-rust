@@ -436,11 +436,20 @@ def native_proof(
 
 def actual_source_kore_result(
     *, k: Snapshot, definition: Path, spec: Path, source: Path, case: Mapping[str, Any], workspace: Path,
-) -> Path:
-    """The KORE residual of an incomplete proof of the actual spec, which requires `source`."""
+) -> tuple[Path, Path]:
+    """The KORE residual of an incomplete proof of the actual spec, which requires `source`,
+    and the claim KORE of that same run.
+
+    A residual's free variables are named as its run's claim names them, so the claim is taken
+    from the run itself (the spec.kore it writes below `--temp-dir`, which `--debug` keeps),
+    stored as written.
+    """
 
     result = workspace / "source-kore-results" / f"{case['name']}.kore"
     result.parent.mkdir(exist_ok=True)
+    temp = workspace / "source-kore-temp" / case["name"]
+    temp.mkdir(parents=True)
+    claim = workspace / "source-kore-specs" / case["name"] / "spec.kore"
     process = k.run(
         f"kprove-kore/{case['name']}", "kprove",
         [
@@ -448,9 +457,14 @@ def actual_source_kore_result(
             "--claims", case["actual_claim"], "--output", "kore",
             "--depth", str(case["bounds"].depth),
             "--branching-allowed", str(case["bounds"].branching_allowed),
+            # K deletes its temp dir on exit unless --debug is given (FileUtil.deleteTempDir).
+            "--temp-dir", temp, "--debug",
             "-I", workspace,
         ],
         timeout=WATCHDOG_SECONDS,
+        outputs=(Output(
+            claim, locate=lambda: unique_file(temp, "spec.kore", f"{case['name']}: kprove-kore"),
+        ),),
         streams={"stderr": reduce_kore_exec_log},
         reads=(definition, source),
     )
@@ -462,8 +476,10 @@ def actual_source_kore_result(
         )
     if not process.stdout.strip():
         raise GateError(f"{case['name']}: source KORE residual is empty")
+    if not claim.is_file():
+        raise GateError(f"{case['name']}: the source KORE residual's run left no spec.kore")
     result.write_text(process.stdout, encoding="utf-8")
-    return result
+    return result, claim
 
 
 def main() -> int:
@@ -631,8 +647,15 @@ def main() -> int:
                 )
             native_statuses[case["name"]] = status
             if status == "incomplete":
-                source_result = results[indices["source_kore"]].get()
-                run([support, "proof", "compare-patterns", source_result, native_result], timeout=120)
+                source_result, source_claim = results[indices["source_kore"]].get()
+                # Each residual is compared with the claim its own run proved, whose variables it shares.
+                run(
+                    [
+                        support, "proof", "compare-patterns", source_result, native_result,
+                        source_claim, native_specs / f"{case['native_label']}.kore",
+                    ],
+                    timeout=120,
+                )
         if set(native_statuses) != {case["name"] for case in cases}:
             raise GateError("native proof coverage is incomplete")
 
