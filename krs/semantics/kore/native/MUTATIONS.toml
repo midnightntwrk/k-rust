@@ -354,7 +354,7 @@ id = "eq-closure-none-taken"
 misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open [premise: ends]. native/controls/c13-t13-uncovered kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule uncoveredBy(false, false, false, false) => evStop(openAt(fnNoEquation()))"
+  find = "rule uncoveredBy(false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))"
   replace = "rule uncoveredBy(false, false, false, false) => vals(.List)"
 
 [[mutation]]

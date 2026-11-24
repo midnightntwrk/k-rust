@@ -15,10 +15,17 @@
 #   valuation", so it bounds f(a) neither from above nor from below: "the point is (2)'s and (3)'s at
 #   those applications". With no one-value fact (kk:t14-total-no-equation's shape needs one), f(a)
 #   may denote nothing or one unnamed element.
-#   The end. As at t13's point, the readings part the ends (closure-none: d's right side has no
-#   value; any-member: d steps to f(a)'s element), so the end is open("kk:t13-fn-no-equation")
-#   (../SCHEMA.md 2.3, `open`). e' is not reached: were the owise equation read as unrestricted
-#   beside a self-equation, f(a) = b would be the end's value, {b}.
+#   The open set. As at t13's point, the readings part the ends (closure-none: d's right side has no
+#   value; any-member: d steps to f(a)'s element), so t13 is in the set of entries whose readings
+#   give different ends (../SCHEMA.md 2.3, `open`). It is not the whole set, as far as anything here
+#   shows: under closure-none the empty right side also meets kk:t03-applied-rule-blocks's point (its
+#   readings give {} and {d}), and under any-member the run goes on from an element no sentence names.
+#   e' is not reached: were the owise equation read as unrestricted beside a self-equation, f(a) = b
+#   would be the value, and the end {b}.
+#   The end, an interim. The open set is known only from below. Ruling (a) of k-rust-a8 with KCore
+#   on open-set completeness: such a lower bound is unsupported("KK-EQ-OPEN-SET-PARTIAL"), with no id
+#   added for a reading that could not be run. It retires with the KK-EQ-SILENT work (ends that carry
+#   an unnamed application), when any-member is forked with real ends.
 
 [inputs]
 DEF = { "$file" = "c24-self-equation.kore" }
@@ -26,4 +33,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "C24-SELF-EQUATION"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t13-fn-no-equation\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OPEN-SET-PARTIAL\\\"\",\"String\"))" } }]

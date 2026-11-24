@@ -138,8 +138,9 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
 
   A fact holds where the text writes its sentence, in the kompiled forms the entries quote (t397 basis kore.txt:47; t396 basis kore.txt:16-17, 23). These sentences are facts, never rules. A sentence states what it states whatever the attributes carry (t396 reason (3)).
   Where a needed fact is not written:
-  - symbols carrying `constructor{}()` give `open(SetItem("kk:t396-ctor-attribute-alone"))` (apart, one way);
-  - a symbol carrying `functional{}()` gives `open(SetItem("kk:t397-functional-attribute-alone"))` (one value);
+  - symbols carrying `constructor{}()` meet `kk:t396-ctor-attribute-alone`'s point (apart, one way);
+  - a symbol carrying `functional{}()` meets `kk:t397-functional-attribute-alone`'s point (one value);
+  - each is a named silence, met without a fork, so only a lower bound on the open set is known, and the answer is `unsupported("KK-EQ-OPEN-SET-PARTIAL")` ("Readings and ends", below). Before the equation slice's fix round these answered `open` of the one id; no program of the flow ends there;
   - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)). The name is a ticket, not a catalogue id, and what it covers differs by fact:
     - **apart:** `kk:t423-unstated-fact-conditional-end` rules the end. It is one finals list whose patterns carry the missing fact as a condition (the start inside the rule's left side, or outside it), the same in every model, though what the list denotes varies. kore.k does not compute such a list. Until the normal form of a conditioned pattern is ruled, every executor answers `unsupported` where a conditioned end is due (`../SCHEMA.md` 2.3, "The patterns"), so the ticket is the interim answer here.
     - **one way:** the same split, on whether the symbol is injective, is a proposal no entry rules.
@@ -166,7 +167,7 @@ kore.k sections 6 to 8. A rule's right side and the start may apply function sym
 - **Premises** are judged by evaluation, to holds, fails or no verdict: `\top`, `\bottom`, `\and`, `\or`, `\not`, `\implies`; `\equals` (the two value sets equal, so an undefined side fails against a value, `kk:c14-fn-undef-requires`); `\in`, which binds where it stands as a conjunct; `\ceil`; `\floor` of a predicate; `\exists` where an `\in` conjunct binds its variable. A failing conjunct decides an `\and` and a holding disjunct an `\or`.
 - **Right sides:** a term over bound variables; `\bottom` (empty, `kk:t128-eq-rhs-bottom`); `\and` of a term and a predicate, the ensures (`kk:t15-eq-ensures`: an equation whose ensures fails still applies and blocks); `\or`, the union. An argument that denotes nothing makes its application denote nothing (`kk:t10-fn-innermost`).
 - **The start** is evaluated first; one that denotes nothing gives `done(.Set)` (`kk:t07-undefined-initial-term`). A left side applying a function symbol stays `unsupported("KK-WAVE0-S2")`.
-- **An uncovered application** (no member, no equality), in order: a sentence kore.k does not read applies f, `unsupported("KK-EQ-OFF-FORM")`; f's one-value fact is written, `unsupported("KK-EQ-SILENT")` (`kk:t14-total-no-equation`'s settled silent point, whose end is the unnamed application; slice 1 carries no such end); f carries `functional{}()`, `open` of `kk:t397-functional-attribute-alone`; f carries `total{}()`, `unsupported("KK-EQ-TOTAL-ATTR")`; otherwise `open` of `kk:t13-fn-no-equation`.
+- **An uncovered application** (no member, no equality), in order: a sentence kore.k does not read applies f, `unsupported("KK-EQ-OFF-FORM")`; f's one-value fact is written, `unsupported("KK-EQ-SILENT")` (`kk:t14-total-no-equation`'s settled silent point, whose end is the unnamed application; slice 1 carries no such end); f carries `functional{}()`, `kk:t397-functional-attribute-alone`'s point; f carries `total{}()`, `unsupported("KK-EQ-TOTAL-ATTR")`; otherwise `kk:t13-fn-no-equation`'s point. The two points are named silences, not forked, and the answer at either is `unsupported("KK-EQ-OPEN-SET-PARTIAL")` (below).
 
 #### Readings and ends (section 8)
 
@@ -180,11 +181,15 @@ An open point is open only where its readings give different ends (`../SCHEMA.md
 | `pBlocks` | `kk:t03-applied-rule-blocks` | applied-blocks, undefined-rhs-does-not-block | at a term where no rule of the least matching number gives a value |
 
 `endsOf` is the one place that decides (Q3, by ends):
-- an end that is no end under some reading (an open point met there, or unsupported): that reading's ticket where unsupported, else `unsupported("KK-EQ-ENDS-UNDECIDED")`;
+- an end that is no end under some reading (a named silence met there, or unsupported): that reading's ticket where unsupported, else `unsupported("KK-EQ-OPEN-SET-PARTIAL")`; the parameter's entry is not added for a reading that could not be compared;
 - all readings end (finals, or no model): compared by what they denote, each final an element of the other's by matching or apart facts; all the same gives that end, two different give `open` of the parameter's entry, neither told gives `unsupported("KK-EQ-ENDS-UNDECIDED")`. No model is an end, the same as another and different from every finals;
 - one reading whose end is itself an open set S beside readings that end gives S and the parameter's entry; two such give `unsupported("KK-EQ-ENDS-UNDECIDED")`.
 
 Two equation axioms whose numbers are open, both met in one run, are `unsupported("KK-EQ-S1")`: each entry's readings are stated of one axiom. The set is a K `Set` of Strings built with `SetItem` and `|Set`; no rule matches it.
+
+**Open-set completeness** (k-rust-a8 with KCore, ruling (a)). `open(S)` is answered only where the forks ran every reading to its end, so that S is exact. A named silence, an open point met where it is met without a fork (`openAt`: `kk:t13-fn-no-equation` and `kk:t397-functional-attribute-alone` at an uncovered application, `kk:t396-ctor-attribute-alone` and t397 where matching needs a missing fact), gives only a lower bound: under one of its readings another entry may bear, and kore.k cannot run that reading to its end. The answer there is `unsupported("KK-EQ-OPEN-SET-PARTIAL")`, produced in one place (`partialAnswer`). The closer is the `KK-EQ-SILENT` work, ends that carry an unnamed application (symbolic ends): with them t13's any-member reading is forked with real ends, and the t13 points come back as exact open sets.
+
+**Combining answers of commuting operands** (`worseEv`, and `worse` for the matcher's facts): a fork first; unsupported beside anything is unsupported; no model beside an open is no model (both operands are evaluated under the same readings); two opens combine as the union of their sets, with no ranking between the entries. `endsOf` reads the ends of one parameter's readings by the same cases.
 
 #### Interim tickets
 
@@ -198,6 +203,7 @@ Each is produced in one place and retires with its ruling.
 | `KK-EQ-CYCLE` | a re-entry under a context or through a premise | Q5 |
 | `KK-EQ-TOTAL-ATTR` | an uncovered application of f with `total{}()` and no one-value fact | Q7 |
 | `KK-EQ-ENDS-UNDECIDED` | readings whose ends `endsOf` cannot compare | conditioned ends, or a ruling on combined sets |
+| `KK-EQ-OPEN-SET-PARTIAL` | an open point named without a fork, only a lower bound on the open set known (`partialAnswer`) | the KK-EQ-SILENT work: symbolic ends, then forks with real ends |
 | `KK-EQ-S1` | constructs slice 1 does not read: `\mu`, `\nu`, `\forall`, `\next`, `\rewrites`, `\dv` or a hooked or sort-parametric symbol in a premise or value, an undetermined `\exists`, set variables, unbound variables, a function symbol in an argument pattern, several values in an argument, an equation's unread marks, two open numbers in one run | later slices |
 
 #### Open points of the slice
@@ -208,11 +214,14 @@ Each is produced in one place and retires with its ruling.
 | `kk:t409-priority-not-numeral` | its fork on an equation, and as before on rules |
 | `kk:t214-eq-nonexec-owise` | its fork, where in-order and outside-order give different ends |
 | `kk:t03-applied-rule-blocks` | its fork, where no rule of the least matching number gives a value |
-| `kk:t13-fn-no-equation` | at an uncovered application with no fact and no attribute, met without a fork |
-| `kk:t397-functional-attribute-alone` | as before, and at an uncovered application of a `functional{}()` symbol with no fact |
+| `kk:t13-fn-no-equation` | never as `open`: met without a fork at an uncovered application, `KK-EQ-OPEN-SET-PARTIAL` |
+| `kk:t397-functional-attribute-alone` | never as `open`: a named silence, `KK-EQ-OPEN-SET-PARTIAL` |
+| `kk:t396-ctor-attribute-alone` | never as `open`: a named silence, `KK-EQ-OPEN-SET-PARTIAL` |
 | `kk:t14-total-no-equation` | never: its shape is `KK-EQ-SILENT` |
 
-`kk:t13-fn-no-equation` is named at the point it is met and is not forked on: under its reading closure-none the empty value would also meet t03's point, which the answer does not add (control `c13`).
+`kk:t13-fn-no-equation` is named at the point it is met and is not forked on: under its reading closure-none the empty value would also meet t03's point, and under any-member the run goes on from an unnamed element. So the set is known only from below (controls `c13`, `c24`).
+
+The rewrite axioms' open points (t409, t410, t424, t411 on rules, `prepareAt`) answer `open` of one id where the order varies at the sort, as before the equation slice; they are not read by ends, and whether their set is exact is not shown here.
 
 Every labelled production of `kore-syntax.k` is named by a sentence of `kore.k`, so `krust kcompile -w all --warnings-to-errors` passes with `kore-syntax.k` unchanged.
 VariableShadowsToken is on: every variable at a sort above `KoreId` carries a written cast.
@@ -253,7 +262,7 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
   - `oneWayIn` and `valuesIn` take `worse` over a walk of a pattern's applications, the symbols `symsOf` collected. `worse` keeps its first argument on a tie of rank, so it does not commute over every Why; the Whys it folds there are only `oneWayWhy`'s or only `oneValueWhy`'s, and in each range every rank holds one Why, so it is the maximum, as it was over the Set.
   - Each restated function gives the old answer on every input; the argument is in kore.k beside each, naming the rules it replaces. The old folds were confluent everywhere (a minimum, a disjunction, a maximum over one range), so no program's answer changed.
 
-`kink.lock` records the verdicts (re-recorded by KORE-K-EQUATIONS slice 1, kink-flow of main `0b8df7989`; before it, main `24cf90fa4`, C6-OWISE-200-CONTROL, and `8e19cfb8f`, SPEC-GAP-MIGRATION). The flow has 59 programs: the 41 before and the controls c7 to c24. All 59 meet their expectation (30 finished, 29 refused); none is waived, the gaps being closed. t423 waits under `CONDITIONED_END_WAITS` (expect.ts) and is no program. `coverage` at depth 1 covers 1128 of 1751 obligations (syntax 126 of 139, rules 665 of 1015, requirements 337 of 597; before, 619 of 1016), finds no critical pair, and no flip is derived for a K flow. `run` kills all 40 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done or open or nomodel finished) survive or are unknown, as acceptance alone cannot tell them apart (20 killed, 18 survived, 2 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
+`kink.lock` records the verdicts (re-recorded by KORE-K-EQUATIONS slice 1, kink-flow of main `0b8df7989`; before it, main `24cf90fa4`, C6-OWISE-200-CONTROL, and `8e19cfb8f`, SPEC-GAP-MIGRATION). The flow has 59 programs: the 41 before and the controls c7 to c24. All 59 meet their expectation (28 finished, 31 refused, after the fix round's open-set completeness moved c13 and c24 to `KK-EQ-OPEN-SET-PARTIAL`); none is waived, the gaps being closed. t423 waits under `CONDITIONED_END_WAITS` (expect.ts) and is no program. `coverage` at depth 1 covers 1133 of 1747 obligations (syntax 126 of 139, rules 668 of 1019, requirements 339 of 589; before the equation slice, 619 of 1016), finds no critical pair, and no flip is derived for a K flow. `run` kills all 40 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done or open or nomodel finished) survive or are unknown, as acceptance alone cannot tell them apart (23 killed, 15 survived, 2 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
 
 ```sh
 kink-flow check FLOW.toml --mutations MUTATIONS.toml
@@ -286,7 +295,7 @@ c7 to c24 (KORE-K-EQUATIONS) hold equation axioms of a function symbol f; most r
 | `c10-t211-owise-premise` | e (250) f(a) = b; e' (owise) f(X0) = c under the kompiled owise premise | {b} (the written premise kept: t211's KORE shape) |
 | `c11-t210-tie-agrees` | two owise equations, both b at a | {b} (an agreeing tie, `kk:t210-eq-several-owise`) |
 | `c12-t03-false-ensures` | e (50) f(a) = b ensures a = b; e' (owise) f(X0) = c | `open` of `kk:t03-applied-rule-blocks` ({} or {d}) |
-| `c13-t13-uncovered` | e f(a) = b; d => f(c) | `open` of `kk:t13-fn-no-equation` |
+| `c13-t13-uncovered` | e f(a) = b; d => f(c) | `unsupported("KK-EQ-OPEN-SET-PARTIAL")`, the interim (t13's point met without a fork: the set {t13, ..} known from below) |
 | `c14-t14-silent` | c13 with f's one-value fact | `unsupported("KK-EQ-SILENT")`, the interim |
 | `c15-simplification-claim` | e f(a) = b; s f(a) = c with `simplification{}()` | {b} (a claim, no sentence) |
 | `c16-t214-nonexec` | n (non-executable, 50) f(a) = b; e (owise) f(X0) = c | `open` of `kk:t214-eq-nonexec-owise` ({b} or no model) |
@@ -297,7 +306,7 @@ c7 to c24 (KORE-K-EQUATIONS) hold equation axioms of a function symbol f; most r
 | `c21-t409-equation` | e (`priority{}("-1")`) f(a) = b; e' (50) f(a) = c | `open` of `kk:t409-priority-not-numeral` |
 | `c22-bare-equals-conflict` | e f(a) = b; bare `\equals(f(a), c)` | `nomodel("kk:t12-eq-priority-owise")` |
 | `c23-bare-equals-value` | e f(b) = b; bare `\equals(c, f(a))` | {c} (the equality states the value) |
-| `c24-self-equation` | e (50) f(a) = f(a); e' (owise) f(X0) = b | `open` of t13 (`kk:t13-fn-no-equation` (6)) |
+| `c24-self-equation` | e (50) f(a) = f(a); e' (owise) f(X0) = b | `unsupported("KK-EQ-OPEN-SET-PARTIAL")`, the interim (t13's point, `kk:t13-fn-no-equation` (6), met without a fork) |
 
 kore.k's answer meets each end.
 
@@ -459,6 +468,8 @@ Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, t
 | `native/controls/c22-bare-equals-conflict` | final | equal, equal | 2151 | 1013 |
 | `native/controls/c23-bare-equals-value` | final | equal, equal | 1306 | 1014 |
 | `native/controls/c24-self-equation` | final | equal, equal | 1291 | 1003 |
+
+- KORE-K-EQUATIONS fix round (identity changed: `kore.k`): the 59 records were deleted by hand and written again, 118 of 118 `equal`, 28 `final`, 31 `rejected`. The section's changes are c13's and c24's four rows, from `final` to `rejected` with reason `KK-EQ-OPEN-SET-PARTIAL`. krun wall 0.67 to 2.28 s, scope peak 990 to 1138 MiB, every `oom_kill` 0. `compare --locked` (fresh cache, neither variable set) exits 0. In the table above, c13 and c24 now answer `rejected`.
 
 The table below is KK-POSTL6's and C6-OWISE-200-CONTROL's (the 39 programs before the equation slice; their verdicts are unchanged).
 

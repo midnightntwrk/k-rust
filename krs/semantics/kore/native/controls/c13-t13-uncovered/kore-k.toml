@@ -12,16 +12,19 @@
 #   carries function{}(), so f(c) denotes at most one element (t13 [ruling.kore], the bound
 #   kk:t244-eq-many-valued-no-functional (5) keys on function{}()); whether it denotes none or one,
 #   and which, is open, and no written sentence decides it.
-#   The end. t13's readings part the ends: under closure-none f(c) denotes nothing, and the rule's
-#   right side has no value at d (kk:t02-step-successors [ruling.kore] (3)); under any-member f(c) is
-#   one element the text does not name, and d steps to it. Those give different ends, so the end is
-#   t13's open point, open("kk:t13-fn-no-equation") (../SCHEMA.md 2.3, `open`), the answer the shared
-#   rule of KCore and k-rust-a8 gives where no one-value fact is written ("f(a) may denote nothing.
-#   That is t13's parameter").
-#   Not settled here: under closure-none the rule's empty right side also meets
-#   kk:t03-applied-rule-blocks's point (its readings give {} and {d}), so the set of entries whose
-#   readings part the ends, read exactly, would hold t03 beside t13. The end above names the point
-#   met, t13, and this is reported for KCore.
+#   The open set. t13's readings part the ends: under closure-none f(c) denotes nothing, and the
+#   rule's right side has no value at d (kk:t02-step-successors [ruling.kore] (3)); under any-member
+#   f(c) is one element the text does not name, and d steps to it. So t13 is in the set of entries
+#   whose readings give different ends (../SCHEMA.md 2.3, `open`). It is not the whole set, as far as
+#   anything here shows: under closure-none the empty right side also meets
+#   kk:t03-applied-rule-blocks's point (its readings give {} and {d}), and under any-member the run
+#   goes on from an element no sentence names, where another entry may bear, and no end that holds
+#   such an element is carried.
+#   The end, an interim. The open set is known only from below, {t13} or more. Ruling (a) of
+#   k-rust-a8 with KCore on open-set completeness: where only a lower bound on the open set is known,
+#   the answer is unsupported("KK-EQ-OPEN-SET-PARTIAL"), and no id is added because a reading could
+#   not be run. It retires with the KK-EQ-SILENT work, ends that carry an unnamed application: then
+#   any-member is forked with real ends and this point comes back as an exact open set.
 
 [inputs]
 DEF = { "$file" = "c13-t13-uncovered.kore" }
@@ -29,4 +32,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "C13-T13-UNCOVERED"
 
 [expect]
-ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t13-fn-no-equation\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OPEN-SET-PARTIAL\\\"\",\"String\"))" } }]
