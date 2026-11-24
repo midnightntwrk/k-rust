@@ -1,7 +1,7 @@
 id = "t409-priority-not-numeral"
 kind = "text"
 subject = "A rule whose priority attribute's argument is no non-negative decimal numeral, here priority(-1), beside a rule with no priority attribute: what number the rule has, and so which rule steps a(n). The point kk:t02-step-successors [ruling.kore] (1) leaves open for every priority{}(\"N\") whose N is not digits only (\"-1\", \"+5\", \"x1\", \"\"), and for a priority attribute with no argument, several, or one that is no string literal."
-rests_on = ["kk:t02-step-successors"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors"]
 
 [text]
 files = ["t409-priority-not-numeral.k"]
