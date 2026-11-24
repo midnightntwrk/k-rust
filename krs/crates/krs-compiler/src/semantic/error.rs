@@ -218,6 +218,23 @@ pub enum DescriptorLoweringError {
         /// Exact authored range of the selecting pattern, or of the equation's head.
         range: Option<Box<SourceRange>>,
     },
+    /// An `owise` equation and an equation of its function of a number above 200 can apply to
+    /// one argument: K tries the `owise` one first, and the premise kompile writes for an `owise`
+    /// equation excludes the other, so the native route and the route through the K text would
+    /// give that argument different values
+    /// ([`crate::equation_domain::first_owise_route_split`]).
+    OwiseRouteSplit {
+        /// The equation of the number above 200.
+        rule: Box<StableItemId>,
+        /// The `owise` equation.
+        owise: Box<StableItemId>,
+        /// The other equation's priority.
+        priority: u32,
+        /// The function, rendered.
+        function: String,
+        /// Sole exact authored range of the other equation's priority.
+        range: Option<Box<SourceRange>>,
+    },
     /// Two arms of one function shorthand body's `match` both apply to one
     /// argument and give it different results.
     OverlappingMatchArms {
@@ -1177,6 +1194,11 @@ macro_rules! by_subject_slots {
                 rule: $named_item,
                 ..
             }
+            | DescriptorLoweringError::OwiseRouteSplit {
+                range: $named_range,
+                rule: $named_item,
+                ..
+            }
             | DescriptorLoweringError::InvalidOverload {
                 range: $named_range,
                 production: $named_item,
@@ -1795,6 +1817,20 @@ impl fmt::Display for DescriptorLoweringError {
                 formatter,
                 "alternatives `{first}` and `{second}` of this or-pattern can match the same term with different bindings; K's #Or then is ambiguous (LLVM takes one, Haskell explores both). Make them disjoint or split the rule."
             ),
+            Self::OwiseRouteSplit {
+                rule,
+                owise,
+                priority,
+                function,
+                ..
+            } => write!(
+                formatter,
+                "equation `{}` of `{function}` has priority {priority} and can apply where the `owise` equation `{}` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `{function}`, so the K route would give `{}`'s value there and the native route `{}`'s: the routes disagree",
+                rule.item_name(),
+                owise.item_name(),
+                rule.item_name(),
+                owise.item_name()
+            ),
             Self::NondetGroup { rule, problem, .. } => match problem {
                 NondetGroupProblem::SingleMember { group } => {
                     write!(formatter, "nondet group `{group}` has only one rule")
@@ -2028,6 +2064,7 @@ impl ToDiagnostic for DescriptorLoweringError {
             }
             Self::OverlappingMatchArms { .. } => codes::analysis::OVERLAPPING_MATCH_ARMS,
             Self::AmbiguousOrPattern { .. } => codes::analysis::AMBIGUOUS_OR_PATTERN,
+            Self::OwiseRouteSplit { .. } => codes::analysis::OWISE_ROUTE_SPLIT,
             Self::NondetGroup { .. } => codes::analysis::NONDET_GROUP,
             Self::InvalidOverload { .. } => codes::analysis::INVALID_OVERLOAD,
             Self::MissingPrecedenceChain { .. } => codes::analysis::MISSING_PRECEDENCE_CHAIN,
@@ -2170,6 +2207,12 @@ impl ToDiagnostic for DescriptorLoweringError {
             Self::NondetGroup { rule, .. } | Self::AmbiguousOrPattern { rule, .. } => {
                 diagnostic.with_note(format!("rule: {rule}"))
             }
+            Self::OwiseRouteSplit { rule, owise, .. } => diagnostic
+                .with_note(format!("owise: {owise}"))
+                .with_note(format!("equation above 200: {rule}"))
+                .with_help(
+                    "give the equation a priority below 200, or make the two patterns disjoint",
+                ),
             Self::ConfigurationCount {
                 first: Some(first), ..
             } => diagnostic.with_secondary(

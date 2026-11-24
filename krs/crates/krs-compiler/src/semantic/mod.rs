@@ -805,6 +805,15 @@ pub(crate) fn admit_rules(
             }
         });
     }
+    if let Some(split) = crate::equation_domain::first_owise_route_split(&modules) {
+        return Err(DescriptorLoweringError::OwiseRouteSplit {
+            rule: Box::new(split.equation),
+            owise: Box::new(split.owise),
+            priority: split.priority,
+            function: split.function,
+            range: split.range.map(Box::new),
+        });
+    }
     // In krs-compiler's own test builds, the guard families' reading of
     // equation pairs is checked to contain every pair the equation check finds
     // may both apply. Other crates' tests check it explicitly through

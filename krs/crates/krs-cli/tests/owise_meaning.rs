@@ -448,31 +448,37 @@ fn check(target: &Path, manifest: &Path) -> Vec<String> {
         .collect()
 }
 
-/// An `isOne` equation and a `pick` transition at priority `priority` beside the preamble's
-/// `owise` ones.
-fn beside_owise(priority: u32) -> String {
+/// An `isOne` equation at priority `priority`, which can apply where the preamble's `owise`
+/// equation does, at `isOne(1)`.
+fn equation_beside_owise(priority: u32) -> String {
     format!(
-        "#[k::requires(int::eq(value, 1))]\n#[k::equation(priority = {priority})]\nfn is_one(k::term![IsOne(value)]: Term<Bool>) -> Term<Bool> {{\n    true\n}}\n\n#[k::rule(priority = {priority}, label = \"pick-numbered\")]\nfn pick_numbered(k::term![ExpSyntax::Pick {{ .. }}]: Term<Exp>) -> Term<Exp> {{\n    1\n}}\n"
+        "#[k::requires(int::eq(value, 1))]\n#[k::equation(priority = {priority})]\nfn is_one(k::term![IsOne(value)]: Term<Bool>) -> Term<Bool> {{\n    true\n}}\n"
     )
 }
 
-/// A probe of the order KRS's analyses give `isOne`'s equations: `probe(1)` is `true` and
-/// `false` at once exactly where `isOne(1)` is `false`.
-const PROBE: &str = r#"
-#[k::function(total, sort = Bool, syntax = "probe({value})")]
-pub struct Probe {
-    pub value: Term<Int>,
+/// A `pick` transition at priority `priority`, which can apply where the preamble's `owise`
+/// transition does.
+fn transition_beside_owise(priority: u32) -> String {
+    format!(
+        "#[k::rule(priority = {priority}, label = \"pick-numbered\")]\nfn pick_numbered(k::term![ExpSyntax::Pick {{ .. }}]: Term<Exp>) -> Term<Exp> {{\n    1\n}}\n"
+    )
 }
 
-#[k::requires(int::eq(value, 1) && !IsOne(value))]
-#[k::equation]
-fn probe_one(k::term![Probe(value)]: Term<Bool>) -> Term<Bool> {
-    true
+/// An `owise` equation and one of priority 250 whose patterns no one argument matches.
+const DISJOINT_EQUATIONS: &str = r#"
+#[k::function(partial, sort = Int, syntax = "kind({value})")]
+pub struct Kind {
+    pub value: Term<Exp>,
 }
 
-#[k::equation]
-fn probe_any(k::term![Probe(_)]: Term<Bool>) -> Term<Bool> {
-    false
+#[k::equation(owise)]
+fn kind_go(k::term![Kind(ExpSyntax::Go { .. })]: Term<Int>) -> Term<Int> {
+    0
+}
+
+#[k::equation(priority = 250)]
+fn kind_pick(k::term![Kind(ExpSyntax::Pick { .. })]: Term<Int>) -> Term<Int> {
+    1
 }
 "#;
 
@@ -495,9 +501,12 @@ fn pick_one(target: &Path, manifest: &Path) -> String {
 /// beside one of 200 with no order between them (kk:t248-owise-beside-prio200), and before one of
 /// a number above 200 (kk:t211-eq-owise-prio250, kk:t426-eq-owise-beside-numbered-sibling).
 ///
-/// - Above 200 the `owise` sentence is tried first: the package is accepted, `pick(1)` steps by
-///   the `owise` rule to 0, and KRS's analyses evaluate `isOne(1)` by the `owise` equation, so
-///   the probe's two equations both apply to `probe(1)`.
+/// - Above 200 the `owise` transition is tried first: the package is accepted and `pick(1)` steps
+///   by the `owise` rule to 0. An `owise` equation is tried first too, but the premise kompile
+///   writes for it excludes every other equation of its function (kk:t211-eq-owise-prio250's
+///   frontend difference), so an equation above 200 that can apply where it does is refused: the
+///   K route would give that equation's value there. One whose pattern it cannot match is
+///   accepted.
 /// - At 200 the two are of one priority and go through the overlap check, which refuses an
 ///   overlap of two rules, and of two equations with different results.
 /// - Below 200 the `owise` sentence comes after: accepted, and `pick(1)` steps to 1.
@@ -506,15 +515,20 @@ fn owise_is_ordered_as_the_number_200() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
 
-    let above = package(&temporary.path().join("above"), &beside_owise(250));
+    let above = package(
+        &temporary.path().join("above"),
+        &format!("{}{DISJOINT_EQUATIONS}", transition_beside_owise(250)),
+    );
     let (success, _, stderr) = krs(target.path(), &above, "check", &[]);
     assert!(success, "{stderr}");
-    let probe = package(
-        &temporary.path().join("probe"),
-        &format!("{}{PROBE}", beside_owise(250)),
-    );
     let refused = [
-        ("above-probe", probe),
+        (
+            "above-equation",
+            package(
+                &temporary.path().join("above-equation"),
+                &equation_beside_owise(250),
+            ),
+        ),
         (
             "at-equation",
             package(
@@ -533,9 +547,10 @@ fn owise_is_ordered_as_the_number_200() {
     .map(|(name, manifest)| format!("{name}:\n{}", check(target.path(), &manifest).join("\n")))
     .join("\n");
     expect_test::expect![[r"
-        above-probe:
-        error[krs::analysis::overlapping-equations]: equations `probe_any` and `probe_one` of `Probe` both apply to `Probe(1)` at the same priority and give it different results, `false` and `true`; equations are unordered, so the definition would state that these are equal. Make the equations disjoint (a pattern, or a `requires` that excludes the argument), or give one of them another priority (`owise` or `priority = N`).
-        --> src/lib.rs:70:23
+        above-equation:
+        error[krs::analysis::owise-route-split]: equation `is_one` of `IsOne` has priority 250 and can apply where the `owise` equation `is_not_one` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `IsOne`, so the K route would give `is_one`'s value there and the native route `is_not_one`'s: the routes disagree
+        --> src/lib.rs:53:26
+        = help: give the equation a priority below 200, or make the two patterns disjoint
         at-equation:
         error[krs::analysis::overlapping-equations]: equations `is_not_one` and `is_one` of `IsOne` both apply to `IsOne(1)` at the same priority and give it different results, `false` and `true`; equations are unordered, so the definition would state that these are equal. Make the equations disjoint (a pattern, or a `requires` that excludes the argument), or give one of them another priority (`owise` or `priority = N`).
         --> src/lib.rs:54:20
@@ -543,7 +558,14 @@ fn owise_is_ordered_as_the_number_200() {
         error[krs::analysis::overlapping-rule-heads]: rules `pick_numbered` and `pick_other` can both apply to the same configuration at the same priority; K would take either one (nondeterminism). If that is intended, put both in one group with `#[k::rule(nondet = NAME)]`; otherwise refine a pattern, add disjoint `where` sorts or complementary requires guards, or order them with `owise` or `priority = N`.
         --> src/lib.rs:44:24"]].assert_eq(&refused);
 
-    let below = package(&temporary.path().join("below"), &beside_owise(150));
+    let below = package(
+        &temporary.path().join("below"),
+        &format!(
+            "{}{}",
+            equation_beside_owise(150),
+            transition_beside_owise(150)
+        ),
+    );
     let (success, _, stderr) = krs(target.path(), &below, "check", &[]);
     assert!(success, "{stderr}");
 
@@ -562,14 +584,77 @@ fn owise_is_ordered_as_the_number_200() {
     .assert_eq(&runs);
 }
 
+/// A `concrete` equation is checked against the equations ordered after it, and `owise` is
+/// ordered as the number 200 (kk:t211-eq-owise-prio250): an equation of 250 comes after it, not
+/// before.
+/// - A `concrete` equation of 250 beside the unrestricted `owise` one has no equation after it;
+///   it can apply where the `owise` one does, which the route split refuses.
+/// - A `concrete` `owise` equation beside an unrestricted one of 250 has that one after it, which
+///   applies where the restriction skips the `owise` one.
+#[test]
+fn a_restricted_equation_is_ordered_against_owise_as_200() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let restricted_above = package(
+        &temporary.path().join("restricted-above"),
+        &equation_beside_owise(250).replace("priority = 250", "priority = 250, concrete"),
+    );
+    let restricted_owise = package(
+        &temporary.path().join("restricted-owise"),
+        &equation_beside_owise(250),
+    );
+    let library = restricted_owise.with_file_name("src/lib.rs");
+    let text = fs::read_to_string(&library).unwrap();
+    fs::write(
+        &library,
+        text.replacen(
+            "#[k::equation(owise)]",
+            "#[k::equation(owise, concrete)]",
+            1,
+        ),
+    )
+    .unwrap();
+    let refused = [
+        ("restricted-above", restricted_above),
+        ("restricted-owise", restricted_owise),
+    ]
+    .map(|(name, manifest)| format!("{name}:\n{}", check(target.path(), &manifest).join("\n")))
+    .join("\n");
+    expect_test::expect![[r"
+        restricted-above:
+        error[krs::analysis::owise-route-split]: equation `is_one` of `IsOne` has priority 250 and can apply where the `owise` equation `is_not_one` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `IsOne`, so the K route would give `is_one`'s value there and the native route `is_not_one`'s: the routes disagree
+        --> src/lib.rs:53:26
+        = help: give the equation a priority below 200, or make the two patterns disjoint
+        restricted-owise:
+        error[krs::analysis::invalid-match-restriction]: equation `is_not_one` is `concrete`, so it is skipped where a binder it restricts is not ground, though it still holds there; equation `is_one`, ordered after it (`priority = 250`), applies wherever `is_not_one` does not, so there it would give the function a value `is_not_one` need not agree with: make `is_one` bare `concrete` too, which skips it wherever `is_not_one` is skipped, or make `is_not_one` a #[k::simplification]
+        --> src/lib.rs:48:22"]].assert_eq(&refused);
+}
+
 /// K's text sets a priority no largest value; KRS's IR carries every `u32`, and nothing between
 /// the source and the native backend narrows it: the largest is accepted, emitted in the K and in
-/// the native KORE, and ranked after `owise`.
+/// the native KORE, and a transition of it is ranked after `owise`.
 #[test]
 fn a_priority_of_2_pow_32_minus_1_reaches_every_route() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
-    let manifest = package(temporary.path(), &beside_owise(u32::MAX));
+    let manifest = package(
+        temporary.path(),
+        &format!(
+            "{}{}",
+            transition_beside_owise(u32::MAX),
+            r#"
+#[k::function(total, sort = Bool, syntax = "isTwo({value})")]
+pub struct IsTwo {
+    pub value: Term<Int>,
+}
+
+#[k::equation(priority = 4294967295)]
+fn is_two(k::term![IsTwo(_)]: Term<Bool>) -> Term<Bool> {
+    false
+}
+"#
+        ),
+    );
     let emitted = manifest.with_file_name("emitted");
     let (success, _, stderr) = krs(
         target.path(),
