@@ -1,0 +1,128 @@
+# KCore's open-point parameter registry (NORTH-STAR, "Open points in execution: strict and default modes").
+#
+# Every executor (KCore's Exec, krust, the kore.k tooling) reads this file. Each open point an execution
+# may meet is a named parameter whose default reading KCore decides. A run uses the default, unless told
+# otherwise, and records the reading it used. Strict mode answers open(<entry>) instead. A default is
+# never part of a text's theory (spec k): it is one named reading, a hypothesis.
+#
+# Fields of each [[parameter]]:
+#   name     a stable descriptive name: the Rust identifier, error code and wire value. Never a catalogue id.
+#   entry    the catalogue entry's full id, kk:<dir> (krs/semantics/kore/texts/<dir>/entry.toml).
+#   default  one of the entry's [[reading]] names; absent when `policy` is set, and while undecided.
+#   policy   instead of `default`: a stated rule that picks one named reading per instance. `picks`
+#            lists every reading it can pick. The run records the reading picked at each instance.
+#   reason   KCore's one-line reason for the default.
+#   status   "decided" | "undecided".
+#   lean     the reading KCore's Lean uses today (provenance for reviewers; not checked).
+#   differs  optional: where another implementation is known or suspected to differ. kore.k's case
+#            records the difference.
+#
+# The readings are not copied here. They are read from the entry's [[reading]] tables, so a change to
+# the catalogue's readings fails the check only when it removes a default or a reading a policy picks.
+# The check (with the full-id checker, L18a):
+#   - every entry exists;
+#   - a decided default, and every policy pick, is one of the entry's [[reading]] names;
+#   - every reading name KCore's Lean uses belongs to an entry with a parameter here;
+#   - names are unique and contain neither "kk:" nor a t<digits> id.
+
+[[parameter]]
+name = "rule-blocks-with-undefined-result"
+entry = "kk:t03-applied-rule-blocks"
+default = "applied-blocks"
+reason = "A competitor then blocks by its left side and conditions alone, so the priority guard never evaluates a right side (which may be partial) and NotApplies stays a decidable predicate of the configuration."
+status = "decided"
+lean = "Step.NotApplies reads neither the right side nor ensures"
+
+[[parameter]]
+name = "hook-at-declared-sort"
+entry = "kk:t207-hook-result-sort"
+default = "hook-carries"
+reason = "A hook means one library operation at every sort it is declared at: one Set theory for library and cell Sets, with idempotence left out at both, as kk:t35 rules for the library. Under dedup's idempotence, a rule `<c> X </c> REST => REST` also matches with REST holding X again, so every cell-removing rule gains a self-loop in every model, which K's runs do not show either. hook-carries' cost is a stop where a step would join overlapping cell-Set collections."
+status = "decided"
+lean = "HookReadingId.cellCollHookCarries; the alternative ReadingId.cellSetDedup adds back the held-open idem sentence"
+differs = "dedup rests on the manual's cell de-duplication text; a reference leg that de-duplicates differs at an overlap"
+
+[[parameter]]
+name = "constructor-attribute-meaning"
+entry = "kk:t396-ctor-attribute-alone"
+default = "constructors-for-sort"
+reason = "No confusion and no junk make the ground constructor terms the model at that sort up to isomorphism, so a ground run answers for every model. The soundness chain already uses no-junk with no sentence behind it, and this default names that dependence (L13)."
+status = "decided"
+lean = "ReadingId.ctorNoConfusion (no-confusion), plus an unnamed no-junk that L13 replaces with this reading"
+
+[[parameter]]
+name = "functional-attribute-meaning"
+entry = "kk:t397-functional-attribute-alone"
+default = "functional-axiom"
+reason = "Evaluation computes one value per argument. Without the axiom an application may denote no element or several, and an evaluated result would not be the term's denotation."
+status = "decided"
+lean = "ReadingId.functionalAttr"
+
+[[parameter]]
+name = "constructor-term-value-count"
+entry = "kk:t400-ctor-functional"
+default = "one-value"
+reason = "A configuration is a ground term taken as one state. Under at-least-one a term may denote several states, and a step from it would not be a step from one configuration."
+status = "decided"
+lean = "names one-value and at-least-one"
+
+[[parameter]]
+name = "k-sequence-structure"
+entry = "kk:t104-kseq-attributes"
+default = "free-sequences"
+reason = "Exec represents K as finite lists and matches ~> by list decomposition, which is sound exactly when K is the free monoid over KItem."
+status = "decided"
+lean = "names free-sequences"
+
+[[parameter]]
+name = "rule-with-two-priorities"
+entry = "kk:t410-two-priority-attributes"
+default = "priority-smaller"
+reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (t410 (4) keeps the one form there). The attributes' order does not matter."
+status = "decided"
+lean = "clashKeys, whose names L18 brings up to date"
+
+[[parameter]]
+name = "rule-owise-beside-priority"
+entry = "kk:t424-rewrite-owise-beside-another-priority"
+policy = "least-candidate"
+picks = ["priority-attribute", "priority-owise"]
+reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (t424 (6))."
+status = "decided"
+lean = "clashKeys' kk:t213 names (priority-40, owise-200), the N = 40 instance"
+
+[[parameter]]
+name = "overload-uncovered-arguments"
+entry = "kk:t407-overload-uncovered"
+reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197 and kk:t407 and checks as-written for a model."
+status = "undecided"
+lean = "names all four readings"
+
+[[parameter]]
+name = "priority-not-a-numeral"
+entry = "kk:t409-priority-not-numeral"
+reason = "Undecided. as-integer keeps a signed numeral's order but does not cover a string that is no integer numeral, and KRS may drop readings that have no source."
+status = "undecided"
+lean = "unreadKeys"
+
+[[parameter]]
+name = "rewrite-free-set-variable"
+entry = "kk:t411-rewrite-free-set-variable"
+reason = "Undecided. outside-step makes the axiom no rule while it still holds as written beside a closure that omits it; model-condition keeps a closure no sentence writes. Each reading has to be checked for a model."
+status = "undecided"
+lean = "setVarKeys"
+
+[[parameter]]
+name = "cell-below-its-collection"
+entry = "kk:t260-cell-collection-subsort"
+reason = "Undecided (L15). Leaning one-cell-collection: where the text writes a cell for its collection, it means the singleton."
+status = "undecided"
+lean = "the subsort is dropped (droppedSubsorts: unsupported, L15)"
+
+# Not parameters:
+# - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
+# - kk:t35#silent-hook: a retired placeholder (kk:t35 is settled).
+# - kk:t405's int/float-no-other-hypothesis names: kk:t405 is settled. L18a's checker decides whether
+#   these names are live.
+# - kk:t425 (owise and priority on one equation): it takes rule-with-two-priorities' policy for
+#   equations when its entry lands.
