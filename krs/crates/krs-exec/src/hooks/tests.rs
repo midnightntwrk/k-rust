@@ -10,6 +10,8 @@ use krs_k_rust::SentenceProvenance;
 use super::{HookModule, hook_table};
 use crate::{ExecError, SearchOptions, backend_in_item_order, result_sort_hooks, search_backend};
 
+mod supplied;
+
 const INT: Kind = Kind::Sort(BuiltinSort::Int);
 
 /// Where the hand-written modules keep the outcome bytes they return.
@@ -30,10 +32,15 @@ fn data(bytes: &[u8]) -> String {
 /// No item is named (`$x`): `wat` would write a `name` section, a custom section the validator
 /// refuses.
 fn module_in(namespace: &str, outcome: &Outcome, imports: &str) -> Vec<u8> {
+    module_serving(namespace, &format!("{namespace}.f"), outcome, imports)
+}
+
+/// [`module_in`] with the one entry `entry(Int) -> Int`, a name of `namespace`.
+fn module_serving(namespace: &str, entry: &str, outcome: &Outcome, imports: &str) -> Vec<u8> {
     let manifest = encode_manifest(&Manifest {
         provider: "fixture".into(),
         namespaces: vec![namespace.into()],
-        entries: vec![Entry::new(format!("{namespace}.f"), vec![INT], INT)],
+        entries: vec![Entry::new(entry, vec![INT], INT)],
     })
     .unwrap();
     let outcome = encode_outcome(outcome).unwrap();

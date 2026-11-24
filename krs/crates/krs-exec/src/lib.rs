@@ -67,7 +67,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::{collections::HashMap, fmt};
 
-pub use hooks::HookModule;
+pub use hooks::{HookModule, HookModuleProvider};
 use k_rust::{
     backend::{
         Backend, EffectOutput, ExecuteRequest, ExecutionCandidateOutput, ExecutionStrategy,
@@ -84,6 +84,9 @@ use k_rust::{
         parser::parse_definition,
     },
 };
+/// A hook module's identity, the SHA-256 of its bytes ([`HookModule::identity`],
+/// [`HookModuleProvider::new`]).
+pub use k_rust_hook_validate::Identity;
 use krs_ir::{SourceFileId, measure::Timings};
 use krs_ir_levels::DefinitionIr;
 use krs_k_rust::{
@@ -1440,15 +1443,95 @@ impl Semantics {
     /// # Errors
     ///
     /// Fails exactly when [`Self::from_stage`] fails.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "It consumes the stage's fields in dependency order; helpers would only thread them through."
-    )]
     pub fn from_stage_with_solver(
         definition: &DefinitionIr,
         stage: CompiledStage,
         sources: Option<SourceText>,
         solver: BackendOptions,
+        timings: &mut Timings,
+    ) -> Result<Self, ExecError> {
+        Self::from_stage_with_table(
+            definition,
+            stage,
+            sources,
+            solver,
+            hooks::hook_table,
+            timings,
+        )
+    }
+
+    /// [`Self::from_stage_with_solver`] for a host that supplies the providers of the stage's
+    /// hook modules ([`CompiledStage::hook_modules`]), `providers`, in place of the build's own
+    /// (wasmtime on a native build with the `hook-modules` feature, none otherwise): a browser
+    /// page whose engine runs the modules, for one. The semantics is the same as from
+    /// [`Self::from_stage_with_solver`], and every backend of it, the definition's and each
+    /// author spec module's, evaluates the project hooks through the providers bound here.
+    ///
+    /// The stage's modules decide what is bound: for each, exactly one provider of `providers`
+    /// whose identity ([`HookModuleProvider::identity`]) is the module's, whose manifest serves
+    /// exactly the namespace the package declares, which is neither reserved nor served by the
+    /// default table or an earlier module, and which the table accepts. A provider of `providers`
+    /// that no module of the stage names is not registered: a host may hold the providers of
+    /// several stages, and what a definition evaluates depends only on its stage. A stage
+    /// without a module loads with the default table, whatever `providers` holds.
+    ///
+    /// # A browser host
+    ///
+    /// A wasm32 host that links k-rust-wasm into its own module passes the providers of the
+    /// hook modules its page registered. The registry is k-rust-wasm's, per instance of the
+    /// module, so the page validates and registers each module (`validateHookModule`, an
+    /// instantiation and one call of `manifest`, `registerHookModule`) in the same instance
+    /// whose export then calls this, and installs `globalThis.kRustHooks.callHook` first, as
+    /// `krs/browser/worker/src/hooks.ts` does:
+    ///
+    /// ```ignore
+    /// let providers = k_rust_wasm::hooks::registered_providers()
+    ///     .into_iter()
+    ///     .map(|provider| HookModuleProvider::new(provider.identity(), provider))
+    ///     .collect::<Vec<_>>();
+    /// let semantics = Semantics::from_stage_with_providers(
+    ///     &definition, stage, None, BackendOptions::DEFAULT, &providers, &mut Timings::disabled(),
+    /// )?;
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Fails when [`Self::from_stage`] fails for another cause than the build's hook provider,
+    /// and with [`ExecError::Backend`] naming the module, its namespace and identity when a
+    /// module of the stage is not bound: `providers` holds no provider of its identity (naming
+    /// the identity of one that serves the module's namespace, when one does) or more than one,
+    /// the provider's manifest serves other namespaces than the package declares, a reserved one
+    /// or one already served, or the table refuses it.
+    pub fn from_stage_with_providers(
+        definition: &DefinitionIr,
+        stage: CompiledStage,
+        sources: Option<SourceText>,
+        solver: BackendOptions,
+        providers: &[HookModuleProvider],
+        timings: &mut Timings,
+    ) -> Result<Self, ExecError> {
+        Self::from_stage_with_table(
+            definition,
+            stage,
+            sources,
+            solver,
+            |modules| hooks::supplied_hook_table(modules, providers),
+            timings,
+        )
+    }
+
+    /// [`Self::from_stage_with_solver`], the stage's hook table built by `hook_table` from its
+    /// modules.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "It consumes the stage's fields in dependency order; helpers would only thread them through."
+    )]
+    fn from_stage_with_table(
+        definition: &DefinitionIr,
+        stage: CompiledStage,
+        sources: Option<SourceText>,
+        solver: BackendOptions,
+        hook_table: impl FnOnce(&[HookModule]) -> Result<Option<k_rust_hooks::HookTable>, ExecError>,
         timings: &mut Timings,
     ) -> Result<Self, ExecError> {
         let CompiledStage {
@@ -1473,7 +1556,7 @@ impl Semantics {
         // Loading the hook modules is part of building the backend, which serves them.
         let (hook_table, mut backend) = timings.try_span("exec.backend", |_| {
             hooks::require_modules(definition, &hook_modules)?;
-            let hook_table = hooks::hook_table(&hook_modules)?;
+            let hook_table = hook_table(&hook_modules)?;
             let backend = backend_in_item_order(
                 &definition_kore,
                 &main_module,
