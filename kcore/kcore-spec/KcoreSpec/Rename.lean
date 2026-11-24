@@ -21,7 +21,9 @@
     an added premise, `guards ⇒ (sImp C (L ⋀ D) •R ≡ ⟦C⟧)`). `renLe_interp`, `renLe_sat`.
   - `renEqB`, `renLeB`: the checkers with the free variables of the two sides paired in order of
     first occurrence.
-  - `sat_imp_of_sat`, `sat_impAll_of_sat`, `sat_imp_of_renLe`: a premise added in front.
+  - `sat_imp_of_sat`, `sat_impAll_of_sat`, and their `renEq` and `renLe` uses: premises added in
+    front, `h₁ ⇒ … ⇒ q`. Γ adds its premises inside instead (a rule's `⌈rhs⌉`, the last operand of
+    the left side's conjunction): `renLe` reads that shape.
 -/
 import KcoreSpec.TieAlphaOr
 
@@ -371,12 +373,12 @@ theorem eqParts_eq {p a b : P} (h : eqParts p = some (a, b)) : p = (a ≡ b) := 
     · cases h
   · cases h
 
-/-- An equation grows with its left side, between the right side's interpretations: where
-`a ⊆ a' ⊆ b'` and `b`, `b'` agree, `a ≡ b` is inside `a' ≡ b'`. No definedness axiom is read:
+/-- An equation grows with its left side, up to the right side: where `a ⊆ a'`, `b` and `b'` agree,
+and `a'` is inside `b'` or inside `a` (pointwise, one or the other), `a ≡ b` is inside `a' ≡ b'`. No definedness axiom is read:
 `⌈_⌉` is monotone as every application is. -/
 theorem interpret_equal_mono {e e' : Valuation M} {a b a' b' : P}
     (hA : ∀ m, a.interpret I e m → a'.interpret I e' m)
-    (hAB : ∀ m, a'.interpret I e' m → b'.interpret I e' m)
+    (hAB : ∀ m, a'.interpret I e' m → b'.interpret I e' m ∨ a.interpret I e m)
     (hB : ∀ m, b.interpret I e m ↔ b'.interpret I e' m) :
     ∀ m, (a ≡ b).interpret I e m → (a' ≡ b').interpret I e' m := by
   have key : ∀ v, (a ⇔ b).interpret I e v → (a' ⇔ b').interpret I e' v := by
@@ -384,7 +386,10 @@ theorem interpret_equal_mono {e e' : Valuation M} {a b a' b' : P}
     rw [show (a ⇔ b) = ((a ⇒ b) ⋀ (b ⇒ a)) from rfl, interpret_conj] at hv
     rw [show (a' ⇔ b') = ((a' ⇒ b') ⋀ (b' ⇒ a')) from rfl, interpret_conj]
     simp only [interpret_impl] at hv ⊢
-    exact ⟨hAB v, fun hb' => hA v (hv.2 ((hB v).mpr hb'))⟩
+    refine ⟨fun ha' => ?_, fun hb' => hA v (hv.2 ((hB v).mpr hb'))⟩
+    rcases hAB v ha' with hb' | ha
+    · exact hb'
+    · exact (hB v).mp (hv.1 ha)
   intro m hm
   rw [show (a ≡ b) = ∼(⌈∼(a ⇔ b)⌉) from rfl, interpret_neg] at hm
   rw [show (a' ≡ b') = ∼(⌈∼(a' ⇔ b')⌉) from rfl, interpret_neg]
@@ -399,8 +404,9 @@ theorem interpret_equal_mono {e e' : Valuation M} {a b a' b' : P}
 end Interp
 
 /-- `g` is inside `t` up to the renaming `ee`, `se` (read as in `renEq`):
-- an equation `a ≡ b` is inside `a' ≡ b'` where `a` is inside `a'`, `a'` inside `b'` (on `t`'s side
-  alone) and `b`, `b'` agree (`renEq`);
+- an equation `a ≡ b` is inside `a' ≡ b'` where `a` is inside `a'`, `b`, `b'` agree (`renEq`), and
+  `a'` is inside `b'` (on `t`'s side alone: the shape of a sorted left side within its sort) or
+  inside `a` (a renamed equation);
 - a sorted disjunction within `i` is inside one within `j` where `i` is inside `j` and each of its
   operands is inside one of the other's;
 - a conjunction is inside another where each operand of the other contains one of its own, so
@@ -412,7 +418,8 @@ def renLe : Nat → List (EVar × EVar) → List (SVar × SVar) → P → P → 
   | 0, _, _, _, _ => false
   | n + 1, ee, se, g, t =>
     match eqParts g, eqParts t with
-    | some (a, b), some (a', b') => renLe n ee se a a' && renLe n [] [] a' b' && renEq n ee se b b'
+    | some (a, b), some (a', b') =>
+      renLe n ee se a a' && (renLe n [] [] a' b' || renLe n (sw ee) (sw se) a' a) && renEq n ee se b b'
     | _, _ => match orParts g, orParts t with
       | some (i, _, _), some (j, _, _) =>
         renLe n ee se i j && (orChain i n g).all fun a => (orChain j n t).any fun b => renLe n ee se a b
@@ -438,11 +445,13 @@ theorem renLe_interp {M : Type} {I : Interpretation Sym M} : ∀ (n : Nat) {ee :
     unfold renLe at h
     split at h
     · rename_i a b a' b' hg ht
-      simp only [Bool.and_eq_true] at h
+      simp only [Bool.and_eq_true, Bool.or_eq_true] at h
       obtain ⟨⟨hA, hAB⟩, hB⟩ := h
       rw [eqParts_eq hg, eqParts_eq ht]
-      exact interpret_equal_mono (renLe_interp n hA he hs)
-        (renLe_interp n hAB (agree_nil _) (agree_nil _)) (renEq_interp n hB he hs)
+      refine interpret_equal_mono (renLe_interp n hA he hs) (fun m ha' => ?_) (renEq_interp n hB he hs)
+      rcases hAB with hAB | hAB
+      · exact Or.inl (renLe_interp n hAB (agree_nil _) (agree_nil _) m ha')
+      · exact Or.inr (renLe_interp n hAB (agree_sw he) (agree_sw hs) m ha')
     · split at h
       · rename_i i φ ψ j φ' ψ' hg ht
         simp only [Bool.and_eq_true, List.all_eq_true, List.any_eq_true] at h
@@ -574,6 +583,15 @@ theorem sat_imp_of_renLe {n : Nat} {ee : List (EVar × EVar)} {se : List (SVar �
     (hr : renLe n ee se q q' = true) (hq : I ⊧ᴵ q) (h : P) : I ⊧ᴵ (h ⇒ q') :=
   sat_imp_of_sat h (renLe_sat hr hq)
 
+/-- An item `h ⇒ q'` with `q'` the sentence `q` renamed is implied by `q`. -/
+theorem sat_imp_of_renEq {n : Nat} {ee : List (EVar × EVar)} {se : List (SVar × SVar)} {q q' : P}
+    (hr : renEq n ee se q q' = true) (hq : I ⊧ᴵ q) (h : P) : I ⊧ᴵ (h ⇒ q') :=
+  sat_imp_of_sat h ((renEq_sat hr).mp hq)
+
+theorem sat_impAll_of_renEq {n : Nat} {ee : List (EVar × EVar)} {se : List (SVar × SVar)} {q q' : P}
+    (hr : renEq n ee se q q' = true) (hq : I ⊧ᴵ q) (hs : List P) : I ⊧ᴵ impAll hs q' :=
+  sat_impAll_of_sat ((renEq_sat hr).mp hq) hs
+
 end Premise
 
 /-! ## Tests, on hand-written patterns -/
@@ -633,6 +651,12 @@ example : rl (ruleAx 1 []) (ruleAx 5 []) = true := by decide
 example : rl (((⟨1⟩ : EVar) ∈∈ inhOf C) ⇒ (f ⬝ ev 1))
     ((((⟨3⟩ : EVar) ∈∈ inhOf C) ⋀ ((⟨4⟩ : EVar) ∈∈ inhOf C)) ⇒ (f ⬝ ev 3)) = true := by
   decide
+-- A renamed equation whose left side is not within the sort: `x ∈ ⟦C⟧ ⇒ (∃y. f x y) ≡ ⟦C⟧`.
+example : rl (((⟨1⟩ : EVar) ∈∈ inhOf C) ⇒ ((∃∃ ⟨2⟩ (f ⬝ ev 1 ⬝ ev 2)) ≡ inhOf C))
+    (((⟨5⟩ : EVar) ∈∈ inhOf C) ⇒ ((∃∃ ⟨1⟩ (f ⬝ ev 5 ⬝ ev 1)) ≡ inhOf C)) = true := by
+  decide
+-- An equation does not grow on its right side: `x ≡ ⟦C⟧` is not inside `x ≡ f x`.
+example : rl (ev 1 ≡ inhOf C) (ev 1 ≡ f ⬝ ev 1) = false := by decide
 
 end Tests
 
