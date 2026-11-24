@@ -191,6 +191,11 @@ fn the_same_declaration_is_the_same_up_to_its_parameter_names_and_attributes() {
             "  alias Lblh{S}(S) : S where Lblh{S}(V:S) := \\and{S}(V:S, V:S) []",
             "  alias Lblh{S}(S) : S where Lblh{S}(V:S) := \\or{S}(V:S, V:S) []",
         ),
+        // An element variable and a set variable are not renamings of each other.
+        (
+            "  alias Lblk{S}(S) : S where Lblk{S}(X:S) := X:S []",
+            "  alias Lblk{S}(S) : S where Lblk{S}(@X:S) := @X:S []",
+        ),
     ];
     for (first, second) in differing {
         let found = condition(first, second);
