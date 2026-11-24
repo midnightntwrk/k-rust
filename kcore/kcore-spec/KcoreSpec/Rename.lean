@@ -351,10 +351,6 @@ def conjOps : Nat → P → List P
       (if sortedNot a then [a] else conjOps n a) ++ (if sortedNot b then [b] else conjOps n b)
     | none => [p]
 
-/-- What a conjunction offers: its operands (`conjOps`), and the operands of those kept whole. -/
-def conjOffers (n : Nat) (p : P) : List P :=
-  conjOps n p ++ (conjOps n p).flatMap fun q => if (conjParts q).isSome then conjChain n q else []
-
 /-- `a ≡ b`. -/
 def eqParts (p : P) : Option (P × P) :=
   match p with
@@ -397,18 +393,6 @@ theorem conjOps_interp {e : Valuation M} (m : M) : ∀ (n : Nat) (p : P),
       simp only [List.mem_append]
       exact ⟨fun h x hx => hx.elim (h.1 x) (h.2 x), fun h => ⟨fun x hx => h x (Or.inl hx), fun x hx => h x (Or.inr hx)⟩⟩
     · simp
-
-/-- A conjunction is inside each thing it offers. -/
-theorem conjOffers_interp {e : Valuation M} {m : M} {n : Nat} {p : P} (hp : p.interpret I e m) :
-    ∀ a ∈ conjOffers n p, a.interpret I e m := by
-  intro a ha
-  have ho := (conjOps_interp (I := I) (e := e) m n p).mp hp
-  rcases List.mem_append.mp ha with ha | ha
-  · exact ho a ha
-  · obtain ⟨q, hq, haq⟩ := List.mem_flatMap.mp ha
-    split at haq
-    · exact (conjChain_interp m n q).mp (ho q hq) a haq
-    · cases haq
 
 theorem eqParts_eq {p a b : P} (h : eqParts p = some (a, b)) : p = (a ≡ b) := by
   unfold eqParts at h
@@ -465,13 +449,13 @@ end Interp
 - a pattern is inside a sorted disjunction within `j` where it is inside `j` and inside one of
   the operands (so `a` within `j` is inside `a ∨[j] ⊥[j]`; `a` alone is not, the disjunction
   being within its sort);
-- a sorted negation `(∼x) ⋀ i` is inside `(∼y) ⋀ j` where `i` is inside `j` and `y ⋀ j` inside `x`
-  (the pairs read the other way round): the negated operand is compared within the sort;
-- a conjunction is inside another where each operand of the other (`conjOps`, whatever the
-  nesting on either side: conjunction is associative), or each of its operands in turn where it
-  is a sorted negation kept whole, contains something the first offers (`conjOffers`), so the
-  smaller side may have more (a premise added); a sorted negation is also inside what offers one
-  that contains it;
+- the negation `(∼x) ⋀ i` of a sorted disjunction `x` within `i'` is inside `(∼y) ⋀ j` where `i`
+  is inside `j`, `j` inside `i'` and `y` inside one operand of `x` (the pairs read the other way
+  round): under a negation at its sort the unit `⊥[i']` goes, `¬[i] (a ∨[i] ⊥[i])` is inside
+  `¬[i] a` whether or not `a` is within the sort;
+- a conjunction is inside another where each operand of the other contains one of its own
+  (`conjOps`, whatever the nesting on either side: conjunction is associative; a sorted
+  negation is one operand), so the smaller side may have more (a premise added);
 - an implication is contravariant in its premise: `a → b` is inside `c → d` where `c` is inside `a`
   (the pairs read the other way round) and `b` inside `d`;
 - elsewhere the patterns have one shape, as in `renEq`. -/
@@ -489,7 +473,10 @@ def renLe : Nat → List (EVar × EVar) → List (SVar × SVar) → P → P → 
           | some (j, _, _) => renLe n ee se g j && (orChain j n t).any fun b => renLe n ee se g b
           | none => false) ||
         (match notParts g, notParts t with
-          | some (x, i), some (y, j) => renLe n ee se i j && renLe n (sw ee) (sw se) (y ⋀ j) x
+          | some (x, i), some (y, j) => match orParts x with
+            | some (i', _, _) => renLe n ee se i j && renLe n (sw ee) (sw se) j i' &&
+                (orChain i' n x).any fun a => renLe n (sw ee) (sw se) y a
+            | none => false
           | _, _ => false) ||
         match conjParts g, conjParts t with
         | none, none => match g, t with
@@ -502,11 +489,7 @@ def renLe : Nat → List (EVar × EVar) → List (SVar × SVar) → P → P → 
           | .existential x a, .existential y b => renLe n ((x, y) :: ee) se a b
           | .mu X a, .mu Y b => renLe n ee ((X, Y) :: se) a b
           | _, _ => false
-        | _, _ => (sortedNot t && (conjOffers n g).any fun a => renLe n ee se a t) ||
-          (conjOps n t).all fun b =>
-            ((conjOffers n g).any fun a => renLe n ee se a b) ||
-              ((conjParts b).isSome && (conjChain n b).all fun b' =>
-                (conjOffers n g).any fun a => renLe n ee se a b')
+        | _, _ => (conjOps n t).all fun b => (conjOps n g).any fun a => renLe n ee se a b
 
 theorem renLe_interp {M : Type} {I : Interpretation Sym M} : ∀ (n : Nat) {ee : List (EVar × EVar)}
     {se : List (SVar × SVar)} {g t : P} {e e' : Valuation M}, renLe n ee se g t = true →
@@ -546,13 +529,18 @@ theorem renLe_interp {M : Type} {I : Interpretation Sym M} : ∀ (n : Nat) {ee :
           · cases h
         · split at h
           · rename_i x i y j hg ht
-            simp only [Bool.and_eq_true] at h
-            intro m hm
-            rw [notParts_eq hg, interpret_conj, interpret_neg] at hm
-            rw [notParts_eq ht, interpret_conj, interpret_neg]
-            have hj := renLe_interp n h.1 he hs m hm.2
-            exact ⟨fun hy => hm.1 (renLe_interp n h.2 (agree_sw he) (agree_sw hs) m
-              (interpret_conj.mpr ⟨hy, hj⟩)), hj⟩
+            split at h
+            · rename_i i' φ ψ hx
+              simp only [Bool.and_eq_true, List.any_eq_true] at h
+              obtain ⟨⟨hij, hji⟩, a, ha, hya⟩ := h
+              intro m hm
+              rw [notParts_eq hg, interpret_conj, interpret_neg] at hm
+              rw [notParts_eq ht, interpret_conj, interpret_neg]
+              have hj := renLe_interp n hij he hs m hm.2
+              have hi' := renLe_interp n hji (agree_sw he) (agree_sw hs) m hj
+              exact ⟨fun hy => hm.1 ((orChain_interp (I := I) (e := e) i' m n x).mpr
+                ⟨⟨a, ha, renLe_interp n hya (agree_sw he) (agree_sw hs) m hy⟩, hi'⟩).1, hj⟩
+            · cases h
           · cases h
         · split at h
           · split at h
@@ -592,19 +580,13 @@ theorem renLe_interp {M : Type} {I : Interpretation Sym M} : ∀ (n : Nat) {ee :
                 (e := ⟨e.evalEvar, Function.update e.evalSvar _ B⟩)
                 (e' := ⟨e'.evalEvar, Function.update e'.evalSvar _ B⟩) he (agree_cons hs _ _ B) m' hm')
             · cases h
-          · simp only [List.all_eq_true, List.any_eq_true, Bool.or_eq_true, Bool.and_eq_true] at h
+          · simp only [List.all_eq_true, List.any_eq_true] at h
             intro m hm
-            have hg := conjOffers_interp (I := I) (n := n) hm
-            rcases h with ⟨_, a, ha, hab⟩ | h
-            · exact renLe_interp n hab he hs m (hg a ha)
+            rw [conjOps_interp m n g] at hm
             rw [conjOps_interp m n t]
             intro b hb
-            rcases h b hb with ⟨a, ha, hab⟩ | ⟨_, hall⟩
-            · exact renLe_interp n hab he hs m (hg a ha)
-            · rw [conjChain_interp m n b]
-              intro b' hb'
-              obtain ⟨a, ha, hab⟩ := hall b' hb'
-              exact renLe_interp n hab he hs m (hg a ha)
+            obtain ⟨a, ha, hab⟩ := h b hb
+            exact renLe_interp n hab he hs m (hm a ha)
 
 /-- **A pattern inside another up to renaming implies it at validity**, whatever the pairs. -/
 theorem renLe_sat {M : Type} {I : Interpretation Sym M} {n : Nat} {ee : List (EVar × EVar)}
@@ -779,8 +761,6 @@ example : rl ((sNot C (sOr C (f ⬝ ev 1) (sBot C)) ⋀ ev 2) ⋀ ev 3) (sNot C 
   decide
 -- and not at another sort.
 example : rl (sNot C (sOr C (f ⬝ ev 1) (sBot C))) (sNot f (f ⬝ ev 1)) = false := by decide +kernel
--- A conjunction with a sorted negation among its operands is inside one that contains it.
-example : rl (sNot C (sOr C (f ⬝ ev 1) (sBot C)) ⋀ ev 2) (sNot C (f ⬝ ev 1)) = true := by decide
 -- An equation does not grow on its right side: `x ≡ ⟦C⟧` is not inside `x ≡ f x`.
 example : rl (ev 1 ≡ inhOf C) (ev 1 ≡ f ⬝ ev 1) = false := by decide
 
