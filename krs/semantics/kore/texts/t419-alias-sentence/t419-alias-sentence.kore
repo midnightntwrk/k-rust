@@ -1,0 +1,8 @@
+[]
+module T419-ALIAS-SENTENCE
+  sort SortA{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortA{} []
+  // the right side is of sort SortA, and the alias is declared of result sort SortB
+  alias Lblg{}(SortA{}) : SortB{} where Lblg{}(X:SortA{}) := X:SortA{} []
+endmodule []
