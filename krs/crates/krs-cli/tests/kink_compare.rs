@@ -249,11 +249,15 @@ impl Package {
 
     /// `krs kink compare ARGUMENTS` on the corpus `corpus`.
     fn compare(&self, corpus: &str, arguments: &[&str]) -> Output {
+        self.kink("compare", corpus, arguments)
+    }
+
+    fn kink(&self, verb: &str, corpus: &str, arguments: &[&str]) -> Output {
         let mut process = krs_command!();
         fixture_build_env(&mut process, self.target.path());
         process
             .current_dir(self.directory.path())
-            .args(["kink", "compare"])
+            .args(["kink", verb])
             .args(arguments)
             .args(["--package", PACKAGE, "--definition", "main"]);
         if corpus != "kink" {
@@ -1145,18 +1149,6 @@ fn accept_writes_the_compared_values_as_snapshots() {
         ),
         &[("a", 2), ("b", 5), ("z", 0)],
     );
-    let kink = |verb: &str, arguments: &[&str]| {
-        let mut process = krs_command!();
-        fixture_build_env(&mut process, package.target.path());
-        process
-            .current_dir(package.directory.path())
-            .args(["kink", verb])
-            .args(arguments)
-            .args(["--corpus", corpus])
-            .args(["--package", PACKAGE, "--definition", "main"])
-            .output()
-            .unwrap()
-    };
     let verdicts = |document: &Value| {
         PROGRAMS
             .iter()
@@ -1168,15 +1160,16 @@ fn accept_writes_the_compared_values_as_snapshots() {
             })
             .collect::<Vec<_>>()
     };
-    let before = kink("compare", &["--only", "equal"]);
+    let before = package.compare(corpus, &["--only", "equal"]);
     assert_status(&before, 3);
     assert_eq!(verdicts(&json_of(&before)), ["pending"; 3]);
     let snapshots = package.directory.path().join(corpus).join("snapshots");
     let lock = package.directory.path().join(corpus).join("kink.lock");
     let recorded = fs::read(&lock).ok();
 
-    let first = kink(
+    let first = package.kink(
         "accept",
+        corpus,
         &["--projection", "end", "--only", "cases/a/case.toml"],
     );
     assert_status(&first, 0);
@@ -1197,7 +1190,11 @@ fn accept_writes_the_compared_values_as_snapshots() {
         "{accepted:#}"
     );
     assert!(!snapshots.join("end/cases/b").exists());
-    let all = kink("accept", &["--projection", "end", "--output", "text"]);
+    let all = package.kink(
+        "accept",
+        corpus,
+        &["--projection", "end", "--output", "text"],
+    );
     assert_status(&all, 0);
     assert_eq!(
         String::from_utf8_lossy(&all.stdout),
@@ -1207,11 +1204,11 @@ fn accept_writes_the_compared_values_as_snapshots() {
          stale\n"
     );
     assert_eq!(fs::read(&lock).ok(), recorded, "accept wrote the lock");
-    let after = kink("compare", &["--only", "equal"]);
+    let after = package.compare(corpus, &["--only", "equal"]);
     assert_status(&after, 0);
     assert_eq!(verdicts(&json_of(&after)), ["equal"; 3]);
 
-    let declined = kink("accept", &["--projection", "declined"]);
+    let declined = package.kink("accept", corpus, &["--projection", "declined"]);
     assert_status(&declined, 3);
     let document = json_of(&declined);
     assert_eq!(
@@ -1223,7 +1220,7 @@ fn accept_writes_the_compared_values_as_snapshots() {
         "{document:#}"
     );
     assert!(!snapshots.join("declined").exists());
-    let refused = kink("accept", &["--projection", "nope"]);
+    let refused = package.kink("accept", corpus, &["--projection", "nope"]);
     assert_status(&refused, 2);
     assert_eq!(json_of(&refused)["refusal"]["reason"], "unknown-projection");
 }

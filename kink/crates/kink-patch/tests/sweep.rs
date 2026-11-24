@@ -15,8 +15,9 @@ use k_rust::kast::{Sort, Term};
 use k_rust::outer::ResolvedSource;
 use kink_patch::{
     Baseline, CandidateDisposition, CandidateFailureKind, CandidateGeneration, ExclusionReason,
-    FingerprintError, SemanticInput, SentenceFingerprint, SentenceRef, SiteSelector, Universe, apply, canonical_json,
-    catalogue_v1, derive_sites, derive_sites_in, generate, resolve_universe, sha256,
+    FingerprintError, SemanticInput, SentenceFingerprint, SentenceRef, SiteSelector, Universe,
+    apply, canonical_json, catalogue_v1, derive_sites, derive_sites_in, generate, resolve_universe,
+    sha256,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
