@@ -69,14 +69,57 @@ A gate opens a snapshot in one of three ways:
 - miss: no digest is pinned, or the cache holds no valid entry under it. The
   pinned K tools run live, located on the first invocation; a missing tool
   fails closed and says how to provide one;
-- refresh (`--refresh-reference`): the K tools run live whatever the cache holds.
+- refresh (`--refresh-reference`): the K tools run live whatever the pinned
+  entry holds.
 
 A live run is complete only when `Snapshot.finish` is called, which a gate
 does after every step passed. The digest of its manifest must equal the pin
 (with `--record` it becomes the pin), so a different or nondeterministic K
 installation fails instead of replacing the evidence; only then is the entry
 written, to a temporary directory in the store that is renamed into place.
-A failing run therefore stores nothing.
+A failing run therefore stores no snapshot.
+
+A reference answer is what the reference tool returned for one input, which
+does not depend on what the gate later concludes from it. A snapshot opened
+with `per_invocation` therefore keeps the answer of each live invocation as
+soon as its tool exits, whatever the gate's later steps find:
+
+    <store>/invocations/<first two digits>/<key>/answer.json
+
+The key is the SHA-256 of the invocation's preimage: the snapshot key, the
+installation (each K tool's resolved file and its digest, since the K version
+`Krs.lock` pins does not tell two builds of one release apart), the argument
+vector, the digests of its argument files and `<stdin>`, the contents of the
+files and whole directory trees the gate declares the tool `reads` (such as
+the definition `kprove -d` names), and the declared output and product paths.
+The answer is kept as the tool wrote it: both streams and every declared
+output before any reduction, with the paths of that run, and each declared
+product directory whole, such as a kompiled definition: a text file with
+placeholders for its paths, any other file byte for byte, so the paths of
+the run that kept it, which such a file may hold, are replaced by their
+placeholders in whatever a later tool prints (`relocated_paths`); a live run
+hands the gate its streams in this run's spelling of them too, while an
+unreduced output file keeps the tool's own text. A later miss or
+refresh replays a kept answer instead of running the tool: it restores the
+products before returning, so a later live invocation reads them, and reduces
+the streams and outputs as a live run does, so a reducer change cannot make a
+kept answer stale. The manifest of a replayed invocation is what its live run
+records, and the pin checks it at `finish` as before; a pinned hit never
+consults kept answers and still needs no K tool.
+
+Only a run that ends in the tool's own exit with status 0, with every declared
+output and product present, is kept. A timeout, a signal, or a missing file is
+no answer. A nonzero status is not kept either: the JVM of a K tool that hits
+the memory guard's address-space limit exits with an ordinary nonzero status,
+which no observation of the run tells apart from the reference refusing its
+input, and replaying that would make the machine's state the reference's
+answer. A refusal fails early and is cheap to run again.
+
+A replay restores nothing an invocation did not declare, so a gate opens a
+snapshot with `per_invocation` only when every invocation declares the
+products later steps read and the directories it reads. `Snapshot.produced`
+says whether an invocation's products are in place: a pinned hit restores
+only declared outputs.
 
 `--refresh-reference` is distinct from `--record`: `--record` rewrites output
 pins in a gate ledger, including `reference_sha256`, and `--refresh-reference`
@@ -93,11 +136,13 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -132,6 +177,13 @@ CHANGE_ADVICE = (
 _LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]*(/[A-Za-z0-9][A-Za-z0-9._@+-]*)*$")
 _DIGEST = re.compile(r"^[0-9a-f]{64}$")
 _STREAMS = ("stdout", "stderr")
+_ROLES = ("{{work}}", "{{root}}", "{{external}}")
+INVOCATION_SCHEMA = 1
+INVOCATIONS = "invocations"
+"""The store directory, beside `entries`, that holds one answer per live invocation, under its key."""
+ANSWER = "answer.json"
+DIGEST_MEMO_MIN_AGE_SECONDS = 2.0
+"""A directory digest is reused only while every entry is older than this."""
 
 
 def add_refresh_argument(parser: argparse.ArgumentParser) -> None:
@@ -142,8 +194,9 @@ def add_refresh_argument(parser: argparse.ArgumentParser) -> None:
         dest="refresh_reference",
         action="store_true",
         help=(
-            "run the pinned Java K tools live instead of replaying the reference cache; "
-            "the results are stored only if every step passes"
+            "run the pinned Java K tools live instead of replaying the pinned reference cache entry; "
+            "a snapshot that keeps per-invocation answers still replays those, and the snapshot "
+            "itself is stored only if every step passes"
         ),
     )
 
@@ -435,21 +488,71 @@ def repository_inputs(paths: Sequence[Path]) -> dict[str, Path]:
     return {path.resolve().relative_to(ROOT).as_posix(): path for path in paths}
 
 
-class Placeholders:
-    """The reversible substitution of checkout-specific absolute paths."""
+_RELOCATED_LOCK = threading.Lock()
+_RELOCATED: dict[str, set[str]] = {}
 
-    def __init__(self, workspace: Path) -> None:
-        pairs = [
-            ("{{work}}", os.fspath(workspace.resolve())),
-            ("{{root}}", os.fspath(ROOT)),
-            ("{{external}}", os.fspath(EXTERNAL_ROOT)),
-        ]
+
+def relocated_paths() -> dict[str, list[str]]:
+    """The earlier locations of the product directories this process restored, by placeholder.
+
+    A restored product may hold its original absolute paths in bytes that no
+    substitution can rewrite, such as a compiled binary, and a tool that reads
+    the product may print them. Such a path names, in this run, what its
+    placeholder names, so `Placeholders.store` replaces it too.
+    """
+
+    with _RELOCATED_LOCK:
+        return {placeholder: sorted(paths) for placeholder, paths in sorted(_RELOCATED.items()) if paths}
+
+
+def _relocate(placeholder: str, path: str) -> None:
+    with _RELOCATED_LOCK:
+        _RELOCATED.setdefault(placeholder, set()).add(path)
+
+
+class Placeholders:
+    """The reversible substitution of checkout-specific absolute paths.
+
+    `roots` maps each placeholder to its path in the run the text belongs to.
+    `aliases` maps a placeholder to further paths that `store` also replaces
+    by it; by default they are this process's `relocated_paths` at each call.
+    """
+
+    def __init__(
+        self,
+        workspace: Path | None = None,
+        *,
+        roots: Mapping[str, str] | None = None,
+        aliases: Mapping[str, Sequence[str]] | None = None,
+    ) -> None:
+        if roots is None:
+            if workspace is None:
+                raise GateError("snapshot placeholders need a workspace or recorded roots")
+            roots = {
+                "{{work}}": os.fspath(workspace.resolve()),
+                "{{root}}": os.fspath(ROOT),
+                "{{external}}": os.fspath(EXTERNAL_ROOT),
+            }
+        self.roots = dict(roots)
+        self._aliases = None if aliases is None else {name: list(paths) for name, paths in aliases.items()}
+
+    def aliases(self) -> dict[str, list[str]]:
+        return dict(self._aliases) if self._aliases is not None else relocated_paths()
+
+    @property
+    def pairs(self) -> list[tuple[str, str]]:
+        current = set(self.roots.values())
+        pairs = list(self.roots.items())
+        pairs.extend(
+            (placeholder, path)
+            for placeholder, paths in self.aliases().items() for path in paths if path not in current
+        )
         # The longest path is replaced first, so a path inside another keeps
         # its more specific placeholder.
-        self.pairs = sorted(pairs, key=lambda pair: len(pair[1]), reverse=True)
+        return sorted(pairs, key=lambda pair: len(pair[1]), reverse=True)
 
     def store(self, text: str) -> str:
-        for placeholder, _ in self.pairs:
+        for placeholder in self.roots:
             if placeholder in text:
                 raise GateError(f"tool output already contains the snapshot placeholder {placeholder}")
         for placeholder, path in self.pairs:
@@ -457,7 +560,7 @@ class Placeholders:
         return text
 
     def restore(self, text: str) -> str:
-        for placeholder, path in self.pairs:
+        for placeholder, path in self.roots.items():
             text = text.replace(placeholder, path)
         return text
 
@@ -491,6 +594,132 @@ class _Invocation:
             "inputs": dict(sorted(self.inputs.items())),
             "outputs": {path: sha256_text(text) for path, text in sorted(self.outputs.items())},
         }
+
+
+def _canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _observed_streams(raw: Mapping[str, str], reducers: Mapping[str, Callable[[str], str]]) -> dict[str, str]:
+    """The streams a comparator reads: `reduce_run_dependent_text`, then the invocation's own reducers."""
+
+    observed = {stream: reduce_run_dependent_text(raw[stream]) for stream in _STREAMS}
+    for stream, reduce in reducers.items():
+        observed[stream] = reduce(observed[stream])
+    return observed
+
+
+def _walk(directory: Path) -> list[tuple[str, Path, os.stat_result]]:
+    """Every entry below `directory`, by relative path in sorted order, with its `lstat`."""
+
+    entries = []
+    for current, names, files in os.walk(directory):
+        names.sort()
+        base = Path(current)
+        for name in (*names, *files):
+            path = base / name
+            entries.append((path.relative_to(directory).as_posix(), path, path.lstat()))
+    return sorted(entries, key=lambda entry: entry[0])
+
+
+def _relocatable(data: bytes, placeholders: Placeholders) -> tuple[str, bytes]:
+    """How a product file is stored: ("text", its placeholder spelling) or ("bytes", itself).
+
+    A file is text when it is UTF-8 without a NUL byte; its absolute paths are
+    then stored as placeholders, as every stored stream and output is. Any
+    other file is kept byte for byte, since a substitution could change its
+    meaning; `relocated_paths` covers the paths it may hold.
+    """
+
+    if b"\0" not in data:
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            pass
+        else:
+            try:
+                return "text", placeholders.store(text).encode("utf-8")
+            except GateError:
+                pass
+    return "bytes", data
+
+
+class _Unstorable(Exception):
+    """The answer of a live invocation cannot be kept: a product holds something other than files and directories."""
+
+
+class _Damaged(Exception):
+    """A per-invocation entry differs from its own digests while it is replayed."""
+
+
+@dataclass(frozen=True)
+class Answer:
+    """A valid per-invocation entry: its directory and its parsed `answer.json`."""
+
+    directory: Path
+    record: Mapping[str, Any]
+
+    def data(self, name: str) -> bytes:
+        data = (self.directory / name).read_bytes()
+        if sha256_bytes(data) != self.record["files"][name]:
+            raise _Damaged(name)
+        return data
+
+    def text(self, name: str) -> str:
+        try:
+            return self.data(name).decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise _Damaged(name) from error
+
+    def intact(self) -> bool:
+        """Whether every stored file still has its recorded digest."""
+
+        try:
+            for name in self.record["files"]:
+                self.data(name)
+        except (_Damaged, OSError):
+            return False
+        return True
+
+
+def _answer_problem(record: Any, preimage: Mapping[str, Any]) -> str | None:
+    """Why a parsed `answer.json` is not an answer to `preimage`, or None."""
+
+    if not isinstance(record, dict) or record.get("schema") != INVOCATION_SCHEMA:
+        return "has another schema"
+    if record.get("preimage") != preimage:
+        return "answers another invocation"
+    files = record.get("files")
+    if not isinstance(files, dict) or ANSWER in files:
+        return "has no file table"
+    if not isinstance(record.get("returncode"), int):
+        return "has no returncode"
+    roots, aliases = record.get("roots"), record.get("aliases")
+    if not isinstance(roots, dict) or set(roots) != set(_ROLES) or not isinstance(aliases, dict):
+        return "has no recorded placeholders"
+    outputs, products = record.get("outputs"), record.get("products")
+    if not isinstance(outputs, dict) or sorted(outputs) != preimage["outputs"]:
+        return "lacks a declared output"
+    if not isinstance(products, dict) or sorted(products) != preimage["products"]:
+        return "lacks a declared product"
+    named = {*_STREAMS, *outputs.values()}
+    for product in products.values():
+        if (
+            not isinstance(product, dict) or not isinstance(product.get("root"), str)
+            or not isinstance(product.get("directories"), list) or not isinstance(product.get("files"), dict)
+        ):
+            return "has a malformed product"
+        for relative in (*product["directories"], *product["files"]):
+            parts = PurePosixPath(relative).parts if isinstance(relative, str) else ()
+            if not parts or parts[0] == "/" or ".." in parts:
+                return f"names a product path {relative!r} outside its product"
+        for member in product["files"].values():
+            if not isinstance(member, dict) or member.get("form") not in ("text", "bytes") or not isinstance(member.get("mode"), int):
+                return "has a malformed product file"
+        named.update(f"{product['root']}/{relative}" for relative in product["files"])
+    if named != set(files):
+        return "names other files than it stores"
+    return None
 
 
 
@@ -657,8 +886,78 @@ class Cache:
         self.prune()
         return digest
 
+    def invocation_path(self, key: str) -> Path:
+        return self.root / INVOCATIONS / key[:2] / key
+
+    def load_invocation(self, key: str, preimage: Mapping[str, Any]) -> Answer | None:
+        """The valid answer stored under the invocation key `key` for `preimage`, or None.
+
+        A hit marks the entry used. The digests of the stored files are
+        checked as a replay reads them, which then treats a mismatch as a miss.
+        """
+
+        if not _DIGEST.match(key):
+            return None
+        directory = self.invocation_path(key)
+        try:
+            record = json.loads((directory / ANSWER).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError):
+            return None
+        if _answer_problem(record, preimage) is not None:
+            return None
+        stored = {path.relative_to(directory).as_posix() for path in directory.rglob("*") if path.is_file()}
+        if stored - {ANSWER} != set(record["files"]):
+            return None
+        try:
+            os.utime(directory)
+        except OSError:
+            pass
+        return Answer(directory, record)
+
+    def _holds_answer(self, key: str, preimage: Mapping[str, Any]) -> bool:
+        answer = self.load_invocation(key, preimage)
+        return answer is not None and answer.intact()
+
+    def store_invocation(self, key: str, preimage: Mapping[str, Any], write: Callable[[Path], dict[str, Any]]) -> bool:
+        """Store the answer that `write` writes into a new directory, under the invocation key `key`.
+
+        `write` fills the directory and returns the `answer.json` record. The
+        directory is written below the store's `tmp/` and renamed into place,
+        so an interrupted store leaves no partial entry. An intact answer
+        already stored under the key is kept, since both answer the same input,
+        and a damaged one is replaced; the result says whether this one was stored.
+        """
+
+        temporary_root = self.root / "tmp"
+        temporary_root.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix=f".{key[:12]}.invocation.", dir=temporary_root))
+        try:
+            record = write(staging)
+            (staging / ANSWER).write_text(_canonical_json(record) + "\n", encoding="utf-8")
+            if self._holds_answer(key, preimage):
+                return False
+            final = self.invocation_path(key)
+            final.parent.mkdir(parents=True, exist_ok=True)
+            if final.exists():
+                # An invalid entry under this key is replaced.
+                stale = final.with_name(f".{key}.stale.{os.getpid()}.{time.time_ns()}")
+                os.rename(final, stale)
+                shutil.rmtree(stale, ignore_errors=True)
+            try:
+                os.rename(staging, final)
+            except OSError:
+                # Another process stored an answer under this key first.
+                if not self._holds_answer(key, preimage):
+                    raise
+                return False
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+        self.prune()
+        return True
+
     def prune(self, *, force: bool = False) -> int:
-        """Delete entries unused for the maximum unused age, at most once a day; return the count."""
+        """Delete snapshot and invocation entries unused for the maximum unused age, at most once a day; return the count."""
 
         stamp = self.root / "last-prune"
         now = time.time()
@@ -671,7 +970,8 @@ class Cache:
             return 0
         limit = max_unused_seconds()
         removed = 0
-        for directory in sorted((self.root / "entries").glob("*/*")):
+        stored = [*(self.root / "entries").glob("*/*"), *(self.root / INVOCATIONS).glob("*/*")]
+        for directory in sorted(stored):
             try:
                 unused = now - directory.stat().st_mtime
             except OSError:
@@ -754,6 +1054,7 @@ class Snapshot:
         staging: Path | None = None,
         tools: Callable[[], Mapping[str, str]] | None = None,
         cache: Cache | None = None,
+        per_invocation: bool = False,
     ) -> None:
         """Open the snapshot `name`; a hit checks the entry's key now and fails closed.
 
@@ -762,6 +1063,11 @@ class Snapshot:
         writes its finished snapshot to `staging` instead of the cache.
         `tools` locates the K tools of a live run (default `live_tools` for
         the key's tools); it is called once, on the first live invocation.
+        `per_invocation` keeps each live invocation's answer in the cache as
+        soon as the tool exits, and replays a kept answer instead of running
+        the tool on a later miss or refresh. A gate passes it only when every
+        `run` declares the `products` later steps read and the directories it
+        `reads`, since a replay restores nothing else.
         """
 
         self.name = name
@@ -780,6 +1086,13 @@ class Snapshot:
         self._invocations: dict[str, _Invocation] = {}
         self._recorded: dict[str, dict[str, Any]] = {}
         self._consumed: set[str] = set()
+        self.per_invocation = per_invocation
+        self._identity: dict[str, dict[str, str]] | None = None
+        self._produced: set[str] = set()
+        self._answered: set[str] = set()
+        self._kept = 0
+        self._digest_lock = threading.Lock()
+        self._digests: dict[tuple[Any, ...], str] = {}
         self.entry: Entry | None = None
         if refresh:
             self.mode, self.reason = "refresh", f"{REFRESH_OPTION} runs the K tools live"
@@ -799,6 +1112,18 @@ class Snapshot:
         """Whether the K tools run live (a miss or a refresh) rather than replay."""
 
         return self.mode != "hit"
+
+    def produced(self, label: str) -> bool:
+        """Whether the products of the invocation `label` are in place in this run.
+
+        They are when its tool ran live, or when a replay of its kept answer
+        restored them. A replay of the pinned snapshot entry restores only the
+        declared outputs, so a gate checks a product's contents only when this
+        holds.
+        """
+
+        with self._lock:
+            return label in self._produced
 
     def _fail(self, problem: str) -> GateError:
         return GateError(f"reference snapshot {self.name}: {problem}; {CHANGE_ADVICE}")
@@ -856,6 +1181,105 @@ class Snapshot:
                 self._executables = found
             return self._executables
 
+    def _tool_identity(self) -> dict[str, dict[str, str]]:
+        """The installation this live run uses: each tool's resolved file and that file's digest.
+
+        The key's `k_version` is the release `Krs.lock` pins, which two
+        installations can share. The file a tool resolves to tells them apart:
+        a nix store path names one build, and its wrapper script names the
+        store paths of the backend and of every program it runs.
+        """
+
+        executables = self._live_executables()
+        with self._tools_lock:
+            if self._identity is None:
+                identity = {}
+                for name in sorted(set(self.key.tools)):
+                    resolved = Path(os.path.realpath(executables[name]))
+                    identity[name] = {"path": os.fspath(resolved), "sha256": sha256_file(resolved)}
+                self._identity = identity
+            return self._identity
+
+    def _content_digest(self, path: Path) -> str | None:
+        """The digest of a file or a whole directory tree an invocation reads; None for a missing path.
+
+        A tree's digest covers each entry's relative path and kind, each file's
+        permission bits and contents, and each link's target. A text file is
+        digested in its placeholder spelling, as `_relocatable` stores it, so a
+        tree restored at another location digests as the tree it was kept from.
+        A tree is digested again whenever an entry's size, time, or inode
+        changed, and always while an entry is younger than
+        `DIGEST_MEMO_MIN_AGE_SECONDS`, since a write within the file system's
+        time granularity leaves those unchanged. Raises `OSError` when an
+        entry changes while it is read.
+        """
+
+        if path.is_file():
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1 << 20), b""):
+                    digest.update(chunk)
+            return digest.hexdigest()
+        if not path.is_dir():
+            return None
+        entries = _walk(path)
+        signature = (
+            os.fspath(path),
+            _canonical_json(self.placeholders.aliases()),
+            tuple((relative, entry.st_mode, entry.st_size, entry.st_mtime_ns, entry.st_ino) for relative, _, entry in entries),
+        )
+        settled = all(
+            time.time_ns() - entry.st_mtime_ns > DIGEST_MEMO_MIN_AGE_SECONDS * 1e9 for _, _, entry in entries
+        )
+        with self._digest_lock:
+            known = self._digests.get(signature) if settled else None
+        if known is not None:
+            return known
+        items: list[list[Any]] = []
+        for relative, member, entry in entries:
+            if stat.S_ISDIR(entry.st_mode):
+                items.append([relative, "directory"])
+            elif stat.S_ISREG(entry.st_mode):
+                form, data = _relocatable(member.read_bytes(), self.placeholders)
+                items.append([relative, "file", stat.S_IMODE(entry.st_mode), form, sha256_bytes(data)])
+            elif stat.S_ISLNK(entry.st_mode):
+                items.append([relative, "link", os.readlink(member)])
+            else:
+                items.append([relative, "other", stat.S_IFMT(entry.st_mode)])
+        digest = sha256_text(_canonical_json(items))
+        if settled:
+            with self._digest_lock:
+                self._digests[signature] = digest
+        return digest
+
+    def _read_digests(self, reads: Sequence[Path]) -> dict[str, str | None]:
+        return {self.placeholders.store(os.fspath(path)): self._content_digest(path) for path in reads}
+
+    def _answer_preimage(
+        self, argv: list[str], inputs: Mapping[str, str], outputs: Sequence[Output],
+        products: Sequence[Path], reads: Sequence[Path],
+    ) -> dict[str, Any]:
+        """What makes two live invocations the same input to the same installation.
+
+        The snapshot key fixes the K release, the upstream revisions, and the
+        declared input files; the argument vector, the digest of every regular
+        file it names, and `<stdin>` fix the invocation; `reads` adds the
+        contents of the files and directories the gate declares the tool reads
+        through it; and `tools` fixes the installation. The declared output and
+        product paths are what a kept answer must hold.
+        """
+
+        return {
+            "schema": INVOCATION_SCHEMA,
+            "key": self.rendered_key,
+            "tools": self._tool_identity(),
+            "argv": list(argv),
+            "inputs": dict(sorted(inputs.items())),
+            "reads": self._read_digests(reads),
+            "outputs": sorted(self.placeholders.store(os.fspath(output.path)) for output in outputs),
+            "products": sorted(self.placeholders.store(os.fspath(path)) for path in products),
+        }
+
     def run(
         self,
         label: str,
@@ -867,6 +1291,8 @@ class Snapshot:
         prefix: Sequence[str] = (),
         streams: Mapping[str, Callable[[str], str]] | None = None,
         stdin: Path | None = None,
+        products: Sequence[Path] = (),
+        reads: Sequence[Path] = (),
     ) -> subprocess.CompletedProcess[str]:
         """Run or replay one K tool invocation and return its completed process.
 
@@ -879,6 +1305,13 @@ class Snapshot:
         after `reduce_run_dependent_text`, which a live run applies to both.
         `stdin` names a file fed to the tool's standard input; its digest is an
         input of the invocation, recorded under `<stdin>`.
+        `products` names the directories the tool writes that later steps
+        read, such as a kompiled definition; `reads` names the files and
+        directories it reads that no regular file of the argument vector
+        covers, such as the definition of `kprove -d` or a `requires`d source.
+        Both serve only a snapshot that keeps per-invocation answers: the
+        products are kept whole and restored before a replay returns, and the
+        contents of `reads` enter the invocation's key.
         """
 
         if not _LABEL.match(label):
@@ -888,6 +1321,9 @@ class Snapshot:
         declared = [output if isinstance(output, Output) else Output(output) for output in outputs]
         if len({output.path.name for output in declared}) != len(declared):
             raise GateError(f"reference invocation {label} declares outputs with one file name twice")
+        made = [Path(product) for product in products]
+        if len({os.fspath(product) for product in made}) != len(made):
+            raise GateError(f"reference invocation {label} declares one product twice")
         reducers = dict(streams or {})
         if not set(reducers) <= set(_STREAMS):
             raise GateError(f"reference invocation {label} reduces unknown streams {sorted(reducers)}")
@@ -905,9 +1341,25 @@ class Snapshot:
         if not self.live:
             return self._replay(label, argv, inputs, [output.path for output in declared])
         executable = self._live_executables()[tool]
+        answer: tuple[str, dict[str, Any]] | None = None
+        read = [Path(path) for path in reads]
+        if self.per_invocation:
+            self._tool_identity()
+            try:
+                preimage = self._answer_preimage(argv, inputs, declared, made, read)
+            except OSError:
+                # What the tool reads changed while it was digested, so the
+                # invocation has no key: it runs live and keeps nothing.
+                preimage = None
+            if preimage is not None:
+                key = sha256_text(_canonical_json(preimage))
+                replayed = self._replay_answer(label, key, preimage, argv, inputs, declared, made, reducers)
+                if replayed is not None:
+                    return replayed
+                answer = (key, preimage)
         return self._run_live(
             label, executable, resolved, argv, inputs, timeout, declared, prefix, reducers,
-            stdin=stdin,
+            stdin=stdin, answer=answer, products=made, reads=read,
         )
 
     def _run_live(
@@ -923,6 +1375,9 @@ class Snapshot:
         reducers: Mapping[str, Callable[[str], str]],
         *,
         stdin: Path | None = None,
+        answer: tuple[str, dict[str, Any]] | None = None,
+        products: Sequence[Path] = (),
+        reads: Sequence[Path] = (),
     ) -> subprocess.CompletedProcess[str]:
         command = list(prefix)
         if command:
@@ -931,38 +1386,230 @@ class Snapshot:
                 raise GateError(f"the wrapper command {command[0]} is unavailable")
             command[0] = wrapper
         command = [*command, executable, *resolved]
+        # A timeout raises here, after the process group is terminated, so it is never an answer.
         process = run(
             command, timeout=timeout, check=False,
             input=stdin.read_text(encoding="utf-8") if stdin is not None else None,
         )
-        stored_outputs = {}
+        raw_streams = {"stdout": process.stdout or "", "stderr": process.stderr or ""}
+        captured: list[tuple[Output, Path, str]] = []
         for output in outputs:
             source = output.locate() if output.locate is not None else output.path
             if source.is_file():
-                text = source.read_text(encoding="utf-8")
-                if output.reduce is not None:
-                    text = output.reduce(text)
-                if output.reduce is not None or source != output.path:
-                    output.path.parent.mkdir(parents=True, exist_ok=True)
-                    output.path.write_text(text, encoding="utf-8")
-                stored_outputs[self.placeholders.store(os.fspath(output.path))] = self.placeholders.store(text)
-        observed = {
-            "stdout": reduce_run_dependent_text(process.stdout or ""),
-            "stderr": reduce_run_dependent_text(process.stderr or ""),
-        }
-        for stream, reduce in reducers.items():
-            observed[stream] = reduce(observed[stream])
+                captured.append((output, source, source.read_text(encoding="utf-8")))
+        if (
+            answer is not None and process.returncode == 0 and len(captured) == len(outputs)
+            and self._reads_unchanged(answer[1], reads)
+        ):
+            # Kept before the reduced outputs are written, so the products hold what the tool wrote.
+            self._keep(*answer, process.returncode, raw_streams, captured, products)
+        stored_outputs = {}
+        for output, source, text in captured:
+            if output.reduce is not None:
+                text = output.reduce(text)
+            if output.reduce is not None or source != output.path:
+                output.path.parent.mkdir(parents=True, exist_ok=True)
+                output.path.write_text(text, encoding="utf-8")
+            stored_outputs[self.placeholders.store(os.fspath(output.path))] = self.placeholders.store(text)
+        observed = _observed_streams(raw_streams, reducers)
+        stored_streams = {stream: self.placeholders.store(text) for stream, text in observed.items()}
         invocation = _Invocation(
             label=label,
             argv=argv,
             inputs=inputs,
             returncode=process.returncode,
-            streams={stream: self.placeholders.store(text) for stream, text in observed.items()},
+            streams=stored_streams,
             outputs=stored_outputs,
         )
         with self._lock:
             self._invocations[label] = invocation
-        return subprocess.CompletedProcess(process.args, process.returncode, observed["stdout"], observed["stderr"])
+            self._produced.add(label)
+        # The streams the gate reads are the stored ones in this run's paths, so
+        # a path a restored product carried from the run that kept it reads as
+        # this run's, as it does on replay.
+        restored = {stream: self.placeholders.restore(text) for stream, text in stored_streams.items()}
+        return subprocess.CompletedProcess(process.args, process.returncode, restored["stdout"], restored["stderr"])
+
+    def _reads_unchanged(self, preimage: Mapping[str, Any], reads: Sequence[Path]) -> bool:
+        """Whether everything the tool reads is as it was when its key was taken.
+
+        A sibling invocation may write into a directory this one reads while
+        it runs; the answer is then not known to answer the keyed contents,
+        so it is not kept.
+        """
+
+        try:
+            return self._read_digests(reads) == preimage["reads"]
+        except OSError:
+            return False
+
+    def _keep(
+        self,
+        key: str,
+        preimage: dict[str, Any],
+        returncode: int,
+        streams: Mapping[str, str],
+        captured: Sequence[tuple[Output, Path, str]],
+        products: Sequence[Path],
+    ) -> None:
+        """Keep a live invocation's answer under its key, as the tool wrote it.
+
+        The streams and outputs are kept before any reduction, with the paths
+        of this run and the roots that name them, so a replay reduces them as
+        a live run does and a change of a reducer cannot make a kept answer
+        stale. Each product is kept whole. A product that holds anything but
+        files and directories cannot be restored as it was, so nothing is kept.
+        """
+
+        placeholders = self.placeholders
+
+        def write(directory: Path) -> dict[str, Any]:
+            files: dict[str, str] = {}
+
+            def put(name: str, data: bytes) -> None:
+                path = directory / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                files[name] = sha256_bytes(data)
+
+            for stream in _STREAMS:
+                put(stream, streams[stream].encode("utf-8"))
+            kept_outputs = {}
+            named = sorted((placeholders.store(os.fspath(output.path)), text) for output, _, text in captured)
+            for index, (normalized, text) in enumerate(named):
+                put(f"output/{index}", text.encode("utf-8"))
+                kept_outputs[normalized] = f"output/{index}"
+            kept_products = {}
+            for index, (normalized, product) in enumerate(
+                sorted((placeholders.store(os.fspath(product)), product) for product in products)
+            ):
+                if product.is_symlink() or not product.is_dir():
+                    raise _Unstorable(f"the product {product} is not a directory")
+                root, directories, members = f"product/{index}", [], {}
+                for relative, member, entry in _walk(product):
+                    if stat.S_ISDIR(entry.st_mode):
+                        directories.append(relative)
+                    elif stat.S_ISREG(entry.st_mode):
+                        form, data = _relocatable(member.read_bytes(), placeholders)
+                        put(f"{root}/{relative}", data)
+                        members[relative] = {"form": form, "mode": stat.S_IMODE(entry.st_mode)}
+                    else:
+                        raise _Unstorable(f"the product {product} holds {relative}, which is neither a file nor a directory")
+                kept_products[normalized] = {"root": root, "directories": directories, "files": members}
+            return {
+                "schema": INVOCATION_SCHEMA,
+                "preimage": preimage,
+                "roots": dict(placeholders.roots),
+                "aliases": placeholders.aliases(),
+                "returncode": returncode,
+                "files": files,
+                "outputs": kept_outputs,
+                "products": kept_products,
+            }
+
+        try:
+            kept = self.cache.store_invocation(key, preimage, write)
+        except _Unstorable:
+            return
+        if kept:
+            with self._lock:
+                self._kept += 1
+
+    def _stage_product(self, answer: Answer, product: Mapping[str, Any], destination: Path) -> Path:
+        """Write a kept product into a new directory beside `destination`, checking every digest."""
+
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        staged = Path(tempfile.mkdtemp(prefix=f".{destination.name}.replay.", dir=destination.parent))
+        try:
+            os.chmod(staged, 0o755)
+            for relative in product["directories"]:
+                (staged / relative).mkdir(parents=True, exist_ok=True)
+            for relative, member in product["files"].items():
+                data = answer.data(f"{product['root']}/{relative}")
+                if member["form"] == "text":
+                    data = self.placeholders.restore(data.decode("utf-8")).encode("utf-8")
+                path = staged / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                os.chmod(path, member["mode"])
+        except BaseException:
+            shutil.rmtree(staged, ignore_errors=True)
+            raise
+        return staged
+
+    def _replay_answer(
+        self,
+        label: str,
+        key: str,
+        preimage: Mapping[str, Any],
+        argv: list[str],
+        inputs: dict[str, str],
+        outputs: Sequence[Output],
+        products: Sequence[Path],
+        reducers: Mapping[str, Callable[[str], str]],
+    ) -> subprocess.CompletedProcess[str] | None:
+        """Replay the answer kept under `key`, or return None when there is none to replay.
+
+        Every kept file is read and checked against its digest before anything
+        is written, and a damaged entry is a miss. The products are restored
+        whole before the call returns, so a later live invocation reads them;
+        the streams and outputs are reduced as a live run reduces them, with
+        the paths of the run that kept them.
+        """
+
+        answer = self.cache.load_invocation(key, preimage)
+        if answer is None:
+            return None
+        record = answer.record
+        staged: list[tuple[Path, Path]] = []
+        try:
+            raw_streams = {stream: answer.text(stream) for stream in _STREAMS}
+            raw_outputs = {path: answer.text(name) for path, name in record["outputs"].items()}
+            for product in products:
+                kept = record["products"][self.placeholders.store(os.fspath(product))]
+                staged.append((self._stage_product(answer, kept, product), product))
+        except (_Damaged, OSError):
+            for directory, _ in staged:
+                shutil.rmtree(directory, ignore_errors=True)
+            return None
+        recorded = Placeholders(roots=record["roots"], aliases=record["aliases"])
+        if products:
+            for placeholder, path in record["roots"].items():
+                if path != self.placeholders.roots[placeholder]:
+                    _relocate(placeholder, path)
+            for placeholder, paths in record["aliases"].items():
+                for path in paths:
+                    _relocate(placeholder, path)
+        for directory, product in staged:
+            if product.is_symlink() or product.is_file():
+                product.unlink()
+            elif product.exists():
+                shutil.rmtree(product)
+            os.rename(directory, product)
+        stored_outputs = {}
+        for output in outputs:
+            normalized = self.placeholders.store(os.fspath(output.path))
+            text = raw_outputs[normalized]
+            if output.reduce is not None:
+                text = output.reduce(text)
+            stored = recorded.store(text)
+            output.path.parent.mkdir(parents=True, exist_ok=True)
+            output.path.write_text(self.placeholders.restore(stored), encoding="utf-8")
+            stored_outputs[normalized] = stored
+        observed = _observed_streams(raw_streams, reducers)
+        stored_streams = {stream: recorded.store(text) for stream, text in observed.items()}
+        returncode = record["returncode"]
+        invocation = _Invocation(
+            label=label, argv=argv, inputs=inputs, returncode=returncode,
+            streams=stored_streams, outputs=stored_outputs,
+        )
+        with self._lock:
+            self._invocations[label] = invocation
+            self._produced.add(label)
+            self._answered.add(label)
+        command = [self.placeholders.restore(argument) for argument in argv]
+        restored = {stream: self.placeholders.restore(text) for stream, text in stored_streams.items()}
+        return subprocess.CompletedProcess(command, returncode, restored["stdout"], restored["stderr"])
 
     def _replay(
         self, label: str, argv: list[str], inputs: dict[str, str], outputs: Sequence[Path]
@@ -1008,6 +1655,8 @@ class Snapshot:
         A hit requires that every recorded invocation was requested. A live
         run checks its manifest digest against the pin and only then stores
         the snapshot in the cache, or in the staging directory of a child.
+        The manifest of an invocation replayed from its kept answer is the one
+        its live run would record, so the pin checks it like any other.
         """
 
         if not self.live:
@@ -1030,7 +1679,14 @@ class Snapshot:
         else:
             self.cache.store(files)
             stored = f"stored the reference cache entry {digest[:12]}"
-        return f"{self.name}: ran {len(self._invocations)} invocations live ({self.reason}); {stored}"
+        if not self.per_invocation:
+            return f"{self.name}: ran {len(self._invocations)} invocations live ({self.reason}); {stored}"
+        with self._lock:
+            replayed, kept = len(self._answered), self._kept
+        return (
+            f"{self.name}: ran {len(self._invocations) - replayed} invocations live and replayed {replayed} "
+            f"from their kept answers ({self.reason}); kept {kept} new answers; {stored}"
+        )
 
     def render(self) -> dict[str, str]:
         """The complete snapshot of a live run as file name -> text."""

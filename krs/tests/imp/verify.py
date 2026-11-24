@@ -219,12 +219,19 @@ class Context:
     def snapshot(
         self, name: str, tools: tuple[str, ...], inputs: Mapping[str, Path] | None = None, *, upstream: bool = True,
     ) -> Snapshot:
-        """Open the layer snapshot `name` and finish it with the gate."""
+        """Open the layer snapshot `name` and finish it with the gate.
+
+        Each live invocation's answer is kept as soon as its tool exits, and a
+        later miss or refresh replays it: every K invocation of the gate
+        declares the directories it produces for later layers and the
+        compiled definitions it reads.
+        """
 
         snapshot = Snapshot(
             f"imp/{name}", Key(tools=tools, upstream=self.upstream() if upstream else {}, inputs=inputs or {}),
             workspace=self.workspace, refresh=self.refresh, pin=self.pin(name),
             tools=lambda: {tool: self.java_tools()[tool] for tool in tools},
+            per_invocation=True,
         )
         self.snapshots.append(snapshot)
         return snapshot
@@ -423,18 +430,20 @@ def kompile_exported_tests(context: Context, exports: Path) -> Snapshot:
         request = load_json(path)
         main, syntax = str(request.get("main")), str(request.get("syntax"))
         definition = exports / f"{main}-kompiled"
+        label = f"kompile/{main}"
         process = snapshot.run(
-            f"kompile/{main}", "kompile",
+            label, "kompile",
             [
                 path.with_suffix(".k"), "--main-module", main, "--syntax-module", syntax,
                 "--backend", "llvm", *(["--enable-search"] if request.get("enable_search") is True else []),
                 "--output-definition", definition,
             ],
             timeout=600,
+            products=(definition,),
         )
         if process.returncode != 0:
             raise GateError(f"kompile rejected the canonical {main} source: {compact(process)}")
-        if snapshot.live and not (definition / "definition.kore").is_file():
+        if snapshot.produced(label) and not (definition / "definition.kore").is_file():
             raise GateError(f"kompile produced no definition.kore for {main}")
     return snapshot
 
@@ -671,18 +680,21 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
     reference_failure = context.workspace / "reference-execution-llvm-kompiled"
     # The reference side is keyed by the upstream revision and the adjunct
     # fixture; the actual side by the digest of the emitted definition.k.
-    # Replay restores what the later layers read: both projected definitions
-    # and the actual KORE that IMP.5 compares with the native build. That KORE
-    # is stored beside the kompiled directory, as kore-canonicalize writes it
-    # (one sentence per line, so its bytes do not follow the length of the
-    # workspace path), and later live K runs read the directory's own file.
+    # Replay of the pinned snapshot restores what the later layers' comparators
+    # read: both projected definitions and the actual KORE that IMP.5 compares
+    # with the native build. That KORE is stored beside the kompiled directory,
+    # as kore-canonicalize writes it (one sentence per line, so its bytes do
+    # not follow the length of the workspace path), and later live K runs read
+    # the directory's own file. Replay of a kept answer also restores each
+    # whole kompiled directory, which is what a later live K run reads.
     actual_kore = context.workspace / "actual-execution-kore" / "definition.kore"
     canonical_kore = krs_gate.kore_canonicalizer(
         context.gate, context.workspace / "actual-execution-kore-canonical", compact=True,
         environment=context.environment,
     )
     k = context.snapshot("source-definitions", ("kompile",), source_inputs(actual_source))
-    commands: list[tuple[str, list[str | os.PathLike[str]], int, tuple[Output, ...]]] = [
+    # Each command's product is its kompiled directory, which IMP.5 and IMP.6 read.
+    commands: list[tuple[str, list[str | os.PathLike[str]], int, tuple[Output, ...], Path]] = [
         (
             "kompile/actual-haskell",
             [
@@ -695,6 +707,7 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
                 Output(actual / "compiled.json", reduce_stored_definition),
                 Output(actual_kore, canonical_kore, locate=lambda: actual / "definition.kore"),
             ),
+            actual,
         ),
         (
             "kompile/actual-llvm",
@@ -704,6 +717,7 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
             ],
             900,
             (),
+            actual_failure,
         ),
         (
             "kompile/reference-llvm",
@@ -714,6 +728,7 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
             ],
             900,
             (),
+            reference_failure,
         ),
         (
             "kompile/reference-haskell",
@@ -727,16 +742,15 @@ def compile_source_definitions(context: Context, artifacts: Artifacts) -> Source
                 Output(reference / "parsed.json", reduce_stored_definition),
                 Output(reference / "compiled.json", reduce_stored_definition),
             ),
+            reference,
         ),
     ]
-    for label, arguments, timeout, outputs in commands:
-        process = k.run(label, "kompile", arguments, timeout=timeout, outputs=outputs)
+    for label, arguments, timeout, outputs, directory in commands:
+        process = k.run(label, "kompile", arguments, timeout=timeout, outputs=outputs, products=(directory,))
         if process.returncode != 0:
             raise GateError(f"{label} failed: {compact(process)}")
-        if k.live:
-            directory = Path(arguments[arguments.index("--output-definition") + 1])
-            if not directory.joinpath("definition.kore").is_file():
-                raise GateError(f"source frontend omitted {directory.name}/definition.kore")
+        if k.produced(label) and not directory.joinpath("definition.kore").is_file():
+            raise GateError(f"source frontend omitted {directory.name}/definition.kore")
         for output in outputs:
             if not output.path.is_file():
                 raise GateError(f"source frontend omitted {output.path.parent.name}/{output.path.name}")
@@ -855,6 +869,7 @@ def phase_native(context: Context, artifacts: Artifacts, definitions: SourceDefi
             "--spec-module", spec_module, "--dry-run", "--temp-dir", spec_temp,
         ],
         timeout=900,
+        reads=(definitions.actual,),
         # kprove writes the claims in a run-dependent order, which kore-canonicalize
         # orders; the comparator reads them as a multiset.
         outputs=(Output(
