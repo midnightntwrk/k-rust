@@ -26,16 +26,10 @@ fn string<'a>(table: &'a toml::Table, key: &str) -> Option<&'a str> {
     })
 }
 
-/// The registry file, field by field, against [`PARAMETERS`]. The file lands with KCore's
-/// registry (branch `q-registry`); until then this test is ignored, and fails when run.
+/// KCore's registry file, field by field, against [`PARAMETERS`], in order.
 #[test]
-#[ignore = "kcore/open-points.toml lands with KCore's registry (q-registry)"]
 fn the_parameters_mirror_kcores_registry() {
     let path = repository().join("kcore/open-points.toml");
-    assert!(
-        path.exists(),
-        "kcore/open-points.toml missing: lands with KCore's registry"
-    );
     let registry = read_toml(&path);
     let tables = registry["parameter"]
         .as_array()
@@ -83,13 +77,6 @@ fn the_parameters_mirror_kcores_registry() {
     }
 }
 
-/// The entries the registry names that land with KCore's registry and are not in the catalogue
-/// yet. The list only shrinks: an entry here that exists fails the test below.
-const PENDING_ENTRIES: &[&str] = &[
-    "kk:t425-eq-owise-beside-another-priority",
-    "kk:t427-mint-literal-width",
-];
-
 /// Every decided default and every policy pick is one of the `[[reading]]` names of the
 /// parameter's catalogue entry.
 #[test]
@@ -103,17 +90,12 @@ fn every_default_and_pick_is_a_reading_of_its_entry() {
             .join("krs/semantics/kore/texts")
             .join(directory)
             .join("entry.toml");
-        let pending = PENDING_ENTRIES.contains(&parameter.entry);
-        assert_eq!(
+        assert!(
             path.exists(),
-            !pending,
-            "{}: {} is in the catalogue exactly when it is not pending",
+            "{}: {} is in the catalogue",
             parameter.name,
             parameter.entry
         );
-        if pending {
-            continue;
-        }
         let entry = read_toml(&path);
         let readings = entry
             .get("reading")
