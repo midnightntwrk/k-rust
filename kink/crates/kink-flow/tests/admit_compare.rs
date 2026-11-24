@@ -379,6 +379,24 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     );
     assert_eq!(unmet_part["rows"], json!([]), "{stated:#}");
     assert_eq!(unmet_part["pairs"], json!([]), "{stated:#}");
+    assert_eq!(unmet_part["summary"]["verdicts"]["equal"], 0, "{stated:#}");
+
+    // A command whose candidates compare asks nothing of is answered all the same: a refused
+    // candidate alone (exit 0, no `compare`), an unmet statement alone (exit 1, `not_run`).
+    let (alone, status) = command(&dir, "admit", &[bad.as_str(), "--compare"]);
+    assert_eq!(status, EXIT_YES, "{alone:#}");
+    assert!(alone.get("refusal").is_none(), "{alone:#}");
+    assert!(
+        row(&alone, "cand/bad.toml").get("compare").is_none(),
+        "{alone:#}"
+    );
+    let (alone, status) = command(&dir, "admit", &[unmet.as_str(), "--compare"]);
+    assert_eq!(status, EXIT_NO, "{alone:#}");
+    assert_eq!(
+        row(&alone, "cand/unmet.toml")["compare"],
+        *unmet_part,
+        "{alone:#}"
+    );
 }
 
 /// A verdict that is not decided joins the status: `run` answering `exhausted` is status 3,
