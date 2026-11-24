@@ -154,9 +154,9 @@ const fn native_kind(code: NativeDiagnosticCode) -> CodeKind {
     match code {
         // Properties of the author's program that KRS delegates: a function or projection in a
         // pattern, a hook the selected backend does not implement, an unused constructor, an
-        // unused binder of a `raw_k!` text (on a lowered sentence k-rust counts occurrences in
-        // KRS's lowering, not the author's text, and `attribute_diagnostics` drops the warning:
-        // `counts_lowered_text`), the value claims' verdicts on the author's equations, the ill-formed
+        // unused binder of a `raw_k!` text, or a variable a `raw_k!` text spells as a token of the
+        // sort it stands at (on a lowered sentence k-rust judges KRS's lowering, not the author's
+        // text, and `attribute_diagnostics` drops both warnings: `counts_lowered_text`), the value claims' verdicts on the author's equations, the ill-formed
         // uses the load sees in them (a `Float` operation over two formats, a machine-integer
         // literal its width cannot hold), and an `smt_lemma` the solver's prelude leaves out
         // because its condition reads an operand whose domain the author's equations do not
@@ -164,6 +164,7 @@ const fn native_kind(code: NativeDiagnosticCode) -> CodeKind {
         C::IllegalFunctionOnLhs
         | C::UnadmittedHookNamespace
         | C::UnusedVariable
+        | C::VariableShadowsToken
         | C::UnusedSymbol
         | C::UnjoinedCriticalPair
         | C::ValueClaimPrecondition
@@ -504,7 +505,7 @@ fn display_diagnostics(
 /// the author's, except a host limit; a diagnostic about a lowered sentence, the prelude or no
 /// sentence keeps its kind on lowered K ([`native_kind`]).
 ///
-/// An unused-variable warning about lowered sentences only is dropped
+/// An unused-variable or token-shadowing warning about lowered sentences only is dropped
 /// ([`counts_lowered_text`]); at a `raw_k!` sentence it stays, the author's.
 pub(super) fn attribute_diagnostics(
     origins: &[OriginMapping],
@@ -537,8 +538,11 @@ pub(super) fn attribute_diagnostics(
     }
 }
 
-/// Whether `diagnostic` is k-rust's unused-variable warning about sentences KRS lowered, and no
-/// `raw_k!` sentence. k-rust counts a variable's occurrences in the K it reads, which on a lowered
+/// Whether `diagnostic` is k-rust's unused-variable or token-shadowing warning about sentences KRS
+/// lowered, and no `raw_k!` sentence. Both judge the K text's variables, which on a lowered
+/// sentence are KRS's: the lowering spells no object-language token as a variable (a constant is
+/// a token term, a binder a variable, whatever its name), so a lowered variable whose name is also
+/// a token of its sort is no token the author wrote. For the unused-variable warning, k-rust counts a variable's occurrences in the K it reads, which on a lowered
 /// sentence is KRS's lowering, not the author's text: lowering can write two authored uses as one
 /// occurrence (a rest left outside a rewrite KRS writes inside a cell), so the warning, and its
 /// advice to prefix the name with an underscore, is not true of the author's source. A `raw_k!`
@@ -547,7 +551,13 @@ pub(super) fn attribute_diagnostics(
 /// prelude's K, as written), and a sentence k-rust derives from a lowered one carries that one's
 /// input address, so it is named.
 fn counts_lowered_text(origins: &[OriginMapping], diagnostic: &FrontendDiagnostic) -> bool {
-    if diagnostic.code.as_str() != NativeDiagnosticCode::UnusedVariable.as_str() {
+    if ![
+        NativeDiagnosticCode::UnusedVariable,
+        NativeDiagnosticCode::VariableShadowsToken,
+    ]
+    .iter()
+    .any(|code| diagnostic.code.as_str() == code.as_str())
+    {
         return false;
     }
     let mut mappings = sentence_mappings(origins, diagnostic).peekable();

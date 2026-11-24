@@ -392,3 +392,42 @@ fn an_unused_variable_is_reported_at_raw_text_only() {
     );
     assert!(diagnostics[2].source_map_key.is_none());
 }
+
+/// k-rust's token-shadowing warning follows the unused-variable one: dropped about lowered
+/// sentences only, kept (the author's) at a `raw_k!` sentence.
+#[test]
+fn a_shadowed_token_warning_on_lowered_sentences_only_is_dropped() {
+    use k_rust::diagnostic::{Diagnostic, DiagnosticCode, Severity};
+    use krs_diagnostic::codes::CodeKind;
+
+    use crate::{OriginMapping, SentenceProducer, test_fixtures::node};
+
+    let mapping = |index, producer| OriginMapping {
+        key: node("diag.sentence").key().clone(),
+        origin: node("diag.sentence"),
+        module: "DIAG".to_owned(),
+        place: NativeNodePlace::Sentence {
+            index,
+            role: SentenceNodeRole::Sentence,
+        },
+        producer,
+    };
+    let origins = [
+        mapping(0, SentenceProducer::Lowered),
+        mapping(1, SentenceProducer::Raw),
+    ];
+    let shadows = |index: u32| {
+        super::FrontendDiagnostic::from(&Diagnostic {
+            severity: Severity::Warning,
+            code: DiagnosticCode::VariableShadowsToken,
+            message: "Variable 'SortBool' is spelled as a token of sort KoreId.".to_owned(),
+            source: None,
+            location: None,
+            input_addresses: vec![InputAddress::new(InputSpace::Structured, "DIAG", index)],
+        })
+    };
+    let mut diagnostics = vec![shadows(0), shadows(1)];
+    super::attribute_diagnostics(&origins, &mut diagnostics);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].code.kind(), CodeKind::Author);
+}
