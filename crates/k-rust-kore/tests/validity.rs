@@ -182,6 +182,16 @@ fn the_same_declaration_is_the_same_up_to_its_parameter_names_and_attributes() {
             "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\exists{SortA{}}(Z:SortA{}, Z:SortA{})) []",
             "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\exists{SortA{}}(W:SortA{}, W:SortA{})) []",
         ),
+        // A \mu or \nu binder renames as \exists does, and a set variable it binds leaves an
+        // element variable of the same name and sort to the left side.
+        (
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\mu{}(@X:SortA{}, @X:SortA{})) []",
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\mu{}(@Y:SortA{}, @Y:SortA{})) []",
+        ),
+        (
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\nu{}(@Z:SortA{}, @Z:SortA{})) []",
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\nu{}(@W:SortA{}, @W:SortA{})) []",
+        ),
     ];
     for (first, second) in same {
         let found = condition(first, second);
@@ -211,6 +221,17 @@ fn the_same_declaration_is_the_same_up_to_its_parameter_names_and_attributes() {
         (
             "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\exists{SortA{}}(Z:SortA{}, X:SortA{})) []",
             "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\exists{SortA{}}(X:SortA{}, X:SortA{})) []",
+        ),
+        // Binders of different sorts are not renamings of each other.
+        (
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\exists{SortA{}}(Z:SortA{}, \\top{SortA{}}())) []",
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\exists{SortA{}}(Z:SortB{}, \\top{SortA{}}())) []",
+        ),
+        // A set variable binder does not bind an element variable of its name and sort: the
+        // body names the left side's X in one and the bound @X in the other.
+        (
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\mu{}(@X:SortA{}, X:SortA{})) []",
+            "  alias Lblf{}(SortA{}) : SortA{} where Lblf{}(X:SortA{}) := \\and{SortA{}}(X:SortA{}, \\mu{}(@X:SortA{}, @X:SortA{})) []",
         ),
     ];
     for (first, second) in differing {
