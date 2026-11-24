@@ -197,4 +197,17 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- `syntax B ::= K` states an injection of K into B, meaningful; KCore has no subsort below K
   | .sortAboveK => .unsupported
 
+/-- The catalogue ruling that backs a `noMeaning` reason (NORTH-STAR: a refusal for no meaning
+cites a ruling), as its `kk:` id; `uncited` while no catalogue entry rules it, so the gap shows.
+`none` for an `unsupported` reason, which claims nothing about the text. -/
+def RefusalReason.ruling (r : RefusalReason) : Option String :=
+  match r.kind with
+  | .unsupported => none
+  | .noMeaning => match r with
+    -- evidence kore-syntax.md:330 (operand sorts agree with the connective's); no entry yet
+    | .rhsOperandSort => some "uncited"
+    -- `inj{From, To}(From)` applied at another arity; no entry yet
+    | .injShape => some "uncited"
+    | _ => some "uncited"
+
 end KCore.Parse

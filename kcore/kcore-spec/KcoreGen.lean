@@ -1981,12 +1981,13 @@ end {ns}
 /-- A refusal as one line of JSON (`kcore gen … --refusals-json`): its sentence's index (`null` for
 the module), head, reason, the reason's kind (`RefusalReason.kind`) and detail. -/
 def refusalJson (r : Parse.Refusal) : String :=
-  Lean.Json.compress (Lean.Json.mkObj [
+  Lean.Json.compress (Lean.Json.mkObj ([
     ("index", match r.index with | some i => Lean.Json.num i | none => Lean.Json.null),
     ("head", Lean.Json.str r.head),
     ("reason", Lean.Json.str r.reason.name),
     ("kind", Lean.Json.str r.reason.kind.name),
-    ("detail", Lean.Json.str r.detail)])
+    ("detail", Lean.Json.str r.detail)] ++
+    (match r.reason.ruling with | some k => [("ruling", Lean.Json.str k)] | none => [])))
 
 def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs : Nat := 64)
     (budgetNodes : Nat := 3000) (budgetSents : Nat := 1000) (budgetScan : Nat := 1000) (budgetProds : Nat := 30) (budgetRules : Nat := 300) (budgetEvents : Nat := 40) (budgetClauses : Nat := 20) (certs : List (String × String) := []) (high : List String := []) (keyed : List String := []) (tie : Bool := false) (wfMods : Bool := false) (core : Bool := false) (withSyntax : Bool := true) (asNotPlain : Bool := false) (refusalsJson : Bool := false) : IO UInt32 := do
