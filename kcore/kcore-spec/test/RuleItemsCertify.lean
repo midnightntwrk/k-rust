@@ -6,45 +6,25 @@
 
   Run from the package root: `lake env lean -j1 test/RuleItemsCertify.lean`.
 
-  Inputs: the entry's `evidence.json` (the sha256 of its `.k`), and the entry's kompiled text in
-  the KK cache, `$KCORE_KK_KOMPILED` or `/artifacts/kk-kompiled/k-7.1.337-4a46d1231473`: the
-  directory whose `meta.json` names the entry with that sha256. The catalogue holds an excerpt of
-  the text only (`kore.txt`), so the cache is read, tied to the catalogue by the `.k`'s sha256.
+  Input: the entry's kompiled text, tracked raw at test/fixtures/kk-t105-concrete-rule/ and checked
+  against krs/semantics/kore/kompiled.toml by test/fixtures/check-kk.sh (the catalogue holds an
+  excerpt only).
   The counts are `TieCount.partJson`'s: the own items of a part (`TieCheck.own`) with no witness
   (`TieCheck.witnessItem`).
 -/
 import KcoreSpec.Parse
 import KcoreSpec.TieCheck
-import Lean.Data.Json
 
-open Lean KCore KCore.TieCheck
+open KCore KCore.TieCheck
 
 namespace RuleItemsCertify
 
 def entry : String := "t105-concrete-rule"
 
-def str (j : Json) (path : List String) : Option String :=
-  (path.foldlM (fun (j : Json) k => (j.getObjVal? k).toOption) j).bind fun j => j.getStr?.toOption
-
-def readJson (path : String) : IO Json := do
-  match Json.parse (← IO.FS.readFile path) with
-  | .ok j => pure j
-  | .error e => throw (IO.userError s!"{path}: {e}")
-
-/-- The entry's kompiled text in the cache. -/
-def kompiled : IO String := do
-  let ev ← readJson s!"../../krs/semantics/kore/texts/{entry}/evidence.json"
-  let some sha := str ev ["inputs", s!"{entry}.k"] | throw (IO.userError "evidence.json names no .k")
-  let dir := (← IO.getEnv "KCORE_KK_KOMPILED").getD "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473"
-  for d in ← System.FilePath.readDir dir do
-    let mf := d.path / "meta.json"
-    if ← mf.pathExists then
-      let m ← readJson mf.toString
-      if str m ["entry"] == some s!"texts/{entry}" then
-        let shas := ((m.getObjVal? "file_sha256").toOption.bind (·.getArr?.toOption)).getD #[]
-        if shas.any (·.getStr?.toOption == some sha) then
-          return ← IO.FS.readFile (d.path / "definition.kore")
-  throw (IO.userError s!"{dir}: no kompiled text of {entry} at .k sha256 {sha}")
+/-- The entry's kompiled text: the tracked raw kompile output (test/fixtures/check-kk.sh checks it
+against krs/semantics/kore/kompiled.toml's `definition_kore_sha256`). -/
+def kompiled : IO String :=
+  IO.FS.readFile s!"test/fixtures/kk-{entry}/definition.kore"
 
 /-- The own items of the `rules` part, and those of them with no witness. -/
 def rulesCount : IO (Nat × Nat) := do
