@@ -80,8 +80,21 @@ fn reference_kore_parser_grammar_verdicts() {
     let fail = fixtures_in(&root.join("fail"), "kore");
     assert_eq!(fail.len(), 3);
     for path in fail {
+        let text = read(&path);
+        // kore-syntax.md's grammar writes an alias's left side as an application of any
+        // patterns (`<sentence-alias>`, :271), and that its arguments are distinct variables is
+        // a condition of validity (4a, kk:t419-alias-sentence): k-rust parses such a text and
+        // refuses it as invalid, where the pinned reference kore-parser refuses it while
+        // parsing. Either way the text is refused.
+        if path.ends_with("alias-application-argument.kore") {
+            let definition = parse_definition(&text).expect("the grammar admits the text");
+            let violation = k_rust::kore::validity::first_violation(&definition)
+                .expect("the text is invalid");
+            assert_eq!(violation.condition.entry(), "kk:t419-alias-sentence");
+            continue;
+        }
         assert!(
-            parse_definition(&read(&path)).is_err(),
+            parse_definition(&text).is_err(),
             "unexpectedly accepted {}",
             path.display()
         );

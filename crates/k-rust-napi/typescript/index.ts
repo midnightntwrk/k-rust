@@ -248,14 +248,17 @@ export interface KoreSentenceSpan {
 
 /**
  * Where a KORE text breaks a condition of kore-syntax.md's validity (`KoreDefinition.validity`).
- * `entry` is the full id of the catalogue entry that rules such a text (`kk:t412-ill-sorted-application`,
- * `kk:t414-duplicate-declaration`), where one does; `sentence` is absent for a module declared
- * twice; `span` is present for a definition read from text.
+ * `entry` is the full id of the catalogue entry that rules such a text (kk:t412 and kk:t414 to
+ * kk:t419); `sentence` is absent for a module declared twice; `span` is present for a definition
+ * read from text. The first violation is chosen by entry rank, then no-meaning before definite,
+ * then text order.
  */
 export interface KoreViolation {
   condition: string
   citation: string
-  entry?: string
+  entry: string
+  /** Whether a text breaking only this condition has a definite theory (else no meaning). */
+  definite: boolean
   module: string
   modulePosition: number
   sentence?: number

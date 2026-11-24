@@ -1,103 +1,187 @@
 //! Whether a KORE text is valid: the conditions of `kore-syntax.md`, "Validity", on the
 //! definition and on its patterns, read from the written text alone.
 //!
-//! A text that breaks one of them names no theory (kk:t412-ill-sorted-application for the
-//! pattern conditions 1a, 1b and 4; kk:t414-duplicate-declaration for a name declared twice), so
-//! a reader refuses it rather than giving it a meaning. Every module is checked, each in its own
+//! A text that breaks one is not a valid KORE definition, and is refused naming the catalogue
+//! entry that rules the condition: kk:t414-duplicate-declaration, kk:t415-import-order,
+//! kk:t416-undeclared-in-scope, kk:t417-undeclared-use, kk:t418-variable-binding,
+//! kk:t419-alias-sentence, and kk:t412-ill-sorted-application. Each condition is one the entry
+//! argues has no meaning, or one under which the text has a definite theory but is no valid
+//! definition all the same ([`Condition::definite`]). Every module is checked, each in its own
 //! scope: its declarations and those of the modules it imports, transitively, which an import
 //! names among the earlier modules. Nothing here is a convention of a backend: the attributes of
-//! a sentence, the `hasDomainValues` of a domain value's sort, and how a variable's sorts agree
-//! across its occurrences are not conditions of the text's validity.
+//! a sentence and the `hasDomainValues` of a domain value's sort are not conditions of validity,
+//! and two free variables of one name and different sorts are two variables (only a binder's
+//! variable must agree with its free occurrences in the binder's body, pattern 5).
 //!
 //! Two forms are read as the k-rust backend reads them, which the syntax document leaves open:
 //! a string literal pattern has the sort `SortString{}`, and `\left-assoc{}(f(a1, ..., an))`
 //! and `\right-assoc{}` are the folds of the binary `f` they denote, each application of which
 //! must satisfy the conditions.
 //!
-//! The walk over a pattern keeps its own stack, so a pattern of any depth is checked on the
+//! Every walk over a pattern keeps its own stack, so a pattern of any depth is checked on the
 //! caller's stack.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::json_tree::Node;
 
-use super::ast::{Associativity, Definition, Module, Pattern, Sentence, Sort, Symbol};
+use super::ast::{
+    Associativity, Definition, Module, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
+};
 
-/// The condition a violation breaks.
+/// The condition a violation breaks, as kk:t414 to kk:t419 and kk:t412 rule them.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Condition {
-    /// A sort, symbol, alias or module name declared more than once, or a name shared by two
-    /// categories (definition condition 3; module names, condition 5).
-    DuplicateName,
-    /// An import names no earlier module (definition condition 6a).
-    ImportNotEarlier,
-    /// An import after a non-import sentence of its module (definition condition 6b).
-    ImportAfterDeclaration,
-    /// A sort variable a sentence uses that its parameter list does not declare, or one the list
-    /// declares twice (definition condition 1).
-    SortVariable,
-    /// A symbol or alias whose sort parameters are not distinct sort variables (definition
-    /// condition 2a).
+    /// A module name declared more than once (definition 5).
+    DuplicateModule,
+    /// A sort, symbol or alias name declared twice in one category by declarations that differ
+    /// (definition 3).
+    DifferingDuplicate,
+    /// A sort, symbol or alias name declared twice in one category by identical declarations
+    /// (definition 3).
+    IdenticalDuplicate,
+    /// A name declared in two categories, a sort and a symbol, say (definition 3).
+    NameSharedAcrossCategories,
+    /// A sentence's sort variable list naming one variable twice (definition 1b).
+    RepeatedSortVariable,
+    /// A symbol or alias whose sort parameters are not distinct sort variables (definition 2a).
     DeclarationParameters,
-    /// A sort no declaration in scope names (definition condition 2b; pattern condition 3).
+    /// A sort variable a sentence uses that its sort variable list does not declare (definition
+    /// 1a).
+    UnlistedSortVariable,
+    /// A binder's variable whose sort differs from a free occurrence of it in the binder's body
+    /// (pattern 5).
+    BinderSort,
+    /// An import of a module the definition does not declare (definition 6a).
+    ImportUndefined,
+    /// An import of the importing module itself or of a later one (definition 6a).
+    ImportNotEarlier,
+    /// An import after a non-import sentence of its module (definition 6b).
+    ImportAfterDeclaration,
+    /// A symbol or alias declaration's argument or result sort that is no sort declared in scope
+    /// at its number of parameters (definition 2b, and :320's scope).
+    DeclarationSortNotInScope,
+    /// A sort a pattern uses that no declaration in scope names (pattern 3).
     UndeclaredSort,
-    /// A sort applied to another number of arguments than its declaration's parameters (pattern
-    /// condition 2).
-    SortArity,
-    /// A symbol or alias no declaration in scope names (pattern condition 3).
+    /// A symbol or alias a pattern applies that no declaration in scope names (pattern 3).
     UndeclaredHead,
+    /// A sort occurring in a pattern with another number of arguments than its declaration's
+    /// parameters (pattern 2).
+    SortArity,
     /// A symbol or alias applied to another number of sort arguments than its declaration's
-    /// parameters (pattern condition 1a).
+    /// parameters (pattern 1a).
     SortArgumentCount,
     /// A symbol or alias applied to another number of arguments than its declaration's argument
-    /// sorts (pattern condition 1b).
+    /// sorts (pattern 1b).
     ArgumentCount,
     /// An argument of a symbol or alias whose sort is not the declaration's argument sort, its
-    /// sort parameters instantiated (pattern condition 1b).
+    /// sort parameters instantiated (pattern 1b).
     ArgumentSort,
     /// An operand of a matching-logic connective whose sort is not the one the connective
-    /// specifies (pattern condition 4), or an alias whose right side is not of its result sort
-    /// (definition condition 4c).
+    /// specifies (pattern 4).
     OperandSort,
+    /// An alias whose left side's arguments are not distinct variables (definition 4a).
+    AliasLeftVariables,
+    /// An alias whose left side's head, arguments or their sorts disagree with its declaration
+    /// (definition 4b).
+    AliasLeftSignature,
+    /// An alias whose right side's sort is not its declared result sort (definition 4c).
+    AliasResultSort,
+    /// An alias whose right side has a free variable its left side does not declare (definition
+    /// 4d).
+    AliasFreeVariable,
 }
+
+/// The entries in the order a text's first violation is chosen by (the family's ruling).
+const ENTRY_RANK: [&str; 7] = [
+    "kk:t414-duplicate-declaration",
+    "kk:t418-variable-binding",
+    "kk:t415-import-order",
+    "kk:t416-undeclared-in-scope",
+    "kk:t417-undeclared-use",
+    "kk:t412-ill-sorted-application",
+    "kk:t419-alias-sentence",
+];
 
 impl Condition {
     /// The condition of `kore-syntax.md`, "Validity", that this one is.
     #[must_use]
     pub fn citation(self) -> &'static str {
         match self {
-            Self::DuplicateName => "kore-syntax.md Validity, definition 3 and 5",
-            Self::ImportNotEarlier => "kore-syntax.md Validity, definition 6a",
-            Self::ImportAfterDeclaration => "kore-syntax.md Validity, definition 6b",
-            Self::SortVariable => "kore-syntax.md Validity, definition 1",
+            Self::DuplicateModule => "kore-syntax.md Validity, definition 5",
+            Self::DifferingDuplicate
+            | Self::IdenticalDuplicate
+            | Self::NameSharedAcrossCategories => "kore-syntax.md Validity, definition 3",
+            Self::RepeatedSortVariable => "kore-syntax.md Validity, definition 1b",
             Self::DeclarationParameters => "kore-syntax.md Validity, definition 2a",
-            Self::UndeclaredSort => "kore-syntax.md Validity, definition 2b and pattern 3",
+            Self::UnlistedSortVariable => "kore-syntax.md Validity, definition 1a",
+            Self::BinderSort => "kore-syntax.md Validity, pattern 5",
+            Self::ImportUndefined | Self::ImportNotEarlier => {
+                "kore-syntax.md Validity, definition 6a"
+            }
+            Self::ImportAfterDeclaration => "kore-syntax.md Validity, definition 6b",
+            Self::DeclarationSortNotInScope => "kore-syntax.md Validity, definition 2b",
+            Self::UndeclaredSort | Self::UndeclaredHead => "kore-syntax.md Validity, pattern 3",
             Self::SortArity => "kore-syntax.md Validity, pattern 2",
-            Self::UndeclaredHead => "kore-syntax.md Validity, pattern 3",
             Self::SortArgumentCount => "kore-syntax.md Validity, pattern 1a",
             Self::ArgumentCount | Self::ArgumentSort => "kore-syntax.md Validity, pattern 1b",
-            Self::OperandSort => "kore-syntax.md Validity, pattern 4 and definition 4c",
+            Self::OperandSort => "kore-syntax.md Validity, pattern 4",
+            Self::AliasLeftVariables => "kore-syntax.md Validity, definition 4a",
+            Self::AliasLeftSignature => "kore-syntax.md Validity, definition 4b",
+            Self::AliasResultSort => "kore-syntax.md Validity, definition 4c",
+            Self::AliasFreeVariable => "kore-syntax.md Validity, definition 4d",
         }
     }
 
-    /// The catalogue entry that rules a text breaking this condition, where one does: its full
-    /// id. A condition no entry rules yet has none.
+    /// The full id of the catalogue entry that rules a text breaking this condition.
     #[must_use]
-    pub fn entry(self) -> Option<&'static str> {
+    pub fn entry(self) -> &'static str {
         match self {
-            Self::SortArgumentCount
+            Self::DuplicateModule
+            | Self::DifferingDuplicate
+            | Self::IdenticalDuplicate
+            | Self::NameSharedAcrossCategories
+            | Self::RepeatedSortVariable
+            | Self::DeclarationParameters => "kk:t414-duplicate-declaration",
+            Self::UnlistedSortVariable | Self::BinderSort => "kk:t418-variable-binding",
+            Self::ImportUndefined | Self::ImportNotEarlier | Self::ImportAfterDeclaration => {
+                "kk:t415-import-order"
+            }
+            Self::DeclarationSortNotInScope => "kk:t416-undeclared-in-scope",
+            Self::UndeclaredSort | Self::UndeclaredHead => "kk:t417-undeclared-use",
+            Self::SortArity
+            | Self::SortArgumentCount
             | Self::ArgumentCount
             | Self::ArgumentSort
-            | Self::OperandSort => Some("kk:t412-ill-sorted-application"),
-            Self::DuplicateName => Some("kk:t414-duplicate-declaration"),
-            Self::ImportNotEarlier
-            | Self::ImportAfterDeclaration
-            | Self::SortVariable
-            | Self::DeclarationParameters
-            | Self::UndeclaredSort
-            | Self::SortArity
-            | Self::UndeclaredHead => None,
+            | Self::OperandSort => "kk:t412-ill-sorted-application",
+            Self::AliasLeftVariables
+            | Self::AliasLeftSignature
+            | Self::AliasResultSort
+            | Self::AliasFreeVariable => "kk:t419-alias-sentence",
         }
+    }
+
+    /// Whether a text breaking only this condition has a definite theory, though it is no valid
+    /// definition (the entry's ruling); otherwise the entry argues that it has no meaning.
+    #[must_use]
+    pub fn definite(self) -> bool {
+        matches!(
+            self,
+            Self::IdenticalDuplicate
+                | Self::NameSharedAcrossCategories
+                | Self::RepeatedSortVariable
+                | Self::BinderSort
+                | Self::ImportNotEarlier
+                | Self::ImportAfterDeclaration
+        )
+    }
+
+    /// The position of this condition's entry in the order a first violation is chosen by.
+    fn rank(self) -> usize {
+        ENTRY_RANK
+            .iter()
+            .position(|entry| *entry == self.entry())
+            .expect("every entry is ranked")
     }
 }
 
@@ -118,8 +202,10 @@ pub struct Violation {
     pub node: usize,
 }
 
-/// Every violation of `definition`, in the order of the text: by module, then sentence, then
-/// the pre-order position of the pattern node.
+/// Every violation of `definition`, in the order its first is chosen by: by the rank of the
+/// condition's entry (kk:t414 > t418 > t415 > t416 > t417 > t412 > t419), then the conditions
+/// without a meaning before those with a definite theory, then the order of the text (module,
+/// sentence, the pre-order position of the pattern node).
 #[must_use]
 pub fn violations(definition: &Definition) -> Vec<Violation> {
     let mut found = Vec::new();
@@ -155,13 +241,21 @@ pub fn violations(definition: &Definition) -> Vec<Violation> {
             }
             match positions.get(imported.as_str()) {
                 Some(&earlier) if earlier < position => scope.extend(scopes[earlier].iter()),
-                _ => found.push(violation(
+                Some(_) => found.push(violation(
                     Condition::ImportNotEarlier,
                     module,
                     position,
                     Some(index),
                     0,
-                    format!("import {imported} names no earlier module"),
+                    format!("import {imported} names the module itself or a later one"),
+                )),
+                None => found.push(violation(
+                    Condition::ImportUndefined,
+                    module,
+                    position,
+                    Some(index),
+                    0,
+                    format!("import {imported} names no module of the definition"),
                 )),
             }
         }
@@ -183,6 +277,8 @@ pub fn violations(definition: &Definition) -> Vec<Violation> {
     }
     found.sort_by_key(|violation| {
         (
+            violation.condition.rank(),
+            violation.condition.definite(),
             violation.module_position,
             violation.sentence.map_or(0, |index| index + 1),
             violation.node,
@@ -198,8 +294,9 @@ pub fn first_violation(definition: &Definition) -> Option<Violation> {
     violations(definition).into_iter().next()
 }
 
-/// The JSON of a violation: `condition`, `citation`, `entry` (where one rules it), `module`,
-/// `modulePosition`, `sentence` (where it is one sentence's), and `message`.
+/// The JSON of a violation: `condition`, `citation`, `entry`, `definite` (whether the text has a
+/// definite theory), `module`, `modulePosition`, `sentence` (where it is one sentence's), and
+/// `message`.
 #[must_use]
 pub fn violation_node(violation: &Violation) -> Node {
     let mut members = vec![
@@ -212,9 +309,14 @@ pub fn violation_node(violation: &Violation) -> Node {
             Node::String(violation.condition.citation().to_owned()),
         ),
     ];
-    if let Some(entry) = violation.condition.entry() {
-        members.push(("entry".to_owned(), Node::String(entry.to_owned())));
-    }
+    members.push((
+        "entry".to_owned(),
+        Node::String(violation.condition.entry().to_owned()),
+    ));
+    members.push((
+        "definite".to_owned(),
+        Node::Bool(violation.condition.definite()),
+    ));
     members.push(("module".to_owned(), Node::String(violation.module.clone())));
     members.push((
         "modulePosition".to_owned(),
@@ -248,16 +350,16 @@ fn violation(
     }
 }
 
-/// Names declared more than once in the definition (sorts, symbols and aliases share one
-/// namespace), and module names declared more than once. The second declaration is the
-/// violation.
+/// Names declared more than once in the definition, and module names declared more than once.
+/// The later declaration is the violation: in one category (sort, symbol, alias) identical to the
+/// first or differing from it, or in another category.
 fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
     let mut modules = BTreeSet::new();
-    let mut names = BTreeMap::new();
+    let mut names: BTreeMap<&str, (&str, &str, &Sentence)> = BTreeMap::new();
     for (position, module) in definition.modules.iter().enumerate() {
         if !modules.insert(module.name.as_str()) {
             found.push(violation(
-                Condition::DuplicateName,
+                Condition::DuplicateModule,
                 module,
                 position,
                 None,
@@ -266,24 +368,42 @@ fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
             ));
         }
         for (index, sentence) in module.sentences.iter().enumerate() {
-            let name = match sentence {
-                Sentence::SortDeclaration { name, .. } => name.as_str(),
-                Sentence::SymbolDeclaration { symbol, .. } => symbol.name.as_str(),
-                Sentence::AliasDeclaration { alias, .. } => alias.name.as_str(),
+            let (name, category) = match sentence {
+                Sentence::SortDeclaration { name, .. } => (name.as_str(), "sort"),
+                Sentence::SymbolDeclaration { symbol, .. } => (symbol.name.as_str(), "symbol"),
+                Sentence::AliasDeclaration { alias, .. } => (alias.name.as_str(), "alias"),
                 Sentence::Import { .. } | Sentence::Axiom { .. } | Sentence::Claim { .. } => {
                     continue;
                 }
             };
-            if let Some((first_module, _)) = names.insert(name, (module.name.as_str(), index)) {
-                found.push(violation(
-                    Condition::DuplicateName,
-                    module,
-                    position,
-                    Some(index),
-                    0,
-                    format!("{name} is declared more than once (first in module {first_module})"),
-                ));
-            }
+            let Some(&(first_module, first_category, first)) = names.get(name) else {
+                names.insert(name, (module.name.as_str(), category, sentence));
+                continue;
+            };
+            let (condition, what) = if first_category != category {
+                (
+                    Condition::NameSharedAcrossCategories,
+                    format!("{name} is declared as a {category}, and as a {first_category}"),
+                )
+            } else if first == sentence {
+                (
+                    Condition::IdenticalDuplicate,
+                    format!("{category} {name} is declared twice, identically"),
+                )
+            } else {
+                (
+                    Condition::DifferingDuplicate,
+                    format!("{category} {name} is declared twice, differently"),
+                )
+            };
+            found.push(violation(
+                condition,
+                module,
+                position,
+                Some(index),
+                0,
+                format!("{what} (first in module {first_module})"),
+            ));
         }
     }
 }
@@ -379,6 +499,13 @@ impl<'a> Scope<'a> {
     }
 }
 
+/// Where a sort is written: a declaration's signature, or a pattern.
+#[derive(Clone, Copy)]
+enum Place {
+    Declaration,
+    Pattern,
+}
+
 /// The checks of one sentence.
 struct SentenceChecker<'s, 'a> {
     scope: &'s Scope<'a>,
@@ -423,16 +550,30 @@ impl SentenceChecker<'_, '_> {
                 alias,
                 argument_sorts,
                 result_sort,
+                left,
                 right,
                 ..
             } => {
                 self.head_declaration(alias, argument_sorts, result_sort);
                 let variables = sort_variable_names(&alias.sort_parameters);
+                let declared = self.alias_left(alias, argument_sorts, left, &variables);
+                for variable in free_variables(right) {
+                    if !declared.contains(&(variable.kind, variable.name.as_str())) {
+                        self.report(
+                            Condition::AliasFreeVariable,
+                            0,
+                            format!(
+                                "alias {}'s right side has the free variable {}, which its left side does not declare",
+                                alias.name, variable.name
+                            ),
+                        );
+                    }
+                }
                 if let Some(sort) = self.pattern(right, &variables)
                     && &sort != result_sort
                 {
                     self.report(
-                        Condition::OperandSort,
+                        Condition::AliasResultSort,
                         0,
                         format!(
                             "alias {}'s right side has sort {} where its result sort is {}",
@@ -460,12 +601,96 @@ impl SentenceChecker<'_, '_> {
         }
     }
 
+    /// The checks of an alias's left side (definition 4a and 4b), and the variables it declares.
+    fn alias_left<'p>(
+        &mut self,
+        alias: &Symbol,
+        argument_sorts: &[Sort],
+        left: &'p Pattern,
+        variables: &[&str],
+    ) -> BTreeSet<(VariableKind, &'p str)> {
+        let mut declared = BTreeSet::new();
+        let Pattern::Application { symbol, arguments } = left else {
+            self.report(
+                Condition::AliasLeftSignature,
+                0,
+                format!("alias {}'s left side is no application of it", alias.name),
+            );
+            return declared;
+        };
+        if symbol != alias {
+            self.report(
+                Condition::AliasLeftSignature,
+                0,
+                format!(
+                    "alias {}'s left side applies {} where it declares {}",
+                    alias.name,
+                    render_symbol(symbol),
+                    render_symbol(alias)
+                ),
+            );
+        }
+        if arguments.len() != argument_sorts.len() {
+            self.report(
+                Condition::AliasLeftSignature,
+                0,
+                format!(
+                    "alias {}'s left side has {} arguments where it declares {}",
+                    alias.name,
+                    arguments.len(),
+                    argument_sorts.len()
+                ),
+            );
+        }
+        for (position, argument) in arguments.iter().enumerate() {
+            let Pattern::Variable(variable) = argument else {
+                self.report(
+                    Condition::AliasLeftVariables,
+                    0,
+                    format!(
+                        "alias {}'s left side argument {} is no variable",
+                        alias.name,
+                        position + 1
+                    ),
+                );
+                continue;
+            };
+            self.sort(&variable.sort, variables, 0);
+            if !declared.insert((variable.kind, variable.name.as_str())) {
+                self.report(
+                    Condition::AliasLeftVariables,
+                    0,
+                    format!(
+                        "alias {}'s left side names the variable {} twice",
+                        alias.name, variable.name
+                    ),
+                );
+            }
+            if let Some(expected) = argument_sorts.get(position)
+                && &variable.sort != expected
+            {
+                self.report(
+                    Condition::AliasLeftSignature,
+                    0,
+                    format!(
+                        "alias {}'s left side variable {} has sort {} where it declares {}",
+                        alias.name,
+                        variable.name,
+                        render(&variable.sort),
+                        render(expected)
+                    ),
+                );
+            }
+        }
+        declared
+    }
+
     fn distinct_variables<'n>(&mut self, names: impl IntoIterator<Item = &'n str>) {
         let mut seen = BTreeSet::new();
         for name in names {
             if !seen.insert(name) {
                 self.report(
-                    Condition::SortVariable,
+                    Condition::RepeatedSortVariable,
                     0,
                     format!("sort variable {name} is declared twice"),
                 );
@@ -488,13 +713,20 @@ impl SentenceChecker<'_, '_> {
             );
         }
         for sort in arguments.iter().chain(std::iter::once(result)) {
-            self.sort(sort, &variables, 0);
+            self.sort_in(sort, &variables, 0, Place::Declaration);
         }
     }
 
-    /// Whether `sort` is a declared sort in scope with the declared number of arguments, its
-    /// variables among `variables`; reports where it is not.
+    /// [`Self::sort_in`] for a sort a pattern uses.
     fn sort(&mut self, sort: &Sort, variables: &[&str], node: usize) -> bool {
+        self.sort_in(sort, variables, node, Place::Pattern)
+    }
+
+    /// Whether `sort` is a declared sort in scope with the declared number of arguments, its
+    /// variables among `variables`; reports where it is not: in a declaration's signature
+    /// (definition 2b), or in a pattern (pattern 3 for a sort not declared, pattern 2 for one at
+    /// another number of arguments).
+    fn sort_in(&mut self, sort: &Sort, variables: &[&str], node: usize, place: Place) -> bool {
         let mut pending = vec![sort];
         let mut valid = true;
         while let Some(sort) = pending.pop() {
@@ -502,7 +734,7 @@ impl SentenceChecker<'_, '_> {
                 Sort::Variable(name) => {
                     if !variables.contains(&name.as_str()) {
                         self.report(
-                            Condition::SortVariable,
+                            Condition::UnlistedSortVariable,
                             node,
                             format!("sort variable {name} is not declared by the sentence"),
                         );
@@ -513,7 +745,10 @@ impl SentenceChecker<'_, '_> {
                     match self.scope.sort_arity(name) {
                         None => {
                             self.report(
-                                Condition::UndeclaredSort,
+                                match place {
+                                    Place::Declaration => Condition::DeclarationSortNotInScope,
+                                    Place::Pattern => Condition::UndeclaredSort,
+                                },
                                 node,
                                 format!("sort {name} is not declared in scope"),
                             );
@@ -521,7 +756,10 @@ impl SentenceChecker<'_, '_> {
                         }
                         Some(arity) if arity != arguments.len() => {
                             self.report(
-                                Condition::SortArity,
+                                match place {
+                                    Place::Declaration => Condition::DeclarationSortNotInScope,
+                                    Place::Pattern => Condition::SortArity,
+                                },
                                 node,
                                 format!(
                                     "sort {name} takes {arity} arguments, but is given {}",
@@ -542,6 +780,9 @@ impl SentenceChecker<'_, '_> {
     /// The sort of `pattern`, reporting every violation in it; `None` where its sort cannot be
     /// known (an undeclared head, an ill-formed sort), above which no sort is compared.
     fn pattern(&mut self, root: &Pattern, variables: &[&str]) -> Option<Sort> {
+        for (node, message) in binder_mismatches(root) {
+            self.report(Condition::BinderSort, node, message);
+        }
         let mut steps = vec![Step::Enter(root)];
         let mut sorts: Vec<Option<Sort>> = Vec::new();
         let mut counter = 0;
@@ -906,4 +1147,94 @@ fn render(sort: &Sort) -> String {
             arguments.iter().map(render).collect::<Vec<_>>().join(", ")
         ),
     }
+}
+
+/// `symbol` as KORE writes it, with its sort arguments.
+fn render_symbol(symbol: &Symbol) -> String {
+    format!(
+        "{}{{{}}}",
+        symbol.name,
+        symbol
+            .sort_parameters
+            .iter()
+            .map(render)
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
+}
+
+/// The binder of `pattern`, if it is one: its variable and its body.
+fn binder(pattern: &Pattern) -> Option<(&Variable, &Pattern)> {
+    match pattern {
+        Pattern::Exists { variable, body, .. }
+        | Pattern::Forall { variable, body, .. }
+        | Pattern::Mu { variable, body }
+        | Pattern::Nu { variable, body } => Some((variable, body)),
+        _ => None,
+    }
+}
+
+/// The variables bound around a pattern, shared by the patterns below the same binders.
+type Bound<'p> = std::rc::Rc<Vec<(VariableKind, &'p str)>>;
+
+/// The free variables of `root`, each once, in the order of first occurrence.
+fn free_variables(root: &Pattern) -> Vec<&Variable> {
+    let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
+    // Each entry is a pattern and the variables bound around it.
+    let mut pending: Vec<(&Pattern, Bound<'_>)> = vec![(root, std::rc::Rc::new(Vec::new()))];
+    while let Some((pattern, bound)) = pending.pop() {
+        if let Pattern::Variable(variable) = pattern {
+            let key = (variable.kind, variable.name.as_str());
+            if !bound.contains(&key) && seen.insert(key) {
+                found.push(variable);
+            }
+            continue;
+        }
+        let inner = match binder(pattern) {
+            Some((variable, _)) => {
+                let mut inner = (*bound).clone();
+                inner.push((variable.kind, variable.name.as_str()));
+                std::rc::Rc::new(inner)
+            }
+            None => bound,
+        };
+        for child in children(pattern).into_iter().rev() {
+            pending.push((child, std::rc::Rc::clone(&inner)));
+        }
+    }
+    found
+}
+
+/// Each binder of `root` whose variable's sort differs from a free occurrence of that variable
+/// in its body (pattern 5), with the binder's pre-order position (counted as [`children`] orders
+/// the nodes, from 1) and a message.
+fn binder_mismatches(root: &Pattern) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    let mut pending = vec![root];
+    let mut counter = 0;
+    while let Some(pattern) = pending.pop() {
+        counter += 1;
+        if let Some((variable, body)) = binder(pattern) {
+            let key = (variable.kind, variable.name.as_str());
+            if let Some(occurrence) = free_variables(body).into_iter().find(|occurrence| {
+                (occurrence.kind, occurrence.name.as_str()) == key && occurrence.sort != variable.sort
+            }) {
+                found.push((
+                    counter,
+                    format!(
+                        "{}: the bound variable {} has sort {} and occurs free in the body at sort {}",
+                        connective_name(pattern),
+                        variable.name,
+                        render(&variable.sort),
+                        render(&occurrence.sort)
+                    ),
+                ));
+            }
+        }
+        for child in children(pattern).into_iter().rev() {
+            pending.push(child);
+        }
+    }
+    found
 }

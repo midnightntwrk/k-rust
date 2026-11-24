@@ -1623,7 +1623,14 @@ pub enum DefinitionError {
         /// and imports.
         sentence: Box<SentenceKey>,
     },
+    /// A symbol declared with none of the attributes that give the backend its kind (a
+    /// constructor or a function): valid KORE the backend does not execute (ticket
+    /// `backend-plain-symbol`), not a text without meaning.
     InvalidSymbolType(String),
+    /// The text breaks a condition of `kore-syntax.md`'s validity
+    /// (`k_rust_kore::kore::validity`): it names no theory, so it is refused before anything is
+    /// read from it.
+    Invalid(Box<k_rust_kore::kore::validity::Violation>),
     ConstructorAtFixedSort {
         symbol: String,
         sort: Box<kore::Sort>,
@@ -1896,8 +1903,26 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "Unlicensed injection from {source} to {target} in axiom {axiom}"
             ),
-            Self::InvalidSymbolType(symbol) => {
-                write!(formatter, "Invalid type for symbol '{symbol}'")
+            Self::InvalidSymbolType(symbol) => write!(
+                formatter,
+                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `total`, `functional` or `sortInjection`), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
+            ),
+            Self::Invalid(violation) => {
+                write!(
+                    formatter,
+                    "invalid KORE ({}): module '{}'",
+                    violation.condition.entry(),
+                    violation.module
+                )?;
+                if let Some(index) = violation.sentence {
+                    write!(formatter, ", sentence {index}")?;
+                }
+                write!(
+                    formatter,
+                    ": {} ({})",
+                    violation.message,
+                    violation.condition.citation()
+                )
             }
             Self::ConstructorAtFixedSort { symbol, sort } => write!(
                 formatter,
@@ -2866,6 +2891,25 @@ impl BackendDefinition {
         let (loaded, evaluated) = crate::provided_hooks::capture(|| {
             Self::internalize_uncaptured(definition, main_module, added, hooks)
         });
+        // A text that breaks a condition of validity is no valid KORE definition, whichever module
+        // holds the violation, every module read in its own scope (`k_rust_kore::kore::validity`,
+        // refused naming the entry that rules the condition: kk:t412 and kk:t414 to kk:t419).
+        // The load's own checks run first and keep their messages, which are the reference
+        // backend's for the module the request selects and the modules it imports, with the
+        // entry's id appended (`verify`); this one refuses what they do not read, the rest of the
+        // text. A symbol the backend does not execute is refused as unsupported only in a text
+        // that is valid.
+        let invalid = || {
+            k_rust_kore::kore::validity::first_violation(definition)
+                .map(|violation| DefinitionError::Invalid(Box::new(violation)))
+        };
+        let loaded = match loaded {
+            Ok(loaded) => invalid().map_or(Ok(loaded), Err),
+            Err(DefinitionError::InvalidSymbolType(symbol)) => {
+                Err(invalid().unwrap_or(DefinitionError::InvalidSymbolType(symbol)))
+            }
+            Err(error) => Err(error),
+        };
         loaded.map(|mut loaded| {
             loaded.load_provided_hooks = evaluated;
             loaded
@@ -4828,9 +4872,7 @@ fn symbol_attributes(
         // its applications carry definedness obligations.
         SymbolType::Function(FunctionType::Partial)
     } else {
-        return Err(DefinitionError::InvalidSymbolType(format!(
-            "attributes {attributes:?}"
-        )));
+        return Err(DefinitionError::InvalidSymbolType(symbol_name.to_owned()));
     };
     let mut algebraic = axiom_facts;
     for (attribute, fact) in [
@@ -6263,7 +6305,7 @@ mod tests {
         )
         .expect_err("ignored axioms must have their application arity verified");
         assert!(
-            format!("{error}").contains("Expected 1 operands, but got 0."),
+            format!("{error}").contains("Expected 1 operands, but got 0. (kk:t412-ill-sorted-application)"),
             "{error}"
         );
     }

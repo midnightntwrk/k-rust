@@ -81,6 +81,8 @@ mod support;
 mod tentative_bindings;
 #[path = "backend/term_order.rs"]
 mod term_order;
+#[path = "backend/text_validity.rs"]
+mod text_validity;
 #[path = "backend/unification.rs"]
 mod unification;
 #[path = "backend/unspecified_oracle.rs"]

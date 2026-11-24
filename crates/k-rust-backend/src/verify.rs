@@ -8,6 +8,7 @@ use std::{
 };
 
 use k_rust_kore::kore::ast as kore;
+use k_rust_kore::kore::validity::Condition;
 use k_rust_kore::names::{BuiltinSort, KoreAttribute};
 
 use crate::{
@@ -22,6 +23,10 @@ pub struct VerificationError {
     pub sentence: SentenceContext,
     pub context: Vec<String>,
     pub message: String,
+    /// The condition of a text's validity the error is, where it is one, whose entry the message
+    /// names (`Condition::entry`); never for a request's own pattern
+    /// ([`SentenceContext::Standalone`]), which is no text's.
+    pub condition: Option<k_rust_kore::kore::validity::Condition>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -53,10 +58,14 @@ impl fmt::Display for VerificationError {
             }
         }
         if matches!(self.sentence, SentenceContext::Standalone) && self.context.is_empty() {
-            write!(formatter, "{}", self.message)
+            write!(formatter, "{}", self.message)?;
         } else {
-            write!(formatter, ": {}", self.message)
+            write!(formatter, ": {}", self.message)?;
         }
+        if let Some(condition) = self.condition {
+            write!(formatter, " ({})", condition.entry())?;
+        }
+        Ok(())
     }
 }
 
@@ -70,6 +79,9 @@ struct VerifyContext<'a> {
     free: BTreeMap<(kore::VariableKind, String), Sort>,
     bound: Vec<((kore::VariableKind, String), Sort)>,
     context: Vec<String>,
+    /// Whether the check is inside a pattern, not a declaration's signature: it decides which
+    /// entry rules an undeclared sort (kk:t417 in a pattern, kk:t416 in a signature).
+    in_pattern: bool,
 }
 
 impl<'a> VerifyContext<'a> {
@@ -91,6 +103,7 @@ impl<'a> VerifyContext<'a> {
             free: BTreeMap::new(),
             bound: Vec::new(),
             context: Vec::new(),
+            in_pattern: false,
         }
     }
 
@@ -100,7 +113,25 @@ impl<'a> VerifyContext<'a> {
             sentence: self.sentence.clone(),
             context: self.context.clone(),
             message: message.into(),
+            condition: None,
         }
+    }
+
+    /// [`Self::error`] for `condition` of a text's validity, naming its entry after the message;
+    /// a request's own pattern ([`SentenceContext::Standalone`]) is no text, and its errors name
+    /// none.
+    fn invalid(&self, condition: Condition, message: impl Into<String>) -> VerificationError {
+        let mut error = self.error(message);
+        if !matches!(self.sentence, SentenceContext::Standalone) {
+            error.condition = Some(condition);
+        }
+        error
+    }
+
+    /// [`Self::invalid`] for an ill-sorted application or connective (pattern conditions 1a, 1b
+    /// and 4, kk:t412-ill-sorted-application).
+    fn ill_sorted(&self, message: impl Into<String>) -> VerificationError {
+        self.invalid(Condition::ArgumentSort, message)
     }
 
     fn with_context<T>(
@@ -118,17 +149,31 @@ impl<'a> VerifyContext<'a> {
         if let kore::Sort::Variable(name) = sort
             && !self.sort_variables.contains(name.as_str())
         {
-            return Err(self.error(format!("Sort variable {name} not declared.")));
+            return Err(self.invalid(
+                Condition::UnlistedSortVariable,
+                format!("Sort variable {name} not declared."),
+            ));
         }
-        internalize_sort(sort, self.sorts, &self.sort_variables).map_err(|error| {
-            let message = match error {
-                DefinitionError::UnknownSort(name) => format!("Sort '{name}' not defined."),
-                DefinitionError::WrongSortArity {
-                    expected, actual, ..
-                } => format!("Expected {expected} sort arguments, but got {actual}."),
-                _ => format!("{error}"),
-            };
-            self.error(message)
+        internalize_sort(sort, self.sorts, &self.sort_variables).map_err(|error| match error {
+            DefinitionError::UnknownSort(name) => self.invalid(
+                if self.in_pattern {
+                    Condition::UndeclaredSort
+                } else {
+                    Condition::DeclarationSortNotInScope
+                },
+                format!("Sort '{name}' not defined."),
+            ),
+            DefinitionError::WrongSortArity {
+                expected, actual, ..
+            } => self.invalid(
+                if self.in_pattern {
+                    Condition::SortArity
+                } else {
+                    Condition::DeclarationSortNotInScope
+                },
+                format!("Expected {expected} sort arguments, but got {actual}."),
+            ),
+            _ => self.error(format!("{error}")),
         })
     }
 
@@ -136,7 +181,7 @@ impl<'a> VerifyContext<'a> {
         if expected == &actual {
             Ok(())
         } else {
-            Err(self.error(format!(
+            Err(self.ill_sorted(format!(
                 "Expecting sort {} but got {}.",
                 render_sort(expected),
                 render_sort(&actual)
@@ -194,10 +239,13 @@ impl<'a> VerifyContext<'a> {
                         false,
                     )
                 } else {
-                    return Err(ctx.error(format!("Head '{}' not defined.", symbol.name)));
+                    return Err(ctx.invalid(
+                        Condition::UndeclaredHead,
+                        format!("Head '{}' not defined.", symbol.name),
+                    ));
                 };
             if parameters.len() != sort_arguments.len() {
-                return Err(ctx.error(format!(
+                return Err(ctx.ill_sorted(format!(
                     "Expected {} sort parameters, but got {}.",
                     parameters.len(),
                     sort_arguments.len()
@@ -227,7 +275,7 @@ impl<'a> VerifyContext<'a> {
             }
             let Some(associativity) = associativity else {
                 if expected_arguments.len() != arguments.len() {
-                    return Err(ctx.error(format!(
+                    return Err(ctx.ill_sorted(format!(
                         "Expected {} operands, but got {}.",
                         expected_arguments.len(),
                         arguments.len()
@@ -296,6 +344,13 @@ impl<'a> VerifyContext<'a> {
     }
 
     fn pattern(&mut self, pattern: &kore::Pattern) -> Result<Sort, VerificationError> {
+        let outer = std::mem::replace(&mut self.in_pattern, true);
+        let sort = self.pattern_node(pattern);
+        self.in_pattern = outer;
+        sort
+    }
+
+    fn pattern_node(&mut self, pattern: &kore::Pattern) -> Result<Sort, VerificationError> {
         use kore::Pattern;
         match pattern {
             Pattern::String(_) => Ok(Sort::builtin(BuiltinSort::String)),

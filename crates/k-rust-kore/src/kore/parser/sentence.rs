@@ -1,4 +1,4 @@
-use crate::kore::ast::{Attributes, Pattern, Sentence, VariableKind};
+use crate::kore::ast::{Attributes, Pattern, Sentence};
 use crate::kore::lexer::TokenKind;
 
 use super::{ParseError, Parser};
@@ -83,11 +83,10 @@ impl Parser<'_> {
         let result_sort = self.sort()?;
         self.expect(TokenKind::Where)?;
         let symbol = self.symbol()?;
-        let arguments = self.delimited(
-            TokenKind::LParen,
-            TokenKind::RParen,
-            Self::alias_left_variable,
-        )?;
+        // The left side is an application pattern whose arguments are any patterns
+        // (kore-syntax.md, `<sentence-alias>`, :271): that they are distinct variables of the
+        // declared sorts is a condition of validity (4a, 4b), not of the grammar.
+        let arguments = self.delimited(TokenKind::LParen, TokenKind::RParen, Self::pattern)?;
         let left = Pattern::Application { symbol, arguments };
         self.expect(TokenKind::Walrus)?;
         let right = self.pattern()?;
@@ -100,40 +99,6 @@ impl Parser<'_> {
             right: Box::new(right),
             attributes,
         })
-    }
-
-    fn alias_left_variable(&mut self) -> Result<Pattern, ParseError> {
-        let Some(token) = self.peek() else {
-            return Err(ParseError {
-                offset: self.input_len,
-                message: "expected variable in alias left-hand side, found end of input".into(),
-            });
-        };
-        let kind = match token.kind {
-            TokenKind::Id => VariableKind::Element,
-            TokenKind::SetVarId => VariableKind::Set,
-            actual => {
-                return Err(ParseError {
-                    offset: token.offset,
-                    message: format!("expected variable in alias left-hand side, found {actual}"),
-                });
-            }
-        };
-        if !self
-            .tokens
-            .get(self.cursor + 1)
-            .is_some_and(|next| next.kind == TokenKind::Colon)
-        {
-            let offending = self.tokens.get(self.cursor + 1).copied().unwrap_or(token);
-            return Err(ParseError {
-                offset: offending.offset,
-                message: format!(
-                    "expected variable in alias left-hand side, found {}",
-                    offending.kind
-                ),
-            });
-        }
-        self.variable(kind).map(Pattern::Variable)
     }
 
     fn axiom(&mut self, claim: bool) -> Result<Sentence, ParseError> {
@@ -238,20 +203,25 @@ mod tests {
         assert_eq!(attributes.0.len(), 6);
     }
 
+    /// The grammar's alias left side is an application pattern (kore-syntax.md :271): its
+    /// arguments are any patterns, variables or not; validity asks for distinct variables (4a).
     #[test]
-    fn alias_left_hand_side_accepts_only_variables() {
+    fn alias_left_hand_side_is_an_application_pattern() {
         crate::kore::parser::parse_sentence(
             "alias h{}(S{}) : S{} where h{}(X:S{}, @Y:S{}) := X:S{} []",
         )
         .unwrap();
-
-        let error = crate::kore::parser::parse_sentence(
+        let sentence = crate::kore::parser::parse_sentence(
             "alias h{}(S{}) : S{} where h{}(g{}(X:S{})) := X:S{} []",
         )
-        .unwrap_err();
-        assert_eq!(
-            error.message,
-            "expected variable in alias left-hand side, found '{'"
-        );
+        .unwrap();
+        let crate::kore::ast::Sentence::AliasDeclaration { left, .. } = sentence else {
+            panic!("an alias");
+        };
+        assert!(matches!(
+            left.as_ref(),
+            crate::kore::ast::Pattern::Application { arguments, .. }
+                if matches!(arguments.as_slice(), [crate::kore::ast::Pattern::Application { .. }])
+        ));
     }
 }

@@ -19,10 +19,7 @@ fn t412s_text_breaks_pattern_condition_1b_at_its_axiom() {
     let definition = parse_definition(text).unwrap();
     let violation = first_violation(&definition).expect("t412's text is invalid");
     assert_eq!(violation.condition, Condition::ArgumentSort);
-    assert_eq!(
-        violation.condition.entry(),
-        Some("kk:t412-ill-sorted-application")
-    );
+    assert_eq!(violation.condition.entry(), "kk:t412-ill-sorted-application");
     assert_eq!(violation.sentence, Some(6), "{violation:?}");
     assert!(violation.message.contains("Lblf"), "{violation:?}");
 }
@@ -37,9 +34,11 @@ fn t413s_text_is_valid() {
     assert_eq!(violations(&parse_definition(text).unwrap()), []);
 }
 
-/// Each condition of t412, as the backend's load also refuses it: an argument of another sort
-/// (1b), another number of arguments (1b), another number of sort arguments (1a), a sort with
-/// another number of arguments (pattern 2), and a connective's operand of another sort (4).
+/// Each ill-sorted variant, as the backend's load also refuses it: an argument of another sort
+/// (1b), another number of arguments (1b), another number of sort arguments (1a), a sort in a
+/// pattern at another number of arguments (pattern 2), and a connective's operand of another
+/// sort (4). (A sort at another number of arguments in a declaration's signature is definition
+/// 2b's, kk:t416, as n25-sort-arity is.)
 #[test]
 fn each_ill_sorted_variant_is_refused_with_its_condition() {
     let cases = [
@@ -83,7 +82,7 @@ fn every_module_is_checked_in_its_own_scope() {
         (found[0].module.as_str(), found[0].sentence),
         ("B", Some(2))
     );
-    assert_eq!(found[0].condition.entry(), None);
+    assert_eq!(found[0].condition.entry(), "kk:t417-undeclared-use");
 }
 
 /// A name declared twice (definition condition 3) is kk:t414-duplicate-declaration's, at the
@@ -91,11 +90,12 @@ fn every_module_is_checked_in_its_own_scope() {
 #[test]
 fn a_name_declared_twice_is_refused_at_its_second_declaration() {
     let found = first(include_str!("fixtures/validity/duplicate.kore")).expect("invalid");
-    assert_eq!(found, (Condition::DuplicateName, "D".to_owned(), Some(2)));
+    assert_eq!(found, (Condition::IdenticalDuplicate, "D".to_owned(), Some(2)));
     assert_eq!(
-        Condition::DuplicateName.entry(),
-        Some("kk:t414-duplicate-declaration")
+        Condition::IdenticalDuplicate.entry(),
+        "kk:t414-duplicate-declaration"
     );
+    assert!(Condition::IdenticalDuplicate.definite());
 }
 
 /// The walk keeps its own stack: a pattern far deeper than the thread's stack would allow a
@@ -129,4 +129,86 @@ fn a_deep_pattern_is_checked_on_the_callers_stack() {
         .unwrap()
         .expect("invalid");
     assert_eq!(found.condition, Condition::OperandSort);
+}
+
+/// KRS's malformed texts, each refused naming the entry the family rules it under
+/// (krs/semantics/kore/README.md's table of malformed texts).
+#[test]
+fn each_malformed_text_names_its_entry() {
+    let malformed = [
+        ("n20-arity", "kk:t412-ill-sorted-application"),
+        ("n20-arity-count", "kk:t412-ill-sorted-application"),
+        ("n20-arity-sorts", "kk:t412-ill-sorted-application"),
+        ("n21-connective-operand", "kk:t412-ill-sorted-application"),
+        ("n22-ill-unimported", "kk:t412-ill-sorted-application"),
+        ("n23-dup-symbol", "kk:t414-duplicate-declaration"),
+        ("n23-dup-sort", "kk:t414-duplicate-declaration"),
+        ("n23-name-shared", "kk:t414-duplicate-declaration"),
+        ("n23-dup-unimported", "kk:t414-duplicate-declaration"),
+        ("n23-dup-module", "kk:t414-duplicate-declaration"),
+        ("n24-import-undefined", "kk:t415-import-order"),
+        ("n24-import-after-sentence", "kk:t415-import-order"),
+        ("n25-sort-undeclared", "kk:t416-undeclared-in-scope"),
+        ("n25-hooked-out-of-scope", "kk:t416-undeclared-in-scope"),
+        ("n25-sort-arity", "kk:t416-undeclared-in-scope"),
+        ("n26-sortvar-repeated", "kk:t414-duplicate-declaration"),
+        ("n27-param-repeated", "kk:t414-duplicate-declaration"),
+        ("n28-sortvar-unlisted", "kk:t418-variable-binding"),
+        ("n29-binder-sort", "kk:t418-variable-binding"),
+        ("n30-sort-arity", "kk:t412-ill-sorted-application"),
+        ("n31-symbol-out-of-scope", "kk:t417-undeclared-use"),
+        ("n31-sort-undeclared", "kk:t417-undeclared-use"),
+        ("n32-alias-lhs-repeated", "kk:t419-alias-sentence"),
+        ("n32-alias-lhs-sorts", "kk:t419-alias-sentence"),
+        ("n32-alias-result-sort", "kk:t419-alias-sentence"),
+        ("n32-alias-free-variable", "kk:t419-alias-sentence"),
+    ];
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore");
+    let mut mismatches = Vec::new();
+    for (name, entry) in malformed {
+        let path = root.join(format!("malformed/{name}/{name}.kore"));
+        let text =
+            std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let definition =
+            parse_definition(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
+        match first_violation(&definition) {
+            Some(violation) if violation.condition.entry() == entry => {}
+            found => mismatches.push(format!("{name}: expected {entry}, found {found:?}")),
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
+/// The family's own texts, kk:t414 to kk:t419: each is refused naming its entry.
+#[test]
+fn each_family_text_names_its_own_entry() {
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
+    for id in [
+        "t414-duplicate-declaration",
+        "t415-import-order",
+        "t416-undeclared-in-scope",
+        "t417-undeclared-use",
+        "t418-variable-binding",
+        "t419-alias-sentence",
+    ] {
+        let text = std::fs::read_to_string(root.join(format!("{id}/{id}.kore"))).unwrap();
+        let violation = first_violation(&parse_definition(&text).unwrap())
+            .unwrap_or_else(|| panic!("{id} is invalid"));
+        assert_eq!(
+            violation.condition.entry(),
+            format!("kk:{id}"),
+            "{id}: {violation:?}"
+        );
+    }
+}
+
+/// The first violation is chosen by the rank of its entry, not the order of the text: a text
+/// whose axiom is ill-sorted (kk:t412) and whose last sentence declares a sort twice (kk:t414)
+/// is refused for the duplicate.
+#[test]
+fn the_first_violation_is_chosen_by_entry_rank() {
+    let text = "[] module M sort SortA{} [] sort SortB{} [] symbol a{}() : SortA{} [] symbol f{}(SortB{}) : SortB{} [] axiom{} f{}(a{}()) [] sort SortA{} [] endmodule []";
+    let violation = first_violation(&parse_definition(text).unwrap()).unwrap();
+    assert_eq!(violation.condition.entry(), "kk:t414-duplicate-declaration");
 }

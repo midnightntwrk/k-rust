@@ -139,6 +139,26 @@ When that buffer holds more than one character and begins with a delimiter, beca
 The trailing newlines become exactly one for these rules: since nothing extends the buffer, a token is read only when a delimiter already follows it, so the one newline ends the input's last line whether or not standard input ended it, and the further ones are empty lines that hold no token, two of which would make a read past the last token undefined instead of finding the end of the input.
 The two modes therefore agree on a stream program's input only where these forms coincide; this is the input precondition of C9 in the [comparison contract](#comparison-contract).
 
+### An invalid KORE text is refused whole
+
+The backend loads a KORE definition only if the whole text is valid by `kore-syntax.md`, "Validity", every module in its own scope: its declarations and those of the modules it imports (`k_rust_kore::kore::validity`).
+A text that breaks a condition is no valid definition, whichever module holds the violation, so it is refused even where the module a request selects, and the modules it imports, are valid.
+The refusal names the catalogue entry that rules the condition:
+
+- `kk:t414-duplicate-declaration`: a name declared twice (definition 3), a module name twice (5), a sentence's sort variable listed twice (1b), a declaration's sort parameters that are not distinct sort variables (2a);
+- `kk:t418-variable-binding`: a sort variable a sentence does not list (1a), a binder's variable whose sort differs from its free occurrences in the binder's body (pattern 5); two free variables of one name and different sorts are two variables, and valid;
+- `kk:t415-import-order`: an import of no module, of the module itself or a later one (6a), or after a declaration (6b);
+- `kk:t416-undeclared-in-scope`: a symbol or alias declaration's sort that no declaration in scope names at its number of parameters (2b);
+- `kk:t417-undeclared-use`: a sort, symbol or alias a pattern uses that no declaration in scope names (pattern 3);
+- `kk:t412-ill-sorted-application`: an application's sort arguments, arguments or argument sorts (pattern 1a, 1b), a sort's number of arguments in a pattern (2), a connective's operand sorts (4);
+- `kk:t419-alias-sentence`: an alias whose left side's arguments are not distinct variables, disagree with its declaration, or whose right side has another sort or a free variable the left side does not declare (4a to 4d).
+
+Where a text breaks several, the one refused is chosen by the entry, in the order above, then the conditions an entry argues have no meaning before those under which the text has a definite theory (an identical duplicate, a name shared across categories, a repeated sort variable, a binder's sort, an import of a later module or after a declaration), then the order of the text.
+The load's own checks run first and keep their messages, which are the reference backend's for the selected module and its imports, with the entry's id appended (`Expected 1 operands, but got 0. (kk:t412-ill-sorted-application)`); the rest of the text is then checked, and refused as `invalid KORE (<entry>): module 'M', sentence N: <what> (<condition>)`.
+A symbol declared with neither `constructor` nor `function` (nor `total`, `functional` or `sortInjection`) is valid KORE that the backend does not execute: in a valid text it is refused as `unsupported` (ticket `backend-plain-symbol`), and in an invalid one as invalid.
+An alias's left side is read as the grammar writes it, an application of any patterns (kore-syntax.md :271); one whose arguments are not variables is refused by the validity check (4a), not by the parser, where the pinned reference `kore-parser` refuses it while parsing: the text is refused either way.
+`text_validity.rs` in the [backend tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend) and [validity.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-kore/tests/validity.rs), which reads KRS's malformed texts and the entries' own texts, cover this.
+
 ## Cryptographic hooks
 
 k-rust evaluates the 20 hooks of the `[crypto]` `implemented` list of the [hook capability inventory](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/fixtures/hook-capabilities.toml) through one provider of its hook table, `KRYPTO`'s (below); this section states the value of each.
