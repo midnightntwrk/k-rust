@@ -12,7 +12,8 @@
   - kk:t414-duplicate-declaration: a name given twice. No meaning: two declarations of one name
     that differ (condition 3), a symbol or alias declaring one sort parameter twice (2a), two
     modules of one name (5). A definite theory: two declarations that are the same declaration up
-    to the names of their sort parameters (3), a sort and a symbol or alias of one name (3), a
+    to the names of their sort parameters and, for aliases, a renaming of the left side's variables
+    (3), a sort and a symbol or alias of one name (3), a
     sentence's sort variable list naming a variable twice (1b).
   - kk:t418-variable-binding: a sort variable a sentence uses and its list does not hold (1a, no
     meaning); a binder whose variable's name occurs free in the body at another sort (pattern 5, a
@@ -122,8 +123,8 @@ inductive Condition where
   declaration in scope at its number of parameters (`fault`) -/
   | sortOutOfScope (sort : KSort) (fault : SortFault)
   /-- definition 3: `name` is declared again, in the category of its declaration at `earlier`
-  (sort, or symbol and alias); `same`: the two are the same declaration up to the names of their
-  sort parameters -/
+  (sort, or symbol and alias); `same`: the two are the same declaration (`DeclKind.same`), up to
+  the names of their sort parameters and, for aliases, a renaming of the left side's variables -/
   | redeclared (name : String) (earlier : Nat) (same : Bool)
   /-- definition 3: `name` is declared as a sort and as a symbol or alias, the other at `earlier` -/
   | sharedName (name : String) (earlier : Nat)
@@ -292,9 +293,84 @@ def DeclKind.isSort : DeclKind → Bool
 /-- The renaming of `g'`'s sort parameters into `g`'s, by position. -/
 def paramRenaming (g g' : Signature) : List (SortVar × KSort) := g'.params.zip (g.params.map .var)
 
-/-- Whether two declarations of one name are the same declaration: of one category, with as many
-sort parameters, and with the same argument and result sorts (and for an alias the same two sides)
-once the later's sort parameters are renamed into the earlier's (kk:t414-duplicate-declaration (3)). -/
+/-- `v` under the renaming `σ`, a list of pairs (variable, its new name) read first to last; `v`
+itself where `σ` does not rename it. Compared by `DecidableEq`. -/
+def VarPattern.renameBy (σ : List (VarPattern × VarPattern)) (v : VarPattern) : VarPattern :=
+  ((σ.find? fun e => decide (e.1 = v)).map (·.2)).getD v
+
+mutual
+  /-- `p` with each variable that `σ` renames replaced at its free occurrences in `p`, and nowhere
+  else: under a binder of a variable, `σ` no longer renames that variable, whose occurrences there
+  the binder binds. A binder's own variable is kept as written. A variable is a name with its kind
+  and sort, as `Pattern.freeVars` reads it. -/
+  def Pattern.renameFree (σ : List (VarPattern × VarPattern)) : Pattern → Pattern
+    | .var v => .var (v.renameBy σ)
+    | .app h ss ps => .app h ss (Pattern.renameFreeList σ ps)
+    | .leftAssoc h ss ps => .leftAssoc h ss (Pattern.renameFreeList σ ps)
+    | .rightAssoc h ss ps => .rightAssoc h ss (Pattern.renameFreeList σ ps)
+    | .string v => .string v
+    | .top s => .top s
+    | .bottom s => .bottom s
+    | .dv s v => .dv s v
+    | .not s p => .not s (Pattern.renameFree σ p)
+    | .next s p => .next s (Pattern.renameFree σ p)
+    | .and s ps => .and s (Pattern.renameFreeList σ ps)
+    | .or s ps => .or s (Pattern.renameFreeList σ ps)
+    | .implies s p q => .implies s (Pattern.renameFree σ p) (Pattern.renameFree σ q)
+    | .iff s p q => .iff s (Pattern.renameFree σ p) (Pattern.renameFree σ q)
+    | .rewrites s p q => .rewrites s (Pattern.renameFree σ p) (Pattern.renameFree σ q)
+    | .exist s x p => .exist s x (Pattern.renameFree (σ.filter fun e => !decide (e.1 = .evar x)) p)
+    | .forall s x p => .forall s x (Pattern.renameFree (σ.filter fun e => !decide (e.1 = .evar x)) p)
+    | .mu x p => .mu x (Pattern.renameFree (σ.filter fun e => !decide (e.1 = .svar x)) p)
+    | .nu x p => .nu x (Pattern.renameFree (σ.filter fun e => !decide (e.1 = .svar x)) p)
+    | .ceil s t p => .ceil s t (Pattern.renameFree σ p)
+    | .floor s t p => .floor s t (Pattern.renameFree σ p)
+    | .equals s t p q => .equals s t (Pattern.renameFree σ p) (Pattern.renameFree σ q)
+    | .in s t p q => .in s t (Pattern.renameFree σ p) (Pattern.renameFree σ q)
+    termination_by structural p => p
+  def Pattern.renameFreeList (σ : List (VarPattern × VarPattern)) : List Pattern → List Pattern
+    | [] => []
+    | p :: ps => Pattern.renameFree σ p :: Pattern.renameFreeList σ ps
+    termination_by structural ps => ps
+end
+
+/-- `v` with the name `n`, of its kind and sort. -/
+def VarPattern.withName : VarPattern → Identifier → VarPattern
+  | .evar x, n => .evar { x with var := ⟨n⟩ }
+  | .svar x, n => .svar { x with var := ⟨n⟩ }
+
+/-- The name `DeclKind.same` gives the variable at position `i` of an alias's left side. It holds a
+space, which no KORE identifier does, so no variable of a text has it and no binder of a text binds
+it: renaming to it captures no occurrence. -/
+def leftVarName (i : Nat) : Identifier := ⟨s!"left variable {i}"⟩
+
+/-- The renaming of the variables an alias's left side `args` declares: each to the name of its
+first position there, of its kind and sort. -/
+def leftRenaming (args : List Pattern) : List (VarPattern × VarPattern) :=
+  args.zipIdx.filterMap fun
+    | (.var v, i) => some (v, v.withName (leftVarName i))
+    | _ => none
+
+/-- An alias's two sides, its left side's declared variables renamed by `leftRenaming` at the
+occurrences the left side binds: in the left side itself, and in the right side where no inner
+binder of the variable shadows it. Two aliases whose sides differ only by a renaming of those
+variables, each to one of the same kind and sort, have the same `aliasSides`; a variable of the
+other kind or of another sort, or an inner binder's variable named otherwise, keeps them apart. -/
+def aliasSides (l : AppPattern) (r : Pattern) : Pattern × Pattern :=
+  let σ := leftRenaming l.args
+  (l.toPattern.renameFree σ, r.renameFree σ)
+
+/-- `l` with every occurrence of a sort `s` replaced by `f s`. -/
+def AppPattern.mapSorts (f : KSort → KSort) (l : AppPattern) : AppPattern :=
+  { l with sorts := l.sorts.map f, args := Pattern.mapSortsList f l.args }
+
+/-- Whether two declarations of one name are the same declaration (kk:t414-duplicate-declaration
+(3)): of one category, with as many sort parameters, and with the same argument and result sorts
+once the later's sort parameters are renamed into the earlier's. For an alias, also the same two
+sides up to those names and a renaming of the variables its left side declares, each to a variable
+of the same kind (element or set) and the same sort. The renaming reaches only the occurrences the
+left side binds, and an inner binder's variable compares as written (`aliasSides`). Hookedness and
+attributes are no part of it (`Sentence.decl?`). -/
 def DeclKind.same : DeclKind → DeclKind → Bool
   | .sort n, .sort n' => n == n'
   | .symbol g, .symbol g' =>
@@ -302,11 +378,11 @@ def DeclKind.same : DeclKind → DeclKind → Bool
       decide (KSort.substList (paramRenaming g g') g'.args = g.args) &&
       decide (KSort.subst (paramRenaming g g') g'.result = g.result)
   | .alias g l r, .alias g' l' r' =>
+    let ρ := KSort.subst (paramRenaming g g')
     g.params.length == g'.params.length &&
       decide (KSort.substList (paramRenaming g g') g'.args = g.args) &&
-      decide (KSort.subst (paramRenaming g g') g'.result = g.result) &&
-      decide (l'.toPattern.mapSorts (KSort.subst (paramRenaming g g')) = l.toPattern) &&
-      decide (r'.mapSorts (KSort.subst (paramRenaming g g')) = r)
+      decide (ρ g'.result = g.result) &&
+      decide (aliasSides (l'.mapSorts ρ) (r'.mapSorts ρ) = aliasSides l r)
   | _, _ => false
 
 /-- What a sentence declares, by name. -/
