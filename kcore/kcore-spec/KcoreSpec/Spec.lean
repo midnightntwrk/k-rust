@@ -126,15 +126,21 @@ def errata : List Erratum :=
         (texts/t398-hooked-algebraic-attribute/kore.txt:20)",
        "krust kcompile builds before 3f3f2ac9f (module_to_kore/axioms.rs)"] }]
 
-/-- The symbol `f` of an axiom of the form `axiom{R} \equals{S,R}(f{}(K:S,K:S), K:S)`. -/
-def idemHead? : Kore.Axiom → Option String
+/-- The symbol `f` and the sort `S` of an axiom of the form
+`axiom{R} \equals{S,R}(f{}(K:S,K:S), K:S)`. -/
+def idemHead? : Kore.Axiom → Option (String × Kore.KSort)
   | ⟨[R], .equals S (.var R') (.app f [] [.var (.evar x), .var (.evar y)]) (.var (.evar z)), _⟩ =>
-    if R' = R ∧ x = y ∧ y = z ∧ x.sort = S then some f.ident.name else none
+    if R' = R ∧ x = y ∧ y = z ∧ x.sort = S then some (f.ident.name, S) else none
   | _ => none
 
+/-- The ruled form exactly, nothing looser (a looser match would drop user text): `f` is declared
+`hooked-symbol f{}(S, S) : S` with `hook{}("H")`, H in the ruling's list, and the axiom is the idem
+equation at that `S`. -/
 def ErratumForm.matches (k : Kore.Definition) : ErratumForm → Kore.Axiom → Bool
   | .idemAtHook hs, ax => match idemHead? ax with
-    | some f => (symDecls k).any fun d => d.name = f && (hookAttr? d.attrs).any (hs.contains ·)
+    | some (f, S) => (symDecls k).any fun d =>
+        d.name = f && d.hooked && d.params.isEmpty && d.args = [S, S] && d.result = S &&
+          (hookAttr? d.attrs).any (hs.contains ·)
     | none => false
 
 /-! ## `spec` -/
