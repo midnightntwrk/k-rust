@@ -35,7 +35,7 @@ answer = 'String2Base("-10", 2) = -2'
 consequence = "Base2String and String2Base are inverse on negative numbers too."
 
 [[reading]]
-name = "digits-only"
-statement = "String2Base reads the digits of the radix only; a sign is no digit."
-answer = 'String2Base("-10", 2) has no stated value'
+name = "rest"
+statement = "String2Base reads the digits of the radix only, a sign being no digit: at a string with a sign nothing is stated, and in each interpretation String2Base takes some value there or none (it is not total)."
+answer = 'String2Base("-10", 2) is what each interpretation gives: -2, another integer, or none'
 consequence = "A consumer may compute String2Base only on strings of digits."

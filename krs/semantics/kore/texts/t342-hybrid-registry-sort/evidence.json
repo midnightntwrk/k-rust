@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t342-hybrid-registry-sort.k": "6f1f73c383669f653d5a9a7a472f095a74c32ce1290a9db5ac06d8840b181fec"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t342-hybrid-registry-sort.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "e56fd4e1b9959d216964ab5a82479745ef6a190fd94d0e82b0450887c4e45ab2",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

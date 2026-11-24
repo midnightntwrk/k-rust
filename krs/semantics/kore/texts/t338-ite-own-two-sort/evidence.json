@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t338-ite-own-two-sort.k": "b875de7ba17f7ca675c883b20b1b08bb36b5000252d73ca057e3d0f21bbe347b"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t338-ite-own-two-sort.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "424bab58af86d901767974a8bee010dcda03b26dc9458c93e5f4a6ddcd48402e",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

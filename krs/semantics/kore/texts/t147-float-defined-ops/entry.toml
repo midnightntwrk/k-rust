@@ -2,21 +2,21 @@ id = "t147-float-defined-ops"
 kind = "text"
 subject = "sqrtFloat, isInfinite and =/=Float, which have no hook: each is what one equation of FLOAT states over hooked symbols."
 retro = ["FL8"]
-rests_on = ["kk:t140-float-ieee-references"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t144-float-comparisons"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1671 (K 7.1.337)", quote = "rule sqrtFloat(F:Float) => rootFloat(F, 2)" }
 kompile = "not-run"
 
 [ruling]
-status = "settled"
-form = "means"
-statement = "sqrtFloat(F) is rootFloat(F, 2) at every Float F: it has a value exactly where rootFloat(F, 2) has one, and that value (sqrtFloat(4.0) = 2.0, the exact root). isInfinite(F) is F >Float maxValueFloat(p, e) orBool F <Float --Float maxValueFloat(p, e) at F's precision p and exponent width e: true at the two infinities, false at every other value, NaN included. X =/=Float Y is notBool (X ==Float Y): NaN =/=Float NaN is true. None of the three has a meaning beside its equation."
+status = "unsettled"
 reason = '''
+What is stated, under every reading.
 (1) The three are declared with function and no hook (domains.md:1545, 1624, 1646), so no hook gives them a value.
-(2) The module implements some of its operators in K (1667-1668): sqrtFloat(F) => rootFloat(F, 2) (1671), isInfinite(F) => F >Float maxValueFloat(...) orBool F <Float --Float maxValueFloat(...) (1673), F1 =/=Float F2 => notBool (F1 ==Float F2) (1648). Each is an equation over every Float, with no premise.
-(3) rootFloat computes the Nth integer root (1577); at 4.0 and 2 the root is 2, a datum of binary64. At an inexact root no sentence states the value (kk:t140-float-ieee-references); this entry rules the equation, not those values.
-(4) The comparisons in isInfinite's equation are those of kk:t144-float-comparisons: false at a NaN, and +Infinity above, -Infinity below the largest finite value. So the right side is true exactly at the two infinities, which is what 'infinite' names (1541).'''
+(2) The module implements some of its operators in K (1667-1668): sqrtFloat(F) => rootFloat(F, 2) (1671), isInfinite(F) => F >Float maxValueFloat(...) orBool F <Float --Float maxValueFloat(...) (1673), F1 =/=Float F2 => notBool (F1 ==Float F2) (1648). Each is an equation over every Float, with no premise, and none of the three has a meaning beside its equation.
+(3) rootFloat computes the Nth integer root (1577); at 4.0 and 2 the root is 2, a datum of binary64, so sqrtFloat(4.0) = 2.0, the exact root. At an inexact root no sentence states the value (kk:t140-float-ieee-references); this entry rules the equation, not those values. X =/=Float Y is notBool (X ==Float Y): NaN =/=Float NaN is true.
+(4) The comparisons in isInfinite's equation are those of kk:t144-float-comparisons, which under every one of its readings are false at a NaN and compare finite values by their values. So isInfinite is false at a NaN and at every finite value, which is neither above the largest finite value of its format nor below its negation, and true exactly at a value beyond them, which is what 'infinite' names (1541).
+Where the readings part: isInfinite at the tokens Infinity and -Infinity is the equation's value at the value the token names, which kk:t144-float-comparisons leaves open; the readings are named after its.'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -62,3 +62,15 @@ quote = "* Compute the Nth integer root `rootFloat` of a float."
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
 quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[reading]]
+name = "ends"
+statement = "As kk:t144-float-comparisons reads ends: Infinity and -Infinity name the values above and below every other, so the equation's right side is true at both."
+answer = "isInfinite(Infinity) is true, isInfinite(-Infinity) is true."
+consequence = "isInfinite is true exactly at the two tokens' values and false at every other value, NaN included."
+
+[[reading]]
+name = "rest"
+statement = "As kk:t144-float-comparisons reads rest: the value the token names is the interpretation's, and so is the equation's right side at it."
+answer = "isInfinite(Infinity) and isInfinite(-Infinity): each the Bool the equation gives at the value an interpretation gives the token (isInfinite is total, so it has one), and the text does not say which."
+consequence = "isInfinite is stated false at every finite value and at a NaN, true at a value beyond the largest finite one, and unstated at the tokens."

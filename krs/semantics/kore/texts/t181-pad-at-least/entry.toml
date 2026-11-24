@@ -34,3 +34,9 @@ name = "at-least"
 statement = "Any padding that reaches at least the length is a result."
 answer = 'padLeftBytes(b"ab", 4, 0) is b"\x00\x00ab" or a longer padding of b"ab" with 0, not named'
 consequence = "A consumer may not rely on the length of the result beyond the bound."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose how many bytes the padding adds: in each interpretation padLeftBytes(B, length, value) is some Bytes or none (padLeftBytes is not total), and the text holds of it only what holds under every choice."
+answer = 'padLeftBytes(b"ab", 4, 0) is what each interpretation gives: b"\x00\x00ab", a longer padding, another Bytes, or none.'
+consequence = "A consumer may compute the padding only where the input already reaches the length; elsewhere a value it computes is one interpretation's, not the text's."

@@ -49,8 +49,8 @@ theorem step_successor_at (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c
       exclusion_emptyC hIΓ hph hcs hcso hg hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hok hfn hcl)
         (Semantics.pats_nf (OvlOK.hyp inferInstance hsc.trans) hfn hcl hp') hb' (collPats_of_sorted hph' hp') hws hkeys hXkeys
         hRkey hX hR hσR hfail m
-  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmpty c I fn cl :=
-    fun fn hfn cl hcl _ => hex fn hfn cl hcl
+  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl :=
+    fun fn hfn cl hcl => hex fn hfn cl hcl
   have hnext := hs
   unfold KoreAML.sNext at hnext
   rw [KoreAML.interp_app] at hnext

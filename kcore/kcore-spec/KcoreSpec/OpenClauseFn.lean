@@ -96,7 +96,7 @@ theorem neg_of_coreCl (hI : I ⊧ᴵP Γc c) (hok : c.sortedOKCl = true) (hsr : 
     (hfa : c.faithCoreOK = true) (hph : patHooksApart c = true)
     (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c)
     (hpreR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → HoldsShape.PreRead c I cl) :
-    ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmptyCl c I fn cl := by
+    ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl := by
   obtain ⟨hnn, hg, hcso, hcs, hph', hnk, -⟩ := faithCoreOK_parts hfa
   have hsc := sortCtx_of_allCl hok hsr (OvlOK.ovlCase hov)
   have hcv : c.readsConfined = true → ∀ s, c.confined s = true → ∀ x, InS I (c.sortName s) x →
@@ -105,7 +105,7 @@ theorem neg_of_coreCl (hI : I ⊧ᴵP Γc c) (hok : c.sortedOKCl = true) (hsr : 
   have hIΓ : I ⊧ᴵP Γ c := fun φ hφ => hI φ (Or.inl hφ)
   have hrw : ∀ k ∈ c.params, k.raw = true → instDecode? (c.symName k.sig.name) = none :=
     fun k hk hkr => (Semantics.raw_of_sortedOKCl hok hk hkr).2.2.2.1
-  intro fn hfn cl hcl _ ws
+  intro fn hfn cl hcl ws
   rcases List.mem_append.mp hfn with hu | hp
   · obtain ⟨hs, hpl⟩ := (Semantics.sortedOKCl_parts hok).2.1 fn hu cl hcl
     obtain ⟨hpats, -, hreqS, -, -⟩ := Semantics.clauseSortedOpen_parts hs

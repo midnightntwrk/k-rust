@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t316-eq-rhs-and-terms.k": "048adc4d124dc5a6b9b518157c79b940410bcce677768f478f138479b3f2d0ef"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t316-eq-rhs-and-terms.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "44b9f3ba12a0c4b12cf1da1ced7935d2648719e885bbc2497b5ea89172fdd236",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

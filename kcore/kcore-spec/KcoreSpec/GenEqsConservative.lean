@@ -269,7 +269,7 @@ theorem free_of_decided (c : Semantics) (ks : List Sym) (h : c.coreOK = true) (h
     · exact hclean rfl (hLi it (List.mem_append_left _ (List.mem_append_right _ hit)))
     · exact hclean rfl (by simp [definedness, Pattern.universal, Pattern.negation])
   · -- the fallbacks
-    rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, -, rfl⟩
+    rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, -, it, hit, rfl⟩
     · rcases hGh k hk with h' | h'
       · rw [hKk k hk] at h'; cases h'
       · refine hclean rfl (clean_graph hV h'.1 hvs (fun s hs => h'.2 s (List.mem_cons_of_mem _ hs)) ?_)
@@ -277,11 +277,9 @@ theorem free_of_decided (c : Semantics) (ks : List Sym) (h : c.coreOK = true) (h
         | none => rfl
         | some v =>
           exact clean_val hV v _ (c.fallback_sorted (hookSigs_lookup k hk) hfb) (h'.2 _ (List.mem_cons_self ..))
-    · have h' := hGf fn hfn
-      refine hclean rfl (clean_graph hV h'.1 hvs (fun s hs => h'.2 s (List.mem_cons_of_mem _ hs)) ?_)
-      cases hfr : c.fnRest fn vs with
-      | none => rfl
-      | some v => exact clean_val hV v _ (Semantics.fnRest_sorted hfr) (h'.2 _ (List.mem_cons_self ..))
+    · exact hclean rfl (clean_fallbackItem h hV
+        (fun it hit => hLi it (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hit))))
+        hfn (hGf fn hfn) hvs it hit)
 
 /-- **A symbol of `ks` occurs in no premise of the theory** where `freeB` holds. -/
 theorem sym_free (c : Semantics) (ks : List Sym) (h : c.coreOK = true) (hd : freeB c ks = true)

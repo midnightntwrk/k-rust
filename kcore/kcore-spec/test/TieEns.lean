@@ -528,7 +528,7 @@ theorem eval_some_sound_core (c : Semantics) (hpreTop : c.clausesPreTop = true) 
         hRkey hX hR hσR hfail m
   rw [KoreAML.interp_equal (defOK hI)]
   intro a
-  rw [eval_den4 (hpreTop := hpreTop) hI hnn hsc hok hbc hph (fun fn hfn cl hcl _ => hex fn hfn cl hcl) hE hfn hvs e a]
+  rw [eval_den4 (hpreTop := hpreTop) hI hnn hsc hok hbc hph (fun fn hfn cl hcl => hex fn hfn cl hcl) hE hfn hvs e a]
   rfl
 
 def half : Sym := 387

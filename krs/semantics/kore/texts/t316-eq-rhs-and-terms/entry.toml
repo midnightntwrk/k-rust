@@ -1,0 +1,60 @@
+id = "t316-eq-rhs-and-terms"
+kind = "text"
+subject = "A function equation whose right side is the conjunction f(X) #And g(X) of two terms, with f(X) => X and g(X) => 0 -Int X: what it states of h."
+origin = "kcore-spec fixture e3-ml-eq-rhs-and-term"
+rests_on = ["kk:t11-eq-applies", "kk:t128-eq-rhs-bottom"]
+
+[text]
+files = ["t316-eq-rhs-and-terms.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The equation states that h(x) is the value f(x) and g(x) have in common, and that h(x) has no value where they have none. f(x) = x and g(x) = -x at every integer x, which are one value exactly at x = 0: h(0) = 0, and h(x) has no value at every x other than 0. The conjunction of two terms is the intersection of what they denote: one value where they agree, none where they differ."
+reason = '''
+(1) #And is the conjunction of ML-SYNTAX (kast.md:148). At a valuation it denotes the intersection of what its two sides denote (introduction-to-matching-logic.tex:732-736).
+(2) The equations of f and g have no requires, so they state f(x) = x and g(x) = 0 -Int x, the difference of the two integers (domains.md:1238), at every integer x (kk:t11-eq-applies). So f(x) #And g(x) denotes {x} intersected with {-x}: the set {0} at x = 0, and the empty set at every other x, where x and -x are different integers.
+(3) h's equation has no requires: it states that h(x) equals what f(x) #And g(x) denotes, at every integer x (kk:t11-eq-applies). At x = 0 that is the one value 0. At any other x it is empty, and an equation whose right side is empty states that the application has no value there (kk:t128-eq-rhs-bottom).
+(4) A function application denotes at most one value (user_manual.md:540-544). The conjunction of two terms that each denote one value denotes at most one, so the equation is consistent with h being a function at every x, and states h's value, or that there is none, at every integer.'''
+
+[ruling.kore]
+statement = "kompile writes h's equation as \\implies(\\top and X0 in X, \\equals(h(X0), \\and(\\and(f(X), g(X)), \\top))) (kore.txt:113-117): the right side is the matching-logic \\and of the two applications, and the axiom holds at every valuation of X. The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:113-117"
+quote = '''\equals{SortInt{},R} ( Lblh{}(X0:SortInt{}), \and{SortInt{}} ( \and{SortInt{}}(Lblf{}(VarX:SortInt{}),Lblg{}(VarX:SortInt{})), \top{SortInt{}}())))'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:148 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= Sort "#And" Sort [symbol(#And), assoc, left, comm, unit(#Top), mlOp, group(mlAnd, mlOp), format(%i%1%d%n%2%n%i%3%d)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "* Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[observe]]
+file = "kore.txt"
+contains = '\and{SortInt{}}(Lblf{}(VarX:SortInt{}),Lblg{}(VarX:SortInt{}))'
+
+[[note]]
+implementation = "kcore"
+text = "kcore-spec fixture e3-ml-eq-rhs-and-term holds this K text under its own module name; its account.txt (the same file at n2 7e5137d88 and at ca4b4d7b9) reads h's equation (sentence 354) as a clause with an existential variable (existentialClause, the cut variable #Cut0:Int, a membership of the right side's value in each term), with no stage refusal, coreOK true and nothing refused, and names the clause's MatchIndependent as owed (match_named). This supersedes the earlier record of the shape as refused patternConnective (findings/work/k1b-decisions.md X100 and X129). No kernel-checked value of h on this text is cited."

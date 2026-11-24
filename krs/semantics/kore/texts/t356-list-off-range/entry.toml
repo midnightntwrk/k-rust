@@ -1,0 +1,117 @@
+id = "t356-list-off-range"
+kind = "text"
+subject = "LIST's operations off the indices their prose describes: range(L, a, b) with a + b > size(L), L[i] off the list, L[i <- v] at an index off the list (a negative one included), makeList(n, v) with n < 0, updateList(dest, index, src) with index + size(src) > size(dest), and fillList(L, index, length, v) with index + length > size(L). Here at L = ListItem(1) ListItem(2): range(L, 1, 2), L[2], L[-3], L[-1 <- 9], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)) and fillList(L, 1, 2, 0). None of the six symbols is total."
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1017 (K 7.1.337)", quote = '''syntax List ::= range(List, fromFront: Int, fromBack: Int) [function, hook(LIST.range), symbol(List:range)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated. A list is an ordered collection (domains.md:919); ListItem(1) ListItem(2) has two elements, 1 at index 0 and 2 at index 1. Each symbol below is declared function and not total (domains.md:968, 978, 988, 998, 1007, 1017).
+- range(L, a, b) removes a elements from the front and b from the back (domains.md:1012-1014). With a + b = 3 > 2 there are not three elements to remove: the sentence describes no list.
+- L[i] gets the element at an integer offset, positive indices 0-indexed from the beginning and negative ones -1-indexed from the end (domains.md:959-963). 2 and -3 are no offset of a list of two elements: the sentence names no element, and writes no #False.
+- L[i <- v] creates a new list with a new value at a particular index (domains.md:974-975). 2 is no index of the list. Whether a negative index counts from the end, as L[i]'s does, the sentence does not say: L[-1 <- 9] is the list with 9 at its last position if it does, and an index off the list if it does not.
+- makeList(n, v) creates a list with n elements each holding v (domains.md:984-985): no list has -1 elements.
+- updateList(dest, index, src) is dest except the N elements starting at index replaced by src's, N the size of src, and index + N > K, K the size of dest, yields an exception (domains.md:993-995). 1 + 2 > 2.
+- fillList(L, index, length, v) is L with the length elements starting at index replaced by v (domains.md:1003-1004): from index 1 the list has one element, not two.
+Where the readings part. At each point no sentence describes a value. An exception (updateList) is a run's behaviour, and no #False is written for any of the six, as the text writes one where it states no value (MAP's lookup, domains.md:265-268). A non-total function invoked on an input it is not defined on has undefined behaviour (domains.md:14-16), which names no value and no absence of one. So the text states neither a value nor its absence at these points, and the negative index of L[i <- v] is a further point it leaves open. K's library states no value at these points either: LIST's one equation is that of pushList (domains.md:955; the module LIST, domains.md:909-1044, holds no other rule), and ARRAY's implementation applies L[i <- v], makeList, updateList and fillList (domains.md:172-183) at arguments it computes, with no lemma on their values off range.
+Chosen reading (framework step 5, an owner decision, not derived from the text). The owner decision of 2026-11-18 (Int Q1a: yes; k-semantics-core TICKETS-2026-11-11.toml:458) made the interpretation give L[i <- v], makeList, updateList and fillList their described values in range, and the ticket it ran (tickets-POST.toml:5649) leaves them, off range and at a negative index of L[i <- v] included, to the interpretation: the reading rest. L[i] off the list and range at a + b > size were ruled unstated in the same way, read as the interpretation's (TICKETS-2026-11-11.toml:418, reading A). The entry stays unsettled as to the text.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1017 (K 7.1.337)"
+quote = '''syntax List ::= range(List, fromFront: Int, fromBack: Int) [function, hook(LIST.range), symbol(List:range)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1012-1014 (K 7.1.337)"
+quote = "You can compute a new `List` by removing `fromFront` elements from the front of the list and `fromBack` elements from the back of the list"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:959-963 (K 7.1.337)"
+quote = "You can get an element of a list by its integer offset in O(log(N)) time, or effectively constant. Positive `Int` indices are 0-indexed from the beginning of the list, and negative indices are -1-indexed from the end of the list. In other words, 0 is the first element and -1 is the last element."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:968 (K 7.1.337)"
+quote = '''syntax KItem ::= List "[" Int "]" [function, hook(LIST.get), symbol(List:get)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:974-975 (K 7.1.337)"
+quote = "You can create a new `List` with a new value at a particular index in O(log(N)) time, or effectively constant."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:978 (K 7.1.337)"
+quote = '''syntax List ::= List "[" index: Int "<-" value: KItem "]" [function, hook(LIST.update), symbol(List:set)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:984-985 (K 7.1.337)"
+quote = "You can create a list with `length` elements, each containing `value`, in O(N) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:988 (K 7.1.337)"
+quote = '''syntax List ::= makeList(length: Int, value: KItem) [function, hook(LIST.make)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:993-995 (K 7.1.337)"
+quote = "You can create a new `List` which is equal to `dest` except the `N` elements starting at `index` are replaced with the contents of `src` in O(N*log(K)) time (where `K` is the size of `dest`and `N` is the size of `src`), or effectively linear. Having `index + N > K` yields an exception."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:998 (K 7.1.337)"
+quote = '''syntax List ::= updateList(dest: List, index: Int, src: List) [function, hook(LIST.updateAll)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1003-1004 (K 7.1.337)"
+quote = "You can create a new `List` where the `length` elements starting at `index` are replaced with `value`, in O(length*log(N)) time, or effectively linear."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1007 (K 7.1.337)"
+quote = '''syntax List ::= fillList(List, index: Int, length: Int, value: KItem) [function, hook(LIST.fill)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:919 (K 7.1.337)"
+quote = "The `List` sort is an ordered collection that may contain duplicate elements."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:265-268 (K 7.1.337)"
+quote = "You can look up the value associated with the key of a map in O(log(N)) time. ... The value is `#False` if the key is not in the map (in particular, this will yield an exception during concrete execution)."
+
+[[reading]]
+name = "no-value"
+statement = "A non-total function has no value at an input its prose does not describe, an index off the list and a negative index of L[i <- v] included."
+answer = "range(L, 1, 2), L[2], L[-3], L[-1 <- 9], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)) and fillList(L, 1, 2, 0) denote nothing."
+consequence = "A rule whose right side applies one of these symbols off range gives no successor there."
+
+[[reading]]
+name = "from-back-update"
+statement = "L[i <- v] reads a negative index from the end, as L[i] does: at -size <= i <= -1 it sets the element L[i] gets. Of the other points the text states nothing, each being what the interpretation gives."
+answer = "L[-1 <- 9] = ListItem(1) ListItem(9); range(L, 1, 2), L[2], L[-3], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)) and fillList(L, 1, 2, 0) are what each interpretation gives: a value of the result sort, or none."
+consequence = "A consumer may compute L[i <- v] at negative indices in the list as from the end."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation each of these applications takes some value of its result sort or none, as the interpretation gives, and the text holds of it only what holds under every choice."
+answer = "range(L, 1, 2), L[2], L[-3], L[-1 <- 9], L[2 <- 9], makeList(-1, 0), updateList(L, 1, ListItem(8) ListItem(9)) and fillList(L, 1, 2, 0) are what each interpretation gives: a list (L[2] and L[-3]: a KItem), or none; for L[-1 <- 9], ListItem(1) ListItem(9) is one of the candidates."
+consequence = "A consumer may compute the six operations only at the indices their prose describes, and L[i <- v] only at 0 <= i < size; elsewhere a value it computes is one interpretation's, not the text's."
+
+[[note]]
+implementation = "kcore"
+text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps all eight points silent: listGet and listRange off the list (FIX-core.hooks-list-set, TICKETS-2026-11-11.toml:418), and listSet, listMake, listUpdateAll and listFill off the ranges where the hook gives the described value (FIX-core.int-list-stated, tickets-POST.toml:5649, under the owner's Q1a), a negative index of L[i <- v] included. The value there is the interpretation's: the reading rest."

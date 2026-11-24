@@ -3,7 +3,9 @@
 
   `avoidsOff_of_lists`: every premise of the theory that is not one of `f`'s own items (`FnOwn`)
   avoids the name `n` (`AvoidsOff`), from
-  - `ListsOff`: each item of the theory's lists is one of `f`'s own or holds no symbol named `n`;
+  - `ListsOff`: each item of the theory's lists is one of `f`'s own or holds no symbol named `n`,
+    and the equation items of every other function hold none (its guarded fallback item holds its
+    clauses' premises);
   - `valuesN`: the symbols values are built from are not named `n`;
   - the heads `symApp` writes for the hooks, the parameter symbols and the functions other than
     `f` are not `n`;
@@ -30,13 +32,17 @@ variable {c : Semantics}
 
 /-- **The lists of the theory hold the name `n` in `f`'s own items only**: each item of the
 signature, the constructors, the functions, the rules and the step's closure is one of `f`'s own
-(`FnOwn`) or holds no symbol named `n`; the collections' items and Bool's closure hold none. -/
+(`FnOwn`) or holds no symbol named `n`; the collections' items and Bool's closure hold none; and
+the equation items of each function other than `f` hold none. The last is read by the guarded
+fallback item of such a function, which holds its clauses' premises: `FnOwn` compares patterns,
+so it alone would let another function's item that is equal to one of `f`'s hold `n`. -/
 def ListsOff (c : Semantics) (f : Sym) (n : String) : Prop :=
   (∀ it ∈ sigItems c ++ consItemsK c ++ fnItems c ++ ruleItems c ++ [stepClosureItem c],
     FnOwn c f it.pat ∨ GenEqs.NameFree.cleanN [n] it.pat = true) ∧
   (∀ k ∈ c.allColls, GenEqs.NameFree.cleanN [n] (collNoJunk c k) = true ∧
     ∀ φ ∈ collAxioms c k, GenEqs.NameFree.cleanN [n] φ = true) ∧
-  GenEqs.NameFree.cleanN [n] (boolClosed c) = true
+  GenEqs.NameFree.cleanN [n] (boolClosed c) = true ∧
+  ∀ g ∈ c.allFns, g.label ≠ f → ∀ it ∈ kernelItems (fnEquationsK c g), GenEqs.NameFree.cleanN [n] it.pat = true
 
 /-- The patterns of `f`'s own items, as a list. -/
 def fnOwnPats (c : Semantics) (f : Sym) : List KoreAML.P :=
@@ -61,14 +67,17 @@ def listsOffB (c : Semantics) (f : Sym) (n : String) : Bool :=
     (fun it => (fnOwnPats c f).any (fun ψ => decide (ψ = it.pat)) || GenEqs.NameFree.cleanN [n] it.pat) &&
   c.allColls.all (fun k => GenEqs.NameFree.cleanN [n] (collNoJunk c k) &&
     (collAxioms c k).all (GenEqs.NameFree.cleanN [n])) &&
-  GenEqs.NameFree.cleanN [n] (boolClosed c)
+  GenEqs.NameFree.cleanN [n] (boolClosed c) &&
+  c.allFns.all (fun g => decide (g.label = f) ||
+    (kernelItems (fnEquationsK c g)).all (fun it => GenEqs.NameFree.cleanN [n] it.pat))
 
 /-- `ListsOff` where `listsOffB` holds. -/
 theorem listsOff_of_decided {f : Sym} {n : String} (h : listsOffB c f n = true) : ListsOff c f n := by
   simp only [listsOffB, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, List.any_eq_true,
     decide_eq_true_eq] at h
-  obtain ⟨⟨h1, h2⟩, h3⟩ := h
-  refine ⟨fun it hit => ?_, fun k hk => h2 k hk, h3⟩
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  refine ⟨fun it hit => ?_, fun k hk => h2 k hk, h3, fun g hg hl it hit =>
+    (h4 g hg).resolve_left hl it hit⟩
   rcases h1 it hit with ⟨ψ, hψ, he⟩ | hc
   · exact .inl (fnOwn_of_mem (he ▸ hψ))
   · exact .inr hc
@@ -86,7 +95,7 @@ theorem avoidsOff_of_lists {f : Sym} {n : String} (hrb : RangeBelow c) (hL : Lis
     (hnf : ∀ fn ∈ c.allFns, fn.label = f → ∀ vs, c.sortsOf vs = some fn.args →
       ¬ ∀ cl ∈ fn.clauses, Fails c vs cl) :
     AvoidsOff c f n := by
-  obtain ⟨hLi, hLc, hLb⟩ := hL
+  obtain ⟨hLi, hLc, hLb, hLg⟩ := hL
   have hclean : ∀ {ψ : KoreAML.P}, cleanN [n] ψ = true → AvoidsFn n ψ :=
     fun hc => cleanN_spec hc (List.mem_singleton.mpr rfl)
   have hdef : ∀ x : EVar, cleanN [n] (@definedness KoreAML.Sym _ x) = true := fun x => by
@@ -150,17 +159,14 @@ theorem avoidsOff_of_lists {f : Sym} {n : String} (hrb : RangeBelow c) (hL : Lis
     · exact hclean ((hLi it (List.mem_append_left _ (List.mem_append_right _ hit))).resolve_left ho)
     · exact hclean (hdef x)
   · -- the fallbacks
-    rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, hfail, rfl⟩
+    rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, hfail, it, hit, rfl⟩
     · refine hclean (cleanN_graph hV (hGh k hk) hvs ?_)
       cases hfb : c.fallback k.name vs with
       | none => rfl
       | some v => exact cleanN_val hV v _ (c.fallback_sorted (hookSigs_lookup k hk) hfb)
     · by_cases he : fn.label = f
       · exact absurd hfail (hnf fn hfn he vs hvs)
-      · refine hclean (cleanN_graph hV (hGf fn hfn he) hvs ?_)
-        cases hfr : c.fnRest fn vs with
-        | none => rfl
-        | some v => exact cleanN_val hV v _ (Semantics.fnRest_sorted hfr)
+      · exact hclean (cleanN_fallbackItem hV (hLg fn hfn he) (hGf fn hfn he) hvs it hit)
 
 end Model
 

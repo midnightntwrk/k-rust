@@ -5757,3 +5757,108 @@ fn collection_roles_kcompile_does_not_emit_are_not_refused() {
         .collect::<Vec<_>>();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The warnings of `source`'s checks once its rules are parsed, in module `main`.
+fn rule_check_warnings(source: &str, main: &str) -> Vec<Diagnostic> {
+    let parsed = k_rust::outer::parse("shadows.k", source).unwrap();
+    let definition = k_rust::outer::lower(&parsed, main).unwrap();
+    let definition = k_rust::inner::resolve_rule_bubbles(&definition).unwrap();
+    let resolved = k_rust::definition::ResolvedDefinition::resolve(&definition).unwrap();
+    check_definition(&resolved)
+        .unwrap()
+        .into_iter()
+        .filter(|diagnostic| diagnostic.severity == Severity::Warning)
+        .collect()
+}
+
+/// A module that writes KORE's sort syntax in K, with one rule (`{rule}`) over it: `KoreId` is
+/// KORE's identifier, which spells every capitalised name a rule reads as a variable.
+fn kore_names_module(rule: &str) -> String {
+    format!(
+        r#"module MAIN
+  syntax KoreId ::= r"[A-Za-z][A-Za-z0-9'\\-]*" [token]
+  syntax KoreSort ::= KoreId | KoreId "{{" KoreSorts "}}"
+  syntax KoreSorts ::= List{{KoreSort, ","}}
+  syntax KItem ::= isB(KoreSort) | same(KoreSort, KoreSort) | kk(K) | "done"
+  rule {rule}
+endmodule
+"#
+    )
+}
+
+/// A rule's capitalised name is a variable whatever token regex the module declares, so a KORE
+/// sort name written in a rule matches every sort. Written once, the unused-variable warning says
+/// that the name is also a token and how a rule writes it.
+#[test]
+fn an_unused_variable_spelled_as_a_token_of_its_sort_names_the_token_literal() {
+    let warnings = rule_check_warnings(&kore_names_module("isB(SortBool) => done"), "MAIN");
+    let unused = warnings
+        .iter()
+        .find(|warning| warning.code == DiagnosticCode::UnusedVariable)
+        .unwrap_or_else(|| panic!("{warnings:#?}"));
+    assert!(
+        unused.message.contains(
+            "'SortBool' is also a token of sort KoreId, which the rule reads as this variable; write that token #token(\"SortBool\", \"KoreId\")."
+        ),
+        "{unused:?}"
+    );
+    assert!(
+        !warnings
+            .iter()
+            .any(|warning| warning.code == DiagnosticCode::VariableShadowsToken),
+        "{warnings:#?}"
+    );
+}
+
+/// Written more than once, such a name is no unused variable, and only `VariableShadowsToken`
+/// says that the rule reads a variable: at a `KoreId`, at a `KoreSort`, and as the one element
+/// of a `KoreSorts` list, where the rule grammar reads a list's element too.
+#[test]
+fn a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported() {
+    let warnings = rule_check_warnings(
+        &kore_names_module("same(Foo{SortBool, SortKItem}, Foo{SortBool, SortKItem}) => done"),
+        "MAIN",
+    );
+    let shadowed = warnings
+        .iter()
+        .filter(|warning| warning.code == DiagnosticCode::VariableShadowsToken)
+        .map(|warning| warning.message.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(shadowed.len(), 3, "{warnings:#?}");
+    for name in ["Foo", "SortBool", "SortKItem"] {
+        assert!(
+            shadowed
+                .iter()
+                .any(|message| message.starts_with(&format!(
+                    "Variable '{name}' is spelled as a token of sort KoreId"
+                )) && message.contains(&format!("#token(\"{name}\", \"KoreId\")"))),
+            "{name}: {shadowed:#?}"
+        );
+    }
+    assert!(
+        !warnings
+            .iter()
+            .any(|warning| warning.code == DiagnosticCode::UnusedVariable),
+        "{warnings:#?}"
+    );
+}
+
+/// No report where the name is no token of the sort it stands at (`KoreId` has no `_`), where
+/// the variable is anonymous, and at `K`, where a term of every sort stands.
+#[test]
+fn a_variable_no_token_spells_at_its_place_is_not_reported_as_shadowing_one() {
+    for rule in [
+        "same(S_1, S_1) => done",
+        "isB(_SortBool) => done",
+        "kk(Kont) => Kont",
+    ] {
+        let warnings = rule_check_warnings(&kore_names_module(rule), "MAIN");
+        assert!(
+            !warnings.iter().any(
+                |warning| warning.code == DiagnosticCode::VariableShadowsToken
+                    || warning.message.contains("#token(")
+            ),
+            "{rule}: {warnings:#?}"
+        );
+    }
+}

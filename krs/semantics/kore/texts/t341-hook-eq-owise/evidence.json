@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t341-hook-eq-owise.k": "c8c2390217e9756f869d5302bd7f0b1c20d2ddcaeb3a18c7b7dcf188d08d3818"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t341-hook-eq-owise.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "699994c9d4fc6fbdd483de2fc9610f94034ce042e90195c4e0259fc2bd47131f",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

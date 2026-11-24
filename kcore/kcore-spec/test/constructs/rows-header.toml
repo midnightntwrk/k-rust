@@ -50,8 +50,9 @@
 #   kk, kk_sha  on a row or a `cases` entry of any list: kk the Kore-in-K entries (ids of
 #             krs/semantics/kore/texts or cases, findings/KK-redesign.md section 5.2) whose reading the
 #             row rests on, and kk_sha a table from each id to the entry's ruling hash when the row was
-#             written (krs/semantics/kore/tools/check.py --ruling-sha ID). test/constructs/kklink.py
-#             fails on an id that names no entry and reports a row whose hash is not current as stale.
+#             written (krs/semantics/kore/tools/check.py --ruling-sha ID).
+#             (retired 2026-11-24, test/RETIRED.toml): kk and kk_sha are
+#             recorded evidence, checked by nothing, pending the native kore.k.
 #   reasons   on a row or a nested table (cases, also_refused, split) of any list: a list of
 #             "RefusalReason.x", "InertReason.x", "UnreadReason.x" or "ReadingNote.x", constructors
 #             of the four inductives of KcoreSpec/Parse.lean: what the reader answers on the

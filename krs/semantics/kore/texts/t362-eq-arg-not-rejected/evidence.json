@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t362-eq-arg-not-rejected.k": "9c11a31071eb3a20cb9215e3bbd44e7fb58493f1c5cbac84b62ed3d78dbab273"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t362-eq-arg-not-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "kore-exec: [PID] Error (ErrorVerify):\n    Error:\n      module 'T362-EQ-ARG-NOT-REJECTED':\n      axiom declaration:\n      (definition.kore 1416:18):\n        Found invalid subterm in argument of function equation:\n            \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))\n        The equation that the above occurs in is:\n            requires:\n                \\top{_}()\n            argument:\n                \\in{SortInt{}, _}(X0:SortInt{}, \\not{SortInt{}}(\\dv{SortInt{}}(\"0\")))\n            antiLeft:\n                \n            left:\n                Lblf{}(X0:SortInt{})\n            right:\n                \\dv{SortInt{}}(\"1\")\n            ensures:\n                \\top{_}()\nError:\n  module 'T362-EQ-ARG-NOT-REJECTED':\n  axiom declaration:\n  (definition.kore 1416:18):\n    Found invalid subterm in argument of function equation:\n        \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))\n    The equation that the above occurs in is:\n        requires:\n            \\top{_}()\n        argument:\n            \\in{SortInt{}, _}(X0:SortInt{}, \\not{SortInt{}}(\\dv{SortInt{}}(\"0\")))\n        antiLeft:\n            \n        left:\n            Lblf{}(X0:SortInt{})\n        right:\n            \\dv{SortInt{}}(\"1\")\n        ensures:\n            \\top{_}()\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT362-EQ-ARG-NOT-REJECTED-SYNTAX in definition.  Use --syntax-module to specify\none. Using T362-EQ-ARG-NOT-REJECTED as default.",
+  "release": "K v7.1.337"
+ }
+}

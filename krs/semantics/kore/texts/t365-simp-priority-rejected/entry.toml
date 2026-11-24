@@ -1,0 +1,31 @@
+id = "t365-simp-priority-rejected"
+kind = "text"
+subject = "A simplification carrying the priority attribute, f(f(X)) => f(X) [simplification, priority(10)]: whether the K text has a KORE text."
+origin = "kcore-spec fixture e2-simp-priority"
+
+[text]
+files = ["t365-simp-priority-rejected.k"]
+kompile = "rejects"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'priority attribute is not supported on simplification rules'). The manual puts the form outside the language in so many words: it is an error to have the priority attribute on a simplification rule."
+reason = """
+(1) The manual gives a simplification a priority of its own, the simplification priority of the attribute's optional argument, which the rules should be attempted in and need not be; it sets that apart from the priority attribute, whose order must be kept, and states: it is an error to have the priority attribute on a simplification rule (user_manual.md:1405-1414).
+(2) The text's second rule carries both simplification and priority(10), so it is the form that sentence calls an error. kompile refuses it (kompile.txt), the refusal the sentence states. A simplification's priority given as simplification(n), which the sentence leaves in the language, is not this text."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1405-1414 (K 7.1.337)"
+quote = "**Order**: The `simplification` attribute accepts an optional integer argument which is the rule's _simplification priority_; if the optional argument is not specified, it is equivalent to a simplification priority of 50."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1411-1414 (K 7.1.337)"
+quote = "This differs from the `priority` attribute in that rules with the `priority` attribute _must_ be applied in their priority order by the backend. It is an error to have the `priority` attribute on a `simplification` rule."
+
+[[observe]]
+file = "kompile.txt"
+contains = "priority attribute is not supported on simplification rules"

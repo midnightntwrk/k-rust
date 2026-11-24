@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t344-pred-user-equation-false.k": "5e1a4383f99430ff2fcfc27a6b2ec7dd3950fca2de4a0c6d290c1de0b07ee836"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t344-pred-user-equation-false.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "d7494cfda1512b5f2b59be5b65379619646c29f013baee23d271e5f3084f8069",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

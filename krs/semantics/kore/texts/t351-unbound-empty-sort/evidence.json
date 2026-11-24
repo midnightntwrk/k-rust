@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t351-unbound-empty-sort.k": "590f879ebf7345538e51b90aaf0c5752973a45873d79807b16d2c10fd5e48e01"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t351-unbound-empty-sort.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "cd8f244cd6f9f9372bd3b4c9a604b07382162bffe07ceacaddb7a7e1149dfe7c",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

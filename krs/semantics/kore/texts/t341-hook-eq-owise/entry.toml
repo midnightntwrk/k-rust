@@ -1,0 +1,71 @@
+id = "t341-hook-eq-owise"
+kind = "text"
+subject = "A function of the text hooked to INT.add with two equations of its own, plus(X, 0) => X and plus(X, Y) => X +Int Y [owise]: what the two equations state beside the hook, and whether what the [owise] premise excludes changes it."
+origin = "kcore-spec fixture c3-hook-eq-owise"
+rests_on = ["kk:t193-hook-eq-user", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+
+[text]
+files = ["t341-hook-eq-owise.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "plus is the sum: the hook gives plus(x, y) = x + y at every pair of integers, and each equation is a sentence of the text that is true of the sum. The first states plus(x, 0) = x at every integer x. The [owise] equation states plus(x, y) = x + y at most at the pairs where the first does not apply (y other than 0), and at those pairs it is the sum. So the text has a model, the one in which plus is the sum, and in every model plus is the sum. What the [owise] premise excludes beside the first equation does not change this: each choice makes the equation state the sum at fewer pairs or the same ones, never another value."
+reason = '''
+(1) hook(INT.add) names the sum of two integers (kk:t193-hook-eq-user, points (2) and (3); domains.md:1238, whose +Int carries the same hook, domains.md:1266), and plus is declared total, so the hook gives plus(x, y) = x + y at every pair of integers.
+(2) The first equation states plus(x, 0) = x at every integer x (kk:t11-eq-applies). x + 0 = x, so it is true of the sum, as kk:t193-hook-eq-user rules for the same equation alone.
+(3) The second has the owise attribute: it applies only where the other rules have been tried and failed (user_manual.md:1711-1713), its priority being 200 (user_manual.md:1739-1741), so it states its right side only at the arguments no equation of smaller number applies to (kk:t12-eq-priority-owise). The first applies at exactly the pairs (x, 0), so the second states plus(x, y) = x +Int y at most at the pairs with y other than 0, and x +Int y is the sum (domains.md:1238). It is true of the sum wherever it states anything.
+(4) What the [owise] premise excludes for a symbol whose value a hook gives (only the pairs the first equation applies to, or also the pairs the hook evaluates, which would leave the equation stating nothing) does not reach the meaning: each answer makes the equation state the sum at a subset of the pairs of (3), and a sentence true of the sum at more pairs is true of it at fewer. Every reading of the premise gives the same theory of plus.
+(5) So both sentences hold in the interpretation in which plus is the sum, and, the hook fixing a value at every pair, plus is the sum in every model.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)"
+quote = 'Int "+Int" Int [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]'
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1711-1713 (K 7.1.337)"
+quote = "Very roughly, rules without an attribute indicating their priority apply first, followed by rules with the `owise` attribute only if all the other rules have been tried and failed."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[ruling.kore]
+statement = "kompile writes plus as a hooked symbol with hook INT.add, functional and total (kore.txt:2), the first equation as plus(X0, X1) = X at X0 = X and X1 = 0 (kore.txt:109-128), and the [owise] equation as plus(X0, X1) = X +Int Y at X0 = X and X1 = Y, with the attribute owise and a premise that is the negation of the first equation's argument patterns (sentence 373 of the main module). Each premise is a membership of the arguments in a variable or a literal, so the two axioms are the equalities of the ruling, the second at the pairs whose second element is not 0."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:2"
+quote = '''hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), symbol'Kywd'{}("plus"), total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:114-128"
+quote = '''\in{SortInt{}, R} ( X1:SortInt{}, \dv{SortInt{}}("0") ), \top{R} () ))), \equals{SortInt{},R} ( Lblplus{}(X0:SortInt{},X1:SortInt{}), \and{SortInt{}} ( VarX:SortInt{}, \top{SortInt{}}())))'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:897-902 (K 7.1.337)"
+quote = '''Membership is also a predicate. Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = "owise{}()"
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{},VarY:SortInt{})'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of the kompiled text of kcore-spec fixture c3-hook-eq-owise (this text under another module name; fixtures/c3-hook-eq-owise/account.txt at kcore-spec 915a09c07): 1 read [user] (the hook's parameter symbol) and 2 user lemma at values [user], owed at values and not in Γ (EntailsAtValues: Γ (c.withHooks H) entails it at the valuations sending its variables to values, or Γ with it has no model), with 0 stage refusals and coreOK true. The refusal hookEquation that findings/work/decision-rc-unticketed.md (4.4) records is no longer what the account prints."

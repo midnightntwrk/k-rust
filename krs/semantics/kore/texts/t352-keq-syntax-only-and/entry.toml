@@ -1,0 +1,82 @@
+id = "t352-keq-syntax-only-and"
+kind = "text"
+subject = "A text that imports K-EQUAL-SYNTAX (the declarations of _==K_ and its siblings) and not K-EQUAL (the module with their sentences), and whose requires is a conjunction #And of a Bool variable and true: on an equation, f(B) => true requires B #And true, and on a rewrite rule, go(B) => done requires B #And true. What each states, and whether the missing module matters to it."
+origin = "kcore-spec fixture rdr-keq-only-eqn (its equation), with the rule twin added"
+rests_on = ["kk:t123-req-and", "kk:t11-eq-applies", "kk:t02-step-successors"]
+
+[text]
+files = ["t352-keq-syntax-only-and.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "Both conditions hold exactly at B = true. The equation states f(true) = true and states nothing of f(false) (what f(false) then denotes is kk:t13-fn-no-equation's point, not rested on here). The rule states that go(true) steps to done, and does not apply to go(false). The text applies none of the symbols K-EQUAL-SYNTAX declares, so the module that would hold their sentences decides nothing here: the two sentences mean what they would mean beside K-EQUAL."
+reason = '''
+(1) The condition. A requires is a term of sort Bool, and its rule does not apply where it does not evaluate to true (kk:t123-req-and (1)). Here it is B #And true, the matching-logic conjunction of ML-SYNTAX, which denotes the intersection of what its two sides denote (kk:t123-req-and (2)).
+(2) Where it holds. B is a variable of sort Bool, one element at each valuation; true is one element. The Boolean values are true and false, two values (domains.md:1084). At B = true the intersection is {true}, which evaluates to true; at B = false it is empty, which does not. So the condition holds exactly at B = true, as kk:t123-req-and (3) finds for a conjunction of two terms each of one value.
+(3) The equation. f is declared function; the rule whose left side's top symbol is f is an equation of f (user_manual.md:1716-1720 writes a function's equations as its rules). It states f(x) = true at exactly the x where its requires holds (kk:t11-eq-applies): f(true) = true, and nothing at false.
+(4) The rule. go and done are constructors of Cmd; the rule states that a configuration go(x) has the successor done where its requires holds (kk:t02-step-successors (4)): at x = true, and not at false.
+(5) K-EQUAL. K-EQUAL-SYNTAX declares _==K_ and _=/=K_ (domains.md:2325-2326) and the conditional #if #then #else #fi (domains.md:2330), and holds no rule; the rules relating them to Bool and to #Equals are in K-EQUAL-KORE and K-EQUAL (domains.md:2334-2358), which the text does not import. Neither sentence of the text applies one of them, and #And is no symbol of K-EQUAL-SYNTAX but a connective (kast.md:148-149). So nothing in (1) to (4) reads a sentence the text lacks, and the rulings are those of the same text with K-EQUAL imported.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1154-1157 (K 7.1.337)"
+quote = "The requires clause is an additional predicate (function-like term of sort `Bool`), which is to be evaluated before applying the rule. If the requires clause does not evaluate to `true`, then the rule does not apply."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2319-2326 (K 7.1.337)"
+quote = '''module K-EQUAL-SYNTAX imports private BOOL imports private BASIC-K syntax Bool ::= left: K "==K" K [function, total, comm, smt-hook(=), hook(KEQUAL.eq), symbol(_==K_), group(equalEqualK)] | K "=/=K" K [function, total, comm, smt-hook(distinct), hook(KEQUAL.ne), symbol(_=/=K_), group(notEqualEqualK)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2350-2355 (K 7.1.337)"
+quote = "module K-EQUAL imports private BOOL imports K-EQUAL-SYNTAX imports K-EQUAL-KORE rule K1:K =/=K K2:K => notBool (K1 ==K K2)"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:148-149 (K 7.1.337)"
+quote = '''syntax {Sort} Sort ::= Sort "#And" Sort [symbol(#And), assoc, left, comm, unit(#Top), mlOp, group(mlAnd, mlOp), format(%i%1%d%n%2%n%i%3%d)] > Sort "#Or" Sort [symbol(#Or), assoc, left, comm, unit(#Bottom), mlOp, group(mlOp), format(%i%1%d%n%2%n%i%3%d)]'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1084 (K 7.1.337)"
+quote = "The boolean values are `true` and `false`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1720 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise]"
+
+[ruling.kore]
+statement = "kompile writes the rule as a \\rewrites axiom whose left side is the configuration of go(B) and the predicate \\equals(\\and{SortBool}(B, true), true) (kore.txt:55-63), and the equation as \\implies(\\equals(\\and{SortBool}(B, true), true) and X0 in B, f(X0) = true) (kore.txt:66-83). The predicate is the whole carrier where \\and(B, true) denotes exactly true, and empty elsewhere (introduction-to-matching-logic.tex:880-885): at B = true it holds, at B = false it fails, the two literals being two elements. Neither sentence applies _==K_ or another symbol of K-EQUAL-SYNTAX: the written sentences state what the ruling states, whether or not the text holds K-EQUAL's sentences."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:58-60"
+quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( \and{SortBool{}}(VarB:SortBool{},\dv{SortBool{}}("true")), \dv{SortBool{}}("true"))),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:68-70"
+quote = '''\equals{SortBool{},R}( \and{SortBool{}}(VarB:SortBool{},\dv{SortBool{}}("true")), \dv{SortBool{}}("true")),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''\and{SortBool{}}(VarB:SortBool{},\dv{SortBool{}}("true"))'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): both conditions read andAtBool (sentences 238, the rule, and 264, the equation); the account then refuses the text at the equation, 'stage refusals: 1 hookEqualityUnstated', 'sentence 264 (Lblf): hookEqualityUnstated (Lbl'UndsEqlsEqls'K'Unds': declared without ((K1 Lbl'UndsEqlsEqls'K'Unds' K2) = true) = (K1 = K2))'. The rule is read with B = true in its premise and not refused. So KCore refuses on an equation, and reads on a rule, one condition whose meaning names no symbol of K-EQUAL; the fixture rdr-keq-only-eqn records the same refusal as R-a (findings/work/decision-owner-backlog.md:211, :219), and the rule's reading is decision-e6-refuted-rulings.md:93-95's. The refusal is KCore's own stop, not a point the text leaves open."

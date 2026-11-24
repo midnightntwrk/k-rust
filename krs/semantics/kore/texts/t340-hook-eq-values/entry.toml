@@ -1,0 +1,106 @@
+id = "t340-hook-eq-values"
+kind = "text"
+subject = "Equations of the text's own for symbols whose values hooks give, each false of those values: X +Int 1 => X; MyListItem(0) => .MyList on a sort of the text hooked to LIST.List; and (5 => 6) : _, with `:` a macro for ListItem(I) L, a rule of LIST's concatenation. What each states, and whether the text has a model."
+origin = "kcore-spec fixtures c3-hook-eq-false and c3-hook-eq-coll (their rules) and kcore-spec f2-examples/regeq.k (its macro and rule)"
+rests_on = ["kk:t193-hook-eq-user", "kk:t237-hook-eq-owed", "kk:t11-eq-applies", "kk:t34-collection-values", "kk:t10-fn-innermost"]
+
+[text]
+files = ["t340-hook-eq-values.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "no-model"
+statement = "Each of the three rules is an equation of a symbol whose value at its arguments a hook gives, and each states there another value, so the text has no model, and would have none with any one of the three alone. X +Int 1 => X states x + 1 = x at every integer x, where +Int is the sum. MyListItem(0) => .MyList states that the list of one element 0 is the list of no element, MyListItem and .MyList carrying the hooks LIST.element and LIST.unit. (5 => 6) : _ is ListItem(5) L => ListItem(6) L once the macro is applied and the rewrite pulled to the top, an equation of _List_ that states, at L = .List, that the list holding 5 is the list holding 6. A function application has at most one value, so at each of these points the text states two values of one application."
+reason = '''
+(1) An equation states its right side at every valuation of its variables at which its argument patterns denote the arguments (kk:t11-eq-applies); a rule whose left side's top symbol is a function is an equation of that function (user_manual.md:1716-1720 writes a function's equations as its rules). No rule here has a requires.
+(2) X +Int 1 => X. +Int computes the sum of two integers (domains.md:1238) and carries hook(INT.add) (domains.md:1266), so it has a value at every pair. The rule states x +Int 1 = x at every integer x; at 0 the module gives 1 and the rule 0. A function application denotes at most one value (user_manual.md:540-544; kk:t10-fn-innermost), so no model satisfies both. This is the counterfactual kk:t237-hook-eq-owed (4) states for this rule, and kk:t193-hook-eq-user (3) for a symbol of the text's own.
+(3) MyListItem(0) => .MyList. MyListItem carries hook(LIST.element) and .MyList hook(LIST.unit), the hooks of LIST's ListItem and .List. A hook gives a symbol of the text the operation the module's prose gives the symbol carrying the same hook (kk:t193-hook-eq-user (2)): an element of a list is constructed by the element operator (domains.md:943), and the list with zero elements is the unit (domains.md:935). A list is an ordered collection (domains.md:919), a finite sequence (kk:t34-collection-values (3)): the sequence of one element 0 is not the sequence of none. The rule states that they are one value; with (1) the text has no model.
+(4) (5 => 6) : _. The production Int ":" List is a macro, and its rule I : L => ListItem(I) L is applied statically on all terms it matches (user_manual.md:1267-1269), so the second rule is (5 => 6) written inside ListItem(_) _. A rule body may contain several rewrites, pulled to the top level (user_manual.md:1148-1152): the rule is ListItem(5) L => ListItem(6) L, whose left side's top symbol is LIST's concatenation _List_, a function (domains.md:930). By (1) it states ListItem(5) L = ListItem(6) L at every list L; at L = .List that is the sequence holding 5 against the sequence holding 6, two sequences by (3) since 5 and 6 are two integers. The text has no model.
+(5) The three points are independent: each rule contradicts the values of the hooks it applies, whatever the other two state, so a text with any one of them alone has no model.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1720 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)"
+quote = 'Int "+Int" Int [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:919 (K 7.1.337)"
+quote = "The `List` sort is an ordered collection that may contain duplicate elements."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:935 (K 7.1.337)"
+quote = "The list with zero elements is represented by `.List`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:943 (K 7.1.337)"
+quote = "An element of a `List` is constucted via the `ListItem` operator."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:930 (K 7.1.337)"
+quote = 'syntax List ::= List List [left, function, total, hook(LIST.concat), symbol(_List_)'
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1267-1269 (K 7.1.337)"
+quote = "Macro rules are rules where the top symbol of the left-hand-side are macro labels. Macro rules are applied statically during compilation on all terms that they match"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1147-1152 (K 7.1.337)"
+quote = "and may contain one or more rewrites (though not nested). ... as the rewrites are pulled to the top-level anyway."
+
+[ruling.kore]
+statement = "kompile writes the three rules as equations with no attribute of priority or simplification: MyListItem(X0) = .MyList at X0 = 0 (kore.txt:95-110); +Int(X0, X1) = X at X0 = X and X1 = 1 (kore.txt:113-132); and _List_(X0, X1) = _List_(ListItem(6), _Gen0) at X0 = ListItem(5) and X1 = _Gen0 (kore.txt:135-153), the macro applied and the rewrite pulled to the top as the ruling says. Each premise is a membership of an argument in a variable, a literal or an application, so each axiom is the equality of the ruling at every valuation of its free variables."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:100-108"
+quote = '''inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")) ), \top{R} () )), \equals{SortMyList{},R} ( LblMyListItem{}(X0:SortKItem{}), \and{SortMyList{}} ( Lbl'Stop'MyList{}(),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:123-130"
+quote = '''\dv{SortInt{}}("1") ), \top{R} () ))), \equals{SortInt{},R} ( Lbl'UndsPlus'Int'Unds'{}(X0:SortInt{},X1:SortInt{}), \and{SortInt{}} ( VarX:SortInt{},'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:139-152"
+quote = '''LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("5"))) ... \equals{SortList{},R} ( Lbl'Unds'List'Unds'{}(X0:SortList{},X1:SortList{}), \and{SortList{}} ( Lbl'Unds'List'Unds'{}(LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("6"))),Var'Unds'Gen0:SortList{}),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:897-902 (K 7.1.337)"
+quote = '''Membership is also a predicate. Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lbl'Unds'List'Unds'{}(LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("6"))),Var'Unds'Gen0:SortList{})'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''LblMyListItem{}(X0:SortKItem{})'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): 3 user lemma at values [user], owed at values and not in Γ (EntailsAtValues ..., or Γ with it has no model; the tie on the text proves it or fails), 1 unread macroUnused [user], 0 stage refusals, coreOK true. The text is not refused: the account holds the three equations out of Γ as owed sentences; no tie on this text was run. kcore-spec fixtures c3-hook-eq-false and c3-hook-eq-coll print the same class for their one rule each (account.txt at 915a09c07). The refusal hookEquation recorded for these texts and for regeq (findings/work/decision-rc-unticketed.md 4.4, decision-dec2-probe.tsv:188) is no longer what the account prints."

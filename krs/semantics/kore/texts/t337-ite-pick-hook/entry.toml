@@ -1,0 +1,64 @@
+id = "t337-ite-pick-hook"
+kind = "text"
+subject = "A sort-parametric function of the text's own declared under the identifier pick, not ite, and hooked to KEQUAL.ite, pick(Bool, S, S), in a definition that does not import K-EQUAL, with f(X) => pick(false, X, b): what pick denotes at Foo and what f is."
+origin = "kcore-spec fixture rdr-ite-pick-hook"
+rests_on = ["kk:t11-eq-applies", "kk:t32-keq-ite", "kk:t195-ite-other-sort", "kk:t336-ite-own-hook"]
+
+[text]
+files = ["t337-ite-pick-hook.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "pick is the text's own sort-parametric function, and hook(KEQUAL.ite) gives each of its instances the value of K's conditional at that sort, under the identifier pick as under ite: at Foo, pick(c, x, y) is x where c is true and y where c is false. So f(x) = pick(false, x, b) = b for every x of Foo: f(a) = b and f(b) = b."
+reason = """
+(1) The production declares a function of the text's own with the identifier pick (user_manual.md:331-332). The identifier is what the production is called in the compiled definition; what gives the symbol a value is the hook.
+(2) The production carries hook(KEQUAL.ite), the hook K's conditional carries (domains.md:2330), and a function the text declares with a builtin hook is implemented by that hook (user_manual.md:620-621). The hook names the polymorphic conditional of domains.md:2314-2316: at every sort its value is the second argument where the first is true and the third otherwise (kk:t32-keq-ite, kk:t195-ite-other-sort). pick's declaration has the conditional's form, one sort parameter S with arguments Bool, S, S and result S, so at Foo pick has that value. This is kk:t336-ite-own-hook's derivation, in which the identifier played no part: it holds under the identifier pick as under ite.
+(3) The rule f(X) => pick(false, X, b) states f(x) = pick(false, x, b) at every x of Foo (kk:t11-eq-applies), which by (2) is b."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:331-332 (K 7.1.337)"
+quote = "The `symbol(_)` attribute can be applied to a production to control the precise identifier for a production that appears in a compiled definition."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:620-621 (K 7.1.337)"
+quote = "You can convert between tokens of one sort via `String`s by defining functions implemented by builtin hooks."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2330 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= "#if" Bool "#then" Sort "#else" Sort "#fi" [function, total, symbol(ite), smt-hook(ite), hook(KEQUAL.ite)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2314-2316 (K 7.1.337)"
+quote = "`#if #then #else #fi` - polymorphic conditional function. If the first argument evaluates to `true`, the second argument is returned. Otherwise, the third argument is returned."
+
+[ruling.kore]
+statement = "kompile declares the text's symbol as a hooked symbol, Lblpick{SortS}(SortBool{}, SortS, SortS) : SortS with hook{}(\"KEQUAL.ite\") (kore.txt:12), and applies it at Foo as Lblpick{SortFoo{}} in f's equation (kore.txt:62). The written sentences state what the ruling states, with the hook read as in the ruling."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:12"
+quote = '''hooked-symbol Lblpick{SortS}(SortBool{}, SortS, SortS) : SortS [function{}(), hook{}("KEQUAL.ite"), symbol'Kywd'{}("pick")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:62"
+quote = '''Lblpick{SortFoo{}}(\dv{SortBool{}}("false"),VarX:SortFoo{},Lblb{}()),'''
+
+[[note]]
+implementation = "kcore"
+text = "KCore refuses the text where this entry reads it. Account of kcore-spec fixture rdr-ite-pick-hook (test/constructs/fixtures/rdr-ite-pick-hook/account.txt, at n3-corpus ca4b4d7b9): stage refusals 1, 'sentence 257 (Lblf): parametricSymbol (Lblpick)', f's equation. The records name two reasons, parametricSymbol and parametricSort (findings/work/k1b-decisions.md X108, citing tickets-POST.toml:10285 and :17243); the account prints parametricSymbol. By this entry the text has a value at every point it applies pick, f(x) = b."
+
+[[note]]
+implementation = "kore.k"
+text = "Predicted from the encoder and not run (findings/work/k1b-rows-ra-e6-e8.md G3): the encoder chooses a hook's reading by the hook's name, KEQUAL.ite being one of the hooks of the fragment, so pick(false, X, b) would be encoded as the conditional and kore.k would give f(x) = b. This text has no configuration or rewrite rule; a case of kore.k on it (with one added) is CASES.k1b-cases's, resting on this entry."
+
+[[observe]]
+file = "kore.txt"
+contains = "hook{}(\"KEQUAL.ite\")"

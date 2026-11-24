@@ -1,0 +1,61 @@
+id = "t332-ovl-fun-lhs-int"
+kind = "text"
+subject = "A constructor dbl at Exp overloading the total function dbl at Int (dbl(I:Int) => 2 *Int I), applied to a variable of Exp in a rule's left side, run(dbl(_:Exp)) => done(0), beside run(_:Exp) => done(1) [owise]: what run(n) steps to at an integer n, where whether the [owise] rule applies turns on whether some element of Exp is taken by dbl to inj(n)."
+origin = "kcore-spec fixture e5-ovl-fun-lhs-int"
+rests_on = ["kk:t331-ovl-fun-lhs", "kk:t11-eq-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise"]
+
+[text]
+files = ["t332-ovl-fun-lhs-int.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "unsettled"
+reason = """
+(1) dblInt is the more specific overload of the constructor dblExp, (Int; Int) below (Exp; Exp) elementwise (user_manual.md:381-390), and dblInt(i) = 2 * i at every integer i (kk:t11-eq-applies; domains.md:1232). As in kk:t331-ovl-fun-lhs, nothing in the text opposes the restriction: dblInt is injective, so dblExp is injective at the injected integers, Exp has no other constructor, and the injected integers are elements of Exp, not terms of a constructor production of it. So dblExp(inj(i)) = inj(2 * i).
+(2) The first rule's left side run(dblExp(V)), V a variable of Exp, denotes run(dblExp(v)) for each element v of Exp; the rule gives run(x) a successor done(0) at each v with dblExp(v) = x (kk:t02-step-successors). The [owise] rule has priority 200 and is tried at run(x) only where the first rule does not apply (kk:t04-rule-priority-owise), and then gives done(1).
+(3) So at an even n the first rule applies with v = inj(n / 2): run(n) steps to done(0). At an odd n, no injected integer v gives dblExp(v) = inj(n). Whether another element of Exp does, the text does not state: no sentence of it says that Exp holds only the elements its terms denote. A model whose Exp holds elements v1, v2, ... with dblExp(v1) = inj(3) and dblExp(v(k+1)) = vk keeps dblExp injective and every element of Exp an injected integer or a value of dblExp. So at an odd n, run(n) steps to done(1) in an interpretation where no element of Exp is taken to inj(n), and to done(0) in one where some element is."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:381-390 (K 7.1.337)"
+quote = "That is, a term from production `P` is a restriction of one from production `Q`; when its arguments are more precise, we can give the result a more precise sort."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1711-1713 (K 7.1.337)"
+quote = "Very roughly, rules without an attribute indicating their priority apply first, followed by rules with the `owise` attribute only if all the other rules have been tried and failed."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1232 (K 7.1.337)"
+quote = "Compute the product `*Int` of two integers."
+
+[ruling.kore]
+statement = "kompile writes the overload axiom dblExp(inj{Int,Exp}(K0)) = inj{Int,Exp}(dblInt(K0)) (kore.txt:112), dblExp's no-confusion axiom with itself (kore.txt:76), Exp's no-junk axiom, every element of Exp a value of dblExp or an injected integer (kore.txt:106), the rule with left side run(dblExp(_Gen0)) (kore.txt:126) and the [owise] rule, written with the attribute owise and no premise (kore.txt:115-121). The no-junk axiom does not decide the odd n: the model of (3) satisfies it."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:112"
+quote = '''axiom{R} \equals{SortExp{}, R} (LbldblExp{}(inj{SortInt{}, SortExp{}} (K0:SortInt{})), inj{SortInt{}, SortExp{}} (LbldblInt{}(K0:SortInt{}))) [symbol-overload{}(LbldblExp{}(),LbldblInt{}())] // overloaded production'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:106"
+quote = '''axiom{} \or{SortExp{}} (\exists{SortExp{}} (X0:SortExp{}, LbldblExp{}(X0:SortExp{})), \exists{SortExp{}} (Val:SortInt{}, inj{SortInt{}, SortExp{}} (Val:SortInt{})), \bottom{SortExp{}}()) [constructor{}()] // no junk'''
+
+[[reading]]
+name = "terms-only"
+statement = "Exp holds only the elements its terms denote, the injected integers: no other element is taken by dblExp to an injected integer."
+answer = "run(n) steps to done(0) alone at every even n and to done(1) alone at every odd n."
+consequence = "run(4) steps to done(0) and run(3) to done(1)."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: for each interpretation, the [owise] rule applies at run(n) for an odd n exactly where no element of Exp is taken by dblExp to inj(n)."
+answer = "run(n) steps to done(0) alone at every even n. At an odd n, per interpretation: done(1) where no element of Exp is taken by dblExp to inj(n), done(0) where one is (as in the model of (3))."
+consequence = "run(4) steps to done(0); run(3) to done(1) or done(0), the text not stating which."
+
+[[note]]
+implementation = "kcore"
+text = "Account of kcore-spec fixture e5-ovl-fun-lhs-int (test/constructs/fixtures/e5-ovl-fun-lhs-int/account.txt, at n3-corpus ca4b4d7b9): stage refusals 1, openRequires at sentence 321, the [owise] rule: 'Var'Unds'Gen0:Exp: in a condition with a variable the left side binds (V ∈ LbldblExp(…)), under LbldblExp, of a sort the text leaves unconfined'. The refusal names the point (3) of the reason leaves open, whether some element of Exp is a value of dblExp outside the injected integers. findings/work/k1b-designs.md D17 records it R-a; the encoder refuses the text by its symbol-overload attribute."

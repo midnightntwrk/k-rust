@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t315-eq-rhs-not-ceil-and.k": "f1f8ecb78d710583c326a1f80aaa9067758179145c46ff1ff1cc8999356e4d99"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t315-eq-rhs-not-ceil-and.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "b4c9dcdb5330e1902a843d9196ec1661f617f4bff932a6180c80243139a38e4d",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

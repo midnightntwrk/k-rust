@@ -152,6 +152,7 @@ use self::program_text::program_text_sort;
 #[cfg(feature = "cli")]
 pub(crate) use self::scanner::DEFAULT_LAYOUT;
 pub(super) use self::scanner::Scanner;
+pub(crate) use self::scanner::TokenRegex;
 use self::scanner::{Item, Layout, ScanCacheEntry, ScanWinner};
 
 /// The name under which sort inference treats a leaf as a variable: a `#KVariable` token, or a

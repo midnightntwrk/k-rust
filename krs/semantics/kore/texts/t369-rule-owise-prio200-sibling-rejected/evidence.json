@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t369-rule-owise-prio200-sibling-rejected.k": "8f3585e73f222c7d93736b2b18cff5ba6b94fba4107491b43fd78d09e9290552"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t369-rule-owise-prio200-sibling-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "kore-exec: [PID] Error (ErrorException):\n    An axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.\n    CallStack (from HasCallStack):\n      error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n      getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nAn axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.\nCallStack (from HasCallStack):\n  error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n  getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT369-RULE-OWISE-PRIO200-SIBLING-REJECTED-SYNTAX in definition.  Use\n--syntax-module to specify one. Using T369-RULE-OWISE-PRIO200-SIBLING-REJECTED\nas default.",
+  "release": "K v7.1.337"
+ }
+}

@@ -10,11 +10,11 @@ kompile = "not-run"
 [ruling]
 status = "settled"
 form = "means"
-statement = "A format pNxM with N = 1 or M = 1 is a format like any other: a literal with that suffix has a value, Infinity and NaN have a literal at it, and each operation is stated at its data where it is stated at the data of any format; isNaN(NaNp1x2) is true. What depends on the data of such a format alone (a tie between two data at p = 1, maxValueFloat(1, 1), minValueFloat(1, 1)) is not ruled by this entry."
+statement = "A format pNxM with N = 1 or M = 1 is a format like any other: a literal with that suffix has a value, Infinity and NaN have a literal at it, and each operation is stated at its data where its sentence, which speaks of a float and names no format, states it at the data of any format; isNaN(NaNp1x2) is true. An example at a literal of one format is no such sentence: it states its own instance. What depends on the data of such a format alone (a tie between two data at p = 1, maxValueFloat(1, 1), minValueFloat(1, 1)) is not ruled by this entry."
 reason = '''
 (1) The suffix pNxM names N bits of precision and M bits of exponent, N and M positive integers (domains.md:1474-1476, 1486-1488). 1 is a positive integer.
 (2) The value of a literal is given for every suffix (1478-1483), and the tokens Infinity and NaN take every suffix (1496-1497).
-(3) No sentence of an operation of the section names a format or excludes one: each speaks of a float, or of two floats.
+(3) No sentence of an operation of the section names a format or excludes one: each speaks of a float, or of two floats. The examples of 1553-1554 speak of the literal 0.0, which names its format, binary64 (1485-1486); they state their own instances and are not sentences of that kind.
 (4) isNaN checks whether a Float value is Not-a-Number (1541, 1544): at NaNp1x2 it is true.'''
 
 [[ruling.basis]]
@@ -46,3 +46,8 @@ quote = "You can check whether a `Float` value is infinite or Not-a-Number."
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1544-1545 (K 7.1.337)"
 quote = "syntax Bool ::= isNaN(Float) [function, total, smt-hook(fp.isNaN), hook(FLOAT.isNaN)] | isInfinite(Float) [function, total]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1559 (K 7.1.337)"
+quote = "* Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero. * Compute the exponentation `^Float` of two floats. * Compute the product `*Float`, quotient `/Float`, or remainder `%Float` of two floats. The remainder is computed based on rounding the quotient of the two floats to the nearest integer. * Compute the sum `+Float` or difference `-Float` of two floats."

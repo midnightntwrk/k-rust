@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "3922cc23d94f713c224a1be05ccbf7b218c0e80be1f6ba7f778873b731fa00a7",
+  "t332-ovl-fun-lhs-int.k": "9885f94933d347d668e4c787f4ae096c360baa0f2380b4d1889020b4b9d627c1"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t332-ovl-fun-lhs-int.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "2f498cfd0ce676a4796f5f90e227c0d18fed81270b1868c3e6fbfd7daed2d0df",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

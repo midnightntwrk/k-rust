@@ -1,0 +1,88 @@
+id = "t307-req-predicate-at-bool"
+kind = "text"
+subject = "A predicate pattern at Bool as a rule's whole requires, each beside a rule of priority 60 that steps the same head to other: go(X) => done requires #Ceil(1 /Int X), and the same with #Top, #Floor(#Ceil(1 /Int X)), #Exists Y:Int. {X #Equals Y +Int 1}, #Forall Y:Int. {f(Y) #Equals Y} (f(X) => X) and {X #Equals 1} #Implies #Ceil(1 /Int X), each on a head of its own. Such a requires denotes nothing or both Booleans, never true alone: where each rule applies."
+origin = "kcore-spec fixtures e3-ml-req-ceil, -top, -floor, -exists, -implies (their go named gc, gt, gf, ge, gi) and e3-ml-req-forall (its rule named ga, with a rule of priority 60 added)"
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t08-priority-order", "kk:t31-int-division", "kk:t125-req-or", "kk:t235-req-not-term"]
+
+[text]
+files = ["t307-req-predicate-at-bool.k"]
+kompile = "accepts"
+frontend = "manual-silent"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under both readings.
+(1) #Ceil, #Floor, #Equals, #Exists, #Forall, #Implies and #Top are connectives of ML-SYNTAX (kast.md:138-155); in a requires each stands at sort Bool. #Ceil(P) denotes the whole carrier of its sort where P denotes at least one element, and nothing where P denotes none (introduction-to-matching-logic.tex:840-845); #Floor(P) the whole carrier where P denotes the whole carrier of P's sort, and nothing otherwise (:856-867); an equality the whole carrier where its two sides denote the same elements, and nothing otherwise (:880-885). #Top is the whole carrier (:679-684, 737-741); #Exists x. P is the union and #Forall x. P the intersection, over every value of x, of what P denotes, and P #Implies Q is #Not(P) #Or Q (:679-685, 732-741). So each of the six requires denotes, at each integer x, either nothing or the whole of Bool, which is true and false, two values (domains.md:1084; kk:t235-req-not-term, point (2)). None ever denotes true alone.
+(2) Where each denotes the whole of Bool. 1 /Int x has a value exactly where x is not 0 (kk:t31-int-division), so #Ceil(1 /Int X) denotes the whole of Bool at x other than 0 and nothing at 0; #Floor(#Ceil(1 /Int X)) the same, the whole of Bool being the whole of the operand's sort. #Top denotes the whole of Bool at every x. {X #Equals Y +Int 1} holds at y = x - 1 (domains.md:1324-1325 and the sum, domains.md:1238), so its #Exists is the whole of Bool at every x. f(y) is y at every y by f's equation, so {f(Y) #Equals Y} holds at every y and its #Forall is the whole of Bool. {X #Equals 1} holds only at x = 1, where 1 /Int 1 has a value, so the #Implies is the whole of Bool at every x.
+(3) The rules. A rule applies where its left side matches and its requires evaluates to true (kk:t01-rule-applies; user_manual.md:1154-1157). A rule with no priority attribute has priority 50 (user_manual.md:1748-1749), and the rule of priority 60 beside it is tried only where the rule of priority 50 does not apply (kk:t08-priority-order); its requires is empty, so there it applies, and each head h steps h(n) ~> K to other ~> K (kk:t02-step-successors, point (4)).
+(4) Where the readings agree. Where a requires denotes nothing, it does not evaluate to true under either reading: gc(0) and gf(0) step to other.
+Where the readings part. Elsewhere each requires denotes true and false. Whether a requires that denotes two values, true among them, evaluates to true is kk:t125-req-or's open point, and the manual does not settle it (user_manual.md:1154-1157). The readings are named after kk:t125-req-or's. The two parts are separated by gt(n) at any n, which steps to other under one and to done under the other. That the rule never applies is what the written sentence states ([ruling.kore]); a reading of #Ceil as definedness, which fires the rule of gc at every x other than 0, is the reading can-evaluate-to-true.'''
+
+[ruling.kore]
+statement = 'The written axioms state the reading evaluates-to-true. Each rule of priority 50 is written \rewrites(\and(L, \equals{SortBool{},SortGeneratedTopCell{}}(phi, \dv{SortBool{}}("true"))), R), phi the predicate as written, with no free Bool variable conjoined to it (kore.txt:198-203 for gc; the other five alike). The equality holds where phi denotes {true} (introduction-to-matching-logic.tex:880-885), and phi denotes nothing or {true, false}, false a value other than true (domains.md:1084): it holds at no valuation, so each such axiom has an empty left side and states nothing. This is not what the sentence kompile writes for an #Or requires states (kk:t125-req-or, [ruling.kore], whose free Bool variable makes it state can-evaluate-to-true). The priorities are attributes and no sentence, so what the axioms of priority 60 state, that h(n) ~> K has the successor other ~> K at every n, is under neither reading blocked by a sentence.'
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:200-202"
+quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( \ceil{SortInt{}, SortBool{}}(Lbl'UndsSlsh'Int'Unds'{}(\dv{SortInt{}}("1"),VarX:SortInt{})), \dv{SortBool{}}("true"))),'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1154-1157 (K 7.1.337)"
+quote = "The requires clause is an additional predicate (function-like term of sort `Bool`), which is to be evaluated before applying the rule. If the requires clause does not evaluate to `true`, then the rule does not apply."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:142-143 (K 7.1.337)"
+quote = 'syntax {Sort1, Sort2} Sort2 ::= "#Ceil" "(" Sort1 ")" [symbol(#Ceil), mlOp, group(mlUnary, mlOp)] | "#Floor" "(" Sort1 ")" [symbol(#Floor), mlOp, group(mlUnary, mlOp)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:840-845 (K 7.1.337)"
+quote = '$\overline{\rho}(\lceil\varphi\rceil_{s_1}^{s_2})$ is either $\emptyset$ (i.e., $\overline{\rho}(\bot_{s_2})$) when $\overline{\rho}(\varphi) = \emptyset$ (i.e., $\varphi$ undefined in $\rho$), or is $M_{s_2}$ (i.e., $\overline{\rho}(\top_{s_2})$) when $\overline{\rho}(\varphi) \neq \emptyset$ (i.e., $\varphi$ defined).'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:856-867 (K 7.1.337)"
+quote = 'Totality also behaves as a predicate. It states that the enclosed pattern is matched by all values.'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:685 (K 7.1.337)"
+quote = '\forall x . \varphi & \equiv & \neg(\exists x . \neg\varphi) \\'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1084 (K 7.1.337)"
+quote = "The boolean values are `true` and `false`."
+
+[[reading]]
+name = "evaluates-to-true"
+statement = "A requires holds where it denotes the value true and nothing else."
+answer = "No rule of priority 50 applies at any n: each of the six requires denotes nothing or both Booleans. Each head steps h(n) ~> K to other ~> K at every n, by the rule of priority 60."
+consequence = "A matching-logic predicate as a whole requires makes its rule apply nowhere: requires #Ceil(1 /Int X) never fires, and gc(n) steps to other at every n, where requires 1 /Int X ==Int 1 /Int X would fire at n other than 0."
+
+[[reading]]
+name = "can-evaluate-to-true"
+statement = "A requires holds where true is among the values it denotes."
+answer = "gc(n) and gf(n) step to done at every n other than 0 and to other at 0; gt(n), ge(n), ga(n) and gi(n) step to done at every n, the rule of priority 60 not being tried."
+consequence = "A predicate as a whole requires holds where the predicate holds: #Ceil(1 /Int X) fires the rule exactly where 1 /Int X is defined, the definedness reading of #Ceil."
+
+[[observe]]
+file = "kore.txt"
+contains = '\floor{SortBool{}, SortBool{}}(\ceil{SortInt{}, SortBool{}}('
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text reads the six rules of priority 50 as predicateAtBool and refuses nothing (stage refusals 0, coreOK true). It reads the written sentence, whose requires is \\equals(phi, true): what it computes is the reading evaluates-to-true (each such rule never applies, so h(n) steps to other), which is what [ruling.kore] states of the sentence. The kcore-spec fixtures of the origin carry the same record on their texts (decision-rule-over-domains.md: the six predicateAtBool texts are entailed)."

@@ -1,0 +1,32 @@
+id = "t368-simp-on-rule-rejected"
+kind = "text"
+subject = "The simplification attribute on a rewrite rule over the k cell, rule <k> a(X) => X ... </k> [simplification]: whether the K text has a KORE text."
+origin = "kcore-spec fixture e2-simp-on-rule"
+
+[text]
+files = ["t368-simp-on-rule-rejected.k"]
+kompile = "rejects"
+frontend = "manual-silent"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'Simplification rules expect function/functional/mlOp symbols at the top of the left hand side term'). No passage of K's text puts the form outside the language: the manual says what the attribute is for, and no sentence says that a rule whose left side is no function pattern may not carry it. The form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual: the simplification attribute identifies rules outside the main semantics that are used to simplify function patterns (user_manual.md:1388-1389), and such a rule is applied by matching the function arguments (user_manual.md:1391-1392). The sentences say what the attribute is for and how a simplification of a function pattern is applied.
+(2) The text's rule has the cell <k> at the top of its left side, no function. No sentence says that a rule of that left side carrying simplification is an error, and the condition kompile states (kompile.txt) is not the manual's: it admits symbols the sentences do not name (functional, mlOp).
+(3) So no passage excludes the form; the entry records kompile's refusal as what the frontend delivers."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1388-1389 (K 7.1.337)"
+quote = "The simplification attribute identifies rules outside the main semantics that are used to simplify function patterns."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1391-1393 (K 7.1.337)"
+quote = "**Conditions**: A simplification rule is applied by _matching_ the function arguments, instead of unification as when applying function definition rules."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Simplification rules expect function/functional/mlOp symbols"

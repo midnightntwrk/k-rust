@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "6c4c87e586d867422fd5b36aecff0ec7996900727f81d2c03b1e9f2cc1007f04",
+  "t307-req-predicate-at-bool.k": "af0211e3ebe392820c53c96f74dc5224b37c6777c9e6c55f09bece774b23a7fb"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t307-req-predicate-at-bool.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "f8090bf5d7fbe30b150678d828a8ff1d46357335bab51d0edee699a6ab71c09f",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -283,7 +283,7 @@ theorem surplus_registry : ∀ it ∈ sigItems c, surplusItem kore it = true →
 
 /-- **The registry family at the names kore.k does not declare is conservative**, under `FnHyp c`. -/
 theorem kk_conservative (hf : FnHyp c) : RegistryConservative c (DetachedB.names c ss ks) :=
-  registry_conservative (hpreTop := preTop) c ss ks coreOK hf registry_detached
+  registry_conservative c ss ks coreOK (fnModel_of_fnHyp coreOK hf).1 registry_detached
 
 /-- **No step of kore.k at values rests on the registry family** at the names it does not declare,
 under `FnHyp c`. -/

@@ -14,7 +14,7 @@ status = "settled"
 form = "means"
 statement = "The rule states that every configuration c(x), for every element x of Exp, has the successor a(): #Top at the argument denotes every element of the sort."
 reason = '''
-(1) The left side is written c(\top{SortExp{}}()) under the cells (kore.txt:51).
+(1) #Top is the top pattern of ML-SYNTAX (kast.md:138-140): the left side is c(#Top) under the cells.
 (2) \top is the existential over a variable of the sort and denotes the whole carrier of the sort (introduction-to-matching-logic.tex:679, with :737-741). An application to a union of arguments is the union of the applications, and an application to an argument that denotes nothing denotes nothing (kk:t10-fn-innermost, point (2)). So c(\top) denotes c(x) for every x of Exp.
 (3) A rewrite axiom states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)). So each such configuration has the successor a().'''
 

@@ -1,0 +1,81 @@
+id = "t265-config-variable-input"
+kind = "text"
+subject = "A configuration variable other than $PGM, beside $PGM: configuration <k> $PGM:Exp </k> <mode> $MODE:Mode </mode>, with a rule that reads <mode>. Whether $MODE is an input of the definition as $PGM is, and what fixes the value <mode> starts with."
+rests_on = ["kk:t225-pgm-outside-k"]
+
+[text]
+files = ["t265-config-variable-input.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "$MODE is an input of the definition as $PGM is: at the start of rewriting <mode> holds the value given for $MODE, a term of its cast's sort Mode, as <k> holds the value given for $PGM, a term of Exp. No sentence gives <mode> a value of its own; the definition fixes the initial configuration only once a value is given for each of its configuration variables, $PGM and $MODE alike. The two differ only in how their values are given (the value of $PGM also as a positional argument of krun, every other only by -c) and in the module that parses a value by default; neither changes what the configuration declaration states of the cell."
+reason = """
+(1) A configuration declaration states that at the start of rewriting the contents of a cell are initialized with the value of the configuration variable written in it, and configuration variables function as inputs (15_configurations/README.md:27-32). The sentence is about configuration variables, of which $PGM is one; it does not name $PGM as the one input.
+(2) A declaration may hold several configuration variables (README.md:50-53). The tutorial's definition with $FIRST:Int and $SECOND:Int and no $PGM takes the two integers as inputs, each given by its own -c flag, and its result depends on both (README.md:107-113). With $PGM and other variables in one declaration, $PGM is given by a positional argument or -cPGM and each other variable by -c (README.md:115-119).
+(3) What sets $PGM apart is stated: krun handles it specially by accepting its term as a positional argument, -cPGM being the other, explicit, way of giving the same input (README.md:42-48), and, where kompile generates a parser for every configuration variable, $PGM's is generated from the main syntax module and each other variable's from the module a parser attribute names (user_manual.md:2743-2748). Both are statements about how a value reaches the definition, not about what the cell holds.
+(4) The cast on a configuration variable gives the sort its value is parsed at (README.md:34-38), and the start symbols of the configuration variables' parsers are their sorts in the declaration (user_manual.md:2743-2744). So $MODE's value is a term of sort Mode, as $PGM's is of Exp (kk:t225-pgm-outside-k: $PGM initializes the cell it is written in at its cast's sort).
+(5) By (1) and (4), <mode> starts as the value given for $MODE. The text's one rule reads <mode> (it applies only where <mode> holds fast()), so what the definition does depends on that value, and by (2) the text gives it no other value: the initial configuration is fixed once a value is given for each variable, and is otherwise not."""
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:27-32 (K 7.1.337)"
+quote = "This configuration declaration declares a single cell, the `<k>` cell. It also declares that at the start of rewriting, the contents of that cell should be initialized with the value of the `$PGM` **configuration variable**. Configuration variables function as inputs to `krun`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:34-35 (K 7.1.337)"
+quote = "The cast on the configuration variable also specifies the sort that is used as the entry point to the parser"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:42-48 (K 7.1.337)"
+quote = "This is because `krun` handles the `$PGM` variable specially, and allows you to pass the term for that variable via a file passed as a positional argument to `krun`. We did, however, specify the `PGM` name explicitly when we called `krun` with the `-cPGM` command line argument in [Lesson 1.2](../02_basics/README.md). This is the other, explicit, way of specifying an input to krun."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:50-51 (K 7.1.337)"
+quote = "We can, however, declare multiple cells and multiple configuration variables."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:107-113 (K 7.1.337)"
+quote = "This definition takes two integers as command-line arguments and populates the `<k>` cell with a Boolean indicating whether the first integer is greater than the second. Notice that we have specified no `$PGM` configuration variable here. As a result, we cannot invoke `krun` via the syntax `krun $file`. Instead, we must explicitly pass values for each configuration variable via the `-cFIRST` and `-cSECOND` command line flags."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:115-119 (K 7.1.337)"
+quote = "You can also specify both a `$PGM` configuration variable and other configuration variables in a single configuration declaration, in which case you would be able to initialize `$PGM` with either a positional argument or the `-cPGM` command line flag, but the other configuration variables would need to be explicitly initialized with `-c`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2743-2748 (K 7.1.337)"
+quote = "`kompile` will decide the sorts to use as start symbols based on the sorts in the configuration declaration for the configuration variables. The `$PGM` configuration variable will be generated based on the main syntax module of the definition. The user must explicitly annotate the configuration declaration with the other modules to use to parse the other configuration variables as attributes."
+
+[ruling.kore]
+statement = "kompile writes the initial configuration as one function of one map Init: initGeneratedTopCell(Init) = <generatedTop>(initKCell(Init), initModeCell(Init), initGeneratedCounterCell()) (kore.txt:195); initKCell(Init) = <k>(kseq(inj(project:Exp(kseq(Map:lookup(Init, $PGM), dotk))), dotk)) (kore.txt:213); initModeCell(Init) = <mode>(project:Mode(kseq(Map:lookup(Init, $MODE), dotk))) (kore.txt:231). $PGM and $MODE are two keys of the one map, each looked up and projected to its cast's sort by the same symbols; the <k> initializer's kseq and inj come from <k>'s sort K, not from $PGM. No sentence gives Init a value or treats the key $PGM otherwise than $MODE. The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:195"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(LblinitKCell{}(VarInit:SortMap{}),LblinitModeCell{}(VarInit:SortMap{}),LblinitGeneratedCounterCell{}()),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:213"
+quote = '''Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblproject'Coln'Exp{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))),dotk{}()))),dotk{}())),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:231"
+quote = '''Lbl'-LT-'mode'-GT-'{}(Lblproject'Coln'Mode{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$MODE"))),dotk{}()))),'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lbl'-LT-'mode'-GT-'{}(Lblproject'Coln'Mode{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$MODE"))),dotk{}()))),'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of the kompiled text (kcore-spec 915a09c07) refuses it at initModeCell's equation: `generatedEquation (LblinitModeCell: the initial value of the cell mode is not one the definition holds: ...)`, its reader taking $PGM as the definition's one input; kcore-spec fixture rr-a-config-var-leaf has the same configuration inside a cell <t>, and a rule that reads <mode> without rewriting it."

@@ -1,0 +1,71 @@
+id = "t311-rhs-open-under-collection"
+kind = "text"
+subject = "An existential variable held on a rewrite rule's right side only under a collection's symbols: M => M [ 0 <- ?V:Int ] [ 0 <- 1 ] in a Map cell, _ => [0, 1) r|-> ?V:Int in a RangeMap cell, and L => ListItem(?V:Int) L in a List cell. What each rule states."
+origin = "kcore-spec fixtures e3-vars-update and e3-vars-rangemap (their rules, go named gm and gr, the three cells in one configuration), and the dec2 probe's L => ListItem(?V:Int) L (decision-dec2-probe.tsv, exvarslist)"
+rests_on = ["kk:t02-step-successors", "kk:t34-collection-values", "kk:t120-rule-rhs-exists"]
+
+[text]
+files = ["t311-rhs-open-under-collection.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "(1) gm: the configuration with gm() at the front of the k cell and the map M in the m cell has the one successor in which the k cell holds the rest and the m cell holds M with 0 mapped to 1 and every other key as in M. The value ?V is overwritten at the same key, so every value of ?V gives that one configuration. (2) gr: the configuration with gr() at the front of the k cell has a successor among those whose r cell holds the range map that maps the range [0, 1) to an integer v, one for each v; the rule names none of them and does not state that it steps to each. (3) gl: the configuration with gl() at the front of the k cell and the list L in the l cell has a successor among those whose l cell holds ListItem(v) L, an integer v before L, one for each v; the rule names none. In each rule the binder adds no condition: every integer is a value of ?V."
+reason = '''
+(1) A ? variable is existential, quantified at the top of a rewrite rule's right side (user_manual.md:2438-2446; kk:t120-rule-rhs-exists, point (1)), and an existential denotes the union, over every value of its variable, of what its body denotes (introduction-to-matching-logic.tex:737-741). A rewrite rule states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)); a right side that denotes several configurations gives a successor among them and names none, and a binder of a sort with elements adds no condition (kk:t120-rule-rhs-exists, point (4)).
+(2) gm. M [ K <- V ] inserts the key and value pair into the map (domains.md:284-287), and a map holds at most one pair for each key (kk:t34-collection-values), so the pair inserted replaces any pair of the same key and the other pairs stay. M [ 0 <- v ] [ 0 <- 1 ] is then M with 0 mapped to 1 and every other key as in M, the same map at every v. The union over v of one configuration is that configuration: one successor.
+(3) gr. An element of a RangeMap is built by r|->, the range of keys on its left and the value on its right (domains.md:521-522), the range [0, 1) bounded inclusively below and exclusively above (domains.md:488). So at each integer v the right side denotes the configuration whose r cell holds the range map of [0, 1) to v, and the union over v is the set of (2) of the statement.
+(4) gl. An element of a List is built by ListItem (domains.md:943), and _List_ is the concatenation of sequences, with a value at every two lists (kk:t34-collection-values). So at each integer v the right side denotes the configuration whose l cell holds the sequence v followed by L, and the union over v is the set of (3) of the statement.'''
+
+[ruling.kore]
+statement = '''Each rule is written \rewrites(L, \exists(?V, \and(R, \top))) with ?V held only under the collection's symbols: Map:update(Map:update(M, 0, ?V), 0, 1) (kore.txt:284-291), _r|->_(RangeMap:Range(0, 1), ?V) (kore.txt:294-301) and _List_(ListItem(?V), L) (kore.txt:274-281), each value injected into KItem. They state what the ruling states.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:291"
+quote = '''LblMap'Coln'update{}(LblMap'Coln'update{}(VarM:SortMap{},inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:281"
+quote = '''LblListItem{}(inj{SortInt{}, SortKItem{}}(Var'Ques'V:SortInt{}))'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2438-2446 (K 7.1.337)"
+quote = "If the rules represent rewrite (semantic) steps or verification claims, then the `?` variables are existentially quantified at the top of the RHS; otherwise, if they represent equations, the `?` variables are quantified at the top of the entire rule."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:284-287 (K 7.1.337)"
+quote = "### Map update You can insert a key/value pair into a map in O(log(N)) time, or effectively constant."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-522 (K 7.1.337)"
+quote = "An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:488 (K 7.1.337)"
+quote = "### Range, bounded inclusively below and exclusively above."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:943 (K 7.1.337)"
+quote = "An element of a `List` is constucted via the `ListItem` operator."
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lbl'Unds'r'Pipe'-'-GT-Unds'{}(LblRangeMap'Coln'Range{}('''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text has one stage refusal, at gm's rule (sentence 404): openRight (?V bound by \\exists on the right side, held there under no constructor, of a sort the text leaves unconfined). kcore-spec fixtures e3-vars-update and e3-vars-rangemap are refused the same way on their texts (rows.toml E3 #existential-?, class R-a in n2), as is the dec2 probe's list rule (decision-dec2-probe.tsv, exvarslist: openRight). Its summary refuses neither gr's nor gl's rule on this text. The refusal is of a rule this entry gives one successor, the existential not reaching it."

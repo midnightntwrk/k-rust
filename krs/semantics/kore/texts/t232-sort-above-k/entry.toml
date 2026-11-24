@@ -2,6 +2,7 @@ id = "t232-sort-above-k"
 kind = "text"
 subject = "A sort whose one production is `syntax S ::= K` (REQUIRES-ENSURES' #RuleBody): what its subsort axiom subsort{K, S} and S's no-junk axiom state, and what they leave open."
 origin = "kcore-spec fixture e6-mod-requires-ensures"
+rests_on = ["kk:t298-inj-triangle-chains"]
 
 [text]
 files = ["t232-sort-above-k.k"]
@@ -39,7 +40,7 @@ quote = '''For every sort `S` declared in a definition (with the exception of `K
 
 [ruling.kore]
 statement = """The text states the subsort K < #RuleBody by one axiom, the only subsort axiom naming #RuleBody (kore.txt:10): \\exists Val. Val = inj{K,#RuleBody}(From), From free. So inj{K,#RuleBody} gives every element of K exactly one element of #RuleBody, and in every model #RuleBody holds the image of each element of K, of which there is at least one. #RuleBody's no-junk axiom (kore.txt:44) states that every element of #RuleBody is in the image of one of fourteen injections inj{X,#RuleBody}, X one of Bool, GeneratedCounterCell, GeneratedCounterCellOpt, GeneratedTopCell, GeneratedTopCellFragment, Int, K, KCell, KCellOpt, KConfigVar, KItem, List, Map, Set.
-Left open by the text: for the thirteen X other than K it holds no subsort axiom, so it states neither that inj{X,#RuleBody} gives an element of X exactly one element of #RuleBody, or any, nor how the images of those injections stand to inj{K,#RuleBody}'s. The prelude's composition axiom (prelude.kore:50-51) equates inj{X,#RuleBody}(x) with inj{KItem,#RuleBody}(inj{X,KItem}(x)), an injection through KItem, and never reaches inj{K,#RuleBody}: an element of KItem becomes one of K by kseq, a constructor, not by an injection. So whether inj{Int,#RuleBody}(1) and inj{K,#RuleBody}(kseq(inj{Int,KItem}(1), dotk())) are one element is not stated. The text applies inj{#RuleBody,KItem} in is#RuleBody's equation (kore.txt:91) and holds no subsort axiom #RuleBody < KItem, so what that injection gives an element of #RuleBody is not stated either."""
+Left open by the text: for the thirteen X other than K it holds no subsort axiom, so it states neither that inj{X,#RuleBody} gives an element of X exactly one element of #RuleBody, or any, nor how the images of those injections stand to inj{K,#RuleBody}'s. Nor does the prelude's composition axiom (prelude.kore:50-51) relate them. The text's theory holds it at the chains of the subsort pairs the text writes (kk:t298-inj-triangle-chains), and no chain ends at #RuleBody: its one subsort axiom is K < #RuleBody, and no subsort axiom has K as its larger sort. In particular X, KItem, #RuleBody is no chain: no subsort axiom puts KItem below #RuleBody, and an element of KItem becomes one of K by kseq, a constructor, not by an injection. So whether inj{Int,#RuleBody}(1) and inj{K,#RuleBody}(kseq(inj{Int,KItem}(1), dotk())) are one element is not stated. The text applies inj{#RuleBody,KItem} in is#RuleBody's equation (kore.txt:91) and holds no subsort axiom #RuleBody < KItem, so what that injection gives an element of #RuleBody is not stated either."""
 
 [[ruling.kore.basis]]
 source = "kompiled"

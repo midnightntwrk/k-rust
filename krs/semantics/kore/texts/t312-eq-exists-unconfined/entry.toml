@@ -1,0 +1,72 @@
+id = "t312-eq-exists-unconfined"
+kind = "text"
+subject = "#Exists on a function equation's right side over a sort the argument does not confine or a sort with no closed value: h(X) => #Exists Z:Int. (Z #And {(Z *Int 2 ==Int X) #Equals true}); fl() => true #Or (#Exists B:S. (k(B) #And {B #Equals lp()})), S having the one constructor s(S) and k and lp no equation; p(X) => #Exists Z:S. X. None of the functions is total. What each equation states."
+origin = "kcore-spec fixtures e3-eq-exists-int-ml, e3-eq-exists-ml-in-or-empty and e3-eq-exists-unheld-empty-ml (their equations, in one text)"
+rests_on = ["kk:t11-eq-applies", "kk:t192-sort-no-constructor"]
+
+[text]
+files = ["t312-eq-exists-unconfined.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives fl at most one value (user_manual.md:540-544), so fl() is true. kompile writes function{}() on fl and no axiom that bounds it, so the sentences as written leave open whether fl() also has the value false, where lp() is one element l and k(l) is false."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "(1) h(x) is the integer x / 2 at every even x and has no value at every odd x. (2) fl() is true. Its right side denotes true and, where lp() denotes exactly one element l of S, also what k(l) denotes; the function attribute bounds fl() to at most one value, so in every model k(l) is true or nothing there, and fl() is true. (3) p(b) is b at every Boolean b: S has an element in every model, although no closed term denotes one, so the binder adds no condition."
+reason = '''
+(1) The connectives. #Exists binds a variable of one sort in a pattern of another, #Or and #And are the union and the intersection (kast.md:148-155; introduction-to-matching-logic.tex:679-684, 732-741), and an equality is the whole carrier where its two sides denote the same elements and nothing otherwise (:880-885). So Z #And {P #Equals true} denotes Z's element where P denotes true alone and nothing elsewhere, and #Exists over it denotes the elements z at which P is true.
+(2) h. An equation states the application equal to its right side at the arguments its pattern denotes (kk:t11-eq-applies), here every integer. z *Int 2 ==Int x is true exactly where 2z = x (domains.md:1232, 1324-1325): at one z where x is even and at none where x is odd. So h(x) is x / 2 at even x and nothing at odd x, at most one value, which the function attribute allows (user_manual.md:540-544).
+(3) fl. The right side is true together with #Exists B:S. (k(B) #And {B #Equals lp()}), which by (1) denotes what k(b) denotes at the elements b of S where lp() denotes {b} alone, and nothing where lp() denotes none or several. The function attribute bounds lp() and k(b) to at most one value each, and fl() to at most one value (user_manual.md:540-544). fl() denotes true at least, so in every model it denotes true and nothing else, the second alternative being true or nothing. No value of lp() or of k is needed for this: every interpretation of them that the bound allows gives fl() the value true or is no model of the text.
+(4) p. Every carrier of a model is non-empty (introduction-to-matching-logic.tex:704-707), so S has an element in every model, although its one constructor takes an S and no closed term denotes one (kk:t192-sort-no-constructor, point (1)). Z does not occur in X, so #Exists Z:S. X denotes what X denotes (kk:t192-sort-no-constructor, point (2), for the same step at a sort with no constructor): p(b) is b.'''
+
+[ruling.kore]
+statement = '''The declarations carry function{}() and no functional axiom is written for h, fl, p, k or lp. The equations are written \equals(h(X0), \exists(Z, \and(Z, \equals(Z *Int 2 ==Int X, true)))) (kore.txt:103-118), \equals(fl(), \or(true, \exists(B:S, \and(k(B), \equals(B, lp()))))) (kore.txt:90-100) and \equals(p(X0), \exists(Z:S, X)) (kore.txt:175-189). They state (1) and (3) of the ruling. Of fl they state that fl() is true together with k(l) where lp() is one element l: with no sentence bounding fl(), the written sentences leave open whether fl() also has the value false, which a model where lp() is one element and k(l) is false gives.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:99"
+quote = '''\or{SortBool{}}(\dv{SortBool{}}("true"),\exists{SortBool{}}(VarB:SortS{},\and{SortBool{}}(Lblk{}(VarB:SortS{}),\equals{SortS{}, SortBool{}}(VarB:SortS{},Lbllp{}())))),'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:154-155 (K 7.1.337)"
+quote = 'syntax {Sort1, Sort2} Sort2 ::= "#Exists" Sort1 "." Sort2 [symbol(#Exists), mlOp, mlBinder, group(mlQuantifier, mlOp)] | "#Forall" Sort1 "." Sort2 [symbol(#Forall), mlOp, mlBinder, group(mlQuantifier, mlOp)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1232 (K 7.1.337)"
+quote = "* Compute the product `*Int` of two integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[observe]]
+file = "kore.txt"
+contains = '''\exists{SortBool{}}(VarZ:SortS{},VarX:SortBool{})'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text classifies the three equations existentialClause (p's also existsBindsNothing) and has one stage refusal, at fl's (sentence 361): existentialEquation (VarB bound in one alternative of \\or at a sort without a value, S, which its test of a value does not accept). kcore-spec fixtures e3-eq-exists-int-ml and e3-eq-exists-unheld-empty-ml are refused existentialEquation on their texts (an existential of a sort the text leaves unconfined; a binder the body does not hold, of a sort no argument holds). On this text the summary refuses neither h's nor p's equation at stage. Each of the three is an equation this entry gives a value: (1) to (3). Of fl, the reading's question (a value of S) is not needed: the right side holds true, and the function attribute does the rest."

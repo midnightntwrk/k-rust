@@ -1,0 +1,32 @@
+id = "t362-eq-arg-not-rejected"
+kind = "text"
+subject = "#Not in a function equation's argument, f(#Not(0)) => 1 beside f(0) => 0: whether the K text has a KORE text."
+origin = "kcore-spec fixture e3-ml-eq-arg-not"
+
+[text]
+files = ["t362-eq-arg-not-rejected.k"]
+kompile = "rejects"
+frontend = "manual-silent"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 writes a definition for the K text and then refuses it in validating it (exit 113, kore-exec's ErrorVerify, 'Found invalid subterm in argument of function equation', the subterm being \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))), so it delivers no text. No passage of K's text puts the form outside the language: the form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual forbids, on the left-hand side of a function definition rule, function symbols nested as arguments to other functions (user_manual.md:1390-1395). #Not is a connective of matching logic, no function symbol, so the sentence does not reach f(#Not(0)).
+(2) The KORE syntax admits the pattern the equation's argument becomes, and the conditions a valid KORE pattern must meet besides the grammar are on symbol arity and sorts, declarations and binders (kore-syntax.md:322-331): none of them is about what an equation's argument may hold.
+(3) No other sentence of the manual or of the builtin modules was found that names #Not, or a connective, in a function equation's argument. The refusal (kompile.txt) is kompile's validation of the definition it wrote; it is recorded as what the frontend delivers, and the text itself does not exclude the form."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1390-1395 (K 7.1.337)"
+quote = "This allows function symbols to appear nested as arguments to other functions on the left-hand side of a simplification rule, which is forbidden in function definition rules."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:322-331"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[observe]]
+file = "kompile.txt"
+contains = "Found invalid subterm in argument of function equation"

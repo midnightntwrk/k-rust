@@ -1,0 +1,81 @@
+id = "t315-eq-rhs-not-ceil-and"
+kind = "text"
+subject = "A function equation whose right side is X #And #Not(#Ceil(f(X) #And g(X))), f and g partial (f(X) => X requires X >Int 0, g(X) => 0 -Int X requires X <Int 5): what it states of h."
+origin = "kcore-spec fixture e3-ml-eq-rhs-not-ceil-and"
+rests_on = ["kk:t11-eq-applies", "kk:t128-eq-rhs-bottom"]
+
+[text]
+files = ["t315-eq-rhs-not-ceil-and.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The equation states, at every integer x, that h(x) is x where f(x) and g(x) have no value in common, and that h(x) has no value where they have one. At 1 <= x <= 4 both equations of f and g apply, f(x) = x and g(x) = -x, which differ: h(x) = x there, so h(1) = 1. At x <= 0 the equation of f does not apply, and at x >= 5 that of g does not: what h(x) is there follows from what f(x) or g(x) denotes at an argument no equation of its function applies to, the point of kk:t13-fn-no-equation, which this entry does not rest on."
+reason = '''
+(1) #And, #Not and #Ceil are the connectives of ML-SYNTAX (kast.md:140, 142, 148): the conjunction, the negation and the definedness of matching logic.
+(2) At a valuation, a conjunction denotes the intersection of what its two sides denote, and a negation the complement in the carrier of its sort (introduction-to-matching-logic.tex:732-736). #Ceil(P) denotes the whole carrier where P denotes a non-empty set and the empty set where P denotes none (:837-845). So at X = x, f(x) #And g(x) denotes the values f(x) and g(x) have in common; #Ceil of it is the whole carrier where there is one and empty otherwise; its #Not is the reverse; and the right side x #And #Not(...) denotes {x} where f(x) and g(x) have no value in common, and the empty set where they have one.
+(3) An equation states that the application equals its right side at the arguments its argument pattern denotes under a valuation at which its requires holds (kk:t11-eq-applies); h's has no requires, so h(x) equals the right side of (2) at every integer x. Where that right side is empty the equation states that h(x) has no value (kk:t128-eq-rhs-bottom).
+(4) By the same reading of the equations of f and g: f(x) = x at every x > 0 (x >Int 0 is true there, domains.md:1324-1325), and g(x) = 0 -Int x at every x < 5, the difference of the two integers (domains.md:1238). At 1 <= x <= 4 both apply: f(x) = x and g(x) = -x, two different integers, since x is not 0. A function application denotes at most one value (user_manual.md:540-544), so f(x) and g(x) have no value in common there, and by (2) and (3) h(x) = x: h(1) = 1, h(4) = 4.
+(5) At x <= 0 the requires of f's equation is false, and at x >= 5 that of g's: no equation states f(x) or g(x) there, and whether they have a value in common, so whether h(x) is x or has no value, follows from what such an application denotes (kk:t13-fn-no-equation). This entry states the dependence and leaves that point to t13.'''
+
+[ruling.kore]
+statement = "kompile writes h's equation as \\implies(\\top and X0 in X, \\equals(h(X0), \\and(\\and(X, \\not(\\ceil(\\and(f(X), g(X))))), \\top))) (kore.txt:107-121): the right side is the conjunction of (2), with the matching-logic \\not, \\ceil and \\and the K connectives name, and the axiom holds at every valuation of X. The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:117-121"
+quote = '''\equals{SortInt{},R} ( Lblh{}(X0:SortInt{}), \and{SortInt{}} ( \and{SortInt{}}(VarX:SortInt{},\not{SortInt{}}(\ceil{SortInt{}, SortInt{}}(\and{SortInt{}}(Lblf{}(VarX:SortInt{}),Lblg{}(VarX:SortInt{}))))), \top{SortInt{}}())))'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:140 (K 7.1.337)"
+quote = '| "#Not" "(" Sort ")" [symbol(#Not), mlOp, group(mlUnary, mlOp)]'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:142 (K 7.1.337)"
+quote = 'syntax {Sort1, Sort2} Sort2 ::= "#Ceil" "(" Sort1 ")" [symbol(#Ceil), mlOp, group(mlUnary, mlOp)]'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:148 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= Sort "#And" Sort [symbol(#And), assoc, left, comm, unit(#Top), mlOp, group(mlAnd, mlOp), format(%i%1%d%n%2%n%i%3%d)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:837-845 (K 7.1.337)"
+quote = '''$\lceil\varphi\rceil_{s_1}^{s_2}$ is a predicate which holds iff $\varphi$ is defined: if $\rho : \Var \ra M$ then $\overline{\rho}(\lceil\varphi\rceil_{s_1}^{s_2})$ is either $\emptyset$ (i.e., $\overline{\rho}(\bot_{s_2})$) when $\overline{\rho}(\varphi) = \emptyset$ (i.e., $\varphi$ undefined in $\rho$), or is $M_{s_2}$ (i.e., $\overline{\rho}(\top_{s_2})$) when $\overline{\rho}(\varphi) \neq \emptyset$ (i.e., $\varphi$ defined).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "* Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[observe]]
+file = "kore.txt"
+contains = '\not{SortInt{}}(\ceil{SortInt{}, SortInt{}}(\and{SortInt{}}(Lblf{}(VarX:SortInt{}),Lblg{}(VarX:SortInt{}))))'
+
+[[note]]
+implementation = "kcore"
+text = "kcore-spec fixture e3-ml-eq-rhs-not-ceil-and holds this K text under its own module name; its account.txt (the same file at n2 7e5137d88 and at ca4b4d7b9) reads h's equation (sentence 354) as a clause with an existential variable (existentialClause, the cut variable #Cut0:Int), with no stage refusal, coreOK true and nothing refused, and names the clause's MatchIndependent as owed (match_named). The design record (findings/work/decision-pred-rhs-binder-form.md section 6) derives h(1) = 1 for that clause, as point (4) here; no kernel-checked value of h on this text is cited."

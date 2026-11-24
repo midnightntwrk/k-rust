@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t363-simp-lhs-floor-rejected.k": "5b95c7d59f2d9985c6b082cd5779b18b8c281fcc51bc2a285db8a1948bb70f1e"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t363-simp-lhs-floor-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "kore-exec: [PID] Error (ErrorVerify):\n    Error:\n      module 'T363-SIMP-LHS-FLOOR-REJECTED':\n      axiom declaration:\n      (definition.kore 618:24):\n        Unsupported LHS of equation:\n        \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))\nError:\n  module 'T363-SIMP-LHS-FLOOR-REJECTED':\n  axiom declaration:\n  (definition.kore 618:24):\n    Unsupported LHS of equation:\n    \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))\nCreated bug report: kore-exec.tar.gz\n[Warning] Compiler: Variable 'X' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(t363-simp-lhs-floor-rejected.k)\n\tLocation(6,17,6,18)\n\t6 |\t  rule #Floor(f(X)) => #Top [simplification]\n\t  .\t                ^\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT363-SIMP-LHS-FLOOR-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T363-SIMP-LHS-FLOOR-REJECTED as default.",
+  "release": "K v7.1.337"
+ }
+}

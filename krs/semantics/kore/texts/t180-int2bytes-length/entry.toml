@@ -44,3 +44,9 @@ name = "other-bytes"
 statement = "At a negative length the value is some other Bytes."
 answer = "Int2Bytes(-1, 5, BE) is a Bytes other than .Bytes, not named"
 consequence = "No sentence excludes it."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: Int2Bytes is total, so in each interpretation Int2Bytes at a negative length is some Bytes, and the text holds of it only what holds under every choice."
+answer = "Int2Bytes(-1, 5, BE) is the Bytes each interpretation gives: .Bytes or another."
+consequence = "A consumer may compute Int2Bytes only at a length of at least 0; elsewhere a value it computes is one interpretation's, not the text's."

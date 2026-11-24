@@ -3,7 +3,7 @@ kind = "text"
 subject = "A function equation of priority 250 beside an [owise] equation: f(X) => X [priority(250)] and f(_) => 0 [owise]. Which of the two gives f(3)."
 retro = ["P3"]
 origin = "kcore-spec fixture c3-eq-owise-sib-prio250"
-rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+rests_on = ["kk:t04-rule-priority-owise", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 
 [text]
 files = ["t211-eq-owise-prio250.k"]
@@ -12,11 +12,13 @@ frontend = "differs"
 frontend_difference = "The manual tries the [owise] equation, of priority 200, before the equation of priority 250 (user_manual.md:1739-1746), so f(x) = 0 at every x; the [owise] axiom kompile writes has a premise that negates every other equation whatever its priority (kore.txt:81-114), here the pattern X, which every integer matches, so it states nothing, and the axiom of priority 250 states f(x) = x at every x (kore.txt:63-78)."
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "means"
+statement = "The [owise] equation has priority 200 and the other 250, so the [owise] equation is tried first; it matches every integer and has no requires, so it applies everywhere: f(3) = 0, f(x) = 0 at every integer x, and the equation of priority 250 is never tried. The ruling is the one kk:t04-rule-priority-owise gives a rewrite rule of priority above 200 beside an [owise] one; nothing in its sentences sets equations apart from rules."
 reason = """
-(1) The manual: owise sets the rule's priority to 200, and rules of a priority higher than 200 apply after all rules with owise have been tried (user_manual.md:1739-1746); rules are tried in increasing order of priority (user_manual.md:1722-1730). Here the [owise] equation, of 200, matches every integer and has no requires, so it applies everywhere: f(x) = 0, and the equation of 250 is never tried.
-(2) The manual's rough sentence says the [owise] rules apply only if all the other rules have been tried and failed (user_manual.md:1711-1713), and the kompiled premise of the [owise] equation is the negation of every other equation's pattern and requires, the one of priority 250 included ([ruling.kore]). Read so, the [owise] equation applies nowhere, every integer matching X, and the equation of 250 gives f(x) = x.
-(3) The two sentences of the manual and the written premise do not agree here, and no sentence says which governs an equation of priority above 200 beside an [owise] one. The readings are the two outcomes."""
+(1) Each rule is assigned a numerical priority and rules are tried in increasing order of it (user_manual.md:1722-1730); owise implicitly sets the rule's priority to 200, and the manual writes its owise equation equivalently with priority(200) (user_manual.md:1732-1741); rules of a priority higher than 200 apply after all rules with owise have been tried (user_manual.md:1745-1746). The section's example is a function equation, so these sentences give an equation its order as they give a rewrite rule its order (kk:t04-rule-priority-owise, kk:t12-eq-priority-owise).
+(2) The sentence that owise rules apply only if all the other rules have been tried and failed (user_manual.md:1711-1713) is stated as rough ("Very roughly"), and the manual then gives its ground: the rule is tried after the other because it has a larger number (user_manual.md:1722-1727). Read with its ground, "the other rules" are the rules of a smaller number: the sentence does not order an [owise] rule after a rule of a larger number, which 1745-1746 orders after it.
+(3) So the [owise] equation, of 200, is tried before the equation of 250; it matches every integer and has no requires, so it applies at every integer (kk:t11-eq-applies): f(x) = 0, and the equation of 250 is never tried."""
 
 [[ruling.basis]]
 source = "manual"
@@ -31,22 +33,15 @@ quote = "Very roughly, rules without an attribute indicating their priority appl
 [[ruling.basis]]
 source = "manual"
 locator = "docs/user_manual.md:1722-1730 (K 7.1.337)"
-quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply. ... Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply. This is because the first rule has a lower number assigned for its priority than the second rule. In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
 
-[[reading]]
-name = "priority-order"
-statement = "Priorities order the equations: the [owise] equation, of 200, is tried before the equation of 250 and applies at every integer (user_manual.md:1739-1746)."
-answer = "f(3) = 0; f(x) = 0 at every integer x."
-consequence = "The equation of priority 250 states nothing."
-
-[[reading]]
-name = "owise-last"
-statement = "The [owise] equation applies only where every other equation does not, whatever its priority (user_manual.md:1711-1713, and the kompiled premise)."
-answer = "f(3) = 3; f(x) = x at every integer x."
-consequence = "The [owise] equation states nothing."
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1737 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute. For example, I could equivalently write the second rule above as: ... rule foo(_) => 1 [priority(200)]"
 
 [ruling.kore]
-statement = "The equation of priority 250 is the axiom f(X0) = X at X0 = X, with priority 250 as an attribute and no premise (kore.txt:63-78); the [owise] equation is f(X0) = 0 under the premise that X0 is no instance of the pattern X (kore.txt:81-114), which no integer satisfies. The written sentences state f(x) = x at every x: they follow the reading owise-last."
+statement = "The equation of priority 250 is the axiom f(X0) = X at X0 = X, with priority 250 as an attribute and no premise (kore.txt:63-78); the [owise] equation is f(X0) = 0 under the premise that X0 is no instance of the pattern X (kore.txt:81-114), which no integer satisfies. The written sentences state f(x) = x at every x, which is not the ruling (f(x) = 0): the premise orders the [owise] equation after the equation of 250, against its priority."
 
 [[ruling.kore.basis]]
 source = "kompiled"

@@ -1,0 +1,74 @@
+id = "t313-eq-exists-determined"
+kind = "text"
+subject = "Existential equations whose value the text may determine: a binder the body does not hold, p(X:Bool) => #Exists Z:Int. X and q(X:Int) => #Exists Z:Int. X; a binder named like the argument, pa(X) => #Exists X:Bool. X, pa not total; a total fb() => #Exists B:Bool. (B #And #Not({B #Equals false})); and a nested binder under notBool, fn(X) => #Exists B:Bool. notBool(#Exists C:Bool. (C #And {C #Equals B})), fn not total. What each equation states."
+origin = "kcore-spec fixtures e3-eq-exists-unheld-ml (p), e3-eq-exists-unheld-arg-ml (q), e3-eq-exists-argname-ml (its p named pa) and e3-eq-exists-nested-ml (its f named fn); fb is k1b-decisions.md X48's shape B (decision-ex-boolclosed.md)"
+rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t121-eq-rhs-exists-ml", "kk:t192-sort-no-constructor", "kk:t235-req-not-term", "kk:t244-eq-many-valued-no-functional"]
+
+[text]
+files = ["t313-eq-exists-determined.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives pa and fn at most one value (user_manual.md:540-544), and with that sentence the K text has no model, pa(true) and fn(true) being given both Booleans. kompile writes function{}() on pa and fn and no axiom that bounds them, so the sentences as written have a model in which pa(b) and fn(b) are both Booleans."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "(1) p(b) is b at every Boolean b, and q(x) is x at every integer x: the binder holds a variable of a sort with elements that the body does not hold, and adds no condition. (2) fb() is true: its right side denotes the Booleans other than false, and the Booleans are true and false. (3) pa(b) is both Booleans at every b: the binder X binds the X of its body, which is not the argument, so the right side is #Exists X:Bool. X, the whole of Bool. (4) fn(b) is both Booleans at every b: the inner existential denotes B's element, notBool exchanges it, and the outer binder ranges over both. (5) So the equations of pa and fn give the application two values at every argument; the function attribute bounds it to one, and the K text, which holds both, has no model, as kk:t244-eq-many-valued-no-functional rules of a right side of two values. The written sentences hold no such bound, and pa and fn occur only in their own equations, so those equations add no contradiction to them. (1) and (2) are what each equation states, in this text as in one without pa and fn."
+reason = '''
+(1) The connectives. #Exists binds a variable of one sort in a pattern of another (kast.md:154-155), and binds it in its body: at a valuation it denotes the union, over every value of its variable, of what its body denotes (introduction-to-matching-logic.tex:737-741), the variable's value outside the binder taking no part. #And is the intersection and #Not the complement (:732-736); an equality is the whole carrier where its two sides denote the same elements and nothing otherwise (:880-885). Every carrier is non-empty (:704-707).
+(2) p and q. Z does not occur in X, so #Exists Z:Int. X denotes what X denotes, Int having elements (kk:t192-sort-no-constructor, point (2), for the same step). Each equation states its application equal to its right side at every argument (kk:t11-eq-applies): p(b) = b, q(x) = x.
+(3) fb. #Not({B #Equals false}) at Bool is the whole of Bool where B's element is not false and nothing where it is. So B #And #Not({B #Equals false}) denotes {b} for b other than false and nothing at false, and the existential the Booleans other than false. The Booleans are true and false, two values (domains.md:1084; kk:t235-req-not-term, point (2)), so the right side is {true}: fb() = true, one value, as total states (user_manual.md:546-551).
+(4) pa. The X of the body is the binder's, by (1): #Exists X:Bool. X is the union of the singletons of Bool, the whole of Bool, whatever the argument (kk:t121-eq-rhs-exists-ml, point (4): the argument is quantified outside the binder). So pa(b) is true and false at every b.
+(5) fn. At a value b of B, C #And {C #Equals B} denotes {c} where c is b and nothing elsewhere, so #Exists C. (C #And {C #Equals B}) denotes {b}; notBool exchanges true and false (domains.md:1106, 1139-1140), so notBool of it is the other Boolean (kk:t10-fn-innermost for an application at a value). The union over b is {true, false}.
+(6) The bound. The function attribute means that evaluating the symbol gives at most one value (user_manual.md:540-544), and a symbol is interpreted at every element of its argument sort; so every model interprets pa and fn at true, where the equations give two values and the attribute's sentence at most one, and no model satisfies both (kk:t244-eq-many-valued-no-functional, point (5), for the same argument). Without that sentence the equations are satisfied by interpreting pa(b) and fn(b) as both Booleans, and as pa and fn occur in the text only in their declarations and at the left sides of their own equations, they add no contradiction (kk:t244-eq-many-valued-no-functional, [ruling.kore] (3)).'''
+
+[ruling.kore]
+statement = '''The equations are written \equals(f(X0), \and(R, \top)) with R the right side as written: \exists{SortBool{}}(VarZ:SortInt{}, VarX:SortBool{}) for p and its Int twin for q, \exists{SortBool{}}(VarX:SortBool{}, VarX:SortBool{}) for pa, its bound VarX the binder's and the argument held by the premise X0 in VarX outside it (kore.txt:121-138), \exists(B, \and(B, \not(\equals(B, false)))) for fb (kore.txt:72-84), and \exists(B, notBool(\exists(C, \and(C, \equals(C, B))))) for fn (kore.txt:85-102). They state (1) to (4) of the ruling. fb carries total and its functional axiom is written; pa and fn carry function{}() and no functional axiom, so no written sentence bounds them, as (5) states.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:135"
+quote = '''\exists{SortBool{}}(VarX:SortBool{},VarX:SortBool{}),'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:154-155 (K 7.1.337)"
+quote = 'syntax {Sort1, Sort2} Sort2 ::= "#Exists" Sort1 "." Sort2 [symbol(#Exists), mlOp, mlBinder, group(mlQuantifier, mlOp)] | "#Forall" Sort1 "." Sort2 [symbol(#Forall), mlOp, mlBinder, group(mlQuantifier, mlOp)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1084 (K 7.1.337)"
+quote = "The boolean values are `true` and `false`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[observe]]
+file = "kore.txt"
+contains = '''LblnotBool'Unds'{}(\exists{SortBool{}}(VarC:SortBool{},'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text reads all five equations and refuses nothing (stage refusals 0, coreOK true): fb's as existsAsCases, the others as existentialClause, p's and q's also existsBindsNothing and pa's existsRenamedApart (the binder renamed apart from the argument, as (4) reads it). That pa(b) and fn(b) have two values, which the K text's function attribute contradicts, is the point (5) of the ruling; KCore records it as a function whose equations' instances differ (not MatchIndependent, FnHyp false; k1b-decisions.md X111), not as a refusal."

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t322-req-closed-unbound.k": "650247c7476acc59f267fad117c81ba4a5178bd3630affc960268131144fbeb6"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t322-req-closed-unbound.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "ddbea8532a6c48c243279fe43cde2ec21d0f515cb4c82b9c506a1d27983a223d",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

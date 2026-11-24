@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t311-rhs-open-under-collection.k": "70461db23b6ba2715bed8c312afe1300518b7748fc592d3d907a0dfe2fd9b6b2"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t311-rhs-open-under-collection.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "80a68758537452c9689957cb568c3c990d7cbba329daecd7d4bcba9f0cfd3ac7",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

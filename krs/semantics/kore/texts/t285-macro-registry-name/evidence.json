@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t285-macro-registry-name.k": "b50d2e8857b84f170946ed0c3740af0281e78aad59a5919d79f11eb1d3f1bb51"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t285-macro-registry-name.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "587543de411b707c54256a1dce909bc4a892ae455b67c8789588ae645a2fd799",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

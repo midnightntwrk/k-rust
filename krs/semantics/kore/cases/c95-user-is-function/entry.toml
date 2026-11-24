@@ -1,0 +1,30 @@
+id = "c95-user-is-function"
+kind = "case"
+subject = "A function isFoo(K) : Bool that the text declares under the symbol name isFoo, with no sort Foo, applied in a rule's right side: its value is given by its equations."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t280-user-is-predicate"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["ok(true, false)"]
+reason = """
+(1) isFoo is a function of the text's own, given by its two equations, and no sort predicate: the text declares no sort Foo (kk:t280-user-is-predicate). Its equations are isFoo(a) => true, of priority 50, and isFoo(_) => false [owise], of priority 200, which applies only where the first does not (user_manual.md:1739-1741; kk:t12-eq-priority-owise).
+(2) At a the first equation applies (kk:t11-eq-applies): isFoo(a) is true. At b its argument pattern a does not match, so the [owise] equation applies: isFoo(b) is false.
+(3) The one rule matches go(a, b) with X = a and Y = b and applies (kk:t01-rule-applies); its right side ok(isFoo(a), isFoo(b)) denotes ok(true, false) (kk:t10-fn-innermost). go(a, b) has that one successor (kk:t02-step-successors), and no rule's left side matches ok(true, false), which is final (kk:t06-final-configuration). A predicate of a sort could not give these finals: a and b are of the one sort T, and a sort predicate holds of both or of neither."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[note]]
+implementation = "kcore"
+text = "Compare row (kink-flow compare, the view kore-text), with kcore of kcore-spec 915a09c07 (q-kk2b's build): different. kore.k accepts the text and KCore's reader refuses it: `the text is refused by the reader (sentence 218 (Lbl'-LT-'generatedTop'-GT-'): unknownSymbol (LblisFoo))`. The reader takes LblisFoo, an Lblis name of signature K -> Bool, for a generated sort predicate whatever the text's sorts, so the symbol is in none of the text's functions and the rule applying it names an unknown symbol (N2 reader review F1). The fix is on the unlanded branch q-reader2 (eeb6c4693, written, not yet built), under which KCore is expected to read isFoo as the text's function and accept the case; the row is to be taken again when it lands (CASES.compare-reader)."

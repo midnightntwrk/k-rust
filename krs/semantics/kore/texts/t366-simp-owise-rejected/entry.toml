@@ -1,0 +1,37 @@
+id = "t366-simp-owise-rejected"
+kind = "text"
+subject = "A simplification carrying the owise attribute, f(f(X)) => f(X) [simplification, owise]: whether the K text has a KORE text."
+origin = "kcore-spec fixture e2-simp-owise"
+
+[text]
+files = ["t366-simp-owise-rejected.k"]
+kompile = "rejects"
+frontend = "manual-silent"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'owise attribute is not supported on simplification rules'). No passage of K's text puts the form outside the language: no sentence names owise on a simplification rule. The form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual makes the priority attribute an error on a simplification rule (user_manual.md:1411-1414), and says that owise implicitly sets the priority of the rule to 200 (user_manual.md:1739-1741). Neither sentence names owise on a simplification.
+(2) That owise is excluded there would be a conclusion from the two together, and the text does not force it: the same paragraph gives a simplification a priority of its own, the simplification priority of its attribute's argument (user_manual.md:1405-1408), and states the error beside the difference between that priority, which need not be kept, and the order the priority attribute imposes. Having a priority is therefore not what the sentence excludes, and no sentence says which of the two priorities owise would set on a simplification rule.
+(3) So no passage excludes the form. kompile refuses it (kompile.txt), and the entry records that refusal as what the frontend delivers."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1411-1414 (K 7.1.337)"
+quote = "This differs from the `priority` attribute in that rules with the `priority` attribute _must_ be applied in their priority order by the backend. It is an error to have the `priority` attribute on a `simplification` rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "The number `200` is not chosen at random. In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1405-1408 (K 7.1.337)"
+quote = "**Order**: The `simplification` attribute accepts an optional integer argument which is the rule's _simplification priority_; if the optional argument is not specified, it is equivalent to a simplification priority of 50."
+
+[[observe]]
+file = "kompile.txt"
+contains = "owise attribute is not supported on simplification rules"

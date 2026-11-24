@@ -36,7 +36,7 @@ answer = 'memsetBytes(b"abcd", 2, 2, 0) and memsetBytes(b"abcd", 0, 1, 200) deno
 consequence = "A rule whose right side holds such an application has no successor there."
 
 [[reading]]
-name = "some-value"
-statement = "The exception describes a run only; a value exists or not, as an interpretation gives."
-answer = 'memsetBytes(b"abcd", 2, 2, 0) has no stated value'
+name = "rest"
+statement = "The exception describes a run only: in each interpretation memsetBytes there takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
+answer = 'memsetBytes(b"abcd", 2, 2, 0) and memsetBytes(b"abcd", 0, 1, 200) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."

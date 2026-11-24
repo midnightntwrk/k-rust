@@ -1,6 +1,6 @@
 id = "t206-collection-order-choice"
 kind = "text"
-subject = "The order of keys_list, values and Set2List, the item of Map:choice and Set:choice, and choice of an empty collection: what the MAP, SET and COLLECTIONS modules state."
+subject = "The order of keys_list, values and Set2List, the item of Map:choice and Set:choice, choice of an empty collection, and whether values lists a value two keys share once or twice: what the MAP, SET and COLLECTIONS modules state."
 retro = ["H8"]
 
 [text]
@@ -8,19 +8,16 @@ declaration = { source = "domains", locator = "k-distribution/include/kframework
 kompile = "not-run"
 
 [ruling]
-status = "settled"
-form = "hook-value"
-hook = ["MAP.choice", "SET.choice", "MAP.keys_list", "MAP.values", "SET.set2list"]
-statement = "choice of a set or map with a member is one of its elements or keys, the same at every occurrence, and which one is not stated. keys_list(M) holds all the keys of M and values(M) all its values, and Set2List(S) is a list whose set is S, the same for equal sets; no order of any of them is stated. choice of an empty collection is not stated: no sentence and no #False speaks of it."
-points = [
-  { at = "choice(SetItem(1) SetItem(2))", value = "1 or 2, the same at every occurrence; which is unstated" },
-  { at = "Set2List(SetItem(1) SetItem(2))", value = "ListItem(1) ListItem(2) or ListItem(2) ListItem(1); which is unstated" },
-  { at = "choice(.Set), choice(.Map)", value = "unstated" },
-]
+status = "unsettled"
 reason = """
-(1) choice of a set or a map gives an arbitrarily chosen element or key of it, the same for the same collection, with no other guarantee (domains.md:799-801, 388-390). The sentence fits a collection with a member only; a value it does not state is unstated, and the module writes no #False for the empty collection, and does not declare choice total (domains.md:393, 804). So choice of an empty collection is unstated, not without value: the reading that it has no value because there is nothing to choose would need a sentence saying so.
-(2) keys_list(M) holds all the keys of M and values(M) all its values (domains.md:346, 362); Set2List(S) is a list whose set is S, in an arbitrary order, the same for equal sets (domains.md:1050-1061), and has a value at every set (total, domains.md:1069). No order is stated; nor whether keys_list repeats a key, nor how values is ordered against keys_list.
-(3) These are statements of the admitted values, not of one value: at each point above the text admits the values listed and names none of them."""
+What is stated, under every reading.
+(1) choice of a set or a map gives an arbitrarily chosen element or key of it, the same for the same collection, with no other guarantee (domains.md:799-801, 388-390). So at a collection with a member, choice is one of its elements or keys, the same at every occurrence, and the text does not say which.
+(2) keys_list(M) holds all the keys of M and values(M) all its values (domains.md:346, 362); Set2List(S) is a list whose set is S, in an arbitrary order, the same for equal sets (domains.md:1051-1059), and has a value at every set (total, domains.md:1069).
+What is open.
+(3) The order. 1055-1059 says the conversion generates "some arbitrary ordering", which may be the natural ordering or may not; no order of keys_list or values is stated, nor how values is ordered against keys_list, nor whether keys_list repeats a key. So at Set2List(SetItem(1) SetItem(2)) the text admits ListItem(1) ListItem(2) and ListItem(2) ListItem(1) and names neither, and at choice(SetItem(1) SetItem(2)) it admits 1 and 2.
+(4) choice of an empty collection. The sentences of (1) fit a collection with a member only. The module writes no #False for the empty collection and does not declare choice total (domains.md:393, 804). So the text states neither a value of choice(.Set) and choice(.Map) nor that they have none: the reading that there is no value because there is nothing to choose needs a sentence saying so, and so does the reading that there is one.
+(5) The multiplicity of values. "A List of all the values in a map" (362) does not say whether a value two keys share is listed once or once per key: at values((1 |-> 5) (2 |-> 5)) the text admits ListItem(5) and ListItem(5) ListItem(5) and names neither.
+Each reading below fixes one open point and leaves the others as rest leaves them; rest leaves every one of them open."""
 
 [[ruling.basis]]
 source = "domains"
@@ -66,3 +63,45 @@ quote = "syntax List ::= Set2List(Set) [function, total, hook(SET.set2list)]"
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1051-1053 (K 7.1.337)"
 quote = "Converting from a `Set` to a `List` and back will generate the same set."
+
+[[reading]]
+name = "least-first"
+statement = "choice of a collection of integers gives its least member, and Set2List lists the integers in increasing order: the natural ordering 1055-1059 names as one the conversion may generate. The other open points are as rest leaves them."
+answer = "choice(SetItem(1) SetItem(2)) is 1; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2)."
+consequence = "A consumer that lists and chooses by the integers' order computes this reading, which is one interpretation's and not the text's."
+
+[[reading]]
+name = "greatest-first"
+statement = "choice of a collection of integers gives its greatest member, and Set2List lists the integers in decreasing order. The other open points are as rest leaves them."
+answer = "choice(SetItem(1) SetItem(2)) is 2; Set2List(SetItem(1) SetItem(2)) is ListItem(2) ListItem(1)."
+consequence = "A consumer that lists and chooses against the integers' order computes this reading, which is one interpretation's and not the text's."
+
+[[reading]]
+name = "empty-no-value"
+statement = "choice of an empty collection has no value. The other open points are as rest leaves them."
+answer = "choice(.Set) and choice(.Map) denote nothing."
+consequence = "A rule whose right side holds choice(.Set) has no successor there, and an equation whose requires holds it does not apply."
+
+[[reading]]
+name = "empty-some-value"
+statement = "choice of an empty collection has a value, an element of KItem the text does not name. The other open points are as rest leaves them."
+answer = "choice(.Set) and choice(.Map) are each some KItem; which is not stated."
+consequence = "A consumer that gives choice(.Set) a value must name the value it chose."
+
+[[reading]]
+name = "values-per-key"
+statement = "values(M) lists the value of each key: a value two keys share is listed once per key. The other open points are as rest leaves them."
+answer = "values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)."
+consequence = "The size of values(M) is the number of keys of M."
+
+[[reading]]
+name = "values-once"
+statement = "values(M) lists each value of M once, however many keys share it. The other open points are as rest leaves them."
+answer = "values((1 |-> 5) (2 |-> 5)) is ListItem(5)."
+consequence = "The size of values(M) is the number of distinct values of M."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose at any open point: in each interpretation choice of a collection with a member is one of its members, the same at every occurrence; Set2List, keys_list and values list in an order the interpretation gives; choice of an empty collection has a value or none; values lists a shared value once or once per key; and the text holds of these only what holds under every choice."
+answer = "choice(SetItem(1) SetItem(2)) is 1 or 2, the same at every occurrence; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2) or ListItem(2) ListItem(1); choice(.Set) and choice(.Map) are some KItem or nothing; values((1 |-> 5) (2 |-> 5)) is ListItem(5) or ListItem(5) ListItem(5). In each interpretation each is the one that interpretation gives; the text names none of them."
+consequence = "A consumer may rely only on what (1) and (2) of the reason state: membership, the stability of choice per collection, Set2List's set and its equality at equal sets. An order, a value at an empty collection or a count of a shared value it computes is one interpretation's, not the text's."

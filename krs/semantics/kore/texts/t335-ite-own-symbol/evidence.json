@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t335-ite-own-symbol.k": "04073d37ac0ac06837ffe0d7f3e0f1ce9008e479780b9565471657d31c701583"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t335-ite-own-symbol.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "88c9b6a838d7bcaa340c254ab3cb14a4330f0fb06ac6b95c40f32e8e2688c2b3",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

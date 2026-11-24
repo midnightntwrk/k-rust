@@ -1,0 +1,51 @@
+command: kompile --backend haskell t362-eq-arg-not-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  kore-exec: [PID] Error (ErrorVerify):
+      Error:
+        module 'T362-EQ-ARG-NOT-REJECTED':
+        axiom declaration:
+        (definition.kore 1416:18):
+          Found invalid subterm in argument of function equation:
+              \not{SortInt{}}(\dv{SortInt{}}("0"))
+          The equation that the above occurs in is:
+              requires:
+                  \top{_}()
+              argument:
+                  \in{SortInt{}, _}(X0:SortInt{}, \not{SortInt{}}(\dv{SortInt{}}("0")))
+              antiLeft:
+                  
+              left:
+                  Lblf{}(X0:SortInt{})
+              right:
+                  \dv{SortInt{}}("1")
+              ensures:
+                  \top{_}()
+  Error:
+    module 'T362-EQ-ARG-NOT-REJECTED':
+    axiom declaration:
+    (definition.kore 1416:18):
+      Found invalid subterm in argument of function equation:
+          \not{SortInt{}}(\dv{SortInt{}}("0"))
+      The equation that the above occurs in is:
+          requires:
+              \top{_}()
+          argument:
+              \in{SortInt{}, _}(X0:SortInt{}, \not{SortInt{}}(\dv{SortInt{}}("0")))
+          antiLeft:
+              
+          left:
+              Lblf{}(X0:SortInt{})
+          right:
+              \dv{SortInt{}}("1")
+          ensures:
+              \top{_}()
+  Created bug report: kore-exec.tar.gz
+  [Error] Critical: Haskell backend reported errors validating compiled
+  definition.
+  Examine output to see errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T362-EQ-ARG-NOT-REJECTED-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using T362-EQ-ARG-NOT-REJECTED as default.

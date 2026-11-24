@@ -628,12 +628,24 @@ impl Parser {
             let Some(escaped) = self.next() else {
                 return Err(self.error("Unexpected end of string after '\\'."));
             };
-            return Ok(match escaped {
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                other => other,
-            });
+            // An escape is a reserved character written as itself, or one of the three control
+            // characters `\n`, `\r` and `\t` the K text's own regexes write. Behind any other ASCII
+            // letter or digit, regex dialects put classes (`\d`, `\s`), code points (`\f`, `\x0b`,
+            // `\u0085`) or back-references (`\1`); K gives such an escape no meaning, and reading
+            // it as the letter or digit itself would denote other tokens than the ones the text
+            // was written for, without a word.
+            return match escaped {
+                'n' => Ok('\n'),
+                'r' => Ok('\r'),
+                't' => Ok('\t'),
+                other if other.is_ascii_alphanumeric() => Err(self.error_at(
+                    self.cursor - 2,
+                    format!(
+                        "Unknown escape '\\{other}': the only escapes of a letter or digit are '\\n', '\\r' and '\\t'. Write the character itself, or a class such as '[\\n-\\r]' for a range of control characters."
+                    ),
+                )),
+                other => Ok(other),
+            };
         }
         let Some(next) = self.peek() else {
             return Err(self.error("Unexpected end of string."));

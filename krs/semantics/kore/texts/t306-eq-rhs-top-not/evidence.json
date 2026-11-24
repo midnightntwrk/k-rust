@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t306-eq-rhs-top-not.k": "4484ca267aa2e4727a822d21e5317b71ee9926dbb916667cc1468e0d5d2af49b"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t306-eq-rhs-top-not.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "acf8b9bd53c8645e17ab525d4ec6b5f7a7af2cf86d2c4b3bf90675c65ef5c31b",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

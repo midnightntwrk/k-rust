@@ -63,14 +63,15 @@ example (hD : ∀ σ, D σ → plainSym σ) (hI : KoreAML.DefOK I) (hc : I ⊧�
 example (hD : ∀ σ, D σ → plainSym σ) (hI : KoreAML.DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat)
     {O : String → Prop}
     (hO : ∀ N, O N → ¬ D (.sort N) ∧ ∃ σ, KoreAML.IsSort I σ ∧ ∀ a, I.evalSymb (.sort N) a ↔ a = σ)
+    {W : List (EVar × String) → String → KoreAML.P → Prop} (hW : WSound I W)
     {R : EVar} (hRt : R ≠ KoreAML.topVar) (hne : ∃ τ, KoreAML.IsSort I τ ∧ ∃ m, KoreAML.Inh I τ m)
     {G : List (EVar × String)} (hG : ∀ p ∈ G, ¬ D (.sort p.2)) (hR : R ∉ G.map (·.1)) {π : KoreAML.P}
-    (hπ : RPred D O R G π)
+    (hπ : RPred D O W R G π)
     (h : I ⊧ᴵ KoreAML.guarded (KoreAML.sortGuard R :: memGs (G.map fun p => (p.1, KoreAML.sym (.sort p.2))))
       (π ≡ KoreAML.inhOf (.evar R))) :
     extModel c D I ⊧ᴵ KoreAML.guarded (KoreAML.sortGuard R :: memGs (G.map fun p => (p.1, KoreAML.sym (.sort p.2))))
       (π ≡ KoreAML.inhOf (.evar R)) :=
-  transfer_R hD hI hc hO hRt hne hG hR hπ h
+  transfer_R hD hI hc hO hW hRt hne hG hR hπ h
 
 /-- A function equation with its sort variable: the equation of the clause `f(A) = A`. -/
 example (hD : ∀ σ, D σ → plainSym σ) (hI : KoreAML.DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat)
@@ -95,7 +96,7 @@ example (f s : String) :
 /-- A quantifier at the sort variable `R` may bind one of the free variables: `∃x:N. ⊤_R` where `x`
 is free at the sort `N'`. -/
 example {D : KoreAML.Sym → Prop} {O : String → Prop} {R x : EVar} {N N' : String} (hN : O N) (hx : x ≠ R) :
-    RPred D O R [(x, N')] (KoreAML.sExists x (KoreAML.sym (.sort N)) (KoreAML.sTop (.evar R))) :=
+    RPred D O (fun _ _ _ => False) R [(x, N')] (KoreAML.sExists x (KoreAML.sym (.sort N)) (KoreAML.sTop (.evar R))) :=
   .ex hN hx .top
 
 /-- info: 'KCore.Cons.ext_embeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -399,7 +399,7 @@ theorem pre6 : ∀ fn ∈ c6.allFns, ∀ cl ∈ fn.clauses, cl.pre = .top := by
 /-- **`neg_of_coreCl` at `c6`**, whose clause `clW` has `needsWitness`: in every model of `Γc c6`,
 each negated clause's exclusion is empty where it fails, nothing assumed of the model. -/
 theorem neg6 {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γc c6) :
-    ∀ fn ∈ c6.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c6 fn cl → ExclEmptyCl c6 I fn cl :=
+    ∀ fn ∈ c6.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c6 I fn cl :=
   neg_of_coreCl hI dec6.1 dec6.2.1 dec6.2.2.2.2.1 dec6.2.2.2.2.2.1 hc6 fun fn hfn cl hcl hne =>
     absurd (pre6 fn hfn cl hcl) hne
 

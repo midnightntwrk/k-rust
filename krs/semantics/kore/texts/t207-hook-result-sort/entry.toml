@@ -38,7 +38,7 @@ answer = "The concatenation of two cell maps with disjoint keys is the cell map 
 consequence = "A cell collection behaves as a Map of its own sort."
 
 [[reading]]
-name = "not-stated"
+name = "rest"
 statement = "domains.md speaks of the sort Map only: at another sort the symbol's value is not stated, and each interpretation gives its own element of the declared sort, or none."
 answer = "The concatenation of two cell maps is a cell map the interpretation chooses, or nothing."
 consequence = "Nothing is concluded of a configuration built by the symbol beyond its sort."

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t312-eq-exists-unconfined.k": "71be49029b160f2d4024e968b299f334921eb395ae5c40b5992121267e90bdc9"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t312-eq-exists-unconfined.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "93b5a4f4f27f870d80c19f010f633b0c0878f626cc49e01a05e9e719316447ac",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

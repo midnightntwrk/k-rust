@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t265-config-variable-input.k": "e71ff30e414e939e06c1d078a1225afa3fcd28a0929de1a28315a43b0aa1c1d1"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t265-config-variable-input.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "139b0e5ae3eb88a956682bda33190565495235524b16c2dbcd262c61ae399354",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

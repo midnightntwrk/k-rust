@@ -1,0 +1,39 @@
+command: kompile --backend haskell t360-rangemap-pattern-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Illegal function symbol _RangeMap_ on LHS of rule. Consider
+  adding `simplification` attribute to the rule if this is intended.
+  	Source(t360-rangemap-pattern-rejected.k)
+  	Location(7,14,7,34)
+  	7 |	  rule <k> m(([A, B) r|-> V) Rest) => V </k>
+  	  .	             ^~~~~~~~~~~~~~~~~~~~
+  [Error] Compiler: Illegal function symbol _r|->_ on LHS of rule. Consider
+  adding `simplification` attribute to the rule if this is intended.
+  	Source(t360-rangemap-pattern-rejected.k)
+  	Location(7,15,7,28)
+  	7 |	  rule <k> m(([A, B) r|-> V) Rest) => V </k>
+  	  .	              ^~~~~~~~~~~~~
+  [Warning] Compiler: Variable 'A' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t360-rangemap-pattern-rejected.k)
+  	Location(7,16,7,17)
+  	7 |	  rule <k> m(([A, B) r|-> V) Rest) => V </k>
+  	  .	               ^
+  [Warning] Compiler: Variable 'B' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t360-rangemap-pattern-rejected.k)
+  	Location(7,19,7,20)
+  	7 |	  rule <k> m(([A, B) r|-> V) Rest) => V </k>
+  	  .	                  ^
+  [Warning] Compiler: Variable 'Rest' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t360-rangemap-pattern-rejected.k)
+  	Location(7,30,7,34)
+  	7 |	  rule <k> m(([A, B) r|-> V) Rest) => V </k>
+  	  .	                             ^~~~
+  [Error] Compiler: Had 2 structural errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T360-RANGEMAP-PATTERN-REJECTED-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T360-RANGEMAP-PATTERN-REJECTED as default.

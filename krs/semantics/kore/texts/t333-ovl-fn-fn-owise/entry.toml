@@ -1,0 +1,58 @@
+id = "t333-ovl-fn-fn-owise"
+kind = "text"
+subject = "Two overloaded function productions, neg at Exp and neg at Int [total], with the rules neg(I:Int) => 0 -Int I, neg(e) => e and neg(_:Exp) => e [owise]: whether the [owise] rule gives neg at Exp the value e at an injected integer, where the overload gives it the injection of neg at Int."
+origin = "kcore-spec fixture e5-ovl-fn-fn-owise"
+rests_on = ["kk:t196-overload-fn", "kk:t12-eq-priority-owise", "kk:t11-eq-applies", "kk:t16-match-inj"]
+
+[text]
+files = ["t333-ovl-fn-fn-owise.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The kompiled [owise] equation of negExp (kore.txt:160-195) has the premise that its argument is not e, the one other equation of negExp, and none for the injected integers, where the K rule neg(I:Int) => 0 -Int I applies; with the overload axiom (kore.txt:86) the written sentences make e and the injection of every integer one element, which the K text's subsort of Int into Exp denies ([ruling.kore])."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "negExp(i) at an injected integer i is the injection of negInt(i) = -i, as without the [owise] rule (kk:t196-overload-fn): negExp(3) = inj(-3). negExp(e) = e. The [owise] rule gives e only at an element of Exp that is neither e nor an injected integer, and every term of sort Exp that has a value denotes e or an injected integer, so it gives a value at no such term. The text has a model."
+reason = """
+(1) All three rules are rules of the overloaded production neg. The rule neg(I:Int) => 0 -Int I is written at an Int argument, so its neg is negInt, the more specific overload; a term from negInt is a restriction of one from negExp (user_manual.md:381-390), so the rule's left side neg(I) at an integer i is the term neg(i) of negExp at the injected i (kk:t196-overload-fn). The rule therefore applies at neg(i) for every integer i and gives 0 -Int i = -i (kk:t11-eq-applies; domains.md:1238).
+(2) An [owise] rule applies only if all the other rules have been tried and failed (user_manual.md:1711-1713; kk:t12-eq-priority-owise). At neg(i), i an injected integer, the rule of (1) applies, so the [owise] rule does not, and negExp(i) = inj(-i). At neg(e), neg(e) => e applies: negExp(e) = e. The [owise] rule applies at an element of Exp that is neither e nor an injected integer.
+(3) The other reading of (2), that the [owise] rule yields only to the rules written at Exp, would make negExp(inj(3)) and negExp(inj(4)) both e while (1) makes them inj(-3) and inj(-4); the injection gives different integers different elements (any Int is also an Exp, kk:t16-match-inj), so under it the text has no model. The text is well formed, kompile accepts it, and the reading of (2) is a model of all of it; a reading under which such a text has no model is not taken. (2) is also what the [owise] sentence states of the rules of neg, read with the restriction of (1). Nor can the restriction be what gives way, negExp(inj(i)) being e: kk:t196-overload-fn settles the restriction on these two productions, both functions, with no constructor sentence opposing it.
+(4) So the text has a model in which Exp holds e and the injected integers, negInt(i) = -i, negExp(inj(i)) = inj(-i) and negExp(e) = e; the [owise] rule holds there, having no argument to speak of."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:381-390 (K 7.1.337)"
+quote = "That is, a term from production `P` is a restriction of one from production `Q`; when its arguments are more precise, we can give the result a more precise sort."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1711-1713 (K 7.1.337)"
+quote = "Very roughly, rules without an attribute indicating their priority apply first, followed by rules with the `owise` attribute only if all the other rules have been tried and failed."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[ruling.kore]
+statement = "kompile writes the overload axiom negExp(inj{Int,Exp}(K0)) = inj{Int,Exp}(negInt(K0)) without premise (kore.txt:86), negInt's equation (kore.txt:196), negExp(e) = e (kore.txt:142), and the [owise] equation negExp(X0) = e under the premise that X0 is not e (kore.txt:160-195, the excluded pattern at kore.txt:171): its premise names negExp's own other equation and not the overload. So at X0 = inj(3) and at X0 = inj(4) the written [owise] equation gives e, and the overload axiom with negInt's equation gives inj(-3) and inj(-4): the written sentences make e, inj{Int,Exp}(-3) and inj{Int,Exp}(-4) one element. kore.txt states no injectivity of inj{Int,Exp} (its subsort axiom, kore.txt:16, states that it has one value at each integer), so the written sentences have a model only where the injection takes different integers to one element. The K text's subsort makes every Int an Exp (kk:t16-match-inj), different integers being different elements of Exp: read with it, the written sentences have no model, and the written [owise] premise is the reading (3) rejects."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:86"
+quote = '''axiom{R} \equals{SortExp{}, R} (LblnegExp{}(inj{SortInt{}, SortExp{}} (K0:SortInt{})), inj{SortInt{}, SortExp{}} (LblnegInt{}(K0:SortInt{}))) [symbol-overload{}(LblnegExp{}(),LblnegInt{}())] // overloaded production'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:171"
+quote = '''\and{SortExp{}}(Lble{}(),Var'Unds'Gen0:SortExp{})'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:192"
+quote = '''Lble{}(),'''
+
+[[note]]
+implementation = "kcore"
+text = "Account of kcore-spec fixture e5-ovl-fn-fn-owise (test/constructs/fixtures/e5-ovl-fn-fn-owise/account.txt, at n3-corpus ca4b4d7b9): stage refusals 0, '[owise] equations read as clauses of priority 200 (owiseAsPriority): 1', no overloadFunction note (both productions are functions). The record findings/work/k1b-decisions.md X99 (TICKETS-2026-11-11.toml:359) expected no model at neg(inj 3) and then exclusionShape, with agree_named: negExp owed. By this entry the text has a model and negExp(inj(3)) = inj(-3); the written sentences have none ([ruling.kore]). Whether KCore's clause order, the [owise] clause of negExp at priority 200 beside the overload axiom, gives inj(-3) or e at inj(3) was not run here."

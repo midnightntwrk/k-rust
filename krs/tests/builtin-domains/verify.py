@@ -133,7 +133,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -345,16 +344,16 @@ FLOATS = (
 
 FLOATS_PACKAGE = "krs-builtin-floats"
 FLOAT_OUTPUTS = {
-    **{program.name: program.text for program in FLOATS if program.name.startswith("negate-")},
-    "literal-binary64": "1.5",
-    "literal-binary32": "0.1f",
+    **{program.name: (program.text, program.run) for program in FLOATS if program.name.startswith("negate-")},
+    "literal-binary64": ("1.5", "0.15000000000000000e1"),
+    "literal-binary32": ("0.1f", "0.100000001e0f"),
 }
-"""The `floats` programs whose result holds a Float, each printed by every `--output` format."""
+"""The `floats` programs whose result holds a Float, each printed by every `--output` format: the
+program text, and the Float its computation cell holds, as `krun` prints it."""
 FLOAT_OUTPUTS_KEY = f"{FLOATS_PACKAGE}-outputs"
 """The `implementation_chosen` key of the `float_outputs` runs, apart from the floats package's own
 programs: the `literal-*` programs run only here, and a `negate-*` program's `krs run` and
 `krs search` are other runs than `compare`'s `execute` and `search`."""
-FLOAT_KORE = re.compile(r'\\dv\{SortFloat\{\}\}\("([^"]*)"\)')
 
 # Refused natively: `ground` by the conservative GroundFloatFolding row (no native run of
 # a folded Float application is gated yet) and
@@ -524,7 +523,15 @@ def float_outputs(harness: FixtureGate, emitted) -> None:
     `--output kore` the same cells (k-rust's KORE printer spaces its commas),
     and `--output json` the same KAST JSON term; `krs search --output kast`
     and `json` must print the configuration of `krun --search`'s one
-    `#Equals` solution, and every KORE output the same Float tokens.
+    `#Equals` solution, and `krs search --output kore` the same cells as
+    `krun --output kore`.
+
+    krs-gate reads every KORE output and compares the `k` and `generatedCounter`
+    cells, which are the whole configuration, as terms: a Float domain value
+    is compared by its token, so the cells agree only when every Float token
+    does. The Float the program leaves is required at the head of krun's
+    computation cell (`expect` compares a Float by its value), so the
+    comparison is never between two configurations without one.
     """
 
     directory = harness.workspace / "float-outputs"
@@ -566,7 +573,7 @@ def float_outputs(harness: FixtureGate, emitted) -> None:
     chosen: dict[str, list[str]] = {}
     with krs_gate.Session(harness.gate, environment=harness.environment) as session:
         session.load(emitted.definition_ir, emitted.main_module)
-        for program_name, text in FLOAT_OUTPUTS.items():
+        for program_name, (text, printed) in FLOAT_OUTPUTS.items():
             program = directory / f"{program_name}.pgm"
             program.write_text(text + "\n", encoding="utf-8")
             run_kast = krs("run", "kast", program)
@@ -583,9 +590,7 @@ def float_outputs(harness: FixtureGate, emitted) -> None:
             java_cells = session.observe(f"{program_name}-java", cells)
             if native_cells != java_cells:
                 raise mismatch(program_name, "krs run --output kore", native_cells, java_cells)
-            floats = FLOAT_KORE.findall(java_kore)
-            if not floats or FLOAT_KORE.findall(run_kore) != floats:
-                raise mismatch(program_name, "the Floats of krs run --output kore", run_kore, java_kore)
+            session.expect(f"{program_name}-java", "k", head=printed)
 
             run_report = json.loads(krs("run", "json", program))["run"]
             run_json = run_report["state"]
@@ -610,9 +615,12 @@ def float_outputs(harness: FixtureGate, emitted) -> None:
             if equals["label"]["name"] != "#Equals" or solution["state"]["term"] != equals["args"][1]:
                 raise mismatch(program_name, "krs search --output json", solution["state"], java_search)
             search_kore = krs("search", "kore", program)
-            if FLOAT_KORE.findall(search_kore) != floats:
-                raise mismatch(program_name, "the Floats of krs search --output kore", search_kore, floats)
-            observed[program_name] = {"kast": run_kast.strip(), "kore_floats": " ".join(floats)}
+            session.read(search_kore, f"{program_name}-search")
+            search_cells = session.observe(f"{program_name}-search", cells)
+            if search_cells != java_cells:
+                raise mismatch(program_name, "krs search --output kore", search_cells, java_cells)
+            # `kore_floats` pins the Float `expect` found at the head of krun's computation cell.
+            observed[program_name] = {"kast": run_kast.strip(), "kore_floats": printed}
     print(f"PASS builtin-domains {name} reference snapshot: {k.finish()}")
     harness.pins.expect(("float_outputs", FLOATS_PACKAGE), observed)
     harness.pins.expect(("implementation_chosen", FLOAT_OUTPUTS_KEY), chosen)

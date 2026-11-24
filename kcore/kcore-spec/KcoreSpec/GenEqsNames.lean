@@ -192,6 +192,37 @@ theorem cleanN_entries (k : CollSig) (hu : kOKN c ns k.unit = true) (he : kOKN c
     simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true]
     exact ⟨by simpa [kOKN] using he, (h _ (List.mem_cons_self ..)).1, (h _ (List.mem_cons_self ..)).2⟩
 
+/-! ## `cleanN` as an instance of `DetachedB.cleanBy` -/
+
+theorem cleanN_eq_cleanBy (φ : KoreAML.P) : cleanN ns φ = DetachedB.cleanBy (isNm ns) φ := rfl
+
+instance : DetachedB.NoBuiltin (isNm ns) where
+  builtin σ h := by
+    cases σ with
+    | symbol n => exact .inr ⟨n, rfl⟩
+    | _ => simp [isNm] at h
+
+open KoreAML in
+mutual
+/-- A translated sort holds none of the names: sorts are never names. -/
+theorem cleanN_trSort (t : VarTable) : ∀ s : Kore.KSort, cleanN ns (trSort t s) = true
+  | .var _ => by simp only [trSort]; rfl
+  | .ctor _ args => by simp only [trSort]; exact cleanN_trSortApp t args _ (by simp [sym])
+theorem cleanN_trSortApp (t : VarTable) : ∀ (l : List Kore.KSort) (a : P), cleanN ns a = true →
+    cleanN ns (trSortApp t a l) = true
+  | [], _, h => by simp only [trSortApp]; exact h
+  | s :: l, a, h => by
+    simp only [trSortApp]
+    exact cleanN_trSortApp t l _ (by rw [cleanN_app, h, cleanN_trSort t s]; rfl)
+end
+
+/-- No variable's guard holds one of the names. -/
+theorem keyClean_isNm (k : KoreAML.VarKey) : DetachedB.keyClean (isNm ns) k = true := by
+  cases k with
+  | sortVar _ => rfl
+  | evar _ s => exact cleanN_trSort [] s
+  | svar _ s => exact cleanN_trSort [] s
+
 section Values
 
 variable (hV : valuesN c ns = true)
@@ -307,6 +338,22 @@ theorem cleanN_graph {f : Sym} {vs : List GroundTerm} {ts : List Srt} {ρ : Kore
     exact cleanN_val hV v s h'), Bool.true_and]
   exact hρ
 
+/-- **A function's guarded fallback item holds none of the names** where the function's own items
+hold none and the head `symApp` writes for it is none of them: `DetachedB.cleanBy_fallbackItem` at
+`isNm`. Sorts are never names, so no sort is read. -/
+theorem cleanN_fallbackItem {fn : Fn} (hLf : ∀ it ∈ kernelItems (fnEquationsK c fn), cleanN ns it.pat = true)
+    (hf : appOKN c ns fn.label = true) {vs : List GroundTerm} {ts : List Srt} (hvs : c.sortsOf vs = some ts) :
+    ∀ it ∈ fallbackItems c fn vs, cleanN ns it.pat = true :=
+  DetachedB.cleanBy_fallbackItem (bad := isNm ns) (fun _ _ => rfl) rfl
+    (fun _ hcl => DetachedB.cleanBy_exclusion hLf hcl fun _ _ _ => keyClean_isNm _)
+    (fun ps hps => cleanN_symApp fn.label ps hf hps)
+    (fun p hp => by
+      rw [DetachedB.koreList_map] at hp
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hp
+      obtain ⟨s, -, h'⟩ := DetachedB.sortsOf_mem hvs v hv
+      exact cleanN_val hV v s h')
+    (fun v hfr => cleanN_val hV v _ (Semantics.fnRest_sorted hfr))
+
 end Values
 
 end NameFree
@@ -381,15 +428,14 @@ theorem nameFree_of_decided (c : Semantics) (ns : List String) (h : c.coreOK = t
     · exact hclean rfl (hLi it (List.mem_append_left _ (List.mem_append_right _ hit)))
     · exact hclean rfl (hdef x)
   · -- the fallbacks
-    rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, -, rfl⟩
+    rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, -, it, hit, rfl⟩
     · refine hclean rfl (cleanN_graph hV (hGh k hk) hvs ?_)
       cases hfb : c.fallback k.name vs with
       | none => rfl
       | some v => exact cleanN_val hV v _ (c.fallback_sorted (hookSigs_lookup k hk) hfb)
-    · refine hclean rfl (cleanN_graph hV (hGf fn hfn) hvs ?_)
-      cases hfr : c.fnRest fn vs with
-      | none => rfl
-      | some v => exact cleanN_val hV v _ (Semantics.fnRest_sorted hfr)
+    · exact hclean rfl (cleanN_fallbackItem hV (fun it' hit' => hLi it' (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨fn, hfn, hit'⟩))))) (hGf fn hfn)
+        hvs it hit)
 
 /-! ## The model of a choice among instances -/
 

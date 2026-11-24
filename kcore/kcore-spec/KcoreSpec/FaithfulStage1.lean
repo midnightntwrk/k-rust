@@ -158,14 +158,12 @@ theorem sat_hookRes (hI : I ⊧ᴵP Γ c) {k : CtorSig} {vs : List GroundTerm} {
   · exact sat_dom hI (Or.inl ⟨k, vs, r, hk, hvs, hh, hs, rfl⟩)
   · exact sat_fb hI (Or.inl ⟨k, vs, hk, hvs, hh, hs, rfl⟩)
 
-/-- A function's rest at values of its argument sorts where every clause fails: its graph, from
-`ΓFallback`. -/
+/-- A function's rest at values of its argument sorts where every clause fails: its guarded
+fallback equation (`fallbackItems`), from `ΓFallback`. `rest_den` (FaithfulStep.lean) reads it. -/
 theorem sat_rest (hI : I ⊧ᴵP Γ c) {fn : Fn} {vs : List GroundTerm} (hfn : fn ∈ c.allFns)
     (hvs : c.sortsOf vs = some fn.args) (hnone : ∀ cl ∈ fn.clauses, Fails c vs cl) :
-    I ⊧ᴵ (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs)) ≡ (match c.fnRest fn vs with
-      | some v => den c v
-      | none => ⊥)) :=
-  sat_fb hI (Or.inr ⟨fn, vs, hfn, hvs, hnone, rfl⟩)
+    ∀ it ∈ fallbackItems c fn vs, I ⊧ᴵ it.pat :=
+  fun it hit => sat_fb hI (Or.inr ⟨fn, vs, hfn, hvs, hnone, it, hit, rfl⟩)
 
 /-- A model of `Γ` interprets `⌈_⌉` as definedness. -/
 theorem defOK (hI : I ⊧ᴵP Γ c) : DefOK I :=

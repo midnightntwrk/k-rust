@@ -1,0 +1,19 @@
+command: kompile --backend haskell t358-private-makerat.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Inner Parser: Could not find any suitable productions for label makeRat
+  	Source(t358-private-makerat.k)
+  	Location(8,19,8,26)
+  	8 |	  rule half(I) => makeRat(I, 2)
+  	  .	                  ^~~~~~~
+  [Error] Inner Parser: Could not find any suitable productions for label makeRat
+  	Source(t358-private-makerat.k)
+  	Location(9,8,9,15)
+  	9 |	  rule makeRat(I, J, D) => 0 requires D <Int 0
+  	  .	       ^~~~~~~
+  [Error] Compiler: Had 2 parsing errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T358-PRIVATE-MAKERAT-SYNTAX in definition.  Use --syntax-module to specify one.
+  Using T358-PRIVATE-MAKERAT as default.

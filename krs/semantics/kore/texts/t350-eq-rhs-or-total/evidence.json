@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t350-eq-rhs-or-total.k": "c116e2b22a174b45b5d44df4c077014a3066d7d82cc9c3f77f24d820f50633af"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t350-eq-rhs-or-total.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "fda4c9a9557924834addc92d61ac1107f51c095f5e6733bf3db4909e8dc6eb43",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

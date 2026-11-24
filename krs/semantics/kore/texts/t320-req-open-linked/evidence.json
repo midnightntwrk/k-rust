@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t320-req-open-linked.k": "5984d8911fd9301950edecf257ec7a1001a015c557660797a1382907dbe4197f"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t320-req-open-linked.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "b88b0a7d6a2c7d79bcd25bd877f2c3378423d3da97960a61e080efb47c318767",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

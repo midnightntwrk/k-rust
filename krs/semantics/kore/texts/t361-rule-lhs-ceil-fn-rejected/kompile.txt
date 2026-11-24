@@ -1,0 +1,15 @@
+command: kompile --backend haskell t361-rule-lhs-ceil-fn-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Illegal function symbol _/Int_ on LHS of rule. Consider
+  adding `simplification` attribute to the rule if this is intended.
+  	Source(t361-rule-lhs-ceil-fn-rejected.k)
+  	Location(5,29,5,37)
+  	5 |	  rule <k> go(X) #And #Ceil(1 /Int X) => done ... </k>
+  	  .	                            ^~~~~~~~
+  [Error] Compiler: Had 1 structural errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T361-RULE-LHS-CEIL-FN-REJECTED-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T361-RULE-LHS-CEIL-FN-REJECTED as default.

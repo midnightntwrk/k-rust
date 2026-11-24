@@ -1,0 +1,84 @@
+id = "t306-eq-rhs-top-not"
+kind = "text"
+subject = "A function equation whose right side is #Top, f(X) => #Top, and one whose right side is #Not of a term, h(X) => #Not(g(X)) beside g(X) => X, none of the functions declared total: what each equation states of the application, how that stands to the function attribute, and whether the sentences as written have a model."
+origin = "kcore-spec fixtures e3-ml-eq-rhs-top and e3-ml-eq-rhs-not (the second's f named h)"
+rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t244-eq-many-valued-no-functional"]
+
+[text]
+files = ["t306-eq-rhs-top-not.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives a function at most one value (user_manual.md:540-544), and with that sentence the K text has no model, f(0) and h(0) being given infinitely many values each. kompile writes the attribute function{}() on the declarations of f and h (kore.txt:2, 6) and no axiom that bounds either to one element, so the sentences as written do not hold the manual's bound: they have a model wherever the text without the two equations has one."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "(1) What each equation states. f's equation states, at every integer x, that f(x) is the set of all integers; h's states that h(x) is the set of all integers other than x. Neither states that the application is one of them, and neither states a choice among them. (2) So each equation gives the application infinitely many values at every argument. That an application has at most one value is said by the function attribute, in the manual's sentence on it, and by nothing in the equations: the K text holds both and has no model, as kk:t244-eq-many-valued-no-functional rules of a right side of two values. (3) In a text that holds the equations and no sentence of that bound the equations contradict nothing: they are satisfied by interpreting f(x) as all integers and h(x) as all integers but x, and such a text has a model wherever it has one without them. The sentences kompile writes are such a text ([ruling.kore])."
+reason = '''
+(1) The connectives. #Top and #Not are connectives of ML-SYNTAX at one sort parameter (kast.md:138-140). Top is the existential over a variable of its sort, #Exists x. x (introduction-to-matching-logic.tex:679-684), which denotes the union of the singletons of the carrier (:737-741): the whole carrier. A negation denotes the complement in the carrier of its sort (:732-736).
+(2) The sort. An equation states that the application equals its right side at the arguments its argument pattern denotes (kk:t11-eq-applies), and the two sides of an equality are patterns of one sort (introduction-to-matching-logic.tex:880-885), here Int, f's and h's result sort. The text declares no sort below Int. So #Top is the top of Int, the whole carrier of Int, and #Not(g(X)) the complement of what g(X) denotes in Int.
+(3) The values. Each equation has a variable as its argument pattern and no requires, so it states the equality at every integer. g's equation states g(x) = x, one element. So the right side of f's equation denotes every integer at every x, and the right side of h's equation every integer other than x (kk:t10-fn-innermost for g(X) at a value). Int is the integers (domains.md:1196-1198), infinitely many of them, so at every argument each right side denotes infinitely many elements.
+(4) Equality, not membership. The equation's two sides are equal where they denote the same elements (introduction-to-matching-logic.tex:880-885): the application denotes every element the right side denotes and no other (kk:t244-eq-many-valued-no-functional, point (3), for the same form of sentence).
+(5) The bound. The function attribute means that evaluating the symbol gives at most one value (user_manual.md:540-544), and a symbol is interpreted at every element of its argument sort (introduction-to-matching-logic.tex:704-713). So every model interprets f at 0, where the equation gives infinitely many values and the attribute's sentence at most one: no model satisfies both. The same holds of h. Neither function carries total; at least one value is what the equations give already, and what they contradict is the bound from above, which in the K text only the function attribute's sentence states (kk:t244-eq-many-valued-no-functional, point (5)).
+(6) Without the bound. f and h occur in the text only in their declarations and at the left sides of their own equations, and no right side applies either. So in a model of the rest of the text, interpreting f at each x as all of Int and h at each x as all of Int but x satisfies the two equations and changes no other sentence's truth: the equations add no contradiction (kk:t244-eq-many-valued-no-functional, [ruling.kore] (3), for the same argument).'''
+
+[ruling.kore]
+statement = 'The declarations of f, g and h carry function{}() and no functional axiom is written for them (kore.txt:2, 4, 6). The equation of f is one axiom, an implication from X0 in X to \equals(f(X0), \and(\top{SortInt{}}(), \top)) (kore.txt:66-80), and that of h the same with \not{SortInt{}}(Lblg{}(VarX:SortInt{})) (kore.txt:102-116). X is an element variable, so each states at every integer x that the application at x denotes exactly what the right side denotes at X = x: the sets of [ruling] (1). No sentence bounds what f or h denote, and by [ruling] (3) the two axioms add no contradiction to the others.'
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:78-80"
+quote = 'Lblf{}(X0:SortInt{}), \and{SortInt{}} ( \top{SortInt{}}(),'
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:114-116"
+quote = 'Lblh{}(X0:SortInt{}), \and{SortInt{}} ( \not{SortInt{}}(Lblg{}(VarX:SortInt{})),'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:138-140 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= "#Top" [symbol(#Top), group(mlUnary)] | "#Bottom" [symbol(#Bottom), group(mlUnary)] | "#Not" "(" Sort ")" [symbol(#Not), mlOp, group(mlUnary, mlOp)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:679-684 (K 7.1.337)"
+quote = '\top_{\!\!s} & \equiv & \exists x\!:\!s \,.\, x & \varphi_1 \ra \varphi_2 & \equiv & \neg\varphi_1 \vee \varphi_2 \\ \bot_{s} & \equiv & \neg \top_{\!\!s} & \varphi_1 \lra \varphi_2 & \equiv & (\varphi_1 \ra \varphi_2) \wedge (\varphi_2 \ra \varphi_1) \\ \varphi_1 \vee \varphi_2 & \equiv & \neg(\neg\varphi_1\wedge\neg\varphi_2) &'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1198 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K. This type is hooked to an implementation of integers provided by the backend."
+
+[[observe]]
+file = "kore.txt"
+contains = '\not{SortInt{}}(Lblg{}(VarX:SortInt{}))'
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text refuses both equations at stage: manyValuedRightSide (\\top) at f's (sentence 350) and manyValuedRightSide (\\not) at h's (sentence 354), and reads g's. The refusal names the point of (2): each right side denotes many values. The ruling reads the text as stating those values, in contradiction with the function attribute's bound, and the written sentences as consistent with them. The kcore-spec fixtures of the origin give the same reasons on their texts."

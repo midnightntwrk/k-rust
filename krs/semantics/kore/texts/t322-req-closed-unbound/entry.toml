@@ -1,0 +1,61 @@
+id = "t322-req-closed-unbound"
+kind = "text"
+subject = "A function equation f() => 0 requires 1 ==Int 2 *Int H [unboundVariables(H)]: a requires over an Int variable no argument binds, which no integer satisfies. Whether the equation states anything of f()."
+origin = "kcore-spec f2-examples/openh.k (its rule go => f() left out)"
+rests_on = ["kk:t11-eq-applies"]
+
+[text]
+files = ["t322-req-closed-unbound.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The equation states nothing of f(): it stands for one instance for each integer h, and the requires 1 ==Int 2 *Int h is false at every integer, so no instance applies. f() is then an application no equation applies to, the point of kk:t13-fn-no-equation, which this entry does not rest on. In particular the text does not state f() = 0."
+reason = '''
+(1) H is a variable of the requires that no argument binds, allowed by unboundVariables (user_manual.md:1513-1516); the manual reads such a rule as its instances, one for every value of the variable (user_manual.md:2531-2538). So the equation stands for f() => 0 requires 1 ==Int 2 *Int h, one instance for each element h of Int.
+(2) Int is the sort of the integers: INT is an implementation of arbitrary-precision integer arithmetic, hooked to an implementation of integers (domains.md:1196-1198). *Int is the product and ==Int the equality of two integers (domains.md:1232, 1324-1325). At every integer h, 2 *Int h is even and 1 is odd, so 1 ==Int 2 *Int h is false.
+(3) An equation states its right side only at a valuation where its requires holds (kk:t11-eq-applies). By (2) there is none, so the equation states nothing of f(), and f has no other equation.'''
+
+[ruling.kore]
+statement = "kompile writes the equation as \\implies(\\equals(1 ==Int 2 *Int H, true) and \\top, \\equals(f(), \\and(0, \\top))) (kore.txt:63-74), H free. The written sentences state the INT module's symbols at integers, and no sentence of the text states that every element of Int's carrier is an integer (as kk:t237-hook-eq-owed's [ruling.kore] says of +Int and *Int): at an element of Int that is no integer, if a model of the written sentences has one, *Int and ==Int have no stated value there, and where 1 ==Int 2 *Int h were true at such an element the axiom would state f() = 0. So the written sentences alone leave f() = 0 possible in such a model; the K text, whose Int is the integers (ruling, (2)), does not."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:65-67"
+quote = '''\equals{SortBool{},R}( Lbl'UndsEqlsEqls'Int'Unds'{}(\dv{SortInt{}}("1"),Lbl'UndsStar'Int'Unds'{}(\dv{SortInt{}}("2"),VarH:SortInt{})), \dv{SortBool{}}("true")),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1513-1516 (K 7.1.337)"
+quote = "the `unboundVariables` attributes allows the user to specify a comma-separated list of names of variables which can be unbound in the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2531-2538 (K 7.1.337)"
+quote = "Since we need an instance of the rule for __every__ integer, one could summarize the above infinitely many rules with the rule"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1198 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K. This type is hooked to an implementation of integers provided by the backend."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1232 (K 7.1.337)"
+quote = "* Compute the product `*Int` of two integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[note]]
+implementation = "kcore"
+text = "No kcore-spec fixture directory holds this text and it has no account.txt; f2-examples/openh.k holds it with a rule go => f(), and its kompiled text is f2-examples/openh.kompile.kore. `kcore account` of this text, with kcore of kcore-spec 915a09c07 (q-kk2b's build), run once by the K1b.texts-unbound-cond lane: wf and coreOK true, no stage refusal, nothing refused, and the clause's CondDecided owed and open, over VarH:Int. test/B1bClauses.lean reads it with coreOK, the clause's CondDecided owed and open over H:Int; test/ClauseOpenCond.lean has Title.not_witnessed. findings/work/decision-genless-owed.md section 1 records the owed fact as open, 'expected false' (neither witnessed nor refuted), and says that deciding it needs a model construction in the library: KCore's theory does not state that every element of Int is a value's. The ruling decides the text: the requires holds at no element of Int, so the condition is refuted by the text, whose Int is the integers; that is a statement beside KCore's theory, which, as the written sentences do ([ruling.kore]), leaves Int's carrier open."

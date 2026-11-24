@@ -1,0 +1,77 @@
+id = "t321-req-genless"
+kind = "text"
+subject = "Function equations f(_) => 1 requires isC(H:S) [unboundVariables(H)] beside f(_) => 0 [owise], where S ::= a | c(Empty) and Empty has no constructor, so that no closed term satisfies the requires; and the same for fw over T ::= b | e(Empty) | d, where the constant d satisfies it. What the text states of f(0) and fw(0)."
+origin = "kcore-spec fixtures e2-clause-genless-arg and e2-clause-genless-wit (the second's S renamed T, its functions fw and isE)"
+rests_on = ["kk:t192-sort-no-constructor", "kk:t228-ctor-distinct", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+
+[text]
+files = ["t321-req-genless.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "f(n) = 1 and fw(n) = 1 at every integer n, so f(0) = fw(0) = 1, and neither owise equation gives a value anywhere. The requires of f's first equation holds at H = c(y) for an element y of Empty, which every model has though no closed term denotes one; that of fw holds at H = d and at H = e(y). The witness d changes nothing the text states: without it the element of Empty already satisfies the requires. That f(0) is left undetermined, with a model where it is 0, holds only of a theory in which Empty may have no element, which is no model of this text."
+reason = '''
+(1) Empty has an element in every model, which no closed term denotes (kk:t192-sort-no-constructor). Let y be one.
+(2) c is a constructor of S and e one of T (no function attribute; kk:t228-ctor-distinct): c(y) is an element of S and e(y) one of T.
+(3) isC's first equation states isC(c(z)) = true for every element z of Empty (kk:t11-eq-applies: its argument pattern c(_) denotes c(z) under each valuation of _); at z = y, isC(c(y)) = true. Likewise isE(e(y)) = true, and isE(d) = true by isE's second equation.
+(4) H is a variable of the requires that no argument binds, allowed by unboundVariables (user_manual.md:1513-1516); the manual reads such a rule as its instances, one for every value of the variable (user_manual.md:2531-2538). So f's first equation stands for f(_) => 1 requires isC(s), one instance for each element s of S, and the instance at s = c(y) has a true requires: by kk:t11-eq-applies it states f(n) = 1 at every integer n. The same at H = d, or e(y), gives fw(n) = 1.
+(5) An owise equation applies only where every other equation has been tried and failed (kk:t12-eq-priority-owise). The first equation of f applies at every n by (4), so f(_) => 0 [owise] applies at none; the same for fw. A function application has at most one value (user_manual.md:540-544), and 1 is the only one stated: f(n) = fw(n) = 1.
+(6) A reading in which f(0) = 0 needs every instance of the requires to fail, so that no element of S satisfies isC: S would hold a alone and Empty nothing, which (1) excludes.'''
+
+[ruling.kore]
+statement = "kompile writes f's first equation with H free in its premise \\equals(isC(H), true) (kore.txt:180-197), declares SortEmpty with no no-junk axiom of it (kore.txt:6), writes S's no-junk sentence as \\or(a, \\exists X0:Empty. c(X0)) (kore.txt:136), and writes f's owise equation with the premise \\not(\\exists _Gen0. \\exists _Gen1:S. (isC(_Gen1) = true and X0 in _Gen0)), the first equation's premise under \\exists over its variables (kore.txt:141-161); fw's are written alike. The axioms hold at every valuation (introduction-to-matching-logic.tex:767-768) and every carrier is non-empty (:704-707): at _Gen1 = c(y) the owise premise is empty, and at H = c(y) the first equation states f(X0) = 1. The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:182-184"
+quote = '''\equals{SortBool{},R}( LblisC{}(VarH:SortS{}), \dv{SortBool{}}("true")),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:136"
+quote = '''axiom{} \or{SortS{}} (Lbla{}(), \exists{SortS{}} (X0:SortEmpty{}, Lblc{}(X0:SortEmpty{})), \bottom{SortS{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:143-150"
+quote = '''\not{R} ( \or{R} ( \exists{R} (Var'Unds'Gen0:SortInt{}, \exists{R} (Var'Unds'Gen1:SortS{}, \and{R} ( \equals{SortBool{},R}( LblisC{}(Var'Unds'Gen1:SortS{}), \dv{SortBool{}}("true")),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1513-1516 (K 7.1.337)"
+quote = "the `unboundVariables` attributes allows the user to specify a comma-separated list of names of variables which can be unbound in the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2531-2538 (K 7.1.337)"
+quote = "Since we need an instance of the rule for __every__ integer, one could summarize the above infinitely many rules with the rule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[observe]]
+file = "kore.txt"
+absent = "(Val:SortEmpty{}, \\equals{SortEmpty"
+
+[[note]]
+implementation = "kcore"
+text = "kcore-spec fixtures e2-clause-genless-arg (f's text, with a rule go => f(0)) and e2-clause-genless-wit (fw's, under the names S, isC, f): each account.txt (the same files at n2 7e5137d88 and at ca4b4d7b9) reads the text with coreOK true and nothing refused, and names the first equation's CondDecided as owed and open, over VarH:S. KCore's theory leaves out that a sort with no value has an element (the account: 'sorts without a value ... the text's G-nonempty for them is not in Γ'). On e2-clause-genless-arg, test/TieClauseGenless.lean has eval_f0 (KCore's Eval gives f(0) = 0, no value of S satisfying isC), f0_not_1 (its theory with the step's closure does not entail f(0) = 1), f0_undetermined and owed_false. These differ from the ruling: by (1)-(5) every model of the text has f(0) = 1, so KCore's value 0, and its step from go to 0, are no reading of the text. findings/work/decision-genless-owed.md records the same text as 'undetermined, two models'; the second model has Empty empty. On e2-clause-genless-wit, test/ClauseGenlessWit.lean has eval_f0 and f0_is_1 (f(0) = 1 by the witness d), which is the ruling."

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t308-rule-rhs-bottom-inside.k": "5bb2183a5cbe7cf3e31b26a8c5b1dcaa426c3aec7f9dc65f4afbca6cd93eb868"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t308-rule-rhs-bottom-inside.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "0609296131abdb04eaaa0a07ed70391c63f7eccf9c6245e9eef0213468795d7e",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

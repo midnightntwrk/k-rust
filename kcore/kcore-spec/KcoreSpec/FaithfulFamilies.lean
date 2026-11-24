@@ -303,8 +303,8 @@ theorem famEx_den_exNil (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c) 
       exclusion_emptyC hI hph hcs hcso hg hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hok hfn hcl)
         (Semantics.pats_nf (OvlOK.hyp inferInstance hsc.trans) hfn hcl hp') hb' (collPats_of_sorted hph' hp') hws hkeys hXkeys
         hRkey hX hR hσR hfail m
-  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmpty c I fn cl :=
-    fun fn hfn cl hcl _ => hex fn hfn cl hcl
+  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl :=
+    fun fn hfn cl hcl => hex fn hfn cl hcl
   have hs0 : HypSoundCore c := ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩
   obtain ⟨-, -, hrhss⟩ := rule_ctx hok hs.mem
   have hensS := rule_ctx_ens hok hs.mem
@@ -421,8 +421,8 @@ theorem famOpen_step (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c) (hb
       exclusion_emptyC hI hph hcs hcso hg hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hok hfn hcl)
         (Semantics.pats_nf (OvlOK.hyp inferInstance hsc.trans) hfn hcl hp') hb' (collPats_of_sorted hph' hp') hws hkeys hXkeys
         hRkey hX hR hσR hfail m
-  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmpty c I fn cl :=
-    fun fn hfn cl hcl _ => hex fn hfn cl hcl
+  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl :=
+    fun fn hfn cl hcl => hex fn hfn cl hcl
   obtain ⟨-, hreqs, hrhss⟩ := rule_ctx hok hr
   have hbinds := Exec.binds_all (hb _ hr)
   obtain ⟨hpre, hpost⟩ := htop _ hr

@@ -1,0 +1,86 @@
+id = "t305-floor-forall-in-rules"
+kind = "text"
+subject = "#Floor and #Forall at a term position of a rewrite rule's side: #Floor of an Int variable and of a Bool variable on a right side (gi(X) => gi(#Floor(X)), gb(B) => gb(#Floor(B))), of a Bool variable and of true #Or false on a left side (lb(#Floor(_:Bool)) => done, lo(#Floor(true #Or false)) => done), #Forall Y:Int. Y on a left side and on a right side (li, ri), and #Forall Y:Exp. Y on a left side (c(#Forall Y:Exp. Y) => a()). What each rule states."
+origin = "kcore-spec fixtures e3-ml-rule-rhs-floor (both rules), e3-ml-rule-lhs-floor, e3-ml-rule-lhs-floor-or, e3-ml-rule-lhs-forall, e3-ml-rule-rhs-forall and e3-ml-rule-lhs-forall-exp, each rule on a head of its own"
+rests_on = ["kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t124-rule-lhs-top", "kk:t127-rule-rhs-bottom", "kk:t228-ctor-distinct", "kk:t233-rule-conn-cut", "kk:t235-req-not-term"]
+
+[text]
+files = ["t305-floor-forall-in-rules.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) What the two connectives denote here. #Floor(P) denotes the whole carrier of its sort where P denotes the whole carrier of P's sort, and nothing otherwise; #Forall Y. P denotes what P denotes at every value of Y at once. Int, Bool and Exp each have two elements at least (two distinct integers; true and false; a() and b()). So #Floor(X) at Int, #Floor(B) at Bool, #Forall Y:Int. Y and #Forall Y:Exp. Y denote nothing at every valuation, and #Floor(true #Or false) denotes the whole of Bool, true and false.
+(2) The right sides that hold them. gi(#Floor(X)), gb(#Floor(B)) and ri(#Forall Y:Int. Y) denote nothing at every valuation, so each of the rules floor-int, floor-bool and forall-int-rhs has an empty right side and states what kk:t127-rule-rhs-bottom states of one: that its left side has no element, the configuration holding gi(n) ~> K (gb(v) ~> K, ri(n) ~> K) denoting nothing, for every n (v) and K. That is stronger than 'has no successor': where such a configuration denotes an element the rule is false, so the text has a model only where none of them does.
+(3) The left sides that hold them. lb(#Floor(_:Bool)), li(#Forall Y:Int. Y) and c(#Forall Y:Exp. Y) denote nothing at every valuation, so the rules floor-bool-lhs, forall-int-lhs and forall-exp-lhs apply at no configuration and state nothing.
+(4) lo(#Floor(true #Or false)) denotes lo(true) and lo(false): the rule floor-bool-or-lhs states that lo(true) ~> K and lo(false) ~> K each have the successor done ~> K."""
+reason = '''
+(1) #Floor and #Forall are connectives of ML-SYNTAX, #Floor taking a pattern of one sort to a pattern of another and #Forall binding a variable of one sort in a pattern of another (kast.md:142-143, 154-155). #Floor is totality: at a valuation it denotes the whole carrier of its sort where its operand denotes the whole carrier of the operand's sort, and nothing otherwise (introduction-to-matching-logic.tex:856-867). #Forall x. P is the negation of #Exists x. #Not(P) (:685), so by the semantics of negation and of the existential (:732-741) it denotes the intersection, over every value of x, of what P denotes.
+(2) Each of the three sorts has two elements at least. Int is the integers (domains.md:1196-1198), and the comparisons give 0 ==Int 0 the value true and 0 ==Int 1 the value false (domains.md:1324-1325), two values (domains.md:1084), so 0 and 1 are two elements. Bool's values are true and false, two values (domains.md:1084; kk:t235-req-not-term, point (2)). a() and b() are constructors of Exp and are different elements (kk:t228-ctor-distinct).
+(3) So at a valuation a variable X of Int denotes one element, which is not the whole of Int, and #Floor(X) denotes nothing; likewise #Floor(B) at Bool. #Forall Y:Int. Y is the intersection of the singletons of the integers, which is empty since there are two; likewise #Forall Y:Exp. Y. true #Or false denotes {true, false}, the whole of Bool, so #Floor(true #Or false) denotes the whole of Bool.
+(4) A pattern at an argument position under symbol applications denotes the applications at each element it denotes (kk:t233-rule-conn-cut, point (1)), and an application to an argument that denotes nothing denotes nothing (kk:t10-fn-innermost, point (2)). So gi(#Floor(X)), gb(#Floor(B)), ri(#Forall Y:Int. Y), lb(#Floor(_:Bool)), li(#Forall Y:Int. Y) and c(#Forall Y:Exp. Y) denote nothing, at every valuation, and so do the configurations holding them; lo(#Floor(true #Or false)) denotes lo(true) and lo(false).
+(5) A rewrite rule states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)). A rule with an empty right side states that its left side has no element (kk:t127-rule-rhs-bottom), which gives (2) of the statement. A rule with an empty left side asks nothing (kk:t124-rule-lhs-top and kk:t233-rule-conn-cut, point (3), state the same of a left side empty at an instance), which gives (3). The left side of floor-bool-or-lhs holds the configurations of lo(true) and lo(false), each of which has the successor done ~> K, which gives (4).
+(6) Each rule has a head of its own, so what one rule states of its left side does not reach another rule's.'''
+
+[ruling.kore]
+statement = 'The rules are written with the connectives at their places: \floor{SortInt{}, SortInt{}}(VarX:SortInt{}) under Lblgi, \floor{SortBool{}, SortBool{}} under Lblgb, Lbllb and Lbllo (the last over \or{SortBool{}}(\dv{SortBool{}}("true"), \dv{SortBool{}}("false"))), and \forall{SortInt{}} (\forall{SortExp{}}) binding VarY:SortInt{} (VarY:SortExp{}) in VarY under Lblli, Lblri and Lblc. Each states what the ruling states.'
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:242"
+quote = '\floor{SortInt{}, SortInt{}}(VarX:SortInt{})'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:142-143 (K 7.1.337)"
+quote = 'syntax {Sort1, Sort2} Sort2 ::= "#Ceil" "(" Sort1 ")" [symbol(#Ceil), mlOp, group(mlUnary, mlOp)] | "#Floor" "(" Sort1 ")" [symbol(#Floor), mlOp, group(mlUnary, mlOp)]'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:154-155 (K 7.1.337)"
+quote = 'syntax {Sort1, Sort2} Sort2 ::= "#Exists" Sort1 "." Sort2 [symbol(#Exists), mlOp, mlBinder, group(mlQuantifier, mlOp)] | "#Forall" Sort1 "." Sort2 [symbol(#Forall), mlOp, mlBinder, group(mlQuantifier, mlOp)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:856-867 (K 7.1.337)"
+quote = 'Totality also behaves as a predicate. It states that the enclosed pattern is matched by all values. That is, if $\varphi \in \Pattern_{s_1}$ then $\lfloor\varphi\rfloor_{s_1}^{s_2}$ is a predicate where if $\rho : \Var \ra M$ is any valuation then $\overline{\rho}(\lfloor\varphi\rfloor_{s_1}^{s_2})$ is either $\emptyset$ (i.e., $\overline{\rho}(\bot_{s_2})$) when $\overline{\rho}(\varphi) \neq M_{s_1}$ (i.e., $\varphi$ is not total in $\rho$), or is $M_{s_2}$ (i.e., $\overline{\rho}(\top_{s_2})$) when $\overline{\rho}(\varphi) = M_{s_1}$ (i.e., $\varphi$ is total).'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:685 (K 7.1.337)"
+quote = '\forall x . \varphi & \equiv & \neg(\exists x . \neg\varphi) \\'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1198 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K. This type is hooked to an implementation of integers provided by the backend."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1084 (K 7.1.337)"
+quote = "The boolean values are `true` and `false`."
+
+[[observe]]
+file = "kore.txt"
+contains = '\forall{SortExp{}}(VarY:SortExp{},VarY:SortExp{})'
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text reads floor-bool-lhs as inert (vacuousLeftAtBool: a left side empty at Bool, the rule stating no step), which is (3) of the ruling for that rule, and refuses the six others at stage: openExtent (Int) at floor-int, forall-int-lhs and forall-int-rhs, openExtent (Exp) at forall-exp-lhs, patternConnective (\\floor) at floor-bool and floor-bool-or-lhs. Each refusal is of a rule this entry gives a meaning: (2) for floor-int, floor-bool and forall-int-rhs, (3) for forall-int-lhs and forall-exp-lhs, (4) for floor-bool-or-lhs. The account names the reason as an extent of a sort it leaves unconfined (Int, Exp) or a connective it does not read at Bool; the ruling needs only that each sort has two elements. The kcore-spec fixtures of the origin give the same reasons on their texts (e3-ml-req-forall, a #Forall in a requires, is read there as predicateAtBool and is not one of this entry's shapes)."

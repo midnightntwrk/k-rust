@@ -1,0 +1,43 @@
+id = "t367-simp-anywhere-rejected"
+kind = "text"
+subject = "A simplification carrying the anywhere attribute, f(f(X)) => f(X) [simplification, anywhere]: whether the K text has a KORE text."
+origin = "kcore-spec fixture e2-anywhere-simp"
+rests_on = ["kk:t221-anywhere-rule-rejected"]
+
+[text]
+files = ["t367-simp-anywhere-rejected.k"]
+kompile = "rejects"
+frontend = "manual-silent"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'anywhere attribute is not supported on simplification rules', beside the refusal of anywhere itself that kk:t221-anywhere-rule-rejected records). No passage of K's text puts the pair outside the language: no sentence names anywhere on a simplification rule. The form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual gives anywhere to a rule, which is then to apply anywhere it matches in the configuration (user_manual.md:1324-1327), and its index gives the attribute the type rule (user_manual.md:3036), as it gives simplification (user_manual.md:3079). No sentence makes either attribute exclude the other.
+(2) The manual's own example of anywhere on a rule over a predicate, rule #Ceil(@I1:Int /Int @I2:Int) => ... [anywhere], is one it calls a simplification rule (user_manual.md:2356-2361), though it carries no simplification attribute: it shows anywhere on such a rule, and says nothing of the pair.
+(3) That anywhere on a rule is itself refused for the target the catalogue kompiles for, with the meaning the manual gives it, is kk:t221-anywhere-rule-rejected. Of the pair, kompile prints a refusal of its own (kompile.txt); no passage states it, and the entry records it as what the frontend delivers."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1324-1327 (K 7.1.337)"
+quote = "Some rules are not functional, but you want them to apply anywhere in the configuration (similar to functional rules). You can use the `anywhere` attribute on a rule to instruct the backends to make sure they apply anywhere they match in the entire configuration."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3036 (K 7.1.337)"
+quote = "| `anywhere` | rule | all | [`anywhere` rules](#anywhere-rules)"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3079 (K 7.1.337)"
+quote = "| `simplification` | rule | haskell | [`simplification` attribute (Haskell backend)](#simplification-attribute-haskell-backend)"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2356-2361 (K 7.1.337)"
+quote = "Below is a simplification rule which motivated this extension: ``` rule #Ceil(@I1:Int /Int @I2:Int) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2) [anywhere]"
+
+[[observe]]
+file = "kompile.txt"
+contains = "anywhere attribute is not supported on simplification rules"

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t353-unbound-empty-owise.k": "cf90dc480b7166394f0bb96e93b56dee74b2a20bee66e21fae0f19ffa7c9b46d"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t353-unbound-empty-owise.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "c4208d943c1e7014f75035a7737d150b3780f82cd7d20155bda4525058469624",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

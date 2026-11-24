@@ -27,7 +27,7 @@ locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
 [[reading]]
-name = "unstated"
+name = "rest"
 statement = "The text states no value at B < 0: each interpretation gives A ^Int B its own value there, an integer or none."
 answer = "2 ^Int -1 is whatever the interpretation gives: no integer is excluded."
 consequence = "A rule whose right side holds 2 ^Int -1 has a successor per integer value an interpretation may give, or none."
@@ -36,7 +36,7 @@ consequence = "A rule whose right side holds 2 ^Int -1 has a successor per integ
 name = "integer-power"
 statement = "A ^Int B at B < 0 is the power where it is an integer, at |A| = 1, and is not stated elsewhere."
 answer = "1 ^Int -3 = 1 and (-1) ^Int -3 = -1; 2 ^Int -1 is not stated."
-consequence = "At |A| = 1 the value is fixed; elsewhere as unstated."
+consequence = "At |A| = 1 the value is fixed; elsewhere as under rest."
 
 [[reading]]
 name = "no-value"

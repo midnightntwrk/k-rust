@@ -1,0 +1,33 @@
+{
+ "implementations": {
+  "haskell": {
+   "finals": [
+    "inj{SortS,SortKItem}(Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(-1))"
+   ],
+   "version": "K v7.1.337: kompile --backend haskell; krun --search (kore-exec 0.1.155)"
+  },
+  "llvm": {
+   "finals": [
+    "inj{SortS,SortKItem}(Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(-1))"
+   ],
+   "version": "K v7.1.337: kompile --backend llvm --enable-search; krun --search (llvm backend 0.1.140)"
+  }
+ },
+ "inputs": {
+  "answer": "8bbe9d5f824c0993f4f5ce7efc4805c133ec8f6b742315da3ad3c47c10b856bf",
+  "def.k": "0bfcba11e7e900a66f2ff40ab77bcb96b74a3902517aab8df064bc1d5d4adf5b",
+  "pgm": "ba810f3b47bef19000e67624e1708cd704950aedea61cba91767db928d749ee6"
+ },
+ "kompile": {
+  "command": "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs",
+  "exit": 0,
+  "kore.txt": "e0fb363784ca4958aa9d80a7b1142025d3e92d2bdb16c4c72ce23a393bdce2ed",
+  "message": null,
+  "release": "K v7.1.337"
+ },
+ "ruling_canonical": {
+  "settled": [
+   "inj{SortS,SortKItem}(Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(-1))"
+  ]
+ }
+}

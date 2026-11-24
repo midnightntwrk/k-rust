@@ -1,0 +1,45 @@
+id = "t358-private-makerat"
+kind = "text"
+subject = "A module importing RAT whose rules name makeRat, which module RAT declares and which is [private]: at the right side of an equation of the text's own, half(I) => makeRat(I, 2), and as the left side's symbol of an equation of makeRat. Whether the K text has a sentence."
+
+[text]
+files = ["t358-private-makerat.k"]
+kompile = "rejects"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "The text is no K definition: makeRat is syntax declared in module RAT, which carries the private attribute, so it is private and not visible from a module that imports RAT. Neither rule can be parsed, and the text gives no sentence for either, in particular no equation of makeRat of the text's own."
+reason = '''
+(1) Private syntax can only be used in the module in which it is declared; it is not visible from modules that import that module (user_manual.md:971-974). A module with the private attribute has all its syntax private by default, overridable on a sentence with the public attribute (user_manual.md:976-979).
+(2) RAT is declared module RAT [private] (rat.md:130), and both productions of makeRat are declared in it without the public attribute (rat.md:163-164). So makeRat is private to RAT.
+(3) The text's module imports RAT and writes makeRat in two rules. By (1) and (2) no production of makeRat is visible there, so neither rule is a term of the text's syntax: the text is not a definition, and there is no sentence of either rule. That RAT's file asks its users not to use the syntax of its implementation (rat.md:85-87) is the same restriction in prose.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:971-974 (K 7.1.337)"
+quote = "A piece of syntax can be declared private with the `private` attribute. This means that that syntax can only be used in the module in which it is declared; it is not visible from modules that import that module."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:976-979 (K 7.1.337)"
+quote = "You can also change the default visibility of a module with the `private` attribute, when it is placed directly on a module. A module with the `private` attribute has all syntax `private` by default; this can be overridden on specific sentences with the `public` attribute."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:130 (K 7.1.337)"
+quote = "module RAT [private]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:163-164 (K 7.1.337)"
+quote = "syntax Rat ::= makeRat(Int, Int) [function] | makeRat(Int, Int, Int) [function]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:85-87 (K 7.1.337)"
+quote = "The remainder of this file consists of an implementation in K of the operations listed above. Users of the RAT module should not use any of the syntax defined in any of these modules."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Could not find any suitable productions for label makeRat"

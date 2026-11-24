@@ -322,6 +322,7 @@ differs f2-examples/exrhs.kompile.kore
 differs f2-examples/exvarsbool.kompile.kore
 differs f2-examples/exvarslist.kompile.kore
 differs f2-examples/exvarstwo.kompile.kore
+differs f2-examples/fbgenless.kompile.kore
 differs f2-examples/flt-lit.kompile.kore
 differs f2-examples/flt.kompile.kore
 differs f2-examples/fltadd.kompile.kore
@@ -513,6 +514,7 @@ exact examples/lazy/Lazy/definition.kore
 exact examples/peano/Peano/definition.kore
 exact examples/ph/Ph/definition.kore
 exact examples/prio/Prio/definition.kore
+differs examples/proj-hook/ProjHook/definition.kore
 differs examples/ref-fprio/RefFprio/definition.kore
 differs examples/ref-kimp/RefKimp/definition.kore
 differs examples/ref-kk/RefKk/definition.kore

@@ -35,7 +35,7 @@ answer = 'substrString("abc", 1, 1) = ""'
 consequence = 'Every empty range of every string gives "".'
 
 [[reading]]
-name = "not-described"
-statement = "Only the valid indices are described; at startIndex = endIndex a value exists and is not given."
-answer = 'substrString("abc", 1, 1) is some string, not named'
+name = "rest"
+statement = "Only the valid indices are described: at startIndex = endIndex a value exists (substrString is total) and is not given, and in each interpretation it is some string."
+answer = 'substrString("abc", 1, 1) is the string each interpretation gives, "" or another, not named'
 consequence = "As at the other points off the valid indices (kk:t170-substr-invalid-indices)."
