@@ -368,7 +368,7 @@ Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, t
   - A `rejected` answer that states no reason agrees with any refusal, so the adapter always states one.
   - As a control, a scratch stub answering t412 with a wrong reason was `different` (WAVE0-L6).
 - For the 12 finished programs, kink compares the whole answer cell (`done(..)`) with the definition's end.
-- t423 waits (expect.ts), so it is no program of the flow and was not compared.
+- t423, t425 and t426 wait (expect.ts), so they are no programs of the flow and were not compared.
 
 ## Next
 
