@@ -150,3 +150,9 @@ text = "K 7.1.337 (kompile --backend haskell, 2026-11-25, a scratch text beside 
 [[note]]
 implementation = "krust"
 text = "k-rust builds the residue of an out-of-range MInt literal when it internalizes it and marks the leaf (crates/k-rust-backend/src/literal.rs:1-17), that is, it computes the reading residue and records that the element is open. Its KORE parser and validity check, through the napi binding (KoreDefinition.parse, validity(); 2026-11-25), read this text as one module of 12 sentences and find it valid, with the \\dv at SortMInt{Sort64{}} holding \"0p64\" (twice) and \"1180591620717411303424p64\". Evidence only."
+
+[default]
+parameter = "mint-literal-out-of-range"
+reading = "residue"
+decided_by = "KCore"
+reason = "Every \\dv then denotes exactly one element, as a value must (constructor-term-value-count). The literal map is the ring map from the integers onto N-bit machine integers, which MInt's wrapping arithmetic already is, so a literal means its numeral mod 2^N whatever its magnitude or sign. That also settles the half-range literals (-1p64, 2^63 to 2^64-1) uniformly. no-value would make a value denote nothing and a literal's meaning depend on its magnitude."

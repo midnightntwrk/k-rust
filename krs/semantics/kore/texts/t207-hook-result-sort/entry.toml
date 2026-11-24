@@ -132,3 +132,9 @@ text = "KCore's census of the kompiled catalogue texts (kcollcensus, branch q-co
 [[note]]
 implementation = "krust"
 text = "k-rust's KORE definition query (KoreDefinition.collections(), napi binding at 63aab34d5) over the 32 texts KCore's census refuses (one, t406-ctor-algebraic-attribute, under the id ?) finds in each only the Map, Set and List of K's domains, at their KItem element sorts (t311 also RangeMap). None has a collected cell symbol or a collection-role symbol (concatenation, unit or element) outside these sorts. So the seven texts of the kcore note are all the kompiled catalogue texts with collection sorts of their own. The query does not look for the other hooks of a collection's domain at a foreign signature. Evidence of reach only."
+
+[default]
+parameter = "hook-at-declared-sort"
+reading = "hook-carries"
+decided_by = "KCore"
+reason = "A hook means one library operation at every sort it is declared at: one Set theory for library and cell Sets, with idempotence left out at both, as kk:t35 rules for the library. Under dedup's idempotence, a rule `<c> X </c> REST => REST` also matches with REST holding X again, so every cell-removing rule gains a self-loop in every model, which K's runs do not show either. hook-carries' cost is a stop where a step would join overlapping cell-Set collections."

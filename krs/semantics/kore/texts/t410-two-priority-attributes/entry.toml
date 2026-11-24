@@ -78,3 +78,9 @@ text = "kompile 7.1.337 refuses the K text rule a(X) => b(X) [priority(40), prio
 [[note]]
 implementation = "krust"
 text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), 2026-11-24) read the hand-written text, one module of 12 sentences, and find it valid (validity() is null); start.kore parses as a pattern (parseKore). Evidence only."
+
+[default]
+parameter = "rule-with-two-priorities"
+reading = "priority-smaller"
+decided_by = "KCore"
+reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (t410 (4) keeps the one form there). The attributes' order does not matter."

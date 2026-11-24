@@ -99,3 +99,9 @@ consequence = "A reader that matches a sequence by one split, or that tells .K f
 [[note]]
 implementation = "kompile"
 text = "Every kompiled text declares kseq{}(SortKItem{}, SortK{}) : SortK{} and dotk{}() : SortK{} with constructor{}(), functional{}() and injective{}() (for example kcore-spec fixture hw-h1-fun, hw-h1-fun.kore lines 10-11), and no functional, injectivity, no-confusion or no-junk axiom names kseq, dotk or SortK there. Those declarations are not in this entry's evidence: they are part of every text, also of an empty module."
+
+[default]
+parameter = "k-sequence-structure"
+reading = "free-sequences"
+decided_by = "KCore"
+reason = "Exec represents K as finite lists and matches ~> by list decomposition, which is sound exactly when K is the free monoid over KItem."

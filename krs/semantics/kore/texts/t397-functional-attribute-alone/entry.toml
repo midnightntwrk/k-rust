@@ -118,3 +118,9 @@ text = "The backend's attribute documentation (haskell-backend/docs/attributes.m
 [[note]]
 implementation = "kcore"
 text = "M0's Cons-Fun items for kseq and dotk are the reading functional-axiom. While this entry is unsettled they are a named hypothesis (kk:t397-functional-attribute-alone#functional-axiom), as M1-PLAN says. append is a third symbol functional by attribute alone, defined by cases on dotk and kseq."
+
+[default]
+parameter = "functional-attribute-meaning"
+reading = "functional-axiom"
+decided_by = "KCore"
+reason = "Evaluation computes one value per argument. Without the axiom an application may denote no element or several, and an evaluated result would not be the term's denotation."
