@@ -1108,14 +1108,18 @@ pub(crate) struct EquationAfterOwise {
 /// The first function, in declaration order, with an `owise` equation and an
 /// equation whose written priority is [`OWISE_UNORDERED_FROM`] or more.
 ///
-/// `owise` gives the value only where no other equation of the function
-/// applies, so every other equation comes first. The emitted `owise`
-/// attribute orders it after every priority below [`OWISE_UNORDERED_FROM`]
-/// and fixes no rank against the priorities from there to 254: a route that
-/// evaluates a function by trying its equations in order may try the `owise`
-/// one first and give its value where the other applies, so the two have no
-/// single order. Every equation of the function can meet the `owise` one,
-/// whose pattern is the function's, so no overlap test narrows this.
+/// K gives an `owise` equation the number 200: it is tried after an equation
+/// of a smaller number (kk:t12-eq-priority-owise, kk:t246-owise-prio200-agree),
+/// beside one of 200 with no order between them
+/// (kk:t248-owise-beside-prio200), and before one of a number above 200
+/// (kk:t211-eq-owise-prio250), not after every other equation. So the
+/// emitted `owise` attribute orders it after every priority below
+/// [`OWISE_UNORDERED_FROM`], leaves it unordered at 200, and orders it first
+/// above 200, while the premise kompile writes for it negates every sibling
+/// and puts it last: from 200 to 254 the two have no single order across the
+/// routes that evaluate the function, and refusing them is conservative.
+/// Every equation of the function can meet the `owise` one, whose pattern is
+/// the function's, so no overlap test narrows this.
 pub(crate) fn first_equation_after_owise(modules: &[SemanticModule]) -> Option<EquationAfterOwise> {
     function_equations(modules)
         .into_iter()
@@ -1143,10 +1147,13 @@ pub(crate) fn first_equation_after_owise(modules: &[SemanticModule]) -> Option<E
 /// equations: its written priority, 50 by default, and for an `owise`
 /// equation [`OWISE_EQUATION_RANK`].
 ///
-/// `owise` gives the value only where no other equation of the function
-/// applies, so an `owise` equation forms a band of its own, after every
-/// other ([`first_equation_after_owise`] keeps written priorities below the
-/// rank the emitted attribute fixes).
+/// K gives `owise` the number 200 (kk:t211-eq-owise-prio250 above it,
+/// kk:t248-owise-beside-prio200 at it, kk:t12-eq-priority-owise and
+/// kk:t246-owise-prio200-agree below it), not a place after every other
+/// equation. Ranking an `owise` equation after every written priority orders
+/// it as 200 does against each priority an accepted package can hold beside
+/// it: [`first_equation_after_owise`] refuses every priority from
+/// [`OWISE_UNORDERED_FROM`] up, so the rest are below 200.
 pub(crate) fn equation_rank(rule: &SemanticRule) -> u32 {
     rule.priority().map_or(50, |priority| {
         if priority.is_owise() {
@@ -1158,7 +1165,8 @@ pub(crate) fn equation_rank(rule: &SemanticRule) -> u32 {
 }
 
 /// The rank of an `owise` equation in the analyses: after every written
-/// priority (`0..=254`).
+/// priority (`0..=254`), which agrees with K's 200 wherever
+/// [`first_equation_after_owise`] accepts the function.
 pub(crate) const OWISE_EQUATION_RANK: u32 = u32::MAX;
 
 /// The equations of each function, grouped by the instance their head names.
