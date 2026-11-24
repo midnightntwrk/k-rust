@@ -155,11 +155,11 @@ rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePa
 
 [[mutation]]
 id = "priority-compared-as-text"
-misunderstanding = "priority numbers are compared as text, so \"100\" comes before \"50\" [premise: numbers]"
+misunderstanding = "the least number among the rules that match a term is found by comparing the numbers as text, so \"100\" comes before \"50\" [premise: numbers]. The edit is at leastMatched, the comparison that picks the applying rules, and not at numLess: numLess is also leastFrom's guard, and a mutant that edits it is refused as inconsistent, since kink checks leastFrom's Set fold again and the flow's assume_joined holds only for the specification"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule numLess(I, J) => I <Int J"
-  replace = "rule numLess(I, J) => Int2String(I) <String Int2String(J)"
+  find = "=> leastMatched(Rs, least(I)) requires numLess(I, J)"
+  replace = "=> leastMatched(Rs, least(I)) requires Int2String(I) <String Int2String(J)"
 
 [[mutation]]
 id = "priority-leading-zero-unread"
@@ -207,12 +207,8 @@ misunderstanding = "of two numbers one axiom states, the smaller is its number (
 
 [[mutation]]
 id = "priority-larger-wins"
-misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]"
+misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]. The edit makes the two numbers the larger alone where the attributes are read, so the axiom states one number; it does not edit leastFrom's Set fold, which kink would check again without the flow's assume_joined"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)"
-  replace = "rule numbersFixed(ListItem(nrule(nums(_, _), _, _)) L) => numbersFixed(L)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = "rule leastFrom(I, SetItem(J:Int) N) => leastFrom(J, N) requires numLess(J, I)"
-  replace = "rule leastFrom(I, SetItem(J:Int) N) => leastFrom(J, N) requires numLess(I, J)"
+  find = "rule numOfMarks(marks(nums(N, K), false)) => nums(N, K) requires N =/=K .Set"
+  replace = "rule numOfMarks(marks(nums(N, K), false)) => nums(#if size(N) ==Int 2 #then N -Set SetItem(leastOf(N)) #else N #fi, K) requires N =/=K .Set"
