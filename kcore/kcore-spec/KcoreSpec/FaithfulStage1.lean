@@ -155,6 +155,25 @@ theorem sat_rules {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {φ 
 theorem sat_fb (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓFallback c φ) : I ⊧ᴵ φ :=
   hI φ (Or.inr h)
 
+/-- An interpreted symbol's graph where its hook decides (a result, or a non-silent none): from
+`ΓDomains`, so at a model of any theory that contains what the text states. -/
+theorem sat_hookResDom {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {k : CtorSig}
+    {vs : List GroundTerm} {r : Option GroundTerm} (hk : k ∈ hookSigs) (hvs : c.sortsOf vs = some k.args)
+    (hh : hook k.name vs = some r) (hs : r = none → silent k.name vs = false) :
+    I ⊧ᴵ (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match (generalizing := false) r with
+      | some v => den c v
+      | none => ⊥)) :=
+  sat_dom hI (Or.inl ⟨k, vs, r, hk, hvs, hh, hs, rfl⟩)
+
+/-- An interpreted symbol's graph at a point where its hook is silent: the value the text leaves to
+`KCore`'s choice (`c.fallback`), from `ΓFallback`. -/
+theorem sat_hookResFb (hI : I ⊧ᴵP Γ c) {k : CtorSig} {vs : List GroundTerm} (hk : k ∈ hookSigs)
+    (hvs : c.sortsOf vs = some k.args) (hh : hook k.name vs = some none) (hs : silent k.name vs = true) :
+    I ⊧ᴵ (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match (generalizing := false) c.fallback k.name vs with
+      | some v => den c v
+      | none => ⊥)) :=
+  sat_fb hI (Or.inl ⟨k, vs, hk, hvs, hh, hs, rfl⟩)
+
 /-- An interpreted symbol's result (`hookRes`) at values of its argument sorts: its graph, from
 `ΓDomains` off the silent points and from `ΓFallback` at them. -/
 theorem sat_hookRes (hI : I ⊧ᴵP Γ c) {k : CtorSig} {vs : List GroundTerm} {r : Option GroundTerm}
@@ -163,8 +182,8 @@ theorem sat_hookRes (hI : I ⊧ᴵP Γ c) {k : CtorSig} {vs : List GroundTerm} {
       | some v => den c v
       | none => ⊥)) := by
   rcases Semantics.hookRes_cases hr with ⟨hh, hs⟩ | ⟨hh, hs, rfl⟩
-  · exact sat_dom hI (Or.inl ⟨k, vs, r, hk, hvs, hh, hs, rfl⟩)
-  · exact sat_fb hI (Or.inl ⟨k, vs, hk, hvs, hh, hs, rfl⟩)
+  · exact sat_hookResDom hI hk hvs hh hs
+  · exact sat_hookResFb hI hk hvs hh hs
 
 /-- A function's rest at values of its argument sorts where every clause fails: its guarded
 fallback equation (`fallbackItems`), from `ΓFallback`. `rest_den` (FaithfulStep.lean) reads it. -/
@@ -251,7 +270,7 @@ theorem coh_mem {a' a b : Srt} (h1 : (a', a) ∈ c.subsorts) (h2 : (a, b) ∈ c.
 
 /-- Coherence of injections in a model of `Γ`: `inj{A,B}(inj{A',A}(x)) = inj{A',B}(x)` for an
 element `x` of `A'`, along a chain `A' < A < B` of subsorts. -/
-theorem coh_at [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] {a' a b : Srt} (h1 : (a', a) ∈ c.subsorts) (h2 : (a, b) ∈ c.subsorts)
+theorem coh_at [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {a' a b : Srt} (h1 : (a', a) ∈ c.subsorts) (h2 : (a, b) ∈ c.subsorts)
     {e : Valuation M} {X : KoreAML.P} {x : M} (hX : ∀ m, X.interpret I e m ↔ m = x)
     (hx : (KoreAML.inhOf (sortP (c.sortName a'))).interpret I e x) (m : M) :
     (KoreAML.appList (KoreAML.sym (.symbol "inj")) [KoreAML.Cons.sortP (c.sortName a), KoreAML.Cons.sortP (c.sortName b),

@@ -51,7 +51,7 @@ theorem injValue_subsorts_trans (h : c.coreOK = true) :
 
 /-- **An injection is defined at every element of its source sort**: `inj{a,b}(e)` is one element
 of b, never ⊥ (Cons-Fun of the generator `inj a` of b). -/
-theorem inj_defined (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
+theorem inj_defined (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
     {e : M} (he : InS I (c.sortName a) e) :
     ∃ y, InS I (c.sortName b) y ∧ ∀ m, GS I (c.sortName b) (.inj (c.sortName a)) [e] m ↔ m = y := by
   obtain ⟨-, -, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
@@ -62,7 +62,7 @@ theorem inj_defined (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) {a b : Srt} (hab
 /-- **`inj_value`.** In a model of `Γ` of a definition with `coreOK`, for a subsort pair (a, b): an
 element e of a whose injection is the element of a value v of b is the element of a value w of a,
 and v is w's injection. -/
-theorem inj_value (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
+theorem inj_value (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
     {v : GroundTerm} (hv : c.sortOf v = some b) {e : M} (he : InS I (c.sortName a) e)
     (hm : GS I (c.sortName b) (.inj (c.sortName a)) [e] (elemOf c I v)) :
     ∃ w, c.sortOf w = some a ∧ v = injNormal a b w ∧ e = elemOf c I w := by

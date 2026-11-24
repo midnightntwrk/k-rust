@@ -88,8 +88,8 @@ theorem sortOf_numbered_ofCl (hg : genWf c = true) [OvlOK c] (hsorts : Model.sor
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- `agrees_of_fixK` from what it reads: the values generated (`genWf`). -/
 theorem agrees_of_fixKCl (hg : genWf c = true) (hsorts : Model.sortsNumbered c = true) (hov : c.overloadsOK = true)

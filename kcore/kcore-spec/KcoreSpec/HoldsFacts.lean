@@ -1322,7 +1322,7 @@ theorem lookup_tab (f : Nat → GroundTerm) : ∀ (l : List Nat) (i : Nat), i �
 
 /-- **The read form of the soundness of `EvalTerm` from the all-variables form**, in a model of Γ:
 a variable the term does not read is given the sort Bool and `true`'s element. -/
-theorem termSoundAt_of (hI : I ⊧ᴵP Γ c) [OvlOK c] (hT : TermSound c I) : TermSoundAt c I := by
+theorem termSoundAt_of {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hT : TermSound c I) : TermSoundAt c I := by
   intro σ t r he vars P tbl e s hP hr ht m
   classical
   let v0 : GroundTerm := bool true

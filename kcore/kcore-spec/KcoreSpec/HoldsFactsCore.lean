@@ -49,8 +49,8 @@ theorem atomFacts_of_core (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) (hT : Te
 /-- **A model of `Γc` of a definition `coreOK` accepts reads a pattern at a value's element**: downwards
 by `patVal_backC`, upwards by `patVal_den4`, each at the valuation that gives a variable the pattern
 does not hold the sort Bool and `true`'s element. -/
-theorem patReading_of_core (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) : PatReading c I := by
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+theorem patReading_of_core (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndIn c T] (hIc : I ⊧ᴵP T) : PatReading c I := by
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := hypSound_of_core h
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_all hok hsr (OvlOK.ovlCase hno)
@@ -139,7 +139,7 @@ theorem patReading_of_core (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) : PatRe
     exact (tr_kore_congr p hoff _).mpr this
 
 /-- A model of `Γc` of a definition that reads a confined sort has the binders' facts. -/
-theorem binderFacts_of_core (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c) :
+theorem binderFacts_of_core (h : c.coreOK = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) :
     BinderFacts c I :=
   ⟨fun {s} hs tbl e a ha => confined_value h hrc hIc hs e a (by
     unfold srtOf at ha; rw [trSort_srt] at ha; exact ha),

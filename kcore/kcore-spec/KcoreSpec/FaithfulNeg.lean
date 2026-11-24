@@ -1075,14 +1075,14 @@ end
 /-! ## Values as generator applications, in a model -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 theorem koreList_tr : ∀ ws : List GroundTerm, (GroundTerm.koreList c ws).map (KoreAML.tr ⟨[], []⟩) = ws.map (den c)
   | [] => by rw [GroundTerm.koreList]; rfl
   | w :: ws => by rw [GroundTerm.koreList, List.map_cons, List.map_cons, koreList_tr ws]; rfl
 
-omit hI in
+omit hS hI in
 theorem koreList_tr' : ∀ ws : List GroundTerm, (GroundTerm.koreList c ws).map (KoreAML.tr ⟨[], []⟩) = ws.map (den c)
   | [] => by rw [GroundTerm.koreList]; rfl
   | w :: ws => by rw [GroundTerm.koreList, List.map_cons, List.map_cons, koreList_tr' ws]; rfl
@@ -1158,7 +1158,7 @@ theorem gen_inj {N : Srt} (hN : N ∈ consSorts c) {g : Gen} (hgm : g ∈ (c.gen
     (fun i x s h1 h2 => hxs i x s h1 (by rw [← toK_argSorts]; exact h2))
     (fun i x s h1 h2 => hys i x s h1 (by rw [← toK_argSorts]; exact h2)) heq
 
-omit hI [OvlOK c] in
+omit hS hI [OvlOK c] in
 /-- The arguments that no overload of a generator covers in the model, read against the argument
 sorts the items at uncovered arguments of a function-overloaded symbol name. -/
 theorem uncE_getD {g : Gen} {bs : List String} {xs : List M}
@@ -1229,7 +1229,7 @@ theorem gen_dist {N : Srt} (hN : N ∈ consSorts c) {g g' : Gen} (hgm : g ∈ (c
       (fun i x s h1 h2 => hys i x s h1 (by rw [← toK_argSorts]; exact h2))
       (fun i x s h1 h2 => hxs i x s h1 (by rw [← toK_argSorts]; exact h2)) (fun m => (heq m).symm)
 
-omit hI in
+omit hS hI in
 theorem distGuarded_symm (g g' : Gen) : c.distGuarded g g' = c.distGuarded g' g := by
   cases g <;> cases g' <;> simp only [Semantics.distGuarded]
   rename_i k k'
@@ -1405,8 +1405,8 @@ theorem wrapK_inj {c : Semantics} (hg : genWf c = true) [OvlOK c] {s : Srt} {v w
     · exact injNormal_inj hg hv hw h
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- The graph of `_==K_` at two values of K. -/
 theorem eqK_den {u u' : GroundTerm} (hu : c.sortOf u = some Srt.k) (hu' : c.sortOf u' = some Srt.k)
@@ -1418,7 +1418,7 @@ theorem eqK_den {u u' : GroundTerm} (hu : c.sortOf u = some Srt.k) (hu' : c.sort
     sortsOf_cons.mpr ⟨_, _, hu, sortsOf_cons.mpr ⟨_, _, hu', sortsOf_nil, rfl⟩, rfl⟩, rfl, (by intro h; cases h), rfl⟩)
   exact (KoreAML.interp_equal (defOK hI)).mp (hax e default) m
 
-omit hI in
+omit hS hI in
 theorem eqK_congr {u u' : GroundTerm} {e : Valuation M} (h : ∀ m, (den c u).interpret I e m ↔ (den c u').interpret I e m)
     (m : M) :
     (KoreAML.den (symApp c kEq (GroundTerm.koreList c [u, u']))).interpret I e m ↔
@@ -1438,33 +1438,33 @@ theorem dom_apart {s : Srt} (hs : (distinctSorts c).contains s = true) {v w : Gr
   rw [interpret_neg, interpret_conj] at this
   exact this
 
-omit hI in
+omit hS hI in
 theorem float_distinct : Srt.float ∈ distinctSorts c :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (by simp)))
 
-omit hI in
+omit hS hI in
 theorem string_distinct : Srt.string ∈ distinctSorts c :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (by simp)))
 
-omit hI in
+omit hS hI in
 theorem bytes_distinct : Srt.bytes ∈ distinctSorts c :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (by simp)))
 
-omit hI in
+omit hS hI in
 theorem int_distinct : Srt.int ∈ distinctSorts c :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_self ..)))
 
-omit hI in
+omit hS hI in
 theorem bool_distinct : Srt.bool ∈ distinctSorts c :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
 
-omit hI in
+omit hS hI in
 theorem apart_of_distinct {x : Srt} (hx : x ∈ distinctSorts c) : apartSort c x = true := by
   simp only [apartSort, Bool.or_eq_true]
   exact Or.inr (List.contains_iff_mem.mpr hx)
 
-omit hI in
+omit hS hI in
 theorem coll_distinct {s : Srt} {k : CollSig} (hk : c.collOf s = some k) : s ∈ distinctSorts c := by
   unfold Semantics.collOf at hk
   have hm := List.mem_of_find?_eq_some hk
@@ -1472,7 +1472,7 @@ theorem coll_distinct {s : Srt} {k : CollSig} (hk : c.collOf s = some k) : s ∈
   simp only [beq_iff_eq] at hs
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨k, hm, hs⟩))
 
-omit hI in
+omit hS hI in
 /-- A sort hooked to a library carrier is a distinct sort. -/
 theorem carrier_distinct {s : Srt} (h : ¬ c.lib.carriers.all (·.1 != s) = true) : s ∈ distinctSorts c := by
   refine Classical.byContradiction fun hn => h ?_
@@ -1562,7 +1562,7 @@ theorem values_apart (hg : genWf c = true) [OvlOK c]
   · exact dom_apart hI hD' hv hw hne KoreAML.val0 (elemOf c I v)
       ⟨((elemOf_spec hI hv _).1 _).mpr rfl, ((elemOf_spec hI hw _).1 _).mpr he⟩
 
-omit hI in
+omit hS hI in
 /-- Every sort a value has is `apartSort`. -/
 theorem apartSort_of_sorted (hg : genWf c = true) [OvlOK c] {v : GroundTerm} {s : Srt} (hv : c.sortOf v = some s) :
     apartSort c s = true := by
@@ -1614,11 +1614,11 @@ end
 /-! ## Reading a value downwards -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hg : genWf c = true)
-include hI hg
+include hS hI hg
 
-omit hI hg [OvlOK c] in
+omit hS hI hg [OvlOK c] in
 /-- An injection, normalised, of a value of `A` lies in `A`. -/
 theorem lies_injNormal {A B : Srt} {w : GroundTerm} (hw : c.sortOf w = some A) : c.lies A B (injNormal A B w) = true := by
   cases w with
@@ -1938,9 +1938,9 @@ theorem pick_spec {M : Type} [Inhabited M] {c : Semantics} {I : Interpretation K
   unfold pick; rw [dif_pos h]; exact Classical.choose_spec h
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hg : genWf c = true) (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI hg htr
+include hS hI hg htr
 
 /-- The value `pick` finds is any value of the sort with that element. -/
 theorem pick_eq {s : Srt} {w : GroundTerm} (hw : c.sortOf w = some s) : pick c I s (elemOf c I w) = w := by
@@ -1952,9 +1952,9 @@ end
 /-! ## Plain patterns read downwards -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
 
-include hI in
+include hS hI in
 /-- G-arity of a constructor, at elements of its argument sorts. -/
 theorem ctor_arity (hnm : NamesPlain c) {f : Sym} {k : CtorSig} (hk : lookupSig c.ctorSigs f = some k)
     {bs : List M} (hbl : bs.length = (k.args.map c.sortName).length)
@@ -1993,7 +1993,7 @@ variable (hg : genWf c = true) (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d
   (hnm : NamesPlain c) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
   (hvs : vs.length = vars.length)
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
-include hI hg htr hnm hvs hin
+include hS hI hg htr hnm hvs hin
 
 theorem tr_kore_dv {s : Srt} {lit : Lit} (m : M) :
     (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs (.dv s lit))).interpret I e m ↔ (den c (.dv s lit)).interpret I e m := by
@@ -2093,7 +2093,7 @@ def Witnessed (c : Semantics) (I : Interpretation KoreAML.Sym M) (tbl : VarTable
     (vars : List Srt) (e : Valuation M) (i : Nat) : Prop :=
   ∃ v, c.sortOf v = some (vars.getD i 0) ∧ elemOf c I v = e.evalEvar (tbl.ev (keyAt vs i))
 
-omit hI hg htr hnm hvs hin in
+omit hS hI hg htr hnm hvs hin in
 theorem witnessed_of {i : Nat} {s : Srt} (hi : vars[i]? = some s) {w : GroundTerm} (hw : c.sortOf w = some s)
     (he : elemOf c I w = e.evalEvar (tbl.ev (keyAt vs i))) : Witnessed c I tbl vs vars e i :=
   ⟨w, by rw [List.getD_eq_getElem?_getD, hi, Option.getD_some]; exact hw, he⟩
@@ -2265,8 +2265,8 @@ theorem argsConj_back {tbl : VarTable} {e : Valuation M} {m : M} : ∀ (j : Nat)
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- **A `requires` that is not `true`.** If `t` denotes what a result other than `true` denotes,
 `⌈t = true⌉` is empty: undefined, it denotes nothing; defined, it is a Bool other than `true`,
@@ -2400,10 +2400,10 @@ def ModelNotApplies {M : Type} (c : Semantics) (I : Interpretation KoreAML.Sym M
       ∀ m, (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c r.vars) t)).interpret I e m ↔ Res c I e v m
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hg : genWf c = true) (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c)
-include hI hg htr
+include hS hI hg htr
 
 /-- The substitution of a valuation that gives every variable the element of a value of its sort
 is well sorted and agrees with the valuation. -/
@@ -2626,9 +2626,9 @@ theorem ovlEqItem_mem {o : OvlSig} {kg : CtorSig} (ho : o ∈ c.ovls) (hkg : kg 
   unfold consItemsK
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨o, ho, List.mem_map.mpr ⟨kg, hkg, rfl⟩⟩))
 
-variable (hI : I ⊧ᴵP Γ c) [hO : OvlOK c]
+variable {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [hO : OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI htr
+include hS hI htr
 
 /-- **Normal forms in a model.** A constructor or an overloading symbol applied to the elements of
 values of its argument sorts that no function overload covers builds exactly the element of their
@@ -2734,7 +2734,7 @@ theorem norm_gs : ∀ (n : Nat) (k : CtorSig), OvlLaws.KnownSig c k → OvlLaws.
           exact ⟨fun ⟨x, hx, hm⟩ => by rw [(ihk x).mp hx] at hm; exact hm,
             fun hm => ⟨_, (ihk _).mpr rfl, hm⟩⟩
 
-omit hI hO htr in
+omit hS hI hO htr in
 theorem choose_list {α : Type} {n : Nat} {P : Nat → α → Prop} (h : ∀ i < n, ∃ a, P i a) :
     ∃ l : List α, l.length = n ∧ ∀ (i : Nat) a, l[i]? = some a → P i a := by
   induction n with

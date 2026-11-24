@@ -277,10 +277,10 @@ end
 /-! ## The graphs of a binary symbol on values -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
-omit [Inhabited M] hI in
+omit [Inhabited M] hS hI in
 theorem hook_some {f : Sym} (h : isHook f = true) (ws : List GroundTerm) : ∃ o, hook f ws = some o := by
   unfold isHook hook at h
   unfold hook
@@ -512,9 +512,9 @@ theorem axK_decomp {a b r m₁ m₂ x : M} (ha : InS I (c.sortName k.key) a) (hb
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   {k : CollSig} (R : MapReading c I k)
-include hI R
+include hS hI R
 
 /-- An entry, at values: `elem(⟦a⟧, ⟦b⟧)` is the one-entry map's element. -/
 theorem elem_valK {a b : GroundTerm} (ha : c.sortOf a = some k.key) (hb : c.sortOf b = some (valSort k)) (m : M) :
@@ -636,9 +636,9 @@ theorem MapRole.sig (R : MapReading c I k) {f : Sym} {k0 : CtorSig} (h : MapRole
   · exact ⟨R.sigs.2.1, rfl⟩
   · exact ⟨R.sigs.2.2, rfl⟩
 
-variable (hI : I ⊧ᴵP Γ c) (R : MapReading c I k) (hg : genWf c = true) [OvlOK c]
+variable {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) (R : MapReading c I k) (hg : genWf c = true) [OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI R hg htr
+include hS hI R hg htr
 
 /-- **A map collection's symbol holding a value's element.** If a value's element is what a
 symbol of `k` gives on elements of its argument sorts, the elements are values', on which the
@@ -681,8 +681,8 @@ end
 /-! ## The map collections of a semantics -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- The library's `Map` is read downwards. -/
 theorem mapReading_lib (hso : collSortOK c Srt.map = true) : MapReading c I mapColl where
@@ -1003,18 +1003,18 @@ structure ListReading (c : Semantics) {M : Type} [Inhabited M] (I : Interpretati
     c.collVal k.concat [.list k.sort [a], .list k.sort []] = some (.list k.sort [a])
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   {k : CollSig} (R : ListReading c I k)
-include hI R
+include hS hI R
 
-omit hI in
+omit hS hI in
 theorem list_tail {e : GroundTerm} {es : List GroundTerm} (hs : c.sortOf (.list k.sort (e :: es)) = some k.sort) :
     c.sortOf e = some k.key ∧ c.sortOf (.list k.sort es) = some k.sort := by
   have h := (sortOf_listK R.coll R.kind).mp hs
   exact ⟨h e (List.mem_cons_self ..),
     (sortOf_listK R.coll R.kind).mpr fun e' he' => h e' (List.mem_cons_of_mem _ he')⟩
 
-omit hI in
+omit hS hI in
 theorem list_one {a : GroundTerm} (ha : c.sortOf a = some k.key) : c.sortOf (.list k.sort [a]) = some k.sort :=
   (sortOf_listK R.coll R.kind).mpr fun e he => by rw [mem_one he]; exact ha
 
@@ -1120,9 +1120,9 @@ theorem ListRole.sig (R : ListReading c I k) {f : Sym} {k0 : CtorSig} (h : ListR
   · exact ⟨R.sigs.2.1, rfl⟩
   · exact ⟨R.sigs.2.2, rfl⟩
 
-variable (hI : I ⊧ᴵP Γ c) (R : ListReading c I k) (hg : genWf c = true) [OvlOK c]
+variable {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) (R : ListReading c I k) (hg : genWf c = true) [OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI R hg htr
+include hS hI R hg htr
 
 /-- **A list collection's symbol holding a value's element**, as `mapK_back`. -/
 theorem listK_back {f : Sym} {k0 : CtorSig} (hr : ListRole k f k0) {w : GroundTerm} (hw : c.sortOf w = some k0.result)
@@ -1174,8 +1174,8 @@ theorem hook_listConcat_eq (vs : List GroundTerm) :
       | [.list _ a, .list _ b] => some (.list Srt.list (a ++ b)) | _ => none) := rfl
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- The library's `List` is read downwards. -/
 theorem listReading_lib (hso : collSortOK c Srt.list = true) : ListReading c I listColl where
@@ -1440,18 +1440,18 @@ structure SetReading (c : Semantics) {M : Type} [Inhabited M] (I : Interpretatio
     c.collVal k.concat [.set k.sort [a], .set k.sort []] = some (.set k.sort [a])
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   {k : CollSig} (R : SetReading c I k)
-include hI R
+include hS hI R
 
-omit hI in
+omit hS hI in
 theorem set_tail {e : GroundTerm} {es : List GroundTerm} (hs : c.sortOf (.set k.sort (e :: es)) = some k.sort) :
     c.sortOf e = some k.key ∧ c.sortOf (.set k.sort es) = some k.sort := by
   obtain ⟨hso, h⟩ := (sortOf_setK R.coll R.kind).mp hs
   exact ⟨h e (List.mem_cons_self ..), (sortOf_setK R.coll R.kind).mpr
     ⟨elemsSorted_iff.mpr (elemsSorted_iff.mp hso).of_cons, fun e' he' => h e' (List.mem_cons_of_mem _ he')⟩⟩
 
-omit hI in
+omit hS hI in
 theorem set_one {a : GroundTerm} (ha : c.sortOf a = some k.key) : c.sortOf (.set k.sort [a]) = some k.sort :=
   (sortOf_setK R.coll R.kind).mpr ⟨rfl, fun e he => by rw [mem_one he]; exact ha⟩
 
@@ -1561,9 +1561,9 @@ theorem SetRole.sig (R : SetReading c I k) {f : Sym} {k0 : CtorSig} (h : SetRole
   · exact ⟨R.sigs.2.1, rfl⟩
   · exact ⟨R.sigs.2.2, rfl⟩
 
-variable (hI : I ⊧ᴵP Γ c) [OvlOK c] (R : SetReading c I k) (hg : genWf c = true)
+variable {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (R : SetReading c I k) (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI R hg htr
+include hS hI R hg htr
 
 /-- **A set collection's symbol holding a value's element**, as `mapK_back`. -/
 theorem setK_back {f : Sym} {k0 : CtorSig} (hr : SetRole k f k0) {w : GroundTerm} (hw : c.sortOf w = some k0.result)
@@ -1613,8 +1613,8 @@ theorem collOf_setColl (c : Semantics) : c.collOf Srt.set = some setColl := rfl
 theorem concatS_one (a : GroundTerm) : concatS [a] [] = some [a] := rfl
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- The library's `Set` is read downwards. -/
 theorem setReading_lib (hso : collSortOK c Srt.set = true) : SetReading c I setColl where
@@ -1718,7 +1718,7 @@ theorem HeadReading.sig {f : Sym} {k0 : CtorSig} (h : HeadReading c I f k0) : k0
 /-- **A collection pattern symbol holding a value's element.** If a value's element is what the
 symbol gives on elements of its argument sorts, the elements are values', on which the symbol's
 value (`collVal`) is the value. -/
-theorem head_back (hI : I ⊧ᴵP Γ c) (hg : genWf c = true) [OvlOK c]
+theorem head_back {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) (hg : genWf c = true) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {f : Sym} {k0 : CtorSig} (h : HeadReading c I f k0) {w : GroundTerm} (hw : c.sortOf w = some k0.result)
     {bs : List M} (hbl : bs.length = (k0.args.map c.sortName).length)
@@ -1733,9 +1733,9 @@ theorem head_back (hI : I ⊧ᴵP Γ c) (hg : genWf c = true) [OvlOK c]
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hph : patHooksApart c = true) (hcs : collsOK c = true) (hcso : collSortsOK c = true)
-include hI hph hcs hcso
+include hS hI hph hcs hcso
 
 /-- **Every symbol the downward reading covers reads a collection**: a map pattern symbol the
 library's `Map`, the library's set and list symbols its `Set` and `List`, a parameter implemented
@@ -1866,7 +1866,7 @@ section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- G-arity of a symbol with a signature in `Γ`, at elements of its argument sorts. -/
-theorem kernel_arity (hI : I ⊧ᴵP Γ c) [OvlOK c] {f : Sym} {k : CtorSig} (hkm : k ∈ kernelSyms c) (hkn : k.name = f)
+theorem kernel_arity {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {f : Sym} {k : CtorSig} (hkm : k ∈ kernelSyms c) (hkn : k.name = f)
     (hit0 : instDecode? (c.symName f) = none) {bs : List M} (hbl : bs.length = (k.args.map c.sortName).length)
     (hbs : ∀ (i : Nat) x s, bs[i]? = some x → (k.args.map c.sortName)[i]? = some s → InS I s x) {m : M}
     (hm : SymE I (c.symName f) bs m) : InS I (c.sortName k.result) m := by
@@ -1900,13 +1900,13 @@ theorem kernel_arity (hI : I ⊧ᴵP Γ c) [OvlOK c] {f : Sym} {k : CtorSig} (hk
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hph : patHooksApart c = true) (hcs : collsOK c = true) (hcso : collSortsOK c = true) (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
   (hvs : vs.length = vars.length)
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
-include hI hph hcs hcso hg htr hnm hvs hin
+include hS hI hph hcs hcso hg htr hnm hvs hin
 
 mutual
   /-- The elements of a pattern's translation, collection pattern symbols included, at a valuation
@@ -2006,13 +2006,13 @@ end
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hph : patHooksApart c = true) (hcs : collsOK c = true) (hcso : collSortsOK c = true) (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
   (hvs : vs.length = vars.length)
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
-include hI hph hcs hcso hg htr hnm hvs hin
+include hS hI hph hcs hcso hg htr hnm hvs hin
 
 mutual
   /-- **Collection patterns, downwards, in a model of `Γ`.** If the element of a value of a
@@ -2141,11 +2141,11 @@ end
 /-! ## Negated premises over map patterns -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hph : patHooksApart c = true) (hcs : collsOK c = true) (hcso : collSortsOK c = true) (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c)
-include hI hph hcs hcso hg htr
+include hS hI hph hcs hcso hg htr
 
 include hnm in
 /-- **The core lemma for clauses, collection patterns included**, in a model of `Γ`. At

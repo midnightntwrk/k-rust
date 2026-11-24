@@ -287,11 +287,11 @@ def TermsInSort (c : Semantics) {M : Type} [Inhabited M] (I : Interpretation Kor
     ∀ a, (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c vars) t)).interpret I e a → InS I (c.sortName s) a
 
 /-- Every model of `Γ c` has it (`rhsSort_at`). -/
-theorem termsInSort_of_model (hI : I ⊧ᴵP Γ c) [OvlOK c] (hg : genWf c = true) : TermsInSort c I :=
+theorem termsInSort_of_model {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hg : genWf c = true) : TermsInSort c I :=
   fun ht _ hin a ha => rhsSort_at hI hg fns_headsOK ht hin a ha
 
 /-- Every model of `Γ c` of a definition `coreOK` accepts has it. -/
-theorem termsInSort_of_core (h : c.coreOK = true) (hI : I ⊧ᴵP Γ c) : TermsInSort c I := by
+theorem termsInSort_of_core (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) : TermsInSort c I := by
   obtain ⟨-, -, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
   haveI : OvlOK c := hno
   intro vars tbl e t s ht hs hin a ha

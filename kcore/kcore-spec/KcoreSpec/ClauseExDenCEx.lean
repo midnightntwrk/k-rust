@@ -29,7 +29,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 
 open HoldsShape in
 /-- `eval_den_exRead` for a semantics `coreOKEx` accepts. -/
-theorem eval_den_exReadCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem eval_den_exReadCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     {f : Sym} {fn : Fn} {cl : Clause} {ws : List GroundTerm} {σ₀ : Subst} {r : Option GroundTerm}
     (hfn : c.lookupFn f = some fn) (hcl : cl ∈ fn.clauses) (hws : c.sortsOf ws = some fn.args)
     (hpats : sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args)
@@ -60,7 +60,7 @@ theorem eval_den_exReadCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true
       HoldsRead c I cl.vars.length σ₀ cl.post true)
     (e : Valuation M) (m : M) :
     (KoreAML.den (symApp c f (GroundTerm.koreList c ws))).interpret I e m ↔ Res c I e r m := by
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := hypSoundEx_of_coreEx h
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)
@@ -399,7 +399,7 @@ definition `coreOKEx` accepts that reads confined sorts: `eval_den_exReadCEx` wi
 facts from `sortedOKEx` (`clauseSorted`, `clausePlainEx`, `clauseExOK`); the existential variables
 being outside the left side (`clauseExOK`), those an instance varies are all of them. The sort
 predicates' clauses have none. -/
-theorem clauseExRead_of_coreEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c) :
+theorem clauseExRead_of_coreEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) :
     ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.exs ≠ [] → ClauseExRead c I fn cl := by
   intro fn hfn cl hcl hne
   rcases List.mem_append.mp hfn with hu | hp

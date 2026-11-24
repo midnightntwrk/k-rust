@@ -223,7 +223,7 @@ theorem overV_off {tbl : VarTable} {vars : List Srt} {σ : Subst} {e : Valuation
   show (if h : _ then _ else _) = _
   rw [dif_neg (fun ⟨i, hi, he⟩ => hx i hi he)]
 
-theorem overV_agrees (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable} {vars : List Srt} {σ : Subst} {e : Valuation M}
+theorem overV_agrees {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {tbl : VarTable} {vars : List Srt} {σ : Subst} {e : Valuation M}
     (hkeys : ∀ i < vars.length, canonKey c vars i ∈ tbl) (hσ : c.WellSorted vars σ) :
     Agrees c I tbl (canonVars c vars) σ (overV c I tbl vars σ e) := by
   intro i v hi hl m

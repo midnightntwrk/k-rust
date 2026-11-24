@@ -83,14 +83,14 @@ theorem clauseExRead_of_noExs {c : Semantics} {M : Type} [Inhabited M] {I : Inte
 
 section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
-variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
+variable [Inhabited M] {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
   (hph : patHooksApart c = true)
   (hcls : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c L ∧ ClauseOpenFactsQ c fn L cl)
   (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl)
   (hpreR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → HoldsShape.PreRead c I cl)
   (hexR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.exs ≠ [] → ClauseExRead c I fn cl)
 
-include hI hnn hsc hph hcls hneg hpreR hexR
+include hS hI hnn hsc hph hcls hneg hpreR hexR
 
 omit hpreR hexR in
 /-- A clause of a smaller priority, failing, with what `clause_den4Cl` reads of it. -/
@@ -101,6 +101,21 @@ theorem lowClQ {fn : Fn} {cl cl' : Clause} {ws : List GroundTerm} (hmem : fn ∈
       ExclEmptyCl c I fn cl' ∧ Fails c ws cl' ∧ ModelFailsCl c I cl' ws := by
   obtain ⟨L, -, hpats, hpre, -, -, hreqs, -⟩ := hcls fn hmem cl' hcl'
   exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht), hneg fn hmem cl' hcl', hf, hm⟩
+
+end
+
+section
+variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
+variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
+  (hph : patHooksApart c = true)
+  (hcls : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c L ∧ ClauseOpenFactsQ c fn L cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl)
+  (hpreR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → HoldsShape.PreRead c I cl)
+  (hexR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.exs ≠ [] → ClauseExRead c I fn cl)
+
+include hI hnn hsc hph hcls hneg hpreR hexR
+
+/-! The four-stage block below reads `ΓFallback` (`rest_den`, `sat_hookRes`), so it stays at `Γ`. -/
 
 mutual
   /-- **L3, functions, fourth stage.** A function of the semantics, at arguments of its sorts,

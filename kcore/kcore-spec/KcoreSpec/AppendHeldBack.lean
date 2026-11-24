@@ -52,7 +52,7 @@ at the valuation of its table that gives the formal arguments the elements `xs` 
 variables the elements `ys`, each of its sort: the valuation gives each key its element, and where
 the premise holds, the function's application to the formal arguments and the right side denote
 the same elements of the result sort. -/
-theorem clause_atElX (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
+theorem clause_atElX {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
     {fn : Fn} (hfnm : fn ∈ c.allFns) {cl : Clause} (hcl : cl ∈ fn.clauses)
     (hlow : lowerClauses fn cl = []) (hpre : cl.pre = .top) (hexs : cl.exs = [])
     (hpats : sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args)
@@ -183,7 +183,7 @@ theorem symApp_x01X {fn : Fn} (hargs : fn.args = [Srt.k, Srt.k]) (hite : (∀ ps
 
 /-- **`append(dotk, T) = T`, read at elements**: where `x0` is `dotk`'s element, `f(x0, x1)`
 holds only `x1`. -/
-theorem appendDot_atX (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
+theorem appendDot_atX {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
     {fn : Fn} (hfnm : fn ∈ c.allFns) (hargs : fn.args = [Srt.k, Srt.k]) (hres : fn.result = Srt.k)
     (hite : (∀ ps, symApp c fn.label ps = .app ⟨⟨c.symName fn.label⟩⟩ [] ps))
     {cl : Clause} (hcl : cl ∈ fn.clauses) (hlow : lowerClauses fn cl = [])
@@ -254,7 +254,7 @@ theorem appendDot_atX (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
 /-- **`append(kseq(I, KS), T) = kseq(I, append(KS, T))`, read at elements**: where `x0` is
 `kseq(i, ks)`'s element, an element of `f(x0, x1)` is `kseq(i, a)`'s for an element a of
 `f(ks, x1)`. -/
-theorem appendKseq_atX (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
+theorem appendKseq_atX {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
     {fn : Fn} (hfnm : fn ∈ c.allFns) (hargs : fn.args = [Srt.k, Srt.k]) (hres : fn.result = Srt.k)
     (hite : (∀ ps, symApp c fn.label ps = .app ⟨⟨c.symName fn.label⟩⟩ [] ps))
     {cl : Clause} (hcl : cl ∈ fn.clauses) (hlow : lowerClauses fn cl = [])
@@ -363,7 +363,7 @@ theorem fnCover_ctorX [hO : OvlOK c] (htr : ∀ a b d, (a, b) ∈ c.subsorts →
   cases h1
 
 /-- A function's application to elements of its argument sorts gives elements of its result sort. -/
-theorem symE_arityX (hI : I ⊧ᴵP Γ c) {fn : Fn} (hfnm : fn ∈ c.allFns) (hite : (∀ ps, symApp c fn.label ps = .app ⟨⟨c.symName fn.label⟩⟩ [] ps))
+theorem symE_arityX {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {fn : Fn} (hfnm : fn ∈ c.allFns) (hite : (∀ ps, symApp c fn.label ps = .app ⟨⟨c.symName fn.label⟩⟩ [] ps))
     {xs : List M} (hxs : All2 (fun s x => InS I s x) (fn.args.map c.sortName) xs) {a : M}
     (ha : SymE I (c.symName fn.label) xs a) : InS I (c.sortName fn.result) a := by
   have h := symArity_at hI (fn_sig_mem hfnm) KoreAML.val0 a (by
@@ -384,7 +384,7 @@ theorem symE_arityX (hI : I ⊧ᴵP Γ c) {fn : Fn} (hfnm : fn ∈ c.allFns) (hi
 /-- **K's `append` at a value, from its clauses**: in a model of `Γ`, where a value's element of
 sort K is in `f(x0, x1)` for elements x0, x1 of K, x0 and x1 are values' elements of sort K. By
 induction on the value, splitting x0 by K's no-junk item. -/
-theorem appendHeld_backCoreX (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) (hg : genWf c = true)
+theorem appendHeld_backCoreX {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c) (hg : genWf c = true)
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts) (hn : Model.NamesApartK c)
     (hrw : ∀ k ∈ c.params, k.raw = true → instDecode? (c.symName k.sig.name) = none)
     (hK : Srt.k ∈ consSorts c) (hgens : c.gens Srt.k = [.ctor kseqSigX, .ctor dotkSigX])
@@ -538,7 +538,7 @@ theorem appendHeldX_writes_irs {f : Sym} (h : c.appendHeldX f = true) :
 
 /-- **K's `append` has `HeldBack`** in a model of `Γ`: a symbol `appendHeldX` accepts, with the
 signature a right side's context gives it. -/
-theorem appendHeld_backX (hI : I ⊧ᴵP Γ c) [OvlOK c] (hsc : SortCtx c) (hnn : NamesNumbered c)
+theorem appendHeld_backX {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hsc : SortCtx c) (hnn : NamesNumbered c)
     (hg : genWf c = true) (hn : Model.NamesApartK c)
     (hrw : ∀ k ∈ c.params, k.raw = true → instDecode? (c.symName k.sig.name) = none)
     {f : Sym} {k : CtorSig} (hc : c.isCtor f = false) (hh : c.appendHeldX f = true)

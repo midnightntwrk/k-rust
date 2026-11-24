@@ -148,7 +148,7 @@ theorem fillV_keyCl {tbl : VarTable} {vars : List Srt} {is : List Nat} {a : M} {
 
 /-- **`⌈t = true⌉` at a sort S, under two tables**: where two valuations give each variable of t
 one element and S one sort, the translations denote one set. -/
-theorem reqPat_congrCl (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Var} {tbl tbl' : VarTable}
+theorem reqPat_congrCl {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {vs : List KoreAML.Var} {tbl tbl' : VarTable}
     {e e' : Valuation M} {S : Kore.KSort} {σS : M} (hS : ∀ a, (KoreAML.trSort tbl S).interpret I e a ↔ a = σS)
     (hS' : ∀ a, (KoreAML.trSort tbl' S).interpret I e' a ↔ a = σS) (hσS : IsSort I σS) {t : Term}
     (h : ∀ i ∈ varOccs t, e.evalEvar (tbl.ev (keyAt vs i)) = e'.evalEvar (tbl'.ev (keyAt vs i))) (m : M) :
@@ -168,7 +168,7 @@ theorem reqPat_congrCl (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Var} {
 
 /-- **`⌈φ = true⌉` read at another sort**: the predicate holds at every element of a sort where it
 holds at one element of another. -/
-theorem reqPat_resortCl (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable} {e : Valuation M} {S S' : Kore.KSort}
+theorem reqPat_resortCl {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {tbl : VarTable} {e : Valuation M} {S S' : Kore.KSort}
     {σS σS' : M} (hS : ∀ a, (KoreAML.trSort tbl S).interpret I e a ↔ a = σS) (hσS : IsSort I σS)
     (hS' : ∀ a, (KoreAML.trSort tbl S').interpret I e a ↔ a = σS') (hσS' : IsSort I σS')
     {tp : Kore.Pattern} {m m' : M} (hm' : Inh I σS' m')
@@ -184,7 +184,7 @@ theorem reqPat_resortCl (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable} {e : Va
   exact ⟨hm', h.2⟩
 
 /-- `⌈req = true⌉`, or `⊤` without a `requires`, at a sort holds at elements of that sort only. -/
-theorem reqPat_inhCl (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable} {e : Valuation M} {S : Kore.KSort} {σS : M}
+theorem reqPat_inhCl {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {tbl : VarTable} {e : Valuation M} {S : Kore.KSort} {σS : M}
     (hS : ∀ a, (KoreAML.trSort tbl S).interpret I e a ↔ a = σS) (hσS : IsSort I σS)
     (hfree : (KoreAML.trSort tbl S).isFreeEvar KoreAML.topVar = false) {req : Option Kore.Pattern} {m : M}
     (h : (KoreAML.tr ⟨tbl, []⟩ (reqPat S req)).interpret I e m) : Inh I σS m := by
