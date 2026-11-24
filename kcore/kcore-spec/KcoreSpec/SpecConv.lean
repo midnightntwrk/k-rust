@@ -252,7 +252,8 @@ def belowL (cs rs : List Nat) : Comp :=
   if cs.all (fun a => rs.all (fun b => decide (a < b))) then .yes
   else if cs.all (fun a => rs.all (fun b => decide (b ≤ a))) then .no else .unsure
 
-/-- Whether a rule of number `c` is tried before one of number `r`: `yes` where every candidate of
+/-- The test by candidates, each rule's taken on its own (`below` uses it where a number has no
+uniform reading): `yes` where every candidate of
 `c` is below every candidate of `r`, `no` where none is below any, `unsure` otherwise
 (`below_yes`, `below_no`). Each rule's candidates are taken on their own.
 - Against one number q, a rule stating numbers from N1 to N2 is `unsure` exactly where
@@ -263,15 +264,52 @@ def belowL (cs rs : List Nat) : Comp :=
 - An unread number is below q under some candidate and not under another for every q above 0; at
   q = 0 only a negative candidate is below (kk:t409-priority-not-numeral `[ruling.kore]`). No
   number is below it under every candidate, nor above it.
-- Two rules that each state two numbers: one reading of t410 moves both, so taking the candidates
-  apart is sound and may hold open a pair the two readings order alike ({40, 60} beside {50, 70}). -/
-def below (c r : Num) : Comp :=
+- Sound for every number, and exact against one number q. For two rules that each state two
+  numbers it may hold open a pair the readings order alike ({40, 60} beside {50, 70}): `below`. -/
+def belowC (c r : Num) : Comp :=
   match r.cands with
   | none => .unsure
   | some rs =>
     match c.cands with
     | some cs => belowL cs rs
     | none => if c = .unread false ∧ rs.all (fun b => decide (b = 0)) then .no else .unsure
+
+/-- A number with a uniform reading: one stated number, or the two of
+kk:t410-two-priority-attributes (two `priority` numbers, no owise) or of
+kk:t424-rewrite-owise-beside-another-priority (owise beside one `priority` number). Three or more
+stated numbers are candidates each (t410 (3), t424 (6)), and the entries name no reading that gives
+a middle one; an unread number's `unstated` reading is no one number. Those are tested by
+candidates (`belowC`). -/
+def Num.two : Num → Bool
+  | .is _ => true
+  | .clash [_, _] false => true
+  | .clash [_] true => true
+  | _ => false
+
+/-- The reading assignments: t410's reading (`priority-larger` or `priority-smaller`) and t424's
+(`priority-owise` or `priority-attribute`), each one reading for every rule of the text (t410 and
+t424 `[ruling.kore]` "Where it bears": "A reading gives every axiom of the form ..."). -/
+def uniformReadings : List (Bool × Bool) := [(false, false), (false, true), (true, false), (true, true)]
+
+theorem mem_uniformReadings (ρ : Bool × Bool) : ρ ∈ uniformReadings := by
+  rcases ρ with ⟨_ | _, _ | _⟩ <;> simp [uniformReadings]
+
+/-- `c`'s number is below `r`'s under the reading assignment `ρ`. -/
+def ltAt (c r : Num) (ρ : Bool × Bool) : Bool :=
+  match c.under ρ.1 ρ.2, r.under ρ.1 ρ.2 with
+  | some x, some y => decide (x < y)
+  | _, _ => false
+
+/-- Whether a rule of number `c` is tried before one of number `r`. Where both numbers have uniform
+readings (`Num.two`): `yes` where `c` is below `r` under every reading assignment, `no` where under
+none, `unsure` where two assignments part (`below_yes`, `below_no`, `below_unsure_parts`: exact).
+Two rules that each state two numbers move together under one reading, so {40, 60} beside {50, 70}
+is `yes`. Elsewhere the test by candidates (`belowC`). -/
+def below (c r : Num) : Comp :=
+  if c.two && r.two then
+    if uniformReadings.all (ltAt c r) then .yes
+    else if uniformReadings.all (fun ρ => !ltAt c r ρ) then .no else .unsure
+  else belowC c r
 
 /-- Whether `c` is a competitor of `r`: a rule standing at `r`'s sort, other than `r`, of a smaller
 number. Competitors are the rules of the rule's own sort (kk:t02-step-successors `[ruling.kore]`
@@ -365,9 +403,9 @@ def OpenWhy.keys (rs : List RuleAx) : OpenWhy → List String
 
 /-! ### The statement the competitor test meets -/
 
-theorem below_yes {c r : Num} {x y : Int} (h : below c r = .yes) (hx : c.Cand x) (hy : r.Cand y) :
+theorem belowC_yes {c r : Num} {x y : Int} (h : belowC c r = .yes) (hx : c.Cand x) (hy : r.Cand y) :
     x < y := by
-  unfold below at h
+  unfold belowC at h
   unfold Num.Cand at hx hy
   cases hr : r.cands with
   | none => rw [hr] at h; cases h
@@ -385,9 +423,9 @@ theorem below_yes {c r : Num} {x y : Int} (h : below c r = .yes) (hx : c.Cand x)
         exact Int.ofNat_lt.mpr this
       · split at h <;> cases h
 
-theorem below_no {c r : Num} {x y : Int} (h : below c r = .no) (hx : c.Cand x) (hy : r.Cand y) :
+theorem belowC_no {c r : Num} {x y : Int} (h : belowC c r = .no) (hx : c.Cand x) (hy : r.Cand y) :
     ¬ x < y := by
-  unfold below at h
+  unfold belowC at h
   unfold Num.Cand at hx hy
   cases hr : r.cands with
   | none => rw [hr] at h; cases h
@@ -468,21 +506,88 @@ theorem belowL_unsure_is (q : Nat) (cs : List Nat) :
         h2 (List.all_eq_true.mpr fun b hb => decide_eq_true (Nat.le_of_not_lt fun hlt => hne ⟨b, hb, hlt⟩))
       exact ⟨fun _ => ⟨e2, e1⟩, fun _ => rfl⟩
 
-/-- A reading's numbers: each rule (by its axiom index) has a candidate of its marks. -/
+/-- `z` is the number of `n` under the reading assignment `ρ`: the reading's number where `n` has
+uniform readings, a candidate otherwise. -/
+def Num.At (ρ : Bool × Bool) (n : Num) (z : Int) : Prop :=
+  (n.two = true → ∃ p : Nat, n.under ρ.1 ρ.2 = some p ∧ z = (p : Int)) ∧ n.Cand z
+
+/-- A uniform reading's numbers: one reading assignment for the whole text, and under it each rule
+(by its axiom index) has its number. -/
 def Numbering (rs : List RuleAx) (ν : Nat → Int) : Prop :=
-  ∀ c ∈ rs, (numOf c.ad.ax.attributes).Cand (ν c.ad.index)
+  ∃ ρ : Bool × Bool, ∀ c ∈ rs, (numOf c.ad.ax.attributes).At ρ (ν c.ad.index)
 
 /-- `c` is a competitor of `r` under a numbering: another rule standing at `r`'s sort, of a smaller
 number (kk:t02-step-successors `[ruling.kore]` (1)). -/
 def Competes (ν : Nat → Int) (r c : RuleAx) : Prop :=
   c.ad.index ≠ r.ad.index ∧ reaches c r.sort = true ∧ ν c.ad.index < ν r.ad.index
 
+theorem below_yes {c r : Num} {ρ : Bool × Bool} {x y : Int} (h : below c r = .yes)
+    (hx : c.At ρ x) (hy : r.At ρ y) : x < y := by
+  unfold below at h
+  split at h
+  · rename_i ht
+    simp only [Bool.and_eq_true] at ht
+    obtain ⟨p, hp, rfl⟩ := hx.1 ht.1
+    obtain ⟨q, hq, rfl⟩ := hy.1 ht.2
+    split at h
+    · rename_i hall
+      have := List.all_eq_true.mp hall ρ (mem_uniformReadings ρ)
+      simp only [ltAt, hp, hq] at this
+      exact Int.ofNat_lt.mpr (of_decide_eq_true this)
+    · split at h <;> cases h
+  · exact belowC_yes h hx.2 hy.2
+
+theorem below_no {c r : Num} {ρ : Bool × Bool} {x y : Int} (h : below c r = .no)
+    (hx : c.At ρ x) (hy : r.At ρ y) : ¬ x < y := by
+  unfold below at h
+  split at h
+  · rename_i ht
+    simp only [Bool.and_eq_true] at ht
+    obtain ⟨p, hp, rfl⟩ := hx.1 ht.1
+    obtain ⟨q, hq, rfl⟩ := hy.1 ht.2
+    split at h
+    · cases h
+    · split at h
+      · rename_i hall
+        have := List.all_eq_true.mp hall ρ (mem_uniformReadings ρ)
+        simp only [ltAt, hp, hq, Bool.not_eq_true', decide_eq_false_iff_not] at this
+        intro hlt; exact this (Int.ofNat_lt.mp hlt)
+      · cases h
+  · exact belowC_no h hx.2 hy.2
+
+/-- **Exact.** Where both numbers have uniform readings and the test is `unsure`, two reading
+assignments part: `c` is below `r` under one and not under the other. -/
+theorem below_unsure_parts {c r : Num} (hc : c.two = true) (hr : r.two = true)
+    (h : below c r = .unsure) : ∃ ρ ρ', ltAt c r ρ = true ∧ ltAt c r ρ' = false := by
+  unfold below at h
+  simp only [hc, hr, Bool.and_self, ite_true] at h
+  split at h
+  · cases h
+  · rename_i h1
+    split at h
+    · cases h
+    · rename_i h2
+      have e1 : ∃ ρ', ltAt c r ρ' = false := Classical.byContradiction fun hne =>
+        h1 (List.all_eq_true.mpr fun ρ _ => by
+          cases hl : ltAt c r ρ
+          · exact absurd ⟨ρ, hl⟩ hne
+          · rfl)
+      have e2 : ∃ ρ, ltAt c r ρ = true := Classical.byContradiction fun hne =>
+        h2 (List.all_eq_true.mpr fun ρ _ => by
+          cases hl : ltAt c r ρ
+          · rfl
+          · exact absurd ⟨ρ, hl⟩ hne)
+      obtain ⟨ρ, hρ⟩ := e2
+      obtain ⟨ρ', hρ'⟩ := e1
+      exact ⟨ρ, ρ', hρ, hρ'⟩
+
 /-- **The statement `compAt` meets.** Where a rule's sentence is not open, its competitors are the
-same under every reading: under each numbering, they are the rules of a smaller number at its sort
-under that numbering. -/
+same under every uniform reading: under each numbering, they are the rules of a smaller number at
+its sort under that numbering. (`ruleState_open_exact` is the converse.) -/
 theorem ruleState_competitors {rs : List RuleAx} {r : RuleAx} {cs : List RuleAx}
     (h : ruleState rs r = .ok cs) (hr : r ∈ rs) {ν : Nat → Int} (hν : Numbering rs ν) :
     ∀ c ∈ rs, (c ∈ cs ↔ Competes ν r c) := by
+  obtain ⟨ρ, hν⟩ := hν
   unfold ruleState at h
   split at h
   · cases h
@@ -560,6 +665,142 @@ theorem Num.under_cand {n : Num} {l o : Bool} {p : Nat} (h : n.under l o = some 
         · rcases foldMem min (fun a b => by omega) (a :: as) a with e | m
           · rw [e]; simp
           · exact m
+
+/-- What `numOf` gives: an unread number, one number, or a clash with a stated number. -/
+theorem numOf_cases (as : List Kore.AppPattern) :
+    (∃ neg, numOf as = .unread neg) ∨ (∃ n, numOf as = .is n) ∨
+    (∃ ns ow, numOf as = .clash ns ow ∧ ns ++ (if ow then [200] else []) ≠ []) := by
+  unfold numOf
+  dsimp only
+  split
+  · exact .inl ⟨_, rfl⟩
+  · split
+    · exact .inr (.inl ⟨_, rfl⟩)
+    · exact .inr (.inl ⟨_, rfl⟩)
+    · rename_i hnil _
+      refine .inr (.inr ⟨_, _, rfl, fun he => hnil ?_⟩)
+      rw [he]; rfl
+
+theorem Num.two_under {n : Num} (h : n.two = true) (l o : Bool) : ∃ p, n.under l o = some p := by
+  unfold Num.two at h
+  split at h
+  · exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
+  · cases o <;> exact ⟨_, rfl⟩
+  · cases h
+
+/-- A number of `n` under `ρ`: the reading's, or where the readings name none a stated one (50 for
+an unread number, `unread-is-50`). -/
+def Num.pick (ρ : Bool × Bool) (n : Num) : Nat :=
+  match n.under ρ.1 ρ.2 with
+  | some p => p
+  | none => match n.cands with
+    | some (a :: _) => a
+    | _ => 50
+
+theorem numOf_pick_at (as : List Kore.AppPattern) (ρ : Bool × Bool) :
+    (numOf as).At ρ (((numOf as).pick ρ : Nat) : Int) := by
+  refine ⟨fun h => ?_, ?_⟩
+  · obtain ⟨p, hp⟩ := Num.two_under h ρ.1 ρ.2
+    exact ⟨p, hp, by simp [Num.pick, hp]⟩
+  · cases hu : (numOf as).under ρ.1 ρ.2 with
+    | some p =>
+      have := Num.under_cand hu
+      simpa [Num.pick, hu] using this
+    | none =>
+      rcases numOf_cases as with ⟨neg, e⟩ | ⟨n, e⟩ | ⟨ns, ow, e, hne⟩
+      · rw [e]; unfold Num.Cand; simp [Num.cands, Num.pick, Num.under]
+      · rw [e] at hu; simp [Num.under] at hu
+      · rw [e] at hu ⊢
+        unfold Num.Cand
+        cases hcs : ns ++ (if ow = true then [200] else []) with
+        | nil => exact absurd hcs hne
+        | cons a t => simp [Num.cands, Num.pick, hu, hcs]
+
+theorem ltAt_pick {c r : Num} (hc : c.two = true) (hr : r.two = true) (ρ : Bool × Bool) :
+    ltAt c r ρ = decide (c.pick ρ < r.pick ρ) := by
+  obtain ⟨p, hp⟩ := Num.two_under hc ρ.1 ρ.2
+  obtain ⟨q, hq⟩ := Num.two_under hr ρ.1 ρ.2
+  simp [ltAt, Num.pick, hp, hq]
+
+/-- The numbering of a reading assignment: each rule's `pick`. -/
+def numberingAt (rs : List RuleAx) (ρ : Bool × Bool) (i : Nat) : Int :=
+  match rs.find? (fun x => decide (x.ad.index = i)) with
+  | some c => (((numOf c.ad.ax.attributes).pick ρ : Nat) : Int)
+  | none => 0
+
+/-- No two rules of the list share an axiom index (so of `rules k`, whose indices are the axioms'
+places in the text). -/
+def IndexInj (rs : List RuleAx) : Prop := ∀ a ∈ rs, ∀ b ∈ rs, a.ad.index = b.ad.index → a = b
+
+theorem numberingAt_eq {rs : List RuleAx} (hinj : IndexInj rs) {c : RuleAx} (hc : c ∈ rs)
+    (ρ : Bool × Bool) :
+    numberingAt rs ρ c.ad.index = (((numOf c.ad.ax.attributes).pick ρ : Nat) : Int) := by
+  unfold numberingAt
+  cases hf : rs.find? (fun x => decide (x.ad.index = c.ad.index)) with
+  | none =>
+    have := List.find?_eq_none.mp hf c hc
+    simp at this
+  | some c' =>
+    have hm := List.mem_of_find?_eq_some hf
+    have hp0 := List.find?_some hf
+    have hp : c'.ad.index = c.ad.index := of_decide_eq_true hp0
+    have := hinj c' hm c hc hp
+    subst this; rfl
+
+theorem numberingAt_numbering {rs : List RuleAx} (hinj : IndexInj rs) (ρ : Bool × Bool) :
+    Numbering rs (numberingAt rs ρ) :=
+  ⟨ρ, fun c hc => by rw [numberingAt_eq hinj hc]; exact numOf_pick_at _ ρ⟩
+
+/-- **Open ⇒ the readings part.** A rule's sentence is open only by a form (its own sort parameters
+or free set variable, or those of a rule that competes with it), by a number without uniform
+readings at its sort (unread, kk:t409-priority-not-numeral; three or more stated numbers), or
+because two uniform readings give it different competitors: some rule of its sort competes with it
+under one numbering and not under another. With `ruleState_competitors`: among rules whose numbers
+have uniform readings and whose forms can be carried, the sentence is open exactly when two uniform
+reading assignments give it different competitors. -/
+theorem ruleState_open_exact {rs : List RuleAx} {r : RuleAx} {w : OpenWhy} (hinj : IndexInj rs)
+    (hr : r ∈ rs) (h : ruleState rs r = .error w) :
+    ownWhy? r ≠ none ∨ ∃ c ∈ rs, c.ad.index ≠ r.ad.index ∧ reaches c r.sort = true ∧
+      ((below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) = .yes ∧ formOK c = false) ∨
+       ¬ ((numOf c.ad.ax.attributes).two = true ∧ (numOf r.ad.ax.attributes).two = true) ∨
+       ∃ ν ν', Numbering rs ν ∧ Numbering rs ν' ∧ Competes ν r c ∧ ¬ Competes ν' r c) := by
+  unfold ruleState at h
+  split at h
+  · rename_i w' hw; exact .inl (by rw [hw]; simp)
+  · split at h
+    · rename_i c hfind
+      have hc := List.mem_of_find?_eq_some hfind
+      have hu0 := List.find?_some hfind
+      have hu : compAt r c = .unsure := of_decide_eq_true hu0
+      refine .inr ⟨c, hc, ?_⟩
+      unfold compAt at hu
+      by_cases hi : c.ad.index = r.ad.index
+      · simp [hi] at hu
+      · by_cases hre : reaches c r.sort = true
+        · refine ⟨hi, hre, ?_⟩
+          simp only [hi, hre, ite_false, ite_true] at hu
+          cases hb : below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) with
+          | yes =>
+            rw [hb] at hu
+            by_cases hf : formOK c = true
+            · simp [hf] at hu
+            · exact .inl ⟨rfl, by simpa using hf⟩
+          | no => rw [hb] at hu; simp at hu
+          | unsure =>
+            by_cases ht : (numOf c.ad.ax.attributes).two = true ∧ (numOf r.ad.ax.attributes).two = true
+            · obtain ⟨ρ, ρ', h1, h2⟩ := below_unsure_parts ht.1 ht.2 hb
+              rw [ltAt_pick ht.1 ht.2] at h1 h2
+              refine .inr (.inr ⟨numberingAt rs ρ, numberingAt rs ρ', numberingAt_numbering hinj ρ,
+                numberingAt_numbering hinj ρ', ⟨hi, hre, ?_⟩, fun hcp => ?_⟩)
+              · rw [numberingAt_eq hinj hc, numberingAt_eq hinj hr]
+                exact Int.ofNat_lt.mpr (of_decide_eq_true h1)
+              · have := hcp.2.2
+                rw [numberingAt_eq hinj hc, numberingAt_eq hinj hr] at this
+                exact (of_decide_eq_false h2) (Int.ofNat_lt.mp this)
+            · exact .inr (.inl ht)
+        · simp [hi, hre] at hu
+    · cases h
 
 /-- The competitors of `r` under one reading of t410 and of t424 (`Num.under`), by axiom index:
 the other rules at its sort whose number under that reading is smaller. `none` where a number at
@@ -1263,6 +1504,18 @@ example : stepOpen (onlyText [rw "b" [p "x1"]]) = [] ∧
     stepOpen (onlyText [rw "b" [p "0"], rw "c" [p "+5"]]) = [.rule 2 .unread, .closure S .unread] ∧
     stepOpen (onlyText [rw "b" [p "0"], rw "c" [p "-1"]]) =
       [.rule 1 (.dependsOn 2), .rule 2 .unread, .closure S (.dependsOn 2)] := by
+  decide
+
+/-- Two rules that each state two numbers, {40, 60} beside {50, 70}: one reading of
+kk:t410-two-priority-attributes gives both their smaller numbers or both their larger, and the
+first is below the second under each, so nothing is open (the test by candidates held both open).
+{40, 60} beside {50, 55} parts: 40 is below 50 and 60 is not below 55. -/
+example : below (.clash [40, 60] false) (.clash [50, 70] false) = .yes ∧
+    belowC (.clash [40, 60] false) (.clash [50, 70] false) = .unsure ∧
+    below (.clash [40, 60] false) (.clash [50, 55] false) = .unsure ∧
+    stepOpen (onlyText [rw "b" [p "40", p "60"], rw "c" [p "50", p "70"]]) = [] ∧
+    idxs (onlyText [rw "b" [p "40", p "60"], rw "c" [p "50", p "70"]]) false false = [some [], some [1]] ∧
+    idxs (onlyText [rw "b" [p "40", p "60"], rw "c" [p "50", p "70"]]) true false = [some [], some [1]] := by
   decide
 
 /-! ### The texts of t410, t424 and t422, as data
