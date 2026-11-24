@@ -26,11 +26,10 @@
   (`stepClosureItem`). `NotApplies` under applied-blocks implies `NotApplies` under
   `kk:t03#undefined-rhs-does-not-block` (a competitor whose conditions fail fails under both), so a
   `StepBy` step is a step under both readings, and `specSound_t03` states the sentences over each
-  reading's theory, from the tie at that theory. Soundness is monotone in the theory
-  (`tieForwardOwn_mono`), and `TieCheck`'s theory is part of the text's theory under any
-  conventions' readings (`theory_sub_full`), so the tie the tree proves (`tieForwardOwn_of`, under
-  its three schema hypotheses) gives the sentences at both readings at once (`specSound_tieCheck`).
-  A tie at a theory with a t03 reading's items is not proved in the tree. Under undefined-rhs the text's
+  reading's theory, from the tie at that theory. The tie the tree proves (`tieForwardOwn_of`, under
+  its three schema hypotheses) is checked at the conventions' readings `Cs` it is run under, and
+  `specSound_tieCheck` gives the sentences over that theory. Soundness is monotone in the theory
+  (`tieForwardOwn_mono`). Under undefined-rhs the text's
   rule sentences are stronger than `Γc`'s, but its closure is weaker than `Γown`'s: where a
   competitor matches with its `requires` true and its right side undefined, the text gives a
   rule of a larger number a successor and `Γown`'s closure gives none. So the tie that asks the
@@ -176,11 +175,12 @@ theorem condDecided_of_none {c : Semantics} (hr : ∀ r ∈ c.rules, r.needsWitn
 
 /-! ## The text's theory with the readings, and the two t03 readings -/
 
-/-- The text's theory under the chosen readings: `specFull k` with `Spec.lean`'s readings `Rs`, the
-hook readings `Hs` and the conventions' readings `Cs`. -/
-def fullTheory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
+/-- The text's theory under the chosen readings: `TieCheck.theory` (`specFull k` with `Spec.lean`'s
+readings `Rs`, the hook readings `Hs` and the conventions' readings `Cs`), named here for the
+statements. -/
+abbrev fullTheory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
     (k : Kore.Definition) : Premises KoreAML.Sym :=
-  Spec.specFull k ∪ Spec.readingsFull k Rs Cs Hs
+  TieCheck.theory Rs Cs Hs k
 
 /-- **Soundness per step and the closed form, at each t03 reading** (Q1): for the theory with
 `kk:t03#applied-blocks` and the theory with `kk:t03#undefined-rhs-does-not-block` (each beside the
@@ -221,27 +221,17 @@ theorem tieForwardOwn_mono {T T' : Kore.Definition → Premises KoreAML.Sym}
   obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
   exact ⟨ss, ks, hd, fun M hM I hI => hown M hM I fun φ hφ => hI φ (hsub k φ hφ)⟩
 
-/-- `TieCheck`'s theory (`spec k ∪ readingsP k Rs Hs`) is part of the text's theory under any
-conventions' readings `Cs`: `specFull` adds the conventions' sentences, `readingsFull` their
-readings. -/
-theorem theory_sub_full (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId) (k : Kore.Definition) :
-    ∀ φ, TieCheck.theory Rs Hs k φ → fullTheory Rs Cs Hs k φ := by
-  rintro φ ((⟨it, hit, rfl⟩ | ⟨x, rfl⟩) | hR)
-  · exact .inl (.inl ⟨it, List.mem_append_left _ hit, rfl⟩)
-  · exact .inl (.inr ⟨x, rfl⟩)
-  · exact .inr (.inl hR)
-
-/-- **Soundness per step and the closed form at every conventions' reading, from `TieCheck`'s tie**
-(`tieForwardOwn_of`, under its three schema hypotheses): at a pair `tieCheck Rs` accepts, the
-sentences hold over `fullTheory Rs Cs Hs k` for every `Cs`, so at `kk:t03#applied-blocks` and at
-`kk:t03#undefined-rhs-does-not-block` alike. -/
+/-- **Soundness per step and the closed form, from `TieCheck`'s tie** (`tieForwardOwn_of`, under its
+three schema hypotheses): at a text `tieCheck Rs Cs` accepts, the sentences hold over
+`fullTheory Rs Cs Hs k`. The conventions' readings `Cs` (so the t03 reading) are those the tie was
+checked under. -/
 theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, TieCheck.tieCheck Rs k c = true → TieCheck.SchemaDvArity Rs Hs k c)
-    (hdom : ∀ k c, TieCheck.tieCheck Rs k c = true → TieCheck.SchemaDomains Rs Hs k c)
-    (hfb : ∀ k c, TieCheck.tieCheck Rs k c = true → TieCheck.SchemaFallback Rs Hs k c)
-    {k : Kore.Definition} {c : Semantics} (ht : TieCheck.tieCheck Rs k c = true) (h : c.coreOK = true)
+    (hdv : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaDvArity Rs Cs Hs k c)
+    (hdom : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaDomains Rs Cs Hs k c)
+    (hfb : ∀ k c, TieCheck.tieCheck Rs Cs k c = true → TieCheck.SchemaFallback Rs Cs Hs k c)
+    {k : Kore.Definition} {c : Semantics} (ht : TieCheck.tieCheck Rs Cs k c = true)
+    (h : c.coreOK = true)
     (hdet : FnDet c) {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
     (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
       (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
@@ -249,7 +239,8 @@ theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadin
     (fullTheory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
     (fullTheory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
     (r.exs = [] → fullTheory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val))) :=
-  have hT := tieForwardOwn_mono (TieCheck.tieForwardOwn_of Rs Hs hdv hdom hfb) (theory_sub_full Rs Cs Hs)
+  have hT : TieForwardOwn (fullTheory Rs Cs Hs) (TieCheck.tieCheck Rs Cs) :=
+    TieCheck.tieForwardOwn_of Rs Cs Hs hdv hdom hfb
   ⟨(specSound_step _ hT ht h hdet hs hw hc).1, (specSound_step _ hT ht h hdet hs hw hc).2,
     fun hex => specSound_closed _ hT ht h hdet hs hex hw hc⟩
 
