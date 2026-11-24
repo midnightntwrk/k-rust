@@ -3,7 +3,7 @@
 
 use k_rust_kore::kore::ast::Sentence;
 use k_rust_kore::kore::canonical::{
-    alpha_normalize_generated_variables, drop_attributes, equal_modulo,
+    alpha_normalize_generated_variables, drop_attributes, equal_modulo, order_connective_operands,
     renumber_generated_variables,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
@@ -114,4 +114,21 @@ fn the_digest_renaming_counts_on_past_a_kept_name() {
     );
     assert_eq!(digest(&sentences[13]), digest(&sentences[14]));
     assert_eq!(digest(&sentences[13]), digest(&sentences[13]));
+}
+
+/// An owise equation's competitors written in two orders are one sentence once its connectives'
+/// operands are ordered (KB-6), and KB-3's equality still tells them apart without that step.
+#[test]
+fn ordered_operands_make_one_sentence_of_two_disjunct_orders() {
+    let definition = parse_definition(include_str!("fixtures/canonical-operands.kore")).unwrap();
+    assert_eq!(violations(&definition), []);
+    let sentences = &definition.modules[0].sentences;
+    let ordered = |index: usize| {
+        let mut sentence = sentences[index].clone();
+        order_connective_operands(&mut sentence);
+        sentence
+    };
+    assert!(!equal_modulo(&sentences[5], &sentences[6], &[]));
+    assert!(equal_modulo(&ordered(5), &ordered(6), &[]));
+    assert!(!equal_modulo(&ordered(5), &ordered(7), &[]));
 }

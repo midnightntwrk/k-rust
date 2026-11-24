@@ -201,6 +201,9 @@ One sentence, as `sentences()` or `parseKoreSentences` gives it, can be printed 
 - `koreSentenceAttributeString(sentence, key)` gives the string an attribute written with one
   string argument holds (a `Source` attribute's path, a `label`'s name), or `null`. `key` is the
   attribute symbol's name as KORE writes it (`org'Stop'kframework'Stop'attributes'Stop'Source`).
+- `orderConnectiveOperands(sentence)` gives the sentence with the operands of each `\and` and
+  `\or` of its pattern flattened and ordered. Both are associative and commutative, so the
+  sentence keeps its theory; attributes and variable names are left as they are.
 - `koreSentencesEqual(left, right, dropAttributes)` says whether two sentences are equal once
   each leaves out those attributes and has its generated variables renumbered. Nothing else is
   identified: the order of binders, operands and attributes, and the other variables' names, must

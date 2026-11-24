@@ -14,6 +14,7 @@ import {
   koreSentenceAttributeStringNative,
   koreSentencesEqualNative,
   openRunnableDefinitionNative,
+  orderConnectiveOperandsNative,
   parseKoreDefinitionNative,
   parseKastNative,
   parseKoreNative,
@@ -3014,6 +3015,16 @@ export function printKoreSentence(sentence: KoreSentence, options: KoreSentenceP
  */
 export function renumberGeneratedVariables(sentence: KoreSentence): KoreSentence {
   return JSON.parse(renumberGeneratedVariablesNative(JSON.stringify(sentence))) as KoreSentence
+}
+
+/**
+ * The sentence with the operands of each conjunction and disjunction of its pattern flattened and
+ * ordered. Both connectives are associative and commutative, so the sentence keeps its theory; its
+ * attributes and variable names are left as they are. `koreSentencesEqual` does not take this
+ * step; compare `orderConnectiveOperands` of each side where operand order should not count.
+ */
+export function orderConnectiveOperands(sentence: KoreSentence): KoreSentence {
+  return JSON.parse(orderConnectiveOperandsNative(JSON.stringify(sentence))) as KoreSentence
 }
 
 /**

@@ -18,6 +18,7 @@ const {
   decodeKoreLabel,
   koreSentenceAttributeString,
   koreSentencesEqual,
+  orderConnectiveOperands,
   parseKoreSentences,
   printKoreSentence,
   renumberGeneratedVariables,
@@ -210,4 +211,13 @@ test('an attribute written with one string reads as that string', () => {
     .map((located) => located.sentence)
   assert.equal(koreSentenceAttributeString(sentences[4], 'label'), 'first')
   assert.equal(koreSentenceAttributeString(sentences[7], 'label'), null)
+})
+
+test('operands in another order compare equal once ordered, and only then', () => {
+  const sentences = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-operands.kore'))
+    .sentences()
+    .map((located) => located.sentence)
+  assert.ok(!koreSentencesEqual(sentences[5], sentences[6]))
+  assert.ok(koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[6])))
+  assert.ok(!koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[7])))
 })

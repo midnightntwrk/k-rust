@@ -791,6 +791,18 @@ pub fn renumber_generated_variables_native(sentence: String) -> Result<String> {
     ))
 }
 
+/// One sentence, as KORE definition JSON v1's `Sentence`, with the operands of each `\and` and
+/// `\or` of its pattern flattened and ordered (KB-6, `kore::canonical::order_connective_operands`).
+/// Both connectives are associative and commutative, so the sentence keeps its theory.
+#[napi]
+pub fn order_connective_operands_native(sentence: String) -> Result<String> {
+    let mut sentence = read_sentence_json(&sentence)?;
+    k_rust::kore::canonical::order_connective_operands(&mut sentence);
+    Ok(k_rust::kore::definition_json::sentence_to_string(
+        &sentence, false,
+    ))
+}
+
 /// Whether two sentences, as KORE definition JSON v1's `Sentence`, are equal once each leaves
 /// out the attribute keys `drop_attributes` names and has its generated variables renumbered
 /// (KB-3, `kore::canonical::equal_modulo`); nothing else is identified.

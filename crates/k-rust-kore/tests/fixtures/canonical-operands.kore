@@ -1,0 +1,13 @@
+[]
+module M
+  sort SortS{} []
+  sort SortBool{} []
+  symbol f{}(SortS{}) : SortS{} [function{}()]
+  symbol c{}() : SortS{} [constructor{}()]
+  symbol d{}() : SortS{} [constructor{}()]
+  // 5 and 6: an owise equation whose competitors' disjunction is written in two orders
+  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\exists{R} (Var'Unds'Gen0:SortS{}, \and{R} (\in{SortS{}, R} (X0:SortS{}, c{}()), \top{R}())), \exists{R} (Var'Unds'Gen1:SortS{}, \and{R} (\in{SortS{}, R} (X0:SortS{}, d{}()), \top{R}())))), \in{SortS{}, R} (X0:SortS{}, X:SortS{})), \equals{SortS{}, R} (f{}(X0:SortS{}), X:SortS{})) [owise{}()]
+  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\exists{R} (Var'Unds'Gen3:SortS{}, \and{R} (\in{SortS{}, R} (X0:SortS{}, d{}()), \top{R}())), \exists{R} (Var'Unds'Gen2:SortS{}, \and{R} (\in{SortS{}, R} (X0:SortS{}, c{}()), \top{R}())))), \in{SortS{}, R} (X0:SortS{}, X:SortS{})), \equals{SortS{}, R} (f{}(X0:SortS{}), X:SortS{})) [owise{}()]
+  // 7: another disjunction, not an order of 5's: its second disjunct reads X where 5's reads X0
+  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\in{SortS{}, R} (X0:SortS{}, c{}()), \in{SortS{}, R} (X:SortS{}, d{}()))), \in{SortS{}, R} (X0:SortS{}, X:SortS{})), \equals{SortS{}, R} (f{}(X0:SortS{}), X:SortS{})) [owise{}()]
+endmodule []
