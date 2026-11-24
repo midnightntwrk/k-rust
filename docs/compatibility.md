@@ -1054,13 +1054,13 @@ The two readings have different KORE and different proof behavior; a specificati
 ## Grammar scope of token precedence
 
 A regular-expression terminal is one lexeme, and the `prec(N)` attribute orders lexemes when the scanner must choose between tokens of equal length (K user manual, "`prec` attribute"); two token productions with the same regular expression and different precedences therefore give one lexeme two contradictory orders, and Rust rejects that grammar ("Inconsistent token precedence detected.").
+Whether two productions that write one regular expression give the lexer one lexeme or two is unsettled in the catalogue (`kk:t429-token-two-prec-int-syntax`, readings per-production, max-prec and error); this rejection is its reading error, and it names both productions with their precedences.
 Rust judges each module's grammar in the view its own imports give it: a sentence denotes in the syntax its own module sees, and the main module's grammar is checked even when the module has no rules.
 The imports compilation adds for configuration support are imports like any other: a main module that sees no configuration imports `DEFAULT-CONFIGURATION`, a module that declares a configuration imports `MAP`, and a module sees what these export to it, no more.
 `MAP` imports `INT-SYNTAX` privately, so these imports give a view the sort `Int` but not `Int`'s lexeme.
 The cells compilation adds to the configuration (the counter cell `<generatedCounter>`, see "Compiler-resolved fresh constants") are in exactly the views that hold a cell of the configuration: a module that sees no configuration can name none of its cells, the added ones included.
 A module that imports `INT-SYNTAX` and declares `syntax Foo ::= r"[0-9]+" [token]` is rejected; a module that declares the same production and imports nothing is accepted, since `Int`'s `[0-9]+` (with `prec(2)`) is not in its view, and a program or pattern written in it reads `12` as `Foo`.
-The pinned K frontend rejects the second definition as well (`checks/invalidPrec.k`), naming `Int`'s token from domains.md, which reaches the main module only through modules compilation adds to it.
-In Rust no scanner holds both `Foo`'s and `Int`'s `[0-9]+`, so the definition gives no lexeme two orders; the conformance expectations record that recipe as `compiler-added-grammar`.
+The pinned K frontend refuses the second definition as well; see [Token precedence outside every parser](#token-precedence-outside-every-parser).
 
 A literal terminal is a lexeme as well.
 The manual's default precedence, 0, is the default of regular-expression tokens; a literal without `prec` has the largest precedence, so that a keyword wins over a regular-expression token of the same length (`if` over an identifier), which every grammar with keywords needs.
@@ -1097,6 +1097,15 @@ That warning is shown only under `--warnings all`, since K's own `Id` (`prec(1)`
 A sort cast written on any occurrence of the variable (`F:KoreId`) silences both: a cast on a variable is how K text declares one, so the author has stated a variable there.
 The cast that sort inference puts around an unannotated `F` does not count; the checks tell the two apart because only the written one is located in the source.
 (`an_unused_variable_spelled_as_a_token_of_its_sort_names_the_token_literal`, `a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported`, `a_variable_no_token_spells_at_its_place_is_not_reported_as_shadowing_one` and `a_variable_written_with_a_sort_cast_is_not_reported_as_shadowing_a_token` in [definition_checks.rs](../crates/k-rust/tests/definition_checks.rs).)
+
+## Token precedence outside every parser
+
+`checks/invalidPrec.k` is one module that imports nothing and declares `syntax Foo ::= r"[0-9]+" [token]`; the catalogue settles what that text means (`kk:t428-token-two-prec`).
+An import makes a module contain the sentences of the module it imports, and a sentence of a required file such as domains.md enters a module only through an import; `Int`'s `r"[0-9]+" [prefer, token, prec(2)]` is a sentence of `UNSIGNED-INT-SYNTAX`, which `INT-SYNTAX` imports.
+Neither the module nor any module K adds to it imports `UNSIGNED-INT-SYNTAX`: `DEFAULT-CONFIGURATION` imports `BASIC-K` alone, `DEFAULT-LAYOUT` declares layout, and the modules K adds for a stream cell, a strict production or a `locations` sort are not added, since the text has none of these; of the modules that parse rules, configurations and contexts, only `K-LOCATIONS`, used for a `locations` sort, imports `INT-SYNTAX`.
+So no parser of the text, of programs or of rules, has a second production of that regular expression in view: `Foo`'s is the one token production that matches a digit string, at the default precedence 0, and the text is valid under every reading of `kk:t429-token-two-prec-int-syntax` ([Grammar scope of token precedence](#grammar-scope-of-token-precedence)), with a digit string lexed as a token of sort `Foo`.
+The pinned frontend refuses the definition with "Inconsistent token precedence detected", located at `Int`'s production in domains.md, a module the text does not import, and writes no definition; the catalogue rules that refusal a frontend difference.
+k-rust compiles the definition, and `krun --sort Foo -e 12` over it runs to `<k> 12 </k>` with `12` a `Foo` token; the conformance expectations record the recipe as `token-precedence-frontend-difference`.
 
 ## Token regex line anchors
 
