@@ -979,7 +979,9 @@ pub fn generated(id: &str) -> Option<&'static Generated> {
 ///   rule writes as one term, a `?` group's, is printed so);
 /// - the cells that hold the child (its instance or group, and a collection's own cell around the
 ///   instance) are taken away where they hold nothing else but frames, `...`, and cells whose
-///   content is `_`, which match whatever their cell holds as a frame does;
+///   content is a wildcard, `_:S` (`_` without a sort), which match whatever their cell holds as
+///   a frame does: the record around a child writes its other cells `..`, which KRS emits as the
+///   wildcard of each cell's own sort;
 /// - the child's cell is renamed its twin's.
 ///
 /// What the holders add is the child's place, not its spelling: an instance or a present group
@@ -1132,7 +1134,7 @@ fn unwrapped(sentence: &str, child: &str, twin: &str) -> Option<String> {
             .collect::<Vec<_>>();
         if siblings
             .iter()
-            .any(|sibling| sentence[sibling.inner.clone()].trim() != "_")
+            .any(|sibling| !wildcard(sentence[sibling.inner.clone()].trim()))
         {
             return None;
         }
@@ -1170,6 +1172,14 @@ fn unwrapped(sentence: &str, child: &str, twin: &str) -> Option<String> {
 
 /// Whether `text`, between a holder's tags and the cells it holds, holds nothing but frames:
 /// whitespace and K's `...`.
+/// Whether `text` is one wildcard: `_`, or `_:S` with `S` a sort name.
+fn wildcard(text: &str) -> bool {
+    text == "_"
+        || text.strip_prefix("_:").is_some_and(|sort| {
+            !sort.is_empty() && sort.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        })
+}
+
 fn frames_only(text: &str) -> bool {
     text.split_whitespace().all(|word| word == "...")
 }
@@ -1672,6 +1682,16 @@ mod tests {
             projection(&open, "gl", "tl"),
             Some(vec!["<k> c </k>\n<tl> L:List </tl>".to_owned()])
         );
+        // As KRS writes them, with their cells' sorts.
+        let typed = [
+            "<k> c </k>\n<gg> <gk> _:K </gk> <gl> L:List </gl> <gn> _:Int </gn> </gg>".to_owned(),
+        ];
+        assert_eq!(
+            projection(&typed, "gl", "tl"),
+            Some(vec!["<k> c </k>\n<tl> L:List </tl>".to_owned()])
+        );
+        let named = ["<k> c </k>\n<gg> <gk> K:K </gk> <gl> L:List </gl> </gg>".to_owned()];
+        assert_eq!(projection(&named, "gl", "tl"), None);
         // A rewrite of the whole holder that keeps its other cells is the child's rewrite.
         let whole = ["<k> c </k>\n(<og> <ok> V1:K </ok> <ol> _ </ol> </og> => <og> <ok> V1:K </ok> <ol> ListItem(V0:Int) </ol> </og>)".to_owned()];
         assert_eq!(

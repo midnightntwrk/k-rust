@@ -324,7 +324,7 @@ fn existential_and_fresh_binders_keep_their_declared_sort() {
     expect_test::expect![[r#"
         [
             "<k> op 1 => op ?V:Int ... </k>",
-            "<k> put Name:Id _ => .K ... </k> <env> E:Map => E:Map [ Name:Id <- ?W:Int ] </env>",
+            "<k> put Name:Id _:Stmt => .K ... </k> <env> E:Map => E:Map [ Name:Id <- ?W:Int ] </env>",
             "<k> op 2 => .K ... </k> <stack> L:List => ListItem(!N:Int) L:List </stack>",
         ]
     "#]]
@@ -650,7 +650,7 @@ fn a_k_item_occurrence_chooses_no_operator_and_overlaps_every_sort() {
     );
     assert_eq!(
         rule(&emitted(target.path(), &manifest), "sum"),
-        "<k> hold ( X:Int ) ~> pair ( X:Int , Y:Int ) => .K ... </k> <acc> _ => X:Int +Int Y:Int </acc>"
+        "<k> hold ( X:Int ) ~> pair ( X:Int , Y:Int ) => .K ... </k> <acc> _:Int => X:Int +Int Y:Int </acc>"
     );
 }
 
@@ -767,7 +767,7 @@ fn back(k::term![Back([a, rest @ ..])]: Term<List>) -> Term<List> {
     expect_test::expect![[r#"
         (
             [
-                "<k> op 1 => .K ... </k> <queue> ListItem(_) Krs_RestQueue:List => Krs_RestQueue:List </queue>",
+                "<k> op 1 => .K ... </k> <queue> ListItem(_:KItem) Krs_RestQueue:List => Krs_RestQueue:List </queue>",
                 "<k> op 2 => .K ... </k> <queue> ListItem(A:KItem) Krs_RestQueue:List => Krs_RestQueue:List ListItem(A:KItem) </queue>",
                 "<k> op 3 => .K ... </k> <queue> ListItem(A:KItem) ListItem(B:KItem) Krs_RestQueue:List => ListItem(B:KItem) ListItem(A:KItem) Krs_RestQueue:List </queue>",
                 "<k> op 4 => .K ... </k> <queue> ListItem(_X:KItem) Rest:List => Rest:List </queue>",
@@ -777,13 +777,13 @@ fn back(k::term![Back([a, rest @ ..])]: Term<List>) -> Term<List> {
                 "<k> op 8 => .K ... </k> <raw> Kk:Int |-> Vv:KItem ... </raw> <acc> Kk:Int </acc> <raw2> R2:Map => R2:Map [ Kk:Int <- Vv:KItem ] </raw2>",
                 "<k> op 9 => (Q:List [ 0 ]) ... </k> <queue> Q:List </queue>",
                 "<k> op 10 => .K ... </k> <queue> Q:List </queue> <raw2> R:Map => R:Map [ 0 <- (Q:List [ 0 ]) ] </raw2>",
-                "<k> op 11 => .K ... </k> <queue> ListItem(A:Int) Krs_RestQueue:List => Krs_RestQueue:List </queue> <acc> _ => A:Int </acc>",
+                "<k> op 11 => .K ... </k> <queue> ListItem(A:Int) Krs_RestQueue:List => Krs_RestQueue:List </queue> <acc> _:Int => A:Int </acc>",
                 "<k> op 12 ~> Tail:K => .K ~> Tail:K </k> <queue> ListItem(A:KItem) Rest:List => Rest:List ListItem(A:KItem) </queue>",
-                "<k> op 13 ~> Tail:K => .K ~> Tail:K </k> <queue> ListItem(_) Rest:List => Rest:List </queue>",
+                "<k> op 13 ~> Tail:K => .K ~> Tail:K </k> <queue> ListItem(_:KItem) Rest:List => Rest:List </queue>",
             ],
             [
                 "rule back ( ListItem(A:KItem) Rest:List ) => Rest:List ListItem(A:KItem)",
-                "rule first ( ListItem(X:KItem) _ ) => X:KItem",
+                "rule first ( ListItem(X:KItem) _:List ) => X:KItem",
                 "rule rotated ( L:List ) => L:List",
                 "rule rotated ( ListItem(A:KItem) Rest:List ) => Rest:List ListItem(A:KItem)",
             ],
@@ -858,6 +858,6 @@ fn an_operator_on_bare_elements_names_the_narrowing() {
     );
     assert_eq!(
         rule(&emitted(target.path(), &manifest), "sum"),
-        "<k> op 1 => .K ... </k> <queue> ListItem(A:Int) Krs_RestQueue:List ListItem(Z:Int) </queue> <acc> _ => A:Int +Int Z:Int </acc>"
+        "<k> op 1 => .K ... </k> <queue> ListItem(A:Int) Krs_RestQueue:List ListItem(Z:Int) </queue> <acc> _:Int => A:Int +Int Z:Int </acc>"
     );
 }

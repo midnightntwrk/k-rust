@@ -339,9 +339,9 @@ fn brackets_emit_the_k_of_the_list_terms_they_denote() {
     assert_eq!(bracket_k, explicit_k);
     for sentence in [
         "rule pair ( A:Int , B:Int ) => ListItem(A:Int) ListItem(B:Int)",
-        "rule lastOf ( _ ListItem(Z:Int) ) => Z:Int",
-        "rule ends ( ListItem(A:Int) _ ListItem(Z:Int) ) => A:Int +Int Z:Int",
-        "rule firstOf ( ListItem(X:Int) _ ) => X:Int",
+        "rule lastOf ( _:List ListItem(Z:Int) ) => Z:Int",
+        "rule ends ( ListItem(A:Int) _:List ListItem(Z:Int) ) => A:Int +Int Z:Int",
+        "rule firstOf ( ListItem(X:Int) _:List ) => X:Int",
         "rule wrapped ( V:Int ) => wrap ( ListItem(V:Int) ListItem(1) )",
         "rule around ( V:Int , L:List ) => ends ( ListItem(V:Int) L:List ListItem(V:Int) )",
         "rule triple ( V:Int ) => ListItem(V:Int) ListItem(2) ListItem(V:Int)",
@@ -349,7 +349,7 @@ fn brackets_emit_the_k_of_the_list_terms_they_denote() {
         "<queue> ListItem(A:Int) Mid:List ListItem(Z:Int) => ListItem(Z:Int) Mid:List ListItem(A:Int) </queue>",
         "<queue> ListItem(A:Int) Rest:List => Rest:List ListItem(A:Int) </queue>",
         "<logs> Logs:List => Logs:List ListItem(E:Int) </logs>",
-        "<queue> ListItem(_) => .List </queue>",
+        "<queue> ListItem(_:Int) => .List </queue>",
         "<queue> ListItem(1) ListItem(2) ListItem(3) => ListItem(2) ListItem(3) </queue>",
         "<queue> ListItem(1) ListItem(2) => ListItem(2) ListItem(1) </queue>",
     ] {

@@ -690,7 +690,7 @@ fn an_initializer_holds_what_a_result_holds() {
     );
     let definition = emit(target.path(), &manifest);
     expect_test::expect![[r"
-        <k> $PGM:Exp ~> wrap ( $P:Exp ) ~> ( #let pair ( A:Int , B:Int ) = $P:Exp #in pair ( B:Int , A:Int ) ) ~> ( pair ( _ , _ ) :=K $P:Exp ) ~> ( pair ( _ , _ ) :=K $PGM:Exp ) ~> isInt($V:Val) ~> ( #let pair ( _ , B_2:Int ) = $P:Exp #in pair ( 5 , B_2:Int ) ) ~> ( #let pair ( A_2:Int , _ ) = pair ( 1 , 2 ) #in pair ( A_2:Int , 7 ) ) </k>
+        <k> $PGM:Exp ~> wrap ( $P:Exp ) ~> ( #let pair ( A:Int , B:Int ) = $P:Exp #in pair ( B:Int , A:Int ) ) ~> ( pair ( _:Int , _:Int ) :=K $P:Exp ) ~> ( pair ( _:Int , _:Int ) :=K $PGM:Exp ) ~> isInt($V:Val) ~> ( #let pair ( _:Int , B_2:Int ) = $P:Exp #in pair ( 5 , B_2:Int ) ) ~> ( #let pair ( A_2:Int , _:Int ) = pair ( 1 , 2 ) #in pair ( A_2:Int , 7 ) ) </k>
         <proj> {$V:Val}:>Int </proj>
         <flag> true </flag>"]]
     .assert_eq(&configuration(&definition));
@@ -806,7 +806,7 @@ fn a_leaf_cell_s_whole_value_is_cast_to_the_cell_s_sort() {
             "k::matches!(p, ExpSyntax::Pair(_, _))",
             [
                 "<proj> ( #let W:Val = $V:Val #in {W:Val}:>Int ):Int </proj>",
-                "<flag> ( pair ( _ , _ ) :=K $P:Exp ):Bool </flag>",
+                "<flag> ( pair ( _:Int , _:Int ) :=K $P:Exp ):Bool </flag>",
             ],
             ["<proj> 7 </proj>", "<flag> true </flag>"],
         ),
@@ -926,9 +926,9 @@ fn an_initializer_reads_its_variables_inside_local_terms() {
     );
     let definition = emit(target.path(), &manifest);
     expect_test::expect![[r"
-        <k> $PGM:Exp ~> ( #let Q:Int = 1 #in $P:Exp ) ~> ( #let Q_2:Int = 3 #in ( #let pair ( _ , B:Int ) = $P:Exp #in pair ( Q_2:Int , B:Int ) ) ) ~> ( #let Q_3:Int = 1 #in ( pair ( _ , _ ) :=K $P:Exp ) ) ~> ( #let Q_4:Val = $V:Val #in {$P:Exp}:>Exp ) ~> ( pair ( 1 , _ ) :=K $P:Exp ) ~> ( #let pair ( A:Int , _ ) = $P:Exp #in A:Int ) </k>
+        <k> $PGM:Exp ~> ( #let Q:Int = 1 #in $P:Exp ) ~> ( #let Q_2:Int = 3 #in ( #let pair ( _:Int , B:Int ) = $P:Exp #in pair ( Q_2:Int , B:Int ) ) ) ~> ( #let Q_3:Int = 1 #in ( pair ( _:Int , _:Int ) :=K $P:Exp ) ) ~> ( #let Q_4:Val = $V:Val #in {$P:Exp}:>Exp ) ~> ( pair ( 1 , _:Int ) :=K $P:Exp ) ~> ( #let pair ( A:Int , _:Int ) = $P:Exp #in A:Int ) </k>
         <proj> {$V:Val}:>Int </proj>
-        <flag> ( pair ( _ , _ ) :=K $P:Exp ) andThenBool true </flag>"]].assert_eq(&configuration(&definition));
+        <flag> ( pair ( _:Int , _:Int ) :=K $P:Exp ) andThenBool true </flag>"]].assert_eq(&configuration(&definition));
 
     let program = manifest.with_file_name("program.txt");
     fs::write(&program, "done").unwrap();
@@ -1076,8 +1076,8 @@ fn an_initializer_reads_a_structured_input_s_fields_with_let() {
     let definition = emit(target.path(), &manifest);
     expect_test::expect![[r"
         <k> $PGM:Stmt </k>
-        <regs> ( #let state ( Regs:Map , _ ) = $START:Start #in Regs:Map ):Map </regs>
-        <pc> ( #let state ( _ , Pc:Int ) = $START:Start #in Pc:Int ):Int </pc>"]]
+        <regs> ( #let state ( Regs:Map , _:Int ) = $START:Start #in Regs:Map ):Map </regs>
+        <pc> ( #let state ( _:Map , Pc:Int ) = $START:Start #in Pc:Int ):Int </pc>"]]
     .assert_eq(&configuration(&definition));
     let state = booted(target.path(), &manifest);
     for cell in ["<regs> 0 |-> 5 </regs>", "<pc> 5 </pc>"] {

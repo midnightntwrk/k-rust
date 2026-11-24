@@ -17,31 +17,31 @@
   },
   "emitted": {
     "krs-rule-forms-priority": {
-      "definition.k": "852f861e2d24ab0015c7a197d6fd4bcb3e0379330a13bf45d7f7419208b31d96"
+      "definition.k": "f4177e24e1936bc77e35b38a598dbdfafe2ff1a95b38ed95651a116a4217d55a"
     },
     "krs-rule-forms-nondet": {
-      "definition.k": "7d2d8ad67192900463f9e608cd0cd73117228a6b7f3957aae83a38db5a59905a"
+      "definition.k": "e500c095554a18804eb7c2ad79de7eb0877d1e06c6f1620d55c3a20ad431c72b"
     },
     "krs-rule-forms-anywhere": {
       "definition.k": "a4ed0570e99cdce3bdbb1f36372ab5f0fcd112870d96ad70968bc150b9e6df2c"
     },
     "krs-rule-forms-casts": {
-      "definition.k": "9b73cd667735166a4222bfe3112f415d7e9623c3ee480614cc276b6f10af2938"
+      "definition.k": "5257eb13c35b49606a89f4644d9f78c24f76ef7ef73f0de8b83c0ec94574940f"
     },
     "krs-rule-forms-fresh": {
       "definition.k": "9c48fd8763c28827f5c5de848011460abc2e4d4bdc29907e5985fbad5884bb6c"
     },
     "krs-rule-forms-macros": {
-      "definition.k": "e2a9202f3e5b881c3da9f9dc5f4acf804201b31096634653ad46bd04a8ea4ae7"
+      "definition.k": "844975245635686cfd77d2d1b9bd024e915f8bdea427269d2080bc3aa9a9d094"
     },
     "krs-rule-forms-local-rewrite": {
-      "definition.k": "32b2d4aee8135dd9e5ad980f4dd9219f56442955977cd0330ec0e2455ede43fb"
+      "definition.k": "e7fd115ee617b75d95c2570ac712c58d1162d28bc0b5fc119357eb1f64b4120d"
     },
     "krs-rule-forms-restating-imp": {
-      "definition.k": "ebbacf7c175957d2a5bef909243bb551d2ff16d7562e8fdedd2c9d4b5b7e8e9e"
+      "definition.k": "df0135326470d8432647b35af7c37a3c94cff49405699c3acb811dff0866c6f1"
     },
     "krs-rule-forms-local-term": {
-      "definition.k": "87dda741638ab16928312898af4a74d9b3552ef69400cba1aeab69ce23f03435"
+      "definition.k": "6b5ddc03d5e3be1c94b056a5cc89c24b8a5a2577b2cf5cf55a31e9f7d7a8e720"
     },
     "krs-rule-forms-heat-cool": {
       "definition.k": "bee720cafcfd0afce13bf77717e2211b0904af884c47b6dbcb0a7a669ed47bf0"
@@ -50,33 +50,33 @@
       "definition.k": "42d1d55276711eec53e5d5aadcf5ad14024e4b2669fcd2a573bd02e7889646f2"
     },
     "krs-rule-forms-contexts": {
-      "definition.k": "f40d0345e86e7d53a9589c3fd50be9d1868576fbee3d3870b7f5f13a1aac7870"
+      "definition.k": "d6e9a4876a5ecc07d51e8ae84ef3878354f196ddb9dcb370c266d70e9a5fb47c"
     },
     "krs-rule-forms-contexts-lvalue": {
       "definition.k": "3e48ad48e65d158c410fa69a194b3253ca9eb14bd3e740be2c9f24349da1c73e"
     },
     "krs-rule-forms-contexts-evaluate": {
-      "definition.k": "4291960a630644afaae455a498c67be29e4db27ccdd029c9189cfe216193251d"
+      "definition.k": "679cb1d2707895bbb6dbec0698e15a2d89a2588819d8887c3fd701629a3e1aee"
     },
     "krs-rule-forms-anywhere-stutter": {
-      "definition.k": "c6be51dccd257fe8b54f10ac9f9fe89b3ea21ad1f3d02e43f8f991a409b907ad"
+      "definition.k": "23df52bee5d00fb6ffbbec417994e38d2c8abfe87de46d72b043ec7e7cbae282"
     }
   },
   "reference_sha256": {
-    "krs-rule-forms-nondet": "03f5c2c95b16cb871c9825d16b9f612b2da0991cbfddb57eff130e42d6cac105",
+    "krs-rule-forms-nondet": "d5933639548cf15b7207aa75b13eaa77f527e359c7a1bfbaf0de16215cc61a3e",
     "krs-rule-forms-anywhere": "79bda39d006202e1ce9505412642ca4a843a75eb9cea6a5d595d4a74df28a963",
     "krs-rule-forms-fresh": "61a7e0779af343a2f033a5a9e586f77c1975c27a82853a0af9486ee3ab16d31c",
-    "krs-rule-forms-macros": "2d0b6e88173aa4ec018c7f14931a85e42e6791bb6d6f09c70fa643df911970fc",
-    "krs-rule-forms-local-rewrite": "ea4c04e06186d00bb674cdb6397cc5471e5d6b7262fb9c4a2c05ddd16ef8e66a",
-    "krs-rule-forms-restating-imp": "8d842e09208eb4bce7c68d202dfedfe68528049f6621fe9e5f7771115389d686",
-    "krs-rule-forms-local-term": "2c1a43b3855f985e73412571861929d1d81abce5f7c33742d10e41257af96843",
+    "krs-rule-forms-macros": "4d23fc823025f3d63fd4c616feb618e2733c71a8f396741d6e1f86871744d4a6",
+    "krs-rule-forms-local-rewrite": "e3cd72539901ac27b4ecb3057f0a82e0db2e07291edf7964a953c26cfd312765",
+    "krs-rule-forms-restating-imp": "162cd388a9d07cd18d9da943fc072a785cceaf233af899788f2c94cd44042c2f",
+    "krs-rule-forms-local-term": "c37699fe22541885f70cec306c0e27c8e5072e682fa47ac33c6bc8525c80fdca",
     "krs-rule-forms-heat-cool": "3df0cd3474c6443067ba356af40ba64df4d2db6dc1b68c30c5cf9fd5543ad7e1",
     "krs-rule-forms-heat-cool-strict": "ad94f0151463b994042ef4296c86e8702ebceeae1934eac2c4380b7521eeb4f1",
-    "krs-rule-forms-contexts": "612361f269045f7a463df6469c8b9c7bab3049c165d7df9173030cd25c9e36c2",
+    "krs-rule-forms-contexts": "b9e223f88fe642589e3f6056f89c8e56b5ebd2b593a672c5dedc979492ec33c7",
     "krs-rule-forms-contexts-lvalue": "063e8f497f064c853eb2694d5e2746f4fb6facac770a4cb6efdc435c5dedf193",
-    "krs-rule-forms-contexts-evaluate": "40ae6d79f198fd75fe5a8811b22e19a770d07bbc3e0e62d89fc67529d163a50b",
-    "krs-rule-forms-casts": "b1972a7620cce954a372e9c9d2da9ab22fc7201e3e1e67fcc6e7422e801c9c24",
-    "krs-rule-forms-priority": "7c1a6def7b0aa19cf72f4a31d1adfee76f2b55401004ec23cd467dea974a75f8"
+    "krs-rule-forms-contexts-evaluate": "854a35d373f0f5ade264e6f665381560c71fdf0e8beebf6532c0b3972e10beb8",
+    "krs-rule-forms-casts": "414a667799fde9dbb0a6236f7106348bf68ffe7e8c268e82e08ae3e9a5327ecd",
+    "krs-rule-forms-priority": "b513e5ba052e11c08da856442b6f94656d3fcffbeae05a1858586d418e8b66df"
   },
   "outcomes": {
     "krs-rule-forms-priority": {

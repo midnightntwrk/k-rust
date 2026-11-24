@@ -1,7 +1,7 @@
 id = "t396-ctor-attribute-alone"
 kind = "text"
 subject = "The attribute constructor on a KORE symbol of which no sentence of the text states anything, as kseq and dotk in every kompiled text: whether the attribute by itself states that the symbol is injective, that it is functional, and that it is distinct from every other constructor of its result sort; and what a text means where a sentence equates two terms the attribute marks as built by constructors."
-rests_on = ["kk:t228-ctor-distinct", "kk:t217-simp-ens", "kk:t190-eq-ens-total", "kk:t104-kseq-attributes"]
+rests_on = ["kk:t228-ctor-distinct", "kk:t217-simp-ens", "kk:t190-eq-ens-total", "kk:t104-kseq-attributes", "kk:t100-ctor-unit"]
 
 [text]
 files = ["t396-ctor-attribute-alone.k"]
@@ -13,7 +13,7 @@ status = "unsettled"
 reason = '''
 (1) What KORE's text says of an attribute. Attributes are hints; some express syntactic and others semantic information; all semantic information contained in attributes should correspond to axioms declared explicitly; the meaning of particular attributes is implementation-defined (kore-syntax.md:223-228). The validity conditions of a KORE definition name no attribute (kore-syntax.md:299-320): a text whose attribute constructor has no axiom behind it, or whose axioms contradict what the attribute would say, is a valid text, and has a meaning.
 (2) What it is for symbols to be constructors, in matching logic. Symbols are interpreted as relations unless axioms constrain them (introduction-to-matching-logic.tex:955-959). Symbols c1, ..., cn are constructors for a sort s when the theory contains or entails three patterns: no junk (every element of s is built by one of them), no confusion between two different ones, and no confusion of one with itself, c(x) and c(y) meeting only in c(x and y) (:987-1027). Total-function-likeness is a further property: "Additionally, if each c_i is total-function-like", and the usual way to define constructors is to include all those patterns in the theory (:1029-1032). So each of the three parts of the question is a property of the sentences of a theory, and the three are separate: injectivity is the no confusion of a constructor with itself, distinctness is the no confusion of two constructors of one sort s, and functionality is not part of being a constructor at all.
-(3) Where the text writes the sentences. A sentence states what it states whatever the attributes of its symbols carry. Where the text holds a symbol's functional axiom and its no-confusion axioms, the symbol is functional, injective and distinct from the others named in them, under every reading below; the attribute adds nothing. For a constructor production of a K text, kk:t228-ctor-distinct rules the no confusion from K's own text. The open question is only the symbol of which no sentence states anything.
+(3) Where the text writes the sentences. A sentence states what it states whatever the attributes of its symbols carry. Where the text holds a symbol's functional axiom and its no-confusion axioms, the symbol is functional, injective and distinct from the others named in them, under every reading below; the attribute adds nothing. The exception is a symbol whose declaration carries unit{}(): written no-confusion axioms of kk:t100-ctor-unit's form there are errata and out of the theory (kk:t100-ctor-unit, [ruling.kore] (4)), and what the readings state at such a symbol is [ruling.kore] (4). For a constructor production of a K text, kk:t228-ctor-distinct rules the no confusion from K's own text. The open question is only the symbol of which no sentence states anything.
 (4) Where no sentence stands, the text does not decide.
   - Against reading content into the attribute: the semantic information of an attribute should correspond to an axiom declared explicitly (1), and constructors are made by the patterns a theory contains or entails (2). A text that writes no such pattern has, read by its sentences, no such pattern.
   - Against reading the attribute as empty: the same paragraph says that attributes express semantic information and leaves their meaning to the implementation (1). It does not say that an attribute whose information has no axiom behind it states nothing; "should" is a requirement on the text, and the paragraph names no consequence of its not being met.
@@ -93,7 +93,16 @@ statement = '''(1) The written text declares kseq and dotk with constructor, fun
   - kseq(1, dotk) = dotk is false where both have a value and no confusion holds: under no-confusion or constructors-for-sort together with kk:t397-functional-attribute-alone's functional-axiom. Under no-confusion without functional-axiom it holds exactly where both denote no element. Under stated-laws-only nothing decides it.
   - kseq(2, dotk) = kseq(3, dotk) is false where kseq is injective and functional (as the previous item) and inj{SortInt{}, SortKItem{}} gives 2 and 3 different elements; no reading of this entry states the last, which is a question of the injection (reason (6)). Otherwise nothing in this entry decides it.
   "The text's other sentences" sets aside the written idempotency sentence of _Set_, which every kompiled text holds and which is kk:t35-set-concat-overlap's point at the KORE level.
-(4) The scope of each reading reads the written text alone: the attribute constructor{}() as the declaration carries it, and the sentences the text writes. Nothing of the K source enters. In kompiled texts this keeps the readings off the productions whose laws contradict them: kompile writes the symbol of a production with assoc, comm or idem without constructor{}() (texts/t406-ctor-algebraic-attribute/kore.txt:2, 6, 10, 18, 22), so no reading gives it injectivity or distinctness, which commutativity and associativity contradict (kk:t406-ctor-algebraic-attribute, reason (4)). A production with unit alone keeps constructor{}() beside unit{}() and its written no-confusion axioms (texts/t406-ctor-algebraic-attribute/kore.txt:14, 45-46); those are sentences, which hold under every reading as in (2), and their disagreement with the unit law K's text states is kk:t100-ctor-unit's, not this entry's.'''
+(4) The scope of each reading reads the written text alone: the attribute constructor{}() as the declaration carries it, and the sentences the text writes. Nothing of the K source enters. In kompiled texts this keeps the readings off the productions whose laws contradict them: kompile writes the symbol of a production with assoc, comm or idem without constructor{}() (texts/t406-ctor-algebraic-attribute/kore.txt:2, 6, 10, 18, 22), so no reading gives it injectivity or distinctness, which commutativity and associativity contradict (kk:t406-ctor-algebraic-attribute, reason (4)). A production with unit alone keeps constructor{}() beside unit{}() and its written no-confusion axioms (texts/t406-ctor-algebraic-attribute/kore.txt:14, 45-46; texts/t100-ctor-unit/kore.txt:8, 18, 26, 28).
+  - Those axioms are not sentences of the theory. They are errata of kk:t100-ctor-unit's form, dropped by that ruling ([ruling.kore] (3)-(4) there), so what (2) says of written sentences does not reach them.
+  - The readings do reach the symbol. Each reading's scope is the attribute constructor{}() as the declaration carries it, and a symbol with unit{}() carries it. No reading's statement names unit{}() as an exception, though it is a key the written text carries.
+  - kk:t228-ctor-distinct (4) does not take such productions out. It is a statement about K productions, which a scope read from the written text cannot see. It also leaves the tutorial's distinctness unread at productions with unit, which is not denying it there.
+  - So at a symbol c : S, S -> S that carries constructor{}() and unit{}(e()), the unit convention (kk:t100-ctor-unit, [ruling.kore] (2)) meets no-confusion and constructors-for-sort. The law alone makes e() non-empty: c(x, e()) is x, and the carrier of S is non-empty.
+  - Where e also carries constructor{}(), the two readings have no model. Take an element u of e(). u is in c(u, e()), so u is in c(u, u1) for some u1 of e(). That c-term and e() share u, against the distinctness of c and e.
+  - Where e does not carry constructor{}(), the no confusion of c with itself suffices. Take an element x of S that e() does not denote. x is in c(x, u1) and in c(u2, x) for some u1 and u2 of e(), so the same-constructor clause puts x in c(x and u2, u1 and x). That set is empty, x and u2 being different elements (a conjunction of two different elements is empty, and a symbol applied to the empty set is empty: the steps of kk:t100-ctor-unit, [ruling.kore] (3)). So the readings have no model wherever e() misses an element of S, for example wherever e() is one element and S has two. Models remain only where e() denotes every element of S.
+  - In the kompiled texts of the catalogue, e is itself a constructor: .E for plus and u0 for u (texts/t100-ctor-unit/kore.txt:4; texts/t406-ctor-algebraic-attribute/kore.txt:16). There no-confusion and constructors-for-sort are inconsistent: the text has no model under either, whatever else it holds.
+  - Under stated-laws-only the attribute adds nothing, and the unit law holds, as kk:t100-ctor-unit, [ruling.kore] (5) finds.
+  - This settles none of the readings. It is what each states at such a text, and a reading that leaves a text no model is still a reading of it (as kk:t397-functional-attribute-alone's functional-axiom at a sentence that gives no value).'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -124,6 +133,21 @@ quote = '''\equals{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}
 source = "kompiled"
 locator = "kore.txt:42"
 quote = '''\equals{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")),dotk{}()),kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),dotk{}())),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t100-ctor-unit/kore.txt:4 (K 7.1.337)"
+quote = '''symbol Lbl'Stop'E{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}(".E")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t406-ctor-algebraic-attribute/kore.txt:14 (K 7.1.337)"
+quote = '''symbol Lblu{}(SortU{}, SortU{}) : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("u"), unit{}(Lblu0{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t406-ctor-algebraic-attribute/kore.txt:16 (K 7.1.337)"
+quote = '''symbol Lblu0{}() : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("u0")]'''
 
 [[ruling.kore.basis]]
 source = "matching-logic"

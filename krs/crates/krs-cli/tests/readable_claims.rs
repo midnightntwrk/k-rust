@@ -671,7 +671,7 @@ fn readable_kevm_claims_prove_and_expand() {
             ensures ?Left:Int ==Int (G:Int -Int 9)
           claim [push-one-path]:
             <k> PUSH ( 7 ) ~> STOP => .K </k>
-            <statusCode> _ => SUCCESS </statusCode>
+            <statusCode> _:StatusCode => SUCCESS </statusCode>
             <wordStack> . WordStack => 7 : . WordStack </wordStack>
             <pc> 0 => 1 </pc>
             <gas> 3 => 0 </gas>
@@ -794,7 +794,7 @@ mod readable_spec {{
             [circularity]
           claim [trusted-stop]:
             <k> STOP => .K </k>
-            <statusCode> _ => SUCCESS </statusCode>
+            <statusCode> _:StatusCode => SUCCESS </statusCode>
             [trusted]
         endmodule
     "#]]

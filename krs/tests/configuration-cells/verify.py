@@ -318,7 +318,7 @@ OPTIONAL_K = (
     "    <counter> N:Int </counter>\n",
     "  rule [disable]:\n"
     "    <k> disable => .K ... </k>\n"
-    "    (<counter> _ </counter> => .Bag)\n",
+    "    (<counter> _:Int </counter> => .Bag)\n",
     "    (.Bag => <mark> <seen> N:Int </seen> </mark>)\n",
 )
 OPTIONAL_REFERENCE = (
@@ -704,7 +704,7 @@ END_K = (
     "  rule endHalt ( <generatedTop>\n"
     "    <k> halt ... </k>\n"
     "    ... </generatedTop> ) => true [label(krs_end_core--halt)]\n",
-    "  rule endHalt ( _ ) => false [owise, label(krs_end_core--halt_otherwise)]\n",
+    "  rule endHalt ( _:GeneratedTopCell ) => false [owise, label(krs_end_core--halt_otherwise)]\n",
     '  syntax Int ::= "endOverflowReason" "(" GeneratedTopCell ")" [symbol(endOverflowReason), function]\n',
     "  rule endOverflow ( <generatedTop>\n"
     "    <k> inc ... </k>\n"

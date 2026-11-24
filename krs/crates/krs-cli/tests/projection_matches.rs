@@ -330,7 +330,7 @@ fn a_match_over_a_projection_is_stated_on_the_operand_after_its_test() {
     let definition = fs::read_to_string(output.join("definition.k")).unwrap();
     expect_test::expect![[r#"
         [
-            "requires isInt(A:Arg) andThenBool ( _ :=K A:Arg )",
+            "requires isInt(A:Arg) andThenBool ( _:Int :=K A:Arg )",
             "requires isInt(A:Arg) andThenBool (notBool ( 1 :=K A:Arg ))",
             "requires isInt(A:Arg) andThenBool (notBool ( 1 :=K A:Arg ))",
             "requires isInt(A:Arg) andThenBool ( 1 :=K A:Arg )",

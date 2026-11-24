@@ -966,7 +966,7 @@ fn the_computation_s_items_on_a_sentence_s_leaf_are_judged_by_its_sort_on_every_
             "k-leaf-readable: error[krs::analysis::invalid-term]: the cell `saved` holds a leaf of sort `KSequence`, and `k::k![..]` writes a term of that sort by its items (`a ~> b ~> rest`), which a leaf holds; a readable record writes a computation's items in its brackets (`k: [a, b, ..]`) and does not read `k::k![..]` yet: write the leaf with a name bound to such a value, or the sentence with `k::cells!`, which writes it by its items",
             "int-leaf: error[krs::analysis::invalid-term]: the cell `pc` holds a leaf of sort `Int`, and the entry gives it `k::k![..]`, the computation's item notation, a term of sort `K` (its items in order), whose sort is not below the leaf's",
             "k-leaf-cells-subject: <saved> bump ~> R:K => .K ~> R:K </saved>",
-            "k-leaf-cells-result: <saved> _ => bump </saved>",
+            "k-leaf-cells-result: <saved> _:K => bump </saved>",
         ]
     "#]].assert_debug_eq(&verdicts);
 }

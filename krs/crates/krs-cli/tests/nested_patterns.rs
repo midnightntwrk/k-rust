@@ -273,8 +273,8 @@ fn a_pattern_needs_no_wrapper_and_a_group_record_is_its_cell_term() {
     .assert_eq(rule(&k, "swap"));
     expect_test::expect![[r"
         rule [unhold]:
-            <k> held ( <frame> <pc> P:Int </pc> <gas> _ </gas> </frame> ) => .K ... </k>
-            (<frame> <pc> _ </pc> <gas> G:Int </gas> </frame> => <frame> <pc> P:Int </pc> <gas> G:Int </gas> </frame>)"]]
+            <k> held ( <frame> <pc> P:Int </pc> <gas> _:Int </gas> </frame> ) => .K ... </k>
+            (<frame> <pc> _:Int </pc> <gas> G:Int </gas> </frame> => <frame> <pc> P:Int </pc> <gas> G:Int </gas> </frame>)"]]
     .assert_eq(rule(&k, "unhold"));
 }
 
@@ -558,11 +558,11 @@ fn a_cells_result_record_ends_in_rest_after_every_child_or_keeps_the_others() {
             ),
             (
                 "bare-child",
-                "rule [reset]:\n    <k> bump ~> Tail:K => .K ~> Tail:K </k>\n    <pc> _ => 1 </pc>\n    <flag> _ => 0 </flag>",
+                "rule [reset]:\n    <k> bump ~> Tail:K => .K ~> Tail:K </k>\n    <pc> _:Int => 1 </pc>\n    <flag> _:Int => 0 </flag>",
             ),
             (
                 "fragment-child",
-                "rule [reset]:\n    <k> bump ~> Tail:K => .K ~> Tail:K </k>\n    <pc> _ => 1 </pc>\n    <flag> _ => 0 </flag>",
+                "rule [reset]:\n    <k> bump ~> Tail:K => .K ~> Tail:K </k>\n    <pc> _:Int => 1 </pc>\n    <flag> _:Int => 0 </flag>",
             ),
         ]
     "#]].assert_debug_eq(&kept);
@@ -618,7 +618,7 @@ k::rules! {
         rule [restore]:
             <k> restore => .K ... </k>
             <stack> ListItem(frame ( P:Int )) S:List => S:List </stack>
-            (<frame> <pc> _ </pc> <gas> G:Int </gas> </frame> => <frame> <pc> P:Int </pc> <gas> G:Int </gas> </frame>)"]]
+            (<frame> <pc> _:Int </pc> <gas> G:Int </gas> </frame> => <frame> <pc> P:Int </pc> <gas> G:Int </gas> </frame>)"]]
     .assert_eq(rule(&k, "restore"));
 }
 
@@ -685,7 +685,7 @@ fn fn_subjects_read_record_rest_and_rewrites_without_the_wrapper() {
     let k = emitted_k(target.path(), &native);
     assert_eq!(k, emitted_k(target.path(), &wrapped));
     assert!(
-        k.contains("rule first ( pair ( Left:Exp , _ ) ) => Left:Exp"),
+        k.contains("rule first ( pair ( Left:Exp , _:Exp ) ) => Left:Exp"),
         "{k}"
     );
     assert!(
@@ -877,7 +877,7 @@ fn a_group_record_at_a_configuration_cell_leaves_children_out_only_with_rest() {
     expect_test::expect![[r"
         rule [look]:
             <k> look => P:Int +Int F:Int ... </k>
-            <outer> <frame> <pc> P:Int </pc> <gas> _ </gas> </frame> <flag> F:Int </flag> </outer>
+            <outer> <frame> <pc> P:Int </pc> <gas> _:Int </gas> </frame> <flag> F:Int </flag> </outer>
         rule [report]:
             <k> report => P:Int ... </k>
             <stack> S:List => ListItem(<outer> <frame> <pc> P:Int </pc> <gas> OFrameGas:Int </gas> </frame> <flag> OFlag:Int </flag> </outer>) S:List </stack>
@@ -929,7 +929,7 @@ fn a_group_record_at_a_configuration_cell_leaves_children_out_only_with_rest() {
     expect_test::expect![[r"
         rule [slot]:
             <k> look => P:Int ... </k>
-            <slot> <frame> <pc> P:Int </pc> <gas> _ </gas> </frame> </slot>"]]
+            <slot> <frame> <pc> P:Int </pc> <gas> _:Int </gas> </frame> </slot>"]]
     .assert_eq(rule(&emitted_k(target.path(), &manifest), "slot"));
 }
 
@@ -971,18 +971,18 @@ fn a_group_child_may_be_a_binder_or_wildcard() {
         rule [push]:
             <k> push => .K ... </k>
             <stack> S:List => ListItem(Fr:FrameCell) S:List </stack>
-            <outer> Fr:FrameCell <flag> _ </flag> </outer>
+            <outer> Fr:FrameCell <flag> _:Int </flag> </outer>
         rule [pop]:
             <k> pop => .K ... </k>
             <stack> ListItem(Fr:FrameCell) S:List => S:List </stack>
-            (<outer> _ <flag> X:Int </flag> </outer> => <outer> Fr:FrameCell <flag> X:Int </flag> </outer>)
+            (<outer> _:FrameCell <flag> X:Int </flag> </outer> => <outer> Fr:FrameCell <flag> X:Int </flag> </outer>)
         rule [bump]:
             <k> bump => .K ... </k>
             (<outer> <frame> <pc> P:Int </pc> <gas> FrGas:Int </gas> </frame> <flag> OFlag:Int </flag> </outer> => <outer> <frame> <pc> P:Int +Int 1 </pc> <gas> FrGas:Int </gas> </frame> <flag> OFlag:Int </flag> </outer>)
         rule [look]:
             <k> look => .K ... </k>
             <stack> S:List => ListItem(<frame> <pc> FrPc:Int </pc> <gas> FrGas:Int </gas> </frame>) S:List </stack>
-            <outer> <frame> <pc> ( 1 #as FrPc:Int ) </pc> <gas> FrGas:Int </gas> </frame> <flag> _ </flag> </outer>"]].assert_eq(&["push", "pop", "bump", "look"].map(|label| rule(&k, label)).join("\n"));
+            <outer> <frame> <pc> ( 1 #as FrPc:Int ) </pc> <gas> FrGas:Int </gas> </frame> <flag> _:Int </flag> </outer>"]].assert_eq(&["push", "pop", "bump", "look"].map(|label| rule(&k, label)).join("\n"));
     let run = |manifest: &Path, program: &str| {
         let file = manifest.with_file_name("program.txt");
         fs::write(&file, program).unwrap();
@@ -1377,7 +1377,7 @@ fn alternatives_a_cell_term_distributes_over_stand() {
     expect_test::expect![[r"
         rule [pick]:
             <k> push => .K ... </k>
-            <outer> _ <flag> ( 0 #Or 1 ) </flag> </outer>"]]
+            <outer> _:FrameCell <flag> ( 0 #Or 1 ) </flag> </outer>"]]
     .assert_eq(rule(&emitted_k(target.path(), &manifest), "pick"));
 }
 
@@ -2670,7 +2670,7 @@ fn a_left_out_optional_leaf_child_is_a_variable_of_its_cell_sort_at_its_place() 
             "go",
             r"rule [go]:
     <k> go => .K ... </k>
-    <wcell> <wg> _:WoCell <wa> X:Int </wa> </wg> <wn> _ </wn> </wcell>",
+    <wcell> <wg> _:WoCell <wa> X:Int </wa> </wg> <wn> _:Int </wn> </wcell>",
             "<wg> {wo} <wa> 0 </wa> </wg>",
         ),
         (
@@ -2687,7 +2687,7 @@ fn a_left_out_optional_leaf_child_is_a_variable_of_its_cell_sort_at_its_place() 
             "    go: { k: [Go(), ..], ocell: o, stack: s } => { k: [Hold { s: 0 }, ..], stack: [o, ..s] };\n    hold: { k: [Hold { s: _ }, ..], stack: [v @ O { on: x, .. }, r @ ..] } => { k: [..], stack: [O { on: x + 1, ..v }, ..r] };\n",
             "hold",
             r"rule [hold]:
-    <k> hold ( _ ) => .K ... </k>
+    <k> hold ( _:Int ) => .K ... </k>
     <stack> ListItem(<ocell> VOo:OoCell VOp:OpCell <on> X:Int </on> </ocell>) R:List => ListItem(<ocell> VOo:OoCell VOp:OpCell <on> X:Int +Int 1 </on> </ocell>) R:List </stack>",
             "<stack> ListItem ( <ocell> {oo} .OpCell <on> 1 </on> </ocell> ) </stack>",
         ),
@@ -2803,7 +2803,7 @@ fn a_left_out_collection_child_is_a_variable_of_its_collection_sort_at_its_place
             "    look: { k: [Look(), ..], bank: Bank { .. } } => { k: [..] };\n",
             r"rule [look]:
     <k> look => .K ... </k>
-    <bank> _ </bank>",
+    <bank> _:AcctCellMap </bank>",
         ),
         (
             "alias",
@@ -3205,11 +3205,11 @@ fn a_result_entrys_record_keeps_the_children_its_rest_leaves_unnamed() {
             ),
             (
                 "overwritten",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> <pc> _ => X:Int </pc>",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> <pc> _:Int => X:Int </pc>",
             ),
             (
                 "wildcard",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> <pc> _ => X:Int </pc>",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> <pc> _:Int => X:Int </pc>",
             ),
             (
                 "none-named",
@@ -3217,11 +3217,11 @@ fn a_result_entrys_record_keeps_the_children_its_rest_leaves_unnamed() {
             ),
             (
                 "group-child",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> <x> P:Int => X:Int </x> <flag> _ => 0 </flag>",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> <x> P:Int => X:Int </x> <flag> _:Int => 0 </flag>",
             ),
             (
                 "root-and-child",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> <x> _ => X:Int </x>",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> <x> _:Int => X:Int </x>",
             ),
             (
                 "claim-matched",
@@ -3229,7 +3229,7 @@ fn a_result_entrys_record_keeps_the_children_its_rest_leaves_unnamed() {
             ),
             (
                 "claim-overwritten",
-                "claim [make]: <k> make ( X:Int ) => .K ... </k> <pc> _ => X:Int </pc> [one-path]",
+                "claim [make]: <k> make ( X:Int ) => .K ... </k> <pc> _:Int => X:Int </pc> [one-path]",
             ),
             (
                 "cells-matched",
@@ -3237,15 +3237,15 @@ fn a_result_entrys_record_keeps_the_children_its_rest_leaves_unnamed() {
             ),
             (
                 "cells-wildcard",
-                "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <pc> _ => X:Int </pc>",
+                "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <pc> _:Int => X:Int </pc>",
             ),
             (
                 "cells-group-child",
-                "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <x> _ => X:Int </x> <flag> _ => 0 </flag>",
+                "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <x> _:Int => X:Int </x> <flag> _:Int => 0 </flag>",
             ),
             (
                 "binder",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> (<frame> <pc> _ </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> (<frame> <pc> _:Int </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
             ),
             (
                 "alias",
@@ -3253,7 +3253,7 @@ fn a_result_entrys_record_keeps_the_children_its_rest_leaves_unnamed() {
             ),
             (
                 "child-binder",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> (<outer> <inner> <x> _ </x> <y> IY:Int </y> </inner> <flag> _ </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> IY:Int </y> </inner> <flag> 0 </flag> </outer>)",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> (<outer> <inner> <x> _:Int </x> <y> IY:Int </y> </inner> <flag> _:Int </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> IY:Int </y> </inner> <flag> 0 </flag> </outer>)",
             ),
             (
                 "optional-present",
@@ -3265,7 +3265,7 @@ fn a_result_entrys_record_keeps_the_children_its_rest_leaves_unnamed() {
             ),
             (
                 "instance-child",
-                "rule [make]: <k> make ( X:Int ) => .K ... </k> <acct> <id> I:Int </id> (<aframe> <aa> _ </aa> <ab> MeAframeAb:Int </ab> </aframe> => <aframe> <aa> X:Int </aa> <ab> MeAframeAb:Int </ab> </aframe>) ... </acct>",
+                "rule [make]: <k> make ( X:Int ) => .K ... </k> <acct> <id> I:Int </id> (<aframe> <aa> _:Int </aa> <ab> MeAframeAb:Int </ab> </aframe> => <aframe> <aa> X:Int </aa> <ab> MeAframeAb:Int </ab> </aframe>) ... </acct>",
             ),
         ]
     "#]].assert_debug_eq(&admitted);
@@ -3490,14 +3490,14 @@ fn a_result_s_dots_over_a_whole_match_keep_the_children_it_leaves_unnamed() {
         .collect::<Vec<_>>();
     expect_test::expect![[r#"
         [
-            "rule [b]: <k> b X:Int => .K ... </k> (<frame> <pc> _ </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
+            "rule [b]: <k> b X:Int => .K ... </k> (<frame> <pc> _:Int </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
             "rule [a]: <k> a X:Int => .K ... </k> (<frame> <pc> P:Int </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
-            "rule [c]: <k> c X:Int => .K ... </k> (<outer> <inner> <x> _ </x> <y> IY:Int </y> </inner> <flag> _ </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> IY:Int </y> </inner> <flag> 0 </flag> </outer>)",
-            "rule [r]: <k> r X:Int => .K ... </k> (<outer> <inner> <x> _ </x> <y> OInnerY:Int </y> </inner> <flag> OFlag:Int </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> OInnerY:Int </y> </inner> <flag> OFlag:Int </flag> </outer>)",
+            "rule [c]: <k> c X:Int => .K ... </k> (<outer> <inner> <x> _:Int </x> <y> IY:Int </y> </inner> <flag> _:Int </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> IY:Int </y> </inner> <flag> 0 </flag> </outer>)",
+            "rule [r]: <k> r X:Int => .K ... </k> (<outer> <inner> <x> _:Int </x> <y> OInnerY:Int </y> </inner> <flag> OFlag:Int </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> OInnerY:Int </y> </inner> <flag> OFlag:Int </flag> </outer>)",
             "rule [s]: <k> s X:Int => .K ... </k> (<ogroup> <pa> P:Int </pa> <pb> OgroupPb:Int </pb> </ogroup> => <ogroup> <pa> X:Int </pa> <pb> OgroupPb:Int </pb> </ogroup>)",
-            "rule [g]: <k> g X:Int => .K ... </k> (<ogroup> <pa> _ </pa> <pb> GPb:Int </pb> </ogroup> => <ogroup> <pa> X:Int </pa> <pb> GPb:Int </pb> </ogroup>)",
-            "rule [t]: <k> t X:Int => .K ... </k> (<two> <left> <lv> _ </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> _ </rv> <rw> TRightRw:Int </rw> </right> </two> => <two> <left> <lv> X:Int </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> X:Int </rv> <rw> TRightRw:Int </rw> </right> </two>)",
-            "rule [h]: <k> h X:Int => .K ... </k> (<frame> <pc> _ </pc> <gas> FGas1:Int </gas> </frame> => <frame> <pc> FGas:Int </pc> <gas> FGas1:Int </gas> </frame>) <flag> FGas:Int => X:Int </flag>",
+            "rule [g]: <k> g X:Int => .K ... </k> (<ogroup> <pa> _:Int </pa> <pb> GPb:Int </pb> </ogroup> => <ogroup> <pa> X:Int </pa> <pb> GPb:Int </pb> </ogroup>)",
+            "rule [t]: <k> t X:Int => .K ... </k> (<two> <left> <lv> _:Int </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> _:Int </rv> <rw> TRightRw:Int </rw> </right> </two> => <two> <left> <lv> X:Int </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> X:Int </rv> <rw> TRightRw:Int </rw> </right> </two>)",
+            "rule [h]: <k> h X:Int => .K ... </k> (<frame> <pc> _:Int </pc> <gas> FGas1:Int </gas> </frame> => <frame> <pc> FGas:Int </pc> <gas> FGas1:Int </gas> </frame>) <flag> FGas:Int => X:Int </flag>",
         ]
     "#]]
     .assert_debug_eq(&emitted);
@@ -3543,10 +3543,10 @@ fn a_result_s_dots_over_a_whole_match_keep_the_children_it_leaves_unnamed() {
     let emitted = ["cb", "cc", "cs", "ct"].map(|label| one_line(&cells_k, label));
     expect_test::expect![[r#"
         [
-            "rule [cb]: <k> b X:Int ~> Tail:K => .K ~> Tail:K </k> (<frame> <pc> _ </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
-            "rule [cc]: <k> c X:Int ~> Tail:K => .K ~> Tail:K </k> (<outer> <inner> <x> _ </x> <y> IY:Int </y> </inner> <flag> _ </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> IY:Int </y> </inner> <flag> 0 </flag> </outer>)",
+            "rule [cb]: <k> b X:Int ~> Tail:K => .K ~> Tail:K </k> (<frame> <pc> _:Int </pc> <gas> FGas:Int </gas> </frame> => <frame> <pc> X:Int </pc> <gas> FGas:Int </gas> </frame>)",
+            "rule [cc]: <k> c X:Int ~> Tail:K => .K ~> Tail:K </k> (<outer> <inner> <x> _:Int </x> <y> IY:Int </y> </inner> <flag> _:Int </flag> </outer> => <outer> <inner> <x> X:Int </x> <y> IY:Int </y> </inner> <flag> 0 </flag> </outer>)",
             "rule [cs]: <k> s X:Int ~> Tail:K => .K ~> Tail:K </k> (<ogroup> <pa> P:Int </pa> <pb> OgroupPb:Int </pb> </ogroup> => <ogroup> <pa> X:Int </pa> <pb> OgroupPb:Int </pb> </ogroup>)",
-            "rule [ct]: <k> t X:Int ~> Tail:K => .K ~> Tail:K </k> (<two> <left> <lv> _ </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> _ </rv> <rw> TRightRw:Int </rw> </right> </two> => <two> <left> <lv> X:Int </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> X:Int </rv> <rw> TRightRw:Int </rw> </right> </two>)",
+            "rule [ct]: <k> t X:Int ~> Tail:K => .K ~> Tail:K </k> (<two> <left> <lv> _:Int </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> _:Int </rv> <rw> TRightRw:Int </rw> </right> </two> => <two> <left> <lv> X:Int </lv> <lw> TLeftLw:Int </lw> </left> <right> <rv> X:Int </rv> <rw> TRightRw:Int </rw> </right> </two>)",
         ]
     "#]]
     .assert_debug_eq(&emitted);
@@ -3838,18 +3838,18 @@ fn a1(
     .map(|label| without_k(&cells_k, label));
     expect_test::expect![[r#"
         [
-            "(<mg> <mm> _ </mm> <mv> MMv:Int </mv> </mg> => <mg> <mm> .Map [ 0 <- X:Int ] </mm> <mv> MMv:Int </mv> </mg>)",
-            "(<mg> <mm> MMm:Map </mm> <mv> MMv:Int </mv> </mg> => <mg> <mm> .Map [ 0 <- X:Int ] </mm> <mv> MMv:Int </mv> </mg>) <slot> _ => <mg> <mm> MMm:Map </mm> <mv> MMv:Int </mv> </mg> </slot>",
-            "(<og> <om> _ </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- X:Int ] </om> <ov> OgOv:Int </ov> </og>)",
+            "(<mg> <mm> _:Map </mm> <mv> MMv:Int </mv> </mg> => <mg> <mm> .Map [ 0 <- X:Int ] </mm> <mv> MMv:Int </mv> </mg>)",
+            "(<mg> <mm> MMm:Map </mm> <mv> MMv:Int </mv> </mg> => <mg> <mm> .Map [ 0 <- X:Int ] </mm> <mv> MMv:Int </mv> </mg>) <slot> _:KItem => <mg> <mm> MMm:Map </mm> <mv> MMv:Int </mv> </mg> </slot>",
+            "(<og> <om> _:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- X:Int ] </om> <ov> OgOv:Int </ov> </og>)",
             "(M:MgCell => <mg> <mm> .Map [ 0 <- X:Int ] </mm> <mv> 1 </mv> </mg>)",
-            "(<mg> <mm> 0 |-> V:Int _ </mm> <mv> W:Int </mv> </mg> => N:MgCell) <slot> N:MgCell </slot>",
-            "(<og> <om> 0 |-> V:Int </om> <ov> _ </ov> </og> => .Bag)",
-            "(<og> <om> _ </om> <ov> _ </ov> </og> => .Bag)",
-            "(<og> <om> R:Map </om> <ov> _ </ov> </og> => <og> <om> R:Map </om> <ov> X:Int </ov> </og>)",
+            "(<mg> <mm> 0 |-> V:Int _:Map </mm> <mv> W:Int </mv> </mg> => N:MgCell) <slot> N:MgCell </slot>",
+            "(<og> <om> 0 |-> V:Int </om> <ov> _:Int </ov> </og> => .Bag)",
+            "(<og> <om> _:Map </om> <ov> _:Int </ov> </og> => .Bag)",
+            "(<og> <om> R:Map </om> <ov> _:Int </ov> </og> => <og> <om> R:Map </om> <ov> X:Int </ov> </og>)",
             "(<og> <om> 0 |-> V:Int R:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> R:Map [ 0 <- X:Int ] </om> <ov> OgOv:Int </ov> </og>)",
             "(<og> <om> 1 |-> V:Int R:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> R:Map [ 1 <- V:Int ] [ 0 <- X:Int ] </om> <ov> OgOv:Int </ov> </og>)",
             "(<o2g> <ma> 0 |-> V:Int </ma> <mb> 1 |-> W:Int R:Map </mb> <mc> C:Int </mc> </o2g> => <o2g> <ma> .Map [ 0 <- X:Int ] </ma> <mb> R:Map [ 1 <- X:Int ] </mb> <mc> C:Int </mc> </o2g>)",
-            "<acct> (<aframe> <am> ( 0 |-> V:Int _ #as MeAframeAm:Map ) </am> <aa> _ </aa> </aframe> => <aframe> <am> MeAframeAm:Map </am> <aa> X:Int </aa> </aframe>) ... </acct>",
+            "<acct> (<aframe> <am> ( 0 |-> V:Int _:Map #as MeAframeAm:Map ) </am> <aa> _:Int </aa> </aframe> => <aframe> <am> MeAframeAm:Map </am> <aa> X:Int </aa> </aframe>) ... </acct>",
         ]
     "#]]
     .assert_debug_eq(&emitted);
@@ -4423,7 +4423,7 @@ fn a_list_collection_s_brackets_are_judged_as_a_map_collection_s_braces() {
             "claim job: [me @ Job { .. }, ..], job: [Job { info: Info { mark: Some(1), level: 0 }, ..me }, ..]: error[krs::analysis::optional-presence]: the result writes the optional cell `mark`, which the subject does not match, so the rule does not know whether the cell is there: the subject matches it with `Some(..)` or `None` first @ 67:93",
             "rule job: [me @ Job { .. }, ..], job: [Job { tk: k::k![Go()], ..me }, ..]: error[krs::analysis::continuation-in-readable]: the readable entry of the computation cell `tk` captures or drops its continuation (with a named rest, a splice, a whole binder, or a result without the subject's `..`): a readable rule keeps the rest of the computation with its anonymous `..`, and a `cells!` rule's `KCell(.., rest @ ..)` is what captures it @ 66:85",
             "rule job: [me @ Job { .. }, ..], job: [Job { n: k::k![1], ..me }, ..]: error[krs::analysis::invalid-term]: the cell `n` holds a leaf of sort `Int`, and the entry gives it `k::k![..]`, the computation's item notation, a term of sort `K` (its items in order), whose sort is not below the leaf's @ 66:84",
-            "rule job: [me @ Job { .. }, ..], job: [Job { n: 1, ..me }, ..]: passed: rule [go]: <k> go => .K ... </k> <jobs> <job> <n> _ => 1 </n> ... </job> ... </jobs>",
+            "rule job: [me @ Job { .. }, ..], job: [Job { n: 1, ..me }, ..]: passed: rule [go]: <k> go => .K ... </k> <jobs> <job> <n> _:Int => 1 </n> ... </job> ... </jobs>",
             "rule job: [me @ Job { tk: [y, ..], n: x, .. }, ..], job: [Job { tk: [x, ..], ..me }, ..]: passed: rule [go]: <k> go => .K ... </k> <jobs> <job> <tk> Y:KItem ~> Tail0:K => X:Int ~> Tail0:K </tk> <n> X:Int </n> ... </job> ... </jobs>",
             "claim job: [me @ Job { tk: [y, ..], n: x, .. }, ..], job: [Job { tk: [x, ..], ..me }, ..]: passed: claim [c]: <k> go => .K </k> <jobs> <job> <tk> Y:KItem ~> Tail0:K => X:Int ~> Tail0:K </tk> <n> X:Int </n> ... </job> ... </jobs>",
             "rule job: [Job { tk: [y, ..], .. }, ..]: passed: rule [go]: <k> go => .K ... </k> <jobs> <job> <tk> Y:KItem ~> Tail0:K </tk> ... </job> ... </jobs>",
@@ -4642,9 +4642,9 @@ fn an_exact_cells_subject_is_judged_by_the_cells_its_author_names() {
     }
     expect_test::expect![[r#"
         [
-            "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> <pc> _ => X:Int </pc>",
+            "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> <pc> _:Int => X:Int </pc>",
             "rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> <pc> P:Int => X:Int </pc>",
-            "claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> <pc> _ => X:Int </pc> [one-path]",
+            "claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> <pc> _:Int => X:Int </pc> [one-path]",
             "claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> <pc> P:Int => X:Int </pc> [one-path]",
         ]
     "#]].assert_debug_eq(&admitted);
@@ -4653,7 +4653,7 @@ fn an_exact_cells_subject_is_judged_by_the_cells_its_author_names() {
         WHOLE.replace("CONTEXT_ALIAS", WHOLE_ALIAS)
     );
     expect_test::expect![[r#"
-        "rule [make]: <k> make ( X:Int ) => .K ... </k> <acc> A:Int => X:Int </acc> <pc> _ => X:Int </pc>"
+        "rule [make]: <k> make ( X:Int ) => .K ... </k> <acc> A:Int => X:Int </acc> <pc> _:Int => X:Int </pc>"
     "#]].assert_debug_eq(&emitted("readable", &readable));
     let refused = [
         (
@@ -4757,7 +4757,7 @@ fn a_cells_result_naming_no_cell_leaves_every_cell_as_it_is() {
             "error[krs::analysis::rule-changes-no-cell]: rule `make` changes no cell: every cell it names keeps its content, so if it applies, it applies again to the configuration it leaves, forever, and changes nothing @ 54:5",
             "error[krs::analysis::rule-changes-no-cell]: rule `make` changes no cell: every cell it names keeps its content, so if it applies, it applies again to the configuration it leaves, forever, and changes nothing @ 54:5",
             "claim [make]: <k> make ( X:Int ) ... </k> <acc> A:Int </acc> [one-path]",
-            "claim [make]: <k> make ( X:Int ) ... </k> <acc> A:Int </acc> _ [one-path]",
+            "claim [make]: <k> make ( X:Int ) ... </k> <acc> A:Int </acc> _:FrameCell [one-path]",
         ]
     "#]].assert_debug_eq(&lines);
 }
@@ -5162,7 +5162,7 @@ fn an_entry_without_its_wrapper_is_refused_for_what_it_writes() {
         )
     });
     expect_test::expect![[r"
-        leaf-literal: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> 0 </acc> <frame> <pc> A:Int </pc> <gas> _ </gas> </frame>
+        leaf-literal: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> 0 </acc> <frame> <pc> A:Int </pc> <gas> _:Int </gas> </frame>
         leaf-rewrite: rule [make]: <k> (make ( X:Int ) => .K) ... </k> <acc> A:Int => X:Int </acc>"]].assert_eq(&accepted.join("\n"));
 }
 
@@ -5430,11 +5430,11 @@ fn a_cells_results_own_rest_is_the_result_without_it() {
         [
             "anonymous-rule: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc>",
             "named-rule: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc>",
-            "exact-rule: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> _",
+            "exact-rule: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> _:FrameCell",
             "exact-written-rule: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> (_:FrameCell => <frame> <pc> X:Int </pc> <gas> 0 </gas> </frame>)",
             "anonymous-claim: claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> [one-path]",
             "named-claim: claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> [one-path]",
-            "exact-claim: claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> _ [one-path]",
+            "exact-claim: claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> _:FrameCell [one-path]",
             "exact-written-claim: claim [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> A:Int => X:Int </acc> (_:FrameCell => <frame> <pc> X:Int </pc> <gas> 0 </gas> </frame>) [one-path]",
         ]
     "#]]
@@ -5587,8 +5587,8 @@ fn a_cells_result_over_a_cell_its_subject_leaves_out_overwrites_it_as_a_readable
     }
     expect_test::expect![[r#"
         [
-            "map: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <env> _ => 1 |-> 2 </env>",
-            "empty: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <env> _ => .Map </env>",
+            "map: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <env> _:Map => 1 |-> 2 </env>",
+            "empty: rule [make]: <k> make ( X:Int ) ~> Tail:K => .K ~> Tail:K </k> <env> _:Map => .Map </env>",
         ]
     "#]]
     .assert_debug_eq(&admitted);
@@ -5989,7 +5989,7 @@ fn a_present_optional_group_is_stated_present() {
             optional_group(present)
         )
     };
-    let unconstrained = "<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>";
+    let unconstrained = "<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>";
     let rebuilt = "<ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup>";
     // Each case: its name, whether it is a `cells!` rule, its entries, its K, and the cells the
     // run with the group present ends with.
@@ -6033,14 +6033,14 @@ fn a_present_optional_group_is_stated_present() {
             "read-elsewhere",
             false,
             "ogroup: Some(x), slot: _ => , slot: x",
-            format!("{rebuilt} <slot> _ => {rebuilt} </slot>"),
+            format!("{rebuilt} <slot> _:KItem => {rebuilt} </slot>"),
             "<ogroup> <pa> 3 </pa> <pb> 4 </pb> </ogroup> <slot> <ogroup> <pa> 3 </pa> <pb> 4 </pb> </ogroup> </slot>",
         ),
         (
             "moved-out",
             false,
             "ogroup: Some(x), slot: _ => , ogroup: None, slot: x",
-            format!("({rebuilt} => .Bag) <slot> _ => {rebuilt} </slot>"),
+            format!("({rebuilt} => .Bag) <slot> _:KItem => {rebuilt} </slot>"),
             ".OgroupCell <slot> <ogroup> <pa> 3 </pa> <pb> 4 </pb> </ogroup> </slot>",
         ),
         (
@@ -6068,14 +6068,14 @@ fn a_present_optional_group_is_stated_present() {
             "cells-read-elsewhere",
             true,
             "ogroup: Some(x), slot: k::configuration::Cell(_) => , slot: k::configuration::Cell(x)",
-            format!("( {unconstrained} #as X:OgroupCell ) <slot> _ => X:OgroupCell </slot>"),
+            format!("( {unconstrained} #as X:OgroupCell ) <slot> _:KItem => X:OgroupCell </slot>"),
             "<ogroup> <pa> 3 </pa> <pb> 4 </pb> </ogroup> <slot> <ogroup> <pa> 3 </pa> <pb> 4 </pb> </ogroup> </slot>",
         ),
         (
             "cells-moved-out",
             true,
             "ogroup: Some(x), slot: k::configuration::Cell(_) => , ogroup: None, slot: k::configuration::Cell(x)",
-            format!("({rebuilt} => .Bag) <slot> _ => {rebuilt} </slot>"),
+            format!("({rebuilt} => .Bag) <slot> _:KItem => {rebuilt} </slot>"),
             ".OgroupCell <slot> <ogroup> <pa> 3 </pa> <pb> 4 </pb> </ogroup> </slot>",
         ),
     ];
@@ -6115,18 +6115,18 @@ fn a_present_optional_group_is_stated_present() {
     }
     expect_test::expect![[r#"
         [
-            "some-x: rule [go]: <k> go => .K ... </k> <ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>",
-            "some-wildcard: rule [go]: <k> go => .K ... </k> <ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>",
-            "delete: rule [go]: <k> go => .K ... </k> (<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => .Bag)",
-            "restated: rule [go]: <k> go => .K ... </k> <ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>",
-            "overwrite: rule [go]: <k> go => .K ... </k> (<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)",
-            "read-elsewhere: rule [go]: <k> go => .K ... </k> <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> <slot> _ => <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> </slot>",
-            "moved-out: rule [go]: <k> go => .K ... </k> (<ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> => .Bag) <slot> _ => <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> </slot>",
-            "cells-some-x: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> <ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>",
-            "cells-delete: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> (<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => .Bag)",
-            "cells-restated: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> <ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>",
-            "cells-read-elsewhere: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> ( <ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> #as X:OgroupCell ) <slot> _ => X:OgroupCell </slot>",
-            "cells-moved-out: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> (<ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> => .Bag) <slot> _ => <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> </slot>",
+            "some-x: rule [go]: <k> go => .K ... </k> <ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>",
+            "some-wildcard: rule [go]: <k> go => .K ... </k> <ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>",
+            "delete: rule [go]: <k> go => .K ... </k> (<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => .Bag)",
+            "restated: rule [go]: <k> go => .K ... </k> <ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>",
+            "overwrite: rule [go]: <k> go => .K ... </k> (<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)",
+            "read-elsewhere: rule [go]: <k> go => .K ... </k> <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> <slot> _:KItem => <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> </slot>",
+            "moved-out: rule [go]: <k> go => .K ... </k> (<ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> => .Bag) <slot> _:KItem => <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> </slot>",
+            "cells-some-x: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> <ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>",
+            "cells-delete: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> (<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => .Bag)",
+            "cells-restated: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> <ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>",
+            "cells-read-elsewhere: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> ( <ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> #as X:OgroupCell ) <slot> _:KItem => X:OgroupCell </slot>",
+            "cells-moved-out: rule [go]: <k> go ~> Tail:K => .K ~> Tail:K </k> (<ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> => .Bag) <slot> _:KItem => <ogroup> <pa> XPa:Int </pa> <pb> XPb:Int </pb> </ogroup> </slot>",
         ]
     "#]]
     .assert_debug_eq(&emitted);
@@ -6140,7 +6140,7 @@ fn a_present_optional_group_is_stated_present() {
     assert_eq!(
         emitted_sentence(target.path(), &manifest, "go"),
         format!(
-            "claim [go]: <k> go => .K ... </k> {rebuilt} <slot> _ => {rebuilt} </slot> [one-path]"
+            "claim [go]: <k> go => .K ... </k> {rebuilt} <slot> _:KItem => {rebuilt} </slot> [one-path]"
         )
     );
 }
@@ -6500,7 +6500,7 @@ fn a_value_below_k_stands_at_a_k_place_as_its_one_item_sequence() {
         format!("{name}: {}", sentences_or_error(target.path(), &manifest, needle))
     });
     expect_test::expect![[r"
-        cells/field-subject: passed: rule [probe]: <k> keep ( make ( X:Int ) ) ... </k> <acc> _ => X:Int </acc>
+        cells/field-subject: passed: rule [probe]: <k> keep ( make ( X:Int ) ) ... </k> <acc> _:Int => X:Int </acc>
         cells/field-rewrite: passed: rule [probe]: <k> keep ( (B:K => make ( 1 )) ) ... </k>
         cells/item-rewrite: passed: rule [probe]: <k> (make ( X:Int ) => keep ( make ( X:Int ) )) ... </k>
         cells/declared-binder: passed: rule [probe]: <k> (wrap ( S:Stmt ) => keep ( S:Stmt )) ... </k>
@@ -6512,11 +6512,11 @@ fn a_value_below_k_stands_at_a_k_place_as_its_one_item_sequence() {
         term/right: passed: rule keep ( (B:K => make ( 1 )) ) [label(probe)]
         readable/for-stmt: passed: rule [probe]: <k> make ( X:Int ) => keep ( make ( X:Int ) ) ... </k>
         readable/result: passed: rule [probe]: <k> make ( X:Int ) => keep ( make ( X:Int ) ) ... </k>
-        readable/subject: passed: rule [probe]: <k> keep ( make ( X:Int ) ) => .K ... </k> <acc> _ => X:Int </acc>
+        readable/subject: passed: rule [probe]: <k> keep ( make ( X:Int ) ) => .K ... </k> <acc> _:Int => X:Int </acc>
         readable/inferred-binder: passed: rule [probe]: <k> wrap ( S:Stmt ) => keep ( S:Stmt ) ... </k>
         readable/claim: passed: claim [probe]: <k> make ( X:Int ) => keep ( make ( X:Int ) ) ... </k>
         argument/cells: passed: rule [probe]: <k> make ( X:Int ) ... </k> <acc> A:Int => run ( make ( X:Int ) ) </acc>
-        argument/readable: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> <acc> _ => run ( make ( X:Int ) ) </acc>
+        argument/readable: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> <acc> _:Int => run ( make ( X:Int ) ) </acc>
         argument/equation-subject: passed: rule run ( make ( X:Int ) ) => X:Int [label(org_krs_nested--run)]
         function-body/field: passed: rule wrapped ( S:Stmt ) => keep ( S:Stmt ) [label(org_krs_nested--wrapped)]
         function-body/argument: passed: rule twice ( X:Int ) => run ( make ( X:Int ) ) [label(org_krs_nested--twice)]
@@ -6524,8 +6524,8 @@ fn a_value_below_k_stands_at_a_k_place_as_its_one_item_sequence() {
         requires/readable: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> requires run ( make ( X:Int ) ) ==Int 0
         requires/a-bool-place: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-NESTED::probe (rule): application result sort ORG-KRS-NESTED::Stmt (sort) is not admissible at sort Bool @ 106:15
         ml-equals/claim: passed: claim [probe]: <k> keep ( B:K ) ~> Tail:K => .K ~> Tail:K </k> requires { B:K #Equals make ( 1 ) }
-        guarded-key/at-k: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> <env> keep ( Krs_Instance0:K ) |-> _ ... </env> <ints> I:Map </ints> <acc> _ => X:Int </acc> requires 1 in_keys(I:Map) andThenBool (Krs_Instance0:K ==K (I:Map [ 1 ]))
-        guarded-key/at-int: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> <env> hold ( Krs_Instance0:Int ) |-> _ ... </env> <ints> I:Map </ints> <acc> _ => X:Int </acc> requires 1 in_keys(I:Map) andThenBool (Krs_Instance0:Int ==K (I:Map [ 1 ]))"]].assert_eq(&rows.join("\n"));
+        guarded-key/at-k: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> <env> keep ( Krs_Instance0:K ) |-> _:KItem ... </env> <ints> I:Map </ints> <acc> _:Int => X:Int </acc> requires 1 in_keys(I:Map) andThenBool (Krs_Instance0:K ==K (I:Map [ 1 ]))
+        guarded-key/at-int: passed: rule [probe]: <k> make ( X:Int ) => .K ... </k> <env> hold ( Krs_Instance0:Int ) |-> _:KItem ... </env> <ints> I:Map </ints> <acc> _:Int => X:Int </acc> requires 1 in_keys(I:Map) andThenBool (Krs_Instance0:Int ==K (I:Map [ 1 ]))"]].assert_eq(&rows.join("\n"));
     // `wrap` keeps the item in a `K` field and evaluates `Run` over it (an equation whose left
     // side holds the item at `K`); `open` matches the field's one-item sequence.
     let manifest = library_package(
@@ -6600,13 +6600,13 @@ fn a_part_of_sort_k_in_a_matched_computation_matches_its_rest_after_its_items() 
         format!("{name}: {}", sentences_or_error(target.path(), &manifest, "probe"))
     });
     expect_test::expect![[r"
-        last: passed: rule [probe]: <k> make ( X:Int ) ~> B:K </k> <acc> _ => 1 </acc>
-        last-rewritten: passed: rule [probe]: <k> make ( X:Int ) ~> (B:K => make ( 1 )) </k> <acc> _ => 1 </acc>
-        one-item-rewrite: passed: rule [probe]: <k> make ( X:Int ) ~> (keep ( B:K ) => B:K) ... </k> <acc> _ => 1 </acc>
+        last: passed: rule [probe]: <k> make ( X:Int ) ~> B:K </k> <acc> _:Int => 1 </acc>
+        last-rewritten: passed: rule [probe]: <k> make ( X:Int ) ~> (B:K => make ( 1 )) </k> <acc> _:Int => 1 </acc>
+        one-item-rewrite: passed: rule [probe]: <k> make ( X:Int ) ~> (keep ( B:K ) => B:K) ... </k> <acc> _:Int => 1 </acc>
         one-item-alias: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-NESTED::probe (rule): an alias of sort `K` that names one item of a matched computation is not supported yet; declare the alias at the item's sort (`k::KItem`, or a sort below it) @ 109:64
         one-item-alias/at-item-sort: passed: rule [probe]: <k> hold ( 1 ) ~> ( make ( X:Int ) #as B:KItem ) ~> Rest:K => keep ( B:KItem ) ~> Rest:K </k>
         rewrite-unknown/open: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-NESTED::probe (rule): the computation pattern has several parts of unknown length, `k::rewrite!(b => ..)` and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place @ 108:44
-        rewrite-unknown/closed: passed: rule [probe]: <k> (B:K => make ( 1 )) </k> <acc> _ => 1 </acc>
+        rewrite-unknown/closed: passed: rule [probe]: <k> (B:K => make ( 1 )) </k> <acc> _:Int => 1 </acc>
         rewrite-unknown/beside-item: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-NESTED::probe (rule): the computation pattern has several parts of unknown length, `k::rewrite!(b => ..)` and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place @ 109:44
         nested-alias: passed: rule [probe]: <k> keep ( ( make ( X:Int ) #as B:K ) ) ~> Rest:K => keep ( B:K ) ~> Rest:K </k>
         nested-alias/at-item-sort: passed: rule [probe]: <k> keep ( ( make ( X:Int ) #as B:KItem ) ) ~> Rest:K => keep ( B:KItem ) ~> Rest:K </k>

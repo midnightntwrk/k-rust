@@ -194,8 +194,8 @@ TOKEN_ID_PROGRAMS = (
 TOKENS_SOURCE_FRAGMENTS = (
     'syntax Name ::= "main" [token]',
     'syntax Name ::= r"[a-z][a-z0-9_]*" [token]',
-    '<k> call #token("main","Name") ~> Tail:K => halt ~> Tail:K </k>',
-    '<k> call #token("foo","Name") => other ... </k>',
+    '<k> call #token("main","Name")::Name ~> Tail:K => halt ~> Tail:K </k>',
+    '<k> call #token("foo","Name")::Name => other ... </k>',
 )
 LAYOUT = Fixture(MANIFEST, "krs-grammar-layout")
 LAYOUT_PROGRAMS = (

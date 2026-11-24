@@ -20,40 +20,40 @@
       "definition.k": "2b28217756bc623d8f652146262854f8952f37583baea7d27c89487ce966f2df"
     },
     "krs-grammar-kevm-case": {
-      "definition.k": "8ef3528cb08ce0fdcdcadeafab4520e2ba8fa2d57bdd4c2abd48c3567cb8520e"
+      "definition.k": "f28340878dce93dd613123f97a6dd0146bc2af8cf2544c0422f953322977ecbe"
     },
     "krs-grammar-format": {
       "definition.k": "76b0730625a67dd55ac41fd6a3454bd8db0dbc3b8ee1bd81fdd31bd7db5c259a"
     },
     "krs-grammar-prefer": {
-      "definition.k": "03971bcaa3aa20b339e2490b0b7d3797b2098dcb92b1fcfc4fa8ca27ba135e30"
+      "definition.k": "b1e1e5daf8e835cfcc2060019d818fc10f133545b47a5de9d19a1f5d3c3b81a6"
     },
     "krs-grammar-overload": {
       "definition.k": "47318ae72913a94a3c14f775be06327e9a0a77b9a3d21c28cd8db20933ce2197"
     },
     "krs-grammar-overload-ambiguous": {
-      "definition.k": "79a2b9fa63e0b5843b6ec85d66a52c0bf8b9d77c44e1b4fdf8b94ed3a9d470d9"
+      "definition.k": "d815042da9290a39595530ab959edad70bee7b89da89117ccad719e0d911cc8b"
     },
     "krs-grammar-visibility": {
-      "definition.k": "6baefd663af8cfadd0f6ffbe97e3010b6eaf92426536a8c66b9220e9aa940f34"
+      "definition.k": "c1594311218f8c012ced62fe04918aba7cca5faa34e59f969d2a888f3b821a2f"
     },
     "krs-grammar-memo": {
       "definition.k": "e4ba66f7e8a417d2862121c8a33ff0cf7fd1ea8830013ea82a7e8ea51221e9ec"
     },
     "krs-grammar-tokens": {
-      "definition.k": "1b7c509d653b17d4756100c77943e198696c0dc0acc98737e0238bcc4dfbddc2"
+      "definition.k": "5f8a4a32fb04c827cc8a9c9d526b03485391cfef2a17d629975e76342bf06525"
     },
     "krs-grammar-token-id": {
-      "definition.k": "da1b139d3cb2a192471e46284b4996f20656432e6b8e5c0ad1c0d268377df22e"
+      "definition.k": "2bffb747fa6608a69e32b0310ef688cc623c16262772af946fbaa5558e500aa0"
     },
     "krs-grammar-layout": {
-      "definition.k": "f0c53324bfae207ba54af8cd692bf2a7b8a9bb367f207fd1d9eba4c2ff44b9c5"
+      "definition.k": "c144b3e997ee22d1109bbd133bbf123a6eadf41df6207cd42f0c2c994e7df98e"
     },
     "krs-grammar-lists": {
-      "definition.k": "1966abc36d344867174c2a71b57d4fd3a22ebe1cbccef23725db4ebbe58a8fa0"
+      "definition.k": "2c65deb5bfab92628033dda0e20fab3b0fdb31bf5d80a9cfa17fb1cb7f5e98b6"
     },
     "krs-grammar-strict-lists": {
-      "definition.k": "779c840c1ac8d1fbe2aaa1a7ab91a580d178cd5e8c13a38d71ea6ea86c39b3c2"
+      "definition.k": "d5d19cda3ab44734b993b62a18525212ab0213471c1aec0110f3d87fc3d2d2ee"
     },
     "krs-grammar-dependency-rules": {
       "definition.k": "507dbd10423ef5bae8f10c34a6b3629b520a3866f5fc9a0f4d897f23eb715e18"
@@ -76,19 +76,19 @@
   },
   "reference_sha256": {
     "krs-grammar-partition": "6dbac73097f0abb0c4fbc57161aae73439f97f1dda7d1d68624900bc134c87fd",
-    "krs-grammar-kevm-case": "03afc05988634937c291dc9f8f1872bfa88bed6eee3d0ee3f57ac3cfa599082e",
+    "krs-grammar-kevm-case": "b9d52a9c11fae266fdd633afccd0cf4ee686410e8a2297bb5c9c10fe17033a22",
     "krs-grammar-format": "8d6dbe20b7e5d12ecc819d1c60f22f84097c887aead3503f3f7b8e65b4bec09a",
-    "krs-grammar-prefer": "135e88108acae4c78bfc99a8a54bdc8afcf5bef69df2cc129775902316623ab4",
+    "krs-grammar-prefer": "35b3c195631cee06963e2f0f025a1a34b24ca882d35d4d08024a3f30d54a00fe",
     "krs-grammar-overload": "df34a0fd6ddb3c56303786c5678eb9fcd8274b77e8423299fbd04373a18a7f02",
-    "krs-grammar-overload-ambiguous": "e153b63f24b921be8f93c4cb634506a7427d4aff91b2ce63807bb773fa40d2fd",
-    "krs-grammar-visibility": "7d3ee8f1f569965e260a266d2709d2867b078a3b15a721ee86e520a8ddfa6a61",
-    "visibility-induced": "4afac49463b3cee5706f4f5c6cae223149d2bcc1e6ead70cbcb41179c3724fbe",
+    "krs-grammar-overload-ambiguous": "2472eb8067adcf9f16da78f0fce51228541569171235124bb8bbebd275fbf45f",
+    "krs-grammar-visibility": "4437d36e91278b9e9e4c8195c44b512d7ebcbf6fa4a219b21bf09838d8b3ac37",
+    "visibility-induced": "08a6be6c49ef0ee4445c37d02584231a522370654636cccf4de0d1ebe31d6ea8",
     "krs-grammar-memo": "302ef630cef654f609d5ce0c715e3ce8fe472cde30512b3963b49ebbfc5b01f5",
-    "krs-grammar-tokens": "eaa3decec29d0b9b0f2cdc6de716cab5462b4c6dd865b787fa852ecc0cbb8cae",
-    "krs-grammar-token-id": "a39e22ef5d93dc55b592be11b3f82ff8d3a4b0620e407f3bd520ec2dd3fd635e",
-    "krs-grammar-layout": "004eef58dacbaa080252fcfa225817b29935868e88e644ac6965a639e62ccac5",
-    "krs-grammar-lists": "4d4e5109d1514c1e17face79103606df711c34107b8eccc97442cbb112ddcd8c",
-    "krs-grammar-strict-lists": "ebf6b55ecaf678e43ddb3e4de4ab9a2c758a33515babcf0cbb2dbfb4258cb943",
+    "krs-grammar-tokens": "e24fc95c26cc5a724040ca6575bf102a42d6aa87d54149244bfa3c21714c375c",
+    "krs-grammar-token-id": "3d5e73ef909a410410df27239561eeab87f243a2f14fe9bd41a88aad3cf4eee2",
+    "krs-grammar-layout": "1d6f0df5ab0f969aebc109f001dd4b6b0de52a3d4b15e84b1689e972dd14d3cc",
+    "krs-grammar-lists": "9086403c9869c676d0db42e67dcc4718b1884335d1db9abc791afbb415b622c6",
+    "krs-grammar-strict-lists": "b7581de76857001eb5626aad620758148cc8ddcd04749f5a816c5ab06e0e6272",
     "krs-grammar-dependency-rules": "a70c773f70b9d50312b6eae25ebdfeace45e6ef80b0d3104c874d88764d6a383"
   },
   "outcomes": {

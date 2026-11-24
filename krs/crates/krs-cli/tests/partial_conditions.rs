@@ -286,7 +286,7 @@ fn a_partial_construct_is_tested_before_the_sentence_evaluates_it() {
         [
             "<env> 1 |-> 5 </env>",
             "<elems> SetItem(1) </elems>",
-            "requires ( pair _ _ :=K A:Arg ) andThenBool ( #let pair X:Int _ = A:Arg #in X:Int >Int 0 )",
+            "requires ( pair _:Int _:Int :=K A:Arg ) andThenBool ( #let pair X:Int _:Int = A:Arg #in X:Int >Int 0 )",
             "requires (A:Int =/=Int 0) andThenBool ((10 /Int A:Int) >Int 1)",
             "<elems> SetItem(Krs_Instance0:KItem) </elems>",
             "requires A:Int in_keys(Kk:Map) andThenBool (Krs_Instance0:KItem ==K (Kk:Map [ A:Int ]))",

@@ -5,6 +5,7 @@ pub mod ast;
 pub mod binary;
 pub mod codec;
 pub mod definition_json;
+pub mod errata;
 pub mod json;
 pub mod lexer;
 pub mod lexical;

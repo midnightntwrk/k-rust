@@ -206,6 +206,28 @@ impl DeclarationModules {
     }
 }
 
+/// Leave out of `axioms` every sentence that is a compiler erratum
+/// ([`k_rust_kore::kore::errata::matching`]) in the theory of `module`'s declarations: a written
+/// sentence the K text does not state, recognised by the exact form its ruling gives. The same
+/// function decides what a comparison of KORE texts accepts as an erratum, so the two agree.
+fn leave_out_errata(module: &mut Module, axioms: &mut Vec<KoreSentence>) {
+    let placeholder = Module {
+        name: String::new(),
+        sentences: Vec::new(),
+        attributes: Attributes::default(),
+    };
+    let context = KoreDefinition {
+        attributes: Attributes::default(),
+        modules: vec![std::mem::replace(module, placeholder)],
+    };
+    axioms.retain(|axiom| k_rust_kore::kore::errata::matching(&context, axiom).is_none());
+    *module = context
+        .modules
+        .into_iter()
+        .next()
+        .expect("the context holds the module");
+}
+
 /// Parse the canonical textual KORE prelude embedded by `kompile`.
 pub fn standard_kore_prelude() -> KoreDefinition {
     crate::kore::parser::parse_definition(include_str!("prelude.kore"))
@@ -904,7 +926,10 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
     if options.generate_map_ceil_axioms {
         module_rules.extend(generate_map_ceil_rules(&productions)?);
     }
-    let generated_axioms = generated_axioms(&productions, &sorts, &overloads, &subsorts, &roles)?;
+    let mut generated_axioms =
+        generated_axioms(&productions, &sorts, &overloads, &subsorts, &roles)?;
+    leave_out_errata(&mut modules.semantics, &mut generated_axioms.semantics);
+    leave_out_errata(&mut modules.syntax, &mut generated_axioms.syntax);
     for sentence in generated_axioms
         .semantics
         .iter()

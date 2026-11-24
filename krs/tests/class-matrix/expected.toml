@@ -7798,7 +7798,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 <job>
-<payload> _ => V0:Int </payload>
+<payload> _:Int => V0:Int </payload>
 ...
 </job>
 ...
@@ -7861,7 +7861,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-(<frame> <a> _ </a> <b> V2:Int </b> </frame> => <frame> <a> V0:Int </a> <b> V2:Int </b> </frame>)
+(<frame> <a> _:Int </a> <b> V2:Int </b> </frame> => <frame> <a> V0:Int </a> <b> V2:Int </b> </frame>)
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -7907,7 +7907,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ </env>
+<env> _:Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -7935,7 +7935,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -7977,14 +7977,14 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> .K </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."cells/subject/k/k::configuration::KCell(x, ..)"]
 k = """
 rule [case-TAG]:
 <k> V0:KItem ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."cells/subject/kinds/aacct/{ k::fragment![crate::Aacct { aid: x, .. }], .. }"]
@@ -8067,7 +8067,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8095,7 +8095,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8116,7 +8116,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG ~> V0:K => .K </k>
-<tk> _ => V0:K </tk>
+<tk> _:K => V0:K </tk>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8125,7 +8125,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG ~> V0:K => .K </k>
-<tk> _ => V0:K </tk>
+<tk> _:K => V0:K </tk>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8134,7 +8134,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tm> _ => .Map [ 0 <- V0:Int ] </tm>
+<tm> _:Map => .Map [ 0 <- V0:Int ] </tm>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8144,7 +8144,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tn> _ </tn>
+<tn> _:Int </tn>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8207,7 +8207,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => V1:List ListItem(V0:Int) </tl>
+<tl> ListItem(_:KItem) V1:List => V1:List ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8216,7 +8216,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => ListItem(V0:Int) V1:List </tl>
+<tl> ListItem(_:KItem) V1:List => ListItem(V0:Int) V1:List </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8243,7 +8243,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tn> _ => V0:Int </tn>
+<tn> _:Int => V0:Int </tn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8252,7 +8252,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ~> V0:K => .K </k>
-<tq> _ => V0:K </tq>
+<tq> _:K => V0:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8261,7 +8261,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) ListItem(5) </tl>
+<tl> _:List => ListItem(V0:Int) ListItem(5) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8270,7 +8270,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) </tl>
+<tl> _:List => ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8279,7 +8279,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tm> _ => 0 |-> V0:Int </tm>
+<tm> _:Map => 0 |-> V0:Int </tm>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8288,7 +8288,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<te> _ => SetItem(V0:Int) </te>
+<te> _:Set => SetItem(V0:Int) </te>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8298,7 +8298,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tn> _ </tn>
+<tn> _:Int </tn>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8326,7 +8326,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tq> _ </tq>
+<tq> _:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8400,7 +8400,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8409,7 +8409,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> ( ListItem(V0:KItem) _ #as V1:List ) </tl>
+<tl> ( ListItem(V0:KItem) _:List #as V1:List ) </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8428,7 +8428,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> _ </tm>
+<tm> _:Map </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8437,7 +8437,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> ( 0 |-> V0:KItem _ #as V1:Map ) </tm>
+<tm> ( 0 |-> V0:KItem _:Map #as V1:Map ) </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8484,7 +8484,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<te> _ </te>
+<te> _:Set </te>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8538,7 +8538,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => V1:List ListItem(V0:Int) </tl>
+<tl> ListItem(_:KItem) V1:List => V1:List ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8547,7 +8547,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => ListItem(V0:Int) V1:List </tl>
+<tl> ListItem(_:KItem) V1:List => ListItem(V0:Int) V1:List </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8574,7 +8574,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tn> _ => V0:Int </tn>
+<tn> _:Int => V0:Int </tn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8583,7 +8583,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ~> V0:K => .K </k>
-<tq> _ => V0:K </tq>
+<tq> _:K => V0:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8592,7 +8592,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) ListItem(5) </tl>
+<tl> _:List => ListItem(V0:Int) ListItem(5) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8601,7 +8601,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) </tl>
+<tl> _:List => ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8610,7 +8610,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tm> _ => 0 |-> V0:Int </tm>
+<tm> _:Map => 0 |-> V0:Int </tm>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8619,7 +8619,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<te> _ => SetItem(V0:Int) </te>
+<te> _:Set => SetItem(V0:Int) </te>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8629,7 +8629,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tn> _ </tn>
+<tn> _:Int </tn>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8657,7 +8657,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tq> _ </tq>
+<tq> _:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8722,7 +8722,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8731,7 +8731,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> ( ListItem(V0:KItem) _ #as V1:List ) </tl>
+<tl> ( ListItem(V0:KItem) _:List #as V1:List ) </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8750,7 +8750,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> _ </tm>
+<tm> _:Map </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8759,7 +8759,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> ( 0 |-> V0:KItem _ #as V1:Map ) </tm>
+<tm> ( 0 |-> V0:KItem _:Map #as V1:Map ) </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8806,7 +8806,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<te> _ </te>
+<te> _:Set </te>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8825,7 +8825,7 @@ lint = "no-effect-entry"
 k = """
 context alias [caseTAG]:
 <k> HERE ... </k>
-<tn> _ </tn>
+<tn> _:Int </tn>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8844,7 +8844,7 @@ lint = "no-effect-entry"
 k = """
 context alias [caseTAG]:
 <k> HERE ... </k>
-<tq> _ </tq>
+<tq> _:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8863,7 +8863,7 @@ lint = "no-effect-entry"
 k = """
 context alias [caseTAG]:
 <k> HERE ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8873,7 +8873,7 @@ lint = "no-effect-entry"
 k = """
 context alias [caseTAG]:
 <k> HERE ... </k>
-<tm> _ </tm>
+<tm> _:Map </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8892,7 +8892,7 @@ lint = "no-effect-entry"
 k = """
 context alias [caseTAG]:
 <k> HERE ... </k>
-<te> _ </te>
+<te> _:Set </te>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8902,7 +8902,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <k> cTAG ( V0:Int ) ... </k>
-<tn> _ </tn>
+<tn> _:Int </tn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8921,7 +8921,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <k> cTAG ( V0:Int ) ... </k>
-<tq> _ </tq>
+<tq> _:K </tq>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8940,7 +8940,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <k> cTAG ( V0:Int ) ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8950,7 +8950,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <k> cTAG ( V0:Int ) ... </k>
-<tm> _ </tm>
+<tm> _:Map </tm>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8969,7 +8969,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <k> cTAG ( V0:Int ) ... </k>
-<te> _ </te>
+<te> _:Set </te>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -8978,7 +8978,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 lint = "no-effect-entry"
 k = """
 rule [[ probeTAG ( V0:KItem ) => 0 ]]
-<tn> _ </tn> [label(krsRule_DIGEST)]
+<tn> _:Int </tn> [label(krsRule_DIGEST)]
 
 syntax Int ::= "probeTAG" "(" KItem ")" [symbol(probeTAG), function]
 
@@ -8999,7 +8999,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 lint = "no-effect-entry"
 k = """
 rule [[ probeTAG ( V0:KItem ) => 0 ]]
-<tq> _ </tq> [label(krsRule_DIGEST)]
+<tq> _:K </tq> [label(krsRule_DIGEST)]
 
 syntax Int ::= "probeTAG" "(" KItem ")" [symbol(probeTAG), function]
 
@@ -9020,7 +9020,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 lint = "no-effect-entry"
 k = """
 rule [[ probeTAG ( V0:KItem ) => 0 ]]
-<tl> _ </tl> [label(krsRule_DIGEST)]
+<tl> _:List </tl> [label(krsRule_DIGEST)]
 
 syntax Int ::= "probeTAG" "(" KItem ")" [symbol(probeTAG), function]
 
@@ -9031,7 +9031,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 lint = "no-effect-entry"
 k = """
 rule [[ probeTAG ( V0:KItem ) => 0 ]]
-<tm> _ </tm> [label(krsRule_DIGEST)]
+<tm> _:Map </tm> [label(krsRule_DIGEST)]
 
 syntax Int ::= "probeTAG" "(" KItem ")" [symbol(probeTAG), function]
 
@@ -9052,7 +9052,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 lint = "no-effect-entry"
 k = """
 rule [[ probeTAG ( V0:KItem ) => 0 ]]
-<te> _ </te> [label(krsRule_DIGEST)]
+<te> _:Set </te> [label(krsRule_DIGEST)]
 
 syntax Int ::= "probeTAG" "(" KItem ")" [symbol(probeTAG), function]
 
@@ -9063,7 +9063,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => ListItem(V0:Int) V1:List </tl>
+<tl> ListItem(_:KItem) V1:List => ListItem(V0:Int) V1:List </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9072,7 +9072,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tn> _ => V0:Int </tn>
+<tn> _:Int => V0:Int </tn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9081,7 +9081,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) </tl>
+<tl> _:List => ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9090,7 +9090,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tm> _ => .Map [ 0 <- V0:Int ] </tm>
+<tm> _:Map => .Map [ 0 <- V0:Int ] </tm>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9100,7 +9100,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tn> _ </tn>
+<tn> _:Int </tn>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9119,7 +9119,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tq> _ </tq>
+<tq> _:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9138,7 +9138,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9148,7 +9148,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> _ </tm>
+<tm> _:Map </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9167,7 +9167,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<te> _ </te>
+<te> _:Set </te>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9185,7 +9185,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => V1:List ListItem(V0:Int) </tl>
+<tl> ListItem(_:KItem) V1:List => V1:List ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9194,7 +9194,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> ListItem(_) V1:List => ListItem(V0:Int) V1:List </tl>
+<tl> ListItem(_:KItem) V1:List => ListItem(V0:Int) V1:List </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9212,7 +9212,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tn> _ => V0:Int </tn>
+<tn> _:Int => V0:Int </tn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9221,7 +9221,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) ListItem(5) </tl>
+<tl> _:List => ListItem(V0:Int) ListItem(5) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9230,7 +9230,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<tl> _ => ListItem(V0:Int) </tl>
+<tl> _:List => ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9249,7 +9249,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tq> _ </tq>
+<tq> _:K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9277,7 +9277,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9296,7 +9296,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> _ </tl>
+<tl> _:List </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9314,7 +9314,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> ( ListItem(V0:KItem) _ #as V1:List ) </tl>
+<tl> ( ListItem(V0:KItem) _:List #as V1:List ) </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9324,7 +9324,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> _ </tm>
+<tm> _:Map </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9335,7 +9335,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> ( 0 |-> V0:KItem _ #as V1:Map ) </tm>
+<tm> ( 0 |-> V0:KItem _:Map #as V1:Map ) </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9372,7 +9372,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<te> _ </te>
+<te> _:Set </te>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9399,7 +9399,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> (cTAG => .K) ... </k>
-<tq> _ => .K </tq>
+<tq> _:K => .K </tq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9408,7 +9408,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> (cTAG ( V0:Int ) => .K) ... </k>
-<tl> _ => ListItem(V0:Int) </tl>
+<tl> _:List => ListItem(V0:Int) </tl>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9417,7 +9417,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> (cTAG ( V0:Int ) => .K) ... </k>
-<tm> _ => .Map [ 0 <- V0:Int ] </tm>
+<tm> _:Map => .Map [ 0 <- V0:Int ] </tm>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9426,7 +9426,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> (cTAG ( V0:Int ) => .K) ... </k>
-<te> _ => SetItem(V0:Int) </te>
+<te> _:Set => SetItem(V0:Int) </te>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -9447,7 +9447,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <account>
-<aa> _ => V0:Int </aa>
+<aa> _:Int => V0:Int </aa>
 ...
 </account>
 <k> cTAG ( V0:Int ) => .K ... </k>
@@ -9468,7 +9468,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<pc> _ => 0 </pc>
+<pc> _:Int => 0 </pc>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9518,7 +9518,7 @@ claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 (<job>
-<payload> _ </payload>
+<payload> _:Int </payload>
 ...
 </job> => .Bag)
 ...
@@ -9533,7 +9533,7 @@ claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 <job>
-<payload> _ => V0:Int </payload>
+<payload> _:Int => V0:Int </payload>
 ...
 </job>
 ...
@@ -9598,7 +9598,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => 1 </any>
+<any> _:KItem => 1 </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9607,7 +9607,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => go </any>
+<any> _:KItem => go </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9616,7 +9616,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => unit </any>
+<any> _:KItem => unit </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9625,7 +9625,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => V0:Int </any>
+<any> _:KItem => V0:Int </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9661,7 +9661,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<leaf> _ => 1 </leaf>
+<leaf> _:Value => 1 </leaf>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9670,7 +9670,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<leaf> _ => unit </leaf>
+<leaf> _:Value => unit </leaf>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9679,7 +9679,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<leaf> _ => V0:Int </leaf>
+<leaf> _:Value => V0:Int </leaf>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9688,7 +9688,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<list> ListItem(_) V2:List => ListItem(1) V2:List </list>
+<list> ListItem(_:Value) V2:List => ListItem(1) V2:List </list>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9697,7 +9697,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<list> ListItem(_) V2:List => ListItem(unit) V2:List </list>
+<list> ListItem(_:Value) V2:List => ListItem(unit) V2:List </list>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9706,7 +9706,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<list> ListItem(_) V2:List => ListItem(V0:Int) V2:List </list>
+<list> ListItem(_:Value) V2:List => ListItem(V0:Int) V2:List </list>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9742,7 +9742,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<opt> _ => 1 </opt>
+<opt> _:Value => 1 </opt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9751,7 +9751,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<opt> _ => unit </opt>
+<opt> _:Value => unit </opt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9760,7 +9760,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<opt> _ => V0:Int </opt>
+<opt> _:Value => V0:Int </opt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9771,7 +9771,7 @@ claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <slots>
 <slot>
-<item> _ => 1 </item>
+<item> _:Value => 1 </item>
 ...
 </slot>
 ...
@@ -9786,7 +9786,7 @@ claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <slots>
 <slot>
-<item> _ => unit </item>
+<item> _:Value => unit </item>
 ...
 </slot>
 ...
@@ -9801,7 +9801,7 @@ claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <slots>
 <slot>
-<item> _ => V0:Int </item>
+<item> _:Value => V0:Int </item>
 ...
 </slot>
 ...
@@ -9814,7 +9814,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => 1 </stmt>
+<stmt> _:Stmt => 1 </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9823,7 +9823,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => go </stmt>
+<stmt> _:Stmt => go </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9832,7 +9832,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => unit </stmt>
+<stmt> _:Stmt => unit </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9841,7 +9841,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => V0:Int </stmt>
+<stmt> _:Stmt => V0:Int </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -9860,7 +9860,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ </env>
+<env> _:Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9897,7 +9897,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9967,28 +9967,28 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."claim/subject/k/[Job { payload: x, .. }, ..]"]
 k = """
 claim [case-TAG]:
 <k> <job> <payload> V0:Int </payload> </job> ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."claim/subject/k/[]"]
 k = """
 claim [case-TAG]:
 <k> .K </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."claim/subject/k/[x, ..]"]
 k = """
 claim [case-TAG]:
 <k> V0:KItem ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."claim/subject/kinds/aenv/x"]
@@ -10041,7 +10041,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -10060,7 +10060,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -10079,7 +10079,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -10107,7 +10107,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -10144,7 +10144,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13131,7 +13131,7 @@ same_k_as = ["cells-run/subject/env/k::configuration::Cell(_)"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ </env>
+<env> _:Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13142,7 +13142,7 @@ same_k_as = ["cells-run/subject/frame/_"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13179,7 +13179,7 @@ same_k_as = ["cells-run/subject/pc/k::configuration::Cell(_)"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13189,7 +13189,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13200,7 +13200,7 @@ same_k_as = ["cells-run/subject/stack/k::configuration::Cell(_)"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13209,7 +13209,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<pc> _ => 0 </pc>
+<pc> _:Int => 0 </pc>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13263,7 +13263,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 (<job>
-<payload> _ </payload>
+<payload> _:Int </payload>
 ...
 </job> => .Bag)
 ...
@@ -13278,7 +13278,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 <job>
-<payload> _ => V0:Int </payload>
+<payload> _:Int => V0:Int </payload>
 ...
 </job>
 ...
@@ -13348,7 +13348,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => 1 </any>
+<any> _:KItem => 1 </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13357,7 +13357,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => go </any>
+<any> _:KItem => go </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13366,7 +13366,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => unit </any>
+<any> _:KItem => unit </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13375,7 +13375,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<any> _ => V0:Int </any>
+<any> _:KItem => V0:Int </any>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13411,7 +13411,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<leaf> _ => 1 </leaf>
+<leaf> _:Value => 1 </leaf>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13420,7 +13420,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<leaf> _ => unit </leaf>
+<leaf> _:Value => unit </leaf>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13429,7 +13429,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<leaf> _ => V0:Int </leaf>
+<leaf> _:Value => V0:Int </leaf>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13438,7 +13438,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<list> ListItem(_) V2:List => ListItem(1) V2:List </list>
+<list> ListItem(_:Value) V2:List => ListItem(1) V2:List </list>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13447,7 +13447,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<list> ListItem(_) V2:List => ListItem(unit) V2:List </list>
+<list> ListItem(_:Value) V2:List => ListItem(unit) V2:List </list>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13456,7 +13456,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<list> ListItem(_) V2:List => ListItem(V0:Int) V2:List </list>
+<list> ListItem(_:Value) V2:List => ListItem(V0:Int) V2:List </list>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13492,7 +13492,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<opt> _ => 1 </opt>
+<opt> _:Value => 1 </opt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13501,7 +13501,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<opt> _ => unit </opt>
+<opt> _:Value => unit </opt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13510,7 +13510,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<opt> _ => V0:Int </opt>
+<opt> _:Value => V0:Int </opt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13521,7 +13521,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <slots>
 <slot>
-<item> _ => 1 </item>
+<item> _:Value => 1 </item>
 ...
 </slot>
 ...
@@ -13536,7 +13536,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <slots>
 <slot>
-<item> _ => unit </item>
+<item> _:Value => unit </item>
 ...
 </slot>
 ...
@@ -13551,7 +13551,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <slots>
 <slot>
-<item> _ => V0:Int </item>
+<item> _:Value => V0:Int </item>
 ...
 </slot>
 ...
@@ -13564,7 +13564,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => 1 </stmt>
+<stmt> _:Stmt => 1 </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13573,7 +13573,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => go </stmt>
+<stmt> _:Stmt => go </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13582,7 +13582,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => unit </stmt>
+<stmt> _:Stmt => unit </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13591,7 +13591,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
-<stmt> _ => V0:Int </stmt>
+<stmt> _:Stmt => V0:Int </stmt>
 
 syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -13612,7 +13612,7 @@ same_k_as = ["cells/subject/env/k::configuration::Cell(_)"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ </env>
+<env> _:Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13653,7 +13653,7 @@ same_k_as = ["cells/subject/frame/_"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13725,14 +13725,14 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> <job> <payload> V0:Int </payload> </job> ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."readable/subject/k/[]"]
 k = """
 rule [case-TAG]:
 <k> .K </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 same_k_as = ["cells/subject/k/k::configuration::KCell()"]
 
@@ -13740,7 +13740,7 @@ same_k_as = ["cells/subject/k/k::configuration::KCell()"]
 k = """
 rule [case-TAG]:
 <k> V0:KItem ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 same_k_as = ["cells/subject/k/k::configuration::KCell(x, ..)"]
 
@@ -13796,7 +13796,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13816,7 +13816,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13837,7 +13837,7 @@ same_k_as = ["cells/subject/pc/k::configuration::Cell(_)"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13866,7 +13866,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -13905,7 +13905,7 @@ same_k_as = ["cells/subject/stack/k::configuration::Cell(_)"]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -14322,7 +14322,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 <job>
-<payload> _ => V0:Int </payload>
+<payload> _:Int => V0:Int </payload>
 ...
 </job>
 ...
@@ -14472,7 +14472,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ </env>
+<env> _:Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -14500,7 +14500,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-_
+_:FrameCell
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -14542,14 +14542,14 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> .K </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."cells-run/subject/k/k::configuration::KCell(x, ..)"]
 k = """
 rule [case-TAG]:
 <k> V0:KItem ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."cells-run/subject/pc/k::configuration::Cell(0)"]
@@ -14566,7 +14566,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -14594,7 +14594,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -14624,7 +14624,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <account>
-<aa> _ => V0:Int </aa>
+<aa> _:Int => V0:Int </aa>
 ...
 </account>
 <k> cTAG ( V0:Int ) => .K ... </k>
@@ -14704,7 +14704,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 (<job>
-<payload> _ </payload>
+<payload> _:Int </payload>
 ...
 </job> => .Bag)
 ...
@@ -14719,7 +14719,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
 <queue>
 <job>
-<payload> _ => V0:Int </payload>
+<payload> _:Int => V0:Int </payload>
 ...
 </job>
 ...
@@ -14907,7 +14907,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> <job> <payload> V0:Int </payload> </job> ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."readable-run/subject/k/[]"]
@@ -14915,7 +14915,7 @@ same_k_as = ["cells-run/subject/k/k::configuration::KCell()"]
 k = """
 rule [case-TAG]:
 <k> .K </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."readable-run/subject/k/[x, ..]"]
@@ -14923,7 +14923,7 @@ same_k_as = ["cells-run/subject/k/k::configuration::KCell(x, ..)"]
 k = """
 rule [case-TAG]:
 <k> V0:KItem ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 """
 
 [accept."readable-run/subject/pc/0"]
@@ -15011,7 +15011,7 @@ same_k_as = ["cells/deep-b/kinds/aa/k::configuration::Cell(x)"]
 k = """
 rule [case-TAG]:
 <account>
-<aa> _ => V0:Int </aa>
+<aa> _:Int => V0:Int </aa>
 ...
 </account>
 <k> cTAG ( V0:Int ) => .K ... </k>
@@ -15119,8 +15119,8 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<cc> _ => V0:Int </cc>
-<cn> _ => 0 </cn>
+<cc> _:K => V0:Int </cc>
+<cn> _:Int => 0 </cn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15129,8 +15129,8 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<wa> _ => V0:Int </wa>
-<wn> _ => 0 </wn>
+<wa> _:Int => V0:Int </wa>
+<wn> _:Int => 0 </wn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15158,7 +15158,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<a> _ => V0:Int </a>
+<a> _:Int => V0:Int </a>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15176,7 +15176,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<pc> _ => V0:Int </pc>
+<pc> _:Int => V0:Int </pc>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15185,7 +15185,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<prog> _ => V0:Int </prog>
+<prog> _:K => V0:Int </prog>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15226,7 +15226,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<hcell> <hl> _ </hl> <hb> V1:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
+(<hcell> <hl> _:List </hl> <hb> V1:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15318,7 +15318,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
 (<acc>
-<al> ( ListItem(V0:KItem) _ #as V1:List ) </al>
+<al> ( ListItem(V0:KItem) _:List #as V1:List ) </al>
 ...
 </acc> => .Bag)
 (.Bag => <acc>
@@ -15335,7 +15335,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <acc>
 <aid> V1:Int </aid>
-<al> _ => ListItem(V0:Int) </al>
+<al> _:List => ListItem(V0:Int) </al>
 ...
 </acc>
 
@@ -15442,7 +15442,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <mm> V1:KItem |-> V2:KItem => V2:KItem |-> V0:Int </mm>
-<mn> _ => 0 </mn>
+<mn> _:Int => 0 </mn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15451,7 +15451,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<hcell> <hl> ListItem(V1:KItem) </hl> <hb> _ </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
+(<hcell> <hl> ListItem(V1:KItem) </hl> <hb> _:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15461,7 +15461,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <cc> V1:KItem => V0:Int </cc>
-<cn> _ => 0 </cn>
+<cn> _:Int => 0 </cn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15479,7 +15479,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<frame> <a> V1:Int </a> <b> _ </b> </frame> => <frame> <a> V0:Int </a> <b> V1:Int </b> </frame>)
+(<frame> <a> V1:Int </a> <b> _:Int </b> </frame> => <frame> <a> V0:Int </a> <b> V1:Int </b> </frame>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -15503,7 +15503,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> V0:Int </pa> <pb> _ </pb> </ogroup> => .Bag)
+(<ogroup> <pa> V0:Int </pa> <pb> _:Int </pb> </ogroup> => .Bag)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15608,7 +15608,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<hcell> <hl> ListItem(V0:KItem) ... </hl> <hb> _ </hb> </hcell>
+<hcell> <hl> ListItem(V0:KItem) ... </hl> <hb> _:Int </hb> </hcell>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15617,7 +15617,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<hcell> <hl> ListItem(V0:KItem) </hl> <hb> _ </hb> </hcell>
+<hcell> <hl> ListItem(V0:KItem) </hl> <hb> _:Int </hb> </hcell>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15644,7 +15644,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<frame> <a> V0:Int </a> <b> _ </b> </frame>
+<frame> <a> V0:Int </a> <b> _:Int </b> </frame>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15705,7 +15705,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15724,7 +15724,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<set> _ </set>
+<set> _:Set </set>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15793,7 +15793,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ => .Map </env>
+<env> _:Map => .Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15820,7 +15820,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<frame> <a> V0:Int </a> <b> _ </b> </frame> => <frame> <a> 1 </a> <b> 1 </b> </frame>)
+(<frame> <a> V0:Int </a> <b> _:Int </b> </frame> => <frame> <a> 1 </a> <b> 1 </b> </frame>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15907,7 +15907,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15952,7 +15952,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ => . Ints </seq>
+<seq> _:Ints => . Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15970,7 +15970,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<set> _ => .Set </set>
+<set> _:Set => .Set </set>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16006,7 +16006,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ => .List </stack>
+<stack> _:List => .List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16033,8 +16033,8 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<wa> _ => V0:Int </wa>
-<wn> _ => 0 </wn>
+<wa> _:Int => V0:Int </wa>
+<wn> _:Int => 0 </wn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16062,7 +16062,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<a> _ => V0:Int </a>
+<a> _:Int => V0:Int </a>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16080,7 +16080,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<pc> _ => V0:Int </pc>
+<pc> _:Int => V0:Int </pc>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16089,7 +16089,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<seq> _ => V0:Int : . Ints </seq>
+<seq> _:Ints => V0:Int : . Ints </seq>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16098,7 +16098,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<stack> _ => ListItem(V0:Int) </stack>
+<stack> _:List => ListItem(V0:Int) </stack>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16155,7 +16155,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<hcell> <hl> _ </hl> <hb> V1:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
+(<hcell> <hl> _:List </hl> <hb> V1:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16264,7 +16264,7 @@ claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <acc>
 <aid> V1:Int </aid>
-<al> _ => ListItem(V0:Int) </al>
+<al> _:List => ListItem(V0:Int) </al>
 ...
 </acc>
 
@@ -16371,7 +16371,7 @@ k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <mm> V1:KItem |-> V2:KItem => V2:KItem |-> V0:Int </mm>
-<mn> _ => 0 </mn>
+<mn> _:Int => 0 </mn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16380,7 +16380,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<hcell> <hl> ListItem(V1:KItem) </hl> <hb> _ </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
+(<hcell> <hl> ListItem(V1:KItem) </hl> <hb> _:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16390,7 +16390,7 @@ k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <cc> V1:KItem => V0:Int </cc>
-<cn> _ => 0 </cn>
+<cn> _:Int => 0 </cn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16408,7 +16408,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<frame> <a> V1:Int </a> <b> _ </b> </frame> => <frame> <a> V0:Int </a> <b> V1:Int </b> </frame>)
+(<frame> <a> V1:Int </a> <b> _:Int </b> </frame> => <frame> <a> V0:Int </a> <b> V1:Int </b> </frame>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -16447,7 +16447,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> V0:Int </pa> <pb> _ </pb> </ogroup> => .Bag)
+(<ogroup> <pa> V0:Int </pa> <pb> _:Int </pb> </ogroup> => .Bag)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16626,7 +16626,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<counter> _ </counter>
+<counter> _:Int </counter>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16662,7 +16662,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<hcell> <hl> ListItem(V0:KItem) ... </hl> <hb> _ </hb> </hcell>
+<hcell> <hl> ListItem(V0:KItem) ... </hl> <hb> _:Int </hb> </hcell>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16671,7 +16671,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<hcell> <hl> ListItem(V0:KItem) </hl> <hb> _ </hb> </hcell>
+<hcell> <hl> ListItem(V0:KItem) </hl> <hb> _:Int </hb> </hcell>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16698,7 +16698,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<frame> <a> V0:Int </a> <b> _ </b> </frame>
+<frame> <a> V0:Int </a> <b> _:Int </b> </frame>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16758,7 +16758,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>
+<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16767,7 +16767,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>
+<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16776,7 +16776,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>
+<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16785,7 +16785,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ </olist>
+<olist> _:List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16794,7 +16794,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ </olist>
+<olist> _:List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16812,7 +16812,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<omap> _ </omap>
+<omap> _:Map </omap>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16822,7 +16822,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16868,7 +16868,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<set> _ </set>
+<set> _:Set </set>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -16895,7 +16895,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> ListItem(<frame> <a> V0:Int </a> <b> _ </b> </frame>) ... </stack>
+<stack> ListItem(<frame> <a> V0:Int </a> <b> _:Int </b> </frame>) ... </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17029,7 +17029,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<counter> _ => 1 </counter>
+<counter> _:Int => 1 </counter>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17047,7 +17047,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ => .Map </env>
+<env> _:Map => .Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17065,7 +17065,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-(<frame> <a> V0:Int </a> <b> _ </b> </frame> => <frame> <a> 1 </a> <b> 1 </b> </frame>)
+(<frame> <a> V0:Int </a> <b> _:Int </b> </frame> => <frame> <a> 1 </a> <b> 1 </b> </frame>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17177,7 +17177,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
+(<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17186,7 +17186,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
+(<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17195,7 +17195,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
+(<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17213,7 +17213,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ </olist>
+<olist> _:List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17222,7 +17222,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ => .List </olist>
+<olist> _:List => .List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17249,7 +17249,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<omap> _ => .Map </omap>
+<omap> _:Map => .Map </omap>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17276,7 +17276,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17302,7 +17302,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17338,7 +17338,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ => . Ints </seq>
+<seq> _:Ints => . Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17356,7 +17356,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<set> _ => .Set </set>
+<set> _:Set => .Set </set>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17383,7 +17383,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17392,7 +17392,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> ListItem(<frame> <a> V0:Int </a> <b> _ </b> </frame>) V1:List => V1:List </stack>
+<stack> ListItem(<frame> <a> V0:Int </a> <b> _:Int </b> </frame>) V1:List => V1:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -17428,7 +17428,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ => .List </stack>
+<stack> _:List => .List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18135,8 +18135,8 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<wa> _ => V0:Int </wa>
-<wn> _ => 0 </wn>
+<wa> _:Int => V0:Int </wa>
+<wn> _:Int => 0 </wn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18164,7 +18164,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<a> _ => V0:Int </a>
+<a> _:Int => V0:Int </a>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18182,7 +18182,7 @@ syntax Stmt ::= "cTAG" "(" Int "," Int ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<pc> _ => V0:Int </pc>
+<pc> _:Int => V0:Int </pc>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18191,7 +18191,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<seq> _ => V0:Int : . Ints </seq>
+<seq> _:Ints => V0:Int : . Ints </seq>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18200,7 +18200,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-<stack> _ => ListItem(V0:Int) </stack>
+<stack> _:List => ListItem(V0:Int) </stack>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18257,7 +18257,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<hcell> <hl> _ </hl> <hb> V1:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
+(<hcell> <hl> _:List </hl> <hb> V1:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18366,7 +18366,7 @@ rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <acc>
 <aid> V1:Int </aid>
-<al> _ => ListItem(V0:Int) </al>
+<al> _:List => ListItem(V0:Int) </al>
 ...
 </acc>
 
@@ -18473,7 +18473,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <mm> V1:KItem |-> V2:KItem => V2:KItem |-> V0:Int </mm>
-<mn> _ => 0 </mn>
+<mn> _:Int => 0 </mn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18482,7 +18482,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<hcell> <hl> ListItem(V1:KItem) </hl> <hb> _ </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
+(<hcell> <hl> ListItem(V1:KItem) </hl> <hb> _:Int </hb> </hcell> => <hcell> <hl> ListItem(V0:Int) </hl> <hb> 0 </hb> </hcell>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18492,7 +18492,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
 <cc> V1:KItem => V0:Int </cc>
-<cn> _ => 0 </cn>
+<cn> _:Int => 0 </cn>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18510,7 +18510,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG ( V0:Int ) => .K ... </k>
-(<frame> <a> V1:Int </a> <b> _ </b> </frame> => <frame> <a> V0:Int </a> <b> V1:Int </b> </frame>)
+(<frame> <a> V1:Int </a> <b> _:Int </b> </frame> => <frame> <a> V0:Int </a> <b> V1:Int </b> </frame>)
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -18549,7 +18549,7 @@ syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> V0:Int </pa> <pb> _ </pb> </ogroup> => .Bag)
+(<ogroup> <pa> V0:Int </pa> <pb> _:Int </pb> </ogroup> => .Bag)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18728,7 +18728,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<counter> _ </counter>
+<counter> _:Int </counter>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18764,7 +18764,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<hcell> <hl> ListItem(V0:KItem) ... </hl> <hb> _ </hb> </hcell>
+<hcell> <hl> ListItem(V0:KItem) ... </hl> <hb> _:Int </hb> </hcell>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18773,7 +18773,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<hcell> <hl> ListItem(V0:KItem) </hl> <hb> _ </hb> </hcell>
+<hcell> <hl> ListItem(V0:KItem) </hl> <hb> _:Int </hb> </hcell>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18800,7 +18800,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<frame> <a> V0:Int </a> <b> _ </b> </frame>
+<frame> <a> V0:Int </a> <b> _:Int </b> </frame>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18860,7 +18860,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>
+<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18869,7 +18869,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>
+<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18878,7 +18878,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup>
+<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18887,7 +18887,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ </olist>
+<olist> _:List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18896,7 +18896,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ </olist>
+<olist> _:List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18914,7 +18914,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<omap> _ </omap>
+<omap> _:Map </omap>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18924,7 +18924,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18970,7 +18970,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<set> _ </set>
+<set> _:Set </set>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -18997,7 +18997,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> ListItem(<frame> <a> V0:Int </a> <b> _ </b> </frame>) ... </stack>
+<stack> ListItem(<frame> <a> V0:Int </a> <b> _:Int </b> </frame>) ... </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19131,7 +19131,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<counter> _ => 1 </counter>
+<counter> _:Int => 1 </counter>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19149,7 +19149,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<env> _ => .Map </env>
+<env> _:Map => .Map </env>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19167,7 +19167,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<frame> <a> V0:Int </a> <b> _ </b> </frame> => <frame> <a> 1 </a> <b> 1 </b> </frame>)
+(<frame> <a> V0:Int </a> <b> _:Int </b> </frame> => <frame> <a> 1 </a> <b> 1 </b> </frame>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19279,7 +19279,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
+(<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19288,7 +19288,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
+(<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19297,7 +19297,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-(<ogroup> <pa> _ </pa> <pb> _ </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
+(<ogroup> <pa> _:Int </pa> <pb> _:Int </pb> </ogroup> => <ogroup> <pa> 1 </pa> <pb> 1 </pb> </ogroup>)
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19315,7 +19315,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ </olist>
+<olist> _:List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19324,7 +19324,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<olist> _ => .List </olist>
+<olist> _:List => .List </olist>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19351,7 +19351,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<omap> _ => .Map </omap>
+<omap> _:Map => .Map </omap>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19378,7 +19378,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<pc> _ => 1 </pc>
+<pc> _:Int => 1 </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19404,7 +19404,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ </seq>
+<seq> _:Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19440,7 +19440,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<seq> _ => . Ints </seq>
+<seq> _:Ints => . Ints </seq>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19458,7 +19458,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<set> _ => .Set </set>
+<set> _:Set => .Set </set>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19485,7 +19485,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ </stack>
+<stack> _:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19494,7 +19494,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> ListItem(<frame> <a> V0:Int </a> <b> _ </b> </frame>) V1:List => V1:List </stack>
+<stack> ListItem(<frame> <a> V0:Int </a> <b> _:Int </b> </frame>) V1:List => V1:List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19530,7 +19530,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<stack> _ => .List </stack>
+<stack> _:List => .List </stack>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -19652,7 +19652,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <account>
-_
+_:AframeCell
 ...
 </account>
 <k> cTAG ( V0:Int ) ... </k>
@@ -20185,7 +20185,7 @@ lint = "no-effect-entry"
 k = """
 context alias [caseTAG]:
 <k> HERE ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -20194,7 +20194,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 lint = "no-effect-entry"
 k = """
 rule [[ g6probeTAG ( V0:KItem ) => 0 ]]
-<pc> _ </pc> [label(krsRule_DIGEST)]
+<pc> _:Int </pc> [label(krsRule_DIGEST)]
 
 syntax Int ::= "g6probeTAG" "(" KItem ")" [symbol(g6ProbeTAG), function]
 
@@ -20281,7 +20281,7 @@ lint = "no-effect-entry"
 k = """
 context [case-TAG]:
 <k> cTAG ( V0:Int ) ... </k>
-<pc> _ </pc>
+<pc> _:Int </pc>
 
 syntax Stmt ::= "cTAG" "(" Int ")" [symbol(cmdCTAG), format(%1%2%3%4)]
 """
@@ -20361,7 +20361,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<frame> <a> _ </a> <b> _ </b> </frame>
+<frame> <a> _:Int </a> <b> _:Int </b> </frame>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -20391,7 +20391,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <account>
-<acode> _ => V0:Int </acode>
+<acode> _:K => V0:Int </acode>
 ...
 </account>
 <k> cTAG ( V0:Int , V1:Int ) => .K ... </k>
@@ -20533,7 +20533,7 @@ lint = "no-effect-entry"
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<frame> <a> _ </a> <b> _ </b> </frame>
+<frame> <a> _:Int </a> <b> _:Int </b> </frame>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -20677,7 +20677,7 @@ lint = "no-effect-entry"
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<frame> <a> _ </a> <b> _ </b> </frame>
+<frame> <a> _:Int </a> <b> _:Int </b> </frame>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """

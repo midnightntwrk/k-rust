@@ -3,7 +3,14 @@
 //! Emitted `.k` is a serialization that K's rule parser must read back into exactly the IR term.
 //! A token is printed in bare concrete syntax only when that spelling is guaranteed to lex back to
 //! the same token of the same sort in the emitted definition; every other token is printed as
-//! `#token("<value>","<Sort>")`.
+//! `#token("<value>","<Sort>")::<Sort>`.
+//!
+//! A bare token states its sort by its lexeme. `#token("<value>","<Sort>")` does not: it is a term
+//! of the rule parser's bottom sort, and `"<Sort>"` is a string the parse does not read, so the
+//! place the term fills decides its sort. Where two productions differ only in that place's sort
+//! (`Item ::= KwLeft Int` and `Item ::= KwRight Int`), both read it. The strict cast `::<Sort>`
+//! states the sort the token has, for the parse only: it adds no condition to the sentence, as a
+//! semantic cast of a term (`:<Sort>`, a sort test) would.
 //!
 //! The lexical classes below are the rule-grammar token productions of the pinned K 7.1.337
 //! builtin modules (`domains.md`) that the printer imports for each sort.

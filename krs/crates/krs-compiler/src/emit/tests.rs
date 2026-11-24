@@ -432,15 +432,19 @@ fn tokens_print_bare_only_when_k_lexes_them_back() {
         (BuiltinSort::String, r#""a\"b""#, r#""a\"b""#),
         (BuiltinSort::Float, "-0.0", "-0.0"),
         (BuiltinSort::Float, "NaNf", "NaNf"),
-        (BuiltinSort::Float, "1.5F", r#"#token("1.5F","Float")"#),
+        (
+            BuiltinSort::Float,
+            "1.5F",
+            r#"#token("1.5F","Float")::Float"#,
+        ),
         // `ID-SYNTAX` gives `Id` no rule-grammar lexical syntax, so no Id spelling is bare.
-        (BuiltinSort::Id, "$x", r#"#token("$x","Id")"#),
-        (BuiltinSort::Id, "x", r#"#token("x","Id")"#),
-        (BuiltinSort::Int, "1_000", r#"#token("1_000","Int")"#),
+        (BuiltinSort::Id, "$x", r#"#token("$x","Id")::Id"#),
+        (BuiltinSort::Id, "x", r#"#token("x","Id")::Id"#),
+        (BuiltinSort::Int, "1_000", r#"#token("1_000","Int")::Int"#),
         (
             BuiltinSort::String,
             "unquoted",
-            r#"#token("unquoted","String")"#,
+            r#"#token("unquoted","String")::String"#,
         ),
     ] {
         let term =

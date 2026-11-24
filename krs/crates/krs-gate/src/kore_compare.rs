@@ -1,7 +1,8 @@
 //! Fail-closed native/reference KORE comparison for the complete IMP gate.
 //!
 //! The comparator canonicalizes constructor-tagged no-confusion pairs and no-junk alternatives under k-rust's dependency-first declaration-order contract (`docs/compatibility.md`, Comparison contract; `scripts/reference-normalisations.toml`, N6/N13/N30; upstream k-rust/constructor-axiom-order, declined, so the canonicalization is permanent).
-//! Beyond metadata and per-sentence alpha normalization, it excludes no sentence: a named field projection (`project:<owner>:<field>`) on either route is compared like any other sentence, so one that only one route declares is a difference.
+//! Beyond metadata, per-sentence alpha normalization and compiler errata, it excludes no sentence: a named field projection (`project:<owner>:<field>`) on either route is compared like any other sentence, so one that only one route declares is a difference.
+//! A compiler erratum is a sentence that `k_rust::kore::errata::matching` reads as one in its own definition, the form kcompile leaves out; each side's are left out of that side right after it is parsed, and `run` prints each side's count by erratum id as `{side}: accepted as {id}: {count}` (`errata`), after the PASS line or before a failure's report.
 //! It also applies four declared k-rust differences, `scripts/reference-normalisations.toml` N33, N37, N51 and N52.
 //! N33 withholds `injective` from a reference equation-head declaration that the native route declares without it; N37 removes the private configuration-value transport from the native module.
 //! N51 removes from the native module each selector domain and inverse that equals the pair rebuilt from its projection's identity equation; N52 removes five exactly named definedness rules of k-rust's builtin `domains.md` (`divInt` and `bitRangeInt`, and AM-12's `^Int`, `^%Int`, and `log2Int`).
@@ -14,12 +15,15 @@ use std::fs;
 use std::{ffi::OsString, path::PathBuf};
 
 use k_rust::kore::ast::{
-    Attributes, Module, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
+    Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
 };
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
 
+pub use errata::AcceptedErrata;
+
 mod declared_differences;
+mod errata;
 mod freezer_labels;
 mod lambda_labels;
 mod store_paths;
@@ -79,7 +83,7 @@ pub fn run(
     let reference = fs::read_to_string(&reference_path)?;
     let actual = fs::read_to_string(&actual_path)?;
     let policy = ComparePolicy { label_map };
-    let report = if let Some((path, claims_module)) = reference_claims {
+    let outcome = if let Some((path, claims_module)) = reference_claims {
         let claims = fs::read_to_string(path)?;
         compare_kore_with_reference_claims(
             &reference,
@@ -88,10 +92,16 @@ pub fn run(
             &actual,
             &module_name,
             &policy,
-        )?
+        )
     } else {
-        compare_kore(&reference, &actual, &module_name, &policy)?
+        compare_kore(&reference, &actual, &module_name, &policy)
     };
+    // The PASS summary stays the first line; a failure's report goes to standard error.
+    let report = outcome.inspect_err(|error| {
+        for line in error.errata().lines() {
+            println!("{line}");
+        }
+    })?;
     println!(
         "PASS native KORE: reference={} native={} reference_injective_withheld={} native_transport_rewrites={} \
          native_selector_contracts={} native_builtin_definedness_rules={} reference_lambda_symbols={} native_lambda_symbols={}",
@@ -104,6 +114,9 @@ pub fn run(
         report.reference_lambda_symbols,
         report.actual_lambda_symbols,
     );
+    for line in report.errata.lines() {
+        println!("{line}");
+    }
     Ok(())
 }
 
@@ -222,27 +235,44 @@ pub struct ComparisonReport {
     pub reference_lambda_symbols: usize,
     /// Number of native generated lambda symbols named by content.
     pub actual_lambda_symbols: usize,
+    /// The sentences each side left out as compiler errata.
+    pub errata: AcceptedErrata,
 }
 
 /// A malformed input or a visible KORE comparison difference.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CompareError(String);
+pub struct CompareError {
+    message: String,
+    errata: AcceptedErrata,
+}
 
 impl CompareError {
     fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self {
+            message: message.into(),
+            errata: AcceptedErrata::default(),
+        }
+    }
+
+    /// The sentences each side left out as compiler errata before the comparison failed.
+    #[must_use]
+    pub fn errata(&self) -> &AcceptedErrata {
+        &self.errata
     }
 }
 
 impl fmt::Display for CompareError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
+        self.message.fmt(formatter)
     }
 }
 
 impl std::error::Error for CompareError {}
 
 /// Parse, validate, normalize, and compare one explicitly named module.
+///
+/// Each side's compiler errata are left out of its whole definition right after it is parsed,
+/// and counted in [`ComparisonReport::errata`] or [`CompareError::errata`].
 ///
 /// # Errors
 ///
@@ -262,10 +292,21 @@ pub fn compare_kore(
         .map_err(|error| CompareError::new(format!("cannot parse reference KORE: {error}")))?;
     let actual = parse_definition(actual_source)
         .map_err(|error| CompareError::new(format!("cannot parse native KORE: {error}")))?;
-    let reference = select_module(&reference.modules, module_name, "reference")?;
-    let actual = select_module(&actual.modules, module_name, "native")?;
+    compare_definitions(reference, actual, module_name, policy)
+}
 
-    compare_modules(reference, actual, policy)
+/// [`compare_kore`] of two parsed definitions.
+fn compare_definitions(
+    reference: Definition,
+    actual: Definition,
+    module_name: &str,
+    policy: &ComparePolicy,
+) -> Result<ComparisonReport, CompareError> {
+    compare_without_errata(reference, actual, |reference, actual| {
+        let reference = select_module(&reference.modules, module_name, "reference")?;
+        let actual = select_module(&actual.modules, module_name, "native")?;
+        compare_modules(reference, actual, policy)
+    })
 }
 
 /// Compare a native definition that embeds claims against an executable
@@ -296,12 +337,13 @@ pub fn compare_kore_with_reference_claims(
     })?;
     let actual = parse_definition(actual_source)
         .map_err(|error| CompareError::new(format!("cannot parse native KORE: {error}")))?;
-    let mut reference = select_module(&reference.modules, module_name, "reference")?;
-    let claims = select_module(&claims.modules, reference_claims_module, "reference claims")?;
-    let actual = select_module(&actual.modules, module_name, "native")?;
-    merge_reference_claims(&mut reference, claims, module_name)?;
-
-    compare_modules(reference, actual, policy)
+    compare_without_errata(reference, actual, |reference, actual| {
+        let mut reference = select_module(&reference.modules, module_name, "reference")?;
+        let claims = select_module(&claims.modules, reference_claims_module, "reference claims")?;
+        let actual = select_module(&actual.modules, module_name, "native")?;
+        merge_reference_claims(&mut reference, claims, module_name)?;
+        compare_modules(reference, actual, policy)
+    })
 }
 
 fn merge_reference_claims(
@@ -390,7 +432,25 @@ fn compare_modules(
         native_builtin_definedness_rules,
         reference_lambda_symbols,
         actual_lambda_symbols,
+        errata: AcceptedErrata::default(),
     })
+}
+
+/// Leave each side's compiler errata out of its whole definition, read before any module is
+/// selected or normalized, then compare as `compare`; the counts go into the report or the error.
+fn compare_without_errata(
+    mut reference: Definition,
+    mut actual: Definition,
+    compare: impl FnOnce(Definition, Definition) -> Result<ComparisonReport, CompareError>,
+) -> Result<ComparisonReport, CompareError> {
+    let errata = AcceptedErrata {
+        reference: errata::accept_errata(&mut reference),
+        native: errata::accept_errata(&mut actual),
+    };
+    match compare(reference, actual) {
+        Ok(report) => Ok(ComparisonReport { errata, ..report }),
+        Err(error) => Err(CompareError { errata, ..error }),
+    }
 }
 
 fn select_module(modules: &[Module], name: &str, route: &str) -> Result<Module, CompareError> {
