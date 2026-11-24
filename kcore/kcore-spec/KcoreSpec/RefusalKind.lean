@@ -173,6 +173,9 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- an attribute changing where or how a rule applies is meaningful; an attribute of no meaning at
   -- a rule, or two priorities, rests on no entry (owise with priority 40: kk:t213-rule-owise-prio40)
   | .ruleAttribute => .unsupported
+  -- two readings of a rewrite axiom's marks that order it differently against a rule of its sort:
+  -- meaningful under each, and held open (kk:t410, kk:t424, kk:t409)
+  | .priorityConflict => .unsupported
   -- the condition's truth differs between models of a consistent text whose meaning is settled
   -- (kk:t305-floor-forall-in-rules): stated, not executed
   | .openExtent => .unsupported
@@ -345,6 +348,8 @@ def RefusalReason.ticket : RefusalReason → String
   | .userHookedSort => "reader-collections"
   -- read rule attributes that change where a rule applies
   | .ruleAttribute => "reader-attrs"
+  -- answer the open points with one reading per text
+  | .priorityConflict => "exec-open-answers"
   -- an answer for a meaning no ground search enumerates
   | .openExtent => "exec-symbolic"
   -- an answer for a meaning no ground search enumerates
@@ -422,7 +427,7 @@ def RefusalReason.all : List RefusalReason :=
    .requiresShape, .ruleShape, .exclusionShape, .owisePriority, .functionInPattern,
    .sentenceInfo, .location, .hookAttribute, .collectionShape, .unaccounted, .overloadForm,
    .projectionDomainShape, .openGenerator, .lawAxiom, .sortAttribute, .userHookedSort,
-   .ruleAttribute, .openExtent, .openRequires, .existentialEquation, .openGeneratorPattern,
+   .ruleAttribute, .priorityConflict, .openExtent, .openRequires, .existentialEquation, .openGeneratorPattern,
    .rangeMapPattern, .openLaw, .unheldVariable, .manyValuedRightSide, .setVariable, .openRight,
    .registrySymbolName, .equationAttribute, .constructorEquation, .openGeneratorEquation,
    .existentialAxiom, .ctorResultSort, .hookEquation, .hookEqualityUnstated, .generatedEquation,

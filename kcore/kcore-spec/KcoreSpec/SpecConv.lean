@@ -354,6 +354,35 @@ theorem ruleState_open_exact {rs : List RuleAx} {r : RuleAx} {w : OpenWhy} (hinj
         · simp [hi, hre] at hu
     · cases h
 
+/-- A rule as the whole-text test reads it (`firstOpen`): named by its axiom's index. -/
+def RuleAx.stated (r : RuleAx) : Stated :=
+  ⟨r.ad.index, !r.ad.ax.sortVars.isEmpty, r.sort, numOf r.ad.ax.attributes⟩
+
+/-- **The reader's number against the competitors.** Where the whole-text test finds nothing
+(`firstOpen`, the test the reader runs before it reads a rewrite axiom at its least stated number),
+a rule's competitors under every uniform reading's numbering are the other rules standing at its
+sort of a smaller least number. -/
+theorem competes_iff_least {rs : List RuleAx} (h : firstOpen (rs.map RuleAx.stated) = none) {r c : RuleAx}
+    (hr : r ∈ rs) (hc : c ∈ rs) {ν : Nat → Int} (hν : Numbering rs ν) :
+    Competes ν r c ↔ (c.ad.index ≠ r.ad.index ∧ reaches c r.sort = true ∧
+      (numOf c.ad.ax.attributes).least < (numOf r.ad.ax.attributes).least) := by
+  obtain ⟨ρ, hν⟩ := hν
+  unfold Competes
+  refine and_congr_right fun hne => and_congr_right fun hre => ?_
+  have := settled_lt_iff (r := r.stated) (c := c.stated) h (List.mem_map_of_mem hr) (List.mem_map_of_mem hc)
+    hne hre (numOf_cands_ne_nil _) (numOf_cands_ne_nil _) (hν c hc) (hν r hr)
+  exact this
+
+/-- So where `ruleState` gives a rule's competitors and the whole-text test finds nothing, they are
+the rules the reader's numbers order below it: `spec k`'s restricted sentence of the rule negates
+the rules of a smaller read number at its sort. -/
+theorem ruleState_least {rs : List RuleAx} {r : RuleAx} {cs : List RuleAx} (hinj : IndexInj rs)
+    (h : ruleState rs r = .ok cs) (hs : firstOpen (rs.map RuleAx.stated) = none) (hr : r ∈ rs) :
+    ∀ c ∈ rs, (c ∈ cs ↔ (c.ad.index ≠ r.ad.index ∧ reaches c r.sort = true ∧
+      (numOf c.ad.ax.attributes).least < (numOf r.ad.ax.attributes).least)) := fun c hc =>
+  have hν := numberingAt_numbering hinj (false, false)
+  (ruleState_competitors h hr hν c hc).trans (competes_iff_least hs hr hc hν)
+
 /-- The competitors of `r` under one reading of t410 and of t424 (`Num.under`), by axiom index:
 the other rules at its sort whose number under that reading is smaller. `none` where a number at
 its sort is unread. -/

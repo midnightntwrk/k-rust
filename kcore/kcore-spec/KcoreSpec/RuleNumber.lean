@@ -461,4 +461,174 @@ theorem ltAt_pick {c r : Num} (hc : c.two = true) (hr : r.two = true) (ρ : Bool
   obtain ⟨q, hq⟩ := Num.two_under hr ρ.1 ρ.2
   simp [ltAt, Num.pick, hp, hq]
 
+/-! ## The number a rule is read at, and the whole-text test -/
+
+/-- The least number a rule's marks state; 50 where they state none that is read. The reader reads
+a rewrite axiom at it, and only where the text's rules are ordered alike under every uniform
+reading (`firstOpen`): there the rules below it by `least` are its competitors under each reading
+(`settled_lt_iff`). -/
+def Num.least : Num → Nat
+  | .is n => n
+  | .clash ns ow => match ns ++ (if ow then [200] else []) with
+    | [] => 50
+    | a :: as => as.foldl min a
+  | .unread _ => 50
+
+theorem foldl_min_mem (as : List Nat) (a : Nat) : as.foldl min a = a ∨ as.foldl min a ∈ as := by
+  induction as generalizing a with
+  | nil => exact .inl rfl
+  | cons b bs ih =>
+    rw [List.foldl_cons]
+    rcases ih (min a b) with e | m
+    · rw [e]
+      rcases Nat.le_total a b with h | h
+      · exact .inl (Nat.min_eq_left h)
+      · exact .inr (by rw [Nat.min_eq_right h]; exact List.mem_cons_self)
+    · exact .inr (List.mem_cons_of_mem _ m)
+
+/-- The least number is a candidate, where the marks state a number or none is read. -/
+theorem Num.least_cand {n : Num} (hwf : n.cands ≠ some []) : n.Cand n.least := by
+  cases n with
+  | is n => exact ⟨n, by simp, rfl⟩
+  | unread neg => exact .inl (by simp [Num.least])
+  | clash ns ow =>
+    simp only [Num.cands, ne_eq, Option.some.injEq] at hwf
+    simp only [Num.Cand, Num.cands, Num.least]
+    generalize ns ++ (if ow then [200] else []) = cs at hwf
+    cases cs with
+    | nil => exact absurd rfl hwf
+    | cons a as =>
+      rcases foldl_min_mem as a with e | m
+      · exact ⟨a, List.mem_cons_self, by dsimp only; rw [e]⟩
+      · exact ⟨_, List.mem_cons_of_mem _ m, rfl⟩
+
+theorem Num.at_under {n : Num} {ρ : Bool × Bool} {p : Nat} (h : n.under ρ.1 ρ.2 = some p) : n.At ρ p :=
+  ⟨fun _ => ⟨p, h, rfl⟩, Num.under_cand h⟩
+
+/-- A number with uniform readings has its least number under one of them. -/
+theorem Num.two_least_attained {n : Num} (h : n.two = true) : ∃ ρ : Bool × Bool, n.under ρ.1 ρ.2 = some n.least := by
+  unfold Num.two at h
+  split at h
+  · exact ⟨(false, false), rfl⟩
+  · exact ⟨(false, false), by simp [Num.under, Num.least]⟩
+  · rename_i a
+    rcases Nat.le_total a 200 with h' | h'
+    · exact ⟨(false, false), by simp [Num.under, Num.least, Nat.min_eq_left h']⟩
+    · exact ⟨(false, true), by simp [Num.under, Num.least, Nat.min_eq_right h']⟩
+  · cases h
+
+/-- Under every uniform reading its number is at least its least number. -/
+theorem Num.two_least_le {n : Num} (h : n.two = true) (ρ : Bool × Bool) :
+    ∃ p, n.under ρ.1 ρ.2 = some p ∧ n.least ≤ p := by
+  unfold Num.two at h
+  split at h
+  · exact ⟨_, rfl, Nat.le_refl _⟩
+  · rename_i a b
+    rcases ρ with ⟨l, o⟩
+    cases l
+    · exact ⟨min a b, by simp [Num.under], show min a b ≤ min a b from Nat.le_refl _⟩
+    · exact ⟨max a (max a b), by simp [Num.under],
+        show min a b ≤ max a (max a b) from Nat.le_trans (Nat.min_le_left a b) (Nat.le_max_left a _)⟩
+  · rename_i a
+    rcases ρ with ⟨l, o⟩
+    cases o
+    · exact ⟨a, by simp [Num.under], show min a 200 ≤ a from Nat.min_le_left _ _⟩
+    · exact ⟨200, by simp [Num.under], show min a 200 ≤ 200 from Nat.min_le_right _ _⟩
+  · cases h
+
+theorem Num.least_attained {n : Num} (hwf : n.cands ≠ some []) : ∃ ρ : Bool × Bool, n.At ρ n.least := by
+  by_cases ht : n.two = true
+  · obtain ⟨ρ, h⟩ := Num.two_least_attained ht
+    exact ⟨ρ, Num.at_under h⟩
+  · exact ⟨(false, false), fun h => absurd h ht, Num.least_cand hwf⟩
+
+theorem Num.least_le_at {n : Num} (hwf : n.cands ≠ some []) (ρ : Bool × Bool) :
+    ∃ p : Nat, n.At ρ p ∧ n.least ≤ p := by
+  by_cases ht : n.two = true
+  · obtain ⟨p, h, hle⟩ := Num.two_least_le ht ρ
+    exact ⟨p, Num.at_under h, hle⟩
+  · exact ⟨n.least, ⟨fun h => absurd h ht, Num.least_cand hwf⟩, Nat.le_refl _⟩
+
+/-- Where the test answers `yes`, the least numbers are so ordered. -/
+theorem below_yes_least {c r : Num} (h : below c r = .yes) (hc : c.cands ≠ some []) (hr : r.cands ≠ some []) :
+    c.least < r.least := by
+  obtain ⟨ρ, hy⟩ := Num.least_attained hr
+  obtain ⟨p, hx, hle⟩ := Num.least_le_at hc ρ
+  have := below_yes h hx hy
+  omega
+
+/-- Where the test answers `no`, the least numbers are not so ordered. -/
+theorem below_no_least {c r : Num} (h : below c r = .no) (hc : c.cands ≠ some []) (hr : r.cands ≠ some []) :
+    ¬ c.least < r.least := by
+  obtain ⟨ρ, hx⟩ := Num.least_attained hc
+  obtain ⟨p, hy, hle⟩ := Num.least_le_at hr ρ
+  have := below_no h hx hy
+  omega
+
+/-- The marks of a text state a number, or none that is read. -/
+theorem numOf_cands_ne_nil (as : List Kore.AppPattern) : (numOf as).cands ≠ some [] := by
+  rcases numOf_cases as with ⟨neg, h⟩ | ⟨n, h⟩ | ⟨ns, ow, h, hne⟩
+  · rw [h]; simp [Num.cands]
+  · rw [h]; simp [Num.cands]
+  · rw [h]; simpa [Num.cands] using hne
+
+/-- A rule as the competitor test reads it: what names it (its axiom's place), whether it has sort
+parameters, its sort and its number. -/
+structure Stated where
+  id : Nat
+  params : Bool
+  sort : Kore.KSort
+  num : Num
+
+/-- The rule stands at sort `S` (`SpecConv.reaches`). -/
+def Stated.reaches (c : Stated) (S : Kore.KSort) : Bool :=
+  decide (c.sort = S) || (c.params && sortInst c.sort S)
+
+/-- The first other rule standing at `r`'s sort whose being below `r` the uniform readings do not
+agree on (`below` answers `unsure`). -/
+def openAgainst (rs : List Stated) (r : Stated) : Option Stated :=
+  rs.find? fun c => decide (c.id ≠ r.id) && c.reaches r.sort && decide (below c.num r.num = .unsure)
+
+def Num.plain : Num → Bool
+  | .is _ => true
+  | _ => false
+
+/-- The whole-text test: the first rule with another whose order against it is open, none where
+every pair of rules at one sort is ordered alike under every uniform reading. A text whose rules
+each state one number has none (`below_is_is`), and is not searched. -/
+def firstOpen (rs : List Stated) : Option (Stated × Stated) :=
+  if rs.all (·.num.plain) then none else rs.findSome? fun r => (openAgainst rs r).map (r, ·)
+
+theorem below_is_is (a b : Nat) : below (.is a) (.is b) ≠ .unsure := by
+  by_cases h : a < b <;> simp [below, Num.two, uniformReadings, ltAt, Num.under, h]
+
+/-- Where the whole-text test finds nothing, the test answers `yes` or `no` at every pair. -/
+theorem firstOpen_none {rs : List Stated} (h : firstOpen rs = none) {r c : Stated} (hr : r ∈ rs) (hc : c ∈ rs)
+    (hne : c.id ≠ r.id) (hre : c.reaches r.sort = true) : below c.num r.num ≠ .unsure := by
+  unfold firstOpen at h
+  split at h
+  · rename_i hall
+    have hp := List.all_eq_true.mp hall
+    have h1 := hp r hr
+    have h2 := hp c hc
+    cases hcn : c.num <;> cases hrn : r.num <;> simp [hcn, hrn, Num.plain] at h1 h2
+    exact below_is_is _ _
+  · intro hu
+    have := List.findSome?_eq_none_iff.mp h r hr
+    simp only [Option.map_eq_none_iff, openAgainst, List.find?_eq_none] at this
+    exact this c hc (by simp [hne, hre, hu])
+
+/-- **Reading at the least number is every uniform reading's order.** Where the whole-text test
+finds nothing, a rule `c` standing at `r`'s sort is below `r` under a uniform reading `ρ` exactly
+when its least number is below `r`'s. -/
+theorem settled_lt_iff {rs : List Stated} (h : firstOpen rs = none) {r c : Stated} (hr : r ∈ rs) (hc : c ∈ rs)
+    (hne : c.id ≠ r.id) (hre : c.reaches r.sort = true) (hcw : c.num.cands ≠ some []) (hrw : r.num.cands ≠ some [])
+    {ρ : Bool × Bool} {x y : Int} (hx : c.num.At ρ x) (hy : r.num.At ρ y) :
+    x < y ↔ c.num.least < r.num.least := by
+  have hs := firstOpen_none h hr hc hne hre
+  cases hb : below c.num r.num with
+  | yes => exact ⟨fun _ => below_yes_least hb hcw hrw, fun _ => below_yes hb hx hy⟩
+  | no => exact ⟨fun hlt => absurd hlt (below_no hb hx hy), fun hlt => absurd hlt (below_no_least hb hcw hrw)⟩
+  | unsure => exact absurd hb hs
+
 end KCore.Spec
