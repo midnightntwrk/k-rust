@@ -14,9 +14,7 @@ doctest = false
 test = false
 
 [dependencies]
-k-rust = { path = "../k-rust", default-features = false, features = [
-  "z3-inference-gh-release",
-] }
+k-rust = { path = "../k-rust", default-features = false }
 # `runFuzzCampaignNative`: one campaign per call. Its `z3` feature (the solve proposer, not yet
 # provided) stays off: enabling it would change the fuzz crate's features in workspace builds.
 k-rust-fuzz = { path = "../k-rust-fuzz" }
@@ -27,3 +25,11 @@ serde_json.workspace = true
 
 [build-dependencies]
 napi-build.workspace = true
+
+# The published binding links the Z3 that `z3-inference-gh-release` downloads. A local build links
+# a Z3 already on the machine instead: `--no-default-features --features z3-inference` under a
+# wrapper that provides it (`with-z3-static-5.3.3`; `npm run build:native:local`).
+[features]
+default = ["z3-inference-gh-release"]
+z3-inference-gh-release = ["k-rust/z3-inference-gh-release"]
+z3-inference = ["k-rust/z3-inference"]

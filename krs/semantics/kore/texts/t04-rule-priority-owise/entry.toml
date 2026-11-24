@@ -55,7 +55,7 @@ statement = '''The written axioms. Each of the four rules is one rewrite axiom. 
 - \equals(X >Int 0, true) for the rule without an attribute (kore.txt:134-142);
 - \equals(X >Int 5, true) for the rule of priority 40 (kore.txt:145-153).
 The marks are attributes only: owise{}() (kore.txt:131), none (kore.txt:142), priority{}("40") (kore.txt:153) and priority{}("250") (kore.txt:162). KORE's own text gives an attribute no meaning (kore-syntax.md:222-228). As written, then, a(7) has the successors b(7), c(7), d(7) and e(7), a(3) has b(3), c(3) and e(3), and every a(n) has e(n); the axioms, all positive, deny none.
-The priority restriction of kk:t02-step-successors's [ruling.kore] reads each number from those attributes: 200 for owise{}(), 50 for none, then 40 and 250, which are the ruling's numbers. So:
+The priority restriction of kk:t02-step-successors's [ruling.kore] reads each number from those attributes: 200 for owise{}(), 50 for none, then 40 and 250, which are the ruling's numbers. The two priority attributes each have one argument, a string literal of decimal digits only, "40" and "250", and so give the numbers those numerals denote: that is the one form from which (1) of the same entry reads a number, K's text calling the priority a number tried from zero up (user_manual.md:1727-1730) and writing it as a decimal numeral (user_manual.md:1736). A priority attribute of any other form would leave the rule's number open, with no default of 50: 50 is the number of a rule with no attribute indicating its priority (user_manual.md:1748-1749), and such a rule has one. So:
 - the axiom of 40 is unchanged;
 - the axiom of 50 enters guarded by \not(\exists X. (P(X) ∧ \equals(X >Int 5, true)));
 - the owise axiom, of 200, enters guarded by the negation of the disjunction of that pattern and \exists X. (P(X) ∧ \equals(X >Int 0, true));
@@ -96,3 +96,18 @@ quote = "Sometimes, it is simply not convenient to explicitly describe every sin
 source = "manual"
 locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
 quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1736 (K 7.1.337)"
+quote = "rule foo(_) => 1 [priority(200)]"
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."

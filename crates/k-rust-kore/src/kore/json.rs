@@ -118,12 +118,12 @@ impl From<json_tree::Error> for Error {
     }
 }
 
-struct Fields {
+pub(super) struct Fields {
     values: Vec<(String, Node)>,
 }
 
 impl Fields {
-    fn new(node: Node) -> Result<Self, Error> {
+    pub(super) fn new(node: Node) -> Result<Self, Error> {
         let kind = node.kind();
         Ok(Self {
             values: node
@@ -139,20 +139,20 @@ impl Fields {
             .map(|index| self.values.swap_remove(index).1)
     }
 
-    fn required(&mut self, name: &str) -> Result<Node, Error> {
+    pub(super) fn required(&mut self, name: &str) -> Result<Node, Error> {
         self.take(name)
             .ok_or_else(|| Error::Shape(format!("missing field `{name}`")))
     }
 
-    fn string(&mut self, name: &str) -> Result<String, Error> {
+    pub(super) fn string(&mut self, name: &str) -> Result<String, Error> {
         expect_string(self.required(name)?, name)
     }
 
-    fn array(&mut self, name: &str) -> Result<Vec<Node>, Error> {
+    pub(super) fn array(&mut self, name: &str) -> Result<Vec<Node>, Error> {
         expect_array(self.required(name)?, name)
     }
 
-    fn finish(self) -> Result<(), Error> {
+    pub(super) fn finish(self) -> Result<(), Error> {
         if let Some((name, _)) = self.values.first() {
             Err(Error::Shape(format!("unknown field `{name}`")))
         } else {
@@ -161,7 +161,7 @@ impl Fields {
     }
 }
 
-fn expect_string(node: Node, field: &str) -> Result<String, Error> {
+pub(super) fn expect_string(node: Node, field: &str) -> Result<String, Error> {
     let kind = node.kind();
     node.into_string().ok_or_else(|| {
         Error::Shape(format!(
@@ -179,7 +179,7 @@ fn expect_array(node: Node, field: &str) -> Result<Vec<Node>, Error> {
     })
 }
 
-fn expect_u32(mut node: Node, field: &str) -> Result<u32, Error> {
+pub(super) fn expect_u32(mut node: Node, field: &str) -> Result<u32, Error> {
     let kind = node.kind();
     let value = match &mut node {
         Node::Number(value) => std::mem::take(value),
@@ -638,6 +638,34 @@ fn pattern_fields<'a, S: PatternSource<'a>>(node: PatternNode<'a, S>) -> EncodeF
     }
 }
 
+/// The KORE JSON node of `pattern` alone, the `term` of its envelope (`to_node_source`), every
+/// object's members ordered by key: the node a document embedding KORE JSON patterns holds.
+pub(super) fn term_node(pattern: &Pattern) -> Node {
+    let envelope = source_to_node(pattern, MemberOrder::Key)
+        .into_object()
+        .expect("an envelope is an object");
+    envelope
+        .into_iter()
+        .find_map(|(key, node)| (key == "term").then_some(node))
+        .expect("an envelope holds its term")
+}
+
+/// The KORE JSON node of `sort`, as a pattern's sort is written: the `sort` of the node of a
+/// variable of that sort ([`term_node`]), so a sort and a pattern's sorts are encoded alike.
+pub(super) fn sort_node(sort: &Sort) -> Node {
+    let variable = Pattern::Variable(Variable {
+        kind: VariableKind::Element,
+        name: String::from("X"),
+        sort: sort.clone(),
+    });
+    term_node(&variable)
+        .into_object()
+        .expect("a variable's node is an object")
+        .into_iter()
+        .find_map(|(key, node)| (key == "sort").then_some(node))
+        .expect("a variable's node holds its sort")
+}
+
 /// The order of an object's members in a tree [`source_to_node`] builds.
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum MemberOrder {
@@ -751,7 +779,7 @@ fn sort_head(node: Node) -> Result<(SortHead, Vec<Node>), Error> {
     Ok(result)
 }
 
-fn build_sort(root: Node) -> Result<Sort, Error> {
+pub(super) fn build_sort(root: Node) -> Result<Sort, Error> {
     struct Frame {
         head: SortHead,
         remaining: std::vec::IntoIter<Node>,
@@ -1061,7 +1089,7 @@ fn pattern_head(node: Node) -> Result<(PatternHead, Vec<Node>), Error> {
     Ok((head, children))
 }
 
-fn build_pattern(root: Node) -> Result<Pattern, Error> {
+pub(super) fn build_pattern(root: Node) -> Result<Pattern, Error> {
     struct Frame {
         head: PatternHead,
         remaining: std::vec::IntoIter<Node>,

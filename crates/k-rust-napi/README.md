@@ -11,6 +11,8 @@ The public TypeScript facade provides:
 - Typed KAST JSON v4 parsing and printing.
 - Typed KORE JSON v1 parsing and printing.
 - Width-aware formatting for complete textual KORE definitions.
+- A KORE definition handle with a lossless JSON form and one-call queries (sentences, cells,
+  collections).
 
 ## Development
 
@@ -121,6 +123,34 @@ A `trivial` or `vacuous` leaf whose emptiness comes from an equation of a `total
 The native addon is synchronous. Call it from a worker thread when parsing untrusted or especially
 large definitions or running long searches in latency-sensitive Node.js applications.
 Search cancellation and streaming/backpressure are not exposed by this synchronous API; use explicit depth, breadth, result, and simplification bounds.
+
+## KORE definition example
+
+```typescript
+import { readFileSync } from 'node:fs'
+import { KoreDefinition } from '@midnightntwrk/k-rust'
+
+const definition = KoreDefinition.parse(readFileSync('definition.kore', 'utf8'))
+const document = definition.toJson()        // KORE definition JSON v1
+const rules = definition.sentences({ kind: 'Axiom', attribute: 'label' })
+const cells = definition.cells()
+const collections = definition.collections()
+```
+
+`KoreDefinition` holds a parsed textual KORE definition. `toJson` gives the versioned
+`KORE-DEFINITION` document, whose patterns and sorts are KORE JSON v1; it is lossless, so
+`KoreDefinition.fromJson(definition.toJson()).print()` equals `definition.print()`.
+The queries answer from the written text alone:
+
+- `sentences(filter)` selects by `kind`, `module`, `attribute`, `hook` and `label`, and gives each
+  sentence with its module and index.
+- `cells()` lists the symbols that have the `cell` attribute, with `cellName` and `topcell` only
+  where the text writes them. A definition with no `cell` symbol has no cells.
+- `collections()` lists the sorts hooked to `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` or
+  `SET.Set`. Each comes with its `concat`, `unit` and `element` symbols and the cell symbols its
+  elements hold.
+
+`decodeKoreLabel` gives the K label a KORE symbol name encodes.
 
 ## Fuzzing example
 
