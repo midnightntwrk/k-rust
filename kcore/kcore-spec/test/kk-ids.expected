@@ -1,0 +1,37 @@
+# test/kk-ids.sh's findings at L18a (2026-11-25): every id here names no entry, or a reading its entry
+# does not define, or (reg-unlisted) a reading of an entry with no registry parameter. Each is listed,
+# never renamed away; the list only shrinks (test/kkids.py fails on a listed finding that is gone).
+# - kk:t410-...#priority-N / not-a-rule, and kk:t213-...'s names in clashKeys: L18b re-derives the clash
+#   (t410's readings are priority-smaller and priority-larger; owise beside a priority is t424's).
+# - kk:t35-set-concat-overlap#silent-hook: ReadingId.setIdemAsWritten, retired (liveReadings) but still
+#   keyed; t35 is settled and has no readings.
+# - kk:t405-hook-attribute#{int,float}-no-other-hypothesis and kk:tPEND-t405d#...: DomainCondition.key;
+#   t405 is settled with no readings, and no entry is t405d. Nothing reads DomainCondition.key.
+# - Hooks.lean's kk:t207 and kk:t405 (setHooks' docstring): left short because setHooks is in the review
+#   cone (core-cone.txt); the owner changes them with a cone refreeze.
+no-entry	kk:tPEND-t405d#bytes	KcoreSpec/Spec.lean
+no-entry	kk:tPEND-t405d#bytes	lean:DomainCondition.key
+no-entry	kk:tPEND-t405d#string-code-points	KcoreSpec/Spec.lean
+no-entry	kk:tPEND-t405d#string-code-points	lean:DomainCondition.key
+no-entry	kk:tPEND-t405d#string-no-other	KcoreSpec/Spec.lean
+no-entry	kk:tPEND-t405d#string-no-other	lean:DomainCondition.key
+no-reading	kk:t35-set-concat-overlap#silent-hook	KcoreSpec/Spec.lean
+no-reading	kk:t35-set-concat-overlap#silent-hook	KcoreSpec/SpecConv.lean
+no-reading	kk:t35-set-concat-overlap#silent-hook	lean:ReadingId.key
+no-reading	kk:t405-hook-attribute#float-no-other-hypothesis	KcoreSpec/Spec.lean
+no-reading	kk:t405-hook-attribute#float-no-other-hypothesis	lean:DomainCondition.key
+no-reading	kk:t405-hook-attribute#int-no-other-hypothesis	KcoreSpec/Spec.lean
+no-reading	kk:t405-hook-attribute#int-no-other-hypothesis	lean:DomainCondition.key
+no-reading	kk:t410-two-priority-attributes#not-a-rule	KcoreSpec/SpecConv.lean
+no-reading	kk:t410-two-priority-attributes#not-a-rule	lean:clashKeys
+no-reading	kk:t410-two-priority-attributes#priority-10	lean:clashKeys
+no-reading	kk:t410-two-priority-attributes#priority-20	lean:clashKeys
+no-reading	kk:t410-two-priority-attributes#priority-200	KcoreSpec/SpecConv.lean
+no-reading	kk:t410-two-priority-attributes#priority-200	lean:clashKeys
+no-reading	kk:t410-two-priority-attributes#priority-40	KcoreSpec/SpecConv.lean
+no-reading	kk:t410-two-priority-attributes#priority-40	lean:clashKeys
+no-reading	kk:t410-two-priority-attributes#priority-N	KcoreSpec/SpecConv.lean
+reg-unlisted	kk:t213-rule-owise-prio40#owise-200	lean
+reg-unlisted	kk:t213-rule-owise-prio40#priority-40	lean
+short	kk:t207	KcoreSpec/Hooks.lean
+short	kk:t405	KcoreSpec/Hooks.lean

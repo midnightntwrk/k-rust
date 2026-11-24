@@ -22,9 +22,9 @@
   not `FnHyp` and not inside another hypothesis.
 
   **The t03 readings.** `Γc`'s rule items guard by the competitors' left sides as written
-  (`prioRuleK`, `applies`: `kk:t03#applied-blocks`), and so does the step's closure in `Γown`
+  (`prioRuleK`, `applies`: `kk:t03-applied-rule-blocks#applied-blocks`), and so does the step's closure in `Γown`
   (`stepClosureItem`). `NotApplies` under applied-blocks implies `NotApplies` under
-  `kk:t03#undefined-rhs-does-not-block` (a competitor whose conditions fail fails under both), so a
+  `kk:t03-applied-rule-blocks#undefined-rhs-does-not-block` (a competitor whose conditions fail fails under both), so a
   `StepBy` step is a step under both readings, and `specSound_t03` states the sentences over each
   reading's theory, from the tie at that theory. The tie the tree proves (`tieForwardOwn_of`, under
   its three schema hypotheses) is checked at the conventions' readings `Cs` it is run under, and
@@ -216,7 +216,7 @@ theorem condDecided_of_none {c : Semantics} (hr : ∀ r ∈ c.rules, r.needsWitn
 /-! ## The text's theory with the readings (`TieCheck.theory`), and the two t03 readings -/
 
 /-- **Soundness per step and the closed form, at each t03 reading** (Q1): for the theory with
-`kk:t03#applied-blocks` and the theory with `kk:t03#undefined-rhs-does-not-block` (each beside the
+`kk:t03-applied-rule-blocks#applied-blocks` and the theory with `kk:t03-applied-rule-blocks#undefined-rhs-does-not-block` (each beside the
 other readings `Cs`), from the forward tie at each. A `StepBy` step is a step under both readings
 (`NotApplies` under applied-blocks implies it under the other), so the statement over `StepBy` is
 the one for each theory. At a text where a competitor's right side can be undefined at a match, the

@@ -37,10 +37,10 @@ lean = "Step.NotApplies reads neither the right side nor ensures"
 name = "hook-at-declared-sort"
 entry = "kk:t207-hook-result-sort"
 default = "hook-carries"
-reason = "A hook means one library operation at every sort it is declared at: one Set theory for library and cell Sets, with idempotence left out at both, as kk:t35 rules for the library. Under dedup's idempotence, a rule `<c> X </c> REST => REST` also matches with REST holding X again, so every cell-removing rule gains a self-loop in every model, which K's runs do not show either. hook-carries' cost is a stop where a step would join overlapping cell-Set collections."
+reason = "A hook means one library operation at every sort it is declared at: one Set theory for library and cell Sets, with idempotence left out at both, as kk:t35-set-concat-overlap rules for the library. Under dedup's idempotence, a rule `<c> X </c> REST => REST` also matches with REST holding X again, so every cell-removing rule gains a self-loop in every model, which K's runs do not show either. hook-carries' cost is a stop where a step would join overlapping cell-Set collections."
 status = "decided"
 lean = "HookReadingId.cellCollHookCarries; the alternative ReadingId.cellSetDedup adds back the held-open idem sentence"
-differs = "dedup rests on the manual's cell de-duplication text; a reference leg that de-duplicates differs at an overlap. Census (static, 2026-11-25): IMP, WASM, MIR and KEVM have no cell Set collection (all of theirs are Maps). The only real one found is KOOL's <thread> (kool-untyped-tutorial), whose rules split the frame and rebuild it; an overlap there needs a rebuilt thread equal to another, which is not checked. In the KK corpus: t231, t260, t261, c131."
+differs = "dedup rests on the manual's cell de-duplication text; a reference leg that de-duplicates differs at an overlap. Census (static, 2026-11-25): IMP, WASM, MIR and KEVM have no cell Set collection (all of theirs are Maps). The only real one found is KOOL's <thread> (kool-untyped-tutorial), whose rules split the frame and rebuild it; an overlap there needs a rebuilt thread equal to another, which is not checked. In the KK corpus: kk:t231-generated-symbol-definition, kk:t260-cell-collection-subsort, kk:t261-cell-nojunk-finite, kk:c131-set-overlap-library-and-cell."
 
 [[parameter]]
 name = "constructor-attribute-meaning"
@@ -78,7 +78,7 @@ lean = "names free-sequences"
 name = "rule-with-two-priorities"
 entry = "kk:t410-two-priority-attributes"
 default = "priority-smaller"
-reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (t410 (4) keeps the one form there). The attributes' order does not matter."
+reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter."
 status = "decided"
 lean = "clashKeys, whose names L18 brings up to date"
 
@@ -87,16 +87,16 @@ name = "rule-owise-beside-priority"
 entry = "kk:t424-rewrite-owise-beside-another-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
-reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (t424 (6))."
+reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246-owise-prio200-agree). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (kk:t424-rewrite-owise-beside-another-priority (6))."
 status = "decided"
-lean = "clashKeys' kk:t213 names (priority-40, owise-200), the N = 40 instance"
+lean = "clashKeys' kk:t213-rule-owise-prio40 names (priority-40, owise-200), the N = 40 instance"
 
 [[parameter]]
 name = "equation-owise-beside-priority"
 entry = "kk:t425-eq-owise-beside-another-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
-reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
+reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
 status = "decided"
 lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
 
@@ -112,7 +112,7 @@ differs = "krust builds the residue and marks the leaf (literal.rs:1-17); kompil
 [[parameter]]
 name = "overload-uncovered-arguments"
 entry = "kk:t407-overload-uncovered"
-reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197 and kk:t407 and checks as-written for a model."
+reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197-overload-ctor and kk:t407-overload-uncovered and checks as-written for a model."
 status = "undecided"
 lean = "names all four readings"
 
@@ -137,9 +137,26 @@ reason = "Undecided (L15). Leaning one-cell-collection: where the text writes a 
 status = "undecided"
 lean = "the subsort is dropped (droppedSubsorts: unsupported, L15)"
 
+[[parameter]]
+name = "equation-nonexecutable-beside-owise"
+entry = "kk:t214-eq-nonexec-owise"
+default = "in-order"
+reason = "non-executable is an attribute about a backend's use, and no ruling gives it meaning. kk:t12-eq-priority-owise's restriction then applies by number to every equation, so outside-order would let an attribute reorder the theory. outside-order is also a reading under which the text can have no model."
+status = "decided"
+lean = "Parse.nonExec: a non-executable equation is a clause no [owise] premise negates (Clause.aside)"
+
+[[parameter]]
+name = "function-application-without-equation"
+entry = "kk:t13-fn-no-equation"
+reason = "Undecided. Leaning closure-none (a function's graph is exactly its equations, like kk:t02-step-successors's step closure), weighed against any-member, which matches K's runs (the application stays as an unnamed value)."
+status = "undecided"
+lean = "names neither reading"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
-# - kk:t35#silent-hook: a retired placeholder (kk:t35 is settled).
-# - kk:t405's int/float-no-other-hypothesis names: kk:t405 is settled. L18a's checker decides whether
+# - kk:t14-total-no-equation: one value exists and none is named, so it is a silent point (open, or a
+#   symbolic unknown). Its readings are named for its even(1) example.
+# - silent-hook, a name under kk:t35-set-concat-overlap: a retired placeholder (that entry is settled, with no readings).
+# - kk:t405-hook-attribute's int/float-no-other-hypothesis names: kk:t405-hook-attribute is settled. L18a's checker decides whether
 #   these names are live.

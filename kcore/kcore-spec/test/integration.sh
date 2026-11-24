@@ -36,6 +36,9 @@
 #               count and each declaration's text (test/cone.py); never rewritten
 #   silent-keys  test/constructs/silentkeys.py: core-manifest.toml's rows and key counts for silentTable
 #               are the table's keys, read from the sources (the registry hook or KORE name of each)
+#   kk-ids      test/kk-ids.sh: every catalogue id KCore emits or writes is a full id of an entry and one of
+#               its readings, and kcore/open-points.toml meets its header's checks; findings exactly
+#               test/kk-ids.expected's (after kcore, which builds KcoreSpec.RefusalKind)
 #   imp-account test/imp-account.sh: row imp, read (DONE-0 C9 parts 1 and 6): `kcore account` on ref-kimp's
 #               text refuses nothing, parse ok, wf, coreOK, no constructor the text does not declare, and
 #               the account equals test/imp-account.expected; prints the reading notes the text uses
@@ -318,10 +321,11 @@ table() {
   return $fail
 }
 
-order="library kcore silent-keys"
+order="library kcore silent-keys kk-ids"
 check library required test/lake-serial.sh
 check kcore required cap 1800 lake build kcore
 check silent-keys required python3 -I test/constructs/silentkeys.py
+check kk-ids required test/kk-ids.sh
 if grep -q '|FAIL|' "$R/library.res" "$R/kcore.res"; then
   table "$order" > "$R/table.txt"; cat "$R/table.txt"; exit 1
 fi
