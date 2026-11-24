@@ -38,7 +38,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 
 /-- **`\in` at a variable, inside a sort given as a pattern**: where `V ∈ t` holds at some element
 inside a sort that denotes one sort element, the valuation's element at V is in t's translation. -/
-theorem memHeldCl_mem_elem (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Var} {tbl : VarTable}
+theorem memHeldCl_mem_elem {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {vs : List KoreAML.Var} {tbl : VarTable}
     {e : Valuation M} {s : Srt} {S' : Kore.KSort} {σ' : M} {v : Nat} {t : Term} {a : M}
     (hs : s < nRegSorts + c.sortNames.length)
     (hS' : ∀ b, (KoreAML.trSort tbl S').interpret I e b ↔ b = σ') (hσ' : IsSort I σ')
@@ -63,7 +63,7 @@ theorem memHeldCl_mem_elem (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Va
 end MemElemS
 
 section AtS
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c)
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T)
   [OvlOK c] (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
@@ -71,7 +71,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
   {L : List CtorSig} (hL : HeadsOK c L) {H : Sym → Bool}
   (hback : ∀ f k, c.isCtor f = false → H f = true → lookupSig (c.rhsCtx L).heads f = some k → HeldBack c I f k)
-include hI hg htr hnm hvs hin hL hback
+include hS hI hg htr hnm hvs hin hL hback
 
 /-- **A variable held by a cut, at a value, inside a sort given as a pattern.** At a valuation of
 the variables in their sorts that gives each variable of `bound` the element of a value, where
@@ -157,7 +157,7 @@ variable of the patterns has V and t at the sort it names and the valuation's el
 translation: the valuation gives every variable that is `memHeldH` over the patterns' variables the
 element of a value of its sort, for every H whose symbols that are no constructor have `HeldBack`
 in the model. -/
-theorem memHeld_clause_valuesCut (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hg : genWf c = true)
+theorem memHeld_clause_valuesCut {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) (hnn : NamesNumbered c) (hg : genWf c = true)
     (hsc : SortCtx c) [OvlOK c] (hph : patHooksApart c = true) (hcso : collSortsOK c = true)
     (hcs : collsOK c = true) (hph' : patHeadsOK c = true) {H : Sym → Bool}
     (hback : ∀ f k, c.isCtor f = false → H f = true →
