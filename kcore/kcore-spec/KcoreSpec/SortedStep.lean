@@ -249,4 +249,27 @@ theorem sorted_of_specFull {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k
     (sat_domain hD).mp (hI _ (specFull_sortedStep k (by simp))),
     (sat_carried hD).mp (hI _ (specFull_sortedStep k (by simp)))⟩
 
+/-! ## The gate of a closure family -/
+
+/-- **Every rule of the text is written at the sort `C`, with no sort variable.** The gate of a
+certifier of Γ's closure (`Faithful.stepClosureItem`), `C` the top cell's sort as the reader names
+it (`srtOf c topCellSort`).
+
+Why a gate (lane L24b, the (G) check; `test/StepSortG.lean` exhibits it). The reader takes a
+`\rewrites{S}` axiom as a rule whatever `S` is: the sort is not read. `Faithful.prioRuleK` then
+writes every rule at the top cell's sort, in Γ's rule item and in the closure's disjunct. On the
+catalogue's `empty-module` with the one rule `\rewrites{SortBool}(true, false)` added:
+- spec states the rule and the closure at `SortBool`: `true ∧ ⊤[Bool] … → •(false ∧ ⊤[Bool])`;
+- Γ states `∀y. •y ⊆ (true ∧ ⊤[SortGeneratedTopCell] ∧ … ∧ y ∈ (false ∧ ⊤[SortGeneratedTopCell]))`.
+In a model of spec `true` steps to `false` (the rule's sentence at Bool), so Γ's closure holds
+there only if `true` is in the top cell's carrier, which no sentence of spec states and which fails
+wherever the carriers of the two sorts share no element. Γ's item is then not entailed: the
+reader's Γ is wrong on such a text ((G)), and a closure family must not certify it. Inside the gate
+every disjunct of Γ's closure is of a rule spec writes at the same sort.
+
+Of the 194 texts of L19's census (2026-11-25) none is outside the gate: 131 have every rule at
+`SortGeneratedTopCell`, 63 have no rule, none has a rule with sort variables. -/
+def rulesAtSort (k : Kore.Definition) (C : Kore.KSort) : Bool :=
+  (Spec.rules k).all fun r => r.ad.ax.sortVars.isEmpty && decide (r.sort = C)
+
 end KCore.SortedStep
