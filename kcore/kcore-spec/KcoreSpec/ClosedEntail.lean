@@ -2,7 +2,7 @@
   Two closure items of Γ entailed by one sentence of the text's theory each, generically over texts
   (lane L12d):
   - **K's no-junk** (`KoreAML.Cons.noJunkItem "K" [kseq, dotk]`), from the image of the least fixed
-    point kk:t104's reading free-sequences states (`Spec.seqMuAx`):
+    point kk:t104-kseq-attributes's reading free-sequences states (`Spec.seqMuAx`):
     `⊤ → (μS. dotk ∨[K] (∃X0:KItem. kseq X0 S)) = ⟦K⟧` (`seqMuPrem`). The μ is the intersection of
     its pre-fixpoints, so it lies inside the pre-fixpoint `⟦K⟧ ∩ (dotk ∪ kseq(⟦KItem⟧, ⟦K⟧))`; that
     reads neither monotonicity nor the arities of kseq and dotk.
