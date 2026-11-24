@@ -329,8 +329,14 @@ pub fn collections<'a>(definition: &'a Definition) -> Vec<Collection<'a>> {
 
 /// The parts of kk:t405-hook-attribute [ruling.kore] (5)'s reader test of a cell collection's
 /// sort, read from the written text at the sort declared as `name`, or `None` when the sort is not
-/// declared exactly once with `hook{}("SET.Set")` or `hook{}("MAP.Map")`, the two hooks the test
-/// is stated at.
+/// declared with `hook{}("SET.Set")` or `hook{}("MAP.Map")`, the two hooks the test is stated at.
+///
+/// The test reads the sort's declaration and the declaration of the symbol its `element{}()`
+/// attribute names. In a valid KORE text each is the one declaration of its name: "No sort,
+/// symbol, or alias may be declared more than once" (`kore-syntax.md`, "Validity", 3). A sort
+/// declared more than once makes the text invalid, and has no parts here (`None`), as an
+/// undeclared sort has none, so [`cell_collection_sort`] answers `false` for it; the query does
+/// not refuse such a text. A symbol declared more than once is read at its first declaration.
 #[must_use]
 pub fn cell_collection_parts<'a>(
     definition: &'a Definition,
@@ -465,7 +471,8 @@ pub struct Instance<'a> {
 /// Whether the sort declared as `name` is a cell collection's sort by the reader's test of
 /// kk:t405-hook-attribute [ruling.kore] (5), from the written text alone:
 ///
-/// - the sort is declared once, with `hook{}("SET.Set")` or `hook{}("MAP.Map")`;
+/// - the sort is declared with `hook{}("SET.Set")` or `hook{}("MAP.Map")` (in a valid text,
+///   once: see [`cell_collection_parts`]);
 /// - (a) it is an argument sort of a symbol declared with `cell{}()`, the collection cell; and
 /// - (b) the symbol its `element{}()` attribute names is declared at `(C)` for `SET.Set`, and at
 ///   `(K, C)` for `MAP.Map`, where `C` is the result sort of a symbol declared with `cell{}()`, the
