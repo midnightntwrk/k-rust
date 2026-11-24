@@ -710,30 +710,13 @@ impl RunOptions {
     }
 }
 
-/// The version of kink's counted stop ([`Stop`]): how a result run with a stop is made of
-/// requests ([`Runtime::execute`]), how each side resolves the stop's names (by exact label of a
-/// rewrite rule; the baseline refused and a mutant not admitted otherwise), and that a stop leaf
-/// is compared as an end of the truncated system. A component of kink's semantics identity
+/// The version of kink's counted stop ([`Stop`]): how a result run with a stop is made of requests
+/// ([`Runtime::execute`]), how each side resolves the stop's names (by exact label of a rewrite
+/// rule; the baseline refused and a mutant not admitted otherwise), and that a stop leaf is
+/// compared as an end of the truncated system. A component of kink's semantics identity
 /// ([`crate::identity::KINK_IDENTITY`], key `stop`), so a store that honours a verdict made under
 /// another version misses or is refused. Bump it whenever any of these changes what a run with a
-/// stop returns; a run without a stop is outside all of it. v1: the run to the `N`th stop event
-/// was staged, one request per stage start, each ending its paths at their first stop event,
-/// with `max_depth` bounding each request, the work budget spent across the requests in the order
-/// of their starts' patterns, and each resumed cut point's step credited to coverage. v2: the run
-/// is one request from the test's initial state, which k-rust ends at each path's `N`th stop
-/// event (kink-native `ExecutionAdapter::execute_result_counted`). Its ends, coverage and
-/// exclusions are those of the same truncated system and its work is the same count of expanded
-/// states, but `max_depth` now bounds each path from the initial state, as in a run without a
-/// stop, a work budget reaches the states of k-rust's one exploration of the run (depth first)
-/// rather than the stages' starts in the order of their patterns, and a leaf's depth is its
-/// path's from the initial state; so a run that a bound stops, and the depths a census reports,
-/// can differ from v1's. v3: a stop may carry a stop condition ([`Stop::with_when`],
-/// [`crate::condition`]), asked at each arrival within the one request: the count counts the
-/// arrivals where it holds, every other arrival is taken as a step; a run with an arrival where it
-/// was left undecided, or a refusal, is no evidence on either side (`stop-condition`); and a
-/// mutant whose declarations of the read cells' sorts are not the baseline's is not admitted
-/// (`stop-condition-incompatible`). A stop without a condition makes every request, judges every
-/// run and admits every mutant as v2 does.
+/// stop returns; a run without a stop is outside all of it. Its history is in git.
 pub const STOP_VERSION: &str = "kink-campaign/stop/v3";
 
 /// Where a campaign's result runs end besides their own end (the observer's choice for a
@@ -1067,40 +1050,11 @@ impl Stop {
 
 /// The version of the one-sided kill rule ([`OneSided`]): which work-bound mutant runs give
 /// one-sided evidence (kink-native `bridge::work_bound_stuck_terminals`, read by the mutant
-/// runtime's judging) and when a state slot distinguishes from it (`one_sided_distinguishes`).
-/// A component of kink's semantics identity ([`crate::identity::KINK_IDENTITY`], key
-/// `one_sided`), so every store that honours a verdict made without the rule, or under another
-/// version of it, misses or is refused, naming it (re-pin L1-2-land). Bump it whenever either
-/// function changes which slots distinguish. v1 (re-pin L1-2, L1-2-fix-1): decision 6 and
-/// finding A-15, a clean ground stuck leaf of a work-bound mutant run whose projection the
-/// baseline's complete set lacks, with contradicted claims read per path. v2 (kink27
-/// R3-UNDEF-BRIDGE): an undefined step's leaf of the mutant run completes when its pre-step
-/// configuration is shown to exist, not only by a terminal value, so `work_bound_stuck_terminals`
-/// admits runs with such a leaf that v1 refused. v3: a slot projecting the configuration without
-/// its uncompared cells ([`StateProjection::Cells`]), which is defined on every configuration,
-/// distinguishes one-sidedly as the whole term does. v4: a run with a stop ([`Stop`]) gives
-/// one-sided evidence. A clean ground stop leaf is final in the truncated system by a fact of its
-/// own path (its last step is its `N`th stop event, or its one successor is by a rule it stops
-/// before at its `N`th, decided without a diagnostic; the earlier stop events are steps of that
-/// path), so it is a final configuration of every completion of the run, as a clean ground stuck
-/// leaf is. (Under [`STOP_VERSION`] v1 the run was staged, and the rule read the joined run of
-/// every stage, whose path to such a leaf passed only through stage starts that were stop leaves
-/// of finished earlier requests; under v2 it is one request, and the rule reads it as any run.)
-/// v5: the cell projection leaves out cells inside `?` and `*` cells, in each instance, and
-/// compares a Map's or a Set's instances as a multiset ([`crate::CellLayout::position`]); it is
-/// still defined on every configuration, so the rule reads it as before, over projections that
-/// v4 never made (a slot leaving out such a cell was refused). v6: a run with a stop condition
-/// ([`Stop::with_when`]) gives one-sided evidence: its clean ground stop leaf ends its path at
-/// an arrival where the condition was decided to hold, every earlier arrival of that path was
-/// decided to fail or was an earlier event, and each decision is a fact of the observer and that
-/// state, so the leaf is final in the truncated system by a fact of its own path, as under v5. A
-/// run with a `stop-undecided` leaf (a path that ended at an arrival the condition left
-/// undecided) gives none: it is no evidence (`stop-condition`) before it is judged into sides.
-/// v7 (FB45-KINK): the mutant's run is cut by a bound of polls ([`WorkBudget`]), not of states,
-/// so the evidence is read from a run whose last leaf is `poll-bound`: the state whose expansion
-/// the bound stopped, possibly inside a step. Every earlier leaf is a leaf k-rust completed before
-/// the stop, so a clean ground stuck or stop leaf among them is a fact of its own path, as under
-/// v6; the rule reads them alike.
+/// runtime's judging) and when a state slot distinguishes from it (`one_sided_distinguishes`). A
+/// component of kink's semantics identity ([`crate::identity::KINK_IDENTITY`], key `one_sided`), so
+/// every store that honours a verdict made without the rule, or under another version of it, misses
+/// or is refused, naming it (re-pin L1-2-land). Bump it whenever either function changes which
+/// slots distinguish. Its history is in git.
 pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v7";
 
 /// The one-sided early kill (re-pin L1-2: decision 6, finding A-15). Off by default: a state slot

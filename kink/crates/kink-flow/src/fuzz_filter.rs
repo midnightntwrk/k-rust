@@ -127,15 +127,7 @@ use crate::cli::{CommandSpelling, Verb};
 use crate::results::non_value_text;
 
 /// The version of the filter's composition: which deciders it applies to which leaves, in which
-/// order, its cause tokens and its repair. Bumped when any of them changes. v2 (kink27 R1-UNDEF):
-/// an undefined step's pre-step term is no end (kink's `trust.md`, "What a kill trusts"), so the
-/// cross judgement (4) reads the `stuck` leaves only. The ticket's fix round 1, which stopped
-/// kink's exit stop from telling sides apart by an undefined path, changed no step of the filter;
-/// TV-01 on `trivial` leaves (3) stays until R3-UNDEF-BRIDGE. v3 (kink27 R3-UNDEF-BRIDGE): TV-01
-/// (3) reads the `stuck` leaves only; a `trivial` leaf needs only existence, which the fuzz's
-/// clean-leaf rule already requires. v4 (FB45-KINK): no `work-factor` step (5): kink's work budget
-/// is a bound of polls, which a witness case does not record, so kink's own run decides whether a
-/// kill's mutant run ends within it; the identity no longer names the budget.
+/// order, its cause tokens and its repair. Bumped when any of them changes. Its history is in git.
 pub const FILTER_VERSION: &str = "kink-flow/witness-filter/v4";
 
 /// The repair candidates a refused hit gets at most ([`repair_candidates`]).
