@@ -68,8 +68,10 @@ pub struct CompiledSearchPattern {
     /// a sort it stands at, in order of first occurrence (the check of `VariableShadowsToken`,
     /// over the pattern's module view). K's own `#UpperId` lexeme outranks a module's token
     /// regex, so such a name reads as a variable, which matches every term where it stands,
-    /// though the author may have meant the token. At `K` or `KItem`, where a term of every sort
-    /// stands, every sort the name is a token of is reported. A variable with a written sort cast
+    /// though the author may have meant the token. The tokens are the module view's and those of
+    /// its program grammar (the `-PROGRAM-PARSING` companions of its modules, such as `Id`'s
+    /// regex), with which a program's tokens are read. At `K` or `KItem`, where a term of every
+    /// sort stands, every sort the name is a token of is reported. A variable with a written sort cast
     /// (`X:Name`, `Rest:K`) states a variable and is not reported, nor is a generated, anonymous
     /// or set variable; one occurrence is reported as several are.
     pub token_shadowing_variables: Vec<TokenShadowingVariable>,
@@ -512,7 +514,24 @@ fn token_shadowing_variables(
     let Some(module_id) = parsing_definition.module_id(module) else {
         return Vec::new();
     };
-    let shadows = TokenShadows::new(&parsing_definition.sentences(module_id), subsorts);
+    // The view's token productions, and those of the program grammar's companions of the
+    // view's modules (`ID-SYNTAX-PROGRAM-PARSING` beside `ID-SYNTAX`): a program's tokens are
+    // read with them, so a pattern over a program's configuration meets them, though the rule
+    // grammar that reads the pattern does not declare them (`syntax Id [token]` has no regex).
+    let mut sentences = parsing_definition.sentences(module_id);
+    let mut modules = parsing_definition.transitive_imports(module_id);
+    modules.push(module_id);
+    for visible in modules {
+        let companion = format!(
+            "{}{}",
+            parsing_definition.module(visible).name,
+            crate::kast::names::PROGRAM_PARSING_POSTFIX
+        );
+        if let Some(companion) = parsing_definition.module_id(&companion) {
+            sentences.extend(parsing_definition.sentences(companion));
+        }
+    }
+    let shadows = TokenShadows::new(&sentences, subsorts);
     shadowing_variables(&shadows, sentence, |name| {
         crate::kast::binding::is_unresolved_anonymous(name)
             || name.starts_with('_')

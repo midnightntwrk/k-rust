@@ -68,7 +68,12 @@ impl TokenShadows {
             let [ProductionItem::RegexTerminal { regex }] = items.as_slice() else {
                 continue;
             };
-            if !attributes.has(AttributeKey::Token) || !seen.insert((sort.clone(), regex.clone())) {
+            // `#UpperId`, `#LowerId` and K's other `#` sorts are the lexemes of K's own syntax,
+            // which no term of the definition holds a token of.
+            if !attributes.has(AttributeKey::Token)
+                || sort.name.starts_with('#')
+                || !seen.insert((sort.clone(), regex.clone()))
+            {
                 continue;
             }
             if let Some(compiled) = TokenRegex::compile(regex, &lexical) {
