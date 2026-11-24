@@ -342,7 +342,14 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// (`hits`, `excludes_hit`) that writes one is `invalid-pattern`, so the membership it decides is
 /// undecided (`domain-undecided`). A corpus and answers with no such variable write version 20's
 /// document but for its version.
-pub const COMPARE_VERSION: u64 = 21;
+/// 22 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 21 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 21's
+/// document but for its version.
+pub const COMPARE_VERSION: u64 = 22;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";

@@ -402,7 +402,14 @@ pub const PRUNE_SCHEMA: &str = "kink-flow-prune";
 /// document's version 20, where version 9 read its hits, and a K flow's case whose `[expect]
 /// ends` writes one is refused at admission, as in the run document's version 56. A corpus with
 /// no such variable gives version 9's document but for its version.
-pub const PRUNE_VERSION: u64 = 10;
+/// Version 11 (KN-1) since rule H of the declaration census passes `STRING.token2string` at
+/// `(T) -> String` and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the
+/// definition with no sort hook (kink-native `census::natural_token_hook`, census v3): a
+/// specification that declares one is admitted where version 10 refused it at stage
+/// `declaration-census` (`vi-t13`), and the detail of a refusal of either hook at another sort
+/// names that signature beside `Id`'s. A definition that declares neither hook other than at `Id`'s
+/// signatures writes version 10's document but for its version.
+pub const PRUNE_VERSION: u64 = 11;
 
 /// The order the removable set is built in (`removable.order`, module docs).
 pub const REVERSE_MANIFEST_ORDER: &str = "reverse-manifest";

@@ -195,7 +195,14 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// document's version 33 refuses such a case), and under `--compare` an answer's cell or reason
 /// text that writes one is `malformed` with that detail, as compare's version 21 gives it. A
 /// corpus and answers with no such variable write version 9's document but for its version.
-pub const ADMIT_VERSION: u64 = 10;
+/// v11 (KN-1) since rule H of the declaration census passes `STRING.token2string` at
+/// `(T) -> String` and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the
+/// definition with no sort hook (kink-native `census::natural_token_hook`, census v3): a
+/// specification that declares one is admitted where version 10 refused it at stage
+/// `declaration-census` (`vi-t13`), and the detail of a refusal of either hook at another sort
+/// names that signature beside `Id`'s. A definition that declares neither hook other than at `Id`'s
+/// signatures writes version 10's document but for its version.
+pub const ADMIT_VERSION: u64 = 11;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).

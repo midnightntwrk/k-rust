@@ -3839,7 +3839,14 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// such variable, its token and its cast), where version 28 admitted it and matched the variable
 /// against every end. Every reason keeps its meaning; a corpus with no such variable writes
 /// version 28's document but for its version.
-pub const CHECK_VERSION: u64 = 29;
+/// 30 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 29 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 29's
+/// document but for its version.
+pub const CHECK_VERSION: u64 = 30;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it

@@ -459,7 +459,14 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// writes one is `invalid-pattern`, so the membership it decides is undecided
 /// (`domain-undecided`). Every status keeps its meaning; a corpus with no such variable writes
 /// version 55's document but for its version.
-pub const RUN_VERSION: u64 = 56;
+/// 57 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 56 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 56's
+/// document but for its version.
+pub const RUN_VERSION: u64 = 57;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
 /// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell

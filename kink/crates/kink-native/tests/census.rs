@@ -625,11 +625,104 @@ fn plugin_hooks_are_admitted_by_name_and_signature() {
     );
 }
 
+/// A definition `module` (in `name`) whose main module imports STRING, INT and ID beside BASIC-K,
+/// declares the token sort `KoreString` (`[token]`, no sort hook) and the constructor sort
+/// `Plain`, and adds `declarations`.
+fn token_hook_definition(name: &str, module: &str, declarations: &str) -> ValidatedDefinition {
+    compile_text(
+        name,
+        module,
+        format!(
+            "module {module}\n  imports BASIC-K\n  imports INT\n  imports STRING\n  imports ID\n  \
+             syntax KoreString [token]\n  syntax Plain ::= plain() [symbol(plain)]\n{declarations}  \
+             syntax Prog ::= go(KoreString) [symbol(go)] | done(String) [symbol(done)]\n  \
+             configuration <k> .K </k>\nendmodule\n"
+        ),
+    )
+}
+
+/// KN-1: K's text states `STRING.token2string` and `STRING.string2token` at any token sort
+/// (kk:t405-hook-attribute, statement (A) and reason (1); `user_manual.md:620-631`, "allows
+/// conversion of any token to a string", `FooToString(Foo)`, and its inverse), so rule H admits
+/// `(T) -> String` and `(String) -> T` at a `[token]` sort `T` with no sort hook, besides the
+/// reference's `Id` signatures. At a hooked sort (`Int`), at a constructor sort (`Plain`, no
+/// `[token]`) and with another result sort the hooks stay rule H's finding, whose expectation
+/// names what is admitted. Neither hook is one the exclusion census reads: K's text determines
+/// the value, the token's text as a String.
+#[test]
+fn token_conversions_are_admitted_at_an_unhooked_token_sort() {
+    use CensusClass::H;
+    let admitted = declaration_census(&token_hook_definition(
+        "kn1token.k",
+        "KN1TOKEN",
+        "  syntax String ::= kstring(KoreString) [function, total, hook(STRING.token2string), symbol(kstring)]\n  \
+         syntax KoreString ::= kstr(String) [function, total, hook(STRING.string2token), symbol(kstr)]\n  \
+         syntax String ::= idName(Id) [function, total, hook(STRING.token2string), symbol(idName)]\n",
+    ))
+    .unwrap();
+    assert_eq!(
+        admitted.verdict(),
+        CensusVerdict::Natural,
+        "{}",
+        admitted.text()
+    );
+    let misfit = declaration_census(&token_hook_definition(
+        "kn1misfit.k",
+        "KN1MISFIT",
+        "  syntax String ::= int2s(Int) [function, total, hook(STRING.token2string), symbol(int2s)]\n  \
+         syntax Int ::= tok2i(KoreString) [function, total, hook(STRING.token2string), symbol(tok2i)]\n  \
+         syntax String ::= plain2s(Plain) [function, total, hook(STRING.token2string), symbol(plain2s)]\n  \
+         syntax Int ::= s2int(String) [function, total, hook(STRING.string2token), symbol(s2int)]\n",
+    ))
+    .unwrap();
+    let rows: Vec<_> = misfit
+        .findings()
+        .iter()
+        .map(|finding| (finding.class, finding.symbol.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (H, "Lblint2s"),
+            (H, "Lblplain2s"),
+            (H, "Lbls2int"),
+            (H, "Lbltok2i")
+        ],
+        "{}",
+        misfit.text()
+    );
+    let expected = |symbol: &str| {
+        misfit
+            .findings()
+            .iter()
+            .find(|finding| finding.symbol == symbol)
+            .and_then(|finding| finding.expected.as_deref())
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(
+        expected("Lblint2s"),
+        "(SortId) -> SortString, or (T) -> SortString at a [token] sort T of the definition \
+         with no sort hook"
+    );
+    assert_eq!(expected("Lbltok2i"), expected("Lblint2s"));
+    assert_eq!(
+        expected("Lbls2int"),
+        "(SortString) -> SortId or (SortString) -> SortKVar, or (SortString) -> T at a [token] \
+         sort T of the definition with no sort hook"
+    );
+    for hook in ["STRING.token2string", "STRING.string2token"] {
+        assert!(!kink_native::exclusion::census_hook(hook), "{hook}");
+    }
+}
+
 mod kink_tier {
     use super::*;
 
-    /// Re-pin R0a (finding E-06): the flagged fixture is t13tok.k (two H findings), since t13role.k
-    /// no longer compiles at 501f18b9.
+    /// Re-pin R0a (finding E-06): the flagged fixture is t13tok.k, since t13role.k no longer
+    /// compiles at 501f18b9. It had two H findings; since KN-1 rule H admits `tok2s`
+    /// (`STRING.token2string` at the unhooked token sort `Tok`), so its one finding is `b2t`
+    /// (`KEQUAL.ite` at `Tok`).
     #[test]
     #[ignore = "kink"]
     fn census_is_deterministic() {
@@ -641,7 +734,7 @@ mod kink_tier {
             assert!(!first.text().contains(env!("CARGO_MANIFEST_DIR")));
             assert!(!first.text().contains("/home"));
             if name == "t13tok.k" {
-                assert_eq!(first.findings().len(), 2);
+                assert_eq!(first.findings().len(), 1);
             }
             for finding in first.findings() {
                 assert_eq!(finding.source.as_deref(), Some("Source(t13tok.k)"));

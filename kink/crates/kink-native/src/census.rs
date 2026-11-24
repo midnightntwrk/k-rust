@@ -24,8 +24,11 @@ use crate::{NativeValidator, ValidatedDefinition};
 /// Domain of the canonical census document and its payload digest. v2 (kink27 GK-3): the
 /// reference adds blockchain-k-plugin's `krypto.md`, so a declaration of one of its hooks with its
 /// signature passes rule H where v1 flagged it U, and its eight hooks k-rust leaves unimplemented
-/// are checked by rule H instead of listed inert.
-pub const CENSUS_DOMAIN: &str = "kink/declaration-census/v2";
+/// are checked by rule H instead of listed inert. v3 (KN-1): rule H passes `STRING.token2string`
+/// at `(T) -> String` and `STRING.string2token` at `(String) -> T`, `T` an unhooked token sort of
+/// the definition, where v2 flagged them H (`natural_token_hook`), and the expectation of an H
+/// finding of either hook names that signature beside the reference's.
+pub const CENSUS_DOMAIN: &str = "kink/declaration-census/v3";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// A census is natural exactly when it contains no finding.
@@ -223,12 +226,17 @@ fn census_backend(
                 .iter()
                 .any(|signature| signature_matches(signature, symbol))
                 && !natural_collection_hook(symbol, backend, signatures)
+                && !natural_token_hook(symbol, backend)
             {
-                let expected = signatures
+                let mut expected = signatures
                     .iter()
                     .map(signature_text)
                     .collect::<Vec<_>>()
                     .join(" or ");
+                if let Some(at_token_sort) = token_hook_signature(hook) {
+                    expected.push_str(", or ");
+                    expected.push_str(at_token_sort);
+                }
                 census.findings.push(symbol_finding(
                     CensusClass::H,
                     symbol,
@@ -331,6 +339,66 @@ fn signature_text(symbol: &Symbol) -> String {
         sort_text(&symbol.result_sort)
     )
 }
+/// The signature rule H admits for one of K's two token conversions beside the reference's, as
+/// the finding's expectation states it ([`natural_token_hook`]); `None` for every other hook.
+/// The text is read beside the K source, so it holds no word that starts as a KORE name does.
+fn token_hook_signature(hook: &str) -> Option<&'static str> {
+    match hook {
+        "STRING.token2string" => {
+            Some("(T) -> SortString at a [token] sort T of the definition with no sort hook")
+        }
+        "STRING.string2token" => {
+            Some("(SortString) -> T at a [token] sort T of the definition with no sort hook")
+        }
+        _ => None,
+    }
+}
+
+/// Whether `symbol` is one of K's two token conversions at a token sort of `backend` (KN-1):
+/// `STRING.token2string` at `(T) -> String`, or `STRING.string2token` at `(String) -> T`, where
+/// `T` is a sort of the definition with a `[token]` declaration (it has domain values) and no
+/// sort hook, and is no builtin sort.
+///
+/// Rule H asks whether K's text states the hook at the symbol's sorts. The reference declares
+/// these hooks only at `Id` (`Id2String`, `String2Id`, domains.md:2295-2296), but K's text states
+/// them at any token sort: the manual says "The hook `STRING.token2string` allows conversion of
+/// any token to a string", of `FooToString(Foo)` at a sort of the user's own, and "Similarly, the
+/// hook `STRING.string2Token` allows the inverse" (user_manual.md:620-631), which the catalogue
+/// settles as the hooks' reach (kk:t405-hook-attribute, statement (A) and reason (1)). So the
+/// value is K's: the token's text as a String, and the token of `T` that a String writes.
+///
+/// The reach stops at an unhooked, non-builtin token sort. At a builtin or hooked sort (`Int`,
+/// `Bytes`, a sort hooked `INT.Int`) a token is a value of that sort's domain, not a text, and
+/// kink-native refuses every test state of a definition declaring the hooks there
+/// (`bridge::validate_test_initial_state`, TB-02 review 4 F1), and a constructor sort with no
+/// `[token]` declaration has no token to convert; each stays rule H's finding. Whether a run's
+/// `String2Token` of a text that names no token of `T` has a value is the run's: k-rust marks
+/// it on the run's lists (`outside-domain` or an unspecified value), never the census's.
+fn natural_token_hook(symbol: &Symbol, backend: &BackendDefinition) -> bool {
+    let token_sort = |sort: &Sort| {
+        matches!(sort.node(), SortNode::Application { name, arguments }
+            if arguments.is_empty()
+                && !BuiltinSort::ALL.iter().any(|builtin| sort.is_builtin(*builtin))
+                && backend
+                    .sorts()
+                    .get(name)
+                    .is_some_and(|info| info.hook.is_none() && info.has_domain_values))
+    };
+    let string = |sort: &Sort| sort.is_builtin(BuiltinSort::String);
+    match (
+        symbol.attributes.hook.as_deref(),
+        symbol.argument_sorts.as_slice(),
+    ) {
+        (Some("STRING.token2string"), [argument]) => {
+            token_sort(argument) && string(&symbol.result_sort)
+        }
+        (Some("STRING.string2token"), [argument]) => {
+            string(argument) && token_sort(&symbol.result_sort)
+        }
+        _ => false,
+    }
+}
+
 fn signature_matches(reference: &Symbol, symbol: &Symbol) -> bool {
     if reference.argument_sorts.len() != symbol.argument_sorts.len() {
         return false;

@@ -279,7 +279,14 @@ pub const FUZZ_SCHEMA: &str = "kink-flow-fuzz";
 /// `halt-open-point` (a step at an open point of K's text, such as kk:t207-hook-result-sort). A
 /// pattern with no such variable gives version 19's document but for its version and the embedded
 /// report's.
-pub const FUZZ_VERSION: u32 = 20;
+/// 21 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 20 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 20's
+/// document but for its version.
+pub const FUZZ_VERSION: u32 = 21;
 /// The cases of a campaign that names neither `--cases` nor `--work`.
 pub const DEFAULT_CASES: u64 = 1000;
 /// The `max_work` of every case when `--max-work` is not given.

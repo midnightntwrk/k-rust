@@ -122,7 +122,14 @@ pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 /// writes one is refused at admission; and a domain pattern that writes one leaves the
 /// membership it decides undecided (`domain-undecided`). A corpus and answers with no such
 /// variable write version 5's document but for its version.
-pub const ACCEPT_VERSION: u64 = 6;
+/// 7 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 6 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 6's
+/// document but for its version.
+pub const ACCEPT_VERSION: u64 = 7;
 
 /// The outcome of a case rejected before it runs (module documentation, "Cases rejected before
 /// they run").

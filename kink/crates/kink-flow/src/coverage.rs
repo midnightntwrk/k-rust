@@ -530,7 +530,14 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// variable, its token and its cast), where version 32 admitted it, ran it and matched the
 /// variable against every end. A corpus with no such variable writes version 32's document but
 /// for its version.
-pub const COVERAGE_VERSION: u64 = 33;
+/// 34 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 33 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 33's
+/// document but for its version.
+pub const COVERAGE_VERSION: u64 = 34;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";

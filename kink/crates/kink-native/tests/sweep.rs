@@ -170,7 +170,9 @@ fn expected(name: &str) -> Option<Vec<(CensusClass, &'static str)>> {
     Some(match name {
         "t13ite.k" => vec![(H, "Lbli2b")],
         "t13owk.k" => vec![(H, "LbladdB")],
-        "t13tok.k" => vec![(H, "Lblb2t"), (H, "Lbltok2s")],
+        // KN-1: `tok2s`, `STRING.token2string` at the unhooked token sort `Tok`, passes rule H;
+        // `b2t`, `KEQUAL.ite` at `Tok`, still carries Bytes into it.
+        "t13tok.k" => vec![(H, "Lblb2t")],
         // t13role.k (rule C at 927b9ce6: .LI, _LI_, mkFoo) no longer compiles at 501f18b9, which
         // refuses the misfit role itself (E-06; support::EXPECTED_COMPILE_FAILURES).
         "t13typedlist.k" => vec![(H, "LblgetLE")],

@@ -286,7 +286,14 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// and the variable matched every term; and a K flow's case whose `[expect] ends` writes one is
 /// refused (`inputs`/`expectation-value`), as in the run document's version 56. A corpus with no
 /// such variable writes version 19's document but for its version.
-pub const QUERY_VERSION: u64 = 20;
+/// 21 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
+/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
+/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
+/// one is admitted where version 20 refused it at stage `declaration-census` (`vi-t13`), and the
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
+/// definition that declares neither hook other than at `Id`'s signatures writes version 20's
+/// document but for its version.
+pub const QUERY_VERSION: u64 = 21;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
 /// The record's format and what its answers mean: it changes whenever what counts as a hit or a

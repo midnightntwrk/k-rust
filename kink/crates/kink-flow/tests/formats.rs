@@ -80,8 +80,10 @@ use kink_flow::fuzz::FUZZ_VERSION;
 /// where it stands, with the reason `invalid-pattern` it had; the digest is version 19's, since
 /// the refusal's detail is a message. It also embeds report version 14 (the unjudged reason
 /// `halt-open-point`); the document's own keys are unchanged.
+/// Version 21 (KN-1) admits a specification that declares a token conversion at an unhooked
+/// token sort; the document's own keys are unchanged.
 const DOCUMENT_SHAPE: (u32, u32, u32, &str) = (
-    20,
+    21,
     14,
     2,
     "a35495835093bb8501e27d5c3da6bb5974e749ffb01df625b2117e6290ca5df7",
