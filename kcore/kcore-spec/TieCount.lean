@@ -19,9 +19,10 @@
     where neither `spec` nor `conv` certifies it: the readings the item needs; for `consEntailed`
     the sources its premises read, joined by `+`), the own items not certified, their count by rule
     (`uncertified_by_rule`), and up to 3 labels of those.
-  - `bool_closed_conv`: where Bool is a literal sort of the semantics, whether family 1 certifies
-    `boolClosed` from the conventions alone (`certify1 (Spec.convSentences k) (boolClosed c)`);
-    `null` elsewhere.
+  - `bool_closed_conv`: where Bool is a literal sort of the semantics, whether the tie's checker
+    certifies `boolClosed` from the conventions alone (`itemOK`'s family 1 or `consEntailed` over the
+    one source `conv`, `Spec.convSentences k`); `null` elsewhere. Γcl states the item only where the
+    semantics also reads a confined sort.
   - `first_uncertified`: the first own item family 1 does not certify, its part, rule and label.
   - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
@@ -184,7 +185,9 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
       ("first_uncertified", firstJ),
       ("bool_closed_conv", if c.litSort Srt.bool then
-          toJson (certify1 (Spec.convSentences k) (Faithful.boolClosed c)) else Json.null),
+          let Gc := kgroups [("conv", Spec.convSentences k)]
+          let it := patItem "bool-closed" "Bool-Closed" (Faithful.boolClosed c)
+          toJson (certifyG Gc (kp it.pat) || consEntailed Gc X it) else Json.null),
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
       ("accepted", toJson acc),

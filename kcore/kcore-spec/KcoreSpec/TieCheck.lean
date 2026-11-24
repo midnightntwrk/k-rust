@@ -546,13 +546,16 @@ certification, never soundness. -/
 
 /-- A generator datum: the item of Γ it names, with the premises that entail it. Dist reads the
 no-confusion image in either order (`swap`). `noJunkSeq` is K's no-junk item, read from the μ
-sentence of kk:t104's reading free-sequences (ClosedEntail.lean). -/
+sentence of kk:t104's reading free-sequences, and `boolClosed` Bool's closure (`bool-closed`, at the
+sort named `N`), read from t405 D's sentence `\or{N}(\dv{N}("true"), \dv{N}("false"))`
+(ClosedEntail.lean). -/
 inductive ConsDatum where
   | fn (N : String) (g : KoreAML.Gen)
   | inj (N : String) (g : KoreAML.Gen)
   | dist (N : String) (g g' : KoreAML.Gen) (swap : Bool)
   | coh (A B C : String)
   | noJunkSeq
+  | boolClosed (N : String)
 
 def ConsDatum.item : ConsDatum → KoreAML.Item
   | .fn N g => KoreAML.Cons.funItem N g
@@ -560,6 +563,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .dist N g g' _ => KoreAML.Cons.distItem N g g'
   | .coh A B C => KoreAML.Cons.cohItem A B C
   | .noJunkSeq => ClosedEntail.seqNoJunkItem
+  | .boolClosed N => patItem "bool-closed" "Bool-Closed" (ClosedEntail.boolClosedPat N)
 
 def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .fn N g => ConsEntail.funPremises N g
@@ -567,6 +571,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .dist N g g' swap => ConsEntail.distPremises N g g' swap
   | .coh A B C => ConsEntail.cohPremises A B C
   | .noJunkSeq => [ClosedEntail.seqMuPrem]
+  | .boolClosed N => [ClosedEntail.boolOrPrem N]
 
 /-- **A datum's premises entail its item**, in every model of definedness. -/
 theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -576,10 +581,11 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .dist _ _ _ _, h => ConsEntail.distItem_entailed hD h
   | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
   | .noJunkSeq, h => ClosedEntail.seqNoJunk_entailed hD (h _ (List.mem_singleton_self _))
+  | .boolClosed _, h => ClosedEntail.boolClosed_entailed hD (h _ (List.mem_singleton_self _))
 
 /-- The generator data of `c`, as `consItemsK` enumerates its constructor items: per constructor
 sort, Fun, Inj and Dist (both orders) of its generators that are no open generator, then the
-coherence triangles of every chain of `subsorts`, and K's no-junk item. -/
+coherence triangles of every chain of `subsorts`, K's no-junk item and Bool's closure. -/
 def consData (c : Semantics) : List ConsDatum :=
   let n := c.sortName
   let perSort := (consSorts c).flatMap fun N =>
@@ -588,7 +594,7 @@ def consData (c : Semantics) : List ConsDatum :=
       (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
   let coh := c.subsorts.flatMap fun (a, b) =>
     (c.subsorts.filter (·.1 == b)).map fun (_, e) => ConsDatum.coh (n a) (n b) (n e)
-  perSort ++ coh ++ [.noJunkSeq]
+  perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)]
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
