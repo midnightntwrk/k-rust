@@ -558,6 +558,12 @@ vending-sh session (required): 3 of 3 programs compared agree
 vending-sh till (reported): 3 of 3 programs compared agree
 ```
 
+`vending.sh` agrees with the definition on every case, so the flow declares nothing more of its verdicts.
+Two more keys of an `[[implementation]]` state what it claims of them ([kink-flow's README](../../crates/kink-flow/README.md), "Expected differences and pairs").
+An `[[implementation.difference]]` (`program`, `view`, `reason`) would say that its answer on one case differs from the definition under one view for a known reason: that `different` would then pass (`different (expected)`, status 0) while the lock still pins its first difference, and once `vending.sh` agreed there the entry would be the finding `difference-gone`.
+`agrees_with = "<other>"` would say that a second implementation of the machine computes the same function as `vending.sh` (a port of the interpreter to another language, say): under `session` and `till`, the views both declare, `compare` would then compare their two answers on each case with each other, as each is compared with the definition, and a case on which both agree while both differ from the definition (`both-differ-from-definition`) would point at `vending.k` rather than at either interpreter.
+The example has one interpreter, so it declares no pair.
+
 ## 8. `accept`: the metric's baselines, then `stayed`
 
 `accept` runs `compare`'s own comparison of the implementation whose view names the projection and writes each case's value as its baseline, `snapshots/commands/<case id>.json`, `{metric, value}`:

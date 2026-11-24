@@ -509,6 +509,73 @@ impl EndMatcher {
     }
 }
 
+impl EndMatcher {
+    /// The match of `lowered` against `other`, two readings of one cell's content
+    /// ([`Self::read_cell`]), as [`Self::match_cell`] matches a reading against an end: `other`
+    /// is made an end of the configuration its own lowering completes (its body, with its
+    /// content brought to its normal form, [`Self::normal_form`], and every other cell, each a
+    /// variable there, left out as a recorded end leaves out a cell: `\top` of its sort). A
+    /// pattern that leaves those cells out matches that end exactly where the two contents are
+    /// one term up to the definition's structure and the values of its functions, the same
+    /// question in either order, decided as the match against a recorded end is.
+    pub fn match_reading(
+        &mut self,
+        lowered: &LoweredPattern,
+        other: &LoweredPattern,
+        cell: &str,
+    ) -> Matched {
+        let body = match &other.target {
+            Pattern::And { arguments, .. } => match arguments.first() {
+                Some(body) => body,
+                None => return Matched::Undecided("the reading has no body".to_owned()),
+            },
+            target => target,
+        };
+        let Some(content) = cell_content(body, cell) else {
+            return Matched::Undecided(format!("the reading holds no one <{cell}>"));
+        };
+        let normal = match content
+            .iter()
+            .map(|term| self.normal_form(term))
+            .collect::<Result<Vec<_>, _>>()
+        {
+            Ok(normal) => normal,
+            Err(why) => {
+                return Matched::Undecided(format!(
+                    "the content of <{cell}> has no normal form: {why}"
+                ));
+            }
+        };
+        let symbol = cell_symbol(cell);
+        let end = walk::rebuild(body, |node, children: Vec<Pattern>| match node {
+            Pattern::Variable(variable) => Pattern::Top {
+                sort: variable.sort.clone(),
+            },
+            Pattern::Application { symbol: head, .. } if head.name == symbol => {
+                Pattern::Application {
+                    symbol: head.clone(),
+                    arguments: normal.clone(),
+                }
+            }
+            Pattern::Application { symbol, .. } => Pattern::Application {
+                symbol: symbol.clone(),
+                arguments: children,
+            },
+            Pattern::AssociativeApplication {
+                associativity,
+                symbol,
+                ..
+            } => Pattern::AssociativeApplication {
+                associativity: *associativity,
+                symbol: symbol.clone(),
+                arguments: children,
+            },
+            other => other.clone(),
+        });
+        self.match_cell(lowered, &end)
+    }
+}
+
 /// The KORE symbol of the cell whose K name is `cell`: its label `<cell>`, encoded.
 fn cell_symbol(cell: &str) -> String {
     encode_kore_label(&Label::new(format!("<{cell}>"))).name

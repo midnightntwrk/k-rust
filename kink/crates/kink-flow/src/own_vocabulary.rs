@@ -57,6 +57,21 @@
 //! form still applies a function or the definition's reason is not decided. The canonical
 //! `refused`, which an agreeing entry, the lock and an `accepts` snapshot hold, has the answer's
 //! normal form as kink prints it, so no spelling of one reason changes the record.
+//!
+//! # Pairs
+//!
+//! Two implementations a pair compares (`agrees_with`, `crate::compare::claims`) are compared by
+//! the same readings. A compared cell's two texts are each read as above, and the first reading
+//! is matched against the second's content as against an end ([`EndMatcher::match_reading`]):
+//! the second's content in its normal form, set in the configuration its own reading completes,
+//! every other cell left out as a recorded end leaves out a cell. Matching a ground pattern
+//! against a ground end asks whether the two are one term up to the definition's structure, a
+//! question that does not depend on which is the pattern; where one order is not decided (a
+//! function the pattern applies), the other is asked, and the first decided answer is the
+//! comparison's. A view without `compare` compares the cells both answers state. Two refusals
+//! agree where they name one refused end and, where both state a reason, the two reasons, each
+//! read and brought to its normal form as above, are one term; they differ where the ends differ
+//! or the reasons are two values, and are not decided otherwise.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -68,8 +83,9 @@ use serde_json::{Map, Value, json};
 
 use crate::admit::{AdmittedSpec, InputFiles};
 use crate::compare::{
-    Distance, EndsJudged, EndsQuestion, Judged, NotCompared, Question, RefusalJudged,
-    RefusalQuestion, TraceAnswer, TraceQuestion, UNSUPPORTED_FRONT_END, Vocabulary,
+    AnswerRefusals, AnswersQuestion, Distance, EndsJudged, EndsQuestion, Judged, NotCompared,
+    PAIR_DIFFERENCE_FORMAT, Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion,
+    UNSUPPORTED_FRONT_END, Vocabulary,
 };
 use crate::declared_ends::{KEnds, ReasonReading};
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
@@ -330,6 +346,31 @@ impl<'m> OwnVocabulary<'m> {
         })
     }
 
+    /// Two reasons' normal forms ([`EndMatcher::read_reason`]) compared as terms (module
+    /// documentation, "Refusals"): one where they are one term, two values, each printed, where
+    /// they differ and neither applies a function, and not decided (both printed) where one still
+    /// applies one. The definition's refusal and a pair's two refusals are judged by it alike.
+    fn judge_reasons(&self, left: &Pattern, right: &Pattern) -> Result<Reasons, String> {
+        if left == right {
+            return Ok(Reasons::One);
+        }
+        let (printed, decided) = self.with_cells(|reader| {
+            (
+                (reader.print(left), reader.print(right)),
+                reader.matcher.is_value(left) && reader.matcher.is_value(right),
+            )
+        })?;
+        Ok(if decided {
+            Reasons::Two(printed.0, printed.1)
+        } else {
+            Reasons::Undecided(format!(
+                "the two reasons `{}` and `{}` differ in their normal forms, one of which still \
+                 applies a function: whether they are one value is not decided",
+                printed.0, printed.1
+            ))
+        })
+    }
+
     /// Why the end views of `implementations` name cells the configuration does not declare,
     /// naming the first such cell and the declared cells: an inline view's `compare` is checked
     /// here, once the specification is admitted, as admission checks a projection's (stage
@@ -391,6 +432,14 @@ impl<'m> OwnVocabulary<'m> {
             .filter(|end| end.class == EndClass::Refused)
             .map(|end| end.function.as_str())
     }
+}
+
+/// How two reasons stand ([`OwnVocabulary::judge_reasons`]).
+enum Reasons {
+    One,
+    /// Two values, each printed.
+    Two(String, String),
+    Undecided(String),
 }
 
 /// Why a K flow states no document a question needs.
@@ -590,6 +639,142 @@ impl Vocabulary for OwnVocabulary<'_> {
         })?
     }
 
+    fn compares_answer_cells(&self) -> bool {
+        true
+    }
+
+    /// The view's cells of two answers, each answer's text read as [`Self::compare`] reads it,
+    /// the first's reading matched against the second's content as against an end
+    /// ([`EndMatcher::match_reading`]; module documentation, "Pairs"). A view without
+    /// `compare` compares the cells both answers state.
+    fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
+        let object = |cells: &Value| {
+            cells
+                .as_object()
+                .cloned()
+                .ok_or("`cells` is not a JSON object")
+        };
+        let (first, second) = (object(question.cells[0])?, object(question.cells[1])?);
+        let compared = named_cells(question.view).unwrap_or_else(|| {
+            first
+                .keys()
+                .map(String::as_str)
+                .filter(|cell| second.contains_key(*cell))
+                .collect()
+        });
+        self.with_cells(|reader| {
+            let mut differing = Vec::new();
+            let mut undecided = None;
+            for cell in &compared {
+                let text = |cells: &Map<String, Value>| {
+                    cells
+                        .get(*cell)
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                        .ok_or_else(|| format!("an answer states no `{cell}`"))
+                };
+                let (texts, readings) = {
+                    let texts = [text(&first)?, text(&second)?];
+                    let readings = [reader.read(cell, &texts[0])?, reader.read(cell, &texts[1])?];
+                    (texts, readings)
+                };
+                // Each reading against the other's content: the first decided answer, which a
+                // sound match gives in either order (a function the pattern applies may leave
+                // one order undecided, where the other's content is its normal form).
+                let matched = match reader
+                    .matcher
+                    .match_reading(&readings[0], &readings[1], cell)
+                {
+                    Matched::Undecided(cause) => {
+                        match reader
+                            .matcher
+                            .match_reading(&readings[1], &readings[0], cell)
+                        {
+                            Matched::Undecided(_) => Matched::Undecided(cause),
+                            decided => decided,
+                        }
+                    }
+                    decided => decided,
+                };
+                match matched {
+                    Matched::Hit => {}
+                    Matched::No => differing.push((*cell, texts)),
+                    Matched::Undecided(cause) => {
+                        undecided.get_or_insert_with(|| {
+                            format!(
+                                "whether the two answers' <{cell}> are one is not decided: {cause}"
+                            )
+                        });
+                    }
+                }
+            }
+            let distance = Distance {
+                differing_cells: differing.len(),
+                compared_cells: compared.len(),
+            };
+            Ok(match (differing.first(), undecided) {
+                (Some((cell, [first, second])), _) => Judged::Different {
+                    difference: json!({
+                        "format": PAIR_DIFFERENCE_FORMAT,
+                        "at": "cell",
+                        "cell": cell,
+                        "implementation": one_line(first),
+                        "agrees_with": one_line(second),
+                    }),
+                    omitted: Vec::new(),
+                    distance,
+                },
+                (None, Some(detail)) => Judged::NotCompared(NotCompared::Undecided(detail)),
+                (None, None) => Judged::Equal {
+                    omitted: Vec::new(),
+                    compared_cells: compared.len(),
+                },
+            })
+        })?
+    }
+
+    /// The refused ends by their K labels, and, where both answers state a reason (`/5`), the
+    /// two reasons read as [`Self::judge_refusal`] reads one, each brought to its normal form:
+    /// they agree where the normal forms are one term, differ where they are two values, and are
+    /// not decided otherwise.
+    fn judge_answer_refusals(
+        &self,
+        question: &AnswerRefusals<'_>,
+    ) -> Result<RefusalJudged, String> {
+        let [first, second] = question.canonical;
+        let end = first["end"].as_str().unwrap_or_default();
+        if first["end"] != second["end"] {
+            return Ok(RefusalJudged::Different(json!({
+                "format": PAIR_DIFFERENCE_FORMAT,
+                "at": "refused",
+                "implementation": first,
+                "agrees_with": second,
+            })));
+        }
+        fn reason(refused: &Value) -> Option<&str> {
+            refused.get("reason").and_then(Value::as_str)
+        }
+        let (Some(left), Some(right)) = (reason(question.written[0]), reason(question.written[1]))
+        else {
+            return Ok(RefusalJudged::Agree);
+        };
+        let term = |text: &str| -> Result<Pattern, String> {
+            let reading = self.reason_reading(end, text)?;
+            self.with_cells(|reader| reader.reason(&reading))?
+        };
+        let (left, right) = (term(left)?, term(right)?);
+        Ok(match self.judge_reasons(&left, &right)? {
+            Reasons::One => RefusalJudged::Agree,
+            Reasons::Two(first, second) => RefusalJudged::Different(json!({
+                "format": PAIR_DIFFERENCE_FORMAT,
+                "at": "refused",
+                "implementation": {"end": end, "reason": first},
+                "agrees_with": {"end": end, "reason": second},
+            })),
+            Reasons::Undecided(detail) => RefusalJudged::Undecided(detail),
+        })
+    }
+
     fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
         Err(no_cell_vocabulary("channel element"))
     }
@@ -733,24 +918,18 @@ impl Vocabulary for OwnVocabulary<'_> {
                             )));
                         }
                     };
-                    if value == *answer {
-                        agree += 1;
-                        continue;
-                    }
-                    let (printed, decided) = self.with_cells(|reader| {
-                        (
-                            (reader.print(&value), reader.print(answer)),
-                            reader.matcher.is_value(&value) && reader.matcher.is_value(answer),
-                        )
-                    })?;
-                    if !decided {
-                        return Ok(RefusalJudged::Undecided(format!(
-                            "the definition's reason `{}` and the answer's `{}` differ in their \
-                             normal forms, one of which still applies a function: whether they \
-                             are one value is not decided",
-                            printed.0, printed.1
-                        )));
-                    }
+                    let printed = match self.judge_reasons(&value, answer)? {
+                        Reasons::One => {
+                            agree += 1;
+                            continue;
+                        }
+                        Reasons::Two(definition, implementation) => (definition, implementation),
+                        Reasons::Undecided(detail) => {
+                            return Ok(RefusalJudged::Undecided(format!(
+                                "the definition's reason and the answer's: {detail}"
+                            )));
+                        }
+                    };
                     first_difference.get_or_insert_with(|| {
                         json!({
                             "format": K_REFUSAL_DIFFERENCE_FORMAT,

@@ -223,21 +223,21 @@ the one for each theory. At a text where a competitor's right side can be undefi
 tie at the second theory, which asks `Γown`'s closure, is not expected to hold (header). -/
 theorem specSound_t03 (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) {tieA tieU : Kore.Definition → Semantics → Bool}
-    (hA : TieForwardOwn (TieCheck.theory Rs (.t03AppliedBlocks :: Cs) Hs) tieA)
-    (hU : TieForwardOwn (TieCheck.theory Rs (.t03UndefinedRhs :: Cs) Hs) tieU)
+    (hA : TieForwardOwn (TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs) tieA)
+    (hU : TieForwardOwn (TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs) tieU)
     {k : Kore.Definition} {c : Semantics} (h : c.coreOK = true) (hdet : FnDet c)
     {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
     (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
       (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
     (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
     (tieA k c = true →
-      (TieCheck.theory Rs (.t03AppliedBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-      (TieCheck.theory Rs (.t03AppliedBlocks :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
-      (r.exs = [] → TieCheck.theory Rs (.t03AppliedBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) ∧
+      (TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+      (TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+      (r.exs = [] → TieCheck.theory Rs (.appliedRuleBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) ∧
     (tieU k c = true →
-      (TieCheck.theory Rs (.t03UndefinedRhs :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-      (TieCheck.theory Rs (.t03UndefinedRhs :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
-      (r.exs = [] → TieCheck.theory Rs (.t03UndefinedRhs :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) :=
+      (TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+      (TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+      (r.exs = [] → TieCheck.theory Rs (.undefinedRhsDoesNotBlock :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) :=
   ⟨fun ht => ⟨(specSound_step _ hA ht h hdet hs hw hc).1, (specSound_step _ hA ht h hdet hs hw hc).2,
       fun hex => specSound_closed _ hA ht h hdet hs hex hw hc⟩,
    fun ht => ⟨(specSound_step _ hU ht h hdet hs hw hc).1, (specSound_step _ hU ht h hdet hs hw hc).2,

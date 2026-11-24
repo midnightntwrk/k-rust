@@ -31,7 +31,7 @@
     "build:native": "napi build --platform --release --js native.js --dts native.d.ts",
     "build:native:local": "napi build --platform --release --js native.js --dts native.d.ts --no-default-features --features z3-inference",
     "build:typescript": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.cjs",
+    "test": "node --test test/*.test.cjs test/*.test.mts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "napi": {

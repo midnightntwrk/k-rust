@@ -44,3 +44,72 @@ quote = "The `List` sort is an ordered collection that may contain duplicate ele
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:930 (K 7.1.337)"
 quote = "syntax List ::= List List [left, function, total, hook(LIST.concat), symbol(_List_), smtlib(smt_seq_concat), assoc, unit(.List), element(ListItem), update(List:set), format(%1%n%2)]"
+
+[ruling.kore]
+statement = '''(1) What the written text holds. The library's Map, Set and List are hooked sorts with hook{}("MAP.Map"), hook{}("SET.Set") and hook{}("LIST.List"), whose attributes unit{}(), element{}() and concat{}() name their unit, element and concatenation (this text's kompiled definition, definition.kore:73, 76, 80). Those are hooked symbols with the hooks MAP.unit, MAP.element and MAP.concat and their SET and LIST counterparts (87-89, 99, 107, 129-131, 147): the units and elements with total{}(), _List_ with total{}(), _Map_ and _Set_ with function{}() and no total{}(). Apart from the axioms a compiler writes from the declarations' assoc, unit and idem attributes (kk:t35-set-concat-overlap [ruling.kore] (1)), no sentence of the written text states which elements the sorts have, nor that two collections with different items are different elements. So this entry's meaning reaches the written text only by the hook attributes: kk:t405-hook-attribute D at the sort, which adds the sentences below, and A at the symbols.
+(2) The sentences. Let S be a sort declared with hook{}("LIST.List"), hook{}("SET.Set") or hook{}("MAP.Map") that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and UNIT{}() : S, ELEM{}(SortKItem{}) : S (for MAP.Map, ELEM{}(SortKItem{}, SortKItem{}) : S) and CONCAT{}(S, S) : S symbols declared with the unit, element and concat hooks of S's domain (LIST.unit, LIST.element and LIST.concat, and their SET and MAP counterparts); every choice of such symbols gives the sentences. Write T0 for UNIT{}(), and Tn(E1, ..., En) for CONCAT{}(ELEM{}(E1:SortKItem{}), T(n-1)(E2, ..., En)), with E1, ..., En element variables of SortKItem{}; for MAP.Map, ELEM{}(Ki:SortKItem{}, Vi:SortKItem{}) in place of ELEM{}(Ei:SortKItem{}). A conjunction or disjunction of one pattern below is that pattern.
+  (a) No junk, every element a finite collection. For LIST.List and SET.Set: axiom{} \mu{}(@X:S, \or{S}(UNIT{}(), \exists{S}(E:SortKItem{}, CONCAT{}(ELEM{}(E:SortKItem{}), @X:S)))). For MAP.Map: axiom{} \mu{}(@X:S, \or{S}(UNIT{}(), \exists{S}(K:SortKItem{}, \exists{S}(V:SortKItem{}, CONCAT{}(ELEM{}(K:SortKItem{}, V:SortKItem{}), @X:S))))). Under the least-fixed-point meaning of \mu (introduction-to-matching-logic.tex:1496-1499; kore-syntax.md:198-200 gives \mu its syntax and no meaning), it holds exactly when the least set that holds the unit and is closed under adding one item (one pair) in front is the whole carrier: every element is some Tn. Matching logic's no junk without \mu (introduction-to-matching-logic.tex:1002-1009), that every element is the unit or one item added to an element, holds of infinite collections as well, an infinite one being one item and the rest; finiteness needs \mu.
+  (b) Order, at every element: axiom{R} \equals{S, R}(CONCAT{}(UNIT{}(), A:S), A:S); axiom{R} \equals{S, R}(CONCAT{}(A:S, UNIT{}()), A:S); axiom{R} \equals{S, R}(CONCAT{}(CONCAT{}(A:S, B:S), C:S), CONCAT{}(A:S, CONCAT{}(B:S, C:S))); for SET.Set and MAP.Map also axiom{R} \equals{S, R}(CONCAT{}(A:S, B:S), CONCAT{}(B:S, A:S)). For LIST.List, a value at every two elements: axiom{R} \exists{R}(Z:S, \equals{S, R}(Z:S, CONCAT{}(A:S, B:S))). These are the concatenation's values ((1)-(3) of the reason, kk:t35-set-concat-overlap, kk:t36-map-concat) stated at every element, which (a) makes a value; for SET.Set and MAP.Map they hold also where one side has no value, the other then having none. Where _Set_ has a value: kk:t405-hook-attribute [ruling.kore] (4)'s two sentences; where _Map_ has one: kk:t36-map-concat's [ruling.kore].
+  (c) Different collections, different elements: for every n and m, axiom{} \implies{S}(\and{S}(Tn(E1, ..., En), Tm(F1, ..., Fm)), P), where P says that the two are one collection. With Q(E, F) for \equals{SortKItem{}, S}(E, F), and for MAP.Map Q((K, V), (K', V')) for \and{S}(\equals{SortKItem{}, S}(K, K'), \equals{SortKItem{}, S}(V, V')): P is \top{S}() where n and m are 0, and \bottom{S}() where one of them is 0 and the other not. Otherwise, for LIST.List, P is \bottom{S}() where n and m differ and \and{S}(Q(E1, F1), ..., Q(En, Fn)) where they are equal: the same items in the same order. For SET.Set and MAP.Map, P is \and{S}(R1, ..., Rn, R'1, ..., R'm), with Ri the disjunction \or{S}(Q(Ei, F1), ..., Q(Ei, Fm)) and R'j the disjunction \or{S}(Q(Fj, E1), ..., Q(Fj, En)): the same items (pairs), whatever their order and however often written. P is a predicate, so the sentence states that the two terms have no element in common unless they are one collection. An infinite schema, one sentence for each n and m, as kk:t405-hook-attribute's literal sentences are.
+(3) What they have as models. With UNIT and ELEM each one element at every argument (their total{}(), and kk:t405-hook-attribute A), and with the concatenation's values of (b), these sentences have exactly the models in which S is the finite sequences (LIST), the finite sets (SET) or the finite maps (MAP) of elements of SortKItem{}: UNIT the empty one, ELEM the one of one item or pair, and CONCAT the concatenation, or the union where the two have no item or key in common. By (a) and the values of (b) every element is a Tn of items (pairwise distinct for SET, of pairwise distinct keys for MAP); by (b) a Tn of the same items in another order is the same element for SET and MAP; by (c) two of different items are different elements. So two terms of .Map, |-> and _Map_ with the same pairs denote one map, whatever the order, and ListItem(1) ListItem(2) and ListItem(2) ListItem(1) denote two lists.
+(4) The same sentences at a cell collection's sort, with the element's argument sorts in place of SortKItem{}, are kk:t405-hook-attribute [ruling.kore] (5)'s.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:73 (K 7.1.337)"
+quote = '''hooked-sort SortMap{} [concat{}(Lbl'Unds'Map'Unds'{}()), element{}(Lbl'UndsPipe'-'-GT-Unds'{}()), hook{}("MAP.Map") ... unit{}(Lbl'Stop'Map{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:76 (K 7.1.337)"
+quote = '''hooked-sort SortSet{} [concat{}(Lbl'Unds'Set'Unds'{}()), element{}(LblSetItem{}()), hook{}("SET.Set") ... unit{}(Lbl'Stop'Set{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:80 (K 7.1.337)"
+quote = '''hooked-sort SortList{} [concat{}(Lbl'Unds'List'Unds'{}()), element{}(LblListItem{}()), hook{}("LIST.List") ... unit{}(Lbl'Stop'List{}())'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:87-89 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'Stop'List{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit") ... total{}()] ... hooked-symbol Lbl'Stop'Map{}() : SortMap{} [function{}(), functional{}(), hook{}("MAP.unit") ... total{}()] ... hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), functional{}(), hook{}("SET.unit") ... total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:99 (K 7.1.337)"
+quote = '''hooked-symbol LblListItem{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element") ... total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:107 (K 7.1.337)"
+quote = '''hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}(), functional{}(), hook{}("SET.element"), injective{}() ... total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:129-131 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'Unds'List'Unds'{}(SortList{}, SortList{}) : SortList{} [element{}(LblListItem{}()), function{}(), functional{}(), hook{}("LIST.concat") ... total{}(), unit{}(Lbl'Stop'List{}()) ... hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{} [element{}(Lbl'UndsPipe'-'-GT-Unds'{}()), function{}(), hook{}("MAP.concat") ... hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [element{}(LblSetItem{}()), function{}(), hook{}("SET.concat"), idem{}()'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:147 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'UndsPipe'-'-GT-Unds'{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), functional{}(), hook{}("MAP.element"), injective{}() ... total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
+quote = '''// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1496-1499 (K 7.1.337)"
+quote = '''Let $F \colon 2^M \to 2^M$ be a monotone function. By Knaster-Tarski theorem, it has a unique least fixed-point $\mu x . F \subseteq M$'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1002-1009 (K 7.1.337)"
+quote = '''\item[No junk:] We require that $A$ contain, or entail, the following pattern $$ \bigvee_{i=1}^n \exists x_i^1:s_i^1\dots\exists x_i^{m_i}:s_i^{m_i}\ .\ c_i(x_i^1,\dots,x_i^{m_i}) $$ This states that any element of sort $s$ is in the image of at least one of the constructors.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
