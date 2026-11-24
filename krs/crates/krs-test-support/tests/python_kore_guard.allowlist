@@ -33,8 +33,6 @@ benchmarks/programs/toy/growth/kore-implies-memory/gen.py k-rust d23ca7278d0133a
 benchmarks/programs/toy/growth/predicate-chains/gen.py k-rust 2c2eccf2d7d0d0d0a2aed0d2b5a5c08bd0c3c226
 crates/k-rust/tests/fixtures/reference/execution/branching-execution/refresh.py k-rust eda2171804427de52c9574b5e2756716dc29dcb3
 k2lean/tests/krs-imp-ill-typed.py kcore ab01f2fbf1e262e7faf86fa0d5f30c9d7d5988ef
-kcore/kcore-spec/kk/agree-kore-in-k.py PY.port-kcore-constructs b4c0736f0787310dd848fea8b88c824925f9c918
-kcore/kcore-spec/kk/compare.py kcore ee73e070eb966802571b235c97762c3759ccecd1
 kcore/kcore-spec/kk/coverage.py PY.port-kcore-constructs a225546060c2045f702270f53aad1d1d4237d3ec
 kcore/kcore-spec/kk/tie-data.py PY.port-kcore-constructs 8f604c8e150ec0557aacbf86d4195406e365703c
 kcore/kcore-spec/prelude/extract_builtin.py kcore b9d14417053df338be0838222f52262997c49774
