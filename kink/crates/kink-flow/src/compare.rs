@@ -133,8 +133,9 @@ use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
-    FlowManifest, Given, IdentitySection, ImplementationSection, Membership, MetricSection, ObserveSection, Program,
-    ProjectionDomain, ProjectionSection, Protocol, RejectedStage, ViewSection,
+    FlowManifest, Given, IdentitySection, ImplementationSection, Membership, MetricSection,
+    ObserveSection, Program, ProjectionDomain, ProjectionSection, Protocol, RejectedStage,
+    ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{
@@ -3519,7 +3520,7 @@ fn compared_selected(
     let Some((spec, mut inputs)) = admitted else {
         return head(&record, None);
     };
-    own.admitted(spec.ends.clone());
+    own.admitted(&spec);
     let mut inputs = inputs.session(&spec);
     let cache = cache_directory(manifest, options.cache.as_deref());
     let runner = match BaselineRunner::new(&spec, manifest) {

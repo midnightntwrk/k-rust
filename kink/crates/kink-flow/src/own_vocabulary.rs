@@ -1,50 +1,102 @@
 //! What kink-flow's own front end gives `compare` on a K flow ([`OwnVocabulary`]): an
-//! implementation compared by acceptance alone (README, "Comparing implementations on a K flow").
+//! implementation compared by acceptance, by its metrics and, under `kink-implementation/5`, by
+//! the K cells of its end (README, "Comparing implementations on a K flow").
 //!
-//! The protocol (`kink-implementation/1` to `/4`) gives an implementation the program's inputs
-//! and, where it is given `start`, the definition's start, and reads its end; an end view and a
-//! trace view compare cell values and channel elements, each in the definition's cell vocabulary,
-//! a typed encoding of the definition's values, which a front end that reads the definition's
-//! values has (krs) and a K flow has not: its terms are K terms. What an acceptance view
-//! compares needs none of it. The definition's side is whether it accepts the program, from its
-//! ends' declared classes and the stop (`crate::compare::ends_acceptance_of`), which the K flow
-//! has (`[[end]]`, `crate::declared_ends`); the implementation's side is its answer's word; and
-//! the request needs only the program's inputs, which on a K flow are K texts by configuration
-//! variable, each a `{"$text": ..}` document as krs writes a text program. A `metric` view reads
-//! the answer's `metrics` alone. So a K flow is compared where every view of every compared
-//! implementation is an acceptance or a metric view, each implementation is given `inputs` and
-//! omits no cell ([`refusal`]); anything else is refused as before, stage `implementation`,
-//! reason `unsupported-front-end`, naming what needs the cell vocabulary.
+//! The protocol gives an implementation the program's inputs and, where it is given `start`, the
+//! definition's start, and reads its end. On a K flow the inputs are the program's K texts by
+//! configuration variable, each a `{"$text": ..}` document as krs writes a text program. What an
+//! acceptance view compares needs no more: the definition's side is whether it accepts the
+//! program, from its ends' declared classes and the stop (`crate::compare::ends_acceptance_of`),
+//! which the K flow has (`[[end]]`, `crate::declared_ends`), and the implementation's side is its
+//! answer's word. A `metric` view reads the answer's `metrics` alone.
+//!
+//! # End views of K cells
+//!
+//! A K flow's cell vocabulary is its K terms: a cell is named by its K name (`compare =
+//! ["credit"]`) and its content is K text. An end view of an implementation of
+//! `kink-implementation/5` compares the cells it names (`compare`), or, written inline without
+//! `compare`, every cell the answer states; the answer's `cells` maps each such cell's K name to
+//! its content as K text, a JSON string. Each text is read as the content of its cell by the
+//! reader `[expect] ends` reads a pattern with (`crate::expect::ends`, [`EndMatcher::read_cell`]):
+//! `<cell> text </cell>`, the other cells completed as in a rule, a ground pattern of that cell. A
+//! text that does not read, or reads as no ground content of the cell, makes the answer
+//! `malformed`, naming the cell and the reader's error. The cell is compared with the
+//! definition's end as the expectation matcher compares: equal where the pattern matches the end,
+//! so equality holds up to the definition's own structure (the AC of its maps and sets) and the
+//! values of its functions, different where the match is refuted, and `not-compared`
+//! (`undecided`) otherwise. The definition's run with several ends is `not-compared`
+//! (`several-ends`): one answer against several ends is inclusion. A cell the corpus's ends leave
+//! out is `left-out` where the view names it, and is not asked where the view compares the cells
+//! the answer states. A `different` entry's difference (`kink-k-cell/1`) names the first cell that
+//! differs, in the view's order, and both contents as K text on one line, cut.
+//!
+//! What still needs values a K flow has not is refused before anything runs, stage
+//! `implementation`, reason `unsupported-front-end`, naming it ([`refusal`]): `given = "start"`
+//! (the start as a document), a trace view (channel elements as documents), an end view under an
+//! earlier protocol, one of functions of cell values (`views`, `observer`), one of a snapshot
+//! projection (a value accepted as a document, where a K text has many spellings), one of a
+//! projection without `compare` (every observable cell), and `omits` (every compared cell is one
+//! the view names or the answer states, so a cell left unstated is said by the view).
 //!
 //! A `rejected` answer's `refused` names a declared refused end of the flow by its function's K
-//! label, as a summary's `declared_by` does, and states no reason: a K flow's reasons have no
-//! typed document, only K text. Where the definition rejects the program, it is compared with
-//! each end's declared class: the same refused end agrees, any other class differs.
+//! label, as a summary's `declared_by` does. Where the definition rejects the program, it is
+//! compared with each end's declared class: the same refused end agrees, any other class differs.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use k_rust::kore::ast::Pattern;
 use kink_corpus::ProgramSource;
 use serde_json::{Map, Value, json};
 
-use crate::admit::InputFiles;
+use crate::admit::{AdmittedSpec, InputFiles};
 use crate::compare::{
-    EndsJudged, EndsQuestion, Judged, Question, RefusalJudged, RefusalQuestion, TraceAnswer,
-    TraceQuestion, UNSUPPORTED_FRONT_END, Vocabulary,
+    Distance, EndsJudged, EndsQuestion, Judged, NotCompared, Question, RefusalJudged,
+    RefusalQuestion, TraceAnswer, TraceQuestion, UNSUPPORTED_FRONT_END, Vocabulary,
 };
 use crate::declared_ends::KEnds;
-use crate::evidence::DeclaredEnd;
-use crate::manifest::{EndClass, FlowManifest, Given, ImplementationSection, Program};
+use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
+use crate::expect::ends::{EndMatcher, K_CELL_FORMAT, Matched, cell_content};
+use crate::manifest::{
+    EndClass, FlowManifest, Given, ImplementationSection, Program, Protocol, ViewSection,
+};
+use crate::pattern::LoweredPattern;
 
 /// The format of the difference of a `rejected` answer's refusal from a K flow's declared class
 /// of an end ([`OwnVocabulary::judge_refusal`]).
 pub const K_REFUSAL_DIFFERENCE_FORMAT: &str = "kink-k-refusal/1";
 
+/// Whether `view` of `manifest` is a metric view: it names a `metric` projection.
+fn is_metric(manifest: &FlowManifest, view: &ViewSection) -> bool {
+    view.projection
+        .as_deref()
+        .and_then(|name| manifest.projection(name))
+        .is_some_and(|projection| projection.metric.is_some())
+}
+
+/// Whether `implementation` declares an end view of K cells ([`refusal`] admits it on a K flow
+/// only under `kink-implementation/5`).
+fn compares_cells(manifest: &FlowManifest, implementation: &ImplementationSection) -> bool {
+    implementation
+        .views
+        .iter()
+        .any(|view| view.is_end() && !is_metric(manifest, view))
+}
+
+/// The cells an end view names (`compare`), as written; `None` for a view that names none.
+fn named_cells(view: &ViewSection) -> Option<Vec<&str>> {
+    view.front_end
+        .get("compare")
+        .and_then(Value::as_array)
+        .map(|cells| cells.iter().filter_map(Value::as_str).collect())
+}
+
 /// Why `compare` refuses `implementations` on `manifest` without a front end's vocabulary, or
 /// `None` where kink-flow's own front end compares them ([`OwnVocabulary`]): a flow a front end
 /// binds, whose front end gave no vocabulary; or, on a K flow, the first implementation given
-/// `start`, omitting a cell, or with a view that is neither an acceptance view nor a metric view
-/// (each needs the definition's cell vocabulary). The refusal is stage `implementation`, reason
+/// `start`, omitting a cell, with a trace view, or with an end view a K flow cannot compare
+/// (module documentation, "End views of K cells"). The refusal is stage `implementation`, reason
 /// `unsupported-front-end`, with this detail; a command that refuses what `compare` refuses asks
 /// it.
 #[must_use]
@@ -62,10 +114,12 @@ pub fn refusal<'i>(
     }
     let needs = |what: String| {
         Some(format!(
-            "{what}, which needs the definition's cell vocabulary, values a front end that reads \
-             the definition's values reads (the krs front end, `krs kink compare`); kink-flow's \
-             own front end reads K terms, so on a K flow it compares an implementation by its \
-             acceptance views and its metric views alone, given `inputs`"
+            "{what}, which needs the definition's values as typed documents, which a front end \
+             that reads the definition's values reads (the krs front end, `krs kink compare`); \
+             kink-flow's own front end reads K terms, so on a K flow it compares an \
+             implementation given `inputs` by its acceptance views, its metric views and, under \
+             `{}`, end views of K cells, each stated as K text",
+            Protocol::V5.as_str()
         ))
     };
     for implementation in implementations {
@@ -79,26 +133,50 @@ pub fn refusal<'i>(
         if !implementation.omits.is_empty() {
             return needs(format!(
                 "implementation `{name}` omits cells (`omits`), named in the definition's cell \
-                 vocabulary"
+                 vocabulary (on a K flow an end view compares the cells it names or the cells the \
+                 answer states, so a cell left unstated is said by the view: drop `omits`)"
             ));
         }
-        if let Some((index, view)) = implementation.views.iter().enumerate().find(|(_, view)| {
-            !view.accepts
-                && !view
-                    .projection
-                    .as_deref()
-                    .and_then(|name| manifest.projection(name))
-                    .is_some_and(|projection| projection.metric.is_some())
-        }) {
-            let what = if view.channels.is_some() {
-                "a trace view, comparing channel elements"
-            } else {
-                "an end view, comparing cell values"
-            };
-            return needs(format!(
-                "implementation `{name}`: views[{index}] `{}` is {what}",
-                view.name
-            ));
+        let k_text = implementation.protocol().is_some_and(Protocol::has_k_text);
+        for (index, view) in implementation.views.iter().enumerate() {
+            if view.accepts || is_metric(manifest, view) {
+                continue;
+            }
+            let at = format!("implementation `{name}`: views[{index}] `{}`", view.name);
+            if view.is_trace() {
+                return needs(format!("{at} is a trace view, comparing channel elements"));
+            }
+            if !k_text {
+                return needs(format!(
+                    "{at} is an end view, comparing cell values (under `{}` a K flow's answer \
+                     states its cells as K text)",
+                    Protocol::V5.as_str()
+                ));
+            }
+            let projection = view
+                .projection
+                .as_deref()
+                .and_then(|projection| manifest.projection(projection));
+            if let Some(projection) = projection.as_ref().filter(|p| p.is_snapshot()) {
+                return needs(format!(
+                    "{at} is an end view of the snapshot projection `{}`, judged against a value \
+                     accepted as a document, where a K text has many spellings",
+                    projection.name
+                ));
+            }
+            if let Some(key) = ["views", "observer"]
+                .into_iter()
+                .find(|key| view.front_end.contains_key(*key))
+            {
+                return needs(format!("{at} compares functions of cell values (`{key}`)"));
+            }
+            if view.projection.is_some() && named_cells(view).is_none() {
+                return needs(format!(
+                    "{at} names a projection without `compare`, which compares every observable \
+                     cell (on a K flow the projection names the cells it compares, `compare = \
+                     [..]`)"
+                ));
+            }
         }
     }
     None
@@ -110,6 +188,60 @@ pub struct OwnVocabulary<'m> {
     manifest: &'m FlowManifest,
     /// The flow's declared ends, once its specification is admitted ([`Self::admitted`]).
     ends: OnceLock<Option<Arc<KEnds>>>,
+    /// The reader of K cells ([`CellReader`]), once the specification is admitted, where some
+    /// implementation declares an end view of K cells.
+    cells: RefCell<Option<Result<CellReader, String>>>,
+}
+
+/// The reader of an answer's K cells for one command: the expectation matcher of the admitted
+/// specification, each text's reading by (cell, text), and the printer of an end's cell.
+struct CellReader {
+    matcher: EndMatcher,
+    read: BTreeMap<(String, String), Result<LoweredPattern, String>>,
+    printer: EndReader,
+}
+
+impl CellReader {
+    /// The reading of `text` as the content of `cell`, read once per command.
+    fn read(&mut self, cell: &str, text: &str) -> Result<LoweredPattern, String> {
+        let key = (cell.to_owned(), text.to_owned());
+        if let Some(read) = self.read.get(&key) {
+            return read.clone();
+        }
+        let read = self.matcher.read_cell(cell, text);
+        self.read.insert(key, read.clone());
+        read
+    }
+
+    /// The content of `cell` in `end` as K text on one line, cut.
+    fn printed(&self, end: &Pattern, cell: &str) -> String {
+        let Some(content) = cell_content(end, cell) else {
+            return format!("(the end holds no one <{cell}>)");
+        };
+        content
+            .iter()
+            .map(|term| {
+                let printed = self.printer.print(term, VALUE_CAP);
+                let text = printed["text"].as_str().unwrap_or_default().to_owned();
+                if printed["truncated"] == true {
+                    format!("{text}...")
+                } else {
+                    text
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// `text` on one line (each run of whitespace one space), cut after [`VALUE_CAP`] characters.
+fn one_line(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= VALUE_CAP {
+        line
+    } else {
+        format!("{}...", line.chars().take(VALUE_CAP).collect::<String>())
+    }
 }
 
 impl<'m> OwnVocabulary<'m> {
@@ -119,13 +251,41 @@ impl<'m> OwnVocabulary<'m> {
         Self {
             manifest,
             ends: OnceLock::new(),
+            cells: RefCell::new(None),
         }
     }
 
-    /// Gives the vocabulary the flow's declared ends, resolved at admission
-    /// (`crate::admit::AdmittedSpec::ends`), which a refusal is judged against.
-    pub fn admitted(&self, ends: Option<Arc<KEnds>>) {
-        let _ = self.ends.set(ends);
+    /// Gives the vocabulary what the admitted specification `spec` resolves: the flow's declared
+    /// ends (`crate::admit::AdmittedSpec::ends`), which a refusal is judged against, and, where
+    /// some implementation declares an end view of K cells, the reader of its cells.
+    pub fn admitted(&self, spec: &AdmittedSpec) {
+        let _ = self.ends.set(spec.ends.clone());
+        if self.manifest.definition.is_none()
+            && self
+                .manifest
+                .implementations
+                .iter()
+                .any(|implementation| compares_cells(self.manifest, implementation))
+        {
+            let reader =
+                EndMatcher::new(spec, &self.manifest.spec.main_module, self.manifest.budget)
+                    .map(|matcher| CellReader {
+                        matcher,
+                        read: BTreeMap::new(),
+                        printer: EndReader::of(&spec.compiled),
+                    })
+                    .map_err(|why| format!("cannot build the reader of K cells: {why}"));
+            *self.cells.borrow_mut() = Some(reader);
+        }
+    }
+
+    /// `work` on the reader of K cells.
+    fn with_cells<T>(&self, work: impl FnOnce(&mut CellReader) -> T) -> Result<T, String> {
+        match self.cells.borrow_mut().as_mut() {
+            Some(Ok(reader)) => Ok(work(reader)),
+            Some(Err(why)) => Err(why.clone()),
+            None => Err("the specification's K cells are not read".to_owned()),
+        }
     }
 
     /// The K label of every declared refused end.
@@ -192,21 +352,136 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(Value::Object(inputs))
     }
 
-    /// An answer compared by acceptance states no cells: a K flow has no cell vocabulary to read
-    /// them in. `cells = {}` (which the first protocol requires of an end) states none.
-    fn read_answer(&self, _: &ImplementationSection, cells: &Value) -> Result<(), String> {
-        match cells.as_object() {
-            Some(cells) if cells.is_empty() => Ok(()),
-            _ => Err(format!(
-                "{}; an answer compared on a K flow states no cells (`{{}}`, or none where its \
-                 protocol allows)",
-                no_cell_vocabulary("cell value")
-            )),
+    /// An implementation without an end view of K cells states no cells: `cells = {}` (which
+    /// the first protocol requires of an end) states none. One with such a view states each cell
+    /// its views name, and each cell it states is read as K text (module documentation, "End
+    /// views of K cells").
+    fn read_answer(
+        &self,
+        implementation: &ImplementationSection,
+        cells: &Value,
+    ) -> Result<(), String> {
+        if !compares_cells(self.manifest, implementation) {
+            return match cells.as_object() {
+                Some(cells) if cells.is_empty() => Ok(()),
+                _ => Err(format!(
+                    "{}; an answer compared on a K flow without an end view states no cells \
+                     (`{{}}`, or none where its protocol allows)",
+                    no_cell_vocabulary("cell value")
+                )),
+            };
         }
+        let cells = cells
+            .as_object()
+            .ok_or("`cells` is not a JSON object of K cell names to K texts")?;
+        for view in implementation.views.iter().filter(|view| view.is_end()) {
+            if let Some(missing) = named_cells(view)
+                .into_iter()
+                .flatten()
+                .find(|cell| !cells.contains_key(*cell))
+            {
+                return Err(format!(
+                    "states no `{missing}`, which the view `{}` compares",
+                    view.name
+                ));
+            }
+        }
+        for (cell, text) in cells {
+            let text = text
+                .as_str()
+                .ok_or_else(|| format!("`{cell}` is not a string, the cell's content as K text"))?;
+            self.with_cells(|reader| reader.read(cell, text))?
+                .map_err(|why| {
+                    format!("`{cell}` does not read as the content of <{cell}>: {why}")
+                })?;
+        }
+        Ok(())
     }
 
-    fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
-        Err(no_cell_vocabulary("cell value"))
+    /// The view's cells, each the answer's reading against the definition's one end (module
+    /// documentation, "End views of K cells").
+    fn compare(&self, question: &Question<'_>) -> Result<Judged, String> {
+        let view = question.view;
+        if question.ends.len() != 1 {
+            return Ok(Judged::NotCompared(NotCompared::SeveralEnds(format!(
+                "the definition's run has {} ends: one answer against several ends is a question \
+                 of inclusion, which compare does not decide",
+                question.ends.len()
+            ))));
+        }
+        let end = question.ends.first().expect("one end");
+        let stated = question
+            .cells
+            .as_object()
+            .ok_or("`cells` is not a JSON object")?;
+        let named = named_cells(view);
+        if let Some(cells) = &named {
+            let left_out = cells
+                .iter()
+                .filter(|cell| question.not_compared.iter().any(|left| left == *cell))
+                .map(|cell| format!("`{cell}`"))
+                .collect::<Vec<_>>();
+            if !left_out.is_empty() {
+                return Ok(Judged::NotCompared(NotCompared::LeftOut(format!(
+                    "the view compares {}, which the corpus's ends leave out (cells no \
+                     projection compares, unobservable cells): the definition's side does not \
+                     state {}",
+                    left_out.join(", "),
+                    if left_out.len() == 1 { "it" } else { "them" }
+                ))));
+            }
+        }
+        let compared = named.unwrap_or_else(|| {
+            stated
+                .keys()
+                .map(String::as_str)
+                .filter(|cell| !question.not_compared.iter().any(|left| left == cell))
+                .collect()
+        });
+        self.with_cells(|reader| {
+            let mut differing = Vec::new();
+            let mut undecided = None;
+            for cell in &compared {
+                let text = stated
+                    .get(*cell)
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| format!("the answer states no `{cell}`"))?;
+                let lowered = reader.read(cell, text)?;
+                match reader.matcher.match_cell(&lowered, end) {
+                    Matched::Hit => {}
+                    Matched::No => differing.push((*cell, text)),
+                    Matched::Undecided(cause) => {
+                        undecided.get_or_insert_with(|| {
+                            format!(
+                                "whether the answer's <{cell}> is the definition's is not \
+                                 decided: {cause}"
+                            )
+                        });
+                    }
+                }
+            }
+            let distance = Distance {
+                differing_cells: differing.len(),
+                compared_cells: compared.len(),
+            };
+            Ok(match (differing.first(), undecided) {
+                (Some((cell, text)), _) => Judged::Different {
+                    difference: json!({
+                        "format": K_CELL_FORMAT,
+                        "cell": cell,
+                        "definition": reader.printed(end, cell),
+                        "implementation": one_line(text),
+                    }),
+                    omitted: Vec::new(),
+                    distance,
+                },
+                (None, Some(detail)) => Judged::NotCompared(NotCompared::Undecided(detail)),
+                (None, None) => Judged::Equal {
+                    omitted: Vec::new(),
+                    compared_cells: compared.len(),
+                },
+            })
+        })?
     }
 
     fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {

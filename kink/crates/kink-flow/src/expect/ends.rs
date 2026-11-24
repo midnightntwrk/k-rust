@@ -69,6 +69,8 @@ use crate::{
     manifest::Budget,
     pattern::{Facts, LoweredPattern, Lowering, Route, Searcher, judge},
 };
+use k_rust::kast::Label;
+use k_rust::kompile::encode_kore_label;
 use k_rust::kore::{
     ast::{Pattern, Variable, VariableKind},
     walk,
@@ -290,37 +292,20 @@ impl EndMatcher {
         }
         let mut undecided = None;
         for (index, end) in ends.iter().enumerate() {
-            let placeholders = placeholder_paths(end);
             let recorded = end;
-            let (end, left_out) = with_variables(end);
-            let state = self.searcher.state_exclusion(&end);
+            let at = MatchedEnd::of(end);
+            let left_out = &at.left_out;
             let mut first_unknown = None;
             let mut hit = false;
             for (pattern, lowered) in lowered.iter().enumerate() {
-                let refutable = placeholders
-                    .iter()
-                    .all(|path| leaves_out(lowered, recorded, path));
-                let outcome = self.searcher.match_end(&end, lowered, &left_out, refutable);
-                let answer = judge(
-                    &outcome,
-                    &Facts {
-                        exclusions: self.searcher.exclusions(),
-                        state,
-                        baseline_class: Some("comparable"),
-                        baseline_cause: None,
-                        profile: SolverProfile::BUILD,
-                        no_data: self.no_data.clone(),
-                        route: Route::Search,
-                    },
-                );
-                match answer.answer {
-                    "hit" => {
+                match self.matched(&at, lowered) {
+                    Matched::Hit => {
                         hit = true;
                         break;
                     }
-                    "no" => {}
-                    _ => {
-                        first_unknown.get_or_insert((pattern, answer.cause.unwrap_or_default()));
+                    Matched::No => {}
+                    Matched::Undecided(cause) => {
+                        first_unknown.get_or_insert((pattern, cause));
                     }
                 }
             }
@@ -381,6 +366,186 @@ impl EndMatcher {
             },
         })
     }
+}
+
+/// An end prepared for matching (module documentation): the recorded end, the path to each
+/// placeholder of a left-out cell, the end with each placeholder a fresh variable, those
+/// variables' names, and the exclusion of the state.
+struct MatchedEnd<'e> {
+    recorded: &'e Pattern,
+    placeholders: Vec<Vec<usize>>,
+    end: Pattern,
+    left_out: BTreeSet<String>,
+}
+
+impl<'e> MatchedEnd<'e> {
+    fn of(recorded: &'e Pattern) -> Self {
+        let placeholders = placeholder_paths(recorded);
+        let (end, left_out) = with_variables(recorded);
+        Self {
+            recorded,
+            placeholders,
+            end,
+            left_out,
+        }
+    }
+}
+
+/// How one lowered pattern stands to one end: a decided match, a refuted one, or neither, with
+/// the query's cause.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Matched {
+    Hit,
+    No,
+    Undecided(String),
+}
+
+/// The format of a K cell difference (`crate::own_vocabulary`): `{format, cell, definition,
+/// implementation}`, the cell's K name and each side's content as K text on one line, cut.
+pub const K_CELL_FORMAT: &str = "kink-k-cell/1";
+
+impl EndMatcher {
+    /// The match of `lowered` against the prepared end `at` (module documentation): a hit, a `no`
+    /// where every premise of a query's `no` holds and the pattern leaves out every placeholder,
+    /// else undecided with the query's cause.
+    fn matched(&mut self, at: &MatchedEnd<'_>, lowered: &LoweredPattern) -> Matched {
+        let refutable = at
+            .placeholders
+            .iter()
+            .all(|path| leaves_out(lowered, at.recorded, path));
+        let state = self.searcher.state_exclusion(&at.end);
+        let outcome = self
+            .searcher
+            .match_end(&at.end, lowered, &at.left_out, refutable);
+        let answer = judge(
+            &outcome,
+            &Facts {
+                exclusions: self.searcher.exclusions(),
+                state,
+                baseline_class: Some("comparable"),
+                baseline_cause: None,
+                profile: SolverProfile::BUILD,
+                no_data: self.no_data.clone(),
+                route: Route::Search,
+            },
+        );
+        match answer.answer {
+            "hit" => Matched::Hit,
+            "no" => Matched::No,
+            _ => Matched::Undecided(answer.cause.unwrap_or_default()),
+        }
+    }
+
+    /// The reading of `text` as the content of the cell `cell` (its K name), read as an
+    /// expectation's pattern is (`<cell> text </cell>`, the other cells completed as in a rule)
+    /// and checked to be a ground pattern of that cell: the lowered target applies the cell's
+    /// label exactly once (a text that closes the cell and opens it again states more than the
+    /// cell) and its content holds no variable (an anonymous variable, a frame `...` or a named
+    /// variable stands for many contents). Such a pattern matches an end exactly where the end's cell is the content, up to the
+    /// definition's own structure (the AC of its maps and sets) and its functions.
+    ///
+    /// # Errors
+    ///
+    /// Why the text is no content of the cell: k-rust's message where it does not lower, or the
+    /// part that is not ground.
+    pub fn read_cell(&mut self, cell: &str, text: &str) -> Result<LoweredPattern, String> {
+        if text.trim().is_empty() {
+            return Err("an empty text".to_owned());
+        }
+        // The closing tag on a line of its own: a line comment in the text cannot reach it.
+        let lowered = self.lower(&[], &format!("<{cell}> {text}\n</{cell}>"))?;
+        ground_cell(&lowered, cell)?;
+        Ok(lowered)
+    }
+
+    /// The match of a cell's reading ([`Self::read_cell`]) against `end`, a recorded end.
+    pub fn match_cell(&mut self, lowered: &LoweredPattern, end: &Pattern) -> Matched {
+        let at = MatchedEnd::of(end);
+        self.matched(&at, lowered)
+    }
+}
+
+/// The KORE symbol of the cell whose K name is `cell`: its label `<cell>`, encoded.
+fn cell_symbol(cell: &str) -> String {
+    encode_kore_label(&Label::new(format!("<{cell}>"))).name
+}
+
+/// The content of the cell `cell` (its K name) in `end`, a configuration: the arguments of its
+/// one application, or `None` where `end` applies it other than once.
+#[must_use]
+pub fn cell_content<'e>(end: &'e Pattern, cell: &str) -> Option<&'e [Pattern]> {
+    let symbol = cell_symbol(cell);
+    let mut found = Vec::new();
+    collect_applications(end, &symbol, &mut found);
+    match found.as_slice() {
+        [one] => Some(one),
+        _ => None,
+    }
+}
+
+/// Every argument list of an application of `symbol` in `pattern`, outermost first.
+fn collect_applications<'p>(pattern: &'p Pattern, symbol: &str, found: &mut Vec<&'p [Pattern]>) {
+    match pattern {
+        Pattern::Application {
+            symbol: head,
+            arguments,
+        } => {
+            if head.name == symbol {
+                found.push(arguments);
+            }
+            for argument in arguments {
+                collect_applications(argument, symbol, found);
+            }
+        }
+        Pattern::AssociativeApplication {
+            symbol: head,
+            arguments,
+            ..
+        } => {
+            if head.name == symbol {
+                found.push(arguments);
+            }
+            for argument in arguments {
+                collect_applications(argument, symbol, found);
+            }
+        }
+        other => {
+            for child in walk::children(other) {
+                collect_applications(child, symbol, found);
+            }
+        }
+    }
+}
+
+/// Whether `pattern` holds a variable.
+fn holds_variable(pattern: &Pattern) -> bool {
+    let mut holds = false;
+    walk::for_each_post_order(pattern, |node| {
+        holds |= matches!(node, Pattern::Variable(_));
+    });
+    holds
+}
+
+/// That `lowered`, the lowering of `<cell> text </cell>`, is a ground pattern of the cell
+/// ([`EndMatcher::read_cell`]): its target applies the cell's label once, and that content holds
+/// no variable. The text cannot write past the cell otherwise: the closing tag follows it on a
+/// line of its own, so a text that closes the cell must open it again to leave the pattern
+/// balanced, which applies the label twice, in the body or in a condition.
+fn ground_cell(lowered: &LoweredPattern, cell: &str) -> Result<(), String> {
+    let Some(content) = cell_content(&lowered.target, cell) else {
+        return Err(format!(
+            "the text states more than the content of <{cell}> (it closes the cell and opens it \
+             again): write the cell's content alone"
+        ));
+    };
+    if content.iter().any(holds_variable) {
+        return Err(format!(
+            "the text holds a variable (a named or anonymous variable, or `...`), which stands for \
+             many contents of <{cell}>: an answer states the content its run ended with, a ground \
+             term"
+        ));
+    }
+    Ok(())
 }
 
 /// The K flow's reader of expectations, held by the program inputs of one command: its

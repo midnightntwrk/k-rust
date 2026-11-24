@@ -1005,3 +1005,369 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
         "{third:#}"
     );
 }
+
+/// An implementation of `ENDS_K` under `kink-implementation/5`, the script `impl.sh` beside the
+/// flow: its request appended to `requests.log`, then the answer for the program's text (a `/5`
+/// request names no program): `print` for `print 3 ;`, `fail` for any other.
+fn fifth(dir: &Path, name: &str, views: &str, print: &str, fail: &str) -> String {
+    let script = format!("{name}.sh");
+    write(
+        &dir.join(&script),
+        &format!(
+            "req=$(cat); printf '%s\\n' \"$req\" >> requests.log\ncase \"$req\" in\n  \
+             *'\"$text\":\"print 3 ;\"'*) printf '%s\\n' '{print}' ;;\n  \
+             *) printf '%s\\n' '{fail}' ;;\nesac\n"
+        ),
+    );
+    format!(
+        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+         given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{views}]\n\n"
+    )
+}
+
+/// The row of `implementation` on `program` in a compare document.
+#[track_caller]
+fn compare_row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Value {
+    document["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["implementation"] == implementation && row["program"] == program)
+        .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"))
+}
+
+/// R14 (kc3): under `kink-implementation/5` an end view of a K flow names K cells, and the
+/// answer states each as K text, read as `[expect] ends` reads a pattern and compared with the
+/// definition's end as the expectation matcher compares: `3` is `<out>`'s content (equal), `4` is
+/// not (different, naming the cell and both texts), and a text that is no ground content of the
+/// cell (a variable, one that opens another cell, a term of another sort, unstated) makes the
+/// answer `malformed`. An inline view without `compare` compares every cell the answer states.
+/// The end views of a program the definition refuses at every end are judged by acceptance, as
+/// before. An end view under an earlier protocol, or of a snapshot projection, is still refused.
+#[test]
+fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
+    const OUT: &str = "{ name = \"out\", compare = [\"out\"], required = true }";
+    const REJECTS: &str = r#"{"end": "rejected", "refused": {"end": "failed"}}"#;
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = scratch("k-cells");
+    let cells = |out: &str| format!(r#"{{"end": "final", "cells": {{"out": {out}}}}}"#);
+    let implementations = [
+        fifth(&dir, "agrees", OUT, &cells("\"3\""), REJECTS),
+        fifth(&dir, "differs", OUT, &cells("\"4\""), REJECTS),
+        fifth(&dir, "variable", OUT, &cells("\"_\""), REJECTS),
+        fifth(
+            &dir,
+            "escapes",
+            OUT,
+            &cells("\"3 </out> <k> .K </k> <out> 3\""),
+            REJECTS,
+        ),
+        fifth(&dir, "sorted", OUT, &cells("\"\\\"three\\\"\""), REJECTS),
+        fifth(
+            &dir,
+            "unstated",
+            OUT,
+            r#"{"end": "final", "cells": {}}"#,
+            REJECTS,
+        ),
+        fifth(
+            &dir,
+            "inline",
+            "{ name = \"end\", required = true }",
+            r#"{"end": "final", "cells": {"out": "3", "k": ".K"}}"#,
+            REJECTS,
+        ),
+    ]
+    .concat();
+    write(&dir.join("ends.k"), ENDS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{SPEC}\n{ENDS}\n{programs}{implementations}"),
+    );
+    let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let view = |implementation: &str, program: &str| {
+        let row = compare_row(&document, implementation, program);
+        json!([
+            row["views"][0]["verdict"],
+            row["views"][0]["distance"],
+            row["failure"]["kind"]
+        ])
+    };
+    let one = json!({"differing_cells": 0, "compared_cells": 1});
+    assert_eq!(
+        view("agrees", "print"),
+        json!(["equal", one, null]),
+        "{:#}",
+        compare_row(&document, "agrees", "print")
+    );
+    assert_eq!(view("agrees", "fail"), json!(["equal", null, null]));
+    assert_eq!(
+        view("differs", "print"),
+        json!(["different", {"differing_cells": 1, "compared_cells": 1}, null])
+    );
+    assert_eq!(
+        compare_row(&document, "differs", "print")["views"][0]["difference"],
+        json!({"format": "kink-k-cell/1", "cell": "out", "definition": "3",
+               "implementation": "4"}),
+        "{document:#}"
+    );
+    assert_eq!(
+        view("inline", "print"),
+        json!(["equal", {"differing_cells": 0, "compared_cells": 2}, null])
+    );
+    for (implementation, expected) in [
+        (
+            "variable",
+            "`cells`: `out` does not read as the content of <out>: the text holds a variable",
+        ),
+        (
+            "escapes",
+            "`cells`: `out` does not read as the content of <out>: ",
+        ),
+        (
+            "sorted",
+            "`cells`: `out` does not read as the content of <out>: ",
+        ),
+        (
+            "unstated",
+            "`cells`: states no `out`, which the view `out` compares",
+        ),
+    ] {
+        let row = compare_row(&document, implementation, "print");
+        assert_eq!(
+            row["failure"]["kind"], "malformed",
+            "{implementation}: {row:#}"
+        );
+        assert!(
+            row["failure"]["detail"]
+                .as_str()
+                .unwrap()
+                .starts_with(expected),
+            "{implementation}: {row:#}"
+        );
+    }
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    let requests = fs::read_to_string(dir.join("requests.log")).unwrap();
+    let request: Value = serde_json::from_str(requests.lines().next().unwrap()).unwrap();
+    assert!(request.get("program").is_none(), "{requests}");
+    assert_eq!(request["protocol"], "kink-implementation/5", "{requests}");
+
+    // Under an earlier protocol, or of a snapshot projection, an end view is still refused.
+    for (name, declaration) in [
+        (
+            "fourth",
+            fifth(&dir, "fourth", OUT, &cells("\"3\""), REJECTS)
+                .replace("kink-implementation/5", "kink-implementation/4"),
+        ),
+        (
+            "snapshot",
+            format!(
+                "[[projection]]\nname = \"outs\"\nrelation = \"snapshot\"\n\n{}",
+                fifth(
+                    &dir,
+                    "snapshot",
+                    "{ projection = \"outs\" }",
+                    &cells("\"3\""),
+                    REJECTS
+                )
+            ),
+        ),
+    ] {
+        write(
+            &dir.join("FLOW.toml"),
+            &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
+        );
+        let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+        let refusal = &document["refusal"];
+        assert_eq!(
+            (&refusal["stage"], &refusal["reason"]),
+            (&json!("implementation"), &json!("unsupported-front-end")),
+            "{name}: {document:#}"
+        );
+        assert!(
+            refusal["detail"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("`{name}`")),
+            "{name}: {document:#}"
+        );
+    }
+}
+
+/// `kink-implementation/5`'s `exhausted` (kc3): the run spent the implementation's own budget, a
+/// failure of kind `exhausted` with no verdict on any view (on `fail`, which the definition
+/// rejects, no acceptance view is `different`), status 3 for a required view, cached under its key
+/// like any answer (a second run reads it), and kept by the lock as a run without an answer is:
+/// `--lock` leaves the recorded rows byte for byte, `--locked` is `undecided`, and `accept` gives
+/// `not-accepted` with the failure's kind. The identity of two files is the digest of their
+/// digests, in the order written, and refuses the command where one cannot be read.
+#[test]
+fn an_exhausted_answer_is_cached_and_decides_nothing() {
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = scratch("exhausted");
+    let script = "req=$(cat); mode=$(cat mode)\ncase \"$mode:$req\" in\n  \
+                  exhausted:*) printf '%s\\n' '{\"end\": \"exhausted\", \"reason\": \"out of \
+                  fuel\"}' ;;\n  *'\"$text\":\"print 3 ;\"'*) printf '%s\\n' '{\"end\": \
+                  \"final\"}' ;;\n  *) printf '%s\\n' '{\"end\": \"rejected\", \"message\": \
+                  \"fails\"}' ;;\nesac\n";
+    write(&dir.join("impl.sh"), script);
+    write(&dir.join("ends.k"), ENDS_K);
+    write(&dir.join("pin"), "build 1\n");
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "{SPEC}\n{ENDS}\n{programs}[[projection]]\nname = \"default\"\n\n\
+             [[projection]]\nname = \"msg\"\nkind = \"accepts\"\n\
+             relation = \"snapshot\"\n\n[[implementation]]\nname = \"fuel\"\nprotocol = \
+             \"kink-implementation/5\"\ngiven = \"inputs\"\nidentity = {{ files = [\"mode\", \
+             \"pin\"] }}\ncommand = [\"sh\", \"impl.sh\"]\nviews = [{{ name = \"accepts\", kind \
+             = \"accepts\", required = true }}, {{ projection = \"msg\" }}]\n"
+        ),
+    );
+    let mode = |mode: &str| write(&dir.join("mode"), mode);
+    let lock = dir.join("kink.lock");
+    let lock_arg = lock.to_str().unwrap().to_owned();
+    let compare = |args: &[&str]| command(&dir, "compare", CommandFiles::default(), args);
+
+    mode("ok");
+    let (written, status) = compare(&["--lock", &lock_arg]);
+    assert_eq!(status, EXIT_YES, "{written:#}");
+    let identity = &written["implementations"][0]["identity"];
+    let digest = |bytes: &[u8]| kink_patch::sha256(bytes).to_string();
+    let files = json!([digest(b"ok"), digest(b"build 1\n")]);
+    assert_eq!(
+        identity,
+        &json!({"files": ["mode", "pin"],
+                "sha256": digest(kink_patch::canonical_json(&files).as_bytes())}),
+        "{written:#}"
+    );
+    let (accepted, status) = command(
+        &dir,
+        "accept",
+        CommandFiles::default(),
+        &["--projection", "msg"],
+    );
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    let recorded = fs::read(&lock).unwrap();
+
+    mode("exhausted");
+    for cached in [false, true] {
+        let (document, status) = compare(&[]);
+        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+        for program in ["print", "fail"] {
+            let row = compare_row(&document, "fuel", program);
+            assert_eq!(
+                row["failure"],
+                json!({"kind": "exhausted", "detail": "out of fuel", "exit_code": null,
+                       "stderr": null}),
+                "{document:#}"
+            );
+            assert!(
+                row["views"].as_array().is_none_or(Vec::is_empty),
+                "{document:#}"
+            );
+            assert_eq!(row["cached"], cached, "{document:#}");
+        }
+        let text = kink_flow::compare::text(&document).unwrap();
+        assert!(
+            text.contains("fuel fail: exhausted: out of fuel\n"),
+            "{text}"
+        );
+    }
+    let (document, status) = compare(&["--lock", &lock_arg]);
+    assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+    assert_eq!(fs::read(&lock).unwrap(), recorded, "{document:#}");
+    assert_eq!(
+        document["lock"]["failed"][0]["failure"], "exhausted",
+        "{document:#}"
+    );
+    let (locked, status) = compare(&["--lock", &lock_arg, "--locked"]);
+    assert_eq!(status, EXIT_UNANSWERED, "{locked:#}");
+    assert_eq!(locked["lock"]["status"], "undecided", "{locked:#}");
+    let (accept, status) = command(
+        &dir,
+        "accept",
+        CommandFiles::default(),
+        &["--projection", "msg"],
+    );
+    assert_eq!(status, EXIT_UNANSWERED, "{accept:#}");
+    for case in accept["cases"].as_array().unwrap() {
+        assert_eq!(
+            json!([case["outcome"], case["reason"]]),
+            json!(["not-accepted", "exhausted"]),
+            "{accept:#}"
+        );
+    }
+
+    fs::remove_file(dir.join("pin")).unwrap();
+    let (refused, status) = compare(&[]);
+    assert_eq!(status, EXIT_UNASKED, "{refused:#}");
+    assert_eq!(refused["refusal"]["reason"], "identity", "{refused:#}");
+    assert!(
+        refused["refusal"]["detail"]
+            .as_str()
+            .unwrap()
+            .starts_with("implementation `fuel`: identity.files[1] `pin` cannot be read"),
+        "{refused:#}"
+    );
+}
+
+/// R14 (kc3): a K cell is compared as a term, not as text: `<seen>` holds a set, and an answer
+/// that writes its elements in another order is equal; one with an element missing differs.
+#[test]
+fn a_k_cell_is_compared_up_to_the_structure_of_its_sort() {
+    const SETS_K: &str = r#"
+module SETS-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "add" Int ";" Stmt [symbol(add)]
+                | "stop" [symbol(stop)]
+endmodule
+
+module SETS
+  imports SETS-SYNTAX
+  imports SET
+  imports INT
+  imports BOOL
+  configuration <T> <k> $PGM:Stmt </k> <seen> .Set </seen> </T>
+
+  rule [add]: <k> add I ; S => S </k> <seen> X => X SetItem(I) </seen>
+endmodule
+"#;
+    let dir = scratch("k-cells-set");
+    write(&dir.join("sets.k"), SETS_K);
+    let view = "{ name = \"seen\", compare = [\"seen\"], required = true }";
+    let answer = |seen: &str| format!(r#"{{"end": "final", "cells": {{"seen": "{seen}"}}}}"#);
+    let implementations = [
+        ("reordered", "SetItem(2) SetItem(1)"),
+        ("ordered", "SetItem(1) SetItem(2)"),
+        ("short", "SetItem(1)"),
+    ]
+    .map(|(name, seen)| {
+        let script = format!("{name}.sh");
+        write(
+            &dir.join(&script),
+            &format!("cat > /dev/null; printf '%s\\n' '{}'\n", answer(seen)),
+        );
+        format!(
+            "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+             given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{view}]\n\n"
+        )
+    })
+    .concat();
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"sets.k\"\nmain_module = \"SETS\"\nsyntax_module = \
+             \"SETS-SYNTAX\"\n\n{}{implementations}",
+            program("two", "add 1 ; add 2 ; stop")
+        ),
+    );
+    let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let verdict = |name: &str| compare_row(&document, name, "two")["views"][0]["verdict"].clone();
+    assert_eq!(verdict("reordered"), "equal", "{document:#}");
+    assert_eq!(verdict("ordered"), "equal", "{document:#}");
+    assert_eq!(verdict("short"), "different", "{document:#}");
+    assert_eq!(status, EXIT_NO, "{document:#}");
+}
