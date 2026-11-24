@@ -1,4 +1,3 @@
-
 use super::*;
 use kink_patch::{Claim, SentenceOrigin, UNREAD_EQUATION_CLAIM};
 
