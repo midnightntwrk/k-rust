@@ -757,17 +757,44 @@ struct ReadingArgs {
     /// Take no default reading of a parameter of KCore's registry: the run stops at a step
     /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
     /// default (or its policy's pick) and the run warns which reading it took. Conformance gates
-    /// and reference differentials pass it.
+    /// and reference differentials pass it. Without the flag, the environment variable
+    /// `KRUST_READING_MODE` (`strict` or `default`) chooses; the flag takes precedence.
     #[arg(long = "strict-readings")]
     strict_readings: bool,
+}
+
+/// The environment variable that chooses the reading mode when `--strict-readings` is not given:
+/// `strict` or `default`. A gate whose driver may not change (the conformance driver) sets it for
+/// every krust it spawns.
+const READING_MODE_VARIABLE: &str = "KRUST_READING_MODE";
+
+/// The reading mode `KRUST_READING_MODE` names: `None` when it is unset or empty, an error naming
+/// the value when it is neither `strict` nor `default`.
+fn reading_mode_from_environment(
+    value: Option<std::ffi::OsString>,
+) -> Result<Option<k_rust_backend::open_point::ReadingMode>, String> {
+    match value.as_ref().map(|value| value.to_str()) {
+        None => Ok(None),
+        Some(Some("")) => Ok(None),
+        Some(Some("strict")) => Ok(Some(k_rust_backend::open_point::ReadingMode::Strict)),
+        Some(Some("default")) => Ok(Some(k_rust_backend::open_point::ReadingMode::Default)),
+        Some(_) => Err(format!(
+            "{READING_MODE_VARIABLE} is {value:?}: it must be `strict` or `default`"
+        )),
+    }
 }
 
 impl ReadingArgs {
     fn mode(&self) -> k_rust_backend::open_point::ReadingMode {
         if self.strict_readings {
-            k_rust_backend::open_point::ReadingMode::Strict
-        } else {
-            k_rust_backend::open_point::ReadingMode::Default
+            return k_rust_backend::open_point::ReadingMode::Strict;
+        }
+        match reading_mode_from_environment(std::env::var_os(READING_MODE_VARIABLE)) {
+            Ok(mode) => mode.unwrap_or(k_rust_backend::open_point::ReadingMode::Default),
+            Err(message) => {
+                eprintln!("error: {message}");
+                std::process::exit(2);
+            }
         }
     }
 }
@@ -3422,10 +3449,9 @@ fn kore_rpc(options: KoreRpcArgs) -> Result<(), Box<dyn Error>> {
         )
     })?;
     let backend = Backend::from_definition(definition, options.module, options.smt.options())?;
-    let reading_mode = if options.readings.strict_readings {
-        k_rust::backend::ReadingModeArg::Strict
-    } else {
-        k_rust::backend::ReadingModeArg::Default
+    let reading_mode = match options.readings.mode() {
+        k_rust_backend::open_point::ReadingMode::Strict => k_rust::backend::ReadingModeArg::Strict,
+        k_rust_backend::open_point::ReadingMode::Default => k_rust::backend::ReadingModeArg::Default,
     };
     rpc::serve(backend, (options.host.as_str(), options.port), reading_mode)
 }
@@ -6817,6 +6843,20 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("used for both"), "{error}");
+    }
+
+    /// `KRUST_READING_MODE` chooses the mode when `--strict-readings` is not given: `strict`,
+    /// `default`, or unset and empty for the default; any other value is an error naming it.
+    #[test]
+    fn reads_the_reading_mode_from_the_environment() {
+        use k_rust_backend::open_point::ReadingMode;
+        let read = |value: Option<&str>| reading_mode_from_environment(value.map(Into::into));
+        assert_eq!(read(None), Ok(None));
+        assert_eq!(read(Some("")), Ok(None));
+        assert_eq!(read(Some("strict")), Ok(Some(ReadingMode::Strict)));
+        assert_eq!(read(Some("default")), Ok(Some(ReadingMode::Default)));
+        let error = read(Some("Strict")).unwrap_err();
+        assert!(error.contains("KRUST_READING_MODE") && error.contains("Strict"), "{error}");
     }
 
     /// `--strict-readings` asks krun, kore-exec, kprove and the RPC server for strict readings;
