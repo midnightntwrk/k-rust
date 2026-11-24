@@ -5,6 +5,8 @@ subject = "The successors of a configuration: one for each rule that applies at 
 [text]
 files = ["t02-step-successors.k"]
 kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives a(0) the successors b(0) and c(1) and not d(0). The axiom kompile writes for the rule of priority 60 (kore.txt:129-135) has the conjunct top beside its left side (kore.txt:132) and carries the priority only as its attribute priority{}(\"60\") (kore.txt:135), so as written it makes d(0) a successor of a(0) in every model; and the written axioms, all positive, deny a(0) no successor. This is how the written KORE encodes priority and the step, a finding and not an erratum: the priority restriction and the closure of [ruling.kore] give the ruling."
 
 [ruling]
 status = "settled"
@@ -14,7 +16,7 @@ reason = """
 (1) The configuration is matched against all the top-level rewrite rules; the substitution of a matching rule is applied to its right side, and the result is the new configuration (k-tutorial 13_rewrite_rules/README.md:77-82). Where more than one rule applies it is non-deterministic which applies, and it could be any of them; the search explores every choice (README.md:87-93). So each applying rule gives a successor, and a successor comes from an applying rule. Where the left side matches under several substitutions, the rule gives a successor for each: the rule's axiom holds at every valuation (introduction-to-matching-logic.tex:1965-1970, (4)), so each substitution under which the left side denotes the configuration has a successor in the right side under that substitution (a collection pattern can match under several). In the text each left side matches a(0) under the one substitution X = 0.
 (2) Rules are tried in increasing order of priority (user_manual.md:1727-1730), and one of a larger priority number is tried only after those of a smaller one have been shown not to apply (user_manual.md:1722-1724). So at a configuration where a rule of number P applies, no rule of a larger number is tried, and the successors are those of the rules of the least such P.
 (3) In the text the first two rules have priority 50 (user_manual.md:1748-1749) and both apply at a(0): its successors are b(0) and c(0 +Int 1) = c(1). The third rule, of priority 60, is not tried there.
-(4) The written sentences state each rule as an axiom that every instance of its left side has a successor in its right side (introduction-to-matching-logic.tex:1965-1970), and such an axiom only says what the transition system must do (introduction-to-matching-logic.tex:2146-2148); priority is an attribute, whose meaning the KORE text leaves to each implementation (kore-syntax.md:222-228). That the successors are exactly those of (1) and (2) is the manual's, not a consequence of the axioms."""
+(4) The written sentences state each rule as an axiom that every instance of its left side has a successor in its right side (introduction-to-matching-logic.tex:1965-1970), and such an axiom only says what the transition system must do (introduction-to-matching-logic.tex:2146-2148); priority is an attribute, whose meaning the KORE text leaves to each implementation (kore-syntax.md:222-228). That the successors are exactly those of (1) and (2) is the manual's, not a consequence of the axioms. The two conventions that complete the axioms, the priority restriction and the closure, are stated in [ruling.kore]; other entries cite them there."""
 
 [[ruling.basis]]
 source = "tutorial"
@@ -55,3 +57,94 @@ quote = "Note that \\prule{Axiom A} is a \\emph{positive axiom}, meaning that it
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
 quote = "All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[ruling.kore]
+statement = '''The written axioms. Each of the three rules is one rewrite axiom \rewrites(\and(P, \top), \and(Q, \top)), where P is the configuration pattern of a(X) and Q is that of b(X), of c(X +Int 1) and of d(X) (kore.txt:111-117, 120-126, 129-135). No axiom names another. The third differs from the first two only by its attribute priority{}("60") (kore.txt:135). As written, each states that every a(x) in the k cell has a successor in its right side. So in every model a(0) has the successors b(0), c(1) and d(0), and the axioms, all positive, give it whatever others a model adds. KORE's own text gives priority{}("60") no meaning: attributes are hints; the semantic information in one should correspond to axioms declared explicitly, and none is declared; the meaning of an attribute is left open (kore-syntax.md:222-228). The authority for the conventions below is K's manual and tutorial, not KORE's text. This entry is the home of the two conventions; other entries cite them here.
+(1) The priority restriction restricts a written axiom.
+- A rule's number is N for priority{}("N"), 200 for owise{}(), and 50 where it has neither.
+- The axiom \rewrites(L, R) of a rule of number p enters the theory as \rewrites(\and(L, \not(A_p)), R).
+- A_p is the disjunction, over the rewrite axioms of every number smaller than p, of \exists x'. App', where x' are that axiom's variables. Where there is no such axiom, A_p is \bottom and the axiom is unchanged.
+- App' states that the rule applies: its left side as written, that is, the configuration pattern and \equals(REQ, true) (kk:t01-rule-applies). A false ensures does not keep a rule from applying (kk:t05-rule-ensures-result), so no ensures enters App'.
+- Whether an empty right side keeps a rule from applying is kk:t03-applied-rule-blocks's open point. No consequence in this text depends on it, since b(X) and c(X +Int 1) denote a value at every X.
+- The restriction is the "necessary matching conditions" for "every single negative case under which a rule should not apply" that the attributes stand for: a rule is tried only once those of every smaller number have been shown not to apply. The disjunction over every smaller number holds the same configurations whether its rules are taken restricted or not.
+(2) The closure adds a sentence the KORE never writes: \forall y. •y ⊆ ⋁_r \exists x_r. (\and(L_r, \not(A_{p_r})) ∧ y ∈ R_r).
+- r ranges over the rewrite axioms, each with the restricted left side of (1). •y is the set of states that step to y.
+- So a state steps only by a rule whose restricted left side holds it, and only to an element of that rule's right side under the same valuation: a step is a rule's application.
+- It is a non-positive axiom, of the kind needed to state what the transition system cannot do.
+- The positive axioms of (1) never state it, since the total transition system is always one of their models.
+- A restricted axiom is still positive, so "not d(0)" comes from the closure, whose disjunct for the third axiom is empty.
+In the text. A_60 is the disjunction of \exists X over the two configuration patterns of a(X), which holds every a(x), so the third axiom asks nothing. The closure gives a(0) no successor but b(0) and c(1), and the first two axioms give it both: the ruling.
+What the closure gives in general:
+- Its disjuncts read the requires on the left side and the ensures on the right side, so a successor comes only from an instance whose requires is true and whose ensures holds.
+- \exists x_r ranges over every substitution, so a rule gives one successor for each substitution under which its restricted left side holds the configuration.
+- Where a right side stands under an \exists binder (a ? variable, kk:t120-rule-rhs-exists), the closure keeps the successors inside it and the positive axiom asks for one of them. The theory does not fix which.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:132"
+quote = '''\top{SortGeneratedTopCell{}}()),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:135"
+quote = '''priority{}("60")'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. ... All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1702-1707 (K 7.1.337)"
+quote = "Sometimes, it is simply not convenient to explicitly describe every single negative case under which a rule should **not** apply. Instead, we simply wish to say that a rule should only apply after some other set of rules have been tried. K introduces two different attributes that can be added to rules which will automatically generate the necessary matching conditions"
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1722-1724 (K 7.1.337)"
+quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1733 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.kore.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:77-85 (K 7.1.337)"
+quote = "Once the initial program has been inserted into the K cell, the resulting term, called the **configuration**, will be matched against all the top-level rewrite rules in the definition. If only one rule matches, the substitution generated by the matching will be applied to the right-hand side of the rule and the resulting term is **rewritten** to be the new configuration. Rewriting proceeds by iteratively applying rules, also called **taking steps**, until no top-level rewrite rule can be applied."
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1957 (K 7.1.337)"
+quote = '''indeed, for any $a,b\in M_s$, take $a\mathrel{R_s} b$ iff $a \in \snext_M(b)$.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1970 (K 7.1.337)"
+quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule $\varphi \Rightarrow \varphi'$ in $M$.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:2146-2152 (K 7.1.337)"
+quote = '''Note that \prule{Axiom A} is a \emph{positive axiom}, meaning that it merely says what the transition system \emph{must do}, but not constrains what it \emph{cannot do}. Positive axioms will \emph{not} introduce inconsistency, as the total transition system (i.e., the translation relation is the total relation and all states can go to all other states, including themselves) is always a candidate model.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:2154-2163 (K 7.1.337)"
+quote = '''To conclude this example, we show that if we want to capture \emph{in further} that $\rand$ can \emph{only} go to positive numbers and nowhere else, we need the following axiom, which is \emph{not} a positive axiom anymore: $$ \prule{Axiom D} \qquad \rand \imp \wnext ( \exists x . (x > 0) \wedge x ) $$ where $\wnext \varphi \equiv \neg \snext \neg \varphi$ is the dual of ``one-path next'' $\snext$, called ``all-path next''. The axiom says that \emph{for all next states} of $\rand$, it must be some positive number.'''
