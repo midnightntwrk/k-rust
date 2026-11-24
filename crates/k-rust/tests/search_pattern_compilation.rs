@@ -1031,8 +1031,9 @@ endmodule
 /// A capitalised name in a pattern reads as a variable even where the module spells it as a
 /// token (K's `#UpperId` outranks the module's regex), so `<out> Other </out>` matches every
 /// `<out>`: the compiled pattern reports the variable, at its place, with the token it spells.
-/// A written cast states a variable, a place of `K` admits any term, and an anonymous variable
-/// is no spelling: none of those is reported.
+/// At `K` or `KItem` (`<k> Other </k>`, `SetItem(Other)`), where it also matches every term,
+/// it is reported with every sort it is a token of. A written cast states a variable, and an
+/// anonymous variable is no spelling: neither is reported.
 #[test]
 fn a_variable_spelled_as_a_token_where_it_stands_is_reported() {
     static CONTEXT: shared::Shared<Context> = shared::Shared::new();
@@ -1048,9 +1049,20 @@ fn a_variable_spelled_as_a_token_where_it_stands_is_reported() {
     assert_eq!(found[0].place, "Name");
     assert_eq!(found[0].token_sorts, ["Name"]);
     assert_eq!(found[0].spellings, r#"#token("Other", "Name")"#);
+    for (contents, place) in [("<k> Other </k>", "K"), ("<k> SetItem(Other) </k>", "KItem")] {
+        let found = shadowing(contents);
+        assert_eq!(found.len(), 1, "{contents}: {found:?}");
+        assert_eq!(
+            (found[0].name.as_str(), found[0].place.as_str()),
+            ("Other", place),
+            "{contents}"
+        );
+        assert_eq!(found[0].token_sorts, ["Name"], "{contents}");
+        assert_eq!(found[0].spellings, r#"#token("Other", "Name")"#, "{contents}");
+    }
     for contents in [
         "<out> Other:Name </out>",
-        "<k> Other </k>",
+        "<k> Other:K </k>",
         "<out> _ </out>",
         "<out> _Other </out>",
     ] {
