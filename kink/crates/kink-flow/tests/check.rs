@@ -4852,7 +4852,11 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             (&document["spec"]["stage"], &document["spec"]["reason"]),
             (&Value::from("manifest"), &Value::from("invalid-manifest"))
         );
-        assert_eq!(document["spec"]["detail"], "spec.mode: unknown key");
+        assert_eq!(
+            document["spec"]["detail"],
+            "spec.mode: unknown key; the table takes `entry`, `main_module`, `syntax_module`, \
+             `include_dirs`, `md_selector`, `assume_joined`, `hook_modules`, `krs`, `gap`"
+        );
 
         for args in [
             vec![],

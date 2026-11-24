@@ -1930,9 +1930,24 @@ fn table<'a>(value: &'a Value, key: &str) -> Result<&'a Table, ManifestError> {
         .ok_or_else(|| ManifestError::new(key, "expected a table"))
 }
 
+/// The detail of a key a table does not take: `unknown key`, and the keys the table takes, in
+/// the order its reader declares them (kink-flow's `reference/manifests.toml` lists each table's,
+/// and a test checks the list against this detail).
+pub(crate) fn unknown_key(known: &[&str]) -> String {
+    let known = known
+        .iter()
+        .map(|key| format!("`{key}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("unknown key; the table takes {known}")
+}
+
 fn known_keys(table: &Table, prefix: &str, known: &[&str]) -> Result<(), ManifestError> {
     match table.keys().find(|key| !known.contains(&key.as_str())) {
-        Some(key) => Err(ManifestError::new(join(prefix, key), "unknown key")),
+        Some(key) => Err(ManifestError::new(
+            join(prefix, key),
+            crate::manifest::unknown_key(known),
+        )),
         None => Ok(()),
     }
 }

@@ -265,7 +265,7 @@ fn argued_entries_decode_and_their_mistakes_are_refused() {
         ),
         (
             "[[coverage.argued]]\nitem = \"rule:a\"\nargument = \"x\"\nwhy = \"y\"\n",
-            "coverage.argued[0].why: unknown key",
+            "coverage.argued[0].why: unknown key; the table takes `item`, `argument`, `invariant`",
         ),
         (
             "[[coverage.argued]]\nitem = \"rule:a\"\nargument = \"x\"\n\
@@ -356,7 +356,7 @@ fn invariants_decode_and_their_mistakes_are_refused() {
         ),
         (
             format!("{table}proof = {{ k2lean = \"../lean\" }}\n"),
-            "coverage.invariant[0].proof: unknown key",
+            "coverage.invariant[0].proof: unknown key; the table takes `name`, `function`, `cells`",
         ),
         (
             format!("{table}{table}"),
