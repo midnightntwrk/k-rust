@@ -1026,6 +1026,12 @@ impl Lock {
             Value::Null
         };
         let open = (kind == LockKind::Coverage).then(|| self.open_changes(document));
+        // A compare section's pair rows that moved (`crate::compare::claims`), named where any did.
+        let pair_changes = if kind == LockKind::Compare {
+            crate::compare::claims::pair_changes(self.recorded_table().as_ref(), document)
+        } else {
+            Vec::new()
+        };
         let arguments = (kind == LockKind::Coverage).then(|| self.argument_changes(document));
         let value = |status: &str, reason: Option<&str>, header: bool, changes: Vec<Value>| {
             let mut value = json!({
@@ -1045,6 +1051,9 @@ impl Lock {
             if let Some(arguments) = &arguments {
                 value["argument_changes"] = json!(arguments);
             }
+            if !pair_changes.is_empty() {
+                value["pair_changes"] = json!(pair_changes);
+            }
             // A run's entries under a projection it left undecided over a recorded verdict, where
             // there are any (a flow that declares none has no member).
             if kind == LockKind::Compare || !clock.failed.is_empty() {
@@ -1058,13 +1067,7 @@ impl Lock {
             let differs = if run.only.is_empty() {
                 !file_header || self.section.as_deref() != Some(section.as_str())
             } else {
-                header
-                    || !changes.is_empty()
-                    || (kind == LockKind::Compare
-                        && crate::compare::claims::pairs_changed(
-                            self.recorded_table().as_ref(),
-                            document,
-                        ))
+                header || !changes.is_empty() || !pair_changes.is_empty()
             };
             // Not a difference, and not confirmed either: some entry rests on a run the clock
             // stopped (or, for `compare`, on a run of an implementation that gave no answer), so
@@ -1952,6 +1955,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         }
     }
     lines.extend(reordered);
+    lines.extend(crate::compare::claims::pair_change_lines(path, lock));
     if lock["rendering_only"] == true {
         lines.push(format!(
             "{path}: no verdict moved: the {section} section holds the values this run writes and \

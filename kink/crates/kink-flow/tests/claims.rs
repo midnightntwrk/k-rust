@@ -627,6 +627,24 @@ fn a_lock_records_and_checks_the_pairs() {
         assert_eq!(status, EXIT_NO, "{stale:#}");
         assert_eq!(stale["lock"]["status"], "stale", "{args:?}: {stale:#}");
         assert_eq!(stale["lock"]["changes"], json!([]), "{args:?}: {stale:#}");
+        assert_eq!(
+            stale["lock"]["pair_changes"],
+            json!([{"implementation": "a", "agrees_with": "b", "program": "print", "view": "out",
+                    "recorded": {"verdict": "both-differ-from-definition", "reason": null,
+                                 "difference": null},
+                    "now": {"verdict": "disagree", "reason": null,
+                            "difference": stale["lock"]["pair_changes"][0]["now"]["difference"]}}]),
+            "{args:?}: {stale:#}"
+        );
+        let lines = kink_flow::lock::stale_lines(&stale);
+        assert!(
+            lines.iter().any(|line| line.ends_with(
+                "a ~ b print out: pair recorded both-differ-from-definition, now disagree \
+                 {\"agrees_with\":\"SetItem(9)\",\"at\":\"cell\",\"cell\":\"seen\",\"format\":\
+                 \"kink-pair/1\",\"implementation\":\".Set\"}"
+            )),
+            "{args:?}: {lines:#?}"
+        );
     }
     let (rewritten, _) = compare(&dir, &flow(worse), &["--lock", &lock_arg]);
     assert_eq!(rewritten["lock"]["status"], "written", "{rewritten:#}");

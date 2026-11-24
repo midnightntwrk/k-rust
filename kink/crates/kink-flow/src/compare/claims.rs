@@ -513,20 +513,70 @@ pub(super) fn kept_pairs(
         .collect()
 }
 
-/// Whether the pair rows a run gives (`document`, after [`super::keep`]) differ from those
-/// `recorded` holds of the pairs it compared, for `--locked --only`, which compares the rows it
-/// selected rather than the whole section: a pair is compared only where both its implementations
-/// are selected, so every live pair row is one `--only` selected.
+/// Each pair row a run gives (`document`, after [`super::keep`]) that differs from the one
+/// `recorded` holds, or that it does not hold: `{implementation, agrees_with, program, view,
+/// recorded, now}`, each side `{verdict, reason, difference}` (`recorded` null for a pair the
+/// section does not hold), in the document's order. The lock's `pair_changes`, which `--locked
+/// --only` (comparing the rows it selected, not the whole section) decides by: a pair is compared
+/// only where both its implementations are selected, so every live pair row is one it selected.
 #[must_use]
-pub fn pairs_changed(recorded: Option<&toml::Table>, document: &Value) -> bool {
+pub fn pair_changes(recorded: Option<&toml::Table>, document: &Value) -> Vec<Value> {
     let recorded = recorded_pairs(recorded);
-    pair_rows(document).iter().any(|live| {
-        let compared = |row: &Value| json!([row["verdict"], row["reason"], row["difference"]]);
-        recorded
-            .iter()
-            .find(|row| pair_id(row) == pair_id(live))
-            .is_none_or(|row| compared(row) != compared(live))
-    })
+    let compared = |row: &Value| json!({"verdict": row["verdict"], "reason": row["reason"], "difference": row["difference"]});
+    pair_rows(document)
+        .iter()
+        .filter_map(|live| {
+            let before = recorded
+                .iter()
+                .find(|row| pair_id(row) == pair_id(live))
+                .map(compared);
+            let now = compared(live);
+            (before.as_ref() != Some(&now)).then(|| {
+                json!({
+                    "implementation": live["implementation"],
+                    "agrees_with": live["agrees_with"],
+                    "program": live["program"],
+                    "view": live["view"],
+                    "recorded": before,
+                    "now": now,
+                })
+            })
+        })
+        .collect()
+}
+
+/// The stderr lines of a stale lock's `pair_changes`: `PATH: FIRST ~ SECOND PROGRAM VIEW: pair
+/// recorded VERDICT, now VERDICT`.
+#[must_use]
+pub fn pair_change_lines(path: &str, lock: &Value) -> Vec<String> {
+    let verdict = |side: &Value| match (side["verdict"].as_str(), side["reason"].as_str()) {
+        (None, _) => "nothing".to_owned(),
+        (Some(verdict), Some(reason)) => format!("{verdict} ({reason})"),
+        (Some(verdict), None) if !side["difference"].is_null() => {
+            format!(
+                "{verdict} {}",
+                side["difference"].as_str().unwrap_or_default()
+            )
+        }
+        (Some(verdict), None) => verdict.to_owned(),
+    };
+    lock["pair_changes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|change| {
+            let field = |key: &str| change[key].as_str().unwrap_or("?");
+            format!(
+                "{path}: {} ~ {} {} {}: pair recorded {}, now {}",
+                field("implementation"),
+                field("agrees_with"),
+                field("program"),
+                field("view"),
+                verdict(&change["recorded"]),
+                verdict(&change["now"])
+            )
+        })
+        .collect()
 }
 
 /// The `--output text` lines of a document's pairs, one per pair verdict: `FIRST ~ SECOND PROGRAM
@@ -592,4 +642,159 @@ pub(super) fn difference_lines(document: &Value) -> Vec<String> {
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PairJudged, judge};
+    use crate::admit::InputFiles;
+    use crate::compare::{
+        EndWord, Judged, Question, Stated, StatedEnd, TraceAnswer, TraceQuestion, Vocabulary,
+    };
+    use crate::manifest::{Given, ImplementationSection, Program, ViewSection};
+    use k_rust::kore::ast::Pattern;
+    use serde_json::{Value, json};
+
+    /// A front end with only what every front end has: the pair comparisons are its defaults,
+    /// as the krs front end's are.
+    struct Defaults;
+
+    impl Vocabulary for Defaults {
+        fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+            Ok(())
+        }
+        fn start(&self, _: &Pattern) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn inputs(&self, _: &Program, _: &mut dyn InputFiles) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+            unreachable!()
+        }
+        fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+            unreachable!()
+        }
+        fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+            unreachable!()
+        }
+        fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+            unreachable!()
+        }
+    }
+
+    fn view(accepts: bool) -> ViewSection {
+        ViewSection {
+            name: "v".to_owned(),
+            required: true,
+            channels: None,
+            accepts,
+            front_end: serde_json::Map::new(),
+            projection: None,
+        }
+    }
+
+    fn implementation(name: &str) -> ImplementationSection {
+        ImplementationSection {
+            name: name.to_owned(),
+            protocol: "kink-implementation/5".to_owned(),
+            command: vec!["x".to_owned()],
+            given: Given::Inputs,
+            omits: Vec::new(),
+            identity: None,
+            time_ms: None,
+            views: vec![view(true)],
+            differences: Vec::new(),
+            agrees_with: None,
+        }
+    }
+
+    fn ended(cells: Value) -> (Stated, Option<Value>) {
+        (
+            Stated {
+                end: StatedEnd::Ended(EndWord::Final),
+                cells: Some(cells),
+                observations: None,
+                metrics: None,
+            },
+            None,
+        )
+    }
+
+    fn rejected(refused: Value) -> (Stated, Option<Value>) {
+        (
+            Stated {
+                end: StatedEnd::Rejected {
+                    message: None,
+                    refused: Some(refused.clone()),
+                },
+                cells: None,
+                observations: None,
+                metrics: None,
+            },
+            Some(refused),
+        )
+    }
+
+    /// The verdict, and the first difference's `at`, of `one` against `other` under `view`.
+    fn judged(
+        view: &ViewSection,
+        one: &(Stated, Option<Value>),
+        other: &(Stated, Option<Value>),
+    ) -> Value {
+        let (a, b) = (implementation("a"), implementation("b"));
+        match judge(&Defaults, view, [&a, &b], [one, other], &[]).unwrap() {
+            PairJudged::Agree => json!(["agree"]),
+            PairJudged::Disagree(difference) => json!(["disagree", difference["at"]]),
+            PairJudged::NotCompared(reason, _) => json!(["not-compared", reason]),
+        }
+    }
+
+    /// A front end that compares no two answers' cells (the default, as krs's is) still compares a
+    /// pair's acceptance and refused ends: the end view of two accepting answers is not compared
+    /// (`unreadable`), and two refusals of one end whose reasons are other documents are not
+    /// decided; refusals of other ends differ, and equal documents agree.
+    #[test]
+    fn the_default_front_end_compares_acceptance_and_refused_ends() {
+        let accepts = ended(json!({"x": 1}));
+        let refused = |end: &str, reason: Value| rejected(json!({"end": end, "reason": reason}));
+        let (acceptance, end) = (view(true), view(false));
+        assert_eq!(judged(&acceptance, &accepts, &accepts), json!(["agree"]));
+        assert_eq!(
+            judged(&acceptance, &accepts, &refused("e", Value::Null)),
+            json!(["disagree", "accepts"])
+        );
+        assert_eq!(
+            judged(&end, &accepts, &ended(json!({"x": 2}))),
+            json!(["not-compared", "unreadable"])
+        );
+        assert_eq!(
+            judged(
+                &acceptance,
+                &refused("e", json!(1)),
+                &refused("f", json!(1))
+            ),
+            json!(["disagree", "refused"])
+        );
+        assert_eq!(
+            judged(
+                &acceptance,
+                &refused("e", json!(1)),
+                &refused("e", json!(1))
+            ),
+            json!(["agree"])
+        );
+        assert_eq!(
+            judged(&end, &refused("e", json!(1)), &refused("e", json!(2))),
+            json!(["not-compared", "undecided"])
+        );
+        assert_eq!(
+            judged(
+                &acceptance,
+                &refused("e", json!(1)),
+                &refused("e", Value::Null)
+            ),
+            json!(["agree"])
+        );
+    }
 }

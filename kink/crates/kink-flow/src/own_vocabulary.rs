@@ -346,6 +346,31 @@ impl<'m> OwnVocabulary<'m> {
         })
     }
 
+    /// Two reasons' normal forms ([`EndMatcher::read_reason`]) compared as terms (module
+    /// documentation, "Refusals"): one where they are one term, two values, each printed, where
+    /// they differ and neither applies a function, and not decided (both printed) where one still
+    /// applies one. The definition's refusal and a pair's two refusals are judged by it alike.
+    fn judge_reasons(&self, left: &Pattern, right: &Pattern) -> Result<Reasons, String> {
+        if left == right {
+            return Ok(Reasons::One);
+        }
+        let (printed, decided) = self.with_cells(|reader| {
+            (
+                (reader.print(left), reader.print(right)),
+                reader.matcher.is_value(left) && reader.matcher.is_value(right),
+            )
+        })?;
+        Ok(if decided {
+            Reasons::Two(printed.0, printed.1)
+        } else {
+            Reasons::Undecided(format!(
+                "the two reasons `{}` and `{}` differ in their normal forms, one of which still \
+                 applies a function: whether they are one value is not decided",
+                printed.0, printed.1
+            ))
+        })
+    }
+
     /// Why the end views of `implementations` name cells the configuration does not declare,
     /// naming the first such cell and the declared cells: an inline view's `compare` is checked
     /// here, once the specification is admitted, as admission checks a projection's (stage
@@ -407,6 +432,14 @@ impl<'m> OwnVocabulary<'m> {
             .filter(|end| end.class == EndClass::Refused)
             .map(|end| end.function.as_str())
     }
+}
+
+/// How two reasons stand ([`OwnVocabulary::judge_reasons`]).
+enum Reasons {
+    One,
+    /// Two values, each printed.
+    Two(String, String),
+    Undecided(String),
 }
 
 /// Why a K flow states no document a question needs.
@@ -726,28 +759,15 @@ impl Vocabulary for OwnVocabulary<'_> {
             self.with_cells(|reader| reader.reason(&reading))?
         };
         let (left, right) = (term(left)?, term(right)?);
-        if left == right {
-            return Ok(RefusalJudged::Agree);
-        }
-        let (printed, decided) = self.with_cells(|reader| {
-            (
-                (reader.print(&left), reader.print(&right)),
-                reader.matcher.is_value(&left) && reader.matcher.is_value(&right),
-            )
-        })?;
-        Ok(if decided {
-            RefusalJudged::Different(json!({
+        Ok(match self.judge_reasons(&left, &right)? {
+            Reasons::One => RefusalJudged::Agree,
+            Reasons::Two(first, second) => RefusalJudged::Different(json!({
                 "format": PAIR_DIFFERENCE_FORMAT,
                 "at": "refused",
-                "implementation": {"end": end, "reason": printed.0},
-                "agrees_with": {"end": end, "reason": printed.1},
-            }))
-        } else {
-            RefusalJudged::Undecided(format!(
-                "the two reasons `{}` and `{}` differ in their normal forms, one of which still \
-                 applies a function: whether they are one value is not decided",
-                printed.0, printed.1
-            ))
+                "implementation": {"end": end, "reason": first},
+                "agrees_with": {"end": end, "reason": second},
+            })),
+            Reasons::Undecided(detail) => RefusalJudged::Undecided(detail),
         })
     }
 
@@ -894,24 +914,18 @@ impl Vocabulary for OwnVocabulary<'_> {
                             )));
                         }
                     };
-                    if value == *answer {
-                        agree += 1;
-                        continue;
-                    }
-                    let (printed, decided) = self.with_cells(|reader| {
-                        (
-                            (reader.print(&value), reader.print(answer)),
-                            reader.matcher.is_value(&value) && reader.matcher.is_value(answer),
-                        )
-                    })?;
-                    if !decided {
-                        return Ok(RefusalJudged::Undecided(format!(
-                            "the definition's reason `{}` and the answer's `{}` differ in their \
-                             normal forms, one of which still applies a function: whether they \
-                             are one value is not decided",
-                            printed.0, printed.1
-                        )));
-                    }
+                    let printed = match self.judge_reasons(&value, answer)? {
+                        Reasons::One => {
+                            agree += 1;
+                            continue;
+                        }
+                        Reasons::Two(definition, implementation) => (definition, implementation),
+                        Reasons::Undecided(detail) => {
+                            return Ok(RefusalJudged::Undecided(format!(
+                                "the definition's reason and the answer's: {detail}"
+                            )));
+                        }
+                    };
                     first_difference.get_or_insert_with(|| {
                         json!({
                             "format": K_REFUSAL_DIFFERENCE_FORMAT,
