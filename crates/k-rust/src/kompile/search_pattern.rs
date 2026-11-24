@@ -68,9 +68,10 @@ pub struct CompiledSearchPattern {
     /// a sort it stands at, in order of first occurrence (the check of `VariableShadowsToken`,
     /// over the pattern's module view). K's own `#UpperId` lexeme outranks a module's token
     /// regex, so such a name reads as a variable, which matches every term where it stands,
-    /// though the author may have meant the token. A variable with a written sort cast
-    /// (`X:Name`) states a variable and is not reported, nor is one at `K` or `KItem`, nor a
-    /// generated, anonymous or set variable; one occurrence is reported as several are.
+    /// though the author may have meant the token. At `K` or `KItem`, where a term of every sort
+    /// stands, every sort the name is a token of is reported. A variable with a written sort cast
+    /// (`X:Name`, `Rest:K`) states a variable and is not reported, nor is a generated, anonymous
+    /// or set variable; one occurrence is reported as several are.
     pub token_shadowing_variables: Vec<TokenShadowingVariable>,
 }
 

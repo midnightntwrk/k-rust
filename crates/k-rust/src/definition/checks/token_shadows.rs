@@ -95,6 +95,22 @@ impl TokenShadows {
             .collect()
     }
 
+    /// [`Self::shadowed`], except that at `K` or `KItem`, where a term of every sort stands,
+    /// every sort of which `name` is a whole token is reported. In a pattern a named variable
+    /// there matches every term, so a name that is also a token may be one its author meant; in
+    /// a rule the variable at `K` is the ordinary one, and [`Self::shadowed`] reports none.
+    pub(crate) fn shadowed_in_pattern(&self, name: &str, sort: &Sort) -> BTreeSet<Sort> {
+        if sort.is_builtin(BuiltinSort::K) || sort.is_builtin(BuiltinSort::KItem) {
+            return self
+                .tokens
+                .iter()
+                .filter(|(_, regex)| regex.matches_whole(name))
+                .map(|(token_sort, _)| token_sort.clone())
+                .collect();
+        }
+        self.shadowed(name, sort)
+    }
+
     /// [`Self::shadowed`] at every sort the variable `name` stands at in `sentence`, or none
     /// where the sentence writes a sort cast on the variable `name` (`F:KoreId`): a cast on a
     /// variable is how K text declares one, so the author states a variable there, and the rule
@@ -165,11 +181,12 @@ pub(crate) fn has_written_cast(sentence: &Sentence, name: &str) -> bool {
     false
 }
 
-/// The named variables of `sentence` spelled as a token of a sort at or below a sort they stand
-/// at ([`TokenShadows::shadowed_in`]), in order of first occurrence, each once per place: `(name,
-/// place, token sorts)`. A variable `excluded` names (generated or anonymous, which no author
-/// spelled), and a set variable, is none; how often a variable occurs does not matter, since in a
-/// pattern one occurrence already matches every term where it stands.
+/// The named variables of a pattern `sentence` spelled as a token of a sort at or below a sort
+/// they stand at ([`TokenShadows::shadowed_in_pattern`], so a place of `K` or `KItem` counts), in
+/// order of first occurrence, each once per place: `(name, place, token sorts)`. A variable
+/// `excluded` names (generated or anonymous, which no author spelled), and a set variable, is
+/// none; how often a variable occurs does not matter, since in a pattern one occurrence already
+/// matches every term where it stands.
 pub(crate) fn shadowing_variables(
     shadows: &TokenShadows,
     sentence: &Sentence,
@@ -194,7 +211,7 @@ pub(crate) fn shadowing_variables(
             continue;
         }
         for place in variable_sorts(sentence, &name) {
-            let sorts = shadows.shadowed(&name, &place);
+            let sorts = shadows.shadowed_in_pattern(&name, &place);
             if !sorts.is_empty() {
                 found.push((name.clone(), place, sorts));
             }

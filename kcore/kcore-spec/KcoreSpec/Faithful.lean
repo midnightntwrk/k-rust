@@ -825,12 +825,19 @@ def ΓRules (c : Semantics) : Premises KoreAML.Sym := KoreAML.itemsPremises (rul
 
 /-! ## Γ and the step's closure -/
 
+/-- **What the text states**: the signature, the constructors, the domains, the collections, the
+functions and the rules, without the interpretation's values where the text is silent
+(`ΓFallback`). A derivation that reads no rest, silent point or parameter symbol (`Clean.Eval`) is
+sound over it. -/
+def Γsnd (c : Semantics) : Premises KoreAML.Sym :=
+  ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c
+
 /-- **The theory of a semantics**: the signature, the constructors, the domains, the collections,
 the functions, the rules, and the interpretation's values where the text is silent (`ΓFallback`). It reads the semantics
 and its interpretation of the parameter symbols and silent points, never a presentation, and holds
 no axiom about a symbol the semantics does not have. -/
 def Γ (c : Semantics) : Premises KoreAML.Sym :=
-  ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c ∪ ΓFallback c
+  Γsnd c ∪ ΓFallback c
 
 /-- The step's closure axiom, `∀y. •y ⊆ ⋁_r ∃x̄_r. (L_r ∧ y ∈ R_r)`, over the rules' axioms
 (`prioRuleK`): a configuration has a successor only by a rule, whose left-hand side with its
@@ -862,6 +869,84 @@ def Γcl (c : Semantics) : Premises KoreAML.Sym := fun φ =>
 
 /-- **The theory the statements are about.** -/
 def Γc (c : Semantics) : Premises KoreAML.Sym := Γ c ∪ Γcl c
+
+/-- A model of `Γ` is a model of what the text states. -/
+theorem models_snd {M : Type} {I : Interpretation KoreAML.Sym M} {c : Semantics} (hI : I ⊧ᴵP Γ c) :
+    I ⊧ᴵP Γsnd c :=
+  fun φ h => hI φ (Or.inl h)
+
+end Faithful
+
+namespace TieCheck
+open Faithful ML
+
+/-- The six parts of `Γc c` other than `ΓFallback c`: what `KCore` states of the text's own
+symbols, without the values it chooses where the text is silent. -/
+def ΓsndC (c : Semantics) : Premises KoreAML.Sym := Γsnd c ∪ Γcl c
+
+/-- **A model of `Γc` is a model of `ΓsndC`**: the coercion by which a statement over `ΓsndC` is
+read at a model of `Γc`. -/
+theorem models_sndC {M : Type} {I : Interpretation KoreAML.Sym M} {c : Semantics} (hI : I ⊧ᴵP Γc c) :
+    I ⊧ᴵP ΓsndC c :=
+  fun φ h => h.elim (fun h => hI φ (Or.inl (Or.inl h))) (fun h => hI φ (Or.inr h))
+
+/-- A model of `ΓsndC` is a model of `Γsnd`. -/
+theorem models_snd_of_sndC {M : Type} {I : Interpretation KoreAML.Sym M} {c : Semantics}
+    (hI : I ⊧ᴵP ΓsndC c) : I ⊧ᴵP Γsnd c :=
+  fun φ h => hI φ (Or.inl h)
+
+end TieCheck
+
+namespace Faithful
+
+open ML
+open KoreAML (R)
+
+/-! ## The theories that hold what the text states
+
+A statement whose proof reads only what the text states holds at a model of any theory that
+contains `Γsnd`: `SndIn c T` says that `T` is one. Its instances are the concrete theories, so a
+model of `Γ c`, `Γc c`, `Γsnd c` or `TieCheck.ΓsndC c` fixes `T` by the head of its type and `c` by
+the instance. No instance reads a union structurally. -/
+
+/-- **`T` contains what the text `c` states** (`Γsnd c ⊆ T`). `c` is an output: a theory names its
+text. -/
+class SndIn (c : outParam Semantics) (T : Premises KoreAML.Sym) : Prop where
+  sub : ∀ φ, φ ∈ Γsnd c → φ ∈ T
+
+/-- **`T` contains what the text `c` states and the closure axiom** (`TieCheck.ΓsndC c ⊆ T`). -/
+class SndCIn (c : outParam Semantics) (T : Premises KoreAML.Sym) : Prop extends SndIn c T where
+  subCl : ∀ φ, φ ∈ Γcl c → φ ∈ T
+
+theorem SndCIn.subC {c : Semantics} {T : Premises KoreAML.Sym} [SndCIn c T] :
+    ∀ φ, φ ∈ TieCheck.ΓsndC c → φ ∈ T :=
+  fun φ h => h.elim (SndIn.sub φ) (SndCIn.subCl φ)
+
+instance (c : Semantics) : SndIn c (Γsnd c) := ⟨fun _ h => h⟩
+instance (c : Semantics) : SndIn c (Γ c) := ⟨fun _ h => Or.inl h⟩
+instance (c : Semantics) : SndIn c (Γc c) := ⟨fun _ h => Or.inl (Or.inl h)⟩
+instance (c : Semantics) : SndIn c (TieCheck.ΓsndC c) := ⟨fun _ h => Or.inl h⟩
+instance (c : Semantics) : SndCIn c (Γc c) where
+  subCl _ h := Or.inr h
+instance (c : Semantics) : SndCIn c (TieCheck.ΓsndC c) where
+  subCl _ h := Or.inr h
+
+/-- A model of a theory that contains what the text states is a model of what it states. -/
+theorem SndIn.models {c : Semantics} {T : Premises KoreAML.Sym} [SndIn c T] {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP T) : I ⊧ᴵP Γsnd c :=
+  fun φ h => hI φ (SndIn.sub φ h)
+
+/-- A model of a theory that contains `TieCheck.ΓsndC` is a model of it. -/
+theorem SndCIn.models {c : Semantics} {T : Premises KoreAML.Sym} [SndCIn c T] {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP T) : I ⊧ᴵP TieCheck.ΓsndC c :=
+  fun φ h => hI φ (SndCIn.subC φ h)
+
+/-- **The closure axiom read in a model**: Bool holds only `true` and `false`, at a definition
+that reads a confined sort and whose Bool holds only its literals. -/
+theorem sat_boolClosed {c : Semantics} {T : Premises KoreAML.Sym} [SndCIn c T] {M : Type}
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP T) (hr : c.readsConfined = true)
+    (hl : c.litSort Srt.bool = true) : I ⊧ᴵ boolClosed c :=
+  hI _ (SndCIn.subCl _ ⟨hr, hl, rfl⟩)
 
 /-- A definition that reads no confined sort has the theory `Γ`. -/
 theorem Γc_plain {c : Semantics} (h : c.readsConfined = false) : Γc c = Γ c := by
