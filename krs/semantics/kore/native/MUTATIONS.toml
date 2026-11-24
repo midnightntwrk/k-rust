@@ -203,11 +203,11 @@ misunderstanding = "two priority attributes on one axiom never state one number,
 
 [[mutation]]
 id = "final-stutters"
-misunderstanding = "a configuration to which no rule applies steps to itself, so it is no final configuration and its run never ends [premise: final]"
+misunderstanding = "a configuration to which no rule applies steps to itself, so it is no final configuration and its run never ends [premise: final]. Restated for KORE-K-EQUATIONS, the same misunderstanding: the search carries the context, the readings and the finals as a List beside the Set"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> explore(Fa, Rs, Q, Seen, Fs SetItem(T)) </k>"
-  replace = "=> stepped(Fa, Rs, T, ListItem(T), Q, Seen, Fs) </k>"
+  find = "=> explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>"
+  replace = "=> stepped(Cx, Rs, Sg, T, ListItem(T), Q, Seen, Fs, FL) ... </k>"
 
 # --- t410's open point --------------------------------------------------------------------------
 
