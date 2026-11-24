@@ -275,6 +275,65 @@ def validate_divergent_axioms(manifest: dict) -> None:
             )
 
 
+CATALOGUE_ID = re.compile(r"kk:[a-z][0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*")
+READING_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
+
+def validate_open_points(manifest: dict) -> None:
+    """An [[execution]] case lists each program at which krust answers that K's text leaves the
+    result open (execution.open-point): the program, one of the case's programs; the point, the
+    full catalogue id krust names (`kk:<id>`); the reference's result there, a committed file
+    (reference), and the reading of the point's entry it is (reading); and why (reason). The gate
+    runs the reference and requires that file, runs krust and requires it to halt naming the
+    point, and compares nothing else at that program."""
+    for section in ("compile", "kast", "proof", "rpc", "symbolic"):
+        for case in manifest.get(section, []):
+            if "open-point" in case:
+                raise ValueError(
+                    f"open-point on {section} case {case.get('name')} is only read for execution"
+                )
+    for case in manifest.get("execution", []):
+        entries = case.get("open-point")
+        if entries is None:
+            continue
+        name = case.get("name")
+        programs = case.get("programs") or []
+        exceptions = {entry.get("program") for entry in case.get("oracle-exception", [])}
+        if not isinstance(entries, list) or not entries:
+            raise ValueError(f"open-point on execution case {name} must be a non-empty array")
+        seen = set()
+        for entry in entries:
+            if set(entry) != {"program", "point", "reference", "reading", "reason"}:
+                raise ValueError(
+                    f"open-point on execution case {name} needs exactly program, point, "
+                    "reference, reading and reason"
+                )
+            program = entry["program"]
+            if program not in programs:
+                raise ValueError(f"open-point {program} on execution case {name} is no program of it")
+            if program in seen:
+                raise ValueError(f"open-point {program} on execution case {name} is listed twice")
+            if program in exceptions:
+                raise ValueError(
+                    f"open-point {program} on execution case {name} is also an oracle-exception"
+                )
+            seen.add(program)
+            if not isinstance(entry["point"], str) or not CATALOGUE_ID.fullmatch(entry["point"]):
+                raise ValueError(
+                    f"open-point {program} on execution case {name} needs a full catalogue id"
+                )
+            if not isinstance(entry["reading"], str) or not READING_NAME.fullmatch(entry["reading"]):
+                raise ValueError(f"open-point {program} on execution case {name} needs a reading")
+            for key in ("reference", "reason"):
+                if not isinstance(entry[key], str) or not entry[key].strip():
+                    raise ValueError(f"open-point {program} on execution case {name} needs {key}")
+        if "reference-result-simplification-reason" in case and set(programs) <= seen:
+            raise ValueError(
+                f"reference-result-simplification-reason on execution case {name} applies to no "
+                "compared program"
+            )
+
+
 def main() -> int:
     try:
         with MANIFEST.open("rb") as source:
@@ -286,6 +345,7 @@ def main() -> int:
         validate_reference_result_simplification(manifest)
         validate_lifted_cells(manifest)
         validate_divergent_axioms(manifest)
+        validate_open_points(manifest)
     except (OSError, tomllib.TOMLDecodeError, KeyError, ValueError) as error:
         print(f"error: invalid differential manifest: {error}", file=sys.stderr)
         return 2

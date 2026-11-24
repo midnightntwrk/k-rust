@@ -58,9 +58,11 @@ use k_rust_fuzz::report::{REPORT_VERSION, digest_hex};
 /// Re-pinned within version 13 by R2-1 (probe marks): k-rust's `HaltReasonOutput` gained
 /// `probe-mark`, the halt of an in-process probe's mark and never of a leaf, which only a request
 /// with a probe has, which the fuzzer never sends, so no report it writes changes.
+/// Version 14 (R2, open points): the unjudged reason `halt-open-point`, for a leaf that halted at
+/// a step reaching a point K's text leaves open (k-rust's `open-point` cause).
 const REPORT_SHAPE: (u32, &str) = (
-    13,
-    "ed0c0c1536c523c171c0a026dd7fce50c66c2eccc0746739033a7b44f7b884e8",
+    14,
+    "d5406d8cabb3c296f088491f66940bdb7a7a7fc22f2831dba4f3890c419c4ec5",
 );
 
 /// The witness file's shape at its version 2 (FZ-CRASH), less the report it holds. Re-pinned

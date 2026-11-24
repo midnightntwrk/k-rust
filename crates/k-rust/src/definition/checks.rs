@@ -46,7 +46,7 @@ mod rhs_variables;
 mod root_aliases;
 mod sorts;
 mod term_position;
-mod token_shadows;
+pub(crate) mod token_shadows;
 
 pub use attributes::{check_attribute_semantics, check_attributes};
 pub use deprecated::check_deprecated_productions;

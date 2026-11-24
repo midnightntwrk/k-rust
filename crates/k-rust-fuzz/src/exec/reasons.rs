@@ -102,6 +102,11 @@ pub enum UnjudgedReason {
     /// A leaf's simplification met a construct k-rust leaves undecided by design: equations of
     /// one priority that give different results (`conflicting-results`), or an unsupported hook.
     HaltUnsupportedConstruct,
+    /// A step reached a point K's text leaves open (an `open-point` cause naming its catalogue
+    /// entry, such as a cell `Set` collection holding one instance twice): the step's successors
+    /// differ between the entry's readings, so the run gives none there, and the case has no
+    /// verdict in every reading.
+    HaltOpenPoint,
     /// A leaf halted `vacuous` after depth 0: its state has no instance.
     HaltVacuous,
     /// A leaf halted where no request asks it to (`branch`, `cut-point`, or a `terminal` halt on
@@ -327,6 +332,13 @@ const REACHED_END_NOT_DATA_REMEDY: &str = concat!(
     "`Target::data_end`); a negated property is exempt",
 );
 
+/// The remedy of [`UnjudgedReason::HaltOpenPoint`].
+const HALT_OPEN_POINT_REMEDY: &str = concat!(
+    "a step reached a point K's text leaves open (the halt's cause names its catalogue entry), ",
+    "so no run answers there in every reading; choose a program or hole range whose runs do not ",
+    "reach it",
+);
+
 /// The remedy of [`UnjudgedReason::HaltSmt`].
 const HALT_SMT_REMEDY: &str = concat!(
     "a step needed a solver answer it did not get: the query does not translate to SMT-LIB, ",
@@ -419,7 +431,7 @@ impl UnjudgedReason {
     /// Every reason that names no condition, in declaration order: the reasons that name one
     /// ([`Self::EndNotComparable`], [`Self::QueryNotConfirmable`]) are one per
     /// [`ComparableCondition`].
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 48] = [
         Self::Panic,
         Self::InternalError,
         Self::InternalHalt,
@@ -437,6 +449,7 @@ impl UnjudgedReason {
         Self::HaltIterationLimit,
         Self::HaltSmt,
         Self::HaltUnsupportedConstruct,
+        Self::HaltOpenPoint,
         Self::HaltVacuous,
         Self::HaltUnexpected,
         Self::NotCeilFree,
@@ -524,6 +537,7 @@ impl UnjudgedReason {
                  `CaseOptions::max_simplification_iterations`)"
             }
             Self::HaltSmt => HALT_SMT_REMEDY,
+            Self::HaltOpenPoint => HALT_OPEN_POINT_REMEDY,
             Self::ReachedUndefinedStep => {
                 "the target matched the state before an undefined step, which is no end, so \
                  this case cannot be a hit (with run-to-completion it is reached-unfinished, \
@@ -886,6 +900,7 @@ pub fn halt_cause<K: Serialize>(
                 F::Smt { error, .. } | F::SmtPredicate { error, .. } => {
                     Some(smt_cause(error, detail))
                 }
+                F::OpenPoint { .. } => Some(HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
                 F::Builtin { error } => internal(builtin_site(error)),
                 F::InvalidBuiltinResultSymbol { hook, symbol } => internal(cause_site(
                     INVALID_BUILTIN_RESULT_SYMBOL_SITE,
@@ -914,6 +929,7 @@ pub fn halt_cause<K: Serialize>(
                 satisfiability: SatisfiabilityOutput::Error { error },
                 ..
             } => Some(smt_cause(error, detail)),
+            F::OpenPoint { .. } => Some(HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
             F::StackExhausted
             | F::Builtin { .. }
             | F::ConflictingResults { .. }

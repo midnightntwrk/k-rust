@@ -24,7 +24,7 @@ use std::sync::Arc;
 use num_bigint::BigInt;
 
 use super::{
-    BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
+    BuiltinError, BuiltinResult, HookResult, ResultCollection, UnsupportedHookReason, bool_term,
     collection_item::{self, Operand},
     expect_arity, int_term, values_differ,
 };
@@ -44,9 +44,19 @@ pub(super) fn evaluate(
     // element twice is `\bottom`: set concatenation is nilpotent (`Term::set`). A `ceil_free`
     // set has pairwise distinct elements, so only other sets are asked, and their elements'
     // summary says whether two adjacent ones are equal (`Term::repeated_set_element`).
-    if arguments.iter().any(|argument| {
+    if let Some(repeat) = arguments.iter().find(|argument| {
         !argument.attributes().ceil_free() && argument.repeated_set_element().is_some()
     }) {
+        // At a sort where the repeat's value is open (`SetSortKind`), the hook stops there.
+        if let TermKind::Set { definition, .. } = repeat.kind()
+            && let Some(point) = definition.set_kind.repeat_open_point()
+        {
+            return Err(BuiltinError::OpenPoint {
+                point,
+                term: repeat.clone(),
+            }
+            .into());
+        }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
     let result = match hook {
@@ -154,6 +164,19 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // of `n` and `m` elements, rather than a pass over both.
     let united = left_elements.union(right_elements);
     if united.summary().collision {
+        // At a sort where the overlap's value is open (`SetSortKind`): the concatenation is the
+        // set holding the shared element twice, the open term, and the hook stops there.
+        if let Some(point) = left_definition.set_kind.repeat_open_point() {
+            return Err(BuiltinError::OpenPoint {
+                point,
+                term: Term::set_of_items(
+                    left_definition.clone(),
+                    united,
+                    left_rest.clone().or_else(|| right_rest.clone()),
+                ),
+            }
+            .into());
+        }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
     Ok(into
@@ -527,6 +550,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortKItem"),
             list_sort: name.into(),
+            set_kind: crate::term::SetSortKind::Library,
         })
     }
 

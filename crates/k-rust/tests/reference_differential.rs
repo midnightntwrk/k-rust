@@ -819,13 +819,15 @@ fn accept_errata(definition: &mut Definition) -> BTreeMap<&'static str, usize> {
         .collect::<Vec<_>>();
     for (module, errata) in definition.modules.iter_mut().zip(errata) {
         let mut verdicts = errata.into_iter();
-        module.sentences.retain(|_| match verdicts.next().flatten() {
-            Some(erratum) => {
-                *accepted.entry(erratum.id()).or_insert(0) += 1;
-                false
-            }
-            None => true,
-        });
+        module
+            .sentences
+            .retain(|_| match verdicts.next().flatten() {
+                Some(erratum) => {
+                    *accepted.entry(erratum.id()).or_insert(0) += 1;
+                    false
+                }
+                None => true,
+            });
     }
     accepted
 }
@@ -7210,6 +7212,37 @@ fn execution_comparator_renames_rule_existentials_without_a_search_pattern() {
 /// without an initial pattern; here no definition is at hand, so the implication oracle (N15) is
 /// unavailable. A term that pairs with no disjunct of the other side is a difference with or
 /// without it, but two results that pair only through it cannot be told apart here and fail.
+/// Each open-point program's committed reference result is a KORE pattern, and names a full
+/// catalogue id; the gate checks the reference's live result against it.
+#[test]
+fn committed_execution_open_point_references_parse() {
+    let manifest = include_str!("../../../scripts/reference-differential.toml")
+        .parse::<toml::Value>()
+        .expect("valid differential TOML");
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut checked = 0;
+    for entry in manifest["execution"].as_array().expect("execution cases") {
+        for open in entry
+            .get("open-point")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let point = open["point"].as_str().expect("open point id");
+            assert!(point.starts_with("kk:t") && point.contains('-'), "{point}");
+            let value = open["reference"].as_str().expect("open point reference");
+            let relative = value
+                .strip_prefix("${workspace}/")
+                .unwrap_or_else(|| panic!("{value} is not a workspace file"));
+            let source = fs::read_to_string(workspace.join(relative))
+                .unwrap_or_else(|error| panic!("read {relative}: {error}"));
+            parse_pattern(&source).unwrap_or_else(|error| panic!("{relative}: {error:?}"));
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no execution open point was checked");
+}
+
 #[test]
 fn committed_execution_oracle_exceptions_are_not_equivalent() {
     let manifest = include_str!("../../../scripts/reference-differential.toml")

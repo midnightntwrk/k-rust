@@ -65,7 +65,7 @@ SOURCES = ('manual', 'tutorial', 'domains', 'builtin-module', 'kore-syntax', 'pr
 FRONTEND = ('as-ruled', 'differs', 'manual-silent')
 # form -> the further fields a text ruling of that form carries
 FORMS = {'means': (), 'same-text': ('other',), 'differs-in': ('other', 'sentences'), 'no-sentence': (),
-         'rejected': (), 'no-model': (), 'hook-value': ('hook', 'points')}
+         'rejected': (), 'no-model': (), 'hook-value': ('hook', 'points'), 'invalid': ()}
 OBSERVED = ('kore.txt', 'kompile.txt')
 # a reason is a derivation from sentences: it names none of these
 IMPLEMENTATION_WORDS = re.compile(r'\b(haskell|llvm|krust|kcore|backends?)\b|compatibility\.md', re.I)
@@ -285,6 +285,12 @@ def schema_faults(entry, directory, index):
                 for k in FORMS[form]:
                     if k not in ruling:
                         out.append(f'form = "{form}" needs {k}')
+                if form == 'invalid' and not (
+                        isinstance(text, dict) and text.get('kompile') == 'not-run'
+                        and is_texts(text.get('files')) and len(text['files']) == 1
+                        and text['files'][0].endswith('.kore')):
+                    out.append('form = "invalid" is of a hand-written KORE text only: '
+                               'one .kore file in text.files, text.kompile not-run')
                 other = ruling.get('other')
                 if 'other' in FORMS[form] and is_text(other) \
                         and (not other.startswith('kk:') or other[3:] not in index):

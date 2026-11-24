@@ -277,6 +277,7 @@ impl CompiledPattern {
                     ],
                 },
                 generated_anonymous_variables,
+                token_shadowing_variables: self.search.token_shadowing_variables.clone(),
             },
         })
     }

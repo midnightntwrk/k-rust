@@ -11,13 +11,13 @@
   },
   "emitted": {
     "krs-patterns-functions-aliases": {
-      "definition.k": "f34b17b6a0e8b20333c61c3e82b6c18266d48680f04ef7a80bc0cf4cb665a650"
+      "definition.k": "0c56590bf1bf46c4cf8658ac502d38f0ee192bbfbe717a33ac21d0467df95a5f"
     },
     "krs-patterns-functions-alternatives": {
       "definition.k": "9fb10478884317ba4c7bb225bf461b39bbf01f0481869e18228c3439545970af"
     },
     "krs-patterns-functions-matches": {
-      "definition.k": "92048b1d1f712958a1600f8719089ddf1500c68800ab0ce7312eafa18b5f0639"
+      "definition.k": "9aff8786db9f850ea7030de17761fe3daa3d3ce99eefcd9d73d85a27f34c3dcf"
     },
     "krs-patterns-functions-lets": {
       "definition.k": "cf299b4c05dcaaac3731b703ad38c71d064f7aa8cca1dc71420c1b8ece372a52"
@@ -26,7 +26,7 @@
       "definition.k": "31ae11ca8ccdd55a0b271c0200ad5179d3b0861e6b8d4d0814b8408fedb4bcf2"
     },
     "krs-patterns-functions-sugar": {
-      "definition.k": "d79f1de7e04b32f674669c37ab0a99b9f224e6f50d0c92ad414bfe89df3283b9"
+      "definition.k": "5864b9b18c7a6db16b689d8b00bdce7388b842132f56f51cbfe7f69a77187921"
     },
     "krs-patterns-functions-bits": {
       "definition.k": "70681ad80d6880ff9b15f8f60f320d78f00b61d7dbfae864dd9041c50e76d9dd"
@@ -37,18 +37,18 @@
     "krs-patterns-functions-alternatives": "490dc8776ee49adafbd778513dd05706736d66aeb7df7d3f9264aad1c66c9ce0",
     "krs-patterns-functions-alternatives-reference": "3145e8c0f545cd877e4b12990233676f6181a07de30fba7fe4d97c061b6af7e4",
     "krs-patterns-functions-alternatives-haskell": "87c1b5f71ec1102c2b229ca428ec17c5261f041f783e453b63e92dcee6921b20",
-    "krs-patterns-functions-matches": "fb6883c9004ba5a2c85072d70adeb5093ab26dd2833742ae0b5145cb1c86f305",
+    "krs-patterns-functions-matches": "331fecb23cc142d20c2dfd22ffd17fff30c5f33da8fa4cc4a3f20a69f05622fe",
     "krs-patterns-functions-matches-reference": "c4a5e1108b5807aa9101369670cafe128b6e76ed18d08ac61202bdaf2fa3ef3a",
-    "krs-patterns-functions-matches-haskell": "74a2e2ff4aa5a622c366fa2b052f67dbbf71bad01b73ce0ed1c1cca02249f025",
+    "krs-patterns-functions-matches-haskell": "b054de66c17bf63cb5bbc8ac512a6199120426a266892859d8481d57c56ded4e",
     "krs-patterns-functions-lets": "18003ecb0007b42667fa8eb599ebce5783b1612f3e374f74fdcd2ae0c55c9e5e",
     "krs-patterns-functions-lets-reference": "ed2b8722bab84511de7fc0a81e047fc548a708d572c6911f7c9afa3e2b38e76c",
     "krs-patterns-functions-lets-haskell": "6567b88ac2da0ee1260f6aadacd6664bea4fe2942e29086da6134d2f83398511",
     "krs-patterns-functions-contexts": "e39cd47681861cf3b39beecd2321f389514735f9d302f56e160ff00faedcdfb9",
     "krs-patterns-functions-contexts-reference": "be6c0d3a52e322a849f9b3824d92a6df6c81b8bdf43ea8a3d4a922fb6776ad63",
     "krs-patterns-functions-contexts-haskell": "2901bfb5818fc2591733d0a7ec0ecfd17dc3d20309237c70647f9d80523e3cca",
-    "krs-patterns-functions-aliases": "ed5f3c02deef20cfd0f7cce0e88bf3d1369d3c79a48a61a4cb592349e0812dee",
-    "krs-patterns-functions-sugar": "3470b7440ac89b026c0ed0b680bc549ea2fdae626df65c8818d687f30a2b423c",
-    "krs-patterns-functions-bits": "4c55e9c169f942ac669678dfe09fc34b0e05259480e0cebc45d5846153ce0085"
+    "krs-patterns-functions-aliases": "08b72e5b8d3fafc16ce1bd2f421f81c8ef309a0292d9d30ba93e7e9fb306bcae",
+    "krs-patterns-functions-sugar": "5b884f0ac56f38abd5a6bd3b6aebdd477ebaec44128423510a41f1bfdf54258a",
+    "krs-patterns-functions-bits": "aa283eb2b5f71d45d899d5d4c856096206325d4b9de2cb04fc8f50237e301714"
   },
   "outcomes": {
     "krs-patterns-functions-aliases": {

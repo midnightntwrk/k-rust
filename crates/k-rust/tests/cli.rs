@@ -23491,26 +23491,20 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         ])
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "Set-cell variant: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
-    // Set concatenation is nilpotent: when the spawned task completes it equals the first one,
-    // and a cell set that holds one cell twice is `\bottom`. The step that completes it applies
-    // with an undefined result (docs/compatibility.md#set-concatenation-is-nilpotent).
+    // When the spawned task completes it equals the first one, so the step that completes it
+    // builds a cell Set collection holding one instance twice. Whether that has no value or is
+    // the collection of the one instance is open (kk:t207-hook-result-sort (5)), so the run
+    // stops at that step, naming the entry, and gives no configuration
+    // (docs/compatibility.md#set-concatenation-is-nilpotent).
+    assert!(!output.status.success(), "Set-cell variant: {stdout}");
     assert!(
-        stderr.contains("execution ended with no successor at depth 10")
-            && stderr.contains("applied with an undefined result"),
+        stderr.contains("halted at depth 9")
+            && stderr.contains("reaches open(kk:t207-hook-result-sort)"),
         "{stderr}"
     );
-    assert_eq!(
-        stdout.trim(),
-        "\\bottom{SortGeneratedTopCell{}}()",
-        "{stdout}"
-    );
+    assert_eq!(stdout.trim(), "", "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -23641,31 +23635,42 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         ],
         &compiled,
     );
-    for (program, cast_remains) in [
-        ("neg-two.pgm", true),
-        ("pos-two.pgm", false),
-        ("pos2-two.pgm", false),
-        ("two.pgm", false),
-    ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+    let run = |program: &str| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", "--definition"])
             .arg(&compiled)
             .arg(fixtures.join(program))
             .args(["--sort", "Stmt"])
             .output()
-            .unwrap();
+            .unwrap()
+    };
+    // The cast whose base is not declared stays: the run ends with the main task stuck on it.
+    let output = run("neg-two.pgm");
+    assert!(
+        output.status.success(),
+        "neg-two.pgm: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("Lblcast"), "neg-two.pgm: {stdout}");
+    assert!(!stdout.contains("\\or{"), "neg-two.pgm: {stdout}");
+    // In the others both tasks complete, to two equal `<task>` cells of the type="Set"
+    // collection: whether that has no value or is one cell is open
+    // (kk:t207-hook-result-sort (5)), so the run stops there, naming the entry
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
+    for program in ["pos-two.pgm", "pos2-two.pgm", "two.pgm"] {
+        let output = run(program);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{program}: {stderr}");
         assert!(
-            output.status.success(),
-            "{program}: {}",
-            String::from_utf8_lossy(&output.stderr)
+            stderr.contains("reaches open(kk:t207-hook-result-sort)"),
+            "{program}: {stderr}"
         );
-        let stdout = String::from_utf8(output.stdout).unwrap();
         assert_eq!(
-            stdout.contains("Lblcast"),
-            cast_remains,
-            "{program}: {stdout}"
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "",
+            "{program}"
         );
-        assert!(!stdout.contains("\\or{"), "{program}: {stdout}");
     }
     fs::remove_dir_all(root).unwrap();
 }

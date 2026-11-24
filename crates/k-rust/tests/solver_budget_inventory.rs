@@ -101,15 +101,13 @@ const BUILDS: &[Build] = &[
         function: "create_backend_native",
         options: "solver",
     },
+    // The browser run path's one build, over a table serving the page's hook modules (HM-60f,
+    // 19f6e99bd and 2083eec2b), handed its options: `create_backend_wasm`'s `solver` and
+    // `compile_backend_wasm`'s `BackendOptions::default()`.
     Build {
         file: "crates/k-rust-wasm/src/lib.rs",
-        function: "create_backend_wasm",
+        function: "backend",
         options: "solver",
-    },
-    Build {
-        file: "crates/k-rust-wasm/src/lib.rs",
-        function: "compile_backend_wasm",
-        options: "BackendOptions::default()",
     },
     // The fuzzer: its campaign's `BackendSettings::options`, or the solve proposer's units.
     Build {
@@ -127,41 +125,14 @@ const BUILDS: &[Build] = &[
         function: "backend",
         options: "options",
     },
-    // kink: kink-native's BACKEND_OPTIONS, or a corpus's `[budget] smt_resource_limit` units.
+    // Every kink build, a side's with its hook table (HM-41c, e0f395603), handed its options:
+    // kink-native's BACKEND_OPTIONS (corpus admission, consistency), a corpus's or a manifest's
+    // `[budget] smt_resource_limit` units (flow admission, patterns, results), or the caller's
+    // `solver` (campaign runner, exclusion).
     Build {
-        file: "kink/crates/kink-campaign/src/runner.rs",
-        function: "load",
-        options: "solver",
-    },
-    Build {
-        file: "kink/crates/kink-corpus/src/admission.rs",
-        function: "input_backend",
-        options: "kink_native::BACKEND_OPTIONS",
-    },
-    Build {
-        file: "kink/crates/kink-flow/src/admit.rs",
-        function: "admit_definition",
-        options: "manifest.budget.backend_options()",
-    },
-    Build {
-        file: "kink/crates/kink-flow/src/pattern.rs",
-        function: "new",
-        options: "budget.backend_options()",
-    },
-    Build {
-        file: "kink/crates/kink-flow/src/results.rs",
-        function: "diagnose",
-        options: "kink_native::backend_options(self.smt_resource_limit)",
-    },
-    Build {
-        file: "kink/crates/kink-native/src/consistency.rs",
-        function: "loaded_definition",
-        options: "crate::BACKEND_OPTIONS",
-    },
-    Build {
-        file: "kink/crates/kink-native/src/exclusion.rs",
-        function: "load_validated",
-        options: "solver",
+        file: "kink/crates/kink-native/src/validator.rs",
+        function: "backend",
+        options: "options",
     },
     // krs: the semantics' solver options (`--smt-clock-ms` asks for the clock).
     Build {

@@ -968,6 +968,7 @@ mod tests {
             },
             element_sort: Sort::simple(element_sort),
             list_sort: name.into(),
+            set_kind: crate::term::SetSortKind::Library,
         })
     }
 

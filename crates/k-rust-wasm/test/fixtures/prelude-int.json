@@ -2,7 +2,7 @@
   "definition": "module MAIN\n  imports INT\n  syntax Exp ::= Int | Exp \"+\" Exp [symbol(plus), function]\n  rule A:Int + B:Int => A +Int B\nendmodule\n",
   "moduleName": "MAIN",
   "definitionKoreSha256": {
-    "rust": "5bf169553450e3cbb0df2300017366971732cfbd1f6788ab4b747a8ab492b5a8",
-    "llvm": "e0294ff1ef499a0192ae832efb0e1d40bb0eb3ea8e13e1d17301f1acf9b57b18"
+    "rust": "e1b66b557e61970050c4b2621a94f4b9bc37aafe4a7e4829aa5a924fbf2acfa2",
+    "llvm": "9cc00b09ffacaa5defe68df0c96ecc6f6d62e156cadefc2f87fcba07234828b8"
   }
 }

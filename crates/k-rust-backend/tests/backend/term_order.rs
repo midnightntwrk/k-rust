@@ -130,6 +130,7 @@ fn list_definition(prefix: &str, index: u8) -> Arc<ListDefinition> {
             "SortB"
         }),
         list_sort: Arc::from(format!("Sort{prefix}")),
+        set_kind: k_rust_backend::term::SetSortKind::Library,
     })
 }
 

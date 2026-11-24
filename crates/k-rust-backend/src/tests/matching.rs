@@ -1418,6 +1418,7 @@ fn set_definition() -> Arc<crate::term::SetDefinition> {
         symbols: collection_symbols("set"),
         element_sort: Sort::simple("SetElement"),
         list_sort: "SetSort".into(),
+        set_kind: crate::term::SetSortKind::Library,
     })
 }
 
@@ -1845,6 +1846,7 @@ fn list_definition() -> Arc<crate::term::ListDefinition> {
         symbols: collection_symbols("list"),
         element_sort: Sort::simple("ListElement"),
         list_sort: "ListSort".into(),
+        set_kind: crate::term::SetSortKind::Library,
     })
 }
 

@@ -96,6 +96,7 @@ fn list_definition(prefix: &str, second: bool) -> Arc<ListDefinition> {
         symbols: collection_symbols(prefix),
         element_sort: element_sort(second),
         list_sort: format!("Sort{prefix}").into(),
+        set_kind: crate::term::SetSortKind::Library,
     })
 }
 

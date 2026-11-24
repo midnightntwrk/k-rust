@@ -1,13 +1,13 @@
 {
   "artifact_sha256": {
     "definition-ir.json": "f4666f2d42b6bec0def0fabb937eb8c1c80d7f4f7a73d66c1aac614f8d4369c6",
-    "definition.k": "987ad196c2e3bfd09d60b045293d99a7c32c67e9e05c7326b2d6959448eb5eae",
+    "definition.k": "d6019ca19886e7b2c66b5e4cf668a147821ea4f032deb7b05642b08840ccb21b",
     "descriptor-bundle.json": "801615694c2c40d322ff6584edb9f5df6c3ddebff3daab94d14f4c1a8ff4cb48",
     "native-source.txt": "4fa886bf15f965304ba40d6d5abc451bb59ccd42670c33333d62b8d462bcc731",
     "semantic-ir.json": "e1b71a359246ff63859560173b03469ac88041f5c9700538b0c5f74d3084d81d",
-    "sources.json": "567677524ffeba749caf4ac2a969cac1b91ceea3823e9d243fab7bdcf1eb3f34",
+    "sources.json": "dc206ff9ae243a343006fb9ac0468c9f6b85b113109c9e359abf143e8d4bd073",
     "symbols.json": "346dffca039bbafe5de1d1839c4eb385142b3be241b315566f17d9ab9dfc4ccb",
-    "spec.k": "6dfc7298b0607c89534a7221f5ca413e9ea4df5247bc8e4e7262e7794135a772"
+    "spec.k": "db4da579acedf260e0e5e1a5cba3d3983141ad15ea07fd695032a1dcde4502e1"
   },
   "behavior": {
     "allowed_unparse_pairs": {
@@ -2049,12 +2049,12 @@
     "status": "ready"
   },
   "reference_sha256": {
-    "kompile-tests": "e47d317e4e87bb9f5adeec1e95975b60c34e8e4fbdf3847ddd197966be220442",
-    "source-definitions": "718cb0c88e0b3ede43cbb2ed678bf1e6b668c80f32a0540f05920772caf3a3c7",
-    "native-claims": "0282e25f85b69c810d5290ea4cbfa996f09a2ed8ba8b7a7529d33be74012e789",
-    "behavior": "287b59718da1fcebcddd482578867761e5b0a916001628c21185aeb1bd1ed9f9",
-    "proofs": "d66d69496bbe9dd82ba3d6bf07007a1d3faedc0ed80524d8ef515c0515447314",
-    "frontend-diagnostic": "ade44fedc6dffac1dc809ac02268ba0a93d6bf93215537578f4f6de75616df63"
+    "kompile-tests": "e29ca8fe51af2bba52365f7f0fb3480a6023e69d46096864c3689cb5158d94fa",
+    "source-definitions": "27089c07f4c22a8a985d7e163ff3094f9b346e50146f5112ea357d48a51ff385",
+    "native-claims": "b68fec0f35bd930c9cf5dcc0e46f5376404bdd229eb0369e0cf7cb97187bcbef",
+    "behavior": "f426464251f686a89cd8821affb524a6275032808b1d0044ab58992efc8bc690",
+    "proofs": "54b000afd50b6cedc145d37659443a9e7b391e06b41217eed3f2e08d20431cbc",
+    "frontend-diagnostic": "7f5d35454ce67a102cd968e807a3ee8cabd3e83eec7332dd9f7b835ba4556f56"
   },
   "native_proof_divergences": {
     "bmc-loop-concrete": {

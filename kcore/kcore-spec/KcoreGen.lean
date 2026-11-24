@@ -1979,13 +1979,15 @@ end {ns}
 ")
 
 /-- A refusal as one line of JSON (`kcore gen … --refusals-json`): its sentence's index (`null` for
-the module), head, reason, the reason's kind (`RefusalReason.kind`) and detail. -/
+the module), head, reason, the reason's kind (`RefusalReason.kind`), its ticket
+(`RefusalReason.ticket`) and detail. -/
 def refusalJson (r : Parse.Refusal) : String :=
   Lean.Json.compress (Lean.Json.mkObj ([
     ("index", match r.index with | some i => Lean.Json.num i | none => Lean.Json.null),
     ("head", Lean.Json.str r.head),
     ("reason", Lean.Json.str r.reason.name),
     ("kind", Lean.Json.str r.reason.kind.name),
+    ("ticket", Lean.Json.str r.reason.ticket),
     ("detail", Lean.Json.str r.detail)] ++
     (match r.reason.ruling with | some k => [("ruling", Lean.Json.str k)] | none => [])))
 
@@ -2016,9 +2018,11 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
     | .error _ =>
       let rs := Parse.refusals k
       IO.eprintln s!"{koreFile}: KCore's parse refuses it: {rs.length} refusals"
-      let reasons := rs.map (·.reason.name)
-      for n in reasons.eraseDups do IO.eprintln s!"  {reasons.count n} {n}"
-      for r in rs do IO.eprintln s!"  {r.toText}"
+      -- each reason's count, beside its kind and ticket; each refusal with its kind and ticket
+      let reasons := rs.map (·.reason)
+      for n in reasons.eraseDups do
+        IO.eprintln s!"  {reasons.count n} {n.name} ({n.kind.name}, {n.ticket})"
+      for r in rs do IO.eprintln s!"  {r.toText} [{r.reason.kind.name}, {r.reason.ticket}]"
       jsonLines rs
       -- the definition of the sentences read, when their stages pass, accounted for all the same
       match k.modules.getLast? with
@@ -2033,7 +2037,7 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
   let checked := Parse.accountRefusals k d
   unless checked.isEmpty do
     IO.eprintln s!"{koreFile}: {checked.length} refusals of the account:"
-    for r in checked do IO.eprintln s!"  {r.toText}"
+    for r in checked do IO.eprintln s!"  {r.toText} [{r.reason.kind.name}, {r.reason.ticket}]"
     jsonLines checked
     return 1
   let c := d.sem

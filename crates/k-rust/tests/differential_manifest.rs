@@ -788,6 +788,10 @@ fn differential_gate_scripts_wire_the_runtime_contract() {
         );
     }
     assert!(EXECUTION_SCRIPT.contains("oracle-exception"));
+    // An open-point program: krust must halt naming the point, and the reference's result is
+    // checked against its committed file, not compared with krust's.
+    assert!(EXECUTION_SCRIPT.contains(r#"(."open-point" // [])[]"#));
+    assert!(EXECUTION_SCRIPT.contains(r#"grep -qF "open($point)""#));
     assert!(EXECUTION_SCRIPT.contains("expected_exit_code"));
     assert!(EXECUTION_SCRIPT.contains("rust_status != expected_exit_code"));
     assert!(PROOF_SCRIPT.contains("if ((${#proven_claims[@]})); then"));
@@ -1525,7 +1529,7 @@ fi
     );
     let target = fake_gate_rust_toolchain(
         &fixture,
-        "",
+        FAKE_KRUST_OPEN_POINT_PROLOGUE,
         r#"
 printf 'comparator %s|\n' "$(basename "$K_REFERENCE_EXECUTION")" >>"$ENVIRONMENT_CALLS"
 if [[ ${FAKE_ECHO_REFERENCE:-0} == 1 ]]; then
@@ -1534,6 +1538,7 @@ if [[ ${FAKE_ECHO_REFERENCE:-0} == 1 ]]; then
 fi
 case $K_REFERENCE_EXECUTION in
   *.json) exit "${FAKE_SIMPLIFIED_STATUS:-0}" ;;
+  */tests/fixtures/reference/execution/*.reference.kore) exit "${FAKE_OPEN_REFERENCE_STATUS:-0}" ;;
   *) exit "${FAKE_RAW_STATUS:-101}" ;;
 esac
 "#,
@@ -1633,12 +1638,12 @@ fn execution_gate_sends_simplify_requests_to_the_port_its_own_server_bound() {
         .lines()
         .filter(|line| line.starts_with("kore-rpc "))
         .collect::<Vec<_>>();
-    assert_eq!(servers.len(), 2, "{log}");
+    assert_eq!(servers.len(), 1, "{log}");
     for server in servers {
         assert!(server.ends_with("--server-port 0|"), "{server}");
     }
     let bound = bound_simplifier_ports(&log);
-    assert_eq!(bound.len(), 2, "{log}");
+    assert_eq!(bound.len(), 1, "{log}");
     assert!(bound.iter().all(|port| *port != 0), "{log}");
     assert_eq!(simplify_request_ports(&log), bound, "{log}");
 
@@ -1659,8 +1664,8 @@ fn execution_gate_sends_simplify_requests_to_the_port_its_own_server_bound() {
         );
     }
     let pinned = pinned.parse::<u16>().unwrap();
-    assert_eq!(bound_simplifier_ports(&log), [pinned, pinned], "{log}");
-    assert_eq!(simplify_request_ports(&log), [pinned, pinned], "{log}");
+    assert_eq!(bound_simplifier_ports(&log), [pinned], "{log}");
+    assert_eq!(simplify_request_ports(&log), [pinned], "{log}");
 }
 
 /// N41: for a case with `reference-result-simplification-reason` the execution gate first
@@ -1680,13 +1685,15 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
         .lines()
         .filter_map(|line| line.strip_prefix("comparator "))
         .collect::<Vec<_>>();
+    // one.pgm is compared through the reference simplifier (N41); at the two open-point programs
+    // the reference result is checked against its committed file only.
     assert_eq!(
         comparisons,
         [
-            "star-cell-heating-set-two.pgm.reference.kore|",
-            "star-cell-heating-set-two.pgm.reference.simplified.json|",
-            "star-cell-heating-set-two-late.pgm.reference.kore|",
-            "star-cell-heating-set-two-late.pgm.reference.simplified.json|",
+            "star-cell-heating-set-one.pgm.reference.kore|",
+            "star-cell-heating-set-one.pgm.reference.simplified.json|",
+            "two.reference.kore|",
+            "two-late.reference.kore|",
         ],
         "{log}"
     );
@@ -1694,7 +1701,11 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
         .lines()
         .filter(|line| line.starts_with("kore-rpc "))
         .collect::<Vec<_>>();
-    assert_eq!(servers.len(), 2, "one server per program result: {log}");
+    assert_eq!(
+        servers.len(),
+        1,
+        "one server per compared program result: {log}"
+    );
     for server in servers {
         assert!(
             server.contains("star-cell-heating-set-kompiled/definition.kore --module STAR-CELL-HEATING-SET --smt none --no-bug-report --server-port"),
@@ -1705,7 +1716,7 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
         log.lines()
             .filter(|line| line.starts_with("kore-rpc-client ") && line.contains(" simplify "))
             .count(),
-        2,
+        1,
         "{log}"
     );
     assert_eq!(
@@ -1713,7 +1724,7 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
             .lines()
             .filter(|line| line.contains("N41: comparing with the reference result as the reference simplifies it: The pinned krun reports heating branches"))
             .count(),
-        2,
+        1,
         "{stdout}"
     );
 
@@ -1746,7 +1757,7 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
     assert_eq!(status, Some(1), "{log}{stderr}");
     assert!(
         stderr.contains(
-            "reference result simplification for star-cell-heating-set:two.pgm is no longer needed"
+            "reference result simplification for star-cell-heating-set:one.pgm is no longer needed"
         ),
         "{stderr}"
     );
@@ -1759,6 +1770,43 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
     assert_eq!(status, Some(0), "{stdout}{stderr}");
     assert!(!log.contains("kore-rpc"), "{log}");
     assert!(!log.contains(".json"), "{log}");
+}
+
+/// At an open-point program the gate requires krust to halt naming the point, and the
+/// reference's result to be its committed one; either failing fails the gate.
+#[test]
+fn execution_gate_requires_the_open_point_and_the_committed_reference() {
+    let (status, _, stdout, stderr, _) =
+        execution_gate_with_reference_simplifier("star-cell-heating-set", &[]);
+    assert_eq!(status, Some(0), "{stdout}{stderr}");
+    assert!(
+        stdout.contains("[star-cell-heating-set:two.pgm] open-point kk:t207-hook-result-sort: ")
+            && stdout.contains(
+                "[star-cell-heating-set:two.pgm] reference: the reading hook-carries of \
+                 kk:t207-hook-result-sort"
+            ),
+        "{stdout}"
+    );
+
+    let (status, _, _, stderr, _) = execution_gate_with_reference_simplifier(
+        "star-cell-heating-set",
+        &[("FAKE_OPEN_POINT", "0")],
+    );
+    assert_eq!(status, Some(1), "{stderr}");
+    assert!(
+        stderr.contains("krust krun exited 0 without naming open(kk:t207-hook-result-sort)"),
+        "{stderr}"
+    );
+
+    let (status, _, _, stderr, _) = execution_gate_with_reference_simplifier(
+        "star-cell-heating-set",
+        &[("FAKE_OPEN_REFERENCE_STATUS", "101")],
+    );
+    assert_ne!(
+        status,
+        Some(0),
+        "a reference result that changed must fail: {stderr}"
+    );
 }
 
 /// N41 compares the port's result with the reference result as the reference simplifies it, so
@@ -1786,8 +1834,8 @@ fn execution_gate_simplifies_the_reference_result_it_received() {
             .collect::<Vec<_>>();
         assert_eq!(
             digests.len(),
-            2,
-            "one simplified comparison per program: {log}"
+            1,
+            "one simplified comparison per compared program: {log}"
         );
         digests
     };
@@ -1818,14 +1866,14 @@ fn every_gate_normalisation_is_registered() {
         .filter(|id| *id != 2)
         .chain([
             30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
-            52,
+            52, 53,
         ])
         .map(|id| format!("N{id}"))
         .collect::<BTreeSet<_>>();
     assert_eq!(
         ids.into_iter().map(str::to_owned).collect::<BTreeSet<_>>(),
         expected,
-        "the gate register must contain N1, N3 through N28, and N30 through N52 (N29 is reserved); global UNIQUE_ID exclusion N2 is retired"
+        "the gate register must contain N1, N3 through N28, and N30 through N53 (N29 is reserved); global UNIQUE_ID exclusion N2 is retired"
     );
     let row = |id: &str| {
         rows.iter()
@@ -4344,6 +4392,24 @@ fi
     target
 }
 
+/// A fake `krust` prologue: at a program the manifest lists as an open point (the overlapping
+/// Set-cell programs of `star-cell-heating-set` and `star-cell-map-nested-set`), halt naming the
+/// point, as the real krust does, unless `FAKE_OPEN_POINT=0`.
+const FAKE_KRUST_OPEN_POINT_PROLOGUE: &str = r#"
+if [[ ${FAKE_OPEN_POINT:-1} == 1 ]]; then
+  for argument in "$@"; do
+    case $argument in
+      */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm | \
+        */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
+        */star-cell-map-nested-set/two.pgm)
+        echo "error: rule r reaches open(kk:t207-hook-result-sort): K's text leaves it open" >&2
+        exit 1
+        ;;
+    esac
+  done
+fi
+"#;
+
 /// A fake `kompile` prologue: create the requested output definition like the real frontend.
 const FAKE_KOMPILE_PROLOGUE: &str = r#"
 while (($#)); do
@@ -5011,8 +5077,8 @@ fn execution_gate_runs_the_reference_simplifier_client_without_the_callers_ghcrt
         .collect::<Vec<_>>();
     assert_eq!(
         clients.len(),
-        2,
-        "one simplify request per program result: {log}"
+        1,
+        "one simplify request per compared program result: {log}"
     );
     for client in clients {
         assert!(

@@ -105,6 +105,7 @@ fn list_definition() -> Arc<ListDefinition> {
         symbols: collection_symbols("list"),
         element_sort: Sort::simple("SomeSort"),
         list_sort: "ListSort".into(),
+        set_kind: k_rust_backend::term::SetSortKind::Library,
     })
 }
 
@@ -223,6 +224,7 @@ fn set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
         symbols: collection_symbols("set"),
         element_sort: Sort::simple("SetElement"),
         list_sort: "SetSort".into(),
+        set_kind: k_rust_backend::term::SetSortKind::Library,
     })
 }
 

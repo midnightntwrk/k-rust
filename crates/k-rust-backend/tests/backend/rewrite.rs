@@ -411,11 +411,13 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
     assert!(applied.pattern.constraints.is_empty());
 }
 
-/// Set concatenation is nilpotent: `SetItem(C) SetItem(C)` is `\bottom`, not `SetItem(C)`, so
-/// the rule applies and its result is empty. The step is undefined, as it is for a symbolic
-/// subject whose instances share the element.
+/// `SortCellSet` is hooked `SET.Set` with its element declared at `SortCell`, a plain sort: it is
+/// neither the library's Set (t405 (2): an element at `KItem`) nor a cell collection's sort
+/// (t405 (5): its `cell` is a plain constructor, not a `cell{}()` symbol). K's text does not
+/// state `SET.concat` there (kk:t207-hook-result-sort (7)), so whether `SetItem(C) SetItem(C)`
+/// has no value or is `SetItem(C)` is open, and the step that builds it stops, naming the entry.
 #[test]
-fn spawning_a_duplicate_ground_cell_is_an_undefined_step() {
+fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -435,12 +437,14 @@ fn spawning_a_duplicate_ground_cell_is_an_undefined_step() {
     assert!(
         matches!(
             &result,
-            RewriteResult::Trivial(pattern, applications)
-                if pattern == &subject
-                    && matches!(applications.as_slice(), [TrivialApplication { rule_id, .. }]
-                        if rule_id == "spawn-duplicate")
+            RewriteResult::Indeterminate {
+                pattern,
+                reason: IndeterminateReason::OpenPoint { rule_id, point },
+            } if pattern == &subject
+                && rule_id == "spawn-duplicate"
+                && *point == k_rust_backend::open_point::OpenPoint::T207
         ),
-        "the duplicate set rule must be an undefined step: {result:#?}"
+        "the duplicate set rule must reach open(kk:t207-hook-result-sort): {result:#?}"
     );
 }
 

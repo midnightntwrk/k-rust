@@ -326,6 +326,8 @@ Configurations of several cells, `Map` cell collections, `==K`, token sorts, sor
 | n19-inj-no-subsort | `inj{10,11}` with no subsort `10 < 11` stated | `refused(injSubsort)` |
 | n19-inj-same-sort | `inj{1,1}(3)`: no stated subsort is `A < A` | `refused(injSubsort)` |
 
+The two n19 programs encode a KORE form that is valid and has a meaning (`kk:t413-inj-no-subsort-pair`): an injection at a pair with no written subsort, or at one sort, is a well-sorted application of the declared `inj`, and its theory is the written sentences. `kore.k`'s `refused(injSubsort)` is therefore a refusal of a construct it does not support, not a ruling that the text has no meaning. Their documents' headers give kompile's provenance (kompile writes an injection only along a stated subsort) as the reason, which is evidence about kompile and no reason; the headers are left as they are, since the documents are kink corpus inputs. A text that is no valid KORE definition is `kk:t412-ill-sorted-application`'s, form `invalid`.
+
 ## Why K and not KRS
 
 The other packages of `krs/semantics` are KRS crates whose K is emitted by `krs`.

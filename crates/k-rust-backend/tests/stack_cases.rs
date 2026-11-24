@@ -48,11 +48,13 @@ fn mixed_deep_term() -> Term {
         symbols: collection_symbols("List"),
         element_sort: Sort::simple("SortS"),
         list_sort: "SortList".into(),
+        set_kind: k_rust_backend::term::SetSortKind::Library,
     });
     let set = Arc::new(ListDefinition {
         symbols: collection_symbols("Set"),
         element_sort: Sort::simple("SortS"),
         list_sort: "SortSet".into(),
+        set_kind: k_rust_backend::term::SetSortKind::Library,
     });
     let mut term = leaf.clone();
     for level in 0..LEVELS {

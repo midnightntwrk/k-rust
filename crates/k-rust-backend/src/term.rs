@@ -658,11 +658,78 @@ pub struct MapDefinition {
     pub map_sort: Name,
 }
 
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ListDefinition {
     pub symbols: CollectionSymbols,
     pub element_sort: Sort,
     pub list_sort: Name,
+    /// For a `SET.Set` sort, what K's text states about it ([`SetSortKind`]); a `LIST.List`
+    /// sort is `Library` and never reads it.
+    pub set_kind: SetSortKind,
+}
+
+/// Which `SET.Set` sort a set's is, by the written text, and so what K's text states of the
+/// concatenation of two of its sets with an element in common.
+///
+/// - `Library`: the library's Set sort (kk:t405-hook-attribute [ruling.kore] (2): hooked
+///   `SET.Set`, its element declared at `KItem`). The concatenation has no value
+///   (`domains.md` 705-709, kk:t35-set-concat-overlap), so a set holding an element twice is
+///   `\bottom`.
+/// - `CellCollection`: a cell collection's sort (t405 (5)'s reader test). Whether the
+///   concatenation has no value or de-duplicates is open (kk:t207-hook-result-sort (5)).
+/// - `Other`: any other `SET.Set` sort. K's text does not state `SET.concat` there
+///   (kk:t207-hook-result-sort (7)), and its readings disagree.
+///
+/// At the last two a repeated element is the open point [`OpenPoint::T207`]: an evaluation that
+/// builds one stops there, naming it, and does not answer `\bottom`.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum SetSortKind {
+    #[default]
+    Library,
+    CellCollection,
+    Other,
+}
+
+impl SetSortKind {
+    /// The kind of the `SET.Set` sort `name`, read from the written `definition`.
+    #[must_use]
+    pub fn of(definition: &k_rust_kore::kore::ast::Definition, name: &str) -> Self {
+        use k_rust_kore::kore::query::{cell_collection_sort, library_set_sort};
+        if cell_collection_sort(definition, name) {
+            Self::CellCollection
+        } else if library_set_sort(definition, name) {
+            Self::Library
+        } else {
+            Self::Other
+        }
+    }
+
+    /// The open point a set of this sort holding an element twice reaches, or `None` where
+    /// such a set is `\bottom`.
+    #[must_use]
+    pub fn repeat_open_point(self) -> Option<crate::open_point::OpenPoint> {
+        match self {
+            Self::Library => None,
+            Self::CellCollection | Self::Other => Some(crate::open_point::OpenPoint::T207),
+        }
+    }
+}
+
+/// The fields as written, `set_kind` only where it is not [`SetSortKind::Library`]: every
+/// `LIST.List` sort and the library's Set print as they did before the field, so a name that
+/// digests a printed definition (`data_term::names`) is the same for them.
+impl std::fmt::Debug for ListDefinition {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug = formatter.debug_struct("ListDefinition");
+        debug
+            .field("symbols", &self.symbols)
+            .field("element_sort", &self.element_sort)
+            .field("list_sort", &self.list_sort);
+        if self.set_kind != SetSortKind::Library {
+            debug.field("set_kind", &self.set_kind);
+        }
+        debug.finish()
+    }
 }
 
 pub type SetDefinition = ListDefinition;
@@ -4614,6 +4681,7 @@ mod tests {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let map = Arc::new(MapDefinition {
             symbols: collection_symbols(),
@@ -4664,11 +4732,13 @@ mod tests {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let list = Arc::new(ListDefinition {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "List".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let mut anywhere = Symbol::constructor("anywhere", vec![sort()], sort());
         anywhere.attributes.anywhere = true;
@@ -4737,6 +4807,7 @@ mod tests {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let singleton_set = Term::set(set.clone(), vec![value.clone()], None);
         let singleton_map = Term::map(map.clone(), vec![(value.clone(), value.clone())], None);
@@ -4829,6 +4900,7 @@ mod tests {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let symbol = |name: &str, anywhere: bool| {
             let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
@@ -4938,6 +5010,7 @@ mod tests {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let key = |name| {
             Term::application(
@@ -5236,6 +5309,7 @@ mod tests {
             symbols: collection_symbols(),
             element_sort: Sort::simple("Element"),
             list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let set = Term::set(
             set_definition,

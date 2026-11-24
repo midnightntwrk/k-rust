@@ -123,6 +123,7 @@ fn point_list(items: Vec<Term>) -> Term {
             },
             element_sort: Sort::simple("SortKItem"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         }),
         items,
         None,

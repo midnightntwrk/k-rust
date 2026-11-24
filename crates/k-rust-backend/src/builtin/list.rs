@@ -555,6 +555,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortItem"),
             list_sort: "SortItems".into(),
+            set_kind: crate::term::SetSortKind::Library,
         })
     }
 
