@@ -1,0 +1,213 @@
+# Mutations of the native kore.k: each is a wrong reading of KORE or of the catalogue's rulings
+# (`misunderstanding`), anchored by a text found once in kore.k.
+#
+# Every mutation is killed by a program of FLOW.toml (kink.lock), or is marked equivalent
+# (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
+# with `[premise: NAME, ...]`: the rulings kore.k reads (README.md) that the mutation breaks.
+#
+#   validity: a text that fails a validity condition of kore-syntax.md:299-331 is no valid KORE
+#     definition and is refused, naming the entry that rules the condition: kk:t412 (pattern 1a,
+#     1b, 2, 4), kk:t414 (definition 1b, 2a, 3, 5), kk:t415 (6a, 6b), kk:t416 (2b), kk:t417
+#     (pattern 3), kk:t418 (definition 1a, pattern 5), kk:t419 (4a to 4d)
+#   t413: an application of a declared parametric symbol at any sort parameters, inj{From, To}
+#     among them, is well sorted with no subsort stated, and a valid text's theory is its written
+#     sentences: a written axiom that is not a rewrite axiom is stated, not executed
+#     (kk:t413-inj-no-subsort-pair)
+#   numbers: priority{}("N") with N digits only is the number N in decimal, no attribute is 50, and
+#     a rule applies only where no rule of a smaller number at its sort applies; two attributes of
+#     one number state that number (kk:t02-step-successors (1))
+#   final: a configuration no rule applies to is final, and the step's successors are the results
+#     of the applying rules of the least number (kk:t02-step-successors (2), kk:t06-final-configuration)
+#   t410: a rewrite axiom stating two numbers leaves the closure at its sort open: neither number
+#     is the axiom's (kk:t410-two-priority-attributes, readings priority-smaller, priority-larger,
+#     not-a-rule)
+
+# --- validity ------------------------------------------------------------------------------
+
+[[mutation]]
+id = "validity-unchecked"
+misunderstanding = "an application's arguments are read at no sort: an argument of another sort than the declared one is accepted (pattern condition 1b, the sorts, off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> checkAt(Ns, P, substSort(Th, A)) &&C argSorts(Ns, Th, As, Ps)"
+  replace = "=> checkAny(Ns, P) &&C argSorts(Ns, Th, As, Ps)"
+
+[[mutation]]
+id = "validity-1b-count-unchecked"
+misunderstanding = "an application may have more or fewer arguments than its symbol declares (pattern condition 1b, the number, off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule argCount(.KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) => ill"
+  replace = "rule argCount(.KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) => pass"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule argCount(`kore'Sorts`(_:KoreSort, _:KoreSorts), .KorePatterns) => ill"
+  replace = "rule argCount(`kore'Sorts`(_:KoreSort, _:KoreSorts), .KorePatterns) => pass"
+
+[[mutation]]
+id = "validity-1a-unchecked"
+misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))"
+  replace = "rule instSort(Ns, paramCount, _, _, Ps) => unsorted(checkAll(Ns, Ps))"
+
+[[mutation]]
+id = "validity-2-unchecked"
+misunderstanding = "a sort named in a pattern need not have as many sort parameters as its declaration (pattern condition 2 off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> ill &&C sortsKnown(names(So, Sy), Ss)  // 2"
+  replace = "=> sortsKnown(names(So, Sy), Ss)  // 2"
+
+[[mutation]]
+id = "validity-4-unchecked"
+misunderstanding = "the operands of \\equals are read at no sort: an operand of another sort than the connective's first sort parameter is accepted (pattern condition 4 off for \\equals) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => sorted(S2, sortKnown(Ns, S1) &&C sortKnown(Ns, S2) &&C checkAt(Ns, P, S1) &&C checkAt(Ns, Q, S1))'''
+  replace = '''
+rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => sorted(S2, sortKnown(Ns, S1) &&C sortKnown(Ns, S2) &&C checkAny(Ns, P) &&C checkAny(Ns, Q))'''
+
+[[mutation]]
+id = "names-unchecked"
+misunderstanding = "a name may be given twice where the text asks for one (a sort, symbol or module declared twice, a sort variable repeated in a list): the later declaration replaces the earlier [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M)"
+  replace = "=> namesChecked(false, Ms, M)"
+
+[[mutation]]
+id = "bindings-unchecked"
+misunderstanding = "a sentence may use a sort variable it does not list, and a binder's variable may stand at another sort than its free occurrences in the body (definition condition 1a, pattern condition 5 off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> bindingsChecked(bindingsFail(Ms), Ms, M)"
+  replace = "=> bindingsChecked(false, Ms, M)"
+
+[[mutation]]
+id = "imports-unchecked"
+misunderstanding = "an import may name a module the text does not have earlier, or come after another sentence (definition condition 6 off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> importsChecked(importsMisordered(Ms, .Set), Ms, M)"
+  replace = "=> importsChecked(false, Ms, M)"
+
+[[mutation]]
+id = "declaration-scope-unchecked"
+misunderstanding = "a symbol sentence's argument and result sorts need no declaration in its module's scope (definition condition 2b off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(false, C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
+
+[[mutation]]
+id = "undeclared-use-unchecked"
+misunderstanding = "a symbol applied or a sort named in a pattern needs no declaration in its module's scope (pattern condition 3 off): an undeclared name is read as of no known sort [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> unsorted(undeclared &&C sortsKnown(names(So, Sy), Ss) &&C checkAll(names(So, Sy), Ps))"
+  replace = "=> unsorted(sortsKnown(names(So, Sy), Ss) &&C checkAll(names(So, Sy), Ps))"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> undeclared &&C sortsKnown(names(So, Sy), Ss)  // 3"
+  replace = "=> sortsKnown(names(So, Sy), Ss)  // 3"
+
+[[mutation]]
+id = "alias-unchecked"
+misunderstanding = "an alias sentence's left side and right side are not checked against its declaration (definition conditions 4a to 4d off) [premise: validity]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
+  replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), false)"
+
+# --- the theory of a valid text (t413) -------------------------------------------------------
+
+[[mutation]]
+id = "inj-subsort-required"
+misunderstanding = "an injection inj{From, To}(..) is well sorted only along a subsort From < To the text states, so a text that applies inj at a pair with no stated subsort is refused (the retired kore.k's injSubsort reading). Slice 1 reads no subsort axiom, and none of its texts states one, so the mutant refuses every application of inj; on these texts the two coincide [premise: t413]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
+  replace = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss) &&C #if F ==K #token(\"inj\", \"KoreId\") #then ill #else pass #fi)"
+
+[[mutation]]
+id = "equals-axiom-refused"
+misunderstanding = "an \\equals pattern is a function's equation, which the step does not execute, so a text that writes one is not read (unsupported) instead of holding it stated, not executed [premise: t413]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => sorted(S2, sortKnown(Ns, S1)'''
+  replace = '''
+rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => sorted(S2, partial(ticketSlice2()) &&C sortKnown(Ns, S1)'''
+
+# --- priorities (t02 (1)) ---------------------------------------------------------------------
+
+[[mutation]]
+id = "priority-compared-as-text"
+misunderstanding = "priority numbers are compared as text, so \"100\" comes before \"50\" [premise: numbers]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule numLess(I, J) => I <Int J"
+  replace = "rule numLess(I, J) => Int2String(I) <String Int2String(J)"
+
+[[mutation]]
+id = "priority-leading-zero-unread"
+misunderstanding = "a priority numeral with a leading zero (\"060\") is no numeral, so the attribute states no number [premise: numbers]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule digitsOnly(S) => S =/=String \"\" andBool allDigits(S)"
+  replace = "rule digitsOnly(S) => S =/=String \"\" andBool allDigits(S) andBool (lengthString(S) ==Int 1 orBool substrString(S, 0, 1) =/=String \"0\")"
+
+[[mutation]]
+id = "rule-priority-ignored"
+misunderstanding = "the priority attribute is ignored: every rule has the number 50, and all rules that apply at a term give its successors [premise: numbers]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule numOf(As) => numOfMarks(marksOf(As, marks(nums(.Set, 0), false)))"
+  replace = "rule numOf(_) => nums(SetItem(50), 0)"
+
+[[mutation]]
+id = "priority-duplicate-is-clash"
+misunderstanding = "two priority attributes on one axiom never state one number, even where both spell the same number (\"40\" and \"040\"), so the axiom is t410's open point [premise: numbers]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)"
+  replace = "rule numbersFixed(ListItem(nrule(nums(N, K), _, _)) L) => K <Int 2 andBool size(N) <=Int 1 andBool numbersFixed(L)"
+
+# --- the step (t02 (2), t06) ------------------------------------------------------------------
+
+[[mutation]]
+id = "final-stutters"
+misunderstanding = "a configuration to which no rule applies steps to itself, so it is no final configuration and its run never ends [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> explore(Fa, Rs, Q, Seen, Fs SetItem(T)) </k>"
+  replace = "=> stepped(Fa, Rs, T, ListItem(T), Q, Seen, Fs) </k>"
+
+# --- t410's open point --------------------------------------------------------------------------
+
+[[mutation]]
+id = "priority-smaller-wins"
+misunderstanding = "of two numbers one axiom states, the smaller is its number (t410's reading priority-smaller taken as the ruling), where t410 leaves the point open [premise: t410]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> size(N) <=Int 1 andBool numbersFixed(L)"
+  replace = "=> numbersFixed(L)"
+
+[[mutation]]
+id = "priority-larger-wins"
+misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> size(N) <=Int 1 andBool numbersFixed(L)"
+  replace = "=> numbersFixed(L)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule leastFrom(I, SetItem(J:Int) N) => leastFrom(J, N) requires numLess(J, I)"
+  replace = "rule leastFrom(I, SetItem(J:Int) N) => leastFrom(J, N) requires numLess(I, J)"

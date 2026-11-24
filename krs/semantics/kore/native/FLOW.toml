@@ -1,0 +1,54 @@
+# kink-flow corpus for the native kore.k (README.md): each program is a KORE text read as it is,
+# its start pattern and the module whose theory is read, through the case document kore-k.toml
+# beside it, which tools/expect.ts writes from the end the program states: a catalogue entry's
+# [ruling.kore].end (../SCHEMA.md 2.3) under ../texts/, or a malformed program's end.toml under
+# ../malformed/. Its `[expect] ends` is the answer cell kore.k must end with.
+
+# The specification is kore.k itself: module KORE-NATIVE over KORE's grammar, KORE-NATIVE-SYNTAX,
+# which reads each input ($DEF a KoreDefinition, $PGM a KorePattern, $MODULE a KoreId).
+[spec]
+entry = "kore.k"
+main_module = "KORE-NATIVE"
+syntax_module = "KORE-NATIVE-SYNTAX"
+
+# The cases sit beside the entries and the malformed programs, which belong to no definition.
+[corpus]
+root = ".."
+
+# Declared ends (kore.k, "declared ends"): a run ends where the answer cell holds an answer.
+# done(_) and open(_) have finished: an open answer is a named silence of the catalogue, coverage
+# and no refusal. refused(_) and unsupported(_) are refused, told apart by the reason, the entry's
+# id or the ticket's name, a String, which a refusal compares by.
+[[end]]
+class = "finished"
+function = "answerFinished"
+
+[[end]]
+class = "refused"
+function = "answerRefused"
+reason = "answerReason"
+
+# kore.k's runs are deterministic and short: a few hundred steps on texts under 1 KB.
+[budget]
+time_ms = 60000
+max_depth = 100000
+work_factor = 4
+
+# Projections. `answer` is the answer cell, what a kill compares and what the expectations state;
+# the other cells are kore.k's working state. `kore-text` is whether kore.k accepts the program
+# (a finished end) or refuses it, the view an implementation that answers only acceptance and a
+# refusal's reason is compared under.
+[[projection]]
+name = "answer"
+kind = "end"
+compare = ["answer"]
+
+[[projection]]
+name = "kore-text"
+kind = "accepts"
+
+[[program]]
+cases = "texts/*/kore-k.toml"
+
+[[program]]
+cases = "malformed/*/kore-k.toml"
