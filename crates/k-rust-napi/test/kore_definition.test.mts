@@ -12,7 +12,7 @@ import test from 'node:test'
 import binding from '../dist/index.js'
 import type { KoreDefinitionDocument, KoreSentenceFilter } from '../dist/index.js'
 
-const { KoreDefinition, decodeKoreLabel } = binding
+const { KoreDefinition, collectionHooks, decodeKoreLabel } = binding
 
 const fixture = (relative: string): string =>
   fs.readFileSync(path.join(import.meta.dirname, '../..', relative), 'utf8')
@@ -94,4 +94,29 @@ test('a KORE symbol name decodes to the K label it encodes', () => {
   assert.equal(typeof label, 'string')
   assert.notEqual(label, top.sentence.name)
   assert.equal(decodeKoreLabel(top.sentence.name), label)
+})
+
+test("a cell collection's sort is told by t405 (5)'s reader test, with its parts", () => {
+  const map = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/cell-collection-map.kore'))
+  const set = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/cell-collection-set.kore'))
+  const [accounts] = map.collections()
+  const parts = accounts.cellCollection
+  assert.ok(parts !== null && parts.passes)
+  assert.equal(parts.collectionCells.length, 1)
+  assert.equal(parts.element?.name, accounts.element[0].name)
+  assert.deepEqual(parts.instances.map(({ keyCell }) => keyCell), [true])
+  assert.equal(map.cellCollectionSort(accounts.sort), true)
+  const [xs] = set.collections()
+  assert.ok(xs.cellCollection?.passes)
+  assert.deepEqual(xs.cellCollection?.instances.map(({ keyCell }) => keyCell), [undefined])
+  assert.equal(set.cellCollectionSort(xs.sort), true)
+  assert.equal(set.cellCollectionSort(xs.cellCollection.collectionCells[0].resultSort.name), false)
+  const [, plainMap] = cellsFixture().collections()
+  assert.equal(plainMap.cellCollection?.passes, false)
+})
+
+test('the collection hook table is exported', () => {
+  const hooks = collectionHooks()
+  assert.deepEqual(hooks.map(({ sort }) => sort), ['LIST.List', 'MAP.Map', 'RANGEMAP.RangeMap', 'SET.Set'])
+  assert.equal(hooks.find(({ sort }) => sort === 'RANGEMAP.RangeMap')?.element, 'RANGEMAP.elementRng')
 })

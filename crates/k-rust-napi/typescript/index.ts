@@ -1,4 +1,5 @@
 import {
+  collectionHooksNative,
   compileBackendNative,
   compileDefinitionNative,
   createBackendNative,
@@ -262,6 +263,30 @@ export interface KoreCollection {
   unit: KoreSymbolSignature[]
   element: KoreSymbolSignature[]
   cellSymbols: KoreSymbolSignature[]
+  /** At a sort hooked `SET.Set` or `MAP.Map`, the parts of kk:t405-hook-attribute's reader test of a cell collection's sort; `null` at the others. */
+  cellCollection: KoreCellCollection | null
+}
+
+/**
+ * The parts of kk:t405-hook-attribute [ruling.kore] (5)'s reader test, as the written text holds
+ * them: (a) the `cell` symbols that take the sort as an argument, the symbol the sort's `element`
+ * attribute names, and (b) the `cell` symbols at whose result sort `C` the element is declared,
+ * at `(C)` for a Set and at `(K, C)` for a Map. `passes` is the test's answer.
+ */
+export interface KoreCellCollection {
+  passes: boolean
+  collectionCells: KoreSymbolSignature[]
+  element: KoreSymbolSignature | null
+  /** For a Map, `keyCell` says whether the instance cell's first argument sort is the element's key sort `K`. */
+  instances: (KoreSymbolSignature & { keyCell?: boolean })[]
+}
+
+/** A collection sort's hook and its roles' hooks (`domains.md`). */
+export interface CollectionHooks {
+  sort: string
+  concat: string
+  unit: string
+  element: string
 }
 
 /** One axiom sentence: where its author wrote it, when it says so, and its place in the KORE definition, which no other sentence shares. */
@@ -2806,6 +2831,16 @@ export class KoreDefinition {
   collections(): KoreCollection[] {
     return JSON.parse(this.native.collections()) as KoreCollection[]
   }
+
+  /** Whether the sort declared as `sort` is a cell collection's sort by kk:t405-hook-attribute's reader test. */
+  cellCollectionSort(sort: string): boolean {
+    return this.native.cellCollectionSort(sort)
+  }
+}
+
+/** The collection sorts' hooks, `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` and `SET.Set`, each with its roles' hooks. */
+export function collectionHooks(): CollectionHooks[] {
+  return JSON.parse(collectionHooksNative()) as CollectionHooks[]
 }
 
 /** The K label a KORE symbol name encodes (`Lbl'-LT-'k'-GT-'` is `<k>`). */
