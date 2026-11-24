@@ -140,6 +140,7 @@ import KcoreSpec.CollEntail
 import KcoreSpec.CollDistinct
 import KcoreSpec.SpecConv
 import KcoreSpec.SortedStep
+import KcoreSpec.SortBridge
 import KcoreSpec.Rename
 import KcoreSpec.Spec
 import KcoreSpec.Step
