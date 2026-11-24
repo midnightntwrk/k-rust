@@ -27,11 +27,11 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 /-- **A model of `Γc` of a definition `coreOK` accepts reads a clause's predicate** (`PreRead`)
 whose binders `Cond.bound` bounds, where a binder in it makes the definition read a confined
 sort. -/
-theorem preRead_of_bound (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) {cl : Clause}
+theorem preRead_of_bound (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) {cl : Clause}
     (hrc : hasBinder cl.pre = true → c.readsConfined = true) (hok : c.condOK cl.vars cl.pre = true)
     (hbd : Cond.bound c cl.vars.length cl.pre = true) : PreRead c I cl := by
   have F : NodeFacts c I := nodeFacts_of_core h hIc
-  have hT : TermsInSort c I := termsInSort_of_core h fun φ hφ => hIc φ (Or.inl hφ)
+  have hT : TermsInSort c I := termsInSort_of_core h (SndIn.models hIc)
   cases hb : hasBinder cl.pre with
   | false =>
     exact preRead_of F (fun h' => by rw [hb] at h'; cases h') hT hok
