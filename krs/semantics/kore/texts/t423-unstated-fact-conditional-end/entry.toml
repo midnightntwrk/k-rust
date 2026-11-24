@@ -1,0 +1,85 @@
+id = "t423-unstated-fact-conditional-end"
+kind = "text"
+subject = "A valid KORE text, with no attribute anywhere, whose step needs a fact of its symbols that no sentence states: whether the constants a and b denote one element, at a start b beside the one rule a => c. Whether such a text is open, has no single end, or has an end, and which. The point native kore.k answers with the ticket KK-WAVE0-L3-UNSTATED; the text is hand-written KORE."
+rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration"]
+
+[text]
+files = ["t423-unstated-fact-conditional-end.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text (t423-unstated-fact-conditional-end.kore) has models, and the end of the run from Lblb{}() (start.kore) at the module T423-UNSTATED-FACT-CONDITIONAL-END is the two patterns \and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}())) and \and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}()))). In every model the final states reachable from b are exactly the elements these denote: c's element where a and b denote one element, and b's element where they denote two. The theory does not decide which of the two holds, and no convention and no reading adds a sentence that does. That is a fact about this text's theory, not a point K's text leaves open, so the entry is settled. The end does not vary across the models: one list of patterns states it, and what varies is the element the list denotes. No list of the terms Lblb{}() and Lblc{}() without a condition is the end.'''
+reason = '''
+(1) The text. A bare line number is a line of t423-unstated-fact-conditional-end.kore; "tex" is introduction-to-matching-logic.tex. The text has one sort SortS, three constants a, b and c, and no attribute on any sentence (:3-15). The axioms at :8-10 state that each constant denotes exactly one element, in the pattern equation's form (tex:960-964). The axiom at :12 states that no element is both an a and a c, by the meaning of negation and conjunction (tex:732-736). The one rewrite axiom a => c (:14) carries no attribute. No sentence speaks of a and b together. The start is b (start.kore).
+(2) The theory. The theory is the written sentences with the three conventions of kk:t02-step-successors [ruling.kore], which apply to every rewrite axiom.
+  - The priority restriction changes nothing. The axiom has no priority mark, so it has 50, it is alone at SortS, and its guard is bottom.
+  - The result restriction adds \ceil(c) beside the left side.
+  - The closure at SortS states that a state steps only if it is in a and c is defined, and only to an element of c.
+  No other convention enters. The other conventions the catalogue rules are keyed on attributes this text does not carry: function{}() (kk:t244-eq-many-valued-no-functional) and unit{}() (kk:t100-ctor-unit). The candidates constructor{}() and functional{}() are read through the attribute as a declaration carries it (kk:t396-ctor-attribute-alone [ruling.kore] (4)), and no declaration here carries either, so no reading of kk:t396-ctor-attribute-alone or kk:t397-functional-attribute-alone reaches the text. In particular nothing makes the constants a no-junk or no-confusion family. Symbols are relations unless axioms constrain them (tex:955-959), and the models of the text are all its models (tex:704-713).
+(3) Every model. Let a, b and c denote the elements x, y and z (by :8-10).
+  - z is not x (by :12).
+  - By the closure, only x has a successor, and it steps only to z. c denotes z, so \ceil(c) holds, and by the rewrite axiom x has a successor in c (tex:1965-1970): x steps to z.
+  - z is not x, so z has no successor.
+  - From y: where y is x, y steps to z and the finals are {z}. Where y is not x, no rule applies to y, so y is final (kk:t06-final-configuration) and the finals are {y}.
+(4) Both kinds of model exist.
+  - M1: the carrier of SortS is {0, 1}; a and b denote 0 and c denotes 1; 0 steps to 1 and nothing else steps. Each constant denotes one element, a and c share none, 0 (all of a) has a successor in c, and every step is from a to c with c defined. So M1 is a model, and its finals from b are {1}: b's element 0 is not final.
+  - M2: the carrier is {0, 1, 2}; a denotes 0, b denotes 2 and c denotes 1; 0 steps to 1 and nothing else steps. The same checks hold, and its finals from b are {2}: c's element 1 is not reached.
+  So the theory has a model, and it decides neither that a and b denote one element nor that they denote two. No list of the bare terms Lblb{}() and Lblc{}() denotes the finals in both models: [Lblc{}()] fails in M2, [Lblb{}()] fails in M1, and [] and [Lblb{}(), Lblc{}()] fail in both.
+(5) The end. \and(b, \not(a)) denotes y without x: {y} where y is not x, and nothing where it is (tex:732-736). \ceil(\and(a, b)) is a predicate. It holds exactly where a and b share an element (tex:836-845), and for one-element a and b that is where y is x. So \and(c, \ceil(\and(a, b))) denotes {z} where y is x, and nothing otherwise. By (3), the union of the two is the finals in every model, and that is a finals end. The condition is the fact the step needs, written as a pattern of the text's symbols: the start meets the rule's left side, or the start lies outside it. Both are KORE patterns (kore-syntax.md:189-202). The end does not vary from model to model. One list states it in every model. What varies is the element the list denotes, as the element Lblb{}() denotes varies.
+(6) What kind of question this is. A step can lack an answer for two reasons.
+  - (i) A point K's or KORE's text leaves open, for example what an attribute states (kk:t396-ctor-attribute-alone) or which number a rule has (kk:t410-two-priority-attributes). Its readings are candidate theories of the one text, and a sentence of K's text could choose among them.
+  - (ii) A fact that a fixed theory does not decide.
+  This text is (ii). It carries no attribute, and every sentence it holds has the meaning matching logic gives it, with kk:t02-step-successors's conventions. No sentence of K's text could close the point while the KORE text stays as it is. A rule of K's text that said attribute-free constants always denote one element would contradict :12 here. A rule that said they always denote two would be no confusion, which matching logic has only through patterns a theory contains or entails (tex:987-998), and no K text states it of a KORE symbol that carries no attribute (kk:t396-ctor-attribute-alone reason (4)).
+  So the entry has no readings. A reading that a and b denote one element, or two, would add a sentence that no source states, a hypothesis of the same standing as any further axiom. A reading rest, as at kk:t14-total-no-equation, would keep the answer per model. Here that answer is the theory's own, and (5) states it as one end. The text is not open, and its end is not undetermined.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:836-845 (K 7.1.337)"
+quote = '''It is easy to show that if $\varphi \in \Pattern_{s_1}$ then $\lceil\varphi\rceil_{s_1}^{s_2}$ is a predicate which holds iff $\varphi$ is defined: if $\rho : \Var \ra M$ then $\overline{\rho}(\lceil\varphi\rceil_{s_1}^{s_2})$ is either $\emptyset$ (i.e., $\overline{\rho}(\bot_{s_2})$) when $\overline{\rho}(\varphi) = \emptyset$ (i.e., $\varphi$ undefined in $\rho$), or is $M_{s_2}$ (i.e., $\overline{\rho}(\top_{s_2})$) when $\overline{\rho}(\varphi) \neq \emptyset$ (i.e., $\varphi$ defined).'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:955-959 (K 7.1.337)"
+quote = '''Note that, by default, symbols are interpreted as relations in matching logic. It is often the case, though, that we want symbols to be interpreted as (partial or total) \emph{functions}. This can be easily done by axiomatically constraining those symbols to evaluate to singletons.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:987-998 (K 7.1.337)"
+quote = '''The main characterizing properties of constructors are ``no junk'' (i.e., all elements are built with constructors) and ``no confusion'' (i.e., all elements are built in a unique way using constructors), which can both be defined axiomatically in matching logic.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1970 (K 7.1.337)"
+quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule $\varphi \Rightarrow \varphi'$ in $M$.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:189-202 (K 7.1.337)"
+quote = '''| "\not" "{" <sort> "}" "(" <pattern> ")" | "\and" "{" <sort> "}" "(" <patterns> ")" ... | "\ceil" "{" <sort> "," <sort> "}" "(" <pattern> ")"'''
+
+[ruling.kore.end]
+finals = [
+  '''\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))''',
+  '''\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))''',
+]
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser and validity check, through the prebuilt napi binding (parseKoreDefinitionNative, validity(); 2026-11-24), read the text as one module of 9 sentences and find it valid (validity() is null). start.kore and the two end patterns parse as patterns (parseKoreNative) and print back unchanged. This is evidence only."
