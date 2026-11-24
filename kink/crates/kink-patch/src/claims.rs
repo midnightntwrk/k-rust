@@ -207,8 +207,9 @@ pub enum ClaimRemoval {
 /// `assoc`, `comm`, `idem` or `unit`"; `comm` is not emitted on a function; every `assoc` and
 /// `unit` axiom is emitted, and every `idem` axiom but the one kompile leaves out as a compiler
 /// erratum, `k_rust_kore::kore::errata::matching`: the unconditional idempotence of the library
-/// Set's `SET.concat`, kk:t35, which gives the text no model; a cell Set collection's is emitted,
-/// its nilpotence being open, kk:t207 (5)) and kompile's generated lambdas (KK-71). A rewrite
+/// Set's `SET.concat`, kk:t35-set-concat-overlap, which gives the text no model; a cell Set
+/// collection's is emitted, its nilpotence being open, kk:t207-hook-result-sort (5)) and
+/// kompile's generated lambdas (KK-71). A rewrite
 /// rule's `ensures` is the rule's meaning, and `freshGenerator`, `impure`, `memo` and
 /// `no-evaluators` are not consistency axioms.
 /// Termination and the SMT prelude stay premises.
