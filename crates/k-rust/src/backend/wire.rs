@@ -1923,9 +1923,7 @@ fn diagnostics_output<K: WireKore>(
     diagnostics: Vec<BackendDiagnostic>,
     result_sort: &Sort,
 ) -> Result<(Vec<BackendDiagnosticOutput<K>>, Vec<ReadingOutput>), BackendError> {
-    let readings = readings_output(k_rust_backend::diagnostic::parameter_readings(
-        &diagnostics,
-    ));
+    let readings = readings_output(k_rust_backend::diagnostic::parameter_readings(&diagnostics));
     let diagnostics = diagnostics
         .into_iter()
         .filter(|diagnostic| diagnostic.parameter_reading().is_none())
@@ -1941,7 +1939,10 @@ fn match_diagnostics_output<K: WireKore>(
     result_sort: &Sort,
 ) -> Result<Vec<BackendDiagnosticOutput<K>>, BackendError> {
     let (diagnostics, readings) = diagnostics_output(diagnostics, result_sort)?;
-    debug_assert!(readings.is_empty(), "a match takes no reading: {readings:?}");
+    debug_assert!(
+        readings.is_empty(),
+        "a match takes no reading: {readings:?}"
+    );
     Ok(diagnostics)
 }
 

@@ -285,10 +285,10 @@ const CONTROLS: &[Program] = &[
 ];
 
 /// Programs whose run reads a value of a class, or a site, the chooser exempts ([`EXEMPT`]).
-const EXEMPTED: &[Program] = &[
-    program("literal", EXEMPT, "wide(0)"),
-    program("outside-domain", EXEMPT, r#"tok("x")"#),
-];
+/// `wide(0)` reads a machine-integer literal its width cannot hold, which is no chosen value but
+/// the reading `residue` of the parameter mint-literal-out-of-range (`k_rust_backend::literal`):
+/// its run lists no mark, and the chooser takes no other value of it.
+const EXEMPTED: &[Program] = &[program("outside-domain", EXEMPT, r#"tok("x")"#)];
 
 const SEEDS: [u64; 3] = [1, 2, 3];
 

@@ -171,7 +171,11 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
     );
     // Owise beside 40, before the 50: the policy picks the attribute's number, so a steps to b.
     assert_eq!(
-        run(OWISE_FORTY, Some(r#"priority{}("50")"#), ReadingMode::Default),
+        run(
+            OWISE_FORTY,
+            Some(r#"priority{}("50")"#),
+            ReadingMode::Default
+        ),
         [(
             b.clone(),
             vec![("rule-owise-beside-priority", "priority-attribute")],
@@ -195,6 +199,39 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(run(FORTY_SIXTY, None, mode), [(b.clone(), vec![], None)]);
     }
+}
+
+/// A search records the reading on the states whose path stepped from the open sort, as an
+/// execution's leaves do; in strict mode it reaches no successor and takes none.
+#[test]
+fn a_search_records_the_reading_on_its_states() {
+    use k_rust_backend::search::{SearchOptions, SearchType, search_graph};
+    let definition = load(FORTY_SIXTY, Some("")).expect("the text loads");
+    let search = |mode| {
+        search_graph(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, "Lbla{}()"),
+                constraints: Vec::new(),
+            },
+            SearchOptions {
+                search_type: SearchType::One,
+                reading_mode: mode,
+                ..SearchOptions::default()
+            },
+        )
+    };
+    let default = search(ReadingMode::Default);
+    assert_eq!(default.states.len(), 1, "{default:#?}");
+    assert_eq!(
+        default.states[0].readings(),
+        [ParameterReading {
+            parameter: "rule-with-two-priorities",
+            reading: "priority-smaller",
+        }]
+    );
+    let strict = search(ReadingMode::Strict);
+    assert!(strict.states.is_empty(), "{strict:#?}");
 }
 
 /// A bare step opens no reading scope, so it takes no reading it would not record; inside a

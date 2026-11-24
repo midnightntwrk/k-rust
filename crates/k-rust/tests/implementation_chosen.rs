@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use k_rust::{
     backend::{
         Backend, BackendOptions, ExecuteRequest, ExecutionStrategy, ObservedRequest,
-        ResultModalityOutput, SearchPatternRequest, SearchRequest, SearchTypeArg,
+        ReadingModeArg, ResultModalityOutput, SearchPatternRequest, SearchRequest, SearchTypeArg,
     },
     builtin::embedded,
     kast::Sort,
@@ -1607,60 +1607,161 @@ module MAIN
 endmodule
 "#;
 
-/// GAP K3: the literal's element is fixed when the definition is loaded, so no evaluation marks
-/// it; the load records it per sentence, and an execution marks every attempt of a rule or an
-/// equation holding one with the rule's `UNIQUE_ID` (class `literal`), a failed match included.
+/// The readings a leaf (or a search state) lists, as (parameter, reading).
+fn readings(leaf: &Value) -> Vec<(String, String)> {
+    leaf["readings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|reading| {
+            (
+                reading["parameter"].as_str().unwrap().to_owned(),
+                reading["reading"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// The reading a default-mode run takes of a machine-integer literal its width cannot hold.
+fn residue() -> Vec<(String, String)> {
+    vec![("mint-literal-out-of-range".to_owned(), "residue".to_owned())]
+}
+
+/// Every leaf of a run of `program`, in both modalities, lists the reading of
+/// mint-literal-out-of-range exactly when `read`, and no run marks anything: an open literal is
+/// a parameter's reading, not a chosen value.
+fn assert_read(source: &str, program: &str, read: bool) {
+    let (kore, initial) = compile(source, program);
+    for modality in MODALITIES {
+        let result = execute(&kore, &initial, modality);
+        let context = format!("{program} under {modality:?}: {result:#}");
+        assert!(!leaves(&result).is_empty(), "{context}");
+        for leaf in leaves(&result) {
+            assert_eq!(
+                readings(leaf),
+                if read { residue() } else { Vec::new() },
+                "{context}"
+            );
+            assert!(marks(leaf).is_empty(), "{context}");
+        }
+        assert!(run_marks(&result).is_empty(), "{context}");
+    }
+}
+
+/// GAP K3, kk:t427-mint-literal-width: the literal's element is fixed when the definition is
+/// loaded; the load records it per sentence, and a default-mode run applies a rule or an
+/// equation holding one with the residue and records the reading on the path, a failed match of
+/// a left-hand side that may match included. In strict mode the rule's step answers
+/// open(mint-literal-out-of-range).
 #[test]
-fn every_attempt_of_a_sentence_holding_an_open_literal_is_marked() {
-    let (kore, _) = compile(LITERALS, "plain(1)");
-    let literal = |label: &str| [mark(&unique_id(&kore, &format!("MAIN.{label}")), "literal")];
-    assert_marked(LITERALS, "wide(1)", &literal("wide"));
+fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
+    assert_read(LITERALS, "wide(1)", true);
     for label in [
         "big", "tie", "tiny", "inf", "plain", "negzero", "nan", "near", "narrow",
     ] {
-        assert_marked(LITERALS, &format!("{label}(1)"), &[]);
+        assert_read(LITERALS, &format!("{label}(1)"), false);
     }
-    assert_marked(LITERALS, "eq(1)", &literal("lim"));
-    assert_marked(LITERALS, "miss(2p8)", &literal("miss"));
-    assert_marked(LITERALS, "feq(1)", &[]);
-    assert_marked(LITERALS, "fmiss(2.0)", &[]);
+    assert_read(LITERALS, "eq(1)", true);
+    assert_read(LITERALS, "miss(2p8)", true);
+    assert_read(LITERALS, "feq(1)", false);
+    assert_read(LITERALS, "fmiss(2.0)", false);
+    let (kore, initial) = compile(LITERALS, "wide(1)");
+    let strict = execute_edited(
+        &kore,
+        &initial,
+        ResultModalityOutput::PathSet,
+        ExecutionStrategy::All,
+        |request| request.reading_mode = ReadingModeArg::Strict,
+    );
+    let leaf = &leaves(&strict)[0];
+    assert_eq!(leaf["reason"], "indeterminate", "{strict:#}");
+    assert_eq!(leaf["cause"]["kind"], "open-point", "{strict:#}");
+    assert_eq!(
+        leaf["cause"]["parameter"], "mint-literal-out-of-range",
+        "{strict:#}"
+    );
+    assert!(readings(leaf).is_empty(), "{strict:#}");
 }
 
-/// GAP K3: a request's own literal (here the program's) is marked with its text as written, on
-/// every leaf of an execution and every state of a search. GAP A2: a Float request literal is
-/// determined (AM-8), `1.0e400` and `Infinity` among them.
+/// One backend serves default, strict and default runs in turn, of a rule holding an open
+/// literal (`wide`) and of an equation holding one (`eq`): nothing a run stores lets the reading
+/// one mode took reach a run in the other.
 #[test]
-fn an_open_literal_of_the_request_is_marked_with_its_text() {
-    let literal = [mark("256p8", "literal")];
-    assert_marked(LITERALS, "mid(256p8)", &literal);
-    assert_marked(LITERALS, "mid(255p8)", &[]);
-    assert_marked(LITERALS, "id(1.0e400)", &[]);
-    assert_marked(LITERALS, "id(Infinity)", &[]);
-    assert_marked(LITERALS, "id(0.5)", &[]);
+fn one_backend_keeps_the_reading_modes_apart() {
+    for program in ["wide(1)", "eq(1)"] {
+        let (kore, initial) = compile(LITERALS, program);
+        let mut backend = backend(&kore);
+        let mut run = |mode| {
+            let result = backend
+                .execute_kore(ExecuteRequest {
+                    reading_mode: mode,
+                    result_modality: ResultModalityOutput::PathSet,
+                    ..ExecuteRequest::new(initial.clone())
+                })
+                .unwrap();
+            let result = serde_json::to_value(&result).unwrap();
+            leaves(&result)
+                .iter()
+                .map(|leaf| (printed(leaf), leaf["reason"].clone(), readings(leaf)))
+                .collect::<Vec<_>>()
+        };
+        let default = run(ReadingModeArg::Default);
+        let strict = run(ReadingModeArg::Strict);
+        assert!(
+            default.iter().all(|(_, _, read)| *read == residue()),
+            "{program}: {default:?}"
+        );
+        assert!(
+            strict.iter().all(|(_, _, read)| read.is_empty()),
+            "{program}: {strict:?}"
+        );
+        assert_ne!(default, strict, "{program}");
+        assert_eq!(run(ReadingModeArg::Default), default, "{program}");
+        assert_eq!(run(ReadingModeArg::Strict), strict, "{program}");
+    }
+}
+
+/// GAP K3: a request's own out-of-range literal (here the program's) is read by every path: in
+/// default mode every leaf of an execution and every state of a search records the reading; in
+/// strict mode the request is refused, naming open(mint-literal-out-of-range). GAP A2: a Float
+/// request literal is determined (AM-8), `1.0e400` and `Infinity` among them.
+#[test]
+fn an_open_literal_of_the_request_records_the_reading() {
+    assert_read(LITERALS, "mid(256p8)", true);
+    assert_read(LITERALS, "mid(255p8)", false);
+    assert_read(LITERALS, "id(1.0e400)", false);
+    assert_read(LITERALS, "id(Infinity)", false);
+    assert_read(LITERALS, "id(0.5)", false);
     let (kore, initial) = compile(LITERALS, "mid(256p8)");
     let search = SearchRequest {
         search_type: SearchTypeArg::All,
-        ..SearchRequest::new(initial)
+        ..SearchRequest::new(initial.clone())
     };
-    let response =
-        serde_json::to_value(backend(&kore).search_kore(search.clone()).unwrap()).unwrap();
+    let response = serde_json::to_value(backend(&kore).search_kore(search).unwrap()).unwrap();
     let states = response["states"].as_array().unwrap();
     assert!(!states.is_empty(), "{response:#}");
     for state in states {
-        assert_eq!(
-            marks(state),
-            BTreeSet::from(literal.clone()),
-            "{response:#}"
-        );
+        assert_eq!(readings(state), residue(), "{response:#}");
     }
-    assert_eq!(run_marks(&response), literal, "{response:#}");
-    let paths = serde_json::to_value(backend(&kore).search_paths_kore(search).unwrap()).unwrap();
-    assert_eq!(run_marks(&paths), literal, "{paths:#}");
+    assert!(run_marks(&response).is_empty(), "{response:#}");
+    let strict = backend(&kore)
+        .execute_kore(ExecuteRequest {
+            reading_mode: ReadingModeArg::Strict,
+            ..ExecuteRequest::new(initial)
+        })
+        .expect_err("a strict run refuses the literal");
+    assert!(
+        strict
+            .to_string()
+            .contains("open(mint-literal-out-of-range)"),
+        "{strict}"
+    );
 }
 
 /// GAP K3: the `<k>` cell key of a rule holding an open literal does not read the literal's
 /// value, so the rule is attempted on a configuration whose head is `255p8`, which the literal
-/// `256p8` names in another model, and the stuck leaf is marked. GAP A2: `1.0e400` names the
+/// `256p8` names in another model, and the stuck leaf records the reading `residue`. GAP A2:
+/// `1.0e400` names the
 /// infinity in every model (AM-8), so a rule holding it (`KEYED_FLOAT`, the definition K3 wrote
 /// here) is keyed by that value, never attempted on the largest finite value, and the leaf is
 /// unmarked.
@@ -1690,9 +1791,7 @@ endmodule
 
 #[test]
 fn a_rule_keyed_by_an_open_literal_is_attempted_whatever_the_head() {
-    let (kore, _) = compile(KEYED_LITERAL, "go(1)");
-    let top = unique_id(&kore, "MAIN.top");
-    assert_marked(KEYED_LITERAL, "go(1)", &[mark(&top, "literal")]);
+    assert_read(KEYED_LITERAL, "go(1)", true);
     assert_marked(KEYED_FLOAT, "go(1)", &[]);
 }
 

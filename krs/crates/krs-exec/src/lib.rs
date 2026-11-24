@@ -115,8 +115,8 @@ pub use k_rust::backend::{
     BackendError, BackendOptions, ChosenValueOutput, DEFAULT_SMT_RESOURCE_LIMIT, SmtBudget,
 };
 use k_rust::backend::{
-    BackendErrorKind, InProcess, Probe, ProbeDecision, ProbeRules, ReadingModeArg,
-    StepTimeoutMode, StopCondition, StopSide,
+    BackendErrorKind, InProcess, Probe, ProbeDecision, ProbeRules, ReadingModeArg, StepTimeoutMode,
+    StopCondition, StopSide,
 };
 use k_rust::k_rust_backend::stop::{with_operation_record, with_poll_budget};
 /// The printer crate, for callers that print a term through [`Semantics::unparser`].

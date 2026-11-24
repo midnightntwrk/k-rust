@@ -145,7 +145,10 @@ fn every_gate_runs_krust_with_strict_readings() {
         .iter()
         .map(|form| conformance.matches(form).count())
         .sum::<usize>();
-    assert_eq!(executing, 2, "the conformance runner builds krun and kprove once each");
+    assert_eq!(
+        executing, 2,
+        "the conformance runner builds krun and kprove once each"
+    );
     assert_eq!(
         conformance.matches("*KRUST_READING_ARGS]").count(),
         executing,

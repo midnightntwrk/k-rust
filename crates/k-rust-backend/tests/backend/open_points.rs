@@ -12,8 +12,8 @@ fn repository() -> PathBuf {
 }
 
 fn read_toml(path: &Path) -> toml::Table {
-    let text = std::fs::read_to_string(path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let text =
+        std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     text.parse()
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
@@ -59,7 +59,10 @@ fn the_parameters_mirror_kcores_registry() {
                 assert_eq!(string(table, "default"), Some(*default), "{name:?}");
                 assert_eq!(string(table, "policy"), None, "{name:?}");
             }
-            Choice::Policy { name: policy, picks } => {
+            Choice::Policy {
+                name: policy,
+                picks,
+            } => {
                 assert_eq!(status, Some("decided"), "{name:?}");
                 assert_eq!(string(table, "default"), None, "{name:?}");
                 assert_eq!(string(table, "policy"), Some(*policy), "{name:?}");
@@ -118,7 +121,9 @@ fn every_default_and_pick_is_a_reading_of_its_entry() {
             .map(|readings| {
                 readings
                     .iter()
-                    .filter_map(|reading| reading.as_table().and_then(|table| string(table, "name")))
+                    .filter_map(|reading| {
+                        reading.as_table().and_then(|table| string(table, "name"))
+                    })
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();

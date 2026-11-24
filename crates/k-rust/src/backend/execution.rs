@@ -1741,10 +1741,10 @@ fn run_backend_in_execution(
         if options.reading_mode == k_rust_backend::open_point::ReadingMode::Strict
             && let Some(literal) = target.request_literals.first()
         {
-            return Err(
-                k_rust_backend::definition::DefinitionError::OpenLiteral(literal.to_string())
-                    .into(),
-            );
+            return Err(k_rust_backend::definition::DefinitionError::OpenLiteral(
+                literal.to_string(),
+            )
+            .into());
         }
         let result = search_pattern_disjunction_with_solver(
             backend,

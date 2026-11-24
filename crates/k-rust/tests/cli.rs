@@ -2586,7 +2586,11 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
             "rule",
             &["`256p8`", "(mint-literal-out-of-range)", "Int2MInt"],
         ),
-        ("widef", "equation", &["`-129p8`", "(mint-literal-out-of-range)"]),
+        (
+            "widef",
+            "equation",
+            &["`-129p8`", "(mint-literal-out-of-range)"],
+        ),
     ];
     for (label, kind, needles) in expected {
         let found = named(label);
@@ -15231,9 +15235,11 @@ module LIT
 endmodule
 "#;
 
-/// GAP K3: no proof goes through an open literal. A claim reached through a rule or an equation
-/// holding one (`big-near`, `eq-near`: true in the model where the literal is `255p8`, false in
-/// k-rust's) is neither proven nor disproved: the proof stops the rule's attempt; a claim holding
+/// GAP K3: under `--strict-readings` no proof goes through an open literal (a default-mode proof
+/// takes the reading `residue` of mint-literal-out-of-range and lists it). A claim reached
+/// through a rule or an equation holding one (`big-near`, `eq-near`: true in the model where the
+/// literal is `255p8`, false in k-rust's) is neither proven nor disproved: the proof stops the
+/// rule's attempt at open(mint-literal-out-of-range); a claim holding
 /// one itself (`id-lit`, proven on k-rust's element without the class) is refused with the
 /// literal named; a claim through determined literals is proven (`plain`, `id-near`).
 ///
@@ -15259,7 +15265,8 @@ module LIT-SPEC
 endmodule
 "
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
+    let (verdicts, output) =
+        claim_verdicts_with(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
     for claim in ["big-near", "eq-near", "id-lit", "gidx", "grhs", "gctor"] {
         assert_undecided(&verdicts, claim, &output);
     }
@@ -15368,8 +15375,9 @@ module GUARD
 endmodule
 "#;
 
-/// GAP K3 fix round 1: a proof refutes a rule holding an open literal by a failed match before
-/// it stops the rule's attempt: a match of its left-hand side, or, where that holds the literal,
+/// GAP K3 fix round 1: a proof under `--strict-readings` refutes a rule holding an open literal
+/// by a failed match before it stops the rule's attempt at open(mint-literal-out-of-range): a
+/// match of its left-hand side, or, where that holds the literal,
 /// of the left-hand side with the literal's value replaced by a variable of its sort. A subject
 /// neither rule can match in any model goes on to the other rules (`ctl` and `pos`, stopped at
 /// depth 0 before fix round 1, since `z(..)` and `s(..)` are no `MInt{8}`); one they may match
@@ -15387,7 +15395,8 @@ module GUARD-SPEC
 endmodule
 "
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "GUARD", "GUARD-SPEC");
+    let (verdicts, output) =
+        claim_verdicts_with(&source, "GUARD", "GUARD-SPEC", &["--strict-readings"]);
     assert_undecided(&verdicts, "kval", &output);
     for claim in ["ctl", "pos"] {
         assert_eq!(

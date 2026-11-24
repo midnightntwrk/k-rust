@@ -6815,7 +6815,9 @@ mod tests {
             };
             let with = |base: &[&'static str]| -> Vec<&'static str> { [base, flag].concat() };
             assert_eq!(
-                mode(&with(&["krust", "krun", "--sort", "Pgm", "test.k", "program"])),
+                mode(&with(&[
+                    "krust", "krun", "--sort", "Pgm", "test.k", "program"
+                ])),
                 expected
             );
             assert_eq!(
@@ -6831,7 +6833,13 @@ mod tests {
                 expected
             );
             assert_eq!(
-                mode(&with(&["krust", "kprove", "--main-module", "SPEC", "spec.k"])),
+                mode(&with(&[
+                    "krust",
+                    "kprove",
+                    "--main-module",
+                    "SPEC",
+                    "spec.k"
+                ])),
                 expected
             );
             assert_eq!(

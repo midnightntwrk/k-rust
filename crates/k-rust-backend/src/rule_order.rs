@@ -79,13 +79,10 @@ pub(crate) fn open_rule_orders(
         let Ok(internal) = internalize_sort(sort, sorts, &BTreeSet::new()) else {
             continue;
         };
-        by_sort
-            .entry(internal)
-            .or_default()
-            .push((
-                &attributes.numbers,
-                attributes.diagnostic_name(str::to_owned),
-            ));
+        by_sort.entry(internal).or_default().push((
+            &attributes.numbers,
+            attributes.diagnostic_name(str::to_owned),
+        ));
     }
     let mut open = BTreeMap::new();
     for (sort, rules) in by_sort {
@@ -111,7 +108,10 @@ fn reading(numbers: &RuleNumbers, form: SeveralNumbers) -> ParameterReading {
             ParameterReading::of(OpenPoint::RULE_WITH_TWO_PRIORITIES, SMALLER_PRIORITY)
         }
         SeveralNumbers::OwiseBeside => {
-            let stated = *numbers.stated.first().expect("owise beside a number states one");
+            let stated = *numbers
+                .stated
+                .first()
+                .expect("owise beside a number states one");
             // `least-candidate`: the attribute's number below owise's 200, owise's above it
             // (the form has a number other than 200).
             ParameterReading::of(
@@ -322,10 +322,7 @@ mod tests {
         );
         // Owise beside 300 is ranked 200, owise's number: the policy picks priority-owise.
         assert_eq!(
-            readings(&[
-                (numbers(&[300], true), "r"),
-                (numbers(&[250], false), "s")
-            ]),
+            readings(&[(numbers(&[300], true), "r"), (numbers(&[250], false), "s")]),
             [OWISE]
         );
         assert_eq!(
@@ -366,28 +363,16 @@ mod tests {
             (numbers(&[40, 60], false), "r"),
             (numbers(&[50, 70], false), "s"),
         ];
-        assert_eq!(
-            at(&two),
-            open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r")
-        );
+        assert_eq!(at(&two), open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r"));
         assert_eq!(readings(&two), [TWO]);
         let mixed = [
             (numbers(&[40], true), "u"),
             (numbers(&[50, 70], false), "s"),
         ];
-        assert_eq!(
-            at(&mixed),
-            open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "s")
-        );
+        assert_eq!(at(&mixed), open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "s"));
         assert_eq!(readings(&mixed), [ATTRIBUTE, TWO]);
-        let owise = [
-            (numbers(&[40], true), "u"),
-            (numbers(&[300], true), "v"),
-        ];
-        assert_eq!(
-            at(&owise),
-            open(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, "u")
-        );
+        let owise = [(numbers(&[40], true), "u"), (numbers(&[300], true), "v")];
+        assert_eq!(at(&owise), open(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, "u"));
         assert_eq!(readings(&owise), [ATTRIBUTE, OWISE]);
         for number in [199, 200, 254, 300] {
             assert_eq!(
