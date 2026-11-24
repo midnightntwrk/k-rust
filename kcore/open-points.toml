@@ -101,6 +101,15 @@ status = "decided"
 lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
 
 [[parameter]]
+name = "mint-literal-out-of-range"
+entry = "kk:t427-mint-literal-width"
+default = "residue"
+reason = "Every \\dv then denotes exactly one element, as a value must (constructor-term-value-count). The literal map is the ring map from the integers onto N-bit machine integers, which MInt's wrapping arithmetic already is, so a literal means its numeral mod 2^N whatever its magnitude or sign. That also settles the half-range literals (-1p64, 2^63 to 2^64-1) uniformly. no-value would make a value denote nothing and a literal's meaning depend on its magnitude."
+status = "decided"
+lean = "KCore reads no MInt sort today (a parameterized hooked sort)"
+differs = "krust builds the residue and marks the leaf (literal.rs:1-17); kompile accepts and writes these literals verbatim"
+
+[[parameter]]
 name = "overload-uncovered-arguments"
 entry = "kk:t407-overload-uncovered"
 reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197 and kk:t407 and checks as-written for a model."
