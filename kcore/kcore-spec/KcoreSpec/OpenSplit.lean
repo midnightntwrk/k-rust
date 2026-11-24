@@ -32,7 +32,7 @@ section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- An element in `⌈q⌉` (`reqPat`) is in the configuration sort, under any table and valuation. -/
-theorem reqPat_inhSplit (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable} {e : Valuation M} {q : Option Kore.Pattern}
+theorem reqPat_inhSplit {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {tbl : VarTable} {e : Valuation M} {q : Option Kore.Pattern}
     {m : M} (hm : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) q)).interpret I e m)
     (tbl' : VarTable) (e' : Valuation M) :
     (KoreAML.inhOf (KoreAML.trSort tbl' (srtOf c topCellSort))).interpret I e' m := by
