@@ -553,6 +553,10 @@ pub(in crate::inner) mod configuration {
         /// `S ::= KConfigVar` and `S ::= #KVariable`: a configuration variable and a variable
         /// stand at the sort.
         pub(in crate::inner) variable_subsorts: bool,
+        /// `S ::= KBott`: a `#token` literal, a `KBott`, stands at the sort, as in a rule. A
+        /// cell's initial value is a term of the rule language, so a literal stands wherever a
+        /// rule's literal does ([`rule_member_productions`]' `bottom_subsort`).
+        pub(in crate::inner) bottom_subsort: bool,
         /// The cast productions of [`CastTarget::member`](super::CastTarget::member).
         pub(in crate::inner) casts: bool,
     }
@@ -576,27 +580,38 @@ pub(in crate::inner) mod configuration {
                 bracket: true,
                 kitem_subsort: true,
                 variable_subsorts: true,
+                bottom_subsort: true,
                 casts: true,
             },
             SortRole::Kernel(S::KLabel | S::KList | S::KString) => ConfigurationMemberProductions {
                 bracket: true,
                 kitem_subsort: false,
                 variable_subsorts: true,
+                bottom_subsort: true,
                 casts: true,
             },
-            SortRole::Kernel(
-                S::Bool | S::K | S::KItem | S::Bag | S::Cell | S::KBott | S::KConfigVar,
-            ) => ConfigurationMemberProductions {
+            SortRole::Kernel(S::Bool) => ConfigurationMemberProductions {
                 bracket: true,
                 kitem_subsort: false,
                 variable_subsorts: false,
+                bottom_subsort: true,
                 casts: false,
             },
+            SortRole::Kernel(S::K | S::KItem | S::Bag | S::Cell | S::KBott | S::KConfigVar) => {
+                ConfigurationMemberProductions {
+                    bracket: true,
+                    kitem_subsort: false,
+                    variable_subsorts: false,
+                    bottom_subsort: false,
+                    casts: false,
+                }
+            }
             SortRole::RigidVariable | SortRole::Scaffolding | SortRole::Nat => {
                 ConfigurationMemberProductions {
                     bracket: false,
                     kitem_subsort: false,
                     variable_subsorts: false,
+                    bottom_subsort: false,
                     casts: false,
                 }
             }
@@ -807,6 +822,7 @@ mod tests {
                     bracket: false,
                     kitem_subsort: false,
                     variable_subsorts: false,
+                    bottom_subsort: false,
                     casts: false,
                 },
                 "{numeral}"

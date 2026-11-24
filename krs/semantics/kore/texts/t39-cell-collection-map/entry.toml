@@ -2,7 +2,7 @@ id = "t39-cell-collection-map"
 kind = "text"
 subject = "A cell collection declared multiplicity=\"*\" type=\"Map\": what its instances are, how a rule that names an instance's key cell finds it, and what two instances with one key are."
 retro = ["S6"]
-rests_on = ["kk:t36-map-concat"]
+rests_on = ["kk:t34-collection-values", "kk:t36-map-concat", "kk:t405-hook-attribute"]
 
 [text]
 files = ["t39-cell-collection-map.k"]
@@ -12,14 +12,16 @@ frontend = "as-ruled"
 [ruling]
 status = "settled"
 form = "means"
-statement = "The <acct> cells under <accts> are a collection of any number of instances, read as a map whose key is the content of an instance's first sub-cell <id> and whose value is the whole instance. A rule that names <id> I matches the instance whose key is I, the other instances being the rest of the collection; so in a configuration with the instances of keys 1 and 2, get(2) steps to r of the <bal> of the instance of key 2. What two instances with one key are is not said by the manual; it is ruled at the level of the kompiled sentences."
+statement = "The <acct> cells under <accts> are a collection of any number of instances, a Map whose key is the content of an instance's first sub-cell <id> and whose value is the whole instance: a finite map, given by its bindings and not their order. A rule that names <id> I matches the instance whose key is I, the other instances being the rest of the collection; so in a configuration with the instances of keys 1 and 2, get(2) steps to r of the <bal> of the instance of key 2. A collection never holds two instances of one key: the term that would put a second instance of a key beside the first has no value."
 reason = """
 (1) multiplicity="*" says that the cell may appear any number of times in a configuration (user_manual.md:1036-1038).
 (2) type="Map" says that the first sub-cell is the cell-key, that matching on the cells is a map lookup where the rule mentions the cell-key, and that the entire instance, the key cell and the surrounding cell included, is the cell-value (user_manual.md:1094-1103). So the collection is a map from the key cell's content to the instance, and the rule's <acct> <id> I </id> ... </acct> is the pair of key I, the other instances its frame.
-(3) The manual gives no sentence about two instances with one key."""
+(3) The tutorial states what the collection is: a Map cell collection "is represented as a Map in which the first subcell of the cell collection is the key" (1_basic/17_cell_multiplicity/README.md:90-92), which kk:t405-hook-attribute (A, D; reasons (8) and (9)) rules gives the Map sort's operations and values to the collection's own sort. It is a Map of its own sort, keyed on the first sub-cell; its values are the Map sort's, finite maps given by their bindings, whatever their order (kk:t34-collection-values). The lesson calls the remaining cells the value, where the manual says, of this very point, that the entire instance is, the cell-key included (2); the key is the same in both. The two differ only in whether the value holds the key cell, which changes no point ruled here: a binding is fixed by its key and the instance either way, and this entry takes the manual's wording, the sentence written about the value itself.
+(4) Two instances with one key. The manual gives no sentence about them. The Map sort allows no two bindings for one key, and the concatenation of two maps with a key in common is #False (domains.md:223-229; kk:t36-map-concat). So by (3) a collection with two instances of one key is no value of the sort, and the term that would build it, a second instance of a key beside the first, has no value. The manual's account agrees: a lookup by key finds one instance, and the manual gives the lookup as a faster way to do the match the rule states ("for performance", user_manual.md:1094-1097), which it is only where no two instances share a key.
+(5) The other side, weighed, is kk:t405-hook-attribute's reason (9): the storage reading of "represented as", and why the manual's de-duplication at a Set cell collection (user_manual.md:1061-1063), an open point there, does not reach a Map collection's shared key, where the manual states nothing and the one sentence that states a value is the Map sort's. That is the step most open to reversal: if the lesson is read as storage, (3)'s Map and (4) have no sentence, the last sentence of the statement and [ruling.kore] become open points (kk:t405-hook-attribute reason (9) names where they go), and (1) and (2) stand."""
 
 [ruling.kore]
-statement = "The kompiled text declares the collection's sort SortAcctCellMap with the sort hook MAP.Map, and its concatenation _AcctCellMap_ with the hook MAP.concat, its element AcctCellMapItem(IdCell, AcctCell) with MAP.element and its unit with MAP.unit (kore.txt:12, 44, 48, 24). Read as domains.md describes those hooks at a sort that carries the matching sort hook (the reading of a hook name at its sort, owner decision 2026-11-18 on retro row H9), the collection is a map from IdCell to AcctCell, and two instances of one key are a concatenation of two maps with a key in common, which has no value (kk:t36-map-concat): a configuration term holding them denotes nothing."
+statement = "The kompiled text declares the collection's sort SortAcctCellMap with the sort hook MAP.Map, and its concatenation _AcctCellMap_ with the hook MAP.concat, its element AcctCellMapItem(IdCell, AcctCell) with MAP.element and its unit with MAP.unit (kore.txt:12, 44, 48, 24), each declared with function{}() and no sentence stating a value. The collection's sort is the content of the collection cell <accts> (kore.txt:30), and the element is declared at the instance's first sub-cell's sort and the instance's sort (kore.txt:44, 26): a cell collection's sort by the written cell declarations. So what [ruling] states the written text carries only by the hook attributes at that sort, a convention keyed on the attribute and the cell declarations (kk:t405-hook-attribute [ruling.kore] (5), whose reader's test this sort passes). By [ruling] (3) and (4) the hooks state here what MAP's do at Map, with IdCell the key and AcctCell the value: .AcctCellMap is the empty map, AcctCellMapItem(k, c) the binding of k to c, the concatenation of two collections with no key in common the map of the bindings of both (kk:t36-map-concat), every element of the sort such a finite map (kk:t34-collection-values), and at two collections with a key in common the concatenation has no value: a configuration term holding two instances of one key denotes nothing."
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -35,6 +37,42 @@ quote = '''hooked-symbol Lbl'Unds'AcctCellMap'Unds'{}(SortAcctCellMap{}, SortAcc
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:227-229 (K 7.1.337)"
 quote = "You can construct a new Map consisting of key/value pairs of two Maps. The result is `#False` if the maps have keys in common (in particular, this will yield an exception during concrete execution)."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:44"
+quote = '''hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{} [function{}(), hook{}("MAP.element")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:30"
+quote = '''symbol Lbl'-LT-'accts'-GT-'{}(SortAcctCellMap{}) : SortAcctsCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:26"
+quote = '''symbol Lbl'-LT-'acct'-GT-'{}(SortIdCell{}, SortBalCell{}) : SortAcctCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/17_cell_multiplicity/README.md:90-92 (K 7.1.337)"
+quote = '''sort. A `Map` cell collection is represented as a `Map` in which the first
+subcell of the cell collection is the key and the remaining cells are the
+value.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:223-225 (K 7.1.337)"
+quote = '''The `Map` sort represents a generalized associative array. Each key can be
+paired with an arbitrary value, and can be used to reference its associated
+value. Multiple bindings for the same key are not allowed.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:227-229 (K 7.1.337)"
+quote = '''You can construct a new Map consisting of key/value pairs of two Maps. The
+result is `#False` if the maps have keys in common (in particular, this will
+yield an exception during concrete execution). This operation is O(N*log(M))'''
 
 [[ruling.basis]]
 source = "manual"

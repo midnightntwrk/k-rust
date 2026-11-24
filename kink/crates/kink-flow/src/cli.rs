@@ -248,6 +248,10 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     for line in crate::lock::stale_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
+    // A record of an implementation's answer `--locked` found missing, or that cannot be written.
+    for line in crate::answer_records::record_lines(&document) {
+        eprintln!("kink-flow: {line}");
+    }
     for line in crate::lock::lock_notes(&document) {
         eprintln!("kink-flow: {line}");
     }

@@ -756,6 +756,7 @@ mod tests {
             given: Given::Inputs,
             omits: Vec::new(),
             identity: None,
+            answers: None,
             time_ms: None,
             views: vec![view(true)],
             differences: Vec::new(),
