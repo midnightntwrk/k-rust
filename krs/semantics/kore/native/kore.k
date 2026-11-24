@@ -919,13 +919,23 @@ module KORE-NATIVE
   //     at a head);
   //   one way: that a symbol is injective (a left side that does not match below a head).
   // A fact holds where the text writes its sentence, in the forms below. Where the step needs a fact
-  // the text does not write, the answer is not fixed by the theory:
+  // the text does not write:
   //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
   //     point, open("kk:t396-ctor-attribute-alone");
   //   - the symbol carries functional{}() (one value): open("kk:t397-functional-attribute-alone");
   //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
-  //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and no entry
-  //     names the point: unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id.
+  //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
+  //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
+  //     ticket now covers differs by fact (apartWhy, oneWayWhy, oneValueWhy below):
+  //       apart: kk:t423-unstated-fact-conditional-end rules the end, a finals list whose patterns
+  //         carry the missing fact as a condition (the start inside the left side, or outside it);
+  //         this definition does not compute such a list, and every executor answers unsupported
+  //         where a conditioned end is due until its normal form is ruled (../SCHEMA.md 2.3, "The
+  //         patterns"): the interim answer;
+  //       one way: the same split, on whether the symbol is injective, is a proposal no entry
+  //         rules;
+  //       one value: t423 (7) rules that a text leaving a result's one value unstated has no end of
+  //         that kind, and no entry rules what it has: the ticket stands for that point.
   // A term of a sort that no rule has is final whatever its symbols state, so a text with no
   // rewrite axiom needs no fact (kk:t413-inj-no-subsort-pair's text: done of its start).
   //
@@ -937,12 +947,14 @@ module KORE-NATIVE
   syntax String ::= ticketUnstated()      [function, total, symbol(ticketUnstated)]
                   | priorityNotNumeral()  [function, total, symbol(priorityNotNumeral)]
                   | twoPriorities()       [function, total, symbol(twoPriorities)]
+                  | owiseBeside()         [function, total, symbol(owiseBeside)]
                   | freeSetVariable()     [function, total, symbol(freeSetVariable)]
                   | ctorAlone()           [function, total, symbol(ctorAlone)]
                   | functionalAlone()     [function, total, symbol(functionalAlone)]
   rule ticketUnstated()     => "KK-WAVE0-L3-UNSTATED"
   rule priorityNotNumeral() => "kk:t409-priority-not-numeral"
   rule twoPriorities()      => "kk:t410-two-priority-attributes"
+  rule owiseBeside()        => "kk:t424-rewrite-owise-beside-another-priority"
   rule freeSetVariable()    => "kk:t411-rewrite-free-set-variable"
   rule ctorAlone()          => "kk:t396-ctor-attribute-alone"
   rule functionalAlone()    => "kk:t397-functional-attribute-alone"
@@ -972,15 +984,23 @@ module KORE-NATIVE
   // to 9 and nothing else, is the number N in decimal: "060" is 60. owise{}() is 200; a rule with
   // neither attribute is 50. Marks that state one number give that number: two priority attributes
   // of one number ("40" and "040"), owise{}() with priority{}("200") (kk:t246-owise-prio200-agree).
+  // Marks that state two or more numbers leave the axiom's number open among them (t02 (1)); each
+  // stated number is a candidate, and section 2 reads where the choice changes an order.
   //   badNum: a priority attribute of any other form (not digits only, no argument or several, an
-  //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point.
+  //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point,
+  //     which bears where another rewrite axiom stands at the axiom's sort (badBears, section 2).
   //   unreadNum (KK-WAVE0-S2): a string literal with an escape, whose string this definition does
-  //     not decode; owise{}() with a priority of another number (kk:t02 (1), open; not read here);
-  //     owise in another form; and the axiom's standing as a rule, which the attributes
-  //     simplification (a claim, kk:t217-simp-ens) and anywhere change.
-  //   nums(Ns, K): Ns the numbers stated, K the number of priority attributes.
+  //     not decode; owise in another form than owise{}(); and the axiom's standing as a rule, which
+  //     the attributes simplification (a claim, kk:t217-simp-ens) and anywhere change.
+  //   nums(Ns, K): Ns the numbers stated, K the number of priority attributes. Where Ns holds two or
+  //     more, the axiom is of kk:t410-two-priority-attributes's form, and owise{}() beside them adds
+  //     the 200 it states to the candidates (t02 (1): owise{}() states 200 wherever it stands).
+  //   withOwise(Ns): owise{}() beside priority attributes that state the one number n of Ns, n not
+  //     200: kk:t424-rewrite-owise-beside-another-priority's form, whose candidates are n and 200
+  //     (t424 reason (2): priority-attribute and priority-owise).
 
   syntax Num ::= nums(Set, Int) [symbol(nums)]
+               | withOwise(Set) [symbol(withOwise)]
                | "badNum"       [symbol(badNum)]
                | "unreadNum"    [symbol(unreadNum)]
 
@@ -1039,7 +1059,13 @@ module KORE-NATIVE
   rule numOfMarks(marks(nums(.Set, _), true)) => nums(SetItem(200), 0)
   rule numOfMarks(marks(nums(N, K), false)) => nums(N, K) requires N =/=K .Set
   rule numOfMarks(marks(nums(N, K), true)) => nums(N, K) requires N ==K SetItem(200)
-  rule numOfMarks(marks(nums(N, _), true)) => unreadNum requires N =/=K .Set andBool N =/=K SetItem(200)
+  // owise{}() beside one other number: t424's form, the two candidates kept (resolved in section 2).
+  rule numOfMarks(marks(nums(N, _), true)) => withOwise(N)
+    requires N =/=K .Set andBool N =/=K SetItem(200) andBool size(N) <Int 2
+  // owise{}() beside two or more numbers: t410's form (t424 [ruling.kore], "where they state two"),
+  // owise's 200 a candidate beside them.
+  rule numOfMarks(marks(nums(N, K), true)) => nums(N |Set SetItem(200), K)
+    requires N =/=K .Set andBool N =/=K SetItem(200) andBool size(N) >=Int 2
   rule numOfMarks(marks(badNum, _)) => badNum
   rule numOfMarks(marks(unreadNum, _)) => unreadNum
 
@@ -1047,17 +1073,77 @@ module KORE-NATIVE
   syntax Bool ::= numLess(Int, Int) [function, total, symbol(numLess)]
   rule numLess(I, J) => I <Int J
 
-  // Two priority attributes of two numbers (kk:t410-two-priority-attributes): open wherever such
-  // a rewrite axiom stands at the start's sort, as t409 and t411 are. Its readings are each stated
-  // number and not-a-rule; not-a-rule leaves no rewrite sentence for the axiom at all, so it parts
-  // from both numbers even for an axiom alone at its sort (no rule gives no step where a rule
-  // gives one): the sentences whose form differs between the readings ([ruling.kore]) include the
-  // closure at that sort. Attributes that state one number twice ("40" and "040") are that
-  // number, and no t410 point.
-  syntax Bool ::= numbersFixed(List) [function, total, symbol(numbersFixed)]   // a List of nrule
-  rule numbersFixed(.List) => true
-  rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)
-  rule numbersFixed(ListItem(_) L) => numbersFixed(L) [owise]
+  // Marks that state two numbers (kk:t410-two-priority-attributes, two priority attributes;
+  // kk:t424-rewrite-owise-beside-another-priority, owise{}() beside a priority of another
+  // number). The readings of each entry give the axiom one of its candidates, and nothing else
+  // (t410 reason (4) and t424 reason (3) rule not-a-rule out). By t02 (1) a sentence whose form is
+  // the same under every candidate keeps it; a guard of (1) reads only which axioms of its sort
+  // have a smaller number, so the forms differ exactly where the order of two rewrite axioms of
+  // the sort differs between the candidates (t410 and t424 [ruling.kore], "Where it bears"): for an
+  // axiom of the form whose candidates range from N1 to N2, where another rewrite axiom of its sort
+  // has a number q with N1 <= q <= N2 (q = N1 or q = N2 moves a tie to a strict order). The run
+  // reads the sentences of the start's sort alone, so the check is made over the rules at that
+  // sort, and the end is the entry's open point exactly there. Elsewhere, the form alone at its
+  // sort or beside numbers outside [N1, N2] only, every sentence keeps the one form all candidates
+  // give, and the step runs (ruleList: the number it uses).
+  //
+  // Both entries rule one axiom of a form at a sort. Where the interval of one axiom of a form holds
+  // a candidate of another such axiom and no single number, whether the two vary together is
+  // ruled by neither entry (each reading of t410 is stated of an axiom, and t410's beside t424's
+  // would be a product): that is not read here, KK-WAVE0-S2. A single number q in an axiom's
+  // interval makes the order of that pair differ under every reading, so the point is open there
+  // whatever the other axioms of a form do.
+  //   candsOf(M): the numbers an axiom may have; one for an axiom whose number is fixed.
+  //   ofForm(M, F): M is of t410's form (twoNumbers) or of t424's (owisePair).
+  //   meets(Os, M, Fixed): some axiom of Os has a candidate in M's interval [least, most] (an
+  //     overlap of the two intervals); with Fixed, only an axiom of one number counts.
+  //   formMeets(Seen, Rs, F, Fixed): some axiom of form F in Rs meets another axiom (of Seen or the
+  //     rest of Rs).
+  //   orderVaries(Rs, F): the one predicate of t410's open (F = twoNumbers) and t424's (owisePair):
+  //     an axiom of the form has another axiom's one number in its interval.
+  //   numbersFixed(Rs): no interval of an axiom of either form holds a candidate of another axiom,
+  //     so every choice of candidates gives the one order, and the rules have the numbers ruleList
+  //     gives them.
+  // Attributes that state one number twice ("40" and "040") are that number, of no form.
+  syntax Form ::= "twoNumbers" [symbol(twoNumbers)]
+                | "owisePair"  [symbol(owisePair)]
+  syntax Set  ::= candsOf(Num) [function, total, symbol(candsOf)]
+  syntax Int  ::= mostOf(Set)  [function, total, symbol(mostOf)]
+  syntax Bool ::= ofForm(Num, Form)                  [function, total, symbol(ofForm)]
+                | overlaps(Set, Set)                 [function, total, symbol(overlaps)]
+                | meets(List, Num, Bool)             [function, total, symbol(meets)]   // a List of nrule
+                | formMeets(List, List, Form, Bool)  [function, total, symbol(formMeets)]
+                | orderVaries(List, Form)            [function, total, symbol(orderVaries)]
+                | numbersFixed(List)                 [function, total, symbol(numbersFixed)]
+  rule candsOf(nums(N, _)) => N
+  rule candsOf(withOwise(N)) => N |Set SetItem(200)
+  // A priority attribute of another form (kk:t409-priority-not-numeral), reached only where the
+  // axiom stands alone at the start's sort (badBears): there its guard is \bottom under every
+  // candidate and the closure holds its one disjunct (t409 [ruling.kore], "Where it bears"), so the
+  // step reads its number against no other and any candidate gives the one run. 50 is one,
+  // unread-is-50's.
+  rule candsOf(badNum) => SetItem(50)
+  rule candsOf(_) => .Set [owise]
+  // The largest of a set of Ints under numLess, through leastOf alone: no new fold over the Set.
+  rule mostOf(N) => leastOf(N) requires size(N) <Int 2
+  rule mostOf(N) => mostOf(N -Set SetItem(leastOf(N))) requires size(N) >=Int 2
+  rule ofForm(nums(N, _), twoNumbers) => size(N) >=Int 2
+  rule ofForm(withOwise(_), owisePair) => true
+  rule ofForm(_, _) => false [owise]
+  // Two intervals [least, most] meet where neither lies wholly below the other.
+  rule overlaps(C1, C2) => notBool numLess(mostOf(C1), leastOf(C2)) andBool notBool numLess(mostOf(C2), leastOf(C1))
+  rule meets(.List, _, _) => false
+  rule meets(ListItem(nrule(M2:Num, _, _)) Os, M:Num, Fixed)
+    => ((notBool Fixed orBool size(candsOf(M2)) <Int 2) andBool overlaps(candsOf(M2), candsOf(M)))
+       orBool meets(Os, M, Fixed)
+  rule meets(ListItem(_) Os, M:Num, Fixed) => meets(Os, M, Fixed) [owise]
+  rule formMeets(_, .List, _, _) => false
+  rule formMeets(Seen, ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs, F:Form, Fixed)
+    => (ofForm(M, F) andBool (meets(Seen, M, Fixed) orBool meets(Rs, M, Fixed)))
+       orBool formMeets(Seen ListItem(nrule(M, L, R)), Rs, F, Fixed)
+  rule formMeets(Seen, ListItem(_) Rs, F:Form, Fixed) => formMeets(Seen, Rs, F, Fixed) [owise]
+  rule orderVaries(Rs, F:Form) => formMeets(.List, Rs, F, true)
+  rule numbersFixed(Rs) => notBool formMeets(.List, Rs, twoNumbers, false) andBool notBool formMeets(.List, Rs, owisePair, false)
 
   // ---------------------------------------------------------------- 2. the rules at a sort
   //
@@ -1131,13 +1217,20 @@ module KORE-NATIVE
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
 
-  // The rules, each with its one number (numbersFixed held).
+  // The rules, each with one number (numbersFixed held): the least of its candidates, which is its
+  // one number where it has one. For an axiom of t410's or t424's form this is one choice among
+  // candidates that give one order: by numbersFixed no other axiom's candidate lies in its interval
+  // [N1, N2], so every other number of the sort is below N1 or above N2, and each number of
+  // [N1, N2] is smaller than, equal to and larger than the same numbers. The step reads a number
+  // only through that order (numLess, and equality in successors), so every candidate gives the
+  // same successors, the same finals and the same answer. Both forms resolve here, withOwise
+  // included: no axiom of the sort is dropped.
   syntax List ::= ruleList(List) [function, total, symbol(ruleList)]
   syntax Int  ::= leastOf(Set)   [function, total, symbol(leastOf)]
                 | leastFrom(Int, Set) [function, total, symbol(leastFrom)]
   rule ruleList(.List) => .List
-  rule ruleList(ListItem(nrule(nums(N, _), L:KorePattern, R:KorePattern)) Rs)
-    => ListItem(rl(leastOf(N), side(L), side(R))) ruleList(Rs)
+  rule ruleList(ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs)
+    => ListItem(rl(leastOf(candsOf(M)), side(L), side(R))) ruleList(Rs)
   rule ruleList(ListItem(_) Rs) => ruleList(Rs) [owise]
   rule leastOf(SetItem(I:Int) N) => leastFrom(I, N)
   rule leastOf(_) => 50 [owise]
@@ -1147,14 +1240,27 @@ module KORE-NATIVE
 
   // The order of the checks at the start's sort S. First which axioms are rules of the step at S
   // (unsupported: a rule with sort variables, an attribute that changes an axiom's standing, a
-  // number this definition does not read). Then the open points of t02's conventions at S, each of
-  // which leaves the closure at S open, and so the successors of every term of S:
-  //   kk:t409-priority-not-numeral, a rule of no number;
-  //   kk:t410-two-priority-attributes, a rule stating two numbers; its form presupposes
-  //     that every priority argument is digits only (t410 [ruling.kore]), so t409 comes first;
+  // number this definition does not read). Then the open points of t02's conventions at S, each
+  // where it bears at S (a sentence of S whose form varies with the point), which leaves the
+  // closure at S open, and so the successors of every term of S:
+  //   kk:t409-priority-not-numeral, a rule of no number, where another rewrite axiom stands at S
+  //     (badBears): its candidates (50, an integer the attribute states, and every number under
+  //     unstated) lie on both sides of every other axiom's number, so its guard, the other's and
+  //     the closure differ (t409 [ruling.kore], "Where it bears"; t02 (1)). Alone at S its guard is
+  //     \bottom under every candidate and the step runs, with the number candsOf gives it;
+  //   kk:t410-two-priority-attributes, a rule stating two numbers, where the order at S differs
+  //     between them (orderVaries); its form presupposes that every priority argument is digits
+  //     only (t410 [ruling.kore]), so t409 comes first;
+  //   kk:t424-rewrite-owise-beside-another-priority, owise{}() beside one other number, where the
+  //     order at S differs between the two (orderVaries); its form presupposes that the priority
+  //     attributes state one number (t424 [ruling.kore], else t410's point), so t410 comes first;
+  //   two rules of those forms whose candidates order each other, with no single number in an
+  //     interval: no entry rules it (numbersFixed above), unsupported(KK-WAVE0-S2);
   //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
   //     of each rule of a larger number than this one, which reads the numbers, so it comes last.
   // Then the forms slice 1 reads (unsupported otherwise).
+  syntax Bool ::= badBears(List) [function, total, symbol(badBears)]   // a List of nrule
+  rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2
   syntax Prep ::= ready(List)      [symbol(ready)]   // rl items
                 | stopWith(Answer) [symbol(stopWith)]
   syntax Prep ::= prepare(Map, Map, List, KoreSort) [function, total, symbol(prepare)]
@@ -1164,19 +1270,27 @@ module KORE-NATIVE
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSlice2()))
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => stopWith(open(priorityNotNumeral()))
-    requires notBool anyNum(Rs, unreadNum) andBool anyNum(Rs, badNum)
+    requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
   rule prepareAt(_, _, Rs) => stopWith(open(twoPriorities()))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool anyNum(Rs, badNum)
-             andBool notBool numbersFixed(Rs)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
+             andBool notBool numbersFixed(Rs) andBool orderVaries(Rs, twoNumbers)
+  rule prepareAt(_, _, Rs) => stopWith(open(owiseBeside()))
+    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
+             andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
+             andBool orderVaries(Rs, owisePair)
+  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSlice2()))
+    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
+             andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
+             andBool notBool orderVaries(Rs, owisePair)
   rule prepareAt(_, _, Rs) => stopWith(open(freeSetVariable()))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool anyNum(Rs, badNum)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool numbersFixed(Rs) andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(ticketSlice2()))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool anyNum(Rs, badNum)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
              andBool notBool allFormed(Sy, At, Rs)
   rule prepareAt(Sy, At, Rs) => ready(ruleList(Rs))
-    requires notBool anyNum(Rs, unreadNum) andBool notBool anyNum(Rs, badNum)
+    requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
              andBool allFormed(Sy, At, Rs)
 
@@ -1274,12 +1388,15 @@ module KORE-NATIVE
   rule oneValueWhy(facts(Fu, _, _, _, _), F:KoreSymbolId) => noWhy requires F in Fu
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(open(functionalAlone()))
     requires notBool F in Fu andBool symHas(At, F, #token("functional", "KoreId"))
+  // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool F in Fu andBool notBool symHas(At, F, #token("functional", "KoreId"))
   rule apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy requires dpair(F, G) in Di
   rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(open(ctorAlone()))
     requires notBool dpair(F, G) in Di
              andBool symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
+  // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
+  // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
   rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool dpair(F, G) in Di
              andBool notBool (symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId")))
@@ -1287,6 +1404,8 @@ module KORE-NATIVE
     requires F in In orBool symArity(Sy, F) ==Int 0
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(open(ctorAlone()))
     requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool symHas(At, F, #token("constructor", "KoreId"))
+  // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
+  // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool symHas(At, F, #token("constructor", "KoreId"))
   rule oneWayAll(_, .Set) => noWhy
