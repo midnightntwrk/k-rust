@@ -1,0 +1,73 @@
+id = "t414-duplicate-declaration"
+kind = "text"
+subject = "A hand-written KORE text that declares the symbol Lbla{}() : SortA{} twice, with the same sorts: whether the text is a theory at all. The class of validity conditions of a KORE definition that ask a name to be given once (a sort variable in a sentence's list, a declared sort parameter, a sort, symbol or alias name in the definition, a module name) and what an implementation does with a text that gives one twice."
+rests_on = ["kk:t412-ill-sorted-application"]
+
+[text]
+files = ["t414-duplicate-declaration.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text has no meaning: it is no valid KORE definition, and so it names no theory. Lbla is declared twice (t414-duplicate-declaration.kore:4 and :6), where a valid definition declares no symbol more than once (definition condition 3). That the two declarations give the same sorts changes nothing: the condition is on the name, not on the signature it would give.
+(2) The whole text has no meaning, not the second declaration. No sentence of KORE's text says that a repeated declaration is dropped, or that two declarations of one name are read as one; reading the text as if it declared Lbla once is reading another text, by a rule no text states. It is the same class as kk:t412-ill-sorted-application: a text that fails a validity condition is no definition, whatever else it holds.
+(3) The class: a name given twice where a valid definition gives it once. A text has no meaning where
+- a sentence's sort variable list names one sort variable twice (definition condition 1b), as axiom{R, R};
+- a symbol or alias declares one sort parameter twice (condition 2a), as symbol g{S, S}(S) : S; the declared sort parameters are the sentence's sort variable list;
+- a sort, symbol or alias is declared more than once in the definition, in any module and whether or not one module imports the other, a hooked-sort declaring a sort and a hooked-symbol a symbol; or one name is declared in two categories, as a sort SortA and a symbol SortA (condition 3);
+- two modules have one name (condition 5).
+(4) What an implementation does. It refuses the text, naming this entry (kk:t414-duplicate-declaration). It does not read one of the declarations in place of the other, nor the text without the repeated one."""
+reason = '''
+(1) The condition. A valid KORE definition conforms to the grammar and to six conditions (kore-syntax.md:301). The third is that every sort, symbol and alias has a unique name in the definition, that none is declared more than once, and that a name is not shared between categories (kore-syntax.md:309). The text declares the symbol Lbla twice (t414-duplicate-declaration.kore:4, :6), so it is no valid definition. The condition is on names: "No sort, symbol, or alias may be declared more than once" says nothing of the declared sorts, so two declarations of Lbla with the same sorts fail it as two with different sorts do. "Unique (in the definition)" is the whole definition, not a module's scope: two modules that do not import each other and declare one name fail it too.
+(2) Why a text that is no valid definition has no meaning. A theory is a signature and a set of axioms over it (introduction-to-matching-logic.tex:697-698), and a KORE text gives one by its sentences, each a single declaration (kore-syntax.md:241). KORE's text states the conditions under which a text is a valid definition and gives no reading of one that is not; nothing says that a repeated declaration is dropped, merged with the first, or read in its place. So any theory one assigned to this text would be the theory of another text, the one with a single declaration of Lbla, by a rule no text states. That is reason (4) of kk:t412-ill-sorted-application, here at the definition's level: there a sentence is no pattern, here the text is no definition.
+(3) The class. The other conditions that ask a name to be given once fail the same way. The sort variable list of any sentence contains only distinct names (definition condition 1b, kore-syntax.md:303-305); for a symbol or alias sentence that list is the declared sort parameters, which are to be distinct sort variables (condition 2a, kore-syntax.md:306-307). Module names are unique (condition 5, kore-syntax.md:315). Each is a condition of a valid definition, so a text that fails one is no definition, by (2). A hooked-sort sentence and a hooked-symbol sentence each declare a sort or a symbol (kore-syntax.md:261-262, 267-268), so they count among the declarations condition 3 counts. The other definition conditions are of other classes: whether a sort variable a sentence uses is in its list (1a), whether a declared sort has a declaration in scope (2b), an alias sentence's left and right sides (4), and the order of imports (6).
+(4) What follows for an implementation. A text with no meaning has nothing to execute or prove; reading one declaration, or the text without the second, is reading another text. So a reader refuses the text and names the ruling that says it has none, this entry.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:309 (K 7.1.337)"
+quote = "3.  Every sort, symbol, and alias must have a unique (in the definition) name. No sort, symbol, or alias may be declared more than once. Names may not be shared between categories; i.e. the same name may not be used for a sort and a symbol."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:303-305 (K 7.1.337)"
+quote = "1.  In any sentence, a. every sort variable used in the sentence appears in the sort variable list; b. the sort variable list contains only distinct sort variable names (without duplicates)."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:306-307 (K 7.1.337)"
+quote = "2.  In any symbol or alias sentence, a. the sort parameters of the declared symbol or alias are distinct sort variables;"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:315 (K 7.1.337)"
+quote = "5.  Module names are unique."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:241 (K 7.1.337)"
+quote = "A sentence is a single declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:261-268 (K 7.1.337)"
+quote = '''<sentence-hooked-sort> ::= "hooked-sort" <sort-identifier> "{" <sort-variables> "}" "[" <attributes> "]" ... <sentence-hooked-symbol> ::= "hooked-symbol" <symbol> "(" <sorts> ")" ":" <sort> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser (through the prebuilt napi binding's parseKoreDefinitionNative, 2026-11-24) parses the text: it checks the grammar, and the duplicate is no grammar fault, so its acceptance says nothing of this ruling."
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-definition.ts and census-sentences.ts: no text declares a sort, symbol or alias twice or shares a name between categories, none has two modules of one name, and none repeats a name in a sentence's sort variable list (0 of 193 for each; 79731 sentences). A control text with one fault of each kind is counted once for each."
