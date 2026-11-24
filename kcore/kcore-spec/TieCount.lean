@@ -3,8 +3,9 @@
   tie's checker (`KCore.TieCheck.tieCheck`, KcoreSpec/TieCheck.lean) decides on it, part by part.
 
   - `read`: `ok`, `read-error` (the KORE does not parse) or `refused` (the reader refuses it). A
-    refused text carries `refusals`: each refusal's reason (`RefusalReason.name`) and kind
-    (`RefusalReason.kind`, `no-meaning` or `unsupported`), as `kcore gen --refusals-json` prints them.
+    refused text carries `refusals`: each refusal's reason (`RefusalReason.name`), kind
+    (`RefusalReason.kind`: `no-meaning`, `open` or `unsupported`) and ticket (`RefusalReason.ticket`),
+    as `kcore gen --refusals-json` prints them.
   - `readings`: the finite readings `tieCheck` is run under, `Spec.lean`'s (`ReadingId`) and the
     conventions' (`ConvReading`). Default: `kk:t396#no-confusion`, `kk:t397#functional-axiom`,
     `kk:t03#applied-blocks`, `kk:t104#free-sequences` (no placeholder, and one of the two t03
@@ -166,7 +167,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let rs := Parse.refusals k
     return Json.mkObj (base ++ [("read", toJson "refused"), ("reason", toJson (r.toText.take 160).toString),
       ("refusals", Json.arr (rs.map fun r => Json.mkObj [("reason", toJson r.reason.name),
-        ("kind", toJson r.reason.kind.name)]).toArray)])
+        ("kind", toJson r.reason.kind.name), ("ticket", toJson r.reason.ticket)]).toArray)])
   | .ok d =>
     let c := d.sem
     let t1 ← IO.monoMsNow
