@@ -3216,17 +3216,12 @@ pub(crate) fn group_cell_sorts(modules: &[SemanticModule]) -> Vec<SemanticSortRe
 /// and is checked as one. Beside a transition of a smaller number it is tried
 /// only where that one does not apply, and beside one of a larger number it
 /// is tried first (kk:t211-eq-owise-prio250 reads the same sentences of an
-/// equation): both orders are single, so neither pair is refused. Unlike an
-/// `owise` equation's, the axiom kompile writes for an `owise` rewrite rule has
-/// no premise of its own (kk:t04-rule-priority-owise [ruling.kore]), so the
-/// definition kompile builds orders it by its number as the native one does
-/// ([`crate::equation_domain::first_owise_route_split`]). Beside a
+/// equation): both orders are single, so neither pair is refused. Beside a
 /// written 200 neither is tried first (kk:t248-owise-beside-prio200), so the
 /// two are a pair of one priority, which is refused where they overlap.
-/// Nothing warns of a transition above 200 that an `owise` one pre-empts: it
-/// is a transition behind one of a smaller number, which this check reports
-/// for no other pair of numbers either (only `holder-preempts-group` reports
-/// one, across packages).
+/// Nothing warns of a sentence above 200 that an `owise` one pre-empts: it is
+/// a sentence behind one of a smaller number, which the check reports for no
+/// other pair of numbers either.
 pub(crate) fn first_overlap_violation(modules: &[SemanticModule]) -> Option<OverlapViolation> {
     let siblings = Siblings::of(modules);
     let graph = &siblings.graph;
