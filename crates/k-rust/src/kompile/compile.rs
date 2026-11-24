@@ -1615,7 +1615,7 @@ mod tests {
                 artifact_digest(&artifacts.macros_kore),
             ],
             [
-                String::from("a96751327dbd0640f598a1c9382aa11a8b2c6b07910affbac2743643d89816bc",),
+                String::from("d27e4f8d0d307aa4c8a2c182259bdbc8650b68ec2f5ebfe1af602ad3d24d32a6",),
                 String::from("aee6149a0ece4bad3ea72d9e254b795eb378eed7aa7d304bcd1b7d9b6f76c847",),
                 String::from("a78f2c566b2439463a2e7ca515bbfa3f92948506583cbadaebdd507f277542bd",),
             ],
