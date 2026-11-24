@@ -1057,8 +1057,13 @@ fn a_variable_spelled_as_a_token_where_it_stands_is_reported() {
             ("Other", place),
             "{contents}"
         );
-        assert_eq!(found[0].token_sorts, ["Name"], "{contents}");
-        assert_eq!(found[0].spellings, r#"#token("Other", "Name")"#, "{contents}");
+        // DOMAINS reads `Id` tokens in programs, and `Other` is one.
+        assert_eq!(found[0].token_sorts, ["Id", "Name"], "{contents}");
+        assert_eq!(
+            found[0].spellings,
+            r#"#token("Other", "Id") or #token("Other", "Name")"#,
+            "{contents}"
+        );
     }
     for contents in [
         "<out> Other:Name </out>",
@@ -1111,4 +1116,42 @@ fn a_term_built_from_parts_reads_as_the_term_written_by_hand() {
         pattern(r#"done(SetItem(#token("Lbla","KoreId")))"#),
         "{printed}"
     );
+}
+
+/// A definition whose programs read `Id` tokens and whose `<state>` maps them, as IMP's does.
+const PROGRAM_IDS: &str = r#"requires "domains.md"
+module MAIN-SYNTAX
+  imports DOMAINS-SYNTAX
+endmodule
+module MAIN
+  imports MAIN-SYNTAX
+  imports DOMAINS
+  configuration <k> $PGM:K </k> <state> .Map </state>
+endmodule
+"#;
+
+/// `Id`'s regex is the program grammar's (`ID-SYNTAX-PROGRAM-PARSING`); the rule grammar
+/// declares `syntax Id [token]` without one. A program's configuration holds `Id` tokens read
+/// with that regex, so a pattern's `X` at a map key, where an `Id` stands, may be the
+/// identifier its author meant, and is reported; `X:Id` states a variable and is not.
+#[test]
+fn a_variable_spelled_as_a_program_token_is_reported() {
+    static CONTEXT: shared::Shared<Context> = shared::Shared::new();
+    let context =
+        CONTEXT.get(|| load_context("search-pattern/program-ids.k", PROGRAM_IDS, "MAIN"));
+    let shadowing = |contents: &str| {
+        compile_in(&context, "MAIN", contents)
+            .unwrap_or_else(|error| panic!("{contents}: {error:?}"))
+            .token_shadowing_variables
+    };
+    let found = shadowing("<state> X |-> 3 </state>");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        (found[0].name.as_str(), found[0].place.as_str()),
+        ("X", "KItem"),
+        "{found:?}"
+    );
+    assert_eq!(found[0].token_sorts, ["Id"], "{found:?}");
+    assert_eq!(found[0].spellings, r#"#token("X", "Id")"#);
+    assert!(shadowing("<state> X:Id |-> 3 </state>").is_empty());
 }
