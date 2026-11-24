@@ -455,8 +455,10 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// does not lower (`crate::pattern`, "Tokens and variables"): a K flow's case whose `[expect]
 /// ends` writes one is refused (`inputs`/`expectation-value`, the detail naming each such
 /// variable, its token and its cast), where version 55 admitted it, so it runs no mutant and
-/// kills nothing, as every refused program. Every status keeps its meaning; a corpus with no such
-/// variable writes version 55's document but for its version.
+/// kills nothing, as every refused program; and a domain pattern (`hits`, `excludes_hit`) that
+/// writes one is `invalid-pattern`, so the membership it decides is undecided
+/// (`domain-undecided`). Every status keeps its meaning; a corpus with no such variable writes
+/// version 55's document but for its version.
 pub const RUN_VERSION: u64 = 56;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
