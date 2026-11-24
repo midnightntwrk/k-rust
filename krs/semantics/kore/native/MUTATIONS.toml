@@ -1,8 +1,8 @@
 # Mutations of the native kore.k: each is a wrong reading of KORE or of the catalogue's rulings
 # (`misunderstanding`), anchored by a text found once in kore.k.
 #
-# The invariant this list is written for, once kink runs FLOW.toml (there is no kink.lock yet,
-# native/README.md "The kink flow"): every mutation is killed by a program of FLOW.toml, or is
+# The invariant this list is written for, which kink.lock records (native/README.md "The kink
+# flow"): every mutation is killed by a program of FLOW.toml, or is
 # marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
 # with `[premise: NAME, ...]`: the rulings kore.k reads (README.md) that the mutation breaks.
 #
@@ -19,9 +19,13 @@
 #     one number state that number (kk:t02-step-successors (1))
 #   final: a configuration no rule applies to is final, and the step's successors are the results
 #     of the applying rules of the least number (kk:t02-step-successors (2), kk:t06-final-configuration)
-#   t410: a rewrite axiom stating two numbers leaves the closure at its sort open: neither number
-#     is the axiom's (kk:t410-two-priority-attributes, readings priority-smaller, priority-larger,
-#     not-a-rule)
+#   t410: a rewrite axiom whose priority attributes state two numbers leaves the closure at its
+#     sort open where the order of two rewrite axioms of that sort differs between the numbers
+#     (another axiom's number q with N1 <= q <= N2): neither number is the axiom's there
+#     (kk:t410-two-priority-attributes, readings priority-smaller, priority-larger)
+#   t424: owise{}() beside priority attributes stating one number n other than 200 leaves it open
+#     where the order differs between n and 200: neither number is the axiom's there
+#     (kk:t424-rewrite-owise-beside-another-priority, readings priority-attribute, priority-owise)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -179,11 +183,15 @@ misunderstanding = "the priority attribute is ignored: every rule has the number
 
 [[mutation]]
 id = "priority-duplicate-is-clash"
-misunderstanding = "two priority attributes on one axiom never state one number, even where both spell the same number (\"40\" and \"040\"), so the axiom is t410's open point [premise: numbers]"
+misunderstanding = "two priority attributes on one axiom never state one number, even where both spell the same number (\"40\" and \"040\"), so the axiom is t410's open point, wherever it stands at the start's sort [premise: numbers]. Restated for t410's narrowed open (KK-FOLLOWUP): an axiom whose two attributes are taken for two numbers of one value orders as that one number, so the misunderstanding is observable only with t410's former reach, open wherever the form stands; the first edit makes such an axiom of t410's form, the second opens t410's form whatever the order (the reading t410 held before not-a-rule was dropped)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)"
-  replace = "rule numbersFixed(ListItem(nrule(nums(N, K), _, _)) L) => K <Int 2 andBool size(N) <=Int 1 andBool numbersFixed(L)"
+  find = "rule ofForm(nums(N, _), twoNumbers) => size(N) >=Int 2"
+  replace = "rule ofForm(nums(N, K), twoNumbers) => size(N) >=Int 2 orBool K >=Int 2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> (ofForm(M, F) andBool (meets(Seen, M, Fixed) orBool meets(Rs, M, Fixed)))"
+  replace = "=> (ofForm(M, F) andBool (F ==K twoNumbers orBool meets(Seen, M, Fixed) orBool meets(Rs, M, Fixed)))"
 
 # --- the step (t02 (2), t06) ------------------------------------------------------------------
 
@@ -199,11 +207,11 @@ misunderstanding = "a configuration to which no rule applies steps to itself, so
 
 [[mutation]]
 id = "priority-smaller-wins"
-misunderstanding = "of two numbers one axiom states, the smaller is its number (t410's reading priority-smaller taken as the ruling), where t410 leaves the point open [premise: t410]"
+misunderstanding = "of two numbers one axiom states, the smaller is its number (t410's reading priority-smaller taken as the ruling), where t410 leaves the point open [premise: t410]. Restated for t410's narrowed open (KK-FOLLOWUP): the edit is at ofForm, the test of t410's form, as numbersFixed is no longer a fold over the rules' numbers; no axiom is of the form, and ruleList gives it the least of its numbers"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)"
-  replace = "rule numbersFixed(ListItem(nrule(nums(_, _), _, _)) L) => numbersFixed(L)"
+  find = "rule ofForm(nums(N, _), twoNumbers) => size(N) >=Int 2"
+  replace = "rule ofForm(nums(_, _), twoNumbers) => false"
 
 [[mutation]]
 id = "priority-larger-wins"
@@ -212,3 +220,21 @@ misunderstanding = "of two numbers one axiom states, the larger is its number (t
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, K), false)) => nums(N, K) requires N =/=K .Set"
   replace = "rule numOfMarks(marks(nums(N, K), false)) => nums(#if size(N) ==Int 2 #then N -Set SetItem(leastOf(N)) #else N #fi, K) requires N =/=K .Set"
+
+# --- t424's open point --------------------------------------------------------------------------
+
+[[mutation]]
+id = "owise-pair-has-attribute-number"
+misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom the attribute's number (t424's reading priority-attribute taken as the ruling), where t424 leaves the point open [premise: t424]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule numOfMarks(marks(nums(N, _), true)) => withOwise(N)"
+  replace = "rule numOfMarks(marks(nums(N, K), true)) => nums(N, K)"
+
+[[mutation]]
+id = "owise-pair-has-200"
+misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom owise's 200 (t424's reading priority-owise taken as the ruling), where t424 leaves the point open [premise: t424]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule numOfMarks(marks(nums(N, _), true)) => withOwise(N)"
+  replace = "rule numOfMarks(marks(nums(N, K), true)) => nums(SetItem(200), K)"

@@ -18,6 +18,15 @@
 //     module.
 //   - malformed/<id>/: every malformed program with `end.toml`, which holds by hand its module and
 //     its end, in `[end]`, in the form of `[ruling.kore].end`. Its text is `<id>.kore`.
+// One rule leaves a program unwritten, by name (`CONDITIONED_END_WAITS`): a `finals` end one of
+// whose patterns is no term (an application of symbols to terms, a variable or a domain value),
+// read through the binding's KORE parser (`parseKore`) and judged on its typed KORE JSON. Under
+// ../SCHEMA.md 2.3 ("The patterns") such a pattern carries a condition (`\and{S}(T, \ceil(..))`,
+// `\and{S}(T, \not(..))`), and the normal form by which a conditioned end is matched is not ruled
+// yet, so every executor answers `unsupported` where one is due: the native kore.k's answer there
+// is no end the entry states, and the document waits for that ruling. Such a program is named on
+// stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
+//
 // The answer term (done, open, refused, unsupported) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
 // back as that term (parseKast, kastFirstDifference); a final pattern is read by kore.k's grammar
@@ -51,6 +60,22 @@ interface Binding {
   kastFirstDifference(left: Kast, right: Kast): unknown;
   printKast(kast: Kast): string;
   parseKast(source: string): { kast: Kast };
+  parseKore(source: string): { kore: { term: KorePattern } };
+}
+
+// Typed KORE JSON v1 as the binding gives it; only the tags and the arguments of an application
+// are read here.
+type KorePattern = { tag: string; args?: KorePattern[] };
+
+// The rule that leaves a program unwritten (the head of this file).
+const CONDITIONED_END_WAITS =
+  "a conditioned finals end waits for the normal-form ruling (../SCHEMA.md 2.3, \"The patterns\")";
+
+// A term: an application of symbols to terms, a variable, or a domain value. Any other node is a
+// connective, and a finals pattern holding one carries a condition.
+function isTerm(p: KorePattern): boolean {
+  if (p.tag === "App") return (p.args ?? []).every(isTerm);
+  return p.tag === "EVar" || p.tag === "DV";
 }
 
 interface End {
@@ -116,8 +141,22 @@ function sortedDirs(dir: string): string[] {
     .sort();
 }
 
+// Whether an end waits under CONDITIONED_END_WAITS: a finals pattern that is no term.
+function conditioned(binding: Binding, end: End, where: string): boolean {
+  return (end.finals ?? []).some((p, i) => {
+    let term: KorePattern;
+    try {
+      term = binding.parseKore(p).kore.term;
+    } catch (e) {
+      throw new Refusal(`${where}.finals[${i}]: the binding does not read it as KORE: ${e}`);
+    }
+    return !isTerm(term);
+  });
+}
+
 // The programs: entries with an end, then malformed programs with end.toml, each sorted by name.
-function programs(binding: Binding): Program[] {
+// `waiting` receives the program directories CONDITIONED_END_WAITS leaves unwritten.
+function programs(binding: Binding, waiting: Set<string>): Program[] {
   const out: Program[] = [];
   for (const name of sortedDirs("texts")) {
     const id = `texts/${name}`;
@@ -134,7 +173,13 @@ function programs(binding: Binding): Program[] {
     }
     const modules = binding.KoreDefinition.parse(read(path.join(id, files[0]))).moduleNames();
     if (modules.length !== 1) throw new Refusal(`${id}/${files[0]}: ${modules.length} modules; the module is the text's one module`);
-    out.push({ id, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: endOf(end, `${id}/entry.toml ruling.kore.end`) });
+    const where = `${id}/entry.toml ruling.kore.end`;
+    const parsed = endOf(end, where);
+    if (conditioned(binding, parsed, where)) {
+      waiting.add(id);
+      continue;
+    }
+    out.push({ id, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed });
   }
   for (const name of sortedDirs("malformed")) {
     const id = `malformed/${name}`;
@@ -147,7 +192,13 @@ function programs(binding: Binding): Program[] {
     const text = `${name}.kore`;
     const modules = binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames();
     if (!modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
-    out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: endOf(doc.end, `${id}/end.toml end`) });
+    const where = `${id}/end.toml end`;
+    const parsed = endOf(doc.end, where);
+    if (conditioned(binding, parsed, where)) {
+      waiting.add(id);
+      continue;
+    }
+    out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed });
   }
   return out;
 }
@@ -233,8 +284,9 @@ function main(): number {
   }
   let progs: Program[];
   const docs = new Map<string, string>();
+  const waiting = new Set<string>();
   try {
-    progs = programs(binding);
+    progs = programs(binding, waiting);
     for (const p of progs) docs.set(`${p.id}/kore-k.toml`, documentOf(binding, kore, p));
   } catch (e) {
     if (e instanceof Refusal) {
@@ -243,6 +295,7 @@ function main(): number {
     }
     throw e;
   }
+  for (const id of waiting) process.stdout.write(`waiting: ${id} (${CONDITIONED_END_WAITS})\n`);
   if (!check) {
     for (const [file, text] of docs) fs.writeFileSync(path.join(corpusRoot, file), text);
     process.stdout.write(`wrote ${docs.size} documents\n`);
@@ -263,7 +316,8 @@ function main(): number {
     for (const name of sortedDirs(dir)) {
       const file = `${dir}/${name}/kore-k.toml`;
       if (fs.existsSync(path.join(corpusRoot, file)) && !docs.has(file)) {
-        process.stdout.write(`unwritten: ${file} (no end states it)\n`);
+        const why = waiting.has(`${dir}/${name}`) ? CONDITIONED_END_WAITS : "no end states it";
+        process.stdout.write(`unwritten: ${file} (${why})\n`);
         differ++;
       }
     }
