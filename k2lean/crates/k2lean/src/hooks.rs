@@ -1,7 +1,11 @@
 //! The hook registry: which hand-written prelude definition implements each K hook.
 //!
-//! Selection is by hook name only (the `hook{}("...")` attribute of the KORE symbol); the
-//! generator never looks at a symbol's K name to decide its meaning.
+//! [`lookup`] selects by hook name only (the `hook{}("...")` attribute of the KORE symbol); the
+//! generator never looks at a symbol's K name to decide its meaning. A hooked symbol's
+//! implementation ([`implementation`], [`for_symbol`]) also looks at its result sort, for the one
+//! hook whose meaning is not settled at every sort it is declared at: `SET.concat` at a sort that
+//! is a cell collection's sort ([`crate::ir::Def::cell_collection_sorts`]) is left unimplemented,
+//! with its reason ([`open_reading`]).
 
 #[derive(Clone, Debug)]
 pub struct HookImpl {
@@ -151,11 +155,38 @@ pub fn lookup(hook: &str) -> Option<HookImpl> {
     Some(HookImpl { lean, partial })
 }
 
-/// The implementation for a hooked symbol: by hook name, and for the impure namespaces (`IO`,
-/// impure `KREFLECTION` and `INT.rand`) the undefined function of the symbol's arity (a closed
-/// model has no outside world; see `KPrelude.IOHook`).
-pub fn for_symbol(d: &crate::ir::SymbolDecl) -> Option<HookImpl> {
+/// Why the hooked symbol `d` of `def` has no implementation although the library implements its
+/// hook: `SET.concat` whose result sort is a cell collection's sort. At the library `Set` the
+/// value of a concatenation of overlapping sets is settled (kk:t405-hook-attribute
+/// [ruling.kore] (4): there is none, which `SetHook.concat`, partial, implements); at a cell
+/// collection's sort it is open (kk:t207 (5)), and `SetHook.concat` would pick one reading.
+pub fn open_reading(def: &crate::ir::Def, d: &crate::ir::SymbolDecl) -> Option<String> {
     let h = d.hook()?;
+    let sort = d.result.name()?;
+    (h == "SET.concat" && def.cell_collection_sorts.contains(sort)).then(|| {
+        format!(
+            "hook {h} at the cell collection sort {sort}: its value at an overlap is open (kk:t207)"
+        )
+    })
+}
+
+/// The library implementation of the hooked symbol `d` of `def`: [`lookup`] of its hook, unless
+/// [`open_reading`] gives a reason to leave it unimplemented.
+pub fn implementation(def: &crate::ir::Def, d: &crate::ir::SymbolDecl) -> Option<HookImpl> {
+    if open_reading(def, d).is_some() {
+        return None;
+    }
+    lookup(&d.hook()?)
+}
+
+/// The implementation for a hooked symbol: its library [`implementation`], and for the impure
+/// namespaces (`IO`, impure `KREFLECTION` and `INT.rand`) the undefined function of the symbol's
+/// arity (a closed model has no outside world; see `KPrelude.IOHook`).
+pub fn for_symbol(def: &crate::ir::Def, d: &crate::ir::SymbolDecl) -> Option<HookImpl> {
+    let h = d.hook()?;
+    if open_reading(def, d).is_some() {
+        return None;
+    }
     if let Some(i) = lookup(&h) {
         return Some(i);
     }
@@ -257,5 +288,77 @@ fn by_theorem(n: &'static str) -> &'static str {
         "KPrelude.IntHook.sub" => "KPrelude.IntHook.sub_eq",
         "KPrelude.IntHook.mul" => "KPrelude.IntHook.mul_eq",
         _ => n,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::Def;
+    use std::collections::BTreeSet;
+
+    fn load(path: &str) -> Def {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        crate::ir::load(
+            &std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display())),
+        )
+        .unwrap()
+    }
+
+    /// The symbol of `def` hooked `hook` whose result sort is `sort`.
+    fn hooked<'a>(def: &'a Def, hook: &str, sort: &str) -> &'a crate::ir::SymbolDecl {
+        def.symbols
+            .values()
+            .find(|d| d.hook().as_deref() == Some(hook) && d.result.name() == Some(sort))
+            .unwrap_or_else(|| panic!("no {hook} at {sort}"))
+    }
+
+    #[test]
+    fn set_concat_at_a_cell_collection_sort_is_left_unimplemented_for_kk_t207() {
+        let def = load("../../../crates/k-rust-kore/tests/fixtures/cell-collection-set.kore");
+        assert!(def.cell_collection_sorts.contains("SortXCellSet"));
+        let concat = hooked(&def, "SET.concat", "SortXCellSet");
+        assert!(lookup("SET.concat").is_some(), "lookup stays keyed by name");
+        assert!(implementation(&def, concat).is_none());
+        assert!(for_symbol(&def, concat).is_none());
+        let why = open_reading(&def, concat).unwrap();
+        assert!(
+            why.contains("kk:t207") && why.contains("SortXCellSet"),
+            "{why}"
+        );
+        // the collection's other hooks keep their implementation
+        let element = hooked(&def, "SET.element", "SortXCellSet");
+        assert_eq!(
+            for_symbol(&def, element).map(|i| i.lean),
+            Some("KPrelude.SetHook.element")
+        );
+        // the generator reports it as it reports a hook it does not implement: a parameter of
+        // the library, with the reason
+        let m = crate::model::Model::build(&def).unwrap();
+        let roots = BTreeSet::from([concat.name.clone()]);
+        let g = crate::funcs::generate(&def, &m, &roots).unwrap();
+        assert_eq!(g.fns[&concat.name].lean, "Hooks.«SET.concat»");
+        assert!(g.params.iter().any(|(p, _, _)| p == "SET.concat"));
+        assert!(
+            g.notes
+                .iter()
+                .any(|n| n.contains("parameter of the library") && n.contains("kk:t207")),
+            "{:?}",
+            g.notes
+        );
+    }
+
+    #[test]
+    fn set_concat_at_the_library_set_keeps_set_hook_concat() {
+        let def = load("../../tests/fixtures/counter/definition.kore");
+        assert!(!def.cell_collection_sorts.contains("SortSet"));
+        let concat = hooked(&def, "SET.concat", "SortSet");
+        assert!(open_reading(&def, concat).is_none());
+        let i = for_symbol(&def, concat).unwrap();
+        assert_eq!((i.lean, i.partial), ("KPrelude.SetHook.concat", true));
+        assert_eq!(
+            implementation(&def, concat).map(|i| i.lean),
+            Some("KPrelude.SetHook.concat")
+        );
     }
 }

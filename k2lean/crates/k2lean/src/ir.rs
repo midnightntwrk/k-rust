@@ -4,7 +4,7 @@
 //! only needs a small tree it can match on by value, so the parsed definition is converted once.
 
 use k_rust_kore::kore::ast::{self, Pattern, Sentence, Sort};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A sort: a name applied to arguments, or a sort variable.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -304,6 +304,10 @@ pub struct Def {
     pub symbols: BTreeMap<String, SymbolDecl>,
     pub axioms: Vec<AxiomDecl>,
     pub attrs: Attrs,
+    /// The hooked sorts that are a cell collection's sort by kk:t405-hook-attribute
+    /// [ruling.kore] (5)'s reader test (`k_rust_kore::kore::query::cell_collection_sort`), read
+    /// from the parsed text: a hook's meaning may depend on it (`hooks::open_reading`).
+    pub cell_collection_sorts: BTreeSet<String>,
 }
 
 pub fn load(text: &str) -> Result<Def, String> {
@@ -312,6 +316,20 @@ pub fn load(text: &str) -> Result<Def, String> {
         attrs: attrs(&d.attributes),
         ..Default::default()
     };
+    // a collection sort is hooked, so only the hooked sorts are tested
+    out.cell_collection_sorts = d
+        .modules
+        .iter()
+        .flat_map(|m| &m.sentences)
+        .filter_map(|s| match s {
+            Sentence::SortDeclaration {
+                hooked: true, name, ..
+            } => Some(name),
+            _ => None,
+        })
+        .filter(|name| k_rust_kore::kore::query::cell_collection_sort(&d, name))
+        .cloned()
+        .collect();
     let mut index = 0usize;
     for m in &d.modules {
         for s in &m.sentences {

@@ -1538,7 +1538,7 @@ fn simplification_calls(
         }
         let generable = rest.iter().all(|f| {
             let sym = &def.symbols[f];
-            hooks::for_symbol(sym).is_some()
+            hooks::for_symbol(def, sym).is_some()
                 || (eqs.contains_key(f)
                     && sym.args.iter().all(|s| sort_name(s).is_some())
                     && sort_name(&sym.result).is_some())
@@ -1573,7 +1573,7 @@ pub fn generate_with(
                 continue;
             }
             let sym = &def.symbols[&f];
-            if hooks::for_symbol(sym).is_some() {
+            if hooks::for_symbol(def, sym).is_some() {
                 continue;
             }
             let mut cs = BTreeSet::new();
@@ -1614,7 +1614,7 @@ pub fn generate_with(
         let sym = &def.symbols[f];
         let args: Option<Vec<String>> = sym.args.iter().map(sort_name).collect();
         let result = sort_name(&sym.result);
-        if let Some(h) = hooks::for_symbol(sym) {
+        if let Some(h) = hooks::for_symbol(def, sym) {
             // parametric hooks (`#if`) get their sorts at the use site; record a generic entry
             let (args, result) = match (args, result) {
                 (Some(a), Some(r)) => (a, r),
@@ -1657,7 +1657,11 @@ pub fn generate_with(
             // equations: unconstrained by the definition, so a parameter of the library (every
             // theorem then holds for every implementation of it), never an axiom
             let (field, why) = match sym.hook() {
-                Some(h) => (h.clone(), format!("hook {h} has no implementation")),
+                Some(h) => {
+                    let why = hooks::open_reading(def, sym)
+                        .unwrap_or_else(|| format!("hook {h} has no implementation"));
+                    (h, why)
+                }
                 None => (
                     format!("fn.{}", names::demangle(f)),
                     "no equations, no hook".to_string(),

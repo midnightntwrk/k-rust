@@ -1183,7 +1183,7 @@ fn emit(
         let Some(sb) = b.fns.get(sym) else {
             return false;
         };
-        crate::hooks::for_symbol(&a.def.symbols[sym]).is_none()
+        crate::hooks::for_symbol(&a.def, &a.def.symbols[sym]).is_none()
             && sb.lean == sig.lean
             && sb.args == sig.args
             && sb.result == sig.result
