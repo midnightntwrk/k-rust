@@ -992,17 +992,27 @@ module KORE-NATIVE
   //   unreadNum (KK-WAVE0-S2): a string literal with an escape, whose string this definition does
   //     not decode; owise in another form than owise{}(); and the axiom's standing as a rule, which
   //     the attributes simplification (a claim, kk:t217-simp-ens) and anywhere change.
-  //   nums(Ns, K): Ns the numbers stated, K the number of priority attributes. Where Ns holds two or
-  //     more, the axiom is of kk:t410-two-priority-attributes's form, and owise{}() beside them adds
-  //     the 200 it states to the candidates (t02 (1): owise{}() states 200 wherever it stands).
-  //   withOwise(Ns): owise{}() beside priority attributes that state the one number n of Ns, n not
-  //     200: kk:t424-rewrite-owise-beside-another-priority's form, whose candidates are n and 200
-  //     (t424 reason (2): priority-attribute and priority-owise).
+  //   nums(Ns, K, Sp): Ns the numbers stated, K the number of priority attributes, Sp their span.
+  //     Where Ns holds two or more, the axiom is of kk:t410-two-priority-attributes's form, and
+  //     owise{}() beside them adds the 200 it states to the candidates (t02 (1): owise{}() states
+  //     200 wherever it stands).
+  //   withOwise(Ns, Sp): owise{}() beside priority attributes that state the one number n of Ns, n
+  //     not 200: kk:t424-rewrite-owise-beside-another-priority's form, whose candidates are n and
+  //     200 (t424 reason (2): priority-attribute and priority-owise). Sp is the span of Ns.
+  // The span: span(Lo, Hi), the least and the largest of the numbers stated, under numLess, or
+  // noSpan where none is stated. It is gathered with the numbers, as the attribute List is read
+  // (priorityText, addNum, numOfMarks), so that no rule takes a number out of the Set: the Set
+  // serves size, |Set and ==K only. Each Num built has the span of its Set (priorityText: one
+  // number, its own span; addNum: the union of two sets, whose least is the lesser of their
+  // least, and largest the greater of their largest, joinSpan; numOfMarks: each Set it builds
+  // with the span it builds beside it).
 
-  syntax Num ::= nums(Set, Int) [symbol(nums)]
-               | withOwise(Set) [symbol(withOwise)]
-               | "badNum"       [symbol(badNum)]
-               | "unreadNum"    [symbol(unreadNum)]
+  syntax Span ::= "noSpan"       [symbol(noSpan)]
+                | span(Int, Int) [symbol(span)]   // the least and the largest, under numLess
+  syntax Num ::= nums(Set, Int, Span) [symbol(nums)]
+               | withOwise(Set, Span) [symbol(withOwise)]
+               | "badNum"             [symbol(badNum)]
+               | "unreadNum"          [symbol(unreadNum)]
 
   syntax String ::= kstring(KoreString) [function, total, hook(STRING.token2string), symbol(kstring)]
   syntax String ::= unquote(String)     [function, total, symbol(unquote)]
@@ -1023,7 +1033,7 @@ module KORE-NATIVE
   rule priorityArg(.KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns)) => priorityText(unquote(kstring(S)))
   rule priorityArg(_, _) => badNum [owise]
   rule priorityText(S) => unreadNum requires findString(S, "\\", 0) >=Int 0
-  rule priorityText(S) => nums(SetItem(String2Int(S)), 1)
+  rule priorityText(S) => nums(SetItem(String2Int(S)), 1, span(String2Int(S), String2Int(S)))
     requires findString(S, "\\", 0) <Int 0 andBool digitsOnly(S)
   rule priorityText(S) => badNum
     requires findString(S, "\\", 0) <Int 0 andBool notBool digitsOnly(S)
@@ -1035,9 +1045,9 @@ module KORE-NATIVE
   rule addNum(unreadNum, _) => unreadNum
   rule addNum(badNum, unreadNum) => unreadNum
   rule addNum(badNum, _) => badNum [owise]
-  rule addNum(nums(_, _), unreadNum) => unreadNum
-  rule addNum(nums(_, _), badNum) => badNum
-  rule addNum(nums(N1, K1), nums(N2, K2)) => nums(N1 |Set N2, K1 +Int K2)
+  rule addNum(nums(_, _, _), unreadNum) => unreadNum
+  rule addNum(nums(_, _, _), badNum) => badNum
+  rule addNum(nums(N1, K1, Sp1), nums(N2, K2, Sp2)) => nums(N1 |Set N2, K1 +Int K2, joinSpan(Sp1, Sp2))
 
   rule marksOf(.List, M) => M
   rule marksOf(ListItem(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) L, marks(N, O))
@@ -1054,24 +1064,40 @@ module KORE-NATIVE
 
   syntax Num ::= numOf(List)      [function, total, symbol(numOf)]   // an axiom's attributes
                | numOfMarks(Marks) [function, total, symbol(numOfMarks)]
-  rule numOf(As) => numOfMarks(marksOf(As, marks(nums(.Set, 0), false)))
-  rule numOfMarks(marks(nums(.Set, _), false)) => nums(SetItem(50), 0)
-  rule numOfMarks(marks(nums(.Set, _), true)) => nums(SetItem(200), 0)
-  rule numOfMarks(marks(nums(N, K), false)) => nums(N, K) requires N =/=K .Set
-  rule numOfMarks(marks(nums(N, K), true)) => nums(N, K) requires N ==K SetItem(200)
+  // A number is stated exactly where the span is span(_, _): noSpan is the span of .Set alone, so
+  // the rules below tell the two apart by the span, and match no Set.
+  rule numOf(As) => numOfMarks(marksOf(As, marks(nums(.Set, 0, noSpan), false)))
+  rule numOfMarks(marks(nums(_, _, noSpan), false)) => nums(SetItem(50), 0, span(50, 50))
+  rule numOfMarks(marks(nums(_, _, noSpan), true)) => nums(SetItem(200), 0, span(200, 200))
+  rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), false)) => nums(N, K, span(Lo, Hi))
+  rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), true)) => nums(N, K, span(Lo, Hi)) requires N ==K SetItem(200)
   // owise{}() beside one other number: t424's form, the two candidates kept (resolved in section 2).
-  rule numOfMarks(marks(nums(N, _), true)) => withOwise(N)
-    requires N =/=K .Set andBool N =/=K SetItem(200) andBool size(N) <Int 2
+  rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))
+    requires N =/=K SetItem(200) andBool size(N) <Int 2
   // owise{}() beside two or more numbers: t410's form (t424 [ruling.kore], "where they state two"),
   // owise's 200 a candidate beside them.
-  rule numOfMarks(marks(nums(N, K), true)) => nums(N |Set SetItem(200), K)
-    requires N =/=K .Set andBool N =/=K SetItem(200) andBool size(N) >=Int 2
+  rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), true)) => nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))
+    requires N =/=K SetItem(200) andBool size(N) >=Int 2
   rule numOfMarks(marks(badNum, _)) => badNum
   rule numOfMarks(marks(unreadNum, _)) => unreadNum
 
   // The order of the numbers: rules are tried in increasing numerical order (t02 (1)).
   syntax Bool ::= numLess(Int, Int) [function, total, symbol(numLess)]
   rule numLess(I, J) => I <Int J
+
+  // The span of a union of two sets of numbers: the lesser of the two least, the greater of the
+  // two largest; noSpan, the span of .Set, adds nothing. numLess is a total order, so the lesser
+  // and the greater of two numbers are each one of them, whatever the order of the arguments.
+  syntax Span ::= joinSpan(Span, Span) [function, total, symbol(joinSpan)]
+  syntax Int  ::= lesser(Int, Int)     [function, total, symbol(lesser)]
+                | greater(Int, Int)    [function, total, symbol(greater)]
+  rule joinSpan(noSpan, Sp) => Sp
+  rule joinSpan(span(Lo, Hi), noSpan) => span(Lo, Hi)
+  rule joinSpan(span(Lo1, Hi1), span(Lo2, Hi2)) => span(lesser(Lo1, Lo2), greater(Hi1, Hi2))
+  rule lesser(I, J) => I requires notBool numLess(J, I)
+  rule lesser(I, J) => J requires numLess(J, I)
+  rule greater(I, J) => I requires notBool numLess(I, J)
+  rule greater(I, J) => J requires numLess(I, J)
 
   // Marks that state two numbers (kk:t410-two-priority-attributes, two priority attributes;
   // kk:t424-rewrite-owise-beside-another-priority, owise{}() beside a priority of another
@@ -1093,7 +1119,9 @@ module KORE-NATIVE
   // would be a product): that is not read here, KK-WAVE0-S2. A single number q in an axiom's
   // interval makes the order of that pair differ under every reading, so the point is open there
   // whatever the other axioms of a form do.
-  //   candsOf(M): the numbers an axiom may have; one for an axiom whose number is fixed.
+  //   candsOf(M): the numbers an axiom may have; one for an axiom whose number is fixed. Only its
+  //     size is read.
+  //   spanOf(M): the least and the largest of candsOf(M), as Ints (the span above).
   //   ofForm(M, F): M is of t410's form (twoNumbers) or of t424's (owisePair).
   //   meets(Os, M, Fixed): some axiom of Os has a candidate in M's interval [least, most] (an
   //     overlap of the two intervals); with Fixed, only an axiom of one number counts.
@@ -1108,15 +1136,17 @@ module KORE-NATIVE
   syntax Form ::= "twoNumbers" [symbol(twoNumbers)]
                 | "owisePair"  [symbol(owisePair)]
   syntax Set  ::= candsOf(Num) [function, total, symbol(candsOf)]
-  syntax Int  ::= mostOf(Set)  [function, total, symbol(mostOf)]
+  syntax Span ::= spanOf(Num)  [function, total, symbol(spanOf)]
+  syntax Int  ::= leastOf(Span) [function, total, symbol(leastOf)]
+                | mostOf(Span)  [function, total, symbol(mostOf)]
   syntax Bool ::= ofForm(Num, Form)                  [function, total, symbol(ofForm)]
-                | overlaps(Set, Set)                 [function, total, symbol(overlaps)]
+                | overlaps(Span, Span)               [function, total, symbol(overlaps)]
                 | meets(List, Num, Bool)             [function, total, symbol(meets)]   // a List of nrule
                 | formMeets(List, List, Form, Bool)  [function, total, symbol(formMeets)]
                 | orderVaries(List, Form)            [function, total, symbol(orderVaries)]
                 | numbersFixed(List)                 [function, total, symbol(numbersFixed)]
-  rule candsOf(nums(N, _)) => N
-  rule candsOf(withOwise(N)) => N |Set SetItem(200)
+  rule candsOf(nums(N, _, _)) => N
+  rule candsOf(withOwise(N, _)) => N |Set SetItem(200)
   // A priority attribute of another form (kk:t409-priority-not-numeral), reached only where the
   // axiom stands alone at the start's sort (badBears): there its guard is \bottom under every
   // candidate and the closure holds its one disjunct (t409 [ruling.kore], "Where it bears"), so the
@@ -1124,17 +1154,32 @@ module KORE-NATIVE
   // unread-is-50's.
   rule candsOf(badNum) => SetItem(50)
   rule candsOf(_) => .Set [owise]
-  // The largest of a set of Ints under numLess, through leastOf alone: no new fold over the Set.
-  rule mostOf(N) => leastOf(N) requires size(N) <Int 2
-  rule mostOf(N) => mostOf(N -Set SetItem(leastOf(N))) requires size(N) >=Int 2
-  rule ofForm(nums(N, _), twoNumbers) => size(N) >=Int 2
-  rule ofForm(withOwise(_), owisePair) => true
+  // The span of candsOf(M), case by case: withOwise's adds 200 to its Set's.
+  rule spanOf(nums(_, _, Sp)) => Sp
+  rule spanOf(withOwise(_, Sp)) => joinSpan(Sp, span(200, 200))
+  rule spanOf(badNum) => span(50, 50)
+  rule spanOf(_) => noSpan [owise]
+  // The least and the largest candidate; 50 where there is none (an unread number, which stops
+  // the step before it is read, prepareAt).
+  // These replace leastOf, leastFrom and mostOf over the Set of candidates (kore.k before
+  // KK-POSTL6): leastOf(SetItem(I) N) and leastFrom chose an element of the Set and kept the
+  // least under numLess, and mostOf removed the least until one was left. numLess is a total
+  // order on Int, so each gave the minimum (the maximum) of the Set whatever element was chosen
+  // first, and 50 for .Set: they were confluent on every Set. The span carries the same minimum
+  // and maximum (the span above), and noSpan gives 50 as .Set did, so leastOf and mostOf here
+  // give the old answers on every axiom.
+  rule leastOf(span(Lo, _)) => Lo
+  rule leastOf(noSpan) => 50
+  rule mostOf(span(_, Hi)) => Hi
+  rule mostOf(noSpan) => 50
+  rule ofForm(nums(N, _, _), twoNumbers) => size(N) >=Int 2
+  rule ofForm(withOwise(_, _), owisePair) => true
   rule ofForm(_, _) => false [owise]
   // Two intervals [least, most] meet where neither lies wholly below the other.
   rule overlaps(C1, C2) => notBool numLess(mostOf(C1), leastOf(C2)) andBool notBool numLess(mostOf(C2), leastOf(C1))
   rule meets(.List, _, _) => false
   rule meets(ListItem(nrule(M2:Num, _, _)) Os, M:Num, Fixed)
-    => ((notBool Fixed orBool size(candsOf(M2)) <Int 2) andBool overlaps(candsOf(M2), candsOf(M)))
+    => ((notBool Fixed orBool size(candsOf(M2)) <Int 2) andBool overlaps(spanOf(M2), spanOf(M)))
        orBool meets(Os, M, Fixed)
   rule meets(ListItem(_) Os, M:Num, Fixed) => meets(Os, M, Fixed) [owise]
   rule formMeets(_, .List, _, _) => false
@@ -1169,7 +1214,6 @@ module KORE-NATIVE
 
   syntax Bool ::= anyNum(List, Num)  [function, total, symbol(anyNum)]
                 | anySetVar(List)    [function, total, symbol(anySetVar)]
-                | setVarIn(Set)      [function, total, symbol(setVarIn)]
                 | allFormed(Map, Map, List) [function, total, symbol(allFormed)]
   rule anyNum(.List, _) => false
   rule anyNum(ListItem(nrule(N, _, _)) L, M) => N ==K M orBool anyNum(L, M)
@@ -1177,11 +1221,29 @@ module KORE-NATIVE
   // A free set variable of a rewrite axiom (kk:t411-rewrite-free-set-variable).
   rule anySetVar(.List) => false
   rule anySetVar(ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => setVarIn(freeVars(L, .Set) |Set freeVars(R, .Set)) orBool anySetVar(Rs)
+    => freeSetVar(L, .Set) orBool freeSetVar(R, .Set) orBool anySetVar(Rs)
   rule anySetVar(ListItem(_) Rs) => anySetVar(Rs) [owise]
-  rule setVarIn(.Set) => false
-  rule setVarIn(SetItem(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) _) => true
-  rule setVarIn(SetItem(_) S) => setVarIn(S) [owise]
+
+  // Whether P has a free set variable: an occurrence of a set variable whose name no binder above
+  // it binds; B, the names bound around P (as freeVars carries them). This replaces setVarIn over
+  // freeVars(L, .Set) |Set freeVars(R, .Set) (kore.k before KK-POSTL6), which chose an element of
+  // that Set and asked whether it was a set variable, dropping it where it was not ([owise]):
+  // a disjunction over the Set, so every choice of elements gave the same answer, and that answer
+  // was whether some free variable of L or of R is a set variable. The walk below is freeVars's
+  // walk (the same varAt, the same names bound at each binder, the same subPatterns) asking that
+  // question at each variable it would collect, so it gives that answer on every rule.
+  syntax Bool ::= freeSetVar(KorePattern, Set)          [function, total, symbol(freeSetVar)]
+                | freeSetVarAt(VarAt, KorePattern, Set) [function, total, symbol(freeSetVarAt)]
+                | freeSetVarAll(List, Set)              [function, total, symbol(freeSetVarAll)]
+                | isSetVar(KorePattern)                 [function, total, symbol(isSetVar)]
+  rule freeSetVar(P:KorePattern, B) => freeSetVarAt(varAt(P), P, B)
+  rule freeSetVarAt(isVar(X:KItem, _), P:KorePattern, B) => isSetVar(P) andBool notBool X in B
+  rule freeSetVarAt(bindsVar(X:KItem, _), P:KorePattern, B) => freeSetVarAll(subPatterns(P), B |Set SetItem(X))
+  rule freeSetVarAt(notVar, P:KorePattern, B) => freeSetVarAll(subPatterns(P), B)
+  rule freeSetVarAll(.List, _) => false
+  rule freeSetVarAll(ListItem(P:KorePattern) L, B) => freeSetVar(P, B) orBool freeSetVarAll(L, B)
+  rule isSetVar(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
+  rule isSetVar(_) => false [owise]
 
   // A side as slice 1 reads it: a term built by symbols the step reads, with element variables on
   // a rule's sides; P and \and{S}(P, \top{S}()) are the same pattern. A right side's variables are
@@ -1226,17 +1288,10 @@ module KORE-NATIVE
   // same successors, the same finals and the same answer. Both forms resolve here, withOwise
   // included: no axiom of the sort is dropped.
   syntax List ::= ruleList(List) [function, total, symbol(ruleList)]
-  syntax Int  ::= leastOf(Set)   [function, total, symbol(leastOf)]
-                | leastFrom(Int, Set) [function, total, symbol(leastFrom)]
   rule ruleList(.List) => .List
   rule ruleList(ListItem(nrule(M:Num, L:KorePattern, R:KorePattern)) Rs)
-    => ListItem(rl(leastOf(candsOf(M)), side(L), side(R))) ruleList(Rs)
+    => ListItem(rl(leastOf(spanOf(M)), side(L), side(R))) ruleList(Rs)
   rule ruleList(ListItem(_) Rs) => ruleList(Rs) [owise]
-  rule leastOf(SetItem(I:Int) N) => leastFrom(I, N)
-  rule leastOf(_) => 50 [owise]
-  rule leastFrom(I, .Set) => I
-  rule leastFrom(I, SetItem(J:Int) N) => leastFrom(J, N) requires numLess(J, I)
-  rule leastFrom(I, SetItem(_) N) => leastFrom(I, N) [owise]
 
   // The order of the checks at the start's sort S. First which axioms are rules of the step at S
   // (unsupported: a rule with sort variables, an attribute that changes an axiom's standing, a
@@ -1382,8 +1437,10 @@ module KORE-NATIVE
   syntax Why ::= oneValueWhy(Facts, KoreSymbolId)            [function, total, symbol(oneValueWhy)]
                | apartWhy(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartWhy)]
                | oneWayWhy(Facts, KoreSymbolId)              [function, total, symbol(oneWayWhy)]
-               | oneWayAll(Facts, Set)                       [function, total, symbol(oneWayAll)]
-               | valuesWhy(Facts, Set)                       [function, total, symbol(valuesWhy)]
+               | oneWayIn(Facts, KorePattern)                [function, total, symbol(oneWayIn)]
+               | oneWayInAll(Facts, KorePatterns)            [function, total, symbol(oneWayInAll)]
+               | valuesIn(Facts, KorePattern)                [function, total, symbol(valuesIn)]
+               | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
   rule oneValueWhy(facts(Fu, _, _, _, _), F:KoreSymbolId) => noWhy requires F in Fu
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(open(functionalAlone()))
@@ -1408,14 +1465,30 @@ module KORE-NATIVE
   // proposal no entry rules.
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool notBool symHas(At, F, #token("constructor", "KoreId"))
-  rule oneWayAll(_, .Set) => noWhy
-  rule oneWayAll(Fa, SetItem(F:KoreSymbolId) Fs) => worse(oneWayWhy(Fa, F), oneWayAll(Fa, Fs))
-  rule oneWayAll(Fa, SetItem(_) Fs) => oneWayAll(Fa, Fs) [owise]
-  rule valuesWhy(_, .Set) => noWhy
-  rule valuesWhy(Fa, SetItem(F:KoreSymbolId) Fs) => worse(oneValueWhy(Fa, F), valuesWhy(Fa, Fs))
-  rule valuesWhy(Fa, SetItem(_) Fs) => valuesWhy(Fa, Fs) [owise]
+  // The worse of oneWayWhy (oneValueWhy) over the symbols a pattern applies, in the order of a walk
+  // of its applications: the symbol at the head, then its arguments from the left; a pattern that
+  // is no application applies none, and its Why is noWhy. These replace oneWayAll and valuesWhy
+  // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
+  // and took the worse of its Why and the rest's. worse keeps its first argument on a tie of rank,
+  // so it does not commute over every Why; but the Whys folded here are only oneWayWhy's (noWhy,
+  // why(open(ctorAlone())), why(unsupported(ticketUnstated())), ranks 0, 2, 3) or only
+  // oneValueWhy's (noWhy, why(open(functionalAlone())), why(unsupported(ticketUnstated())), ranks
+  // 0, 1, 3). In each of those ranges every rank holds one Why, so worse is the maximum by rank,
+  // commutative, associative and idempotent there, with noWhy its unit. So the old folds gave one
+  // answer whatever element was chosen first, the maximum over the set of symbols; and the walk
+  // gives the same maximum, over the same symbols (symsOf's: the head of an application and,
+  // through symsOfAll, those of its arguments; nothing below another pattern), a symbol the walk
+  // meets twice changing nothing.
+  rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneWayWhy(Fa, F), oneWayInAll(Fa, Ps))
+  rule oneWayIn(_, _) => noWhy [owise]
+  rule oneWayInAll(_, .KorePatterns) => noWhy
+  rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
+  rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneValueWhy(Fa, F), valuesInAll(Fa, Ps))
+  rule valuesIn(_, _) => noWhy [owise]
+  rule valuesInAll(_, .KorePatterns) => noWhy
+  rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
   rule termsValuesWhy(_, .List) => noWhy
-  rule termsValuesWhy(Fa, ListItem(T:KorePattern) Ts) => worse(valuesWhy(Fa, symsOf(T)), termsValuesWhy(Fa, Ts))
+  rule termsValuesWhy(Fa, ListItem(T:KorePattern) Ts) => worse(valuesIn(Fa, T), termsValuesWhy(Fa, Ts))
   rule termsValuesWhy(Fa, ListItem(_) Ts) => termsValuesWhy(Fa, Ts) [owise]
 
   syntax Int ::= symArity(Map, KoreSymbolId) [function, total, symbol(symArity)]
@@ -1424,14 +1497,6 @@ module KORE-NATIVE
   syntax Int ::= arityOfSym(SymDecl) [function, total, symbol(arityOfSym)]
   rule arityOfSym(sym(_, As:KoreSorts, _, _)) => sortCount(As)
   rule arityOfSym(ali(_, As:KoreSorts, _)) => sortCount(As)
-
-  // The symbols a term or a pattern applies.
-  syntax Set ::= symsOf(KorePattern)   [function, total, symbol(symsOf)]
-               | symsOfAll(KorePatterns) [function, total, symbol(symsOfAll)]
-  rule symsOf(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => SetItem(F) |Set symsOfAll(Ps)
-  rule symsOf(_) => .Set [owise]
-  rule symsOfAll(.KorePatterns) => .Set
-  rule symsOfAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => symsOf(P) |Set symsOfAll(Ps)
 
   // ---------------------------------------------------------------- 4. matching
   //
@@ -1480,7 +1545,7 @@ module KORE-NATIVE
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th[V <- Th2[V]], B, C, W), Th2, Vs)
     requires notBool V in_keys(Th)
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesWhy(Fa, symsOf({Th[V]}:>KorePattern)))), Th2, Vs)
+    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, {Th[V]}:>KorePattern))), Th2, Vs)
     requires V in_keys(Th) andBool Th[V] ==K Th2[V]
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
     => mergeSub(Fa, conflict(acc(Th, B, C, W), match(Fa, {Th[V]}:>KorePattern, {Th2[V]}:>KorePattern)), Th2, Vs)
@@ -1490,14 +1555,19 @@ module KORE-NATIVE
   rule conflict(A, _) => A [owise]   // two ground subterms that differ never match
 
   rule argsDone(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), acc(_, B, C, W))
-    => apartBelow(oneWayAll(Fa, belowSyms(F, `kore'App`(F, Ss, Ps), B, C)), W)
+    => apartBelow(oneWayBelow(Fa, F, `kore'App`(F, Ss, Ps), C), W)
     requires B orBool C
   rule argsDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
   rule argsDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
   rule argsDone(_, _, _) => undecided(unsupported(ticketSlice2())) [owise]
-  syntax Set ::= belowSyms(KoreSymbolId, KorePattern, Bool, Bool) [function, total, symbol(belowSyms)]
-  rule belowSyms(F:KoreSymbolId, _, _, false) => SetItem(F)
-  rule belowSyms(_, P:KorePattern, _, true) => symsOf(P)
+  // The symbols that must be one way for an apart argument (C false) or two apart occurrences (C
+  // true) to make the head apart: the head alone, or every symbol of the head's subpattern. Before
+  // KK-POSTL6 this was oneWayAll over SetItem(F) or over symsOf(P); oneWayAll of one symbol is
+  // worse(oneWayWhy(Fa, F), noWhy), which is oneWayWhy(Fa, F) (every rank is at least noWhy's),
+  // and oneWayIn walks the symbols symsOf collected (oneWayIn, above).
+  syntax Why ::= oneWayBelow(Facts, KoreSymbolId, KorePattern, Bool) [function, total, symbol(oneWayBelow)]
+  rule oneWayBelow(Fa, F:KoreSymbolId, _, false) => oneWayWhy(Fa, F)
+  rule oneWayBelow(Fa, _, P:KorePattern, true) => oneWayIn(Fa, P)
   syntax Match ::= apartBelow(Why, Why) [function, total, symbol(apartBelow)]
   rule apartBelow(noWhy, _) => apart
   rule apartBelow(why(A:Answer), W) => undecidedOf(worse(why(A), W))
