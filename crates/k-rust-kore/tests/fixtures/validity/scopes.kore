@@ -1,0 +1,16 @@
+[]
+module A
+  sort SortA{} []
+  symbol a{}() : SortA{} [constructor{}()]
+endmodule []
+module B
+  sort SortB{} []
+  symbol b{}() : SortB{} [constructor{}()]
+  axiom{} \rewrites{SortB{}} (b{}(), a{}()) []
+endmodule []
+module C
+  import A []
+  sort SortC{} []
+  symbol c{}(SortA{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}} (c{}(a{}()), c{}(a{}())) []
+endmodule []

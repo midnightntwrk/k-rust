@@ -170,6 +170,11 @@ The queries answer from the written text alone:
   sentence's `span`, `{startLine, endLine}`: the lines, numbered from 1, of its first and last
   token in the exact text that was parsed. They are not lines of `print()`'s output; to cite lines
   of a printed text, parse that text. A definition read by `fromJson` has no spans.
+- `validity()` gives the first place the text breaks a condition of kore-syntax.md's validity, or
+  `null` for a valid text: every module is checked in its own import scope, and the result names
+  the condition, the catalogue entry that rules such a text where one does
+  (`kk:t412-ill-sorted-application`, `kk:t414-duplicate-declaration`), the module, the sentence and
+  its line span.
 - `cells()` lists the symbols that have the `cell` attribute, with `cellName` and `topcell` only
   where the text writes them. A definition with no `cell` symbol has no cells.
 - `collections()` lists the sorts hooked to `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` or

@@ -1,0 +1,909 @@
+//! Whether a KORE text is valid: the conditions of `kore-syntax.md`, "Validity", on the
+//! definition and on its patterns, read from the written text alone.
+//!
+//! A text that breaks one of them names no theory (kk:t412-ill-sorted-application for the
+//! pattern conditions 1a, 1b and 4; kk:t414-duplicate-declaration for a name declared twice), so
+//! a reader refuses it rather than giving it a meaning. Every module is checked, each in its own
+//! scope: its declarations and those of the modules it imports, transitively, which an import
+//! names among the earlier modules. Nothing here is a convention of a backend: the attributes of
+//! a sentence, the `hasDomainValues` of a domain value's sort, and how a variable's sorts agree
+//! across its occurrences are not conditions of the text's validity.
+//!
+//! Two forms are read as the k-rust backend reads them, which the syntax document leaves open:
+//! a string literal pattern has the sort `SortString{}`, and `\left-assoc{}(f(a1, ..., an))`
+//! and `\right-assoc{}` are the folds of the binary `f` they denote, each application of which
+//! must satisfy the conditions.
+//!
+//! The walk over a pattern keeps its own stack, so a pattern of any depth is checked on the
+//! caller's stack.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::json_tree::Node;
+
+use super::ast::{Associativity, Definition, Module, Pattern, Sentence, Sort, Symbol};
+
+/// The condition a violation breaks.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum Condition {
+    /// A sort, symbol, alias or module name declared more than once, or a name shared by two
+    /// categories (definition condition 3; module names, condition 5).
+    DuplicateName,
+    /// An import names no earlier module (definition condition 6a).
+    ImportNotEarlier,
+    /// An import after a non-import sentence of its module (definition condition 6b).
+    ImportAfterDeclaration,
+    /// A sort variable a sentence uses that its parameter list does not declare, or one the list
+    /// declares twice (definition condition 1).
+    SortVariable,
+    /// A symbol or alias whose sort parameters are not distinct sort variables (definition
+    /// condition 2a).
+    DeclarationParameters,
+    /// A sort no declaration in scope names (definition condition 2b; pattern condition 3).
+    UndeclaredSort,
+    /// A sort applied to another number of arguments than its declaration's parameters (pattern
+    /// condition 2).
+    SortArity,
+    /// A symbol or alias no declaration in scope names (pattern condition 3).
+    UndeclaredHead,
+    /// A symbol or alias applied to another number of sort arguments than its declaration's
+    /// parameters (pattern condition 1a).
+    SortArgumentCount,
+    /// A symbol or alias applied to another number of arguments than its declaration's argument
+    /// sorts (pattern condition 1b).
+    ArgumentCount,
+    /// An argument of a symbol or alias whose sort is not the declaration's argument sort, its
+    /// sort parameters instantiated (pattern condition 1b).
+    ArgumentSort,
+    /// An operand of a matching-logic connective whose sort is not the one the connective
+    /// specifies (pattern condition 4), or an alias whose right side is not of its result sort
+    /// (definition condition 4c).
+    OperandSort,
+}
+
+impl Condition {
+    /// The condition of `kore-syntax.md`, "Validity", that this one is.
+    #[must_use]
+    pub fn citation(self) -> &'static str {
+        match self {
+            Self::DuplicateName => "kore-syntax.md Validity, definition 3 and 5",
+            Self::ImportNotEarlier => "kore-syntax.md Validity, definition 6a",
+            Self::ImportAfterDeclaration => "kore-syntax.md Validity, definition 6b",
+            Self::SortVariable => "kore-syntax.md Validity, definition 1",
+            Self::DeclarationParameters => "kore-syntax.md Validity, definition 2a",
+            Self::UndeclaredSort => "kore-syntax.md Validity, definition 2b and pattern 3",
+            Self::SortArity => "kore-syntax.md Validity, pattern 2",
+            Self::UndeclaredHead => "kore-syntax.md Validity, pattern 3",
+            Self::SortArgumentCount => "kore-syntax.md Validity, pattern 1a",
+            Self::ArgumentCount | Self::ArgumentSort => "kore-syntax.md Validity, pattern 1b",
+            Self::OperandSort => "kore-syntax.md Validity, pattern 4 and definition 4c",
+        }
+    }
+
+    /// The catalogue entry that rules a text breaking this condition, where one does: its full
+    /// id. A condition no entry rules yet has none.
+    #[must_use]
+    pub fn entry(self) -> Option<&'static str> {
+        match self {
+            Self::SortArgumentCount
+            | Self::ArgumentCount
+            | Self::ArgumentSort
+            | Self::OperandSort => Some("kk:t412-ill-sorted-application"),
+            Self::DuplicateName => Some("kk:t414-duplicate-declaration"),
+            Self::ImportNotEarlier
+            | Self::ImportAfterDeclaration
+            | Self::SortVariable
+            | Self::DeclarationParameters
+            | Self::UndeclaredSort
+            | Self::SortArity
+            | Self::UndeclaredHead => None,
+        }
+    }
+}
+
+/// A place where the text breaks a condition of validity.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Violation {
+    pub condition: Condition,
+    /// The module's name and its position among the definition's modules.
+    pub module: String,
+    pub module_position: usize,
+    /// The sentence's position among its module's sentences, or `None` for a violation of the
+    /// module itself (a module name declared twice).
+    pub sentence: Option<usize>,
+    /// What is wrong, naming the symbol, sort or connective.
+    pub message: String,
+    /// The position of the offending pattern node in a pre-order walk of the sentence's
+    /// pattern(s), for ordering violations of one sentence; 0 for the sentence itself.
+    pub node: usize,
+}
+
+/// Every violation of `definition`, in the order of the text: by module, then sentence, then
+/// the pre-order position of the pattern node.
+#[must_use]
+pub fn violations(definition: &Definition) -> Vec<Violation> {
+    let mut found = Vec::new();
+    duplicate_names(definition, &mut found);
+    let declared = Declarations::of(definition);
+    let mut scopes: Vec<BTreeSet<usize>> = Vec::with_capacity(definition.modules.len());
+    let positions = definition
+        .modules
+        .iter()
+        .enumerate()
+        .map(|(position, module)| (module.name.as_str(), position))
+        .collect::<BTreeMap<_, _>>();
+    for (position, module) in definition.modules.iter().enumerate() {
+        let mut scope = BTreeSet::from([position]);
+        let mut declared_yet = false;
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::Import {
+                module: imported, ..
+            } = sentence
+            else {
+                declared_yet = true;
+                continue;
+            };
+            if declared_yet {
+                found.push(violation(
+                    Condition::ImportAfterDeclaration,
+                    module,
+                    position,
+                    Some(index),
+                    0,
+                    format!("import {imported} follows a declaration of the module"),
+                ));
+            }
+            match positions.get(imported.as_str()) {
+                Some(&earlier) if earlier < position => scope.extend(scopes[earlier].iter()),
+                _ => found.push(violation(
+                    Condition::ImportNotEarlier,
+                    module,
+                    position,
+                    Some(index),
+                    0,
+                    format!("import {imported} names no earlier module"),
+                )),
+            }
+        }
+        let scope_view = Scope {
+            declared: &declared,
+            modules: &scope,
+        };
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let mut checker = SentenceChecker {
+                scope: &scope_view,
+                module,
+                position,
+                index,
+                found: &mut found,
+            };
+            checker.sentence(sentence);
+        }
+        scopes.push(scope);
+    }
+    found.sort_by_key(|violation| {
+        (
+            violation.module_position,
+            violation.sentence.map_or(0, |index| index + 1),
+            violation.node,
+        )
+    });
+    found
+}
+
+/// The first violation of `definition` in the order of [`violations`], or `None` when the text
+/// is valid.
+#[must_use]
+pub fn first_violation(definition: &Definition) -> Option<Violation> {
+    violations(definition).into_iter().next()
+}
+
+/// The JSON of a violation: `condition`, `citation`, `entry` (where one rules it), `module`,
+/// `modulePosition`, `sentence` (where it is one sentence's), and `message`.
+#[must_use]
+pub fn violation_node(violation: &Violation) -> Node {
+    let mut members = vec![
+        (
+            "condition".to_owned(),
+            Node::String(format!("{:?}", violation.condition)),
+        ),
+        (
+            "citation".to_owned(),
+            Node::String(violation.condition.citation().to_owned()),
+        ),
+    ];
+    if let Some(entry) = violation.condition.entry() {
+        members.push(("entry".to_owned(), Node::String(entry.to_owned())));
+    }
+    members.push(("module".to_owned(), Node::String(violation.module.clone())));
+    members.push((
+        "modulePosition".to_owned(),
+        Node::Number(violation.module_position.to_string()),
+    ));
+    if let Some(index) = violation.sentence {
+        members.push(("sentence".to_owned(), Node::Number(index.to_string())));
+    }
+    members.push((
+        "message".to_owned(),
+        Node::String(violation.message.clone()),
+    ));
+    Node::Object(members)
+}
+
+fn violation(
+    condition: Condition,
+    module: &Module,
+    position: usize,
+    sentence: Option<usize>,
+    node: usize,
+    message: String,
+) -> Violation {
+    Violation {
+        condition,
+        module: module.name.clone(),
+        module_position: position,
+        sentence,
+        message,
+        node,
+    }
+}
+
+/// Names declared more than once in the definition (sorts, symbols and aliases share one
+/// namespace), and module names declared more than once. The second declaration is the
+/// violation.
+fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
+    let mut modules = BTreeSet::new();
+    let mut names = BTreeMap::new();
+    for (position, module) in definition.modules.iter().enumerate() {
+        if !modules.insert(module.name.as_str()) {
+            found.push(violation(
+                Condition::DuplicateName,
+                module,
+                position,
+                None,
+                0,
+                format!("module {} is declared more than once", module.name),
+            ));
+        }
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let name = match sentence {
+                Sentence::SortDeclaration { name, .. } => name.as_str(),
+                Sentence::SymbolDeclaration { symbol, .. } => symbol.name.as_str(),
+                Sentence::AliasDeclaration { alias, .. } => alias.name.as_str(),
+                Sentence::Import { .. } | Sentence::Axiom { .. } | Sentence::Claim { .. } => {
+                    continue;
+                }
+            };
+            if let Some((first_module, _)) = names.insert(name, (module.name.as_str(), index)) {
+                found.push(violation(
+                    Condition::DuplicateName,
+                    module,
+                    position,
+                    Some(index),
+                    0,
+                    format!("{name} is declared more than once (first in module {first_module})"),
+                ));
+            }
+        }
+    }
+}
+
+/// A sort's or a head's declaration: the module that declares it, its parameters, and, for a
+/// head, its argument and result sorts.
+struct Head<'a> {
+    module: usize,
+    parameters: Vec<&'a str>,
+    arguments: &'a [Sort],
+    result: &'a Sort,
+}
+
+/// The declarations of the definition by name, each with the module that declares it. A name
+/// declared twice keeps its first declaration ([`duplicate_names`] reports the second).
+struct Declarations<'a> {
+    sorts: BTreeMap<&'a str, (usize, usize)>,
+    heads: BTreeMap<&'a str, Head<'a>>,
+}
+
+impl<'a> Declarations<'a> {
+    fn of(definition: &'a Definition) -> Self {
+        let mut sorts = BTreeMap::new();
+        let mut heads = BTreeMap::new();
+        for (position, module) in definition.modules.iter().enumerate() {
+            for sentence in &module.sentences {
+                match sentence {
+                    Sentence::SortDeclaration {
+                        name, parameters, ..
+                    } => {
+                        sorts
+                            .entry(name.as_str())
+                            .or_insert((position, parameters.len()));
+                    }
+                    Sentence::SymbolDeclaration {
+                        symbol,
+                        argument_sorts,
+                        result_sort,
+                        ..
+                    }
+                    | Sentence::AliasDeclaration {
+                        alias: symbol,
+                        argument_sorts,
+                        result_sort,
+                        ..
+                    } => {
+                        heads.entry(symbol.name.as_str()).or_insert(Head {
+                            module: position,
+                            parameters: sort_variable_names(&symbol.sort_parameters),
+                            arguments: argument_sorts,
+                            result: result_sort,
+                        });
+                    }
+                    Sentence::Import { .. } | Sentence::Axiom { .. } | Sentence::Claim { .. } => {}
+                }
+            }
+        }
+        Self { sorts, heads }
+    }
+}
+
+/// The names of the sort variables among `sorts`.
+fn sort_variable_names(sorts: &[Sort]) -> Vec<&str> {
+    sorts
+        .iter()
+        .filter_map(|sort| match sort {
+            Sort::Variable(name) => Some(name.as_str()),
+            Sort::Application { .. } => None,
+        })
+        .collect()
+}
+
+/// The declarations a module sees: its own and those of the modules it imports.
+struct Scope<'a> {
+    declared: &'a Declarations<'a>,
+    modules: &'a BTreeSet<usize>,
+}
+
+impl<'a> Scope<'a> {
+    fn sort_arity(&self, name: &str) -> Option<usize> {
+        self.declared
+            .sorts
+            .get(name)
+            .filter(|(module, _)| self.modules.contains(module))
+            .map(|(_, arity)| *arity)
+    }
+
+    fn head(&self, name: &str) -> Option<&Head<'a>> {
+        self.declared
+            .heads
+            .get(name)
+            .filter(|head| self.modules.contains(&head.module))
+    }
+}
+
+/// The checks of one sentence.
+struct SentenceChecker<'s, 'a> {
+    scope: &'s Scope<'a>,
+    module: &'s Module,
+    position: usize,
+    index: usize,
+    found: &'s mut Vec<Violation>,
+}
+
+/// One step of the pattern walk: enter a node, or compute its sort once its children's sorts
+/// are on the result stack.
+enum Step<'p> {
+    Enter(&'p Pattern),
+    Exit(&'p Pattern, usize),
+}
+
+impl SentenceChecker<'_, '_> {
+    fn report(&mut self, condition: Condition, node: usize, message: String) {
+        self.found.push(violation(
+            condition,
+            self.module,
+            self.position,
+            Some(self.index),
+            node,
+            message,
+        ));
+    }
+
+    fn sentence(&mut self, sentence: &Sentence) {
+        match sentence {
+            Sentence::Import { .. } => {}
+            Sentence::SortDeclaration { parameters, .. } => {
+                self.distinct_variables(parameters.iter().map(String::as_str));
+            }
+            Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                ..
+            } => self.head_declaration(symbol, argument_sorts, result_sort),
+            Sentence::AliasDeclaration {
+                alias,
+                argument_sorts,
+                result_sort,
+                right,
+                ..
+            } => {
+                self.head_declaration(alias, argument_sorts, result_sort);
+                let variables = sort_variable_names(&alias.sort_parameters);
+                if let Some(sort) = self.pattern(right, &variables)
+                    && &sort != result_sort
+                {
+                    self.report(
+                        Condition::OperandSort,
+                        0,
+                        format!(
+                            "alias {}'s right side has sort {} where its result sort is {}",
+                            alias.name,
+                            render(&sort),
+                            render(result_sort)
+                        ),
+                    );
+                }
+            }
+            Sentence::Axiom {
+                parameters,
+                pattern,
+                ..
+            }
+            | Sentence::Claim {
+                parameters,
+                pattern,
+                ..
+            } => {
+                self.distinct_variables(parameters.iter().map(String::as_str));
+                let variables = parameters.iter().map(String::as_str).collect::<Vec<_>>();
+                self.pattern(pattern, &variables);
+            }
+        }
+    }
+
+    fn distinct_variables<'n>(&mut self, names: impl IntoIterator<Item = &'n str>) {
+        let mut seen = BTreeSet::new();
+        for name in names {
+            if !seen.insert(name) {
+                self.report(
+                    Condition::SortVariable,
+                    0,
+                    format!("sort variable {name} is declared twice"),
+                );
+            }
+        }
+    }
+
+    fn head_declaration(&mut self, symbol: &Symbol, arguments: &[Sort], result: &Sort) {
+        let variables = sort_variable_names(&symbol.sort_parameters);
+        if variables.len() != symbol.sort_parameters.len()
+            || variables.iter().collect::<BTreeSet<_>>().len() != variables.len()
+        {
+            self.report(
+                Condition::DeclarationParameters,
+                0,
+                format!(
+                    "{}'s sort parameters are not distinct sort variables",
+                    symbol.name
+                ),
+            );
+        }
+        for sort in arguments.iter().chain(std::iter::once(result)) {
+            self.sort(sort, &variables, 0);
+        }
+    }
+
+    /// Whether `sort` is a declared sort in scope with the declared number of arguments, its
+    /// variables among `variables`; reports where it is not.
+    fn sort(&mut self, sort: &Sort, variables: &[&str], node: usize) -> bool {
+        let mut pending = vec![sort];
+        let mut valid = true;
+        while let Some(sort) = pending.pop() {
+            match sort {
+                Sort::Variable(name) => {
+                    if !variables.contains(&name.as_str()) {
+                        self.report(
+                            Condition::SortVariable,
+                            node,
+                            format!("sort variable {name} is not declared by the sentence"),
+                        );
+                        valid = false;
+                    }
+                }
+                Sort::Application { name, arguments } => {
+                    match self.scope.sort_arity(name) {
+                        None => {
+                            self.report(
+                                Condition::UndeclaredSort,
+                                node,
+                                format!("sort {name} is not declared in scope"),
+                            );
+                            valid = false;
+                        }
+                        Some(arity) if arity != arguments.len() => {
+                            self.report(
+                                Condition::SortArity,
+                                node,
+                                format!(
+                                    "sort {name} takes {arity} arguments, but is given {}",
+                                    arguments.len()
+                                ),
+                            );
+                            valid = false;
+                        }
+                        Some(_) => {}
+                    }
+                    pending.extend(arguments);
+                }
+            }
+        }
+        valid
+    }
+
+    /// The sort of `pattern`, reporting every violation in it; `None` where its sort cannot be
+    /// known (an undeclared head, an ill-formed sort), above which no sort is compared.
+    fn pattern(&mut self, root: &Pattern, variables: &[&str]) -> Option<Sort> {
+        let mut steps = vec![Step::Enter(root)];
+        let mut sorts: Vec<Option<Sort>> = Vec::new();
+        let mut counter = 0;
+        while let Some(step) = steps.pop() {
+            match step {
+                Step::Enter(pattern) => {
+                    counter += 1;
+                    steps.push(Step::Exit(pattern, counter));
+                    for child in children(pattern).into_iter().rev() {
+                        steps.push(Step::Enter(child));
+                    }
+                }
+                Step::Exit(pattern, node) => {
+                    let count = children(pattern).len();
+                    let operands = sorts.split_off(sorts.len() - count);
+                    let sort = self.node(pattern, operands, variables, node);
+                    sorts.push(sort);
+                }
+            }
+        }
+        sorts.pop().flatten()
+    }
+
+    /// The sort of `pattern` given its children's sorts, `operands` in order.
+    fn node(
+        &mut self,
+        pattern: &Pattern,
+        operands: Vec<Option<Sort>>,
+        variables: &[&str],
+        node: usize,
+    ) -> Option<Sort> {
+        match pattern {
+            Pattern::String(_) => Some(Sort::Application {
+                name: "SortString".to_owned(),
+                arguments: Vec::new(),
+            }),
+            Pattern::Variable(variable) => self
+                .sort(&variable.sort, variables, node)
+                .then(|| variable.sort.clone()),
+            Pattern::DomainValue { sort, .. }
+            | Pattern::Top { sort }
+            | Pattern::Bottom { sort } => self.sort(sort, variables, node).then(|| sort.clone()),
+            Pattern::Application { symbol, .. } => {
+                self.application(symbol, &operands, None, variables, node)
+            }
+            Pattern::AssociativeApplication {
+                associativity,
+                symbol,
+                ..
+            } => self.application(symbol, &operands, Some(*associativity), variables, node),
+            Pattern::And { sort, .. }
+            | Pattern::Or { sort, .. }
+            | Pattern::Not { sort, .. }
+            | Pattern::Next { sort, .. }
+            | Pattern::Implies { sort, .. }
+            | Pattern::Iff { sort, .. }
+            | Pattern::Rewrites { sort, .. } => {
+                let valid = self.sort(sort, variables, node);
+                if valid {
+                    self.operands(connective_name(pattern), sort, &operands, node);
+                }
+                valid.then(|| sort.clone())
+            }
+            Pattern::Exists { sort, variable, .. } | Pattern::Forall { sort, variable, .. } => {
+                let valid = self.sort(sort, variables, node);
+                self.sort(&variable.sort, variables, node);
+                if valid {
+                    self.operands(connective_name(pattern), sort, &operands, node);
+                }
+                valid.then(|| sort.clone())
+            }
+            Pattern::Mu { variable, .. } | Pattern::Nu { variable, .. } => {
+                let valid = self.sort(&variable.sort, variables, node);
+                if valid {
+                    self.operands(connective_name(pattern), &variable.sort, &operands, node);
+                }
+                valid.then(|| variable.sort.clone())
+            }
+            Pattern::Ceil {
+                operand_sort,
+                result_sort,
+                ..
+            }
+            | Pattern::Floor {
+                operand_sort,
+                result_sort,
+                ..
+            }
+            | Pattern::Equals {
+                operand_sort,
+                result_sort,
+                ..
+            }
+            | Pattern::In {
+                operand_sort,
+                result_sort,
+                ..
+            } => {
+                let operand_valid = self.sort(operand_sort, variables, node);
+                let result_valid = self.sort(result_sort, variables, node);
+                if operand_valid {
+                    self.operands(connective_name(pattern), operand_sort, &operands, node);
+                }
+                result_valid.then(|| result_sort.clone())
+            }
+        }
+    }
+
+    /// Reports each of `operands` whose sort is known and is not `expected`.
+    fn operands(
+        &mut self,
+        connective: &str,
+        expected: &Sort,
+        operands: &[Option<Sort>],
+        node: usize,
+    ) {
+        for (position, operand) in operands.iter().enumerate() {
+            if let Some(actual) = operand
+                && actual != expected
+            {
+                self.report(
+                    Condition::OperandSort,
+                    node,
+                    format!(
+                        "{connective}: operand {} has sort {} where the connective's sort is {}",
+                        position + 1,
+                        render(actual),
+                        render(expected)
+                    ),
+                );
+            }
+        }
+    }
+
+    /// The sort of an application of `symbol` to operands of sorts `operands`, plainly or as an
+    /// associative fold.
+    fn application(
+        &mut self,
+        symbol: &Symbol,
+        operands: &[Option<Sort>],
+        associativity: Option<Associativity>,
+        variables: &[&str],
+        node: usize,
+    ) -> Option<Sort> {
+        let mut sort_arguments_valid = true;
+        for sort in &symbol.sort_parameters {
+            sort_arguments_valid &= self.sort(sort, variables, node);
+        }
+        let Some(head) = self.scope.head(&symbol.name) else {
+            self.report(
+                Condition::UndeclaredHead,
+                node,
+                format!("symbol or alias {} is not declared in scope", symbol.name),
+            );
+            return None;
+        };
+        if head.parameters.len() != symbol.sort_parameters.len() {
+            self.report(
+                Condition::SortArgumentCount,
+                node,
+                format!(
+                    "symbol or alias {} takes {} sort arguments, but is given {}",
+                    symbol.name,
+                    head.parameters.len(),
+                    symbol.sort_parameters.len()
+                ),
+            );
+            return None;
+        }
+        if !sort_arguments_valid {
+            return None;
+        }
+        let substitution = head
+            .parameters
+            .iter()
+            .copied()
+            .zip(&symbol.sort_parameters)
+            .collect::<BTreeMap<_, _>>();
+        let expected = head
+            .arguments
+            .iter()
+            .map(|sort| substitute(sort, &substitution))
+            .collect::<Vec<_>>();
+        let result = substitute(head.result, &substitution);
+        let mismatch = |checker: &mut Self, position: usize, actual: &Sort, expected: &Sort| {
+            checker.report(
+                Condition::ArgumentSort,
+                node,
+                format!(
+                    "symbol or alias {}: argument {} has sort {} where its declaration asks for {}",
+                    symbol.name,
+                    position + 1,
+                    render(actual),
+                    render(expected)
+                ),
+            );
+        };
+        let Some(associativity) = associativity else {
+            if expected.len() != operands.len() {
+                self.report(
+                    Condition::ArgumentCount,
+                    node,
+                    format!(
+                        "symbol or alias {} takes {} arguments, but is given {}",
+                        symbol.name,
+                        expected.len(),
+                        operands.len()
+                    ),
+                );
+                return Some(result);
+            }
+            for (position, (operand, expected)) in operands.iter().zip(&expected).enumerate() {
+                if let Some(actual) = operand
+                    && actual != expected
+                {
+                    mismatch(self, position, actual, expected);
+                }
+            }
+            return Some(result);
+        };
+        // `\left-assoc{}(f(a1, ..., an))` is `f(...f(f(a1, a2), a3)..., an)` and
+        // `\right-assoc{}(f(a1, ..., an))` is `f(a1, f(a2, ...f(an-1, an)...))`: each
+        // application of the fold must satisfy the conditions.
+        let [left, right] = expected.as_slice() else {
+            self.report(
+                Condition::ArgumentCount,
+                node,
+                format!(
+                    "an associative application needs a binary head, but {} takes {} arguments",
+                    symbol.name,
+                    expected.len()
+                ),
+            );
+            return Some(result);
+        };
+        let Some((first, rest)) = operands.split_first() else {
+            self.report(
+                Condition::ArgumentCount,
+                node,
+                "an associative application needs at least one operand".to_owned(),
+            );
+            return Some(result);
+        };
+        match associativity {
+            Associativity::Left => {
+                let mut accumulated = first.clone();
+                for operand in rest {
+                    if let Some(actual) = &accumulated
+                        && actual != left
+                    {
+                        mismatch(self, 0, actual, left);
+                    }
+                    if let Some(actual) = operand
+                        && actual != right
+                    {
+                        mismatch(self, 1, actual, right);
+                    }
+                    accumulated = Some(result.clone());
+                }
+                accumulated
+            }
+            Associativity::Right => {
+                let Some((last, init)) = operands.split_last() else {
+                    unreachable!("the operands are not empty");
+                };
+                for operand in init {
+                    if let Some(actual) = operand
+                        && actual != left
+                    {
+                        mismatch(self, 0, actual, left);
+                    }
+                }
+                if init.is_empty() {
+                    return last.clone();
+                }
+                if let Some(actual) = last
+                    && actual != right
+                {
+                    mismatch(self, 1, actual, right);
+                }
+                if init.len() > 1 && &result != right {
+                    mismatch(self, 1, &result, right);
+                }
+                Some(result)
+            }
+        }
+    }
+}
+
+/// The children of `pattern` whose sorts its node reads. A binder's variable is no child: its
+/// sort is read from the variable.
+fn children(pattern: &Pattern) -> Vec<&Pattern> {
+    match pattern {
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::DomainValue { .. }
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. } => Vec::new(),
+        Pattern::Application { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. }
+        | Pattern::And { arguments, .. }
+        | Pattern::Or { arguments, .. } => arguments.iter().collect(),
+        Pattern::Not { argument, .. }
+        | Pattern::Next { argument, .. }
+        | Pattern::Ceil { argument, .. }
+        | Pattern::Floor { argument, .. } => vec![argument],
+        Pattern::Implies { left, right, .. }
+        | Pattern::Iff { left, right, .. }
+        | Pattern::Rewrites { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. } => vec![left, right],
+        Pattern::Exists { body, .. }
+        | Pattern::Forall { body, .. }
+        | Pattern::Mu { body, .. }
+        | Pattern::Nu { body, .. } => vec![body],
+    }
+}
+
+fn connective_name(pattern: &Pattern) -> &'static str {
+    match pattern {
+        Pattern::And { .. } => "\\and",
+        Pattern::Or { .. } => "\\or",
+        Pattern::Not { .. } => "\\not",
+        Pattern::Next { .. } => "\\next",
+        Pattern::Implies { .. } => "\\implies",
+        Pattern::Iff { .. } => "\\iff",
+        Pattern::Rewrites { .. } => "\\rewrites",
+        Pattern::Exists { .. } => "\\exists",
+        Pattern::Forall { .. } => "\\forall",
+        Pattern::Mu { .. } => "\\mu",
+        Pattern::Nu { .. } => "\\nu",
+        Pattern::Ceil { .. } => "\\ceil",
+        Pattern::Floor { .. } => "\\floor",
+        Pattern::Equals { .. } => "\\equals",
+        Pattern::In { .. } => "\\in",
+        _ => "",
+    }
+}
+
+/// `sort` with its sort variables replaced as `substitution` maps them.
+fn substitute(sort: &Sort, substitution: &BTreeMap<&str, &Sort>) -> Sort {
+    match sort {
+        Sort::Variable(name) => substitution
+            .get(name.as_str())
+            .map_or_else(|| sort.clone(), |replacement| (*replacement).clone()),
+        Sort::Application { name, arguments } => Sort::Application {
+            name: name.clone(),
+            arguments: arguments
+                .iter()
+                .map(|argument| substitute(argument, substitution))
+                .collect(),
+        },
+    }
+}
+
+/// `sort` as KORE writes it.
+fn render(sort: &Sort) -> String {
+    match sort {
+        Sort::Variable(name) => name.clone(),
+        Sort::Application { name, arguments } => format!(
+            "{name}{{{}}}",
+            arguments.iter().map(render).collect::<Vec<_>>().join(", ")
+        ),
+    }
+}

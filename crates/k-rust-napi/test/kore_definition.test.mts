@@ -133,3 +133,19 @@ test('each sentence of a parsed text reports the lines it is written on', () => 
   const back = KoreDefinition.fromJson(definition.toJson())
   assert.ok(back.sentences().every((located) => located.span === undefined))
 })
+
+test('validity names the first condition a text breaks, and a valid text breaks none', () => {
+  const t412 = KoreDefinition.parse(
+    fixture('../krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore'),
+  )
+  const violation = t412.validity()
+  assert.ok(violation !== null)
+  assert.equal(violation.entry, 'kk:t412-ill-sorted-application')
+  assert.equal(violation.condition, 'ArgumentSort')
+  assert.equal(violation.sentence, 6)
+  assert.deepEqual(violation.span, { startLine: 10, endLine: 10 })
+  const t413 = KoreDefinition.parse(
+    fixture('../krs/semantics/kore/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore'),
+  )
+  assert.equal(t413.validity(), null)
+})
