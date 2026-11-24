@@ -107,6 +107,37 @@ On the environment route, select one crate that links Z3 at a time, for example 
 Set `UPDATE_EXPECT=1` for a workspace test run to re-record Rust test snapshots after an intended output change.
 Review the resulting golden files and inline expectations before running the tests again without it.
 
+### Hook modules in a browser host
+
+A compiled stage carries its hook modules, each a namespace its package declares and the identity (SHA-256) of the module's bytes.
+`Semantics::from_stage` evaluates them through the build's own provider, wasmtime, which a wasm32 build never has, so there it refuses a stage that carries a module.
+A host that already holds a provider for each module passes them to `Semantics::from_stage_with_providers` instead, each as a `HookModuleProvider`: the identity of the module it evaluates and the provider.
+For each module of the stage, the loader binds the one provider of that identity, checks that its manifest serves exactly the declared namespace, which must be neither reserved nor already served, and registers it in the default table.
+It refuses the load, naming the module's namespace and identity, when no provider has the identity (naming the identity of a provider that serves the namespace, if there is one), when several have it, or when a check or the table refuses the provider.
+A provider that no module of the stage names is not registered.
+The semantics is then the one `from_stage` builds, with the same configure, run and read interface.
+
+A wasm32 host links `k-rust-wasm` as a library into its own module (`k-rust-wasm` is an `rlib` as well as a `cdylib`), beside `krs-exec` with `default-features = false`.
+The modules' registry is per instance of that wasm module, so the page performs these steps in the instance whose export then loads the stage, before it loads it:
+
+1. installs `globalThis.kRustHooks.callHook`, through which a provider calls its module (`krs/browser/worker/src/hooks.ts` installs it);
+2. for each module's bytes, calls `validateHookModule`, which checks them and returns their identity and the fuel-metered bytes to instantiate;
+3. compiles and instantiates those bytes, calls `manifest` once, and passes the reply to `registerHookModule` with the identity.
+
+The host's Rust code then loads the stage with the registered providers:
+
+```rust
+let providers = k_rust_wasm::hooks::registered_providers()
+    .into_iter()
+    .map(|provider| HookModuleProvider::new(provider.identity(), provider))
+    .collect::<Vec<_>>();
+let semantics = Semantics::from_stage_with_providers(
+    &definition, stage, None, BackendOptions::DEFAULT, &providers, &mut Timings::disabled(),
+)?;
+```
+
+`registerHookModule` refuses the namespaces of the default table and of the modules registered before, so modules of several stages may be registered at once only when their namespaces differ.
+
 ### Gates
 
 Run every gate from the repository root with `PYTHONDONTWRITEBYTECODE=1 python3 tests/<gate>/verify.py`.
