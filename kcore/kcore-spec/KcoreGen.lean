@@ -102,6 +102,7 @@
   (`rhs_sorted`, `step_of_apply`); no surface, kinds or certificates.
 -/
 import KcoreSpec
+import KcoreSpec.RefusalKind
 
 open KCore
 
@@ -1977,14 +1978,29 @@ namespace {ns}
 end {ns}
 ")
 
+/-- A refusal as one line of JSON (`kcore gen … --refusals-json`): its sentence's index (`null` for
+the module), head, reason, the reason's kind (`RefusalReason.kind`) and detail. -/
+def refusalJson (r : Parse.Refusal) : String :=
+  Lean.Json.compress (Lean.Json.mkObj [
+    ("index", match r.index with | some i => Lean.Json.num i | none => Lean.Json.null),
+    ("head", Lean.Json.str r.head),
+    ("reason", Lean.Json.str r.reason.name),
+    ("kind", Lean.Json.str r.reason.kind.name),
+    ("detail", Lean.Json.str r.detail)])
+
 def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs : Nat := 64)
-    (budgetNodes : Nat := 3000) (budgetSents : Nat := 1000) (budgetScan : Nat := 1000) (budgetProds : Nat := 30) (budgetRules : Nat := 300) (budgetEvents : Nat := 40) (budgetClauses : Nat := 20) (certs : List (String × String) := []) (high : List String := []) (keyed : List String := []) (tie : Bool := false) (wfMods : Bool := false) (core : Bool := false) (withSyntax : Bool := true) (asNotPlain : Bool := false) : IO UInt32 := do
+    (budgetNodes : Nat := 3000) (budgetSents : Nat := 1000) (budgetScan : Nat := 1000) (budgetProds : Nat := 30) (budgetRules : Nat := 300) (budgetEvents : Nat := 40) (budgetClauses : Nat := 20) (certs : List (String × String) := []) (high : List String := []) (keyed : List String := []) (tie : Bool := false) (wfMods : Bool := false) (core : Bool := false) (withSyntax : Bool := true) (asNotPlain : Bool := false) (refusalsJson : Bool := false) : IO UInt32 := do
   let text ← IO.FS.readFile koreFile
   let .ok k := Kore.parseDefinition text | IO.eprintln s!"{koreFile}: KORE read error"; return 1
+  -- `--refusals-json`: each refusal printed below is also a line of JSON on stdout (`refusalJson`),
+  -- and the class counts are not printed, so that stdout up to the account is the refusals' lines
+  let jsonLines (rs : List Parse.Refusal) : IO Unit := do
+    if refusalsJson then for r in rs do IO.println (refusalJson r)
   -- the account of the reading: each class's count, then the refusals or the sentences read and
   -- not accounted for
-  IO.println s!"{koreFile}: {Parse.preludeLength k} sentences of the prelude; the user module's by class:"
-  for (n, i) in Parse.classCounts k do IO.println s!"  {i} {n}"
+  unless refusalsJson do
+    IO.println s!"{koreFile}: {Parse.preludeLength k} sentences of the prelude; the user module's by class:"
+    for (n, i) in Parse.classCounts k do IO.println s!"  {i} {n}"
   let reportUnconsumed (d : Definition) : IO Bool := do
     let un := Parse.unconsumed k d
     unless un.isEmpty do
@@ -1992,6 +2008,7 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
       let kinds := un.map (·.detail)
       for n in kinds.eraseDups do IO.eprintln s!"  {kinds.count n} {n}"
       for r in un do IO.eprintln s!"  {r.toText}"
+      jsonLines un
     return un.isEmpty
   let d ← match Parse.parse k with
     | .ok d => pure d
@@ -2001,6 +2018,7 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
       let reasons := rs.map (·.reason.name)
       for n in reasons.eraseDups do IO.eprintln s!"  {reasons.count n} {n}"
       for r in rs do IO.eprintln s!"  {r.toText}"
+      jsonLines rs
       -- the definition of the sentences read, when their stages pass, accounted for all the same
       match k.modules.getLast? with
       | some m => if let .ok d := Parse.finish m (Parse.scan m.sentences) then
@@ -2015,6 +2033,7 @@ def gen (koreFile : String) (out : System.FilePath) (ns : String) (budgetPairs :
   unless checked.isEmpty do
     IO.eprintln s!"{koreFile}: {checked.length} refusals of the account:"
     for r in checked do IO.eprintln s!"  {r.toText}"
+    jsonLines checked
     return 1
   let c := d.sem
   -- `plain` decided natively: the packages of a plain definition state `plain_defn` (by the kernel)
@@ -5002,7 +5021,9 @@ def main (argv : List String) : IO UInt32 := do
     -- `--no-syntax` (with `--core`): no `NS.Syntax`
     -- `--as-not-plain`: the text stated for a definition that is not `plain`, whether or not it is
     -- (the branch test/not-plain.sh builds)
+    -- `--refusals-json`: each refusal also as a line of JSON on stdout (`refusalJson`), without the
+    -- class counts
     KcoreGen.gen kore out ns (certs := certs) (high := high) (keyed := keyed) (tie := rest.contains "--tie")
       (wfMods := rest.contains "--wf") (core := rest.contains "--core") (withSyntax := !rest.contains "--no-syntax")
-      (asNotPlain := rest.contains "--as-not-plain")
-  | _ => IO.eprintln "usage: kcore gen definition.kore OUTDIR NAME [--tie | --wf | --core [--no-syntax]] [--as-not-plain] [--cert NAME=RUN.json]... [--high CELL]... [--keyed CELL]...\n       kcore account definition.kore\n       kcore wf-parts definition.kore\n       kcore roundtrip definition.kore\n       kcore gap definition.kore [--all]\n       kcore agree CASES.jsonl...\n       kcore oracle definition.kore config.kore | kcore oracle CASES.jsonl...\n       kcore kk-native KK.kore CASES.jsonl [ID...]\n       kcore kk-native-hooks KK.kore\n       kcore exec definition.kore config.kore [--steps N] [--fuel F]\n       kcore exec-ready definition.kore\n       kcore rule-ids definition.kore\n       kcore sem-fields definition.kore\n       kcore scope-count definition.kore\n       kcore sentence-heads definition.kore\n       kcore encodable definition.kore | kcore encodable --library"; return 2
+      (asNotPlain := rest.contains "--as-not-plain") (refusalsJson := rest.contains "--refusals-json")
+  | _ => IO.eprintln "usage: kcore gen definition.kore OUTDIR NAME [--tie | --wf | --core [--no-syntax]] [--as-not-plain] [--refusals-json] [--cert NAME=RUN.json]... [--high CELL]... [--keyed CELL]...\n       kcore account definition.kore\n       kcore wf-parts definition.kore\n       kcore roundtrip definition.kore\n       kcore gap definition.kore [--all]\n       kcore agree CASES.jsonl...\n       kcore oracle definition.kore config.kore | kcore oracle CASES.jsonl...\n       kcore kk-native KK.kore CASES.jsonl [ID...]\n       kcore kk-native-hooks KK.kore\n       kcore exec definition.kore config.kore [--steps N] [--fuel F]\n       kcore exec-ready definition.kore\n       kcore rule-ids definition.kore\n       kcore sem-fields definition.kore\n       kcore scope-count definition.kore\n       kcore sentence-heads definition.kore\n       kcore encodable definition.kore | kcore encodable --library"; return 2
