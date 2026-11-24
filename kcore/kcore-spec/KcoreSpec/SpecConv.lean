@@ -10,9 +10,9 @@
   - Its number (`numOf`, t02:67-70): `N` for `priority{}("N")`, `N` after its escapes one or more
     decimal digits and nothing else ("060" is 60); 200 for `owise{}()`; 50 for neither. Marks that
     state one number give it; two stated numbers (owise and priority, or two priority marks) are
-    open (`kk:tPEND-prio-two#{each-stated,not-a-rule}`, beside t213's names where it holds the
+    open (`kk:t410#{priority-N,not-a-rule}`, t410-two-priority-attributes, beside t213's names where it holds the
     point); a priority attribute of any other form leaves the number open, with no default
-    (`kk:tPEND-prio-unread#{unread-is-50,unstated,as-integer,not-a-rule}`).
+    (`kk:t409#{unread-is-50,unstated,as-integer,not-a-rule}`).
   - (1) and (3): the axiom enters as `\rewrites{S}(\and{S}(L, \not{S}(A_p), \ceil{S,S}(R)), R)`
     (t02:74-75, 92), `A_p` the disjunction over the competitors (rules of sort S of a smaller number,
     t02:75) of `∃x'. App'`, and `\rewrites{S}(\and{S}(L, \ceil{S,S}(R)), R)` where there is none.
@@ -33,7 +33,7 @@
       closure at every sort its sort can instantiate to, and the guards of the rules there it may
       compete with stay open (no instance-by-instance form is written);
     - a rule with a free set variable (t02:89): the closure at its sort and the guard of every rule
-      it competes with (`kk:tPEND-setvar#{model-condition,outside-step}`);
+      it competes with (`kk:t411#{model-condition,outside-step}`);
     - a declared sort with sort parameters: the closure at its instances (no form written);
     - a text that declares more than one `sortInjection{}()` symbol (kk:t399 `[ruling.kore]` (4),
       entry.toml:76): no injection sentence, and the text is listed.
@@ -222,20 +222,23 @@ inductive OpenWhy where
   | dependsOn (idx : Nat)
   deriving Repr, DecidableEq
 
-/-- The readings of a number stated twice (t02:69): `kk:tPEND-prio-two`, and t213's names where its
-point, owise with `priority{}("40")`, is this one. -/
+/-- The readings of a number stated twice (t02:69, entry.toml at e6ed8b57a): two priority attributes
+are kk:t410-two-priority-attributes's point, its readings each stated number in turn
+(`kk:t410#priority-N`, the rule has N; the entry's text names `priority-40` and `priority-60`) and
+`kk:t410#not-a-rule`; owise with `priority{}("40")` is t213's, whose names are added. `Num.clash`
+does not record whether 200 came from `owise{}()`, so an owise clash carries t410's names too. -/
 def clashKeys (ns : List Nat) : List String :=
-  ["kk:tPEND-prio-two#each-stated", "kk:tPEND-prio-two#not-a-rule"] ++
+  ns.map (fun n => s!"kk:t410#priority-{n}") ++ ["kk:t410#not-a-rule"] ++
     (if ns.length = 2 ∧ 40 ∈ ns ∧ 200 ∈ ns then ["kk:t213#priority-40", "kk:t213#owise-200"] else [])
 
 /-- The readings of a priority attribute of another form (t02:70). -/
 def unreadKeys : List String :=
-  ["kk:tPEND-prio-unread#unread-is-50", "kk:tPEND-prio-unread#unstated",
-   "kk:tPEND-prio-unread#as-integer", "kk:tPEND-prio-unread#not-a-rule"]
+  ["kk:t409#unread-is-50", "kk:t409#unstated",
+   "kk:t409#as-integer", "kk:t409#not-a-rule"]
 
 /-- The readings of a free set variable in a rewrite axiom (t02:89). -/
 def setVarKeys : List String :=
-  ["kk:tPEND-setvar#model-condition", "kk:tPEND-setvar#outside-step"]
+  ["kk:t411#model-condition", "kk:t411#outside-step"]
 
 /-- A rule's open reason, by its own form and number only. -/
 def ownWhy? (r : RuleAx) : Option OpenWhy :=
@@ -920,7 +923,7 @@ example : stepOpen (stepText []) = [] ∧ rhsUnformed (stepText []) = [] := by
 example : stepOpen (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]]) =
     [.rule 2 (.dependsOn 4), .rule 3 (.dependsOn 4), .rule 4 (.clash [40, 200]), .closure S (.dependsOn 4)] ∧
     (StepOpen.rule 2 (.dependsOn 4)).keys (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]]) =
-      ["kk:tPEND-prio-two#each-stated", "kk:tPEND-prio-two#not-a-rule", "kk:t213#priority-40",
+      ["kk:t410#priority-40", "kk:t410#priority-200", "kk:t410#not-a-rule", "kk:t213#priority-40",
        "kk:t213#owise-200"] := by
   decide
 
@@ -936,7 +939,7 @@ example : numOf [ap "priority" [.string "10"], ap "priority" [.string "010"]] = 
   decide
 
 /-- A priority of another form (`"+5"`, `" 5"`, no string): open with no default, and so are every
-other rule of its sort and the closure there, named under `kk:tPEND-prio-unread`. -/
+other rule of its sort and the closure there, named under `kk:t409`. -/
 example : [numOf [ap "priority" [.string "+5"]], numOf [ap "priority" [.string " 5"]],
       numOf [ap "priority"], numOf [ap "priority" [.string "060"]]] = [.unread, .unread, .unread, .is 60] ∧
     stepOpen (stepText [rw "b" [ap "priority" [.string "-1"]]]) =
@@ -979,7 +982,7 @@ example : stepOpen (stepText [sortDecl "SortT",
   decide
 
 /-- A rule with a free set variable: its closure and the guards of the rules it competes with are
-open, under `kk:tPEND-setvar`. -/
+open, under `kk:t411`. -/
 example : let k := stepText [.axiom ⟨[], .rewrites S (.var (.svar ⟨⟨⟨"V"⟩⟩, S⟩)) (ev "Z" S),
       [ap "priority" [.string "10"]]⟩]
     stepOpen k = [.rule 1 (.dependsOn 4), .rule 2 (.dependsOn 4), .rule 3 (.dependsOn 4), .rule 4 .setVar,
