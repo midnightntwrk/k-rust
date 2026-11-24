@@ -170,7 +170,9 @@ def proof_policy(pins: Ledger, side: str, cases: Sequence[Mapping[str, Any]]) ->
 
 def compile_definitions(
     *, workspace: Path, k: Snapshot, expected_labels: Sequence[str], workers: int, gate: Path
-) -> tuple[Path, Path, Path]:
+) -> tuple[Path, Path, Path, Path]:
+    """Compile both definitions; return them, the actual spec, and the emitted source it requires."""
+
     artifacts = workspace / "artifacts"
     run(
         ["cargo", "run", "--locked", "--quiet", "--manifest-path", ARTIFACT_MANIFEST, "--", artifacts],
@@ -191,15 +193,18 @@ def compile_definitions(
     )
     actual_definition = workspace / "actual-kompiled"
     reference_definition = workspace / "reference-kompiled"
-    # Only the later kprove runs read these definitions, so nothing of them is
-    # stored; each is keyed by the digest of the source it compiles.
-    commands: tuple[tuple[str, list[str | os.PathLike[str]]], ...] = (
+    # Only the later kprove runs read these definitions, so the pinned snapshot
+    # stores nothing of them; each is keyed by the digest of the source it
+    # compiles. Each is the product of its kompile, which a kept answer holds
+    # whole and its replay restores before any kprove reads it.
+    commands: tuple[tuple[str, list[str | os.PathLike[str]], Path], ...] = (
         (
             "kompile/actual-haskell",
             [
                 actual_source, "--backend", "haskell", "--main-module", ACTUAL_MODULE,
                 "--syntax-module", f"{ACTUAL_MODULE}-SYNTAX", "--emit-json", "--output-definition", actual_definition,
             ],
+            actual_definition,
         ),
         (
             "kompile/reference-haskell",
@@ -208,26 +213,26 @@ def compile_definitions(
                 "--main-module", REFERENCE_MODULE, "--syntax-module", REFERENCE_SYNTAX_MODULE,
                 "--emit-json", "--output-definition", reference_definition,
             ],
+            reference_definition,
         ),
     )
-    for (label, _), outcome in zip(commands, settle_all(
+    for (label, _, definition), outcome in zip(commands, settle_all(
         [
-            lambda label=label, arguments=arguments: k.run(
-                label, "kompile", arguments, timeout=WATCHDOG_SECONDS,
+            lambda label=label, arguments=arguments, definition=definition: k.run(
+                label, "kompile", arguments, timeout=WATCHDOG_SECONDS, products=(definition,),
             )
-            for label, arguments in commands
+            for label, arguments, definition in commands
         ],
         workers,
     )):
         process = outcome.get()
         if process.returncode != 0:
             raise GateError(f"{label} failed: {compact(process)}")
-    if k.live:
-        for definition in (actual_definition, reference_definition):
+        if k.produced(label):
             for name in ("definition.kore", "parsed.json", "compiled.json"):
                 if not definition.joinpath(name).is_file():
                     raise GateError(f"Haskell frontend omitted {definition.name}/{name}")
-    return reference_definition, actual_definition, actual_spec
+    return reference_definition, actual_definition, actual_spec, actual_source
 
 
 def invoke_source(
@@ -241,7 +246,10 @@ def invoke_source(
     bounds: Any,
     spec_json: Path,
     includes: Sequence[Path],
+    requires: Sequence[Path] = (),
 ) -> tuple[subprocess.CompletedProcess[str], Mapping[str, Any], Mapping[str, Any]]:
+    """Prove one claim with `kprove`; `requires` names the files the spec requires that its key covers nowhere else."""
+
     command: list[str | os.PathLike[str]] = [
         spec, "-d", definition, "--spec-module", module, "--claims", claim,
         "--output", "json", "--emit-json-spec", spec_json,
@@ -253,6 +261,7 @@ def invoke_source(
         label, "kprove", command, timeout=WATCHDOG_SECONDS,
         outputs=(Output(spec_json, reduce_json_result),),
         streams={"stdout": reduce_json_result, "stderr": reduce_kore_exec_log},
+        reads=(definition, *requires),
     )
     return process, {"text": process.stdout}, {"path": spec_json}
 
@@ -353,6 +362,7 @@ def dry_run_spec(
         f"kprove-dry-run/{case['name']}", "kprove", command, timeout=WATCHDOG_SECONDS,
         outputs=(Output(spec_kore, locate=lambda: unique_file(output, "spec.kore", f"{case['name']}: dry-run")),),
         streams={"stdout": reduce_kprove_temp, "stderr": reduce_kore_exec_log},
+        reads=(definition,),
     )
     if process.returncode != 0 or not spec_kore.is_file():
         raise GateError(f"{case['name']}: dry-run emitted no spec.kore: {compact(process)}")
@@ -425,8 +435,10 @@ def native_proof(
 
 
 def actual_source_kore_result(
-    *, k: Snapshot, definition: Path, spec: Path, case: Mapping[str, Any], workspace: Path,
+    *, k: Snapshot, definition: Path, spec: Path, source: Path, case: Mapping[str, Any], workspace: Path,
 ) -> Path:
+    """The KORE residual of an incomplete proof of the actual spec, which requires `source`."""
+
     result = workspace / "source-kore-results" / f"{case['name']}.kore"
     result.parent.mkdir(exist_ok=True)
     process = k.run(
@@ -440,6 +452,7 @@ def actual_source_kore_result(
         ],
         timeout=WATCHDOG_SECONDS,
         streams={"stderr": reduce_kore_exec_log},
+        reads=(definition, source),
     )
     if process.returncode != 1 or not re.search(
         r"configuration cannot be\s+rewritten further", process.stderr
@@ -499,14 +512,14 @@ def main() -> int:
             inputs=repository_inputs([REFERENCE_SOURCE, ADJUNCT_SPEC]),
         ),
         workspace=workspace, refresh=arguments.refresh_reference, expected=arguments.reference_sha256,
-        staging=arguments.reference_staging, tools=tools,
+        staging=arguments.reference_staging, tools=tools, per_invocation=True,
     )
 
     workers = worker_count("KRS_IMP_ORACLE_WORKERS", 4)
     cases = source_cases(pins, proofs)
     labels = pins["claim_labels"]
     support = build_support()
-    reference_definition, actual_definition, actual_spec = compile_definitions(
+    reference_definition, actual_definition, actual_spec, actual_source = compile_definitions(
         workspace=workspace, k=k, expected_labels=labels, workers=workers, gate=support
     )
     reference_policy = proof_policy(pins, "reference", cases)
@@ -542,7 +555,7 @@ def main() -> int:
                     k=k, label=f"kprove/actual/{case['name']}",
                     definition=actual_definition, spec=actual_spec,
                     module=ACTUAL_SPEC_MODULE, claim=case["actual_claim"], bounds=case["bounds"],
-                    spec_json=spec_json, includes=(workspace,),
+                    spec_json=spec_json, includes=(workspace,), requires=(actual_source,),
                 )),
                 "dry_run": job(lambda case=case: dry_run_spec(
                     k=k, definition=reference_definition, case=case,
@@ -554,7 +567,7 @@ def main() -> int:
                 )),
                 # The source KORE residual must be compared only for an incomplete proof, after checking the native status against its pin.
                 "source_kore": job(lambda case=case: actual_source_kore_result(
-                    k=k, definition=actual_definition, spec=actual_spec,
+                    k=k, definition=actual_definition, spec=actual_spec, source=actual_source,
                     case=case, workspace=workspace,
                 )) if case["pin"]["status"] == "incomplete" else None,
             })

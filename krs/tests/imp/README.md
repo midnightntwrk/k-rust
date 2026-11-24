@@ -174,7 +174,12 @@ krs-gate's projection reads a module's imports and sentences as sets, and its KO
 The stored `definition.kore` lies beside the kompiled directory, whose own file the live K runs of later layers read.
 The install path of K's prelude, the name of `kprove`'s directory under `--temp-dir`, and the run-dependent number of each `kore-exec` log line are replaced by fixed text.
 
-A snapshot the cache does not hold, and every snapshot under `--refresh-reference`, runs Java K live.
+A snapshot the cache does not hold, and every snapshot under `--refresh-reference`, runs Java K live,
+except each invocation whose answer an earlier live run kept: every live invocation that exits with status 0 keeps its answer in the cache at once, whatever a later layer finds,
+and a later live run replays it instead of running the tool (`tests/support/reference.py`).
+Each `kompile` declares its kompiled directory as a product, which its kept answer holds whole and a replay restores before a later layer reads it,
+and each `kast`, `krun`, and `kprove` declares the compiled definition it reads, whose whole contents key its answer.
+A refusal, a timeout, or a killed run keeps nothing and runs again.
 IMP.1 then requires the K tools (`kompile`, `kast`, `krun`, `kprove`, `kore-exec`, `llvm-kompile`) at the `Krs.lock` versions, in `KRS_K_BIN` or on `PATH`,
 the `z3` binary, and the clean K source checkout, and names the missing tool otherwise.
 A live snapshot must reproduce its pinned digest, and it is stored in the cache only when every layer passed.
