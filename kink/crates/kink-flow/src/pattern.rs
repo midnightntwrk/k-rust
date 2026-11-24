@@ -1140,7 +1140,7 @@ impl Lowering {
     /// any cell no cell of the tree holds, in sentence order: the cells a refusal of a pattern
     /// names as declared ([`unknown_cells`]). A cell holds the cell whose argument sort (its cell
     /// sort, or a `*` cell's collection sort) is one of its own argument sorts.
-    fn configuration_cells(&self) -> Vec<String> {
+    pub(crate) fn configuration_cells(&self) -> Vec<String> {
         let module = self
             .execution
             .module_id(&self.module)
@@ -1694,6 +1694,50 @@ impl Searcher {
     /// The definition every search runs on.
     pub fn definition(&self) -> &BackendDefinition {
         &self.definition
+    }
+
+    /// The normal form of `term`, a pattern without variables, under the definition: the backend's
+    /// simplification of it on the proof route, admitted after the standalone verifier's checks
+    /// (a term from outside the definition, such as an answer's, is checked against its
+    /// signature). Two ground terms that are one value under the definition (its functions
+    /// evaluated, its maps and sets in the backend's one order) have one normal form.
+    ///
+    /// # Errors
+    ///
+    /// Why the backend does not simplify the term.
+    pub fn simplify(&mut self, term: &Pattern) -> Result<Pattern, String> {
+        self.backend
+            .simplify_kore(
+                None,
+                term,
+                k_rust::k_rust_backend::definition::Admission::Verified,
+            )
+            .map_err(|error| error.to_string())
+    }
+
+    /// Whether `term` applies no function of the definition: a normal form that still applies
+    /// one (a partial function with no equation for its arguments) is not a value, so its
+    /// difference from another term decides nothing.
+    #[must_use]
+    pub fn is_value(&self, term: &Pattern) -> bool {
+        let mut value = true;
+        k_rust::kore::walk::for_each_post_order(term, |node| {
+            if let Pattern::Application { symbol, .. } = node
+                && self
+                    .definition
+                    .symbols()
+                    .get(symbol.name.as_str())
+                    .is_some_and(|declared| {
+                        matches!(
+                            declared.attributes.symbol_type,
+                            k_rust::k_rust_backend::term::SymbolType::Function(_)
+                        )
+                    })
+            {
+                value = false;
+            }
+        });
+        value
     }
 
     /// The exclusions of that definition.

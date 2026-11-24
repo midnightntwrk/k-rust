@@ -610,7 +610,7 @@ fn mutations_of_the_clock_are_judged_relative_to_the_stop() {
             ..CheckOptions::default()
         },
     );
-    assert_eq!(check["version"], 27);
+    assert_eq!(check["version"], 28);
     assert!(
         warnings(&check, "clock/frame-jump").contains(&"stop-hides-edit".to_owned()),
         "{check:#}"

@@ -376,59 +376,65 @@ impl<T> Answer<T> {
     }
 }
 
-/// The K module whose `==K` a reason's pattern compares terms with ([`KEnds::reason_pattern`]).
-pub const K_EQUAL: &str = "K-EQUAL";
-
-/// The pattern that compares a refused end's reason with a term ([`KEnds::reason_pattern`]).
+/// The reading of a refused end's reason ([`KEnds::reason_reading`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReasonPattern {
-    /// The pattern's text, written as an expectation's, read with [`K_EQUAL`] beside the main
-    /// module.
+pub struct ReasonReading {
+    /// The pattern's text, written as an expectation's, whose condition holds the text read at
+    /// the reason's sort.
     pub text: String,
-    /// The KORE symbol of the reason function.
-    pub symbol: String,
-    /// Its K label and result sort, as K writes them.
+    /// The reason function's K label and result sort, as K writes them.
     pub label: String,
     pub sort: String,
 }
 
 impl KEnds {
-    /// The pattern that holds at an end exactly where the reason of the declared refused end
-    /// `item` there is the term `text` reads at the reason's sort, `None` where `item` names no
-    /// declared end with a reason: the configuration's top cells bound by variables, and the
-    /// condition that the reason function applied to them is, by `==K`, `text` read as a strict
-    /// cast to the function's result sort (a text of another sort does not read). The closing
-    /// parenthesis is on a line of its own, so a line comment in the text cannot reach it. The
-    /// definition's own evaluation decides the condition, so the comparison is of terms up to
-    /// the definition's structure and functions, never of spellings.
+    /// The pattern that reads `text` as a term of the result sort of the declared refused end
+    /// `item`'s reason function, `None` where `item` names no declared end with a reason: the
+    /// configuration's top cells bound by variables, and the condition that `text`, a strict
+    /// cast to that sort, is of the sort (its sort predicate, which every sort has), so that the
+    /// lowering parses it at the sort, as an expectation's pattern is parsed; a text of another
+    /// sort does not read. The closing parenthesis is on a line of its own, so a line comment in
+    /// the text cannot reach it. The pattern is never matched: the term is taken from its
+    /// condition (`crate::expect::ends::EndMatcher::read_reason`).
     #[must_use]
-    pub fn reason_pattern(&self, item: &str, text: &str) -> Option<ReasonPattern> {
+    pub fn reason_reading(&self, item: &str, text: &str) -> Option<ReasonReading> {
         let reason = self
             .ends
             .iter()
             .find(|end| end.class == EndClass::Refused && end.item == item)?
             .reason
             .as_ref()?;
-        let cells = (0..self.cell_sorts.len())
-            .map(|index| format!("KinkReasonCell{index}"))
-            .collect::<Vec<_>>();
-        let body = cells
+        let body = self
+            .cell_sorts
             .iter()
-            .zip(&self.cell_sorts)
-            .map(|(cell, sort)| format!("{cell}:{sort}"))
+            .enumerate()
+            .map(|(index, sort)| format!("KinkReasonCell{index}:{sort}"))
             .collect::<Vec<_>>()
             .join(" ");
-        Some(ReasonPattern {
+        Some(ReasonReading {
             text: format!(
-                "{body} requires `{}`({}) ==K ({text}\n)::{}",
-                reason.label,
-                cells.join(", "),
-                reason.result
+                "{body} requires is{sort}(({text}\n)::{sort})",
+                sort = reason.result
             ),
-            symbol: reason.symbol.clone(),
             label: reason.label.clone(),
             sort: reason.result.clone(),
         })
+    }
+
+    /// The value of the declared refused end `item`'s reason function at `end` (a final
+    /// configuration as the slot compares it, each cell of `not_compared` `\top` of its sort,
+    /// which becomes a fresh variable), `None` where `item` has no reason function; `Err` where
+    /// the evaluation does not end at a value (module documentation, "The class of an end").
+    #[must_use]
+    pub fn reason_value(&self, end: &Pattern, item: &str) -> Option<Result<Pattern, String>> {
+        let reason = self
+            .ends
+            .iter()
+            .find(|declared| declared.class == EndClass::Refused && declared.item == item)?
+            .reason
+            .as_ref()?;
+        let end = with_variables(end, &mut 0);
+        Some(self.reason_term(&end, reason).value)
     }
 
     /// Whether a `finished` end is declared.
@@ -591,6 +597,25 @@ impl KEnds {
 
     /// The reason `function` gives at `end`, as K text.
     fn reason(&self, end: &Pattern, function: &Function) -> Answer<String> {
+        let answer = self.reason_term(end, function);
+        Answer {
+            value: answer.value.map(|value| {
+                self.printer.as_ref().map_or_else(
+                    || value.to_string(),
+                    |printer| {
+                        printer.print(&value, VALUE_CAP)["text"]
+                            .as_str()
+                            .map_or_else(|| value.to_string(), str::to_owned)
+                    },
+                )
+            }),
+            kept: answer.kept,
+        }
+    }
+
+    /// The reason `function` gives at `end`, as a term: its value, where the evaluation ends at a
+    /// term that no longer applies the function.
+    fn reason_term(&self, end: &Pattern, function: &Function) -> Answer<Pattern> {
         let Some((cells, paths)) = self.applied(end) else {
             return Answer {
                 value: Err(not_a_configuration()),
@@ -613,14 +638,7 @@ impl KEnds {
                     cut(&value.to_string())
                 ));
             }
-            Ok(self.printer.as_ref().map_or_else(
-                || value.to_string(),
-                |printer| {
-                    printer.print(&value, VALUE_CAP)["text"]
-                        .as_str()
-                        .map_or_else(|| value.to_string(), str::to_owned)
-                },
-            ))
+            Ok(value)
         });
         Answer {
             value: value.map_err(|reason| {

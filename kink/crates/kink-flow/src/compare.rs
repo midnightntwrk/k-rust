@@ -281,8 +281,9 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// view) and is cached under its key as an answer is, and which `--output text` prints as
 /// `exhausted: REASON`; on a K flow its end views compare K cells, the answer's `cells` stating
 /// each as K text, a `different` entry's difference having the format `kink-k-cell/1`, and its
-/// `rejected` answer's `refused` may state a `reason` as K text, compared as a term, an agreeing
-/// entry's `refused` holding the definition's reason and a difference of reasons naming both in
+/// `rejected` answer's `refused` may state a `reason` as K text, compared as a ground term in its
+/// normal form, the canonical `refused` (an agreeing entry's, an `accepts` snapshot's) holding
+/// that normal form as kink prints it and a difference of reasons naming both in
 /// `kink-k-refusal/1`; and an `identity` may name several files (`{files}`, its `sha256` the
 /// digest of their digests). A flow without an implementation of the fifth protocol or an
 /// identity of several files gives version 17's document but for its version.
@@ -786,12 +787,6 @@ pub struct RefusalQuestion<'a> {
 pub enum RefusalJudged {
     /// It agrees with every end.
     Agree,
-    /// It agrees with every end, and this is the refusal's canonical document, which the entry
-    /// and a lock row then hold in place of [`Vocabulary::read_refusal`]'s: the definition's
-    /// side, where the answer's part is a term the front end compared with it, so that no
-    /// spelling of an agreeing answer changes the record (kink-flow's own front end, a K flow's
-    /// `refused.reason`).
-    AgreeAs(Value),
     /// It agrees with no end: the first difference (the front end's document).
     Different(Value),
     /// It agrees with some ends and not others: one answer against several ends is inclusion.
@@ -1001,10 +996,6 @@ fn acceptance_row(
     match refusal {
         None => row["verdict"] = json!("equal"),
         Some((refused, RefusalJudged::Agree)) => {
-            row["verdict"] = json!("equal");
-            row["refused"] = refused.clone();
-        }
-        Some((_, RefusalJudged::AgreeAs(refused))) => {
             row["verdict"] = json!("equal");
             row["refused"] = refused.clone();
         }
@@ -3460,6 +3451,7 @@ fn compared_selected(
     }
     // `front_end_compares` admits an implementation without a vocabulary only on a K flow, where
     // kink-flow's own front end compares it.
+    let front_end_given = vocabulary.is_some();
     let vocabulary = vocabulary.unwrap_or(&own);
     let Ok(root) = std::fs::canonicalize(&manifest.directory) else {
         return refused(
@@ -3566,6 +3558,10 @@ fn compared_selected(
         return head(&record, None);
     };
     own.admitted(&spec);
+    // An end view's cells are named against the configuration once it is admitted.
+    if !front_end_given && let Some(detail) = own.undeclared_cell(selected.iter().copied()) {
+        return refused(manifest, "declaration", detail);
+    }
     let mut inputs = inputs.session(&spec);
     let cache = cache_directory(manifest, options.cache.as_deref());
     let runner = match BaselineRunner::new(&spec, manifest) {
@@ -3983,6 +3979,26 @@ fn compared_selected(
                             out["answer"] = stated.value();
                             // The refusal's comparison, where the answer names one and the
                             // definition rejects the program.
+                            // What a snapshot stores of the answer: under `/5` on a K flow, its
+                            // refusal as kink read it, so that no spelling of one reason is
+                            // another value; every other answer as written.
+                            let observed_answer = match (&stated.end, &refused) {
+                                (StatedEnd::Rejected { message, .. }, Some(canonical))
+                                    if manifest.definition.is_none()
+                                        && implementation
+                                            .protocol()
+                                            .is_some_and(Protocol::has_k_text) =>
+                                {
+                                    Stated {
+                                        end: StatedEnd::Rejected {
+                                            message: message.clone(),
+                                            refused: Some(canonical.clone()),
+                                        },
+                                        ..stated.clone()
+                                    }
+                                }
+                                _ => stated.clone(),
+                            };
                             let refusal = match (&stated.end, refused, ends) {
                                 (
                                     StatedEnd::Rejected {
@@ -4009,7 +4025,7 @@ fn compared_selected(
                                 manifest,
                                 implementation,
                                 program,
-                                &Observation::Answer(&stated),
+                                &Observation::Answer(&observed_answer),
                                 observed_values,
                             );
                             let judged = without_snapshot_views(implementation, &snapshots);

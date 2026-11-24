@@ -3812,13 +3812,14 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow with no unmet K flow
 /// expectation gives version 26's document but for its version. (The check document states no
 /// declared class, so D5's null `reason_text` does not reach it.)
-/// Still 27 (kc3, KC3-A) since kink-flow's own front end compares a K flow's implementation of
+/// 28 (kc3, KC3-A) since kink-flow's own front end compares a K flow's implementation of
 /// `kink-implementation/5` by end views of K cells (`crate::own_vocabulary`, `compare` version
 /// 18): its `implementations` entry is `ok`, and the detail of an `unsupported-front-end` refusal
-/// of a K flow's implementation names what needs typed values. No protocol before the fifth
-/// existed, every reason keeps its meaning, and a flow none of whose implementations is refused
-/// on a K flow gives the document it gave.
-pub const CHECK_VERSION: u64 = 27;
+/// of a K flow's implementation names what needs typed values, where version 27's said that a K
+/// flow is compared by acceptance and metric views alone. Every reason keeps its meaning; a flow
+/// none of whose implementations is refused on a K flow gives version 27's document but for its
+/// version.
+pub const CHECK_VERSION: u64 = 28;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it

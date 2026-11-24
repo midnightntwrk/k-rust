@@ -124,7 +124,7 @@ fn a_change_only_to_an_unobservable_cell_survives_and_every_document_names_the_c
 
     let (document, status) = check(&manifest);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 27);
+    assert_eq!(document["version"], 28);
     assert_eq!(document["result"], expected);
     // A flow that declares no projection names none: its `default` is what `result` names.
     assert_eq!(document.get("projections"), None, "{document:#}");
@@ -4355,7 +4355,7 @@ fn a_channel_count_is_judged_by_check_against_its_accepted_baseline() {
     // No record yet: `no-record`, no answer, which decides nothing without the gate.
     let (cold, status) = check(&manifest);
     assert_eq!(status, EXIT_YES, "{cold:#}");
-    assert_eq!(cold["version"], 27);
+    assert_eq!(cold["version"], 28);
     assert_eq!(
         cold["definition_metrics"][0]["cases"][0]["reason"],
         "no-record"

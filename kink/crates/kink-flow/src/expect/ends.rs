@@ -64,7 +64,7 @@
 
 use crate::{
     admit::AdmittedSpec,
-    declared_ends::{K_EQUAL, ReasonPattern},
+    declared_ends::ReasonReading,
     evidence::{EndReader, VALUE_CAP},
     expect::{CheckedExpectation, ExpectationVerdict},
     manifest::Budget,
@@ -460,22 +460,45 @@ impl EndMatcher {
     }
 
     /// The reading of a refused end's reason as a term
-    /// ([`crate::declared_ends::KEnds::reason_pattern`]), lowered with [`K_EQUAL`] beside the main
-    /// module, and checked to compare the reason with one ground term: its condition is a
-    /// conjunction of the sort tests of the configuration's cells and one `==K` of the reason
-    /// function's application and a term that holds no variable. A text that closes the cast's
-    /// parenthesis to add a condition of its own states more than a term.
+    /// ([`crate::declared_ends::KEnds::reason_reading`]): its pattern lowered as an expectation's
+    /// is, in the main module, so the text is parsed at the reason's sort, then the term taken
+    /// from the pattern's condition, checked to be one ground term (the condition is a
+    /// conjunction of sort predicates, the cells' over their variables and the text's over the
+    /// term alone), and brought to its normal form ([`Self::normal_form`]).
     ///
     /// # Errors
     ///
-    /// Why the text is no term of the reason's sort: k-rust's message where it does not lower
-    /// (a text of another sort does not), or the part that is not one ground term.
-    pub fn read_reason(&mut self, pattern: &ReasonPattern) -> Result<LoweredPattern, String> {
-        let lowered = self.lower(&[K_EQUAL.to_owned()], &pattern.text)?;
-        compares_one_term(&lowered, &pattern.symbol).map_err(|why| {
+    /// Why the text is no ground term of the reason's sort: k-rust's message where it does not
+    /// lower (a text of another sort does not), the part that is not one ground term, or why it
+    /// has no normal form.
+    pub fn read_reason(&mut self, reading: &ReasonReading) -> Result<Pattern, String> {
+        let lowered = self.lower(&[], &reading.text)?;
+        let term = one_ground_term(&lowered).map_err(|why| {
             format!("{why}: an answer states the reason its run refused with, one ground term")
         })?;
-        Ok(lowered)
+        self.normal_form(&term)
+    }
+
+    /// The normal form of the ground term `term` under the definition (`Searcher::simplify`).
+    ///
+    /// # Errors
+    ///
+    /// Why the backend does not simplify it.
+    pub fn normal_form(&mut self, term: &Pattern) -> Result<Pattern, String> {
+        self.searcher.simplify(term)
+    }
+
+    /// The cells of the configuration by K name, the top cell and `generatedCounter` left out,
+    /// as an unknown cell of a pattern is named against.
+    #[must_use]
+    pub fn configuration_cells(&self) -> Vec<String> {
+        self.lowering.configuration_cells()
+    }
+
+    /// Whether `term` applies no function of the definition (`Searcher::is_value`).
+    #[must_use]
+    pub fn is_value(&self, term: &Pattern) -> bool {
+        self.searcher.is_value(term)
     }
 
     /// The match of a reading ([`Self::read_cell`], [`Self::read_reason`]) against `end`, a
@@ -569,76 +592,68 @@ fn ground_cell(lowered: &LoweredPattern, cell: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The KORE symbol of `==K` and of `andBool`.
-const EQUALS_K: &str = "Lbl'UndsEqlsEqls'K'Unds'";
+/// The KORE symbol of `andBool`.
 const AND_BOOL: &str = "Lbl'Unds'andBool'Unds'";
 
-/// That `lowered`, a reason's pattern ([`EndMatcher::read_reason`]), compares the application of
-/// `reason` (its KORE symbol) with one ground term and states nothing else.
-fn compares_one_term(lowered: &LoweredPattern, reason: &str) -> Result<(), String> {
+/// The term a reason's reading states ([`EndMatcher::read_reason`]): its condition is
+/// `\equals(conjunction, true)`, each conjunct a sort predicate (`Lblis..`) of one argument, the
+/// cells' over their variables and exactly one over a term that holds no variable, the text's,
+/// injected into `K` (`kseq(inj(term), dotk)`), which is returned without the injection.
+fn one_ground_term(lowered: &LoweredPattern) -> Result<Pattern, String> {
+    let shape = || "the text does not read as one term".to_owned();
     let conditions = match &lowered.target {
         Pattern::And { arguments, .. } => arguments.get(1..).unwrap_or_default(),
         _ => &[],
     };
-    let [condition] = conditions else {
-        return Err("the text does not read as one condition".to_owned());
-    };
-    let Pattern::Equals { left, right, .. } = condition else {
-        return Err("the text does not read as one condition".to_owned());
+    let [Pattern::Equals { left, right, .. }] = conditions else {
+        return Err(shape());
     };
     let holds = match (left.as_ref(), right.as_ref()) {
         (Pattern::DomainValue { .. }, holds) | (holds, Pattern::DomainValue { .. }) => holds,
-        _ => return Err("the text does not read as one condition".to_owned()),
+        _ => return Err(shape()),
     };
     let mut conjuncts = vec![holds];
-    let mut compared = 0;
+    let mut terms = Vec::new();
     while let Some(conjunct) = conjuncts.pop() {
         let Pattern::Application { symbol, arguments } = conjunct else {
             return Err("the text adds a condition of its own".to_owned());
         };
         match (symbol.name.as_str(), arguments.as_slice()) {
             (AND_BOOL, [left, right]) => conjuncts.extend([left, right]),
-            (EQUALS_K, [applied, term]) => {
-                let mut applies = false;
-                walk::for_each_post_order(applied, |node| {
-                    applies |= matches!(node, Pattern::Application { symbol, .. }
-                        if symbol.name == reason);
-                });
-                if !applies {
-                    return Err("the text adds a comparison of its own".to_owned());
+            (name, [argument]) if name.starts_with("Lblis") => {
+                if !holds_variable(argument) {
+                    terms.push(uninjected(argument));
                 }
-                if holds_variable(term) {
-                    return Err(
-                        "the text holds a variable (a named or anonymous variable), which \
-                         stands for many terms"
-                            .to_owned(),
-                    );
-                }
-                compared += 1;
             }
-            // The sort test of a variable binding a cell of the configuration.
-            (name, [argument])
-                if name.starts_with("Lblis")
-                    && holds_variable(argument)
-                    && !applies_any(argument, &[reason, EQUALS_K]) => {}
             _ => return Err("the text adds a condition of its own".to_owned()),
         }
     }
-    if compared == 1 {
-        Ok(())
-    } else {
-        Err("the text adds a comparison of its own".to_owned())
+    match terms.as_slice() {
+        [term] => Ok((*term).clone()),
+        _ => Err(shape()),
     }
 }
 
-/// Whether `pattern` applies one of `symbols`.
-fn applies_any(pattern: &Pattern, symbols: &[&str]) -> bool {
-    let mut applies = false;
-    walk::for_each_post_order(pattern, |node| {
-        applies |= matches!(node, Pattern::Application { symbol, .. }
-            if symbols.contains(&symbol.name.as_str()));
-    });
-    applies
+/// `pattern` without its injection into `K`: `kseq(inj(t), dotk)` is `t`, `kseq(t, dotk)` is `t`.
+fn uninjected(pattern: &Pattern) -> &Pattern {
+    let item = match pattern {
+        Pattern::Application { symbol, arguments } if symbol.name == "kseq" => {
+            match arguments.as_slice() {
+                [item, Pattern::Application { symbol, .. }] if symbol.name == "dotk" => item,
+                _ => return pattern,
+            }
+        }
+        _ => pattern,
+    };
+    match item {
+        Pattern::Application { symbol, arguments } if symbol.name == "inj" => {
+            match arguments.as_slice() {
+                [term] => term,
+                _ => item,
+            }
+        }
+        _ => item,
+    }
 }
 
 /// The K flow's reader of expectations, held by the program inputs of one command: its

@@ -1373,9 +1373,10 @@ endmodule
 }
 
 /// R19 (kc3): under `kink-implementation/5` a `rejected` answer's `refused.reason` on a K flow is
-/// K text, read as a term at the sort of the declared end's reason function (`why`, a `String`)
-/// and compared with its value at the end as a term: `"fail 4"` and `"fail " +String "4"` agree,
-/// and the entry holds the definition's reason for both, so no spelling changes the record;
+/// K text, read as a ground term at the sort of the declared end's reason function (`why`, a
+/// `String`) and compared with its value at the end, both in their normal form: `"fail 4"` and
+/// `"fail " +String "4"` agree, and the entry holds the one normal form for both, so no spelling
+/// changes the record;
 /// `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`. Under `/4` a
 /// reason is still refused.
 #[test]
@@ -1429,7 +1430,7 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     for (name, expected) in [
         (
             "sorted",
-            "`refused`: `refused.reason` does not read as a term of `String`, the sort of `why`: ",
+            "`refused`: `refused.reason` does not read as a ground term of `String`, the sort of `why`: ",
         ),
         (
             "fourth",
@@ -1547,6 +1548,154 @@ endmodule
     assert_eq!(
         entry("right", "pick", 0),
         json!(["not-compared", "several-ends"]),
+        "{document:#}"
+    );
+}
+
+/// R19 (kc3) where the definition's reason reads a cell the corpus's ends leave out (`seen`, which
+/// no projection compares): the reason is not decided at the end, so a `/5` answer's reason is
+/// read (no `malformed`) and decides nothing: the view is `not-compared` (`undecided`), its
+/// detail naming the reason's evaluation, never `different`. Under the class rule the end's class
+/// is itself undecided there.
+#[test]
+fn a_reason_the_ends_leave_undecided_decides_nothing() {
+    const SEEN_K: &str = r#"
+module SEEN-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "fail" Int [symbol(fail)]
+endmodule
+
+module SEEN
+  imports SEEN-SYNTAX
+  imports INT
+  imports BOOL
+  imports STRING
+  configuration <T> <k> $PGM:Stmt </k> <out> 0 </out> <seen> 7 </seen> </T>
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> fail _ </k> _:OutCell _:SeenCell </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax String ::= why(TCell) [function, symbol(why)]
+  rule why(<T> _:KCell _:OutCell <seen> I </seen> </T>) => "seen " +String Int2String(I)
+endmodule
+"#;
+    let dir = scratch("k-reasons-left-out");
+    write(&dir.join("seen.k"), SEEN_K);
+    write(
+        &dir.join("impl.sh"),
+        "cat > /dev/null; printf '%s\\n' '{\"end\": \"rejected\", \"refused\": {\"end\": \
+         \"failed\", \"reason\": \"\\\"seen 8\\\"\"}}'\n",
+    );
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"seen.k\"\nmain_module = \"SEEN\"\nsyntax_module = \
+             \"SEEN-SYNTAX\"\n\n[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \
+             \"why\"\n\n[[projection]]\nname = \"outs\"\ncompare = [\"k\", \"out\"]\n\n{}\
+             [[implementation]]\nname = \"left\"\nprotocol = \"kink-implementation/5\"\ngiven = \
+             \"inputs\"\ncommand = [\"sh\", \"impl.sh\"]\nviews = [{{ name = \"accepts\", kind = \
+             \"accepts\", required = true }}]\n",
+            program("fail", "fail 4")
+        ),
+    );
+    let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let row = compare_row(&document, "left", "fail");
+    assert!(row["failure"].is_null(), "{row:#}");
+    let entry = &row["views"][0];
+    assert_eq!(
+        json!([entry["verdict"], entry["reason"]]),
+        json!(["not-compared", "undecided"]),
+        "{row:#}"
+    );
+    assert!(
+        entry["detail"].as_str().unwrap().contains("reason"),
+        "{row:#}"
+    );
+    assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+}
+
+/// R14 (kc3): an inline end view whose `compare` names no cell of the configuration is the
+/// declaration's error, refused once the specification is admitted (`implementation`,
+/// `declaration`), naming the cell and the declared cells: no answer is asked, none `malformed`.
+#[test]
+fn an_end_view_naming_an_undeclared_cell_is_refused() {
+    let programs = program("print", "print 3 ;");
+    let dir = scratch("k-cells-undeclared");
+    let declaration = fifth(
+        &dir,
+        "typo",
+        "{ name = \"out\", compare = [\"outt\"], required = true }",
+        r#"{"end": "final", "cells": {"outt": "3"}}"#,
+        r#"{"end": "final", "cells": {"outt": "3"}}"#,
+    );
+    write(&dir.join("ends.k"), ENDS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
+    );
+    let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
+    let refusal = &document["refusal"];
+    assert_eq!(
+        (&refusal["stage"], &refusal["reason"]),
+        (&json!("implementation"), &json!("declaration")),
+        "{document:#}"
+    );
+    assert_eq!(
+        refusal["detail"],
+        "implementation `typo`: views[0] `out`: `compare` names <outt>, which is no cell of the \
+         configuration; name cells the configuration declares: <T>, <k>, <out>",
+        "{document:#}"
+    );
+    assert!(!dir.join("requests.log").exists(), "{document:#}");
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+}
+
+/// R19 (kc3): an `accepts` snapshot of a `/5` answer stores its refusal as kink read it, the
+/// reason's normal form as kink prints it, so an answer that respells the same reason is `equal`
+/// to the snapshot `accept` wrote.
+#[test]
+fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = scratch("k-reasons-snapshot");
+    let declaration = |reason: &str| {
+        fifth(
+            &dir,
+            "diag",
+            "{ projection = \"msg\" }",
+            r#"{"end": "final"}"#,
+            &format!(
+                r#"{{"end": "rejected", "refused": {{"end": "failed", "reason": {reason}}}}}"#
+            ),
+        )
+    };
+    write(&dir.join("ends.k"), ENDS_K);
+    let manifest = |declaration: String| {
+        write(
+            &dir.join("FLOW.toml"),
+            &format!(
+                "{SPEC}\n{ENDS}\n{programs}[[projection]]\nname = \"msg\"\nkind = \"accepts\"\n\
+                 relation = \"snapshot\"\n\n{declaration}"
+            ),
+        );
+    };
+    manifest(declaration(r#""\"fail \" +String \"4\"""#));
+    let (accepted, status) = command(
+        &dir,
+        "accept",
+        CommandFiles::default(),
+        &["--projection", "msg"],
+    );
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    let snapshot = fs::read_to_string(dir.join("snapshots/msg/fail.json"))
+        .unwrap_or_else(|error| panic!("{error}: {accepted:#}"));
+    assert!(snapshot.contains(r#""reason": "\"fail 4\"""#), "{snapshot}");
+    manifest(declaration(r#""\"fail 4\"""#));
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert_eq!(
+        compare_row(&document, "diag", "fail")["views"][0]["verdict"],
+        "equal",
         "{document:#}"
     );
 }
