@@ -18,14 +18,19 @@
     detached names, where every instance of a rule names none of them (`FamExClean`), the two
     sentences hold in every model of `Γown`.
 
-  `FamExClean` is not proved here. It reduces to three facts: the sort of configurations is not
-  detached (`top_ok_cv`); a value of a sort outside the names names none (`clean_val`), and σ gives
-  each variable a value of its sort (`WellSorted`); the rule's right side and the sorts of its
-  variables that are not existential name none of the names. The last is the open point: the rule's
-  item (`ruleItems`) names none (`listsB`), its pattern holds the right side and its guards the
-  sorts of its free variables, and `ruleSorted` puts every variable in the left side, a condition,
-  the right side, the `ensures` or the right side's predicate; what is missing is the lemma that
-  such a variable is free in the item's pattern (`Model.kore_freeOf` is the term case).
+  `FamExClean` reduces to `RuleVarsClean` (`famExClean_of`): the sort of configurations is not
+  detached (`top_ok_cv`); σ gives each variable a value of its sort (`WellSorted`) and a value of a
+  sort outside the names names none (`clean_val`); the rule's right side names none
+  (`clean_ruleRight`, from the rule's item and `listsB`) (`clean_famEx`). `RuleVarsClean`, that the
+  sort of a rule's non-existential variable is not detached, is the open point: `ruleSorted` puts
+  every variable in the left side, a condition, the right side, the `ensures` or the right side's
+  predicate, and the item's guards hold the sorts of its free variables; the missing lemma is that
+  such a variable is free in the item's pattern (`Model.kore_freeOf` is the term case; the
+  conditions and the right side's binder are not done).
+
+  `TieForwardOwn` is the forward tie the statements need: a model of the text's theory is a model of
+  `Γown` at decided detached names. With it, `specSound_of_tieForwardOwn` gives `SpecSound`'s two
+  conjuncts, without `Determined`.
 
   The agreement clauses of `RegistryConservative` alone do not carry the sentences back: every
   sub-interpretation induced on a subset of a model satisfies them at the inclusion
@@ -263,4 +268,80 @@ theorem clean_famEx (hd : detachedB c ss ks = true) {r : Rule} {σ : Subst} (hσ
       · cases hp
     · rw [List.mem_singleton.mp hp]; exact hR
 
+theorem cleanBy_den_rewrites_right {bad : KoreAML.Sym → Bool} [NoBuiltin bad] {s : Kore.KSort} {p q : Kore.Pattern}
+    (h : cleanBy bad (KoreAML.den (.rewrites s p q)) = true) : cleanBy bad (KoreAML.den q) = true := by
+  cases hq : cleanBy bad (KoreAML.den q)
+  · simp only [KoreAML.den] at hq h
+    simp [KoreAML.tr, KoreAML.sRewrites, KoreAML.sNext, KoreAML.sImp, KoreAML.sOr, KoreAML.sAnd, KoreAML.sym,
+      cleanBy_app, cleanBy_sNot, hq] at h
+  · rfl
+
+/-- **A rule's right side names none of the names**: the rule's item names none (`listsB`), and
+its pattern is a `\rewrites` to the right side. -/
+theorem clean_ruleRight (hd : detachedB c ss ks = true) {r : Rule} (hr : r ∈ c.rules) :
+    clean c ss ks (KoreAML.den (ruleRight c r)) = true := by
+  have hL : listsB c ss ks = true := by
+    simp only [detachedB, Bool.and_eq_true] at hd
+    exact hd.1.1.2
+  simp only [listsB, Bool.and_eq_true, List.all_eq_true] at hL
+  have hit := hL.1.1.2 _ (List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map_of_mem (f := fun r => KoreAML.trAxiom [] []
+      ⟨0, "kernel", { sortVars := [], pattern := prioRuleK c r, attributes := [] }⟩) hr)))
+  rw [clean_eq_cleanBy] at hit ⊢
+  unfold KoreAML.trAxiom at hit
+  simp only [cleanBy_imp, cleanBy_eq, Bool.and_eq_true] at hit
+  have hP := hit.2.1
+  rw [cleanBy_tr_den] at hP
+  unfold prioRuleK at hP
+  dsimp only at hP
+  split at hP <;> exact cleanBy_den_rewrites_right hP
+
+/-- The sort of every variable of every rule that is not existential names none of the names.
+The open point: `ruleSorted` puts each variable in the rule, so it is free in the rule's item or
+bound by its right side, and the item names none; the lemma that such a variable is free in the
+item's pattern is not proved here. -/
+def RuleVarsClean (c : Semantics) (ss : List Srt) (ks : List Sym) : Prop :=
+  ∀ r ∈ c.rules, ∀ (i : Nat) (s : Srt), r.vars[i]? = some s → r.exs.contains i = false → sOK c ss ks s = true
+
+/-- `FamExClean` from `RuleVarsClean`. -/
+theorem famExClean_of (hd : detachedB c ss ks = true) (hv : RuleVarsClean c ss ks) : Cons.FamExClean c ss ks :=
+  fun r hr _ hσ => clean_famEx hd hσ (clean_ruleRight hd hr) (hv r hr)
+
 end KCore.DetachedB
+
+/-! ## The forward tie the statements need -/
+
+namespace KCore.M1
+
+open ML Faithful
+
+variable (spec : Kore.Definition → Premises KoreAML.Sym)
+
+/-- **The forward tie, at the theory without the detached names.** For every text and semantics
+the checker accepts, there are registry sorts and hooked symbols, detached as decided, such that
+every model of the text's theory is a model of `Γown c D` at their names. `registry_conservative`
+then gives the expansion (`extModel`), and the sentences come back from it (`sentences_pull_back`).
+An expansion given only up to the agreement clauses of `RegistryConservative` does not suffice
+(`restrict_agrees`). -/
+def TieForwardOwn (tieCheck : Kore.Definition → Semantics → Bool) : Prop :=
+  ∀ (k : Kore.Definition) (c : Semantics), tieCheck k c = true →
+    ∃ (ss : List Srt) (ks : List Sym), detachedB c ss ks = true ∧
+      ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
+        I ⊧ᴵP spec k → I ⊧ᴵP Γown c (DetachedB.names c ss ks)
+
+/-- **Soundness over the text's theory from the forward tie**, for a semantics `coreOK` accepts,
+whose functions meet `FnHyp`, where the sorts of the rules' non-existential variables are not
+detached at any decided detached names (`RuleVarsClean`, the open point). It needs no
+`Determined`: `sound_hyp` covers every step under `FnHyp`. -/
+theorem specSound_of_tieForwardOwn {tieCheck : Kore.Definition → Semantics → Bool}
+    (hT : TieForwardOwn spec tieCheck) {k : Kore.Definition} {c : Semantics} (ht : tieCheck k c = true)
+    (h : c.coreOK = true) (hf : FnHyp c)
+    (hv : ∀ ss ks, detachedB c ss ks = true → DetachedB.RuleVarsClean c ss ks) :
+    ∀ (x y : Config c) (r : Rule) (σ : Subst), StepBy c r σ x y →
+      (spec k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧ (spec k ⊧ (den c y.val ⇒ famEx c r σ)) := by
+  intro x y r σ hs
+  obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
+  have hsnd := Cons.sound_own c ss ks h hf hd (DetachedB.famExClean_of hd (hv ss ks hd)) hs
+  exact ⟨fun {M} _ {I} hI => hsnd.1 (hown M inferInstance I hI), fun {M} _ {I} hI => hsnd.2 (hown M inferInstance I hI)⟩
+
+end KCore.M1
