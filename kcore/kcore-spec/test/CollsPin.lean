@@ -1,0 +1,41 @@
+/-
+  The pin of the collections' part of the forward tie (lane L23; TICKETS tie-acceptance-pins).
+
+  On the catalogue's `empty-module` (kompiled.toml, key 1896074343ca…: the library's Map, Set and
+  List, no rule), `TieCheck.collItems`' own items that no checker certifies, by rule. The three
+  no-junk items are certified from kk:t34-collection-values `[ruling.kore]` (2)(a)
+  (`CollEntail.noJunk_entailed`), under no reading. The 13 axiom items are not: they need
+  t34 (2)(c), which spec does not state yet. When it does and they are derived, this pin becomes
+  `0 uncertified`; it must never go back up.
+
+  It reads the kompiled text outside the repository (the catalogue commits `empty-module`'s key and
+  `.k` text, not its `definition.kore`), so it is a stage 2 check and fails where the artifact is
+  missing. Run from the package root: `lake env lean -j1 test/CollsPin.lean`.
+-/
+import KcoreSpec.Parse
+import KcoreSpec.TieCheck
+
+open KCore KCore.TieCheck
+
+def emptyModule : String :=
+  "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/1896074343cad4ce25ab92f95c660e9cdc87d733243efc3413457df129fd4521/definition.kore"
+
+/-- The rules of the own collection items of the text at `path` that no checker certifies, under
+no reading. -/
+def collsUncertified (path : String) : IO (List String) := do
+  match Kore.parseDefinition (← IO.FS.readFile path) with
+  | .error e => throw (IO.userError s!"{path}: KORE read error {e}")
+  | .ok k =>
+    match Parse.parse k with
+    | .error _ => throw (IO.userError s!"{path}: refused by the reader")
+    | .ok d =>
+      let c := d.sem
+      let G := kgroups (groups [] [] k)
+      let X := consIndex c
+      pure (((collItems c).filter fun it => own k c it.pat && !(witnessItem G X it).isSome).map (·.rule))
+
+/-- info: uncertified 13: Coll-NoJunk 0, Coll-Axiom 13 -/
+#guard_msgs in
+#eval do
+  let u ← collsUncertified emptyModule
+  IO.println s!"uncertified {u.length}: Coll-NoJunk {u.count "Coll-NoJunk"}, Coll-Axiom {u.count "Coll-Axiom"}"
