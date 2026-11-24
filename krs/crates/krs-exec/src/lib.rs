@@ -3451,7 +3451,7 @@ impl Semantics {
             _ => None,
         };
         let reading_mode =
-            ReadingModeReport::of(options.reading_mode, &readings, open_point.as_deref());
+            ReadingModeReport::of(options.reading_mode, &readings, open_point.is_some());
         Ok(RunReport {
             halt,
             steps: taken_steps,
@@ -4150,19 +4150,9 @@ impl Semantics {
             incomplete,
             ..
         } = response;
-        let open_point = incomplete.iter().find_map(|entry| match entry {
-            k_rust::backend::IncompleteSearchOutput::Indeterminate {
-                reason: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
-                ..
-            }
-            | k_rust::backend::IncompleteSearchOutput::Simplification {
-                error: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
-                ..
-            } => Some(parameter.clone()),
-            _ => None,
-        });
+        let open_points = search_open_points(&incomplete);
         let reading_mode =
-            ReadingModeReport::of(options.reading_mode, &readings, open_point.as_deref());
+            ReadingModeReport::of(options.reading_mode, &readings, !open_points.is_empty());
         let solutions = states
             .into_iter()
             .map(|solution| {
@@ -4183,7 +4173,7 @@ impl Semantics {
             log: log_lines(&effects),
             implementation_chosen_values,
             readings,
-            open_point,
+            open_points,
             reading_mode,
         })
     }
@@ -4935,8 +4925,13 @@ fn prove_claim_within(
         .map(|evaluated| provided_hook_reports(provided, &evaluated))
         .transpose()?;
     let readings = readings.into_iter().collect::<Vec<_>>();
-    let open_point = leaves.iter().find_map(|leaf| leaf.open_point.clone());
-    let reading_mode = ReadingModeReport::of(reading_mode, &readings, open_point.as_deref());
+    let open_points = leaves
+        .iter()
+        .filter_map(|leaf| leaf.open_point.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let reading_mode = ReadingModeReport::of(reading_mode, &readings, !open_points.is_empty());
     Ok(ProofReport {
         claim: claim.label,
         modality: claim.modality,
@@ -4945,15 +4940,39 @@ fn prove_claim_within(
         trusted_claims: trusted_claims.into_iter().collect(),
         provided_hooks,
         readings,
-        open_point,
+        open_points,
         reading_mode,
         leaves,
         crash: None,
     })
 }
 
+/// The parameters at which states of a search stopped at a step depending on them, taking no
+/// reading of them (`incomplete`, the search's incomplete entries whose cause is
+/// `open-point`), sorted and each once ([`SearchReport::open_points`]).
+fn search_open_points(
+    incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
+) -> Vec<String> {
+    incomplete
+        .iter()
+        .filter_map(|entry| match entry {
+            k_rust::backend::IncompleteSearchOutput::Indeterminate {
+                reason: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
+                ..
+            }
+            | k_rust::backend::IncompleteSearchOutput::Simplification {
+                error: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
+                ..
+            } => Some(parameter.clone()),
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 /// How one claim's proof is bounded and read ([`ProveOptions`]): its depth bound, and the
-/// reading mode of the parameters K's text leaves open.
+/// reading mode of the parameters of KCore's registry.
 #[derive(Clone, Copy, Debug)]
 struct ProofBounds {
     depth: Option<u64>,

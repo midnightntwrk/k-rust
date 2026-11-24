@@ -1421,7 +1421,7 @@ fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
         readings: Vec::new(),
         leaves: Vec::new(),
         crash: None,
-        open_point: None,
+        open_points: Vec::new(),
         reading_mode: None,
     };
     assert!(report.depends_on_provided_hooks());
@@ -1470,62 +1470,71 @@ fn a_result_resting_on_readings_labels_each_reading() {
     );
 }
 
-/// A search or proof document that took no reading and answered nothing open keeps its version
-/// and its keys (no `readings`, `open_point` or `reading_mode`); one that took a reading, or
-/// answered open in strict mode, is of its readings version and names its mode and registry.
+/// A search or proof document that took no reading and stopped at no step depending on a
+/// parameter keeps its version and its keys (no `readings`, `open_points` or `reading_mode`); one
+/// that took a reading, or stopped at such a step in strict mode, is of its readings version and
+/// names its mode and registry.
 #[test]
-fn report_versions_follow_readings_and_open_answers() {
+fn report_versions_follow_readings_and_open_points() {
     use super::ReadingModeArg::{Default, Strict};
     let reading = vec![super::ReadingOutput {
         parameter: "mint-literal-out-of-range".to_owned(),
         reading: "residue".to_owned(),
     }];
-    assert_eq!(super::ReadingModeReport::of(Default, &[], None), None);
-    let read = super::ReadingModeReport::of(Default, &reading, None).unwrap();
+    assert_eq!(super::ReadingModeReport::of(Default, &[], false), None);
+    let read = super::ReadingModeReport::of(Default, &reading, false).unwrap();
     assert_eq!(read.mode, "default");
     assert_eq!(
         read.registry_sha256,
         k_rust::k_rust_backend::open_point::registry_sha256()
     );
     assert_eq!(read.registry_sha256.len(), 64);
-    let open =
-        super::ReadingModeReport::of(Strict, &[], Some("mint-literal-out-of-range")).unwrap();
+    let open = super::ReadingModeReport::of(Strict, &[], true).unwrap();
     assert_eq!(open.mode, "strict");
 
-    let search = |readings: Vec<super::ReadingOutput>, open_point: Option<String>| {
+    let search = |readings: Vec<super::ReadingOutput>, open_points: Vec<String>| {
         let reading_mode = super::ReadingModeReport::of(
-            if open_point.is_some() {
-                Strict
-            } else {
+            if open_points.is_empty() {
                 Default
+            } else {
+                Strict
             },
             &readings,
-            open_point.as_deref(),
+            !open_points.is_empty(),
         );
         super::SearchReport {
-            complete: open_point.is_none(),
+            complete: open_points.is_empty(),
             solutions: Vec::new(),
             log: Vec::new(),
             implementation_chosen_values: Vec::new(),
             readings,
-            open_point,
+            open_points,
             reading_mode,
         }
     };
-    let plain = search(Vec::new(), None);
+    let plain = search(Vec::new(), Vec::new());
     assert_eq!(plain.schema(), super::SEARCH_REPORT_SCHEMA);
     assert_eq!(
         serde_json::to_string(&plain).unwrap(),
         r#"{"complete":true,"solutions":[]}"#
     );
     assert_eq!(
-        search(reading.clone(), None).schema(),
+        search(reading.clone(), Vec::new()).schema(),
         super::SEARCH_REPORT_SCHEMA_READINGS
     );
-    let open_search = search(Vec::new(), Some("mint-literal-out-of-range".to_owned()));
+    let open_search = search(
+        Vec::new(),
+        vec![
+            "mint-literal-out-of-range".to_owned(),
+            "rule-with-two-priorities".to_owned(),
+        ],
+    );
     assert_eq!(open_search.schema(), super::SEARCH_REPORT_SCHEMA_READINGS);
     let document = serde_json::to_value(&open_search).unwrap();
-    assert_eq!(document["open_point"], "mint-literal-out-of-range");
+    assert_eq!(
+        document["open_points"],
+        serde_json::json!(["mint-literal-out-of-range", "rule-with-two-priorities"])
+    );
     assert_eq!(document["reading_mode"]["mode"], "strict");
 
     let proof = |readings: Vec<super::ReadingOutput>| super::ProofReport {
@@ -1535,11 +1544,11 @@ fn report_versions_follow_readings_and_open_answers() {
         verdict: super::Verdict::Proven,
         trusted_claims: Vec::new(),
         provided_hooks: None,
-        reading_mode: super::ReadingModeReport::of(Default, &readings, None),
+        reading_mode: super::ReadingModeReport::of(Default, &readings, false),
         readings,
         leaves: Vec::new(),
         crash: None,
-        open_point: None,
+        open_points: Vec::new(),
     };
     let unread = proof(Vec::new());
     assert_eq!(
@@ -1555,4 +1564,52 @@ fn report_versions_follow_readings_and_open_answers() {
         super::prove_report_schema([&unread, &read]),
         super::PROVE_REPORT_SCHEMA_READINGS
     );
+}
+
+/// A search whose states stopped at steps depending on two parameters on different branches,
+/// one of them on two states, reports both, sorted and each once; other incomplete entries
+/// name none.
+#[test]
+fn a_search_reports_every_parameter_its_states_stopped_at() {
+    use k_rust::backend::{IncompleteSearchOutput, SearchFailureOutput, SearchStateOutput};
+    let state = || SearchStateOutput {
+        state: k_rust::kore::ast::Pattern::Top {
+            sort: k_rust::kore::ast::Sort::Application {
+                name: "SortS".into(),
+                arguments: Vec::new(),
+            },
+        },
+        diagnostics: Vec::new(),
+        readings: Vec::new(),
+        depth: 1,
+        trace: Vec::new(),
+        branch: Vec::new(),
+        observations: Vec::new(),
+    };
+    let open = |parameter: &str| SearchFailureOutput::OpenPoint {
+        parameter: parameter.to_owned(),
+        rule: None,
+        term: None,
+    };
+    let incomplete = vec![
+        IncompleteSearchOutput::Indeterminate {
+            state: state(),
+            reason: open("rule-with-two-priorities"),
+        },
+        IncompleteSearchOutput::Simplification {
+            state: state(),
+            error: open("mint-literal-out-of-range"),
+        },
+        IncompleteSearchOutput::Indeterminate {
+            state: state(),
+            reason: open("rule-with-two-priorities"),
+        },
+        IncompleteSearchOutput::DepthBound { state: state() },
+        IncompleteSearchOutput::ResultBound,
+    ];
+    assert_eq!(
+        super::search_open_points(&incomplete),
+        ["mint-literal-out-of-range", "rule-with-two-priorities"]
+    );
+    assert!(super::search_open_points(&[IncompleteSearchOutput::ResultBound]).is_empty());
 }
