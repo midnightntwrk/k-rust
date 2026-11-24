@@ -10,7 +10,7 @@ kompile = "accepts"
 [ruling]
 status = "unsettled"
 reason = """
-(1) What the K text states. A cell of multiplicity="*" may appear any number of times (user_manual.md:1036-1038), and type="Set" de-duplicates its occurrences (1061-1062). .Bag is the empty cell collection (1091-1092). The manual's introduction rule writes one instance where the collection stands, .Bag => <set> I </set> (1066-1071), so a cell written at the collection's place is the collection holding that one instance. The rule of the text does the same: (.Bag => <x> I </x>) ... adds one instance of <x> to the collection under <xs>. So the collection holds no instance, one, or several distinct ones.
+(1) What the K text states. A cell of multiplicity="*" may appear any number of times (user_manual.md:1036-1038), and type="Set" de-duplicates its occurrences (1061-1062). .Bag is the empty cell collection (1091-1092). The manual's introduction rules for the collections of multiplicity="*" write one instance where the collection stands beside the rest, (.Bag => <list> I </list>) ... (1076-1077) and ... (.Bag => <map> <map-key> I </map-key> ... </map>) ... (1109-1110), so a cell written at the collection's place is the collection holding that one instance. The rule of the text does the same: (.Bag => <x> I </x>) ... adds one instance of <x> to the collection under <xs>. So the collection holds no instance, one, or several distinct ones.
 (2) What the kompiled text states ([ruling.kore]). The collection's sort XCellSet carries the hook SET.Set, with unit .XCellSet and element XCellSetItem; the set with zero elements is the unit and an element of a set is built by the element symbol (domains.md:726, 734), since K's text gives the Set sort's operations to a Set cell collection's own sort (1_basic/17_cell_multiplicity/README.md:87-90), and the written text carries them by the hooks at a sort its cell declarations show to be a cell collection's (kk:t405-hook-attribute A and [ruling.kore] (5), whose reader's test the sort passes; no instance is shared at these points). The rule writes the introduced instance as XCellSetItem(<x>(I)), the element symbol. The subsort sentence states that for every element c of XCell, inj{XCell, XCellSet}(c) is one element of XCellSet; the no-junk sentence states that every element of XCellSet is inj{XCell, XCellSet}(c) for some c. Both XCell and XCellSet are subsorts of KItem. The prelude's sentence inj{S2, S3}(inj{S1, S2}(T)) = inj{S1, S3}(T) (prelude.kore:51) holds at the text's subsort chains (kk:t298-inj-triangle-chains), and XCell < XCellSet < KItem is one: the text's subsort sentences put XCell below XCellSet and XCellSet below KItem ([ruling.kore]). So at XCell, XCellSet, KItem the injection into KItem of a cell c is the injection into KItem of the collection inj{XCell, XCellSet}(c). The subsort and no-junk sentences are the only ones that apply inj{XCell, XCellSet}; no sentence relates it to XCellSetItem or to .XCellSet.
 (3) Where the readings part: which element of XCellSet inj{XCell, XCellSet}(c) is, and so whether a cell's injection into KItem is a collection's. The reading one-cell-collection takes the subsort as the K text's cell at a collection's place, the collection of that one instance; the reading apart holds a cell's injection into KItem apart from every collection's.
 (4) The no-junk sentence decides nothing between them. Under one-cell-collection it is false at .XCellSet, which holds no instance, and at a collection of two instances, neither of which is a one-instance collection. Under apart the subsort sentence with the triangle already has no model. It is false under the K text's own meaning (1) as well, where the collection holds no instance or several. A model of it needs inj{XCell, XCellSet} to map the cells onto all the collections, the empty one among them, which gives the injection no meaning the K text states, and exists only where XCell has infinitely many elements (here it does: <x> holds an Int); where XCell has finitely many and XCellSet more, there is none (kk:t261-cell-nojunk-finite: a text kompile accepts whose cell holds one of two values, where the subsort and no-junk sentences have no model at any interpretation of inj{XCell, XCellSet}).
@@ -33,8 +33,15 @@ quote = '''Declaring `type="Set"` indicates that duplicate occurrences of the ce
 
 [[ruling.basis]]
 source = "manual"
-locator = "docs/user_manual.md:1066-1071 (K 7.1.337)"
-quote = '''The following are examples of introduction and elimination rules for these collections: ```k rule <k> introduce-set(I:Int) => . ... </k> <sets> .Bag => <set> I </set> </sets>'''
+locator = "docs/user_manual.md:1076-1077 (K 7.1.337)"
+quote = '''rule <k> introduce-list-start(I:Int) => . ... </k>
+     <lists> (.Bag => <list> I </list>) ... </lists>'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1109-1110 (K 7.1.337)"
+quote = '''rule <k> introduce-map(I:Int) => . ... </k>
+     <maps> ... (.Bag => <map> <map-key> I </map-key> ... </map>) ... </maps>'''
 
 [[ruling.basis]]
 source = "manual"
