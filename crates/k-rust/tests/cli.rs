@@ -15376,6 +15376,77 @@ endmodule
     }
 }
 
+/// A state whose path condition `q(X) = 1` a predicate equation holding an out-of-range literal
+/// rewrites (`{q(X) #Equals 1} => {X #Equals 256p8}`): a default-mode run takes the residue,
+/// binding `X` to `0p8`, and records the reading; a strict run answers
+/// open(mint-literal-out-of-range) and prints no state, never one only the residue gives.
+#[test]
+fn kore_exec_through_a_predicate_equation_holding_an_open_literal_is_open_under_strict_readings() {
+    let source = r#"
+module PRED
+  imports INT
+  imports MINT
+  imports BOOL
+  syntax MInt{8}
+  syntax Int ::= q(MInt{8}) [function, total]
+  syntax Pgm ::= c(MInt{8}) | yes() | no()
+  configuration <k> $PGM:Pgm </k>
+  rule {q(X) #Equals 1} => {X #Equals 256p8} [simplification]
+  rule c(X) => yes()
+endmodule
+"#;
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "pred", source, "PRED", "PRED");
+    let x = "VarX:SortMInt{Sort8{}}";
+    let pattern = format!(
+        r#"\and{{SortGeneratedTopCell{{}}}}({}, \equals{{SortInt{{}}, SortGeneratedTopCell{{}}}}(Lblq'LParUndsRParUnds'PRED'Unds'Int'Unds'MInt{{}}({x}), \dv{{SortInt{{}}}}("1")))"#,
+        top_with(&format!(
+            "inj{{SortPgm{{}}, SortKItem{{}}}}(Lblc'LParUndsRParUnds'PRED'Unds'Pgm'Unds'MInt{{}}({x}))"
+        ))
+    );
+    let initial = root.join("initial.kore");
+    fs::write(&initial, &pattern).unwrap();
+    let run = |options: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kore-exec",
+                compiled.join("definition.kore").to_str().unwrap(),
+                "--module",
+                "PRED",
+                "--pattern",
+                initial.to_str().unwrap(),
+                "--depth",
+                "1",
+            ])
+            .args(options)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let (success, stdout, stderr) = run(&[]);
+    assert!(success, "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains(
+            "the run took the reading residue of the open parameter mint-literal-out-of-range"
+        ),
+        "{stderr}"
+    );
+    let (success, stdout, stderr) = run(&["--strict-readings"]);
+    assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains(
+            "open(mint-literal-out-of-range): an equation holding a machine-integer literal"
+        ),
+        "{stderr}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A proof whose step needs the definedness of an application that only a ceil equation holding
 /// an out-of-range literal states (`#Ceil(h(X))`, whose element of `256p8` decides where `h` is
 /// defined): `--strict-readings` answers indeterminate at open(mint-literal-out-of-range), never

@@ -247,6 +247,11 @@ struct Record {
     mode: ReadingMode,
     answers_open: bool,
     used: BTreeSet<ParameterReading>,
+    /// The first point the work inside answered open ([`Answer::Open`]).
+    opened: Option<OpenPoint>,
+    /// Whether the scope is a request's ([`read_request`]) whose own out-of-range literals it
+    /// has read (default mode): its admissions take them as written.
+    request_literals_read: bool,
 }
 
 thread_local! {
@@ -274,6 +279,8 @@ impl ReadingScope {
             mode,
             answers_open: true,
             used: BTreeSet::new(),
+            opened: None,
+            request_literals_read: false,
         })
     }
 
@@ -286,6 +293,8 @@ impl ReadingScope {
             mode: ReadingMode::Strict,
             answers_open: false,
             used: BTreeSet::new(),
+            opened: None,
+            request_literals_read: false,
         })
     }
 
@@ -305,6 +314,12 @@ impl ReadingScope {
                 .unwrap_or_default()
         })
     }
+
+    /// The first point the work inside this scope answered open so far, `None` when it answered
+    /// none.
+    pub fn opened(&self) -> Option<OpenPoint> {
+        SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.opened))
+    }
 }
 
 impl Drop for ReadingScope {
@@ -313,9 +328,65 @@ impl Drop for ReadingScope {
             let inner = std::mem::replace(scope, self.previous.take());
             if let (Some(inner), Some(outer)) = (inner, scope.as_mut()) {
                 outer.used.extend(inner.used);
+                outer.opened = outer.opened.or(inner.opened);
             }
         });
     }
+}
+
+/// The answer of a request that is no run (a simplification, an implication) in a reading mode
+/// ([`read_request`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RequestAnswer<T> {
+    /// The work's value, and the readings it took (default mode), sorted, each once.
+    Answered {
+        value: T,
+        readings: Vec<ParameterReading>,
+    },
+    /// The work met `point` and takes no reading of it (strict mode, or an undecided
+    /// parameter): the request's answer is `open(<parameter>)`, whatever the work produced.
+    Open(OpenPoint),
+}
+
+/// Run `action`, the work of a request that is no run (a simplification, an implication), in
+/// reading mode `mode`, as a run is: `request_literals` are the out-of-range machine-integer
+/// literals the request holds as written (`definition::RequestLiterals`, collected by
+/// admitting its patterns `for_execution`). In default mode the request reads them as their
+/// residue, records the reading, and its admissions inside `action` take them; equations
+/// holding such literals are taken with the residue too. In strict mode a request holding one
+/// answers open without running `action`, and so does one whose work answered a point open.
+pub fn read_request<T>(
+    mode: ReadingMode,
+    request_literals: &[std::sync::Arc<str>],
+    action: impl FnOnce() -> T,
+) -> RequestAnswer<T> {
+    let scope = ReadingScope::enter(mode);
+    if !crate::literal::note_request_literals(request_literals) {
+        return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
+    }
+    SCOPE.with_borrow_mut(|scope| {
+        if let Some(record) = scope {
+            record.request_literals_read = true;
+        }
+    });
+    let value = action();
+    match scope.opened() {
+        Some(point) => RequestAnswer::Open(point),
+        None => RequestAnswer::Answered {
+            value,
+            readings: scope.readings(),
+        },
+    }
+}
+
+/// Whether the innermost scope is a request's that has read its own out-of-range literals
+/// ([`read_request`] in default mode), so that an admission inside it takes them as written.
+pub(crate) fn request_literals_read() -> bool {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .is_some_and(|record| record.request_literals_read)
+    })
 }
 
 /// Run `action`, work whose answer must hold in every reading (a judgement in `Proof`
@@ -358,6 +429,30 @@ pub fn registry_text() -> String {
         .collect()
 }
 
+/// The SHA-256 of the registry this build mirrors, as 64 lowercase hexadecimal digits: an
+/// identity of the parameters' choices a result's readings rest on, for keying stored results
+/// beside the reading mode.
+///
+/// The bytes hashed are exactly the UTF-8 of [`registry_text`]: krust's canonical registry
+/// text, compiled into the build from the [`PARAMETERS`] mirror, one line per parameter in the
+/// mirror's order, each `name=<default>`, `name=<policy>:<pick>,<pick>...` or `name=undecided`
+/// followed by a single `\n`, with no header and nothing after the last line. It is not the
+/// bytes of KCore's `kcore/open-points.toml`; the registry's equality test
+/// (`the_parameters_mirror_kcores_registry` in `tests/backend/open_points.rs`, live once that
+/// file is on the branch) keeps the mirror equal in content to that file, so two builds whose
+/// mirrors agree give one digest whatever that file's formatting.
+pub fn registry_sha256() -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    Sha256::digest(registry_text().as_bytes()).iter().fold(
+        String::with_capacity(64),
+        |mut hex, byte| {
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        },
+    )
+}
+
 /// How a piece of work answers a point it meets ([`answer`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Answer {
@@ -385,7 +480,10 @@ pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer 
             record.used.extend(readings.iter().copied());
             Answer::Read
         }
-        Some(record) if record.answers_open => Answer::Open,
+        Some(record) if record.answers_open => {
+            record.opened = record.opened.or(Some(point));
+            Answer::Open
+        }
         _ => Answer::Withhold,
     });
     if answer == Answer::Read {

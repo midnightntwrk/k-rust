@@ -362,8 +362,12 @@ normalize_rpc_response() {
   # N27: next-states lists the successors in engine-internal rule order; compare it as a
   # multiset (sorted by canonical JSON, length and every element field kept). jq -S sorts keys
   # only on output, so the sort key canonicalizes them itself.
+  # k-rust's `open-point` extension names the parameter at which an `aborted` execute stopped
+  # (docs/compatibility.md, "Reading modes"); the reference has no such field, and the answer
+  # both sides give is `aborted` with its state, which is still compared.
   local next_states='def canonical: walk(if type == "object" then to_entries | sort_by(.key) | from_entries else . end) | tojson;
-    if (.result? | type) == "object" and (.result["next-states"]? | type) == "array"
+    (if (.result? | type) == "object" then del(.result["open-point"]) else . end)
+    | if (.result? | type) == "object" and (.result["next-states"]? | type) == "array"
     then .result["next-states"] |= sort_by(canonical) else . end'
   # N40 runs first: the N27 sort key includes the rule-substitution keys.
   normalize_rule_substitution_keys <"$input" |

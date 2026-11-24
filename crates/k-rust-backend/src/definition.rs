@@ -831,6 +831,9 @@ impl<'a> Admitted<'a> {
         let result = result?;
         match self.literals {
             Some(literals) => literals.extend(open),
+            // A request that read its own literals in default mode (`open_point::read_request`)
+            // admits them as their residue, the reading it recorded.
+            None if crate::open_point::request_literals_read() => {}
             None => {
                 if let Some(literal) = open.first() {
                     return Err(DefinitionError::OpenLiteral(literal.to_string()));

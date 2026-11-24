@@ -5565,6 +5565,30 @@ fn reattach_set_aside(
     Ok(normalize_predicate(Predicate::And(reattached.into())))
 }
 
+/// The first term `predicate` holds, depth first: the term an open answer at a predicate names
+/// (`SimplificationError::OpenPoint`); `None` for a predicate of no term (`\top`, `\bottom`, an
+/// absence).
+fn predicate_subject_term(predicate: &Predicate) -> Option<&Term> {
+    match predicate {
+        Predicate::True | Predicate::False | Predicate::Absent(_) => None,
+        Predicate::Term(term)
+        | Predicate::Equals(term, _)
+        | Predicate::Ceil(term)
+        | Predicate::Floor(term)
+        | Predicate::In(term, _)
+        | Predicate::Defined(term) => Some(term),
+        Predicate::Not(inner) | Predicate::Exists(_, inner) | Predicate::Forall(_, inner) => {
+            predicate_subject_term(inner)
+        }
+        Predicate::And(parts) | Predicate::Or(parts) => {
+            parts.iter().find_map(predicate_subject_term)
+        }
+        Predicate::Implies(left, right) | Predicate::Iff(left, right) => {
+            predicate_subject_term(left).or_else(|| predicate_subject_term(right))
+        }
+    }
+}
+
 /// Rewrite `predicate` by the first predicate equation that applies, in priority order; `None`
 /// when none does. The diagnostics of the indeterminate attempts are held in `indeterminate`,
 /// which the caller commits if the predicate is kept.
@@ -5594,13 +5618,29 @@ fn apply_predicate_theory(
     for (_, rules) in selection.groups() {
         match scan_group(rules, indeterminate, |rule| {
             // A predicate equation holding an out-of-range machine-integer literal
-            // (`crate::literal`): taken with the reading `residue` in a default-mode run, and
-            // left undecided otherwise, so that the predicate stays as written, a condition
-            // every reading agrees is the predicate itself.
-            if crate::literal::withheld(&rule.open_literals) {
-                return Ok(EquationAttempt::Indeterminate(
-                    ConditionIndeterminacy::ImplicationIndeterminate,
-                ));
+            // (`crate::literal`): taken with the reading `residue` in a default-mode run. A
+            // strict run answers `open(mint-literal-out-of-range)` at every attempt, since
+            // whether it applies, and what it rewrites the predicate to, may differ between the
+            // readings; a path whose condition kept the predicate as written could otherwise
+            // reach a leaf only another reading excludes. (No generalized match of a predicate
+            // equation's left-hand side is made, so this over-approximates: an attempt whose
+            // left-hand side matches under no reading answers open too.) Every evaluation
+            // outside a run leaves it undecided, the predicate staying as written.
+            match crate::literal::answer(&rule.open_literals) {
+                None | Some(crate::open_point::Answer::Read) => {}
+                Some(crate::open_point::Answer::Open) => {
+                    if let Some(term) = predicate_subject_term(predicate) {
+                        return Err(crate::literal::open_point_failure(term).into());
+                    }
+                    return Ok(EquationAttempt::Indeterminate(
+                        ConditionIndeterminacy::ImplicationIndeterminate,
+                    ));
+                }
+                Some(crate::open_point::Answer::Withhold) => {
+                    return Ok(EquationAttempt::Indeterminate(
+                        ConditionIndeterminacy::ImplicationIndeterminate,
+                    ));
+                }
             }
             apply_predicate_equation(
                 definition,

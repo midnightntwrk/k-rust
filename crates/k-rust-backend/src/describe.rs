@@ -378,10 +378,9 @@ impl Display for SimplificationError {
                 formatter,
                 "unsupported hook '{hook}' on constructor-like arguments: {reason}"
             ),
-            Self::OpenPoint { point, .. } => write!(
-                formatter,
-                "open({point}): a set holding an element twice at a sort where K's text leaves its value open"
-            ),
+            Self::OpenPoint { point, .. } => {
+                write!(formatter, "open({point}): {}", open_point_what(*point))
+            }
         }
     }
 }
@@ -474,11 +473,23 @@ impl Display for BuiltinError {
                 formatter,
                 "hook {hook} failed in its provider {provider}: {message}"
             ),
-            Self::OpenPoint { point, .. } => write!(
-                formatter,
-                "open({point}): a set holding an element twice at a sort where K's text leaves its value open"
-            ),
+            Self::OpenPoint { point, .. } => {
+                write!(formatter, "open({point}): {}", open_point_what(*point))
+            }
         }
+    }
+}
+
+/// What an evaluation that stopped at `point` met, in words following `open(<parameter>): `.
+fn open_point_what(point: crate::open_point::OpenPoint) -> &'static str {
+    match point.parameter {
+        "hook-at-declared-sort" => {
+            "a set holding an element twice at a sort where K's text leaves its value open"
+        }
+        "mint-literal-out-of-range" => {
+            "an equation holding a machine-integer literal its width cannot hold, whose element K's text leaves open, may apply here"
+        }
+        _ => "a point K's text leaves open",
     }
 }
 

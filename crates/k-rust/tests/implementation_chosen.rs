@@ -1928,6 +1928,29 @@ fn a_strict_run_of_a_request_holding_an_open_literal_ends_open() {
     assert_strict_open(LITERALS, "mid(256p8)");
 }
 
+/// A rule whose result needs the definedness of `h(1p8)`, which only a ceil equation holding an
+/// out-of-range literal states: a strict run ends open, never at a final `b(h(1p8))` resting on
+/// the definedness the residue gives, and a default-mode run takes the residue.
+const LITERAL_CEIL: &str = r#"
+module MAIN
+  imports INT
+  imports MINT
+  imports BOOL
+  syntax MInt{8}
+  syntax MInt{8} ::= h(MInt{8}) [function]
+  syntax Pgm ::= a(MInt{8}) | b(MInt{8})
+  configuration <k> $PGM:Pgm </k>
+  rule a(X) => b(h(X))
+  rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]
+endmodule
+"#;
+
+#[test]
+fn a_strict_run_through_a_ceil_equation_holding_an_open_literal_ends_open() {
+    assert_strict_open(LITERAL_CEIL, "a(1p8)");
+    assert_read(LITERAL_CEIL, "a(1p8)", true);
+}
+
 /// The backend's own executions, for what the facade does not reach: several initial patterns
 /// sharing one run, and a console.
 mod backend_runs {

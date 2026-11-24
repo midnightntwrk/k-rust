@@ -428,6 +428,9 @@ struct SimplifyParams {
     booster_only: bool,
     #[serde(default)]
     haskell_logging: Vec<String>,
+    /// k-rust extension: the reading mode, as for `execute` ([`ExecuteParams`]).
+    #[serde(default)]
+    reading_mode: Option<k_rust::backend::ReadingModeArg>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -443,6 +446,9 @@ struct ImpliesParams {
     booster_only: bool,
     #[serde(default)]
     haskell_logging: Vec<String>,
+    /// k-rust extension: the reading mode, as for `execute` ([`ExecuteParams`]).
+    #[serde(default)]
+    reading_mode: Option<k_rust::backend::ReadingModeArg>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -783,7 +789,7 @@ impl RpcService {
             }
             "implies" => {
                 let _proof = EvaluationScope::enter(EvaluationMode::Proof);
-                self.implies(decode_params(params)?).map(Into::into)
+                self.implies(decode_params(params)?)
             }
             "add-module" => self.add_module(decode_params(params)?).map(Into::into),
             "get-model" => {
@@ -1029,9 +1035,24 @@ impl RpcService {
             })
     }
 
+    /// The reading mode of a request that names `requested`: the server's mode is a floor, so a
+    /// server started with `--strict-readings` answers every request strictly, whatever it
+    /// names, and a default server takes the request's.
+    fn request_reading_mode(
+        &self,
+        requested: Option<k_rust::backend::ReadingModeArg>,
+    ) -> k_rust::k_rust_backend::open_point::ReadingMode {
+        match self.reading_mode {
+            k_rust::backend::ReadingModeArg::Strict => k_rust::backend::ReadingModeArg::Strict,
+            k_rust::backend::ReadingModeArg::Default => requested.unwrap_or_default(),
+        }
+        .into()
+    }
+
     fn simplify(&mut self, params: SimplifyParams) -> Result<RpcValue, RpcFault> {
         let _booster_only = params.booster_only;
         let _haskell_logging = params.haskell_logging;
+        let mode = self.request_reading_mode(params.reading_mode);
         let selected = self.ensure_module(params.module.as_deref())?;
         let syntax = params.state.0;
         // Simplified with its builtin collections associated, the form the stack is sized for;
@@ -1040,52 +1061,131 @@ impl RpcService {
         self.backend.with_solver_over(
             params.module.as_deref(),
             &[&associated],
-            |definition, solver| match definition
-                .admit_unverified(&associated, &[])
-                .internalize_pattern_or_predicate()
-                .map_err(|error| pattern_fault(error, &syntax))?
-            {
-                PatternOrPredicate::Term(pattern) => {
-                    let simplified = backend_simplification::simplify_pattern(
-                        definition,
-                        &pattern,
-                        SimplificationOptions::unbounded(),
-                        solver,
-                    )
-                    .map_err(stopped_request)?
-                    .map_err(|error| simplify_fault(error, &pattern.term.sort()))?;
-                    let printable = externalize::Printable::pattern(&simplified);
-                    Ok(RpcValue::object([(
-                        "state",
-                        encode_kore_source_raw(externalize::External::Constrained(
-                            printable.source(),
-                        ))?,
-                    )]))
-                }
-                PatternOrPredicate::Predicate(predicate, result_sort) => {
-                    let simplified = backend_simplification::simplify_predicate(
-                        definition,
-                        &predicate,
-                        SimplificationOptions::unbounded(),
-                        solver,
-                    )
-                    .map_err(stopped_request)?
-                    .map_err(|error| simplify_fault(error, &result_sort))?;
-                    let printable = externalize::Printable::predicate(&simplified);
-                    Ok(RpcValue::object([(
-                        "state",
-                        encode_kore_source_raw(externalize::External::Predicate {
-                            predicate: printable.source(),
-                            sort: externalize::ResultSort::Given(&result_sort),
-                            // A Boolean term is printed as the predicate it stands for, `true = t`.
-                            preserve_terms: false,
-                        })?,
-                    )]))
-                }
+            |definition, solver| {
+                let literals = request_literals(definition, &[&associated], &[]);
+                read_request_answer(mode, &literals, || {
+                    simplify_admitted(definition, &associated, &syntax, solver)
+                })
             },
         )
     }
+}
 
+/// The out-of-range machine-integer literals `patterns`, a request's, hold as written
+/// (`k_rust_backend::definition::RequestLiterals`), each pattern admitted under `sort_variables`
+/// as a run's request is. A pattern the admission refuses holds none here: its own
+/// internalization reports the refusal.
+fn request_literals(
+    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
+    patterns: &[&KorePattern],
+    sort_variables: &[BackendName],
+) -> Vec<std::sync::Arc<str>> {
+    let literals = k_rust_backend::definition::RequestLiterals::new();
+    for pattern in patterns {
+        let admitted = definition
+            .admit_unverified(pattern, sort_variables)
+            .for_execution(&literals);
+        if admitted.internalize_implication_pattern().is_err() {
+            let _ = definition
+                .admit_unverified(pattern, sort_variables)
+                .for_execution(&literals)
+                .internalize_pattern_or_predicate();
+        }
+    }
+    let mut literals = literals.to_vec();
+    literals.sort();
+    literals.dedup();
+    literals
+}
+
+/// The answer of a request that is no run, `work` in reading mode `mode` over a request holding
+/// `literals` (`open_point::read_request`): `work`'s object with, in default mode, the
+/// readings it took as `readings` (a k-rust extension, absent when none); or, where the request
+/// takes no reading of a point it meets (strict mode), the object `{"open-point": <parameter>}`
+/// in place of an answer only one reading gives, whatever `work` answered.
+fn read_request_answer(
+    mode: k_rust::k_rust_backend::open_point::ReadingMode,
+    literals: &[std::sync::Arc<str>],
+    work: impl FnOnce() -> Result<RpcValue, RpcFault>,
+) -> Result<RpcValue, RpcFault> {
+    match k_rust_backend::open_point::read_request(mode, literals, work) {
+        k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
+            "open-point",
+            RpcValue::from(Value::String(point.parameter.to_owned())),
+        )])),
+        k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+            let mut value = value?;
+            if let Some(readings) = readings_value(&readings) {
+                match &mut value {
+                    RpcValue::Object(object) => {
+                        object.insert("readings".into(), readings);
+                    }
+                    RpcValue::Plain(Value::Object(object)) => {
+                        let RpcValue::Plain(readings) = readings else {
+                            unreachable!("readings are plain values")
+                        };
+                        object.insert("readings".into(), readings);
+                    }
+                    _ => {}
+                }
+            }
+            Ok(value)
+        }
+    }
+}
+
+/// The `simplify` answer of `associated`, the request's state with its builtin collections
+/// associated (`syntax` as received, which a fault locates).
+fn simplify_admitted(
+    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
+    associated: &KorePattern,
+    syntax: &KorePattern,
+    solver: &dyn k_rust_backend::smt::SmtSolver,
+) -> Result<RpcValue, RpcFault> {
+    match definition
+        .admit_unverified(associated, &[])
+        .internalize_pattern_or_predicate()
+        .map_err(|error| pattern_fault(error, syntax))?
+    {
+        PatternOrPredicate::Term(pattern) => {
+            let simplified = backend_simplification::simplify_pattern(
+                definition,
+                &pattern,
+                SimplificationOptions::unbounded(),
+                solver,
+            )
+            .map_err(stopped_request)?
+            .map_err(|error| simplify_fault(error, &pattern.term.sort()))?;
+            let printable = externalize::Printable::pattern(&simplified);
+            Ok(RpcValue::object([(
+                "state",
+                encode_kore_source_raw(externalize::External::Constrained(printable.source()))?,
+            )]))
+        }
+        PatternOrPredicate::Predicate(predicate, result_sort) => {
+            let simplified = backend_simplification::simplify_predicate(
+                definition,
+                &predicate,
+                SimplificationOptions::unbounded(),
+                solver,
+            )
+            .map_err(stopped_request)?
+            .map_err(|error| simplify_fault(error, &result_sort))?;
+            let printable = externalize::Printable::predicate(&simplified);
+            Ok(RpcValue::object([(
+                "state",
+                encode_kore_source_raw(externalize::External::Predicate {
+                    predicate: printable.source(),
+                    sort: externalize::ResultSort::Given(&result_sort),
+                    // A Boolean term is printed as the predicate it stands for, `true = t`.
+                    preserve_terms: false,
+                })?,
+            )]))
+        }
+    }
+}
+
+impl RpcService {
     fn add_module(&mut self, params: AddModuleParams) -> Result<Value, RpcFault> {
         let _haskell_logging = params.haskell_logging;
         let module = parse_module(&params.module)
@@ -1177,12 +1277,13 @@ impl RpcService {
         )
     }
 
-    fn implies(&mut self, params: ImpliesParams) -> Result<Value, RpcFault> {
+    fn implies(&mut self, params: ImpliesParams) -> Result<RpcValue, RpcFault> {
         let _booster_only = params.booster_only;
         // The reference proxy uses `assume-defined` as a backend-routing hint. The unified Rust
         // backend already runs the in-process implication path it selects.
         let _assume_defined = params.assume_defined;
         let _haskell_logging = params.haskell_logging;
+        let mode = self.request_reading_mode(params.reading_mode);
         let selected = self.ensure_module(params.module.as_deref())?;
         let antecedent = params.antecedent.0;
         let consequent = params.consequent.0;
@@ -1196,6 +1297,46 @@ impl RpcService {
             params.module.as_deref(),
             &[&associated_antecedent, &associated_consequent],
             |definition, solver| {
+                let literal_sort_variables = antecedent
+                    .sort_variables()
+                    .into_iter()
+                    .chain(consequent.sort_variables())
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .map(BackendName::from)
+                    .collect::<Vec<_>>();
+                let literals = request_literals(
+                    definition,
+                    &[&associated_antecedent, &associated_consequent],
+                    &literal_sort_variables,
+                );
+                read_request_answer(mode, &literals, || {
+                    implies_admitted(
+                        &antecedent,
+                        &consequent,
+                        &associated_antecedent,
+                        &associated_consequent,
+                        definition,
+                        solver,
+                    )
+                    .map(RpcValue::from)
+                })
+            },
+        )
+    }
+}
+
+/// The `implies` answer of `antecedent` and `consequent` as received, read with their builtin
+/// collections associated (`associated_antecedent`, `associated_consequent`).
+fn implies_admitted(
+    antecedent: &KorePattern,
+    consequent: &KorePattern,
+    associated_antecedent: &KorePattern,
+    associated_consequent: &KorePattern,
+    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
+    solver: &dyn k_rust_backend::smt::SmtSolver,
+) -> Result<Value, RpcFault> {
+    {
         if let Err(request_error) =
             validate_request(definition, &associated_antecedent, &associated_consequent)
         {
@@ -1355,7 +1496,6 @@ impl RpcService {
             solver,
         )?;
         implication_result(&antecedent, &consequent, &result_sort, verdict)
-            })
     }
 }
 
@@ -6489,6 +6629,96 @@ endmodule
             json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
             "{response:#}"
         );
+    }
+
+    /// A service of machine integers of width 8 whose state `wrap(M)` steps to `done(M)`.
+    fn machine_integer_service() -> RpcService {
+        RpcService::new(BackendSession::new(
+            parse_definition(
+                r#"[]
+                module TEST
+                  hooked-sort SortMInt{S} [hook{}("MINT.MInt"), hasDomainValues{}()]
+                  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                  sort Sort8{} []
+                  sort SortS{} []
+                  symbol wrap{}(SortMInt{Sort8{}}) : SortS{} [constructor{}(), functional{}()]
+                  symbol done{}(SortMInt{Sort8{}}) : SortS{} [constructor{}(), functional{}()]
+                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), wrap{}(M:SortMInt{Sort8{}})), \and{SortS{}}(\top{SortS{}}(), done{}(M:SortMInt{Sort8{}}))) [UNIQUE'Unds'ID{}("step")]
+                endmodule []"#,
+            )
+            .unwrap(),
+            "TEST",
+        ))
+    }
+
+    /// A request that is no run and holds a machine-integer literal its width cannot hold
+    /// (`256p8`) is not refused: in default mode it takes the residue and lists the reading;
+    /// in strict mode, the server's or the request's, it answers `open-point` and no state. A
+    /// strict `execute` holding one answers `aborted` at open(mint-literal-out-of-range).
+    #[test]
+    fn requests_holding_an_out_of_range_literal_answer_by_reading_mode() {
+        let wide =
+            encode_kore(&parse_pattern(r#"wrap{}(\dv{SortMInt{Sort8{}}}("256p8"))"#).unwrap())
+                .unwrap();
+        let narrow =
+            encode_kore(&parse_pattern(r#"wrap{}(\dv{SortMInt{Sort8{}}}("0p8"))"#).unwrap())
+                .unwrap();
+        let residue = json!([{ "parameter": "mint-literal-out-of-range", "reading": "residue" }]);
+        let mut service = machine_integer_service();
+        let simplified = request(&mut service, 1, "simplify", json!({ "state": wide }));
+        assert_eq!(simplified["result"]["readings"], residue, "{simplified:#}");
+        assert!(
+            simplified["result"].get("state").is_some(),
+            "{simplified:#}"
+        );
+        let implied = request(
+            &mut service,
+            2,
+            "implies",
+            json!({ "antecedent": wide, "consequent": narrow }),
+        );
+        assert_eq!(implied["result"]["readings"], residue, "{implied:#}");
+        assert_eq!(implied["result"]["status"], "valid", "{implied:#}");
+        for (method, params) in [
+            (
+                "simplify",
+                json!({ "state": wide, "reading-mode": "strict" }),
+            ),
+            (
+                "implies",
+                json!({ "antecedent": wide, "consequent": narrow, "reading-mode": "strict" }),
+            ),
+        ] {
+            let response = request(&mut service, 3, method, params);
+            assert_eq!(
+                response["result"],
+                json!({ "open-point": "mint-literal-out-of-range" }),
+                "{method}: {response:#}"
+            );
+        }
+        let mut strict =
+            machine_integer_service().with_reading_mode(k_rust::backend::ReadingModeArg::Strict);
+        let response = request(&mut strict, 4, "simplify", json!({ "state": wide }));
+        assert_eq!(
+            response["result"],
+            json!({ "open-point": "mint-literal-out-of-range" }),
+            "{response:#}"
+        );
+        let executed = request(
+            &mut strict,
+            5,
+            "execute",
+            json!({ "state": wide, "max-depth": 1 }),
+        );
+        assert_eq!(executed["result"]["reason"], "aborted", "{executed:#}");
+        assert_eq!(
+            executed["result"]["open-point"], "mint-literal-out-of-range",
+            "{executed:#}"
+        );
+        // A request holding no such literal is answered as before, with no `readings`.
+        let plain = request(&mut strict, 6, "simplify", json!({ "state": narrow }));
+        assert!(plain["result"].get("readings").is_none(), "{plain:#}");
+        assert!(plain["result"].get("state").is_some(), "{plain:#}");
     }
 
     /// At a branch, each next state lists the readings its own candidate took: with `a => b` at

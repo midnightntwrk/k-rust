@@ -2825,7 +2825,7 @@ impl<'a> Worker<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaseRun, ObservationsPart, Produced, SideFile, Source, observations_part};
+    use super::{CaseRun, ObservationsPart, Produced, SideFile, Source, observations_part, unread};
     use krs_exec::{Channel, ChannelKind, Closure, Element, Ends, Observations};
     use serde_json::json;
     use std::path::PathBuf;
@@ -2959,6 +2959,73 @@ mod tests {
                 "{reason}"
             );
         }
+    }
+
+    /// An ends difference that rests on a side whose run took a reading of a parameter K's text
+    /// leaves open is inconclusive, labelled `parameter = reading`; the same difference between
+    /// sides that took none stays a difference, and an inconclusive or equal verdict is kept.
+    ///
+    /// KRS cannot author a definition whose run takes a reading (a rule states at most one
+    /// priority and never `owise` beside it, and no machine-integer literal is written), so the
+    /// verdict is built here rather than reached through `krs compare`.
+    #[test]
+    fn an_ends_difference_resting_on_a_reading_is_no_finding() {
+        use krs_exec::{
+            Compared, DIFFERENCE_FORMAT, Difference, DifferenceAt, DifferenceSide, EndClass, Halt,
+        };
+        let difference_side = |name: &str| DifferenceSide {
+            name: name.to_owned(),
+            ends: 1,
+            complete: true,
+            class: EndClass {
+                halt: Halt::Stuck,
+                rule: None,
+                declared: None,
+            },
+            value: None,
+        };
+        let difference = Difference {
+            format: DIFFERENCE_FORMAT,
+            at: DifferenceAt::Cell,
+            cell: Some("count".to_owned()),
+            path: Some("count".to_owned()),
+            segments: Vec::new(),
+            outside: "right".to_owned(),
+            also_differ: Vec::new(),
+            compared: vec!["count".to_owned()],
+            not_compared: Vec::new(),
+            views: std::collections::BTreeMap::new(),
+            left: difference_side("left"),
+            right: difference_side("right"),
+        };
+        let residue = [("rule-with-two-priorities", "priority-smaller")];
+        let recorded = Produced {
+            name: "left",
+            source: Source::Record(record(0)),
+        };
+        let read = side_reading("right", 1, false, &residue);
+        let Compared::Inconclusive(reason) =
+            unread(Compared::Differs(difference.clone()), &recorded, &read)
+        else {
+            panic!("an ends difference resting on a reading is no finding");
+        };
+        assert!(
+            reason.contains("at `count`")
+                && reason.contains("rule-with-two-priorities = priority-smaller"),
+            "{reason}"
+        );
+        assert!(matches!(
+            unread(
+                Compared::Differs(difference),
+                &recorded,
+                &side("right", 1, false)
+            ),
+            Compared::Differs(_)
+        ));
+        assert!(matches!(
+            unread(Compared::Equal, &recorded, &read),
+            Compared::Equal
+        ));
     }
 
     #[test]
