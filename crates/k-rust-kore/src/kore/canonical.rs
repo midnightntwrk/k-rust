@@ -174,6 +174,104 @@ fn visit_pattern_sorts(pattern: &mut Pattern, visit: &mut impl FnMut(&mut Sort))
     }
 }
 
+/// Order the operands of every `\and` and `\or` in `sentence`'s pattern, an axiom's or claim's
+/// or an alias's right side, never its attributes: each connective is associative and
+/// commutative, so a nest of one connective at one sort is flattened and its operands ordered,
+/// and the sentence keeps its theory.
+///
+/// Operands are ordered by their form under a renaming of their own variables, so the order does
+/// not depend on variable names; operands with one such form keep their written order, so two
+/// texts that differ only there may keep different forms, but no two texts with different theories
+/// get one.
+/// This step is for comparing sentences; callers that print a sentence to store it do not take it.
+pub fn order_connective_operands(sentence: &mut Sentence) {
+    match sentence {
+        Sentence::Axiom { pattern, .. } | Sentence::Claim { pattern, .. } => {
+            order_operands(pattern);
+        }
+        Sentence::AliasDeclaration { right, .. } => order_operands(right),
+        Sentence::Import { .. }
+        | Sentence::SortDeclaration { .. }
+        | Sentence::SymbolDeclaration { .. } => {}
+    }
+}
+
+/// The direct subpatterns of `pattern`, to change.
+fn children_mut(pattern: &mut Pattern) -> Vec<&mut Pattern> {
+    match pattern {
+        Pattern::Application { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. }
+        | Pattern::And { arguments, .. }
+        | Pattern::Or { arguments, .. } => arguments.iter_mut().collect(),
+        Pattern::Not { argument, .. }
+        | Pattern::Next { argument, .. }
+        | Pattern::Ceil { argument, .. }
+        | Pattern::Floor { argument, .. }
+        | Pattern::Exists { body: argument, .. }
+        | Pattern::Forall { body: argument, .. }
+        | Pattern::Mu { body: argument, .. }
+        | Pattern::Nu { body: argument, .. } => vec![argument.as_mut()],
+        Pattern::Implies { left, right, .. }
+        | Pattern::Iff { left, right, .. }
+        | Pattern::Rewrites { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. } => vec![left.as_mut(), right.as_mut()],
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::DomainValue { .. } => Vec::new(),
+    }
+}
+
+/// [`order_connective_operands`] of one pattern, from the leaves up.
+fn order_operands(pattern: &mut Pattern) {
+    for child in children_mut(pattern) {
+        order_operands(child);
+    }
+    let is_and = matches!(pattern, Pattern::And { .. });
+    let (Pattern::And { sort, arguments } | Pattern::Or { sort, arguments }) = pattern else {
+        return;
+    };
+    let mut operands = Vec::new();
+    flatten_connective(is_and, sort, std::mem::take(arguments), &mut operands);
+    operands.sort_by_cached_key(|operand| {
+        let mut key = operand.clone();
+        normalize_commuting_exists(&mut key);
+        alpha_normalize_pattern(&mut key, &mut Names::default());
+        key
+    });
+    *arguments = operands;
+}
+
+/// The operands of a nest of `\and` (`is_and`) or `\or` of one sort, in order.
+fn flatten_connective(
+    is_and: bool,
+    sort: &Sort,
+    operands: Vec<Pattern>,
+    output: &mut Vec<Pattern>,
+) {
+    for mut operand in operands {
+        let nested = match &mut operand {
+            Pattern::And {
+                sort: nested,
+                arguments,
+            } if is_and && nested == sort => Some(arguments),
+            Pattern::Or {
+                sort: nested,
+                arguments,
+            } if !is_and && nested == sort => Some(arguments),
+            _ => None,
+        };
+        if let Some(arguments) = nested {
+            let arguments = std::mem::take(arguments);
+            flatten_connective(is_and, sort, arguments, output);
+        } else {
+            output.push(operand);
+        }
+    }
+}
+
 pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
     canonicalize_no_junk_axiom(sentence);
     canonicalize_owise_competitors(sentence);
@@ -1011,5 +1109,80 @@ mod tests {
                 application("d", vec![variable("X"), variable("Y")]),
             ))
         );
+    }
+
+    fn ordered(mut sentence: Sentence) -> Sentence {
+        order_connective_operands(&mut sentence);
+        normalized(sentence)
+    }
+
+    fn axiom(pattern: Pattern) -> Sentence {
+        Sentence::Axiom {
+            parameters: Vec::new(),
+            pattern: Box::new(pattern),
+            attributes: Attributes(Vec::new()),
+        }
+    }
+
+    fn and(arguments: Vec<Pattern>) -> Pattern {
+        Pattern::And {
+            sort: sort(),
+            arguments,
+        }
+    }
+
+    /// `\and` is associative and commutative: operands written in another order, nested
+    /// otherwise, or under other variable names give one form.
+    #[test]
+    fn connective_operands_are_flattened_and_ordered() {
+        let left = axiom(and(vec![
+            application("f", vec![variable("X")]),
+            and(vec![
+                application("g", vec![variable("Y")]),
+                application("h", Vec::new()),
+            ]),
+        ]));
+        let right = axiom(and(vec![
+            and(vec![
+                application("h", Vec::new()),
+                application("g", vec![variable("B")]),
+            ]),
+            application("f", vec![variable("A")]),
+        ]));
+        assert_eq!(ordered(left), ordered(right));
+    }
+
+    /// Ordering keeps what operands share: `f(X) and g(X)` is not `f(X) and g(Y)`, whatever
+    /// order either is written in.
+    #[test]
+    fn ordered_operands_keep_the_variables_they_share() {
+        let shared = axiom(and(vec![
+            application("f", vec![variable("X")]),
+            application("g", vec![variable("X")]),
+        ]));
+        let apart = axiom(and(vec![
+            application("g", vec![variable("Y")]),
+            application("f", vec![variable("X")]),
+        ]));
+        assert_ne!(ordered(shared), ordered(apart));
+    }
+
+    /// An attribute is not part of the theory, and its patterns are not reordered.
+    #[test]
+    fn attributes_are_not_reordered() {
+        let attribute = and(vec![
+            application("g", Vec::new()),
+            application("f", Vec::new()),
+        ]);
+        let mut sentence = Sentence::Axiom {
+            parameters: Vec::new(),
+            pattern: Box::new(Pattern::Top { sort: sort() }),
+            attributes: Attributes(vec![attribute.clone()]),
+        };
+        order_connective_operands(&mut sentence);
+        let Sentence::Axiom { attributes, .. } = sentence else {
+            unreachable!()
+        };
+        assert_eq!(attributes.0, [attribute]);
     }
 }

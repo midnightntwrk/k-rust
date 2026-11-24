@@ -16,8 +16,8 @@ use std::{ffi::OsString, path::PathBuf};
 
 use k_rust::kore::ast::{Attributes, Definition, Module, Pattern, Sentence};
 use k_rust::kore::canonical::{
-    alpha_normalize_sentence, normalize_sort_variables, renumber_generated_variables,
-    sentence_multiset, sort_attributes,
+    alpha_normalize_sentence, normalize_sort_variables, order_connective_operands,
+    renumber_generated_variables, sentence_multiset, sort_attributes,
 };
 use k_rust::kore::parser::parse_definition;
 use k_rust::kore::printer::Printer;
@@ -400,8 +400,8 @@ fn compare_modules(
         declared_differences::withhold_reference_injective(&mut reference, &actual);
     // Before normalization, which orders a freezer's no-confusion pairs by its name.
     freezer_labels::pair_freezer_labels(&reference, &mut actual, policy)?;
-    normalize_module(&mut reference, policy)?;
-    normalize_module(&mut actual, policy)?;
+    normalize_module_for_comparison(&mut reference, policy)?;
+    normalize_module_for_comparison(&mut actual, policy)?;
     // Renaming a symbol leaves the per-sentence variable and sort-variable
     // normalization unchanged, and no constructor axiom mentions a lambda.
     let reference_lambda_symbols =
@@ -470,6 +470,20 @@ fn select_module(modules: &[Module], name: &str, route: &str) -> Result<Module, 
             "{route} KORE module {name:?} occurs more than once"
         ))),
     }
+}
+
+/// [`normalize_module`], after ordering the operands of each sentence's connectives
+/// (`canonical::order_connective_operands`). Only a comparison takes that step: the stored form
+/// of a K tool's KORE orders its sentences by [`normalize_module`] alone, so the step moves no
+/// stored file.
+fn normalize_module_for_comparison(
+    module: &mut Module,
+    policy: &ComparePolicy,
+) -> Result<(), CompareError> {
+    for sentence in &mut module.sentences {
+        order_connective_operands(sentence);
+    }
+    normalize_module(module, policy)
 }
 
 fn normalize_module(module: &mut Module, policy: &ComparePolicy) -> Result<(), CompareError> {
