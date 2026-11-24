@@ -18,7 +18,7 @@ example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I :
     (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
     (hA : LemmaAAt c D I)
     {φ : KoreAML.P} (hφ : ΓFns c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ :=
-  sat_own_fns hD hI hne hsig hvars hok hb hA hφ hn
+  sat_own_fns hD (TieCheck.ownSound_of_own hI) hne hsig hvars hok hb hA hφ hn
 
 /-- The guarded fallback equations and the silent points' values, under `sat_own_fns`' hypotheses. -/
 example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}

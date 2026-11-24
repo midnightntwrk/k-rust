@@ -417,9 +417,10 @@ theorem transfer0_sg (hDI : DefOK I) {body : KoreAML.P} {k : OwnKind}
   transfer (gs := []) hD hDI nil_sub (ownSorted_clean_sg hb hn) hk h
 
 omit hD in
-/-- A premise of `ΓSig` that names nothing of `D` is a premise of `Γown`. -/
-theorem own_of_sig_sg {φ : KoreAML.P} (h : ΓSig c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : Γown c D φ :=
-  ⟨.inl (.inl (.inl (.inl (.inl (.inl (.inl (.inl h))))))), hn⟩
+/-- A premise of `ΓSig` that names nothing of `D` is a premise of `ΓownSound`. -/
+theorem own_of_sig_sg {φ : KoreAML.P} (h : ΓSig c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) :
+    TieCheck.ΓownSound c D φ :=
+  TieCheck.ownSound_sig h hn
 
 omit hD in
 /-- `plainSym`, decided. -/
@@ -438,7 +439,7 @@ theorem clean_of_plain_sg {φ : KoreAML.P} (h : ∀ σ ∈ psyms φ, ¬ plainSym
 
 /-- **The extension satisfies every premise of `ΓSig` that names nothing of `D`**, for a model of
 `Γown c D` and names `D` that are sort constants and symbols of the definition. -/
-theorem sat_own_sig (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓSig c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) :
+theorem sat_own_sig (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P} (hφ : ΓSig c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) :
     extModel c D I ⊧ᴵ φ := by
   have hDI : DefOK I := KoreAML.defOK_of fun x =>
     hI _ (own_of_sig_sg (.inl (.inr ⟨x, rfl⟩)) (clean_of_plain_sg hD fun σ hσ => by
@@ -515,7 +516,7 @@ theorem transferG_sg (hDI : DefOK I) {gs : List (EVar × KoreAML.P)} {body : Kor
 
 omit [Inhabited M] in
 /-- A model of `Γown c D` satisfies definedness. -/
-theorem defOK_own_sg (hI : I ⊧ᴵP Γown c D) : DefOK I :=
+theorem defOK_own_sg (hI : I ⊧ᴵP TieCheck.ΓownSound c D) : DefOK I :=
   KoreAML.defOK_of fun x =>
     hI _ (own_of_sig_sg (.inl (.inr ⟨x, rfl⟩)) (clean_of_plain_sg hD fun σ hσ => by
       simp [psyms, definedness, Pattern.universal, Pattern.negation] at hσ
@@ -619,10 +620,10 @@ include hD
 /-- **The extension satisfies every premise of `ΓColls` that names nothing of `D`**, for a model of
 `Γown c D` and names `D` that are sort constants and symbols of the definition: each axiom of a
 collection is a guarded premise of the class. -/
-theorem sat_own_colls (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓColls c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) :
+theorem sat_own_colls (hI : I ⊧ᴵP TieCheck.ΓownSound c D) {φ : KoreAML.P} (hφ : ΓColls c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) :
     extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inl (.inl (.inr hφ))))), hn⟩
+  have hI' : I ⊧ᴵ φ := hI _ (TieCheck.ownSound_colls hφ hn)
   obtain ⟨k, -, hmem⟩ := hφ
   have hg : ∀ (l : List EVar) (ss : List Srt), l.length = ss.length →
       ∀ p ∈ l.zip (ss.map fun s => sortP (c.sortName s)), ∃ n, p.2 = sortP n := fun l ss _ p hp => by

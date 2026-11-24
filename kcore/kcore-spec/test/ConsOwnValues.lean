@@ -9,13 +9,13 @@ import KcoreSpec.ConsOwnValues
 open KCore KCore.Cons ML Faithful
 
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     {v : GroundTerm} {s : Srt} (hv : c.sortOf v = some s) (hs : DetachedB.sOK c ss ks s = true) (e : Valuation M) :
     ∃ a, (∀ m, (den c v).interpret I e m ↔ m = a) ∧ (KoreAML.inhOf (sortP (c.sortName s))).interpret I e a :=
   own_single hd hI hv hs e
 
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     (hg : genWf c = true) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {v w : GroundTerm} {s : Srt} (hv : c.sortOf v = some s)
@@ -24,13 +24,13 @@ example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks 
   own_apart hd hI hg htr hv hw hs e h
 
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     {v : GroundTerm} {s : Srt} (hv : c.sortOf v = some s) :
     ∃ x, ElemOf c (DetachedB.names c ss ks) I v x :=
   elemOf_total hd hI hv
 
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     (hg : genWf c = true) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {v w : GroundTerm} {s : Srt} (hv : c.sortOf v = some s)
@@ -50,7 +50,7 @@ example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks 
 /-- Where `_==K_` is none of the names, its graph at values of K holds in the model, and distinct
 values of a sort outside the names are distinct elements whatever the parameters are. -/
 example {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     (hk : DetachedB.kOK c ss ks kEq = true) {u u' : GroundTerm} (hu : c.sortOf u = some Srt.k)
     (hu' : c.sortOf u' = some Srt.k) (e : Valuation M) (m : M) :
     (KoreAML.den (symApp c kEq (GroundTerm.koreList c [u, u']))).interpret I e m ↔

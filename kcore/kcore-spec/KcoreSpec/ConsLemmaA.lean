@@ -127,13 +127,13 @@ end clean
 section
 variable {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Type} [Inhabited M]
   {I : Interpretation KoreAML.Sym M}
-  (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+  (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
 include hd hI
 
 omit [Inhabited M] hd in
-/-- A clean item of `Γ` is a premise of `Γown`. -/
-theorem sat_own_clean {φ : KoreAML.P} (h : Γ c φ) (hc : clean c ss ks φ = true) : I ⊧ᴵ φ :=
-  hI φ ⟨Or.inl (Or.inl h), fun σ hσ hn => clean_spec hc ⟨σ, hσ, hn⟩⟩
+/-- A clean premise of `ΓsndC` holds in a model of `ΓownSound`. -/
+theorem sat_own_clean {φ : KoreAML.P} (h : TieCheck.ΓsndC c φ) (hc : clean c ss ks φ = true) : I ⊧ᴵ φ :=
+  hI φ ⟨h, fun σ hσ hn => clean_spec hc ⟨σ, hσ, hn⟩⟩
 
 omit [Inhabited M] in
 /-- The arity item of a kernel symbol whose head is clean holds in a model of `Γown`. -/
@@ -183,7 +183,7 @@ end
 section
 variable {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Type} [Inhabited M]
   {I : Interpretation KoreAML.Sym M}
-  (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+  (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
 variable [OvlOK c] (hg : genWf c = true) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable}
   {e : Valuation M} {L : List CtorSig} (hL : HeadsOK c L)
 include hd hI hg hL
@@ -281,7 +281,7 @@ term, at a valuation of its variables in their sorts, denotes elements of its so
 `τ`. -/
 theorem condTerm_inh_own {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M}
-    (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     [OvlOK c] (hg : genWf c = true) {vars : List Srt} {tbl : VarTable}
     {e : Valuation M} {t : Term} {s : Srt} {τ : M}
     (hτ : ∀ (tbl : VarTable) (e : Valuation M) (a : M), (KoreAML.trSort tbl (srtOf c s)).interpret I e a ↔ a = τ)
@@ -298,13 +298,13 @@ variable {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Type} [Inhabited M
 
 /-- **Lemma A at the decided names** (`LemmaAAt`), in a model of `Γown`, at any variables and any
 table: `rhsSort_own` over the right side's context of the definition's functions. -/
-theorem lemmaA_own (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+theorem lemmaA_own (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     [OvlOK c] (hg : genWf c = true) : LemmaAAt c (DetachedB.names c ss ks) I :=
   fun ht hn hin m hm => rhsSort_own hd hI hg fns_headsOK ht (clean_of_psyms hn) hin m hm
 
 /-- **`WA` is sound in a model of `Γown` at the decided names**: what `rpred_inv`'s definedness case
 reads of a clean well-sorted term on its left. -/
-theorem wsound_own (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+theorem wsound_own (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP TieCheck.ΓownSound c (DetachedB.names c ss ks))
     [OvlOK c] (hg : genWf c = true) : WSound I (WA c (DetachedB.names c ss ks)) :=
   WSound.ofLemmaA (lemmaA_own hd hI hg)
 

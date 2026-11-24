@@ -11,7 +11,7 @@ open KCore KCore.Cons ML Faithful
 example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     (hD : ∀ σ, D σ → plainSym σ) (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓSig c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ :=
-  sat_own_sig hD hI hφ hn
+  sat_own_sig hD (TieCheck.ownSound_of_own hI) hφ hn
 
 example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     (hD : ∀ σ, D σ → plainSym σ) (hDI : KoreAML.DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) :
@@ -28,7 +28,7 @@ example {D D' : KoreAML.Sym → Prop} {V : List EVar} {W : List SVar} {k : OwnKi
 example {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     (hD : ∀ σ, D σ → plainSym σ) (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓColls c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ :=
-  sat_own_colls hD hI hφ hn
+  sat_own_colls hD (TieCheck.ownSound_of_own hI) hφ hn
 
 /-- info: 'KCore.Cons.sat_own_colls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms sat_own_colls
