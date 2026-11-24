@@ -470,8 +470,8 @@ def verify_anywhere_stutter(harness: FixtureGate, pins: Ledger, workspace: Path)
     harness.expand(ANYWHERE_STUTTER)
     emitted = harness.emit(ANYWHERE_STUTTER)
     emitted_attributes(emitted, (
-        "rule p ( (_ => go) , _ ) [anywhere, label(stutter)]",
-        "rule r ( _ , Y:Stmt ) => r ( go , Y:Stmt ) [anywhere, label(stutter-long)]",
+        "rule p ( (_:Stmt => go) , _:Stmt ) [anywhere, label(stutter)]",
+        "rule r ( _:Stmt , Y:Stmt ) => r ( go , Y:Stmt ) [anywhere, label(stutter-long)]",
     ))
     programs = workspace / "anywhere-stutter-programs"
     programs.mkdir(parents=True, exist_ok=True)
@@ -532,7 +532,7 @@ def verify_macros(harness: FixtureGate) -> None:
         "rule int X:Id , Y:Id , Rest:Ids ; => var X:Id ; int Y:Id , Rest:Ids ; [label(",
         "rule nest ( I:Int , Is:Ints ) => pair ( I:Int , nest ( Is:Ints ) ) [label(",
         "rule twin => pair ( N:Int , pair ( N:Int , Rest:Value ) ) [unboundVariables(N, Rest), label(",
-        "rule anyPair => pair ( _ , _ ) [unboundVariables(_), label(",
+        "rule anyPair => pair ( _:Int , _:Value ) [unboundVariables(_), label(",
     ))
     harness.compare(emitted, MACROS_PROGRAMS, sort="Stmt")
 
@@ -569,7 +569,7 @@ def verify_local_rewrite(harness: FixtureGate, pins: Ledger) -> None:
     emitted_attributes(emitted, (
         "  rule [assign]:\n"
         "    <k> (Name:Id = Value:Value ; => .K) ... </k>\n"
-        "    <env> Name:Id |-> (_ => Value:Value) ... </env>\n",
+        "    <env> Name:Id |-> (_:Value => Value:Value) ... </env>\n",
         "  rule [var]:\n"
         "    <k> (Name:Id => Value:Value) ... </k>\n"
         "    <env> Name:Id |-> Value:Value ... </env>\n",
@@ -589,7 +589,7 @@ def verify_local_rewrite(harness: FixtureGate, pins: Ledger) -> None:
     harness.expand(LOCAL_TERM)
     term = harness.emit(LOCAL_TERM)
     emitted_attributes(term, (
-        "  rule pair ( (marked ( Value:Exp ) => Value:Exp) , _ ) [label(unmark-left)]\n",
+        "  rule pair ( (marked ( Value:Exp ) => Value:Exp) , _:Exp ) [label(unmark-left)]\n",
     ))
     harness.compare(term, LOCAL_TERM_PROGRAMS, sort="Exp")
 
@@ -672,7 +672,7 @@ def verify_contexts(harness: FixtureGate, pins: Ledger) -> None:
     harness.expand(CONTEXTS)
     emitted = harness.emit(CONTEXTS)
     emitted_attributes(emitted, (
-        "  context [add-lhs]: HOLE:Exp + _\n",
+        "  context [add-lhs]: HOLE:Exp + _:Exp\n",
         "  context [add-rhs]: E:Exp + HOLE:Exp\n    requires isKResult(E:Exp)\n",
         "  context [and-rhs]: E:Exp && HOLE:Exp\n    requires isValue(E:Exp)\n    [result(Value)]\n",
     ))
@@ -706,7 +706,7 @@ def verify_contexts(harness: FixtureGate, pins: Ledger) -> None:
         "  context alias [translate]:\n    <k> HERE ~> Tail:K </k>\n    <evaluate> false </evaluate>\n",
         "  context alias [translate]:\n    <k> HERE ~> Tail:K </k>\n    <evaluate> true </evaluate>\n"
         "    [result(ExecResult)]\n",
-        "  context [assign-target]:\n    <k> HOLE:Exp = _ ... </k>\n    <evaluate> true </evaluate>\n"
+        "  context [assign-target]:\n    <k> HOLE:Exp = _:Exp ... </k>\n    <evaluate> true </evaluate>\n"
         "    [result(ExecResult)]\n",
     ))
     harness.compare(evaluate, CONTEXTS_EVALUATE_PROGRAMS, sort="Exp")
@@ -740,7 +740,7 @@ def main() -> int:
         casts = harness.emit(CASTS)
         emitted_attributes(casts, (
             "rule isExpression ( _E:Exp ) => true [label(",
-            "rule isExpression ( _ ) => false [owise, label(",
+            "rule isExpression ( _:Phrase ) => false [owise, label(",
             "rule bar ( I:Int ) => bar ( {foo ( I:Int +Int 1 )}:>Int )\n    requires I:Int <Int 3 [label(",
             "rule baz ( I:Int ) => {foo ( I:Int )}:>Int [label(",
         ))
@@ -752,8 +752,8 @@ def main() -> int:
         priority = harness.emit(PRIORITY)
         emitted_attributes(priority, (
             "rule toss => heads [priority(40), label(",
-            "rule gradeOwise ( _ ) => letterF [owise, label(",
-            "rule grade ( _ ) => letterF [priority(54), label(",
+            "rule gradeOwise ( _:Int ) => letterF [owise, label(",
+            "rule grade ( _:Int ) => letterF [priority(54), label(",
         ))
         if "priority(200)" in priority.source.read_text(encoding="utf-8"):
             raise GateError(f"{priority.fixture.package}: an `owise` sentence is emitted as priority(200)")

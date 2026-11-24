@@ -39,22 +39,22 @@ quote = "While a constructor is logically distinct from any other constructor of
 
 [ruling.kore]
 statement = '''(1) What the written text states. In kk:t197-overload-ctor's text: the overload axiom sumEE(K0, inj{Int,Exp}(K1)) = sumEI(K0, K1) (texts/t197-overload-ctor/kore.txt:90), the covered direction; the no-confusion axiom that no element is both a sumEE(X0, X1) and a sumEI(Y0, Y1), at all arguments (texts/t197-overload-ctor/kore.txt:78), which states the uncovered direction against sumEI and contradicts :90 at covered arguments; sumEE declared with anywhere{}() and without constructor{}() (texts/t197-overload-ctor/kore.txt:8). No sentence relates sumEE or sumEI to inj{SortInt{}, SortExp{}}: Exp's no-junk axiom lists the three as disjuncts (texts/t197-overload-ctor/kore.txt:86) and nothing more.
-(2) The scope in a written text. The members of a family are the symbols that axioms with symbol-overload{}() name together, and the coverage of an argument position is what the left side of that axiom writes there: an injection inj{A,B} at a position whose argument sort in the more specific symbol's declaration is A. Both are sentences and declarations of the written text, so each reading below can be applied by a reader of the written text alone.
+(2) The scope in a written text. The members of a family are the symbols that are the arguments of one symbol-overload{}() attribute, whatever the pattern of its axiom applies (kk:t401-inj-ctor-distinct, [ruling.kore] (4)), and the coverage of an argument position is what the left side of that axiom writes there: an injection inj{A,B} at a position whose argument sort in the more specific symbol's declaration is A. Both are sentences and declarations of the written text, so each reading below can be applied by a reader of the written text alone.
 (3) Under overload-equal the written :78 is true at uncovered arguments and false at covered ones; under overload-equal-covered-only it states, at uncovered arguments, a sentence the K text does not state, and at covered ones it is false; under distinct :90 is the sentence the K text does not state; as-written is kk:t197-overload-ctor's no-model.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t197-overload-ctor/kore.txt:90 (K 7.1.337)"
+locator = "../t197-overload-ctor/kore.txt:90 (K 7.1.337)"
 quote = '''axiom{R} \equals{SortExp{}, R} (LblsumEE{}(K0:SortExp{},inj{SortInt{}, SortExp{}} (K1:SortInt{})), LblsumEI{}(K0:SortExp{},K1:SortInt{})) [symbol-overload{}(LblsumEE{}(),LblsumEI{}())] // overloaded production'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t197-overload-ctor/kore.txt:78 (K 7.1.337)"
+locator = "../t197-overload-ctor/kore.txt:78 (K 7.1.337)"
 quote = '''axiom{}\not{SortExp{}} (\and{SortExp{}} (LblsumEE{}(X0:SortExp{}, X1:SortExp{}), LblsumEI{}(Y0:SortExp{}, Y1:SortInt{}))) [constructor{}()] // no confusion different constructors'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t197-overload-ctor/kore.txt:8 (K 7.1.337)"
+locator = "../t197-overload-ctor/kore.txt:8 (K 7.1.337)"
 quote = '''symbol LblsumEE{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("sumEE")]'''
 
 [[reading]]

@@ -1066,7 +1066,7 @@ fn a_move_names_its_binders_apart_and_writes_a_created_instance() {
             <k> cal X:Int ~> Tail:K => .K ~> Tail:K </k>
             (<acc>
                 <aid> Z:Int </aid>
-                <al> ListItem(Y:Int) _ </al>
+                <al> ListItem(Y:Int) _:List </al>
             </acc> => .Bag)
             (.Bag => <acc>
                 <aid> 5 </aid>
@@ -1082,7 +1082,7 @@ fn a_move_names_its_binders_apart_and_writes_a_created_instance() {
             <k> rk X:Int => .K ... </k>
             <obj>
                 <oid> ( Z:Int #as K:Int ) </oid>
-                <val> _ => X:Int </val>
+                <val> _:Int => X:Int </val>
                 ...
             </obj>
         claim [cmv]:
@@ -1303,7 +1303,7 @@ fn a_move_carries_a_group_child_and_names_its_binders_apart() {
             <k> mvf => .K ... </k>
             (<fobj>
                 <fid> 1 </fid>
-                ( <frame> <fa> Y:Int </fa> <fb> _ </fb> </frame> #as MeFrame:FrameCell )
+                ( <frame> <fa> Y:Int </fa> <fb> _:Int </fb> </frame> #as MeFrame:FrameCell )
                 <fv> MeFv:Int </fv>
             </fobj> => .Bag)
             (.Bag => <fobj>
@@ -1315,7 +1315,7 @@ fn a_move_carries_a_group_child_and_names_its_binders_apart() {
             <k> cmvf ~> Tail:K => .K ~> Tail:K </k>
             (<fobj>
                 <fid> 1 </fid>
-                ( <frame> <fa> Y:Int </fa> <fb> _ </fb> </frame> #as F:FrameCell )
+                ( <frame> <fa> Y:Int </fa> <fb> _:Int </fb> </frame> #as F:FrameCell )
                 <fv> MeFv:Int </fv>
             </fobj> => .Bag)
             (.Bag => <fobj>
@@ -1622,12 +1622,12 @@ fn an_instance_s_group_child_keeps_what_its_rest_leaves_unnamed() {
     assert_eq!(after_k("cmvw"), after_k("mvw"));
     expect_test::expect![[r#"
         [
-            "rule [lab]: <k> lab X:Int => .K ... </k> <fobj> <fid> 1 </fid> (<frame> <fa> _ </fa> <fb> MeFrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> MeFrameFb:Int </fb> </frame>) ... </fobj>",
+            "rule [lab]: <k> lab X:Int => .K ... </k> <fobj> <fid> 1 </fid> (<frame> <fa> _:Int </fa> <fb> MeFrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> MeFrameFb:Int </fb> </frame>) ... </fobj>",
             "rule [pair]: <k> pair X:Int => .K ... </k> <fobj> <fid> 1 </fid> (<frame> <fa> A:Int </fa> <fb> FrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> FrameFb:Int </fb> </frame>) <fv> V:Int </fv> </fobj>",
-            "rule [whole]: <k> whole X:Int => .K ... </k> <fobj> (<frame> <fa> _ </fa> <fb> OFrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> OFrameFb:Int </fb> </frame>) ... </fobj>",
+            "rule [whole]: <k> whole X:Int => .K ... </k> <fobj> (<frame> <fa> _:Int </fa> <fb> OFrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> OFrameFb:Int </fb> </frame>) ... </fobj>",
             "rule [mvw]: <k> mvw => .K ... </k> (<fobj> OFrame:FrameCell <fv> OFv:Int </fv> ... </fobj> => .Bag) (.Bag => <fobj> <fid> 9 </fid> OFrame:FrameCell <fv> OFv:Int </fv> </fobj>)",
             "rule [mva]: <k> mva X:Int => .K ... </k> (<fobj> <fid> 1 </fid> <frame> <fa> A:Int </fa> <fb> HFb:Int </fb> </frame> <fv> MeFv:Int </fv> </fobj> => .Bag) (.Bag => <fobj> <fid> 3 </fid> <frame> <fa> X:Int </fa> <fb> HFb:Int </fb> </frame> <fv> MeFv:Int </fv> </fobj>)",
-            "rule [clab]: <k> clab X:Int ~> Tail:K => .K ~> Tail:K </k> <fobj> <fid> 1 </fid> (<frame> <fa> _ </fa> <fb> MeFrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> MeFrameFb:Int </fb> </frame>) ... </fobj>",
+            "rule [clab]: <k> clab X:Int ~> Tail:K => .K ~> Tail:K </k> <fobj> <fid> 1 </fid> (<frame> <fa> _:Int </fa> <fb> MeFrameFb:Int </fb> </frame> => <frame> <fa> X:Int </fa> <fb> MeFrameFb:Int </fb> </frame>) ... </fobj>",
         ]
     "#]]
     .assert_debug_eq(&emitted);

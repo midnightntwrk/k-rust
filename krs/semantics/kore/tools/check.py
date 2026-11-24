@@ -29,7 +29,8 @@ reference tool runs.
 
 One line per entry: its status and, per implementation, `=` (the ruling), `reading:<name>`,
 `coincides:<name>`, `refused:<reason>` (kore.k, at an unsettled case whose interpreter is
-"refused"), or `differs`. The summary counts the entries, settled and unsettled, and per
+"refused"), `unsupported:<ticket>` (kore.k, at an unsettled case whose interpreter is "unsupported":
+kore.k is neither run nor compared there), or `differs`. The summary counts the entries, settled and unsettled, and per
 implementation the recorded differences, kore.k's apart. Exit 0 when no entry fails, 1 otherwise, 2 when
 kore.k is to be run and no krust executable is found.
 
@@ -71,12 +72,15 @@ IMPLEMENTATION_WORDS = re.compile(r'\b(haskell|llvm|krust|kcore|backends?)\b|com
 INTERPRETER = 'kore.k'
 # the interpreter of an unsettled case that kore.k refuses: the text leaves the point open
 REFUSED = 'refused'
+# the interpreter of an unsettled case whose text holds a construct kore.k does not cover: kore.k's
+# result, if any, is no evidence on the case's point; ruling.unsupported_ticket names the ticket
+UNSUPPORTED = 'unsupported'
 
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
             'disposition', 'observe', 'note'}
 TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference'}
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
-               'other', 'sentences', 'hook', 'points', 'interpreter', 'separates'}
+               'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
 
 
@@ -259,7 +263,7 @@ def schema_faults(entry, directory, index):
 
     answers = [k for k in ('finals', 'finals_canonical', 'statement') if k in ruling]
     if status == 'settled':
-        for k in ('interpreter', 'separates'):
+        for k in ('interpreter', 'unsupported_ticket', 'separates'):
             if k in ruling:
                 out.append(f'ruling.{k} belongs to an unsettled case')
         if readings:
@@ -305,8 +309,12 @@ def schema_faults(entry, directory, index):
                 out.append(f'reading[{i}] needs a consequence')
         if kind == 'case':
             interp = ruling.get('interpreter')
-            if interp not in ('outside', REFUSED) and interp not in names:
-                out.append('an unsettled case needs interpreter: a reading\'s name, "outside" or "refused"')
+            if interp not in ('outside', REFUSED, UNSUPPORTED) and interp not in names:
+                out.append('an unsettled case needs interpreter: a reading\'s name, "outside", "refused" '
+                           'or "unsupported"')
+            elif interp == UNSUPPORTED and not is_text(ruling.get('unsupported_ticket')):
+                out.append('interpreter = "unsupported" needs unsupported_ticket, the ticket that covers the '
+                           'construct')
             elif interp == REFUSED and not refusal_reasons(entry, index):
                 out.append('interpreter = "refused" needs an unsettled entry in rests_on whose open point '
                            'a refusal of kore.k names (tools/korek.py, REFUSALS)')
@@ -315,6 +323,8 @@ def schema_faults(entry, directory, index):
             elif interp != 'outside' and INTERPRETER in seen:
                 out.append(f'a disposition names {INTERPRETER}, whose reading interpreter gives: '
                            'only interpreter = "outside" has one')
+            if interp != UNSUPPORTED and 'unsupported_ticket' in ruling:
+                out.append('ruling.unsupported_ticket belongs to interpreter = "unsupported"')
             if 'separates' in ruling:
                 known = mutation_ids(os.path.dirname(os.path.dirname(directory)))
                 if not is_texts(ruling['separates']):
@@ -324,7 +334,7 @@ def schema_faults(entry, directory, index):
                         if m not in known:
                             out.append(f'ruling.separates: no mutation {m} in MUTATIONS.toml')
         else:
-            for k in ('interpreter', 'separates'):
+            for k in ('interpreter', 'unsupported_ticket', 'separates'):
                 if k in ruling:
                     out.append(f'ruling.{k} belongs to an unsettled case')
     return out
@@ -420,6 +430,10 @@ def compare(entry, ev, live):
     results = dict(ev.get('implementations') or {})
     bad, marks, differing = [], [], []
 
+    unsupported = status != 'settled' and entry['ruling'].get('interpreter') == UNSUPPORTED
+    if unsupported:
+        live = None
+        marks.append(f'{INTERPRETER}:unsupported:{entry["ruling"]["unsupported_ticket"]}')
     if live is not None:
         results[INTERPRETER] = live
     for impl in sorted(set(dispositions) - set(results)):
@@ -523,6 +537,13 @@ def check_entry(directory, index, live=None):
     if bad:
         return False, f'{cid}: FAIL differs: ' + '; '.join(bad), status, differing
     return True, f'{cid}: ok {status}' + ''.join(' ' + m for m in marks), status, differing
+
+
+def is_unsupported(directory):
+    """Whether the entry's interpreter is "unsupported": kore.k is not run on it."""
+    entry, _ = load(directory)
+    ruling = (entry or {}).get('ruling')
+    return isinstance(ruling, dict) and ruling.get('interpreter') == UNSUPPORTED
 
 
 def entries_of(package):
@@ -632,7 +653,7 @@ def main(args, package=PACKAGE):
     differences = {}
     for e in entries:
         live = None
-        if run and os.path.exists(os.path.join(e, 'kore.pgm')):
+        if run and os.path.exists(os.path.join(e, 'kore.pgm')) and not is_unsupported(e):
             live, ms = run_interpreter(e, exe, kc)
             total_ms += ms
         ok, line, status, differing = check_entry(e, index, live)

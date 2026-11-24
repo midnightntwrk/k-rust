@@ -52,7 +52,7 @@ module NAT
 
 
   // KRS tour-nat-patterns/src/lib.rs: is_zero_succ
-  rule isZero ( s ( _ ) ) => no [label(nat--is_zero_succ)]
+  rule isZero ( s ( _:Nat ) ) => no [label(nat--is_zero_succ)]
   // KRS tour-nat-patterns/src/lib.rs: is_zero_zero
   rule isZero ( zero ) => yes [label(nat--is_zero_zero)]
   // KRS tour-nat-patterns/src/lib.rs: plus_succ

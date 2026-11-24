@@ -5271,7 +5271,7 @@ misunderstanding = "adds the value a load reads to the accumulator instead of lo
 
   [[mutation.edit]]
   rule = "KRS-GROUP-CORE.reply"
-  find = "_ => Value:Int"
+  find = "_:Int => Value:Int"
   replace = "Acc:Int => Acc:Int +Int Value:Int"
 "#;
 

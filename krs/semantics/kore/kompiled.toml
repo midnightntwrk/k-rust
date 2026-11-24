@@ -184,6 +184,18 @@ wall_s = 9.5
 peak_kib = 442724
 
 [[entry]]
+id = "c131-set-overlap-library-and-cell"
+dir = "cases/c131-set-overlap-library-and-cell"
+key = "5f432d0bce6b622cccd707e54256cce7d21effce910b37b0a7dbefcffce76470"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["74af578228d80e0342d01c7156a0409052f4612cc181e19cc45430ec3adcbc70", "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"]
+exit = 0
+definition_kore_sha256 = "86ec78abcb88ebdef98cfba2113e284763ca0433ff3095ae105873a7a2297e4a"
+wall_s = 8.6
+peak_kib = 457996
+
+[[entry]]
 id = "c14-fn-undef-requires"
 dir = "cases/c14-fn-undef-requires"
 key = "637f100e06a3f154a4a6bf77d1f4fbbd09484d2b3e2935a7cb23604884d0298a"

@@ -38,7 +38,8 @@ A second fixture, `fixtures/dollar-ids`, is an assignment language whose claim
 names the program identifier `$x`; the workspace test in `crates/krs-cli` pins
 its exact emitted `spec.k`. K's rule grammar has no lexical syntax for `Id`
 under `ID-SYNTAX`, so a bare `$x` stops `kprove` at its scanner (review finding
-C2-002), and the emitted claims spell it `#token("$x","Id")`. The oracle emits
+C2-002), and the emitted claims spell it `#token("$x","Id")::Id`, the strict cast stating
+the sort the `#token` term does not carry for the parse. The oracle emits
 the fixture, compiles its `definition.k` with the Haskell backend, and requires
 `kprove --dry-run` to read its `spec.k` with nothing upstream on the include
 path; `pins.json` pins both emitted files.

@@ -398,21 +398,21 @@ fn two_parts_of_unknown_length_are_refused_on_every_route() {
         b,make,.. group-cells: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-SPLITS::probe (rule): the computation pattern has several parts of unknown length, `b` and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place at `b, Cmd::Make { x }, ..`
         b,make readable: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         b,make cells-rule: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
-        b,make cells-claim: claim [probe]: <k> B:K ~> make ( X:Int ) </k>
+        b,make cells-claim: claim [probe]: <k> B:K ~> make ( X:Int ) </k> <acc> _:Int => 1 </acc>
         b,make instance-readable: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         b,make instance-cells: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         b,make group-readable: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         b,make group-cells: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
-        make,b readable: rule [probe]: <k> make ( X:Int ) ~> B:K </k>
-        make,b cells-rule: rule [probe]: <k> make ( X:Int ) ~> B:K </k>
-        make,b cells-claim: claim [probe]: <k> make ( X:Int ) ~> B:K </k>
-        make,b instance-readable: rule [probe]: <th> <tk> make ( X:Int ) ~> B:K </tk> ... </th>
-        make,b instance-cells: rule [probe]: <th> <tk> make ( X:Int ) ~> B:K </tk> ... </th>
-        make,b group-readable: rule [probe]: <hk> make ( X:Int ) ~> B:K </hk>
-        make,b group-cells: rule [probe]: <hk> make ( X:Int ) ~> B:K </hk>
+        make,b readable: rule [probe]: <k> make ( X:Int ) ~> B:K </k> <acc> _:Int => 1 </acc>
+        make,b cells-rule: rule [probe]: <k> make ( X:Int ) ~> B:K </k> <acc> _:Int => 1 </acc>
+        make,b cells-claim: claim [probe]: <k> make ( X:Int ) ~> B:K </k> <acc> _:Int => 1 </acc>
+        make,b instance-readable: rule [probe]: <th> <tk> make ( X:Int ) ~> B:K </tk> ... </th> <acc> _:Int => 1 </acc>
+        make,b instance-cells: rule [probe]: <th> <tk> make ( X:Int ) ~> B:K </tk> ... </th> <acc> _:Int => 1 </acc>
+        make,b group-readable: rule [probe]: <hk> make ( X:Int ) ~> B:K </hk> <acc> _:Int => 1 </acc>
+        make,b group-cells: rule [probe]: <hk> make ( X:Int ) ~> B:K </hk> <acc> _:Int => 1 </acc>
         keep(b),b,.. readable: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         keep(b),b,.. cells-rule: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
-        keep(b),b,.. cells-claim: claim [probe]: <k> keep ( B:K ) ~> B:K ~> Rest:K </k>
+        keep(b),b,.. cells-claim: claim [probe]: <k> keep ( B:K ) ~> B:K ~> Rest:K </k> <acc> _:Int => 1 </acc>
         keep(b),b,.. instance-readable: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         keep(b),b,.. instance-cells: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         keep(b),b,.. group-readable: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
@@ -453,51 +453,51 @@ fn a_part_at_an_item_sort_has_a_known_length() {
         })
         .collect::<Vec<_>>();
     expect_test::expect![[r"
-        b,.. readable KItem: rule [probe]: <k> B:KItem ... </k>
-        b,.. cells-rule k::KItem: rule [probe]: <k> B:KItem ... </k>
-        b,.. readable Stmt: rule [probe]: <k> B:Stmt ... </k>
-        b,.. cells-rule Stmt: rule [probe]: <k> B:Stmt ... </k>
-        b,.. readable inferred: rule [probe]: <k> B:KItem ... </k>
-        b,c,.. readable KItem: rule [probe]: <k> B:KItem ~> C:KItem ... </k>
-        b,c,.. cells-rule k::KItem: rule [probe]: <k> B:KItem ~> C:KItem ... </k>
-        b,c,.. readable Stmt: rule [probe]: <k> B:Stmt ~> C:Stmt ... </k>
-        b,c,.. cells-rule Stmt: rule [probe]: <k> B:Stmt ~> C:Stmt ... </k>
-        b,c,.. readable inferred: rule [probe]: <k> B:KItem ~> C:KItem ... </k>
-        make,b,.. readable KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ... </k>
-        make,b,.. cells-rule k::KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ... </k>
-        make,b,.. readable Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ... </k>
-        make,b,.. cells-rule Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ... </k>
-        make,b,.. readable inferred: rule [probe]: <k> make ( X:Int ) ~> B:KItem ... </k>
-        make,b,c readable KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ~> C:KItem </k>
-        make,b,c cells-rule k::KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ~> C:KItem </k>
-        make,b,c readable Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ~> C:Stmt </k>
-        make,b,c cells-rule Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ~> C:Stmt </k>
-        make,b,c readable inferred: rule [probe]: <k> make ( X:Int ) ~> B:KItem ~> C:KItem </k>
-        b,make,.. readable KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) ... </k>
-        b,make,.. cells-rule k::KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) ... </k>
-        b,make,.. readable Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) ... </k>
-        b,make,.. cells-rule Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) ... </k>
-        b,make,.. readable inferred: rule [probe]: <k> B:KItem ~> make ( X:Int ) ... </k>
-        b,make readable KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) </k>
-        b,make cells-rule k::KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) </k>
-        b,make readable Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) </k>
-        b,make cells-rule Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) </k>
-        b,make readable inferred: rule [probe]: <k> B:KItem ~> make ( X:Int ) </k>
-        make,b readable KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem </k>
-        make,b cells-rule k::KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem </k>
-        make,b readable Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt </k>
-        make,b cells-rule Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt </k>
-        make,b readable inferred: rule [probe]: <k> make ( X:Int ) ~> B:KItem </k>
-        keep(b),b,.. readable KItem: rule [probe]: <k> keep ( B:KItem ) ~> B:KItem ... </k>
-        keep(b),b,.. cells-rule k::KItem: rule [probe]: <k> keep ( B:KItem ) ~> B:KItem ... </k>
-        keep(b),b,.. readable Stmt: rule [probe]: <k> keep ( B:Stmt ) ~> B:Stmt ... </k>
-        keep(b),b,.. cells-rule Stmt: rule [probe]: <k> keep ( B:Stmt ) ~> B:Stmt ... </k>
+        b,.. readable KItem: rule [probe]: <k> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        b,.. cells-rule k::KItem: rule [probe]: <k> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        b,.. readable Stmt: rule [probe]: <k> B:Stmt ... </k> <acc> _:Int => 1 </acc>
+        b,.. cells-rule Stmt: rule [probe]: <k> B:Stmt ... </k> <acc> _:Int => 1 </acc>
+        b,.. readable inferred: rule [probe]: <k> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        b,c,.. readable KItem: rule [probe]: <k> B:KItem ~> C:KItem ... </k> <acc> _:Int => 1 </acc>
+        b,c,.. cells-rule k::KItem: rule [probe]: <k> B:KItem ~> C:KItem ... </k> <acc> _:Int => 1 </acc>
+        b,c,.. readable Stmt: rule [probe]: <k> B:Stmt ~> C:Stmt ... </k> <acc> _:Int => 1 </acc>
+        b,c,.. cells-rule Stmt: rule [probe]: <k> B:Stmt ~> C:Stmt ... </k> <acc> _:Int => 1 </acc>
+        b,c,.. readable inferred: rule [probe]: <k> B:KItem ~> C:KItem ... </k> <acc> _:Int => 1 </acc>
+        make,b,.. readable KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        make,b,.. cells-rule k::KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        make,b,.. readable Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ... </k> <acc> _:Int => 1 </acc>
+        make,b,.. cells-rule Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ... </k> <acc> _:Int => 1 </acc>
+        make,b,.. readable inferred: rule [probe]: <k> make ( X:Int ) ~> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        make,b,c readable KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ~> C:KItem </k> <acc> _:Int => 1 </acc>
+        make,b,c cells-rule k::KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem ~> C:KItem </k> <acc> _:Int => 1 </acc>
+        make,b,c readable Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ~> C:Stmt </k> <acc> _:Int => 1 </acc>
+        make,b,c cells-rule Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt ~> C:Stmt </k> <acc> _:Int => 1 </acc>
+        make,b,c readable inferred: rule [probe]: <k> make ( X:Int ) ~> B:KItem ~> C:KItem </k> <acc> _:Int => 1 </acc>
+        b,make,.. readable KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) ... </k> <acc> _:Int => 1 </acc>
+        b,make,.. cells-rule k::KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) ... </k> <acc> _:Int => 1 </acc>
+        b,make,.. readable Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) ... </k> <acc> _:Int => 1 </acc>
+        b,make,.. cells-rule Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) ... </k> <acc> _:Int => 1 </acc>
+        b,make,.. readable inferred: rule [probe]: <k> B:KItem ~> make ( X:Int ) ... </k> <acc> _:Int => 1 </acc>
+        b,make readable KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) </k> <acc> _:Int => 1 </acc>
+        b,make cells-rule k::KItem: rule [probe]: <k> B:KItem ~> make ( X:Int ) </k> <acc> _:Int => 1 </acc>
+        b,make readable Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) </k> <acc> _:Int => 1 </acc>
+        b,make cells-rule Stmt: rule [probe]: <k> B:Stmt ~> make ( X:Int ) </k> <acc> _:Int => 1 </acc>
+        b,make readable inferred: rule [probe]: <k> B:KItem ~> make ( X:Int ) </k> <acc> _:Int => 1 </acc>
+        make,b readable KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem </k> <acc> _:Int => 1 </acc>
+        make,b cells-rule k::KItem: rule [probe]: <k> make ( X:Int ) ~> B:KItem </k> <acc> _:Int => 1 </acc>
+        make,b readable Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt </k> <acc> _:Int => 1 </acc>
+        make,b cells-rule Stmt: rule [probe]: <k> make ( X:Int ) ~> B:Stmt </k> <acc> _:Int => 1 </acc>
+        make,b readable inferred: rule [probe]: <k> make ( X:Int ) ~> B:KItem </k> <acc> _:Int => 1 </acc>
+        keep(b),b,.. readable KItem: rule [probe]: <k> keep ( B:KItem ) ~> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        keep(b),b,.. cells-rule k::KItem: rule [probe]: <k> keep ( B:KItem ) ~> B:KItem ... </k> <acc> _:Int => 1 </acc>
+        keep(b),b,.. readable Stmt: rule [probe]: <k> keep ( B:Stmt ) ~> B:Stmt ... </k> <acc> _:Int => 1 </acc>
+        keep(b),b,.. cells-rule Stmt: rule [probe]: <k> keep ( B:Stmt ) ~> B:Stmt ... </k> <acc> _:Int => 1 </acc>
         keep(b),b,.. readable inferred: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
-        skip,b@make,.. readable KItem: rule [probe]: <k> skip ~> ( make ( X:Int ) #as B:KItem ) ... </k>
+        skip,b@make,.. readable KItem: rule [probe]: <k> skip ~> ( make ( X:Int ) #as B:KItem ) ... </k> <acc> _:Int => 1 </acc>
         skip,b@make,.. cells-rule k::KItem: error[krs::syntax::invalid-pattern-as]: `name @ pattern` (K's #as) names the term a pattern matched, so it stands only where a sentence matches: a subject, or a `k::matches!` pattern in a condition; a single-body rule's subject outside its `k::rewrite!` islands is kept as it is, as a context's and a context alias's are around their hole, and a result only builds; here it stands in the subject of a single-body `cells!` rule at `b`
-        skip,b@make,.. readable Stmt: rule [probe]: <k> skip ~> ( make ( X:Int ) #as B:Stmt ) ... </k>
+        skip,b@make,.. readable Stmt: rule [probe]: <k> skip ~> ( make ( X:Int ) #as B:Stmt ) ... </k> <acc> _:Int => 1 </acc>
         skip,b@make,.. cells-rule Stmt: error[krs::syntax::invalid-pattern-as]: `name @ pattern` (K's #as) names the term a pattern matched, so it stands only where a sentence matches: a subject, or a `k::matches!` pattern in a condition; a single-body rule's subject outside its `k::rewrite!` islands is kept as it is, as a context's and a context alias's are around their hole, and a result only builds; here it stands in the subject of a single-body `cells!` rule at `b`
-        skip,b@make,.. readable inferred: rule [probe]: <k> skip ~> ( make ( X:Int ) #as B:Stmt ) ... </k>"]].assert_eq(&table(&rows));
+        skip,b@make,.. readable inferred: rule [probe]: <k> skip ~> ( make ( X:Int ) #as B:Stmt ) ... </k> <acc> _:Int => 1 </acc>"]].assert_eq(&table(&rows));
 }
 
 /// A binder of sort `K` another occurrence fixes has a known length where that occurrence's place
@@ -556,7 +556,7 @@ fn a_binder_another_occurrence_fixes_has_a_known_length() {
         twice/open: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-SPLITS::probe (rule): the computation pattern has several parts of unknown length, `b`, `b`, and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place at `b, b, ..`
         twice/back: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the item at position 2, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`
         rewrite/open: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-SPLITS::probe (rule): the computation pattern has several parts of unknown length, `k::rewrite!(b => ..)` and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place at `k::rewrite!(b => Cmd::Make { x: 1 }), ..`
-        rewrite/closed: rule [probe]: <k> (B:K => make ( 1 )) </k>
+        rewrite/closed: rule [probe]: <k> (B:K => make ( 1 )) </k> <acc> _:Int => 1 </acc>
         named-rest: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-SPLITS::probe (rule): the computation pattern has several parts of unknown length, `b` and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place at `b, tail @ ..`
         context: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-SPLITS::probe (context): the computation pattern has several parts of unknown length, `b` and the rest: a computation it matches can split between them in more than one way, each binding them differently, so the pattern does not determine what they match; give all of them but one a known length, by declaring a binder at an item sort (`KItem`, or a sort below it) or by matching one item in its place at `Cmd::Make { x: h }, b, ..`
         function-context: error[krs::collect::invalid-configuration]: not supported: a part of sort `K` matched before the end of a computation: `b` stands before the rest, and the target matches a computation from its front, one item at a time, so a part of unknown item count stands in a pattern only as the computation's last part, its rest, even where another occurrence fixes it; match it at the end of the computation, or declare its binder at an item sort (`KItem`, or a sort below it) when it is one item at `b`

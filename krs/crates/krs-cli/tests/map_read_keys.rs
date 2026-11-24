@@ -204,23 +204,23 @@ fn a_free_map_read_key_matches_any_entry() {
         [
             (
                 "pick",
-                "<k> skip => .K ... </k> <env> Kk:Id |-> Vv:Value ... </env> <acc> _ => Vv:Value </acc>",
+                "<k> skip => .K ... </k> <env> Kk:Id |-> Vv:Value ... </env> <acc> _:Value => Vv:Value </acc>",
             ),
             (
                 "pick-any",
-                "<k> pick => .K ... </k> <env> _ |-> Vv:Value ... </env> <acc> _ => Vv:Value </acc>",
+                "<k> pick => .K ... </k> <env> _:Id |-> Vv:Value ... </env> <acc> _:Value => Vv:Value </acc>",
             ),
             (
                 "two",
-                "<k> two => .K ... </k> <env> A:Id |-> X:Value B:Id |-> Y:Value ... </env> <acc> _ => X:Value </acc>",
+                "<k> two => .K ... </k> <env> A:Id |-> X:Value B:Id |-> Y:Value ... </env> <acc> _:Value => X:Value </acc>",
             ),
             (
                 "two-any",
-                "<k> seq (two) => .K ... </k> <env> _ |-> X:Value _ |-> Y:Value ... </env> <acc> _ => Y:Value </acc>",
+                "<k> seq (two) => .K ... </k> <env> _:Id |-> X:Value _:Id |-> Y:Value ... </env> <acc> _:Value => Y:Value </acc>",
             ),
             (
                 "untyped",
-                "<k> seq (skip) => .K ... </k> <raw> Rk:Id |-> Rv:Value ... </raw> <acc> _ => Rv:Value </acc>",
+                "<k> seq (skip) => .K ... </k> <raw> Rk:Id |-> Rv:Value ... </raw> <acc> _:Value => Rv:Value </acc>",
             ),
             (
                 "compound",
@@ -232,18 +232,18 @@ fn a_free_map_read_key_matches_any_entry() {
             ),
             (
                 "wild",
-                "<k> seq (seq (pick)) => .K ... </k> <env> A:Id |-> _:Value B:Id |-> _:Value ... </env> <acc> _ => 1 </acc>",
+                "<k> seq (seq (pick)) => .K ... </k> <env> A:Id |-> _:Value B:Id |-> _:Value ... </env> <acc> _:Value => 1 </acc>",
             ),
             (
                 "typed-wild",
-                "<k> seq (seq (two)) => .K ... </k> <raw> Rk:Id |-> _:Value Rj:Id |-> _:Value ... </raw> <acc> _ => 1 </acc>",
+                "<k> seq (seq (two)) => .K ... </k> <raw> Rk:Id |-> _:Value Rj:Id |-> _:Value ... </raw> <acc> _:Value => 1 </acc>",
             ),
         ]
     "#]]
     .assert_debug_eq(&rules);
     assert_eq!(
         sentence(&spec, "picked"),
-        "<k> skip => .K </k> <env> Key:Id |-> Value:Value ... </env> <acc> _ => Value:Value </acc> [one-path]"
+        "<k> skip => .K </k> <env> Key:Id |-> Value:Value ... </env> <acc> _:Value => Value:Value </acc> [one-path]"
     );
 
     // The expansion, pasted back, emits the same rules.
@@ -333,15 +333,15 @@ pub fn cells_constant_key(
         [
             (
                 "constant-key",
-                "<k> skip => .K ... </k> <raw> pick |-> Rv:Value ... </raw> <acc> _ => Rv:Value </acc>",
+                "<k> skip => .K ... </k> <raw> pick |-> Rv:Value ... </raw> <acc> _:Value => Rv:Value </acc>",
             ),
             (
                 "aliased-key",
-                "<k> pick => S:Stmt ... </k> <raw> ( seq _ #as S:Stmt ) |-> Rv:Value ... </raw>",
+                "<k> pick => S:Stmt ... </k> <raw> ( seq _:Stmt #as S:Stmt ) |-> Rv:Value ... </raw>",
             ),
             (
                 "either-key",
-                "<k> two => .K ... </k> <raw> ( skip #Or pick ) |-> Rv:Value ... </raw> <acc> _ => Rv:Value </acc>",
+                "<k> two => .K ... </k> <raw> ( skip #Or pick ) |-> Rv:Value ... </raw> <acc> _:Value => Rv:Value </acc>",
             ),
             (
                 "cells-constant-key",
@@ -907,24 +907,24 @@ fn a_partial_construct_in_a_key_s_block_is_guarded_as_written_in_its_place() {
             "<env> $ENV:Map </env>",
             "<acc> ( 0 ):Value </acc>",
             "<env> Krs_Instance1:Int |-> V:Int ... </env>",
-            "<acc> _ => V:Int </acc>",
+            "<acc> _:Value => V:Int </acc>",
             "requires isInt(A:Arg) andThenBool (Krs_Instance1:Int ==K ( #let Y:Arg = A:Arg #in {A:Arg}:>Int ))",
             "<env> krsLocal_ ( N:Int ) |-> V:Int ... </env>",
-            "<acc> _ => ( #let W:Int = V:Int #in W:Int +Int 1 ) </acc>",
+            "<acc> _:Value => ( #let W:Int = V:Int #in W:Int +Int 1 ) </acc>",
             "rule found A:Arg SetItem(Krs_Instance1:Int) => plain A:Arg",
             "requires isInt(A:Arg) andThenBool (Krs_Instance1:Int ==K ( #let Y:Arg = A:Arg #in {A:Arg}:>Int ))",
             "rule krsLocal_ ( N:Int ) => ( #let M:Int = N:Int #in M:Int )",
             "rule has ( N:Int , SetItem(Krs_Instance0:Int) ) => 1",
             "requires Krs_Instance0:Int ==K (N:Int +Int 1)",
             "<env> Krs_Instance1:Int |-> V:Int ... </env>",
-            "<acc> _ => V:Int </acc>",
-            "requires ( pair _ _ :=K A:Arg ) andThenBool (Krs_Instance1:Int ==K ( #let pair _ B:Int = A:Arg #in B:Int ))",
+            "<acc> _:Value => V:Int </acc>",
+            "requires ( pair _:Int _:Int :=K A:Arg ) andThenBool (Krs_Instance1:Int ==K ( #let pair _:Int B:Int = A:Arg #in B:Int ))",
             "<env> A:Arg |-> V:Int ... </env>",
-            "<acc> _ => V:Int </acc>",
+            "<acc> _:Value => V:Int </acc>",
             "requires isInt(A:Arg)",
-            "<acc> _ => has ( N:Int , SetItem(2) ) </acc>",
+            "<acc> _:Value => has ( N:Int , SetItem(2) ) </acc>",
             "<env> B:Int |-> V:Int ... </env>",
-            "<acc> _ => V:Int </acc>",
+            "<acc> _:Value => V:Int </acc>",
         ]
     "#]]
     .assert_debug_eq(&lines);
@@ -1209,7 +1209,7 @@ fn a_partial_block_in_a_set_instance_is_guarded_as_in_a_key() {
             "requires isInt(A:Arg) andThenBool (Krs_Instance1:Int ==K ( #let Y:Arg = A:Arg #in {A:Arg}:>Int ))",
             "<name> A:Arg </name>",
             "<name> Krs_Instance1:Int </name>",
-            "requires ( pair _ _ :=K A:Arg ) andThenBool (Krs_Instance1:Int ==K ( #let pair _ B:Int = A:Arg #in B:Int ))",
+            "requires ( pair _:Int _:Int :=K A:Arg ) andThenBool (Krs_Instance1:Int ==K ( #let pair _:Int B:Int = A:Arg #in B:Int ))",
             "<name> Krs_Instance0:Int </name>",
             "requires isInt(A:Arg) andThenBool (Krs_Instance0:Int ==K {A:Arg}:>Int)",
             "<name> B:Int </name>",

@@ -267,13 +267,13 @@ fn typed_positions_accept_fitting_writes() {
     );
     expect_test::expect![[r#"
         [
-            "<k> op 1 ~> put Name:Id _ => .K ... </k> <env> E:Map => E:Map [ Name:Id <- 1 ] </env>",
+            "<k> op 1 ~> put Name:Id _:Stmt => .K ... </k> <env> E:Map => E:Map [ Name:Id <- 1 ] </env>",
             "<k> op 4 ~> puti Name:Id N:Int => .K ... </k> <nested> S:Map => S:Map [ Name:Id <- SetItem(N:Int) ] </nested>",
-            "<k> op 5 ~> put Name:Id _ => V:Int ... </k> <env> Name:Id |-> V:Int ... </env>",
-            "<k> op 6 ~> puti Name:Id _ => puti Name:Id {M:Map [ Name:Id ]}:>Int +Int 1 ... </k> <frame> <locals> M:Map </locals> <depth> _ </depth> </frame>",
-            "<k> op 7 ~> put Name:Id _ => {E:Map [ Name:Id ]}:>Value ... </k> <env> E:Map </env>",
-            "<k> op 13 ~> put Name:Id _ => .K ... </k> <env> E:Map => store ( E:Map , Name:Id , 5 ) </env>",
-            "<k> op 16 ~> put Name:Id _ => .K ... </k> <nested> N:Map => N:Map [ Name:Id <- members ( N:Map , Name:Id ) ] </nested>",
+            "<k> op 5 ~> put Name:Id _:Stmt => V:Int ... </k> <env> Name:Id |-> V:Int ... </env>",
+            "<k> op 6 ~> puti Name:Id _:Int => puti Name:Id {M:Map [ Name:Id ]}:>Int +Int 1 ... </k> <frame> <locals> M:Map </locals> <depth> _:Int </depth> </frame>",
+            "<k> op 7 ~> put Name:Id _:Stmt => {E:Map [ Name:Id ]}:>Value ... </k> <env> E:Map </env>",
+            "<k> op 13 ~> put Name:Id _:Stmt => .K ... </k> <env> E:Map => store ( E:Map , Name:Id , 5 ) </env>",
+            "<k> op 16 ~> put Name:Id _:Stmt => .K ... </k> <nested> N:Map => N:Map [ Name:Id <- members ( N:Map , Name:Id ) ] </nested>",
         ]
     "#]]
     .assert_debug_eq(&[
@@ -1133,15 +1133,15 @@ fn a_collection_the_sentence_builds_keeps_its_typing_through_a_local() {
                     [
                         (
                             "direct",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <env> _ => .Map [ Name:Id <- 1 ] </env> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <env> _:Map => .Map [ Name:Id <- 1 ] </env> endmodule",
                         ),
                         (
                             "local",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <env> _ => ( #let B:Map = .Map [ Name:Id <- 1 ] #in B:Map ) </env> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <env> _:Map => ( #let B:Map = .Map [ Name:Id <- 1 ] #in B:Map ) </env> endmodule",
                         ),
                         (
                             "second-local",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <env> _ => ( #let B:Map = .Map [ Name:Id <- 1 ] #in ( #let C:Map = B:Map #in C:Map ) ) </env> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <env> _:Map => ( #let B:Map = .Map [ Name:Id <- 1 ] #in ( #let C:Map = B:Map #in C:Map ) ) </env> endmodule",
                         ),
                     ],
                 ),
@@ -1167,15 +1167,15 @@ fn a_collection_the_sentence_builds_keeps_its_typing_through_a_local() {
                     [
                         (
                             "direct",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <stack> _ => ListItem(1) </stack> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <stack> _:List => ListItem(1) </stack> endmodule",
                         ),
                         (
                             "local",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <stack> _ => ( #let B:List = ListItem(1) #in B:List ) </stack> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <stack> _:List => ( #let B:List = ListItem(1) #in B:List ) </stack> endmodule",
                         ),
                         (
                             "second-local",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <stack> _ => ( #let B:List = ListItem(1) #in ( #let C:List = B:List #in C:List ) ) </stack> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <stack> _:List => ( #let B:List = ListItem(1) #in ( #let C:List = B:List #in C:List ) ) </stack> endmodule",
                         ),
                     ],
                 ),
@@ -1201,15 +1201,15 @@ fn a_collection_the_sentence_builds_keeps_its_typing_through_a_local() {
                     [
                         (
                             "direct",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <seen> _ => SetItem(Name:Id) </seen> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <seen> _:Set => SetItem(Name:Id) </seen> endmodule",
                         ),
                         (
                             "local",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <seen> _ => ( #let B:Set = SetItem(Name:Id) #in B:Set ) </seen> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <seen> _:Set => ( #let B:Set = SetItem(Name:Id) #in B:Set ) </seen> endmodule",
                         ),
                         (
                             "second-local",
-                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <seen> _ => ( #let B:Set = SetItem(Name:Id) #in ( #let C:Set = B:Set #in C:Set ) ) </seen> endmodule",
+                            "accepted: <k> put Name:Id S:Stmt => .K ... </k> <seen> _:Set => ( #let B:Set = SetItem(Name:Id) #in ( #let C:Set = B:Set #in C:Set ) ) </seen> endmodule",
                         ),
                     ],
                 ),
@@ -1883,75 +1883,75 @@ fn a_value_through_blocks_and_locals_has_the_verdict_of_the_term_it_denotes() {
             [
                 (
                     "value",
-                    "<k> puti Name:Id 0 => .K ... </k> <stack> _ => ListItem(1) ListItem(2) </stack>",
+                    "<k> puti Name:Id 0 => .K ... </k> <stack> _:List => ListItem(1) ListItem(2) </stack>",
                 ),
                 (
                     "value-local",
-                    "<k> puti Name:Id 1 => .K ... </k> <stack> _ => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </stack>",
+                    "<k> puti Name:Id 1 => .K ... </k> <stack> _:List => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </stack>",
                 ),
                 (
                     "value-second-local",
-                    "<k> puti Name:Id 2 => .K ... </k> <stack> _ => ( #let B:List = ListItem(1) ListItem(2) #in ( #let D:List = B:List #in D:List ) ) </stack>",
+                    "<k> puti Name:Id 2 => .K ... </k> <stack> _:List => ( #let B:List = ListItem(1) ListItem(2) #in ( #let D:List = B:List #in D:List ) ) </stack>",
                 ),
                 (
                     "block",
-                    "<k> puti Name:Id 3 => .K ... </k> <stack> _ => ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) </stack>",
+                    "<k> puti Name:Id 3 => .K ... </k> <stack> _:List => ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) </stack>",
                 ),
                 (
                     "block-local",
-                    "<k> puti Name:Id 4 => .K ... </k> <stack> _ => ( #let B:List = ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) #in B:List ) </stack>",
+                    "<k> puti Name:Id 4 => .K ... </k> <stack> _:List => ( #let B:List = ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) #in B:List ) </stack>",
                 ),
                 (
                     "block-second-local",
-                    "<k> puti Name:Id 5 => .K ... </k> <stack> _ => ( #let B:List = ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
+                    "<k> puti Name:Id 5 => .K ... </k> <stack> _:List => ( #let B:List = ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
                 ),
                 (
                     "named-local",
-                    "<k> puti Name:Id 6 => .K ... </k> <stack> _ => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in C:List ) #in B:List ) </stack>",
+                    "<k> puti Name:Id 6 => .K ... </k> <stack> _:List => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in C:List ) #in B:List ) </stack>",
                 ),
                 (
                     "named-second-local",
-                    "<k> puti Name:Id 7 => .K ... </k> <stack> _ => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in C:List ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
+                    "<k> puti Name:Id 7 => .K ... </k> <stack> _:List => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in C:List ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
                 ),
                 (
                     "outer",
-                    "<k> puti Name:Id 8 => .K ... </k> <stack> _ => ( #let C:List = ListItem(1) ListItem(2) #in ( #let N:Int = 1 #in C:List ) ) </stack>",
+                    "<k> puti Name:Id 8 => .K ... </k> <stack> _:List => ( #let C:List = ListItem(1) ListItem(2) #in ( #let N:Int = 1 #in C:List ) ) </stack>",
                 ),
                 (
                     "outer-local",
-                    "<k> puti Name:Id 9 => .K ... </k> <stack> _ => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in ( #let N:Int = 1 #in C:List ) ) #in B:List ) </stack>",
+                    "<k> puti Name:Id 9 => .K ... </k> <stack> _:List => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in ( #let N:Int = 1 #in C:List ) ) #in B:List ) </stack>",
                 ),
                 (
                     "outer-second-local",
-                    "<k> puti Name:Id 10 => .K ... </k> <stack> _ => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in ( #let N:Int = 1 #in C:List ) ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
+                    "<k> puti Name:Id 10 => .K ... </k> <stack> _:List => ( #let B:List = ( #let C:List = ListItem(1) ListItem(2) #in ( #let N:Int = 1 #in C:List ) ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
                 ),
                 (
                     "nested",
-                    "<k> puti Name:Id 11 => .K ... </k> <stack> _ => ( #let M:Int = 0 #in ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) ) </stack>",
+                    "<k> puti Name:Id 11 => .K ... </k> <stack> _:List => ( #let M:Int = 0 #in ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) ) </stack>",
                 ),
                 (
                     "nested-local",
-                    "<k> puti Name:Id 12 => .K ... </k> <stack> _ => ( #let B:List = ( #let M:Int = 0 #in ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) ) #in B:List ) </stack>",
+                    "<k> puti Name:Id 12 => .K ... </k> <stack> _:List => ( #let B:List = ( #let M:Int = 0 #in ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) ) #in B:List ) </stack>",
                 ),
                 (
                     "nested-second-local",
-                    "<k> puti Name:Id 13 => .K ... </k> <stack> _ => ( #let B:List = ( #let M:Int = 0 #in ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
+                    "<k> puti Name:Id 13 => .K ... </k> <stack> _:List => ( #let B:List = ( #let M:Int = 0 #in ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
                 ),
                 (
                     "ascribed",
-                    "<k> puti Name:Id 14 => .K ... </k> <stack> _ => ( #let A:List = ListItem(1) ListItem(2) #in A:List ) </stack>",
+                    "<k> puti Name:Id 14 => .K ... </k> <stack> _:List => ( #let A:List = ListItem(1) ListItem(2) #in A:List ) </stack>",
                 ),
                 (
                     "ascribed-local",
-                    "<k> puti Name:Id 15 => .K ... </k> <stack> _ => ( #let B:List = ( #let A:List = ListItem(1) ListItem(2) #in A:List ) #in B:List ) </stack>",
+                    "<k> puti Name:Id 15 => .K ... </k> <stack> _:List => ( #let B:List = ( #let A:List = ListItem(1) ListItem(2) #in A:List ) #in B:List ) </stack>",
                 ),
                 (
                     "ascribed-second-local",
-                    "<k> puti Name:Id 16 => .K ... </k> <stack> _ => ( #let B:List = ( #let A:List = ListItem(1) ListItem(2) #in A:List ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
+                    "<k> puti Name:Id 16 => .K ... </k> <stack> _:List => ( #let B:List = ( #let A:List = ListItem(1) ListItem(2) #in A:List ) #in ( #let D:List = B:List #in D:List ) ) </stack>",
                 ),
                 (
                     "parens-block-local",
-                    "<k> puti Name:Id 17 => .K ... </k> <stack> _ => ( #let B:List = ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) #in B:List ) </stack> endmodule",
+                    "<k> puti Name:Id 17 => .K ... </k> <stack> _:List => ( #let B:List = ( #let N:Int = 1 #in ListItem(1) ListItem(2) ) #in B:List ) </stack> endmodule",
                 ),
                 (
                     "block-local run",
@@ -2479,67 +2479,67 @@ fn brackets_bound_by_a_local_are_the_list_of_its_uses() {
         [
             (
                 "stack-[1, 2]-direct",
-                "accepted: <k> go => .K ... </k> <stack> _ => ListItem(1) ListItem(2) </stack> endmodule; runs to <stack> ListItem ( 1 ) ListItem ( 2 ) </stack>",
+                "accepted: <k> go => .K ... </k> <stack> _:List => ListItem(1) ListItem(2) </stack> endmodule; runs to <stack> ListItem ( 1 ) ListItem ( 2 ) </stack>",
             ),
             (
                 "stack-[1, 2]-local",
-                "accepted: <k> go => .K ... </k> <stack> _ => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </stack> endmodule; runs to <stack> ListItem ( 1 ) ListItem ( 2 ) </stack>",
+                "accepted: <k> go => .K ... </k> <stack> _:List => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </stack> endmodule; runs to <stack> ListItem ( 1 ) ListItem ( 2 ) </stack>",
             ),
             (
                 "stack-[1, 2]-second-local",
-                "accepted: <k> go => .K ... </k> <stack> _ => ( #let B:List = ListItem(1) ListItem(2) #in ( #let C:List = B:List #in C:List ) ) </stack> endmodule; runs to <stack> ListItem ( 1 ) ListItem ( 2 ) </stack>",
+                "accepted: <k> go => .K ... </k> <stack> _:List => ( #let B:List = ListItem(1) ListItem(2) #in ( #let C:List = B:List #in C:List ) ) </stack> endmodule; runs to <stack> ListItem ( 1 ) ListItem ( 2 ) </stack>",
             ),
             (
                 "bare-[1, 2]-direct",
-                "accepted: <k> go => .K ... </k> <bare> _ => ListItem(1) ListItem(2) </bare> endmodule; runs to <bare> ListItem ( 1 ) ListItem ( 2 ) </bare>",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ListItem(1) ListItem(2) </bare> endmodule; runs to <bare> ListItem ( 1 ) ListItem ( 2 ) </bare>",
             ),
             (
                 "bare-[1, 2]-local",
-                "accepted: <k> go => .K ... </k> <bare> _ => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </bare> endmodule; runs to <bare> ListItem ( 1 ) ListItem ( 2 ) </bare>",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </bare> endmodule; runs to <bare> ListItem ( 1 ) ListItem ( 2 ) </bare>",
             ),
             (
                 "bare-[1, 2]-second-local",
-                "accepted: <k> go => .K ... </k> <bare> _ => ( #let B:List = ListItem(1) ListItem(2) #in ( #let C:List = B:List #in C:List ) ) </bare> endmodule; runs to <bare> ListItem ( 1 ) ListItem ( 2 ) </bare>",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ( #let B:List = ListItem(1) ListItem(2) #in ( #let C:List = B:List #in C:List ) ) </bare> endmodule; runs to <bare> ListItem ( 1 ) ListItem ( 2 ) </bare>",
             ),
             (
                 "words-[1, 2]-direct",
-                "accepted: <k> go => .K ... </k> <words> _ => 1 : 2 : . WordStack </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
+                "accepted: <k> go => .K ... </k> <words> _:WordStack => 1 : 2 : . WordStack </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
             ),
             (
                 "words-[1, 2]-local",
-                "accepted: <k> go => .K ... </k> <words> _ => ( #let B:WordStack = 1 : 2 : . WordStack #in B:WordStack ) </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
+                "accepted: <k> go => .K ... </k> <words> _:WordStack => ( #let B:WordStack = 1 : 2 : . WordStack #in B:WordStack ) </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
             ),
             (
                 "words-[1, 2]-second-local",
-                "accepted: <k> go => .K ... </k> <words> _ => ( #let B:WordStack = 1 : 2 : . WordStack #in ( #let C:WordStack = B:WordStack #in C:WordStack ) ) </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
+                "accepted: <k> go => .K ... </k> <words> _:WordStack => ( #let B:WordStack = 1 : 2 : . WordStack #in ( #let C:WordStack = B:WordStack #in C:WordStack ) ) </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
             ),
             (
                 "words-[]-direct",
-                "accepted: <k> go => .K ... </k> <words> _ => . WordStack </words> endmodule; runs to <words> .WordStack </words>",
+                "accepted: <k> go => .K ... </k> <words> _:WordStack => . WordStack </words> endmodule; runs to <words> .WordStack </words>",
             ),
             (
                 "words-[]-local",
-                "accepted: <k> go => .K ... </k> <words> _ => ( #let B:WordStack = . WordStack #in B:WordStack ) </words> endmodule; runs to <words> .WordStack </words>",
+                "accepted: <k> go => .K ... </k> <words> _:WordStack => ( #let B:WordStack = . WordStack #in B:WordStack ) </words> endmodule; runs to <words> .WordStack </words>",
             ),
             (
                 "words-[]-second-local",
-                "accepted: <k> go => .K ... </k> <words> _ => ( #let B:WordStack = . WordStack #in ( #let C:WordStack = B:WordStack #in C:WordStack ) ) </words> endmodule; runs to <words> .WordStack </words>",
+                "accepted: <k> go => .K ... </k> <words> _:WordStack => ( #let B:WordStack = . WordStack #in ( #let C:WordStack = B:WordStack #in C:WordStack ) ) </words> endmodule; runs to <words> .WordStack </words>",
             ),
             (
                 "cells-direct",
-                "accepted: <k> go ~> Tail:K => .K ~> Tail:K </k> <words> _ => 1 : 2 : . WordStack </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
+                "accepted: <k> go ~> Tail:K => .K ~> Tail:K </k> <words> _:WordStack => 1 : 2 : . WordStack </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
             ),
             (
                 "cells-local",
-                "accepted: <k> go ~> Tail:K => .K ~> Tail:K </k> <words> _ => ( #let B:WordStack = 1 : 2 : . WordStack #in B:WordStack ) </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
+                "accepted: <k> go ~> Tail:K => .K ~> Tail:K </k> <words> _:WordStack => ( #let B:WordStack = 1 : 2 : . WordStack #in B:WordStack ) </words> endmodule; runs to <words> 1 : 2 : .WordStack </words>",
             ),
             (
                 "claim-direct",
-                "accepted: <k> go => .K </k> <words> _ => 1 : 2 : . WordStack </words> endmodule",
+                "accepted: <k> go => .K </k> <words> _:WordStack => 1 : 2 : . WordStack </words> endmodule",
             ),
             (
                 "claim-local",
-                "accepted: <k> go => .K </k> <words> _ => krsLocal_e28842afa37a9a0306ce89f7 ( ) </words> endmodule; rule krsLocal_e28842afa37a9a0306ce89f7 ( ) => ( #let B:WordStack = 1 : 2 : . WordStack #in B:WordStack )",
+                "accepted: <k> go => .K </k> <words> _:WordStack => krsLocal_e28842afa37a9a0306ce89f7 ( ) </words> endmodule; rule krsLocal_e28842afa37a9a0306ce89f7 ( ) => ( #let B:WordStack = 1 : 2 : . WordStack #in B:WordStack )",
             ),
             (
                 "init-direct",
@@ -2559,15 +2559,15 @@ fn brackets_bound_by_a_local_are_the_list_of_its_uses() {
             ),
             (
                 "element-types-direct",
-                "accepted: <k> holdv ListItem(V:Int) _ => twice ListItem(V:Int) ListItem(V:Int) ... </k> endmodule",
+                "accepted: <k> holdv ListItem(V:Int) _:List => twice ListItem(V:Int) ListItem(V:Int) ... </k> endmodule",
             ),
             (
                 "element-types-local",
-                "accepted: <k> holdv ListItem(V:Int) _ => ( #let B:List = ListItem(V:Int) #in twice B:List B:List ) ... </k> endmodule",
+                "accepted: <k> holdv ListItem(V:Int) _:List => ( #let B:List = ListItem(V:Int) #in twice B:List B:List ) ... </k> endmodule",
             ),
             (
                 "list-and-item",
-                "accepted: <k> holdv ListItem(V:Value) _ => ( #let B:List = ListItem(1) #in mixed B:List B:List ) ... </k> endmodule",
+                "accepted: <k> holdv ListItem(V:Value) _:List => ( #let B:List = ListItem(1) #in mixed B:List B:List ) ... </k> endmodule",
             ),
             (
                 "item-direct",
@@ -2599,15 +2599,15 @@ fn brackets_bound_by_a_local_are_the_list_of_its_uses() {
             ),
             (
                 "concat-direct",
-                "accepted: <k> go => .K ... </k> <bare> _ => ListItem(1) ListItem(2) ListItem(3) </bare> endmodule",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ListItem(1) ListItem(2) ListItem(3) </bare> endmodule",
             ),
             (
                 "concat-local",
-                "accepted: <k> go => .K ... </k> <bare> _ => ( #let B:List = ListItem(1) ListItem(2) #in B:List ListItem(3) ) </bare> endmodule",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ( #let B:List = ListItem(1) ListItem(2) #in B:List ListItem(3) ) </bare> endmodule",
             ),
             (
                 "ascribed",
-                "accepted: <k> go => .K ... </k> <bare> _ => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </bare> endmodule",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ( #let B:List = ListItem(1) ListItem(2) #in B:List ) </bare> endmodule",
             ),
             (
                 "ascribed-other",
@@ -2615,7 +2615,7 @@ fn brackets_bound_by_a_local_are_the_list_of_its_uses() {
             ),
             (
                 "block",
-                "accepted: <k> go => .K ... </k> <bare> _ => ( #let B:List = ( #let N:Int = 1 #in ListItem(N:Int) ListItem(2) ) #in B:List ) </bare> endmodule",
+                "accepted: <k> go => .K ... </k> <bare> _:List => ( #let B:List = ( #let N:Int = 1 #in ListItem(N:Int) ListItem(2) ) #in B:List ) </bare> endmodule",
             ),
         ]
     "#]].assert_debug_eq(&outcomes);
@@ -2705,20 +2705,20 @@ k::claims! {
     );
     expect_test::expect![[r#"
         [
-            "<k> op 1 ~> put Name:Id S:Stmt => .K ... </k> <seen> _ => keys(.Map [ Name:Id <- S:Stmt ]) </seen>",
-            "<k> op 2 => .K ... </k> <seen> _ => keys(.Map) </seen>",
-            "<k> op 3 ~> put Name:Id _ => .K ... </k> <seen> _ => List2Set(ListItem(Name:Id)) </seen>",
-            "<k> op 4 ~> put Name:Id _ => .K ... </k> <seen> _ => List2Set(ListItem(Name:Id) ListItem(Name:Id)) </seen>",
-            "<k> op 5 ~> put Name:Id _ => .K ... </k> <stack> _ => values(.Map [ Name:Id <- 1 ]) </stack> endmodule",
-            "<k> op 6 => .K ... </k> <stack> _ => Set2List(SetItem(1)) </stack>",
-            "<k> op 7 ~> put Name:Id _ => .K ... </k> <nested> N:Map => N:Map [ Name:Id <- keys(.Map [ 0 <- skip ]) ] </nested>",
+            "<k> op 1 ~> put Name:Id S:Stmt => .K ... </k> <seen> _:Set => keys(.Map [ Name:Id <- S:Stmt ]) </seen>",
+            "<k> op 2 => .K ... </k> <seen> _:Set => keys(.Map) </seen>",
+            "<k> op 3 ~> put Name:Id _:Stmt => .K ... </k> <seen> _:Set => List2Set(ListItem(Name:Id)) </seen>",
+            "<k> op 4 ~> put Name:Id _:Stmt => .K ... </k> <seen> _:Set => List2Set(ListItem(Name:Id) ListItem(Name:Id)) </seen>",
+            "<k> op 5 ~> put Name:Id _:Stmt => .K ... </k> <stack> _:List => values(.Map [ Name:Id <- 1 ]) </stack> endmodule",
+            "<k> op 6 => .K ... </k> <stack> _:List => Set2List(SetItem(1)) </stack>",
+            "<k> op 7 ~> put Name:Id _:Stmt => .K ... </k> <nested> N:Map => N:Map [ Name:Id <- keys(.Map [ 0 <- skip ]) ] </nested>",
             "<k> op 8 ~> put Name:Id S:Stmt => .K ... </k> <seen> X:Set => X:Set |Set keys(.Map [ Name:Id <- S:Stmt ]) </seen>",
-            "<k> op 9 ~> put Name:Id _ => .K ... </k> <raw> R:Map => R:Map [ Name:Id <- count ( List2Set(ListItem(Name:Id)) ) ] </raw>",
-            "<k> op 10 ~> put Name:Id _ => .K ... </k> <nested> N:Map => N:Map [ Name:Id <- {.Map [ 1 <- SetItem(2) ] [ 1 ]}:>Set ] </nested>",
-            "<k> op 11 ~> put Name:Id _ => .K ... </k> <seen> _ => #if true #then keys(.Map [ Name:Id <- 0 ]) #else .Set #fi </seen>",
-            "<k> op 12 ~> put Name:Id _ => .K ... </k> <stack> ListItem(X:Int) Krs_RestStack:List </stack> <nested> N:Map => N:Map [ Name:Id <- List2Set(ListItem(X:Int)) ] </nested>",
-            "<k> op 13 ~> put Name:Id _ => .K ... </k> <raw> Name:Id |-> Y:KItem ... </raw> <seen> _ => keys(.Map [ Name:Id <- Y:KItem ]) </seen>",
-            "<k> op 14 ~> put Name:Id S:Stmt ~> Tail:K => .K ~> Tail:K </k> <seen> _ => keys(.Map [ Name:Id <- S:Stmt ]) </seen>",
+            "<k> op 9 ~> put Name:Id _:Stmt => .K ... </k> <raw> R:Map => R:Map [ Name:Id <- count ( List2Set(ListItem(Name:Id)) ) ] </raw>",
+            "<k> op 10 ~> put Name:Id _:Stmt => .K ... </k> <nested> N:Map => N:Map [ Name:Id <- {.Map [ 1 <- SetItem(2) ] [ 1 ]}:>Set ] </nested>",
+            "<k> op 11 ~> put Name:Id _:Stmt => .K ... </k> <seen> _:Set => #if true #then keys(.Map [ Name:Id <- 0 ]) #else .Set #fi </seen>",
+            "<k> op 12 ~> put Name:Id _:Stmt => .K ... </k> <stack> ListItem(X:Int) Krs_RestStack:List </stack> <nested> N:Map => N:Map [ Name:Id <- List2Set(ListItem(X:Int)) ] </nested>",
+            "<k> op 13 ~> put Name:Id _:Stmt => .K ... </k> <raw> Name:Id |-> Y:KItem ... </raw> <seen> _:Set => keys(.Map [ Name:Id <- Y:KItem ]) </seen>",
+            "<k> op 14 ~> put Name:Id S:Stmt ~> Tail:K => .K ~> Tail:K </k> <seen> _:Set => keys(.Map [ Name:Id <- S:Stmt ]) </seen>",
         ]
     "#]].assert_debug_eq(
         &[

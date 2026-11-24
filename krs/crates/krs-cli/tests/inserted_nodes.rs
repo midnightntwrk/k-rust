@@ -387,12 +387,12 @@ fn every_inserted_node_is_marked_and_renderings_are_not() {
         }
     }
     let part = sentence(&nodes, "rule [part]");
-    for guard in within(&nodes, part, "( pair _ _ :=K A:Arg )") {
+    for guard in within(&nodes, part, "( pair _:Int _:Int :=K A:Arg )") {
         for node in nested(&nodes, guard) {
             assert_eq!(inserted(node), Some("lookup_guard"), "{node:#?}");
         }
     }
-    for value in within(&nodes, part, "( #let pair _ B:Int = A:Arg #in B:Int )") {
+    for value in within(&nodes, part, "( #let pair _:Int B:Int = A:Arg #in B:Int )") {
         for node in nested(&nodes, value) {
             assert_eq!(inserted(node), None, "{node:#?}");
         }

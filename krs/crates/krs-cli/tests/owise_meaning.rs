@@ -209,8 +209,8 @@ fn owise_is_emitted_as_itself_on_both_routes() {
     assert_eq!(
         owise,
         [
-            "rule isOne ( _ ) => false [owise",
-            "rule pick ( _ ) => 0 [owise",
+            "rule isOne ( _:Int ) => false [owise",
+            "rule pick ( _:Int ) => 0 [owise",
             "[owise]"
         ],
         "{k}"

@@ -183,12 +183,12 @@ fn initializers_hold_builtin_literals_and_lexemes() {
     // distinct ordinals in source order: transport checks every key.
     expect_test::expect![[r#"
         <k> $PGM:Stmt </k>
-        <mem> #token("b\"\x7fELF\"","Bytes") </mem>
-        <who> #token("$main","Id") </who>
-        <label> #token("entry","Label") </label>
-        <labels> ListItem(#token("exit","Label")) </labels>
-        <env> #token("$x","Id") |-> #token("b\"\x00\xff\"","Bytes") #token("$y","Id") |-> 1 </env>
-        <stack> ListItem(#token("b\"\"","Bytes")) ListItem(#token("b\"ab\"","Bytes")) </stack>"#]]
+        <mem> #token("b\"\x7fELF\"","Bytes")::Bytes </mem>
+        <who> #token("$main","Id")::Id </who>
+        <label> #token("entry","Label")::Label </label>
+        <labels> ListItem(#token("exit","Label")::Label) </labels>
+        <env> #token("$x","Id")::Id |-> #token("b\"\x00\xff\"","Bytes")::Bytes #token("$y","Id")::Id |-> 1 </env>
+        <stack> ListItem(#token("b\"\"","Bytes")::Bytes) ListItem(#token("b\"ab\"","Bytes")::Bytes) </stack>"#]]
     .assert_eq(&configuration(&definition));
 
     // The rule's literal patterns match the initializer's literals.

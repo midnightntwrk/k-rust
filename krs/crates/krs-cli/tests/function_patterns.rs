@@ -1344,8 +1344,8 @@ fn a_readable_key_the_readable_check_admits_emits_the_k_of_its_closed_cells_form
                 [
                     "rule [r]:",
                     "<k> done ... </k>",
-                    "<env> pair ( N:KItem , _ ) |-> V:KItem ... </env>",
-                    "<acc> _ => wrap ( V:KItem ) </acc>",
+                    "<env> pair ( N:KItem , _:KItem ) |-> V:KItem ... </env>",
+                    "<acc> _:Exp => wrap ( V:KItem ) </acc>",
                 ],
             ),
             (
@@ -1353,26 +1353,26 @@ fn a_readable_key_the_readable_check_admits_emits_the_k_of_its_closed_cells_form
                 [
                     "rule [r]:",
                     "<k> wrap ( X:KItem ) ... </k>",
-                    "<env> pair ( X:KItem , _ ) |-> V:KItem ... </env>",
-                    "<acc> _ => wrap ( V:KItem ) </acc>",
+                    "<env> pair ( X:KItem , _:KItem ) |-> V:KItem ... </env>",
+                    "<acc> _:Exp => wrap ( V:KItem ) </acc>",
                 ],
             ),
             (
                 "computed-update",
                 [
                     "rule [r]:",
-                    "<k> wrap ( pair ( X:KItem , _ ) ) ... </k>",
+                    "<k> wrap ( pair ( X:KItem , _:KItem ) ) ... </k>",
                     "<env> size ( pair ( X:KItem , done ) ) |-> V:KItem ... </env>",
-                    "<acc> _ => wrap ( V:KItem ) </acc>",
+                    "<acc> _:Exp => wrap ( V:KItem ) </acc>",
                 ],
             ),
             (
                 "alias-name",
                 [
                     "rule [r]:",
-                    "<k> wrap ( ( pair ( X:KItem , _ ) #as P:Exp ) ) ... </k>",
+                    "<k> wrap ( ( pair ( X:KItem , _:KItem ) #as P:Exp ) ) ... </k>",
                     "<env> P:Exp |-> V:KItem ... </env>",
-                    "<acc> _ => wrap ( V:KItem ) </acc>",
+                    "<acc> _:Exp => wrap ( V:KItem ) </acc>",
                 ],
             ),
         ]

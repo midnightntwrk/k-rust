@@ -218,7 +218,8 @@ through a local is its direct case's; an accept entry naming a child is a table 
 is compared with its twin's read at the twin's place (`child_twins::projection`: a rewrite of the
 whole holder that writes its other cells alike on both sides is the child's rewrite, as a group the
 rule writes as one term is printed; the instance or group cell and the collection cell around the
-child are taken away where they hold nothing but frames and cells holding `_`; the child's cell is
+child are taken away where they hold nothing but frames and cells holding a wildcard, `_:S` (the
+`_` of the cell's own sort, as KRS writes every wildcard); the child's cell is
 renamed its twin's), as `case_k` records a K, equal or equal under `closure::twin_equal`'s rules,
 then K3's reading of a variable used once as `_`: a computation cell's explicit rest `<c> A ~> T:K
 => B ~> T:K </c>` is its frame `<c> A => B ... </c>` where `T` occurs nowhere else, as K3 reads
@@ -315,7 +316,7 @@ the descriptors of the base and its own. A case is judged by
   `krs expand`, the printed source is collected again, and each case's own K sentences must be
   emitted again, byte for byte or after the normalization of `class_matrix/closure.rs`
   (alpha-renaming, `... </k>` for an explicit computation rest, `...` for a frame variable used
-  once or `_` there, and the digest of a generated label). A case the printed source holds no item
+  once or `_` there, with its sort, `_:Map`, or without, and the digest of a generated label). A case the printed source holds no item
   of (a clause under `#[cfg(any())]`, which denotes no sentence) is judged by its command's
   declaration alone. A panic of `krs expand` is recorded as the printed surface refused, with its
   message. Each shard prints, per form, how many cases are byte-identical, equal after

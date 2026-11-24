@@ -247,13 +247,13 @@ fn an_equation_walks_a_map_parameter_entry_by_entry() {
     expect_test::expect![[r#"
         [
             "<mem> 1 |-> 10 2 |-> 20 </mem>",
-            "<k> load ( 1 |-> V:Int _ ) => .K ... </k>",
-            "rule at ( A:Int |-> V:Int _ , A:Int ) => V:Int [label(org_krs_mappatterns--at)]",
-            "rule atTwo ( Memory:Map ) => ( #let 2 |-> V:KItem _ = Memory:Map #in V:KItem ) [label(org_krs_mappatterns--at_two)]",
-            "rule holdsTwenty ( Memory:Map ) => ( 2 |-> 20 _ :=K Memory:Map ) [label(org_krs_mappatterns--holds_twenty)]",
+            "<k> load ( 1 |-> V:Int _:Map ) => .K ... </k>",
+            "rule at ( A:Int |-> V:Int _:Map , A:Int ) => V:Int [label(org_krs_mappatterns--at)]",
+            "rule atTwo ( Memory:Map ) => ( #let 2 |-> V:KItem _:Map = Memory:Map #in V:KItem ) [label(org_krs_mappatterns--at_two)]",
+            "rule holdsTwenty ( Memory:Map ) => ( 2 |-> 20 _:Map :=K Memory:Map ) [label(org_krs_mappatterns--holds_twenty)]",
             "rule isTwenty ( Memory:Map ) => ( 2 |-> 20 :=K Memory:Map ) [label(org_krs_mappatterns--is_twenty)]",
-            "rule only ( _ |-> V:Int ) => V:Int [label(org_krs_mappatterns--only_1)]",
-            "rule memoryOutsideRom ( K:Int |-> _ Rest:Map , E:Int ) => (notBool inRom ( E:Int , K:Int )) andThenBool memoryOutsideRom ( Rest:Map , E:Int ) [label(org_krs_mappatterns--walk)]",
+            "rule only ( _:KItem |-> V:Int ) => V:Int [label(org_krs_mappatterns--only_1)]",
+            "rule memoryOutsideRom ( K:Int |-> _:KItem Rest:Map , E:Int ) => (notBool inRom ( E:Int , K:Int )) andThenBool memoryOutsideRom ( Rest:Map , E:Int ) [label(org_krs_mappatterns--walk)]",
         ]
     "#]]
     .assert_debug_eq(&lines_with(&k, "|->"));
@@ -651,12 +651,12 @@ fn a_local_pattern_binds_the_parts_of_a_typed_collection_at_their_types() {
     let k = emitted_k(target.path(), &manifest);
     expect_test::expect![[r#"
         [
-            "rule first ( Stack:List ) => ( #let ListItem(X:Int) _ = Stack:List #in X:Int ) [label(org_krs_mappatterns--first)]",
-            "rule namedFirst ( Stack:List ) => ( #let Named:List = Stack:List #in ( #let ListItem(X:Int) _ = Named:List #in X:Int ) ) [label(org_krs_mappatterns--named_first)]",
-            "rule namedValueAtTwo ( Memory:Map ) => ( #let Named:Map = Memory:Map #in ( #let 2 |-> V:Int _ = Named:Map #in V:Int ) ) [label(org_krs_mappatterns--named_value_at_two)]",
-            "rule valueAtTwo ( Memory:Map ) => ( #let 2 |-> V:Int _ = Memory:Map #in V:Int ) [label(org_krs_mappatterns--value_at_two)]",
-            "rule sameAtTwoAndThree ( Memory:Map ) => ( 2 |-> V:Int 3 |-> V:Int _ :=K Memory:Map ) [label(org_krs_mappatterns--same_at_two_and_three)]",
-            "rule startsTwice ( Stack:List ) => ( ListItem(X:Int) ListItem(X:Int) _ :=K Stack:List ) [label(org_krs_mappatterns--starts_twice)]",
+            "rule first ( Stack:List ) => ( #let ListItem(X:Int) _:List = Stack:List #in X:Int ) [label(org_krs_mappatterns--first)]",
+            "rule namedFirst ( Stack:List ) => ( #let Named:List = Stack:List #in ( #let ListItem(X:Int) _:List = Named:List #in X:Int ) ) [label(org_krs_mappatterns--named_first)]",
+            "rule namedValueAtTwo ( Memory:Map ) => ( #let Named:Map = Memory:Map #in ( #let 2 |-> V:Int _:Map = Named:Map #in V:Int ) ) [label(org_krs_mappatterns--named_value_at_two)]",
+            "rule valueAtTwo ( Memory:Map ) => ( #let 2 |-> V:Int _:Map = Memory:Map #in V:Int ) [label(org_krs_mappatterns--value_at_two)]",
+            "rule sameAtTwoAndThree ( Memory:Map ) => ( 2 |-> V:Int 3 |-> V:Int _:Map :=K Memory:Map ) [label(org_krs_mappatterns--same_at_two_and_three)]",
+            "rule startsTwice ( Stack:List ) => ( ListItem(X:Int) ListItem(X:Int) _:List :=K Stack:List ) [label(org_krs_mappatterns--starts_twice)]",
         ]
     "#]].assert_debug_eq(
         &[lines_with(&k, "#let"), lines_with(&k, ":=K")].concat(),

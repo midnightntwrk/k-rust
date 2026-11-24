@@ -257,12 +257,12 @@ fn a_leaf_cell_holds_any_term_of_a_subsort() {
         [
             "<k> skip => .K ... </k> <acc> Vv:Int => 2 </acc> requires Vv:Int ==Int 1",
             "<k> tick => .K ... </k> <acc> Vv:Int => Vv:Int +Int 10 </acc>",
-            "<k> load => .K ... </k> <prog> _ => unit </prog>",
-            "<k> copy => .K ... </k> <acc> Vv:Value </acc> <prog> _ => Vv:Value </prog>",
-            "<k> fill => .K ... </k> <slot> _ => 2 </slot>",
-            "<k> stash => .K ... </k> <slot> _ => tick </slot>",
+            "<k> load => .K ... </k> <prog> _:Stmt => unit </prog>",
+            "<k> copy => .K ... </k> <acc> Vv:Value </acc> <prog> _:Stmt => Vv:Value </prog>",
+            "<k> fill => .K ... </k> <slot> _:KItem => 2 </slot>",
+            "<k> stash => .K ... </k> <slot> _:KItem => tick </slot>",
             "<k> unstash => .K ... </k> <slot> tick => 3 </slot>",
-            "<k> reset ~> Tail:K => .K ~> Tail:K </k> <acc> _ => 2 </acc>",
+            "<k> reset ~> Tail:K => .K ~> Tail:K </k> <acc> _:Value => 2 </acc>",
             "<k> skip => .K </k> <acc> 1 => 2 </acc>",
         ]
     "#]]

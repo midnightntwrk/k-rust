@@ -437,11 +437,10 @@ k::rules! {{
     let named = definition(&named_manifest);
     let inline = definition(&inline_manifest);
     assert_eq!(without_constant_names(&named), inline);
-    let entry =
-        r#"named ( #token("$main","Id") , #token("b\"ab\"","Bytes") , #token("word","Word") )"#;
+    let entry = r#"named ( #token("$main","Id")::Id , #token("b\"ab\"","Bytes")::Bytes , #token("word","Word")::Word )"#;
     assert_eq!(inline.matches(entry).count(), 2, "{inline}");
     // Each token `entry` writes is a constant's whole value; `exit`'s are parts of `ENTRY`'s.
-    let named_entry = r#"named ( #token("$main","Id") /* MAIN */ , #token("b\"ab\"","Bytes") /* MAGIC */ , #token("word","Word") /* WORD */ )"#;
+    let named_entry = r#"named ( #token("$main","Id")::Id /* MAIN */ , #token("b\"ab\"","Bytes")::Bytes /* MAGIC */ , #token("word","Word")::Word /* WORD */ )"#;
     assert_eq!(named.matches(named_entry).count(), 1, "{named}");
     assert_eq!(named.matches(entry).count(), 1, "{named}");
 }

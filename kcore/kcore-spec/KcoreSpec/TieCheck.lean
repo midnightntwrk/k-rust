@@ -50,6 +50,8 @@
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
+import KcoreSpec.ConsEntail
+import Std.Data.HashMap
 
 set_option autoImplicit false
 
@@ -497,11 +499,13 @@ theorem certifyG_kgroups (G : List (String × List KoreAML.Item)) (φ : KoreAML.
 inductive Checker where
   | renEq
   | renLe
+  | consEntailed
   deriving Repr, DecidableEq
 
 def Checker.name : Checker → String
   | .renEq => "renEq"
   | .renLe => "renLe"
+  | .consEntailed => "consEntailed"
 
 /-- The first source, in order, with a sentence that certifies `q`, and the checker (`renEq`
 preferred within a source). With the written sentences first, a reading is named only where no
@@ -525,6 +529,116 @@ theorem witness_isSome : ∀ (G : List (String × List KP)) (q : KP),
       · simp only [Bool.not_eq_true] at h1 h2
         simp only [h1, h2, Bool.false_eq_true, ↓reduceIte, Bool.false_or]
         exact ih
+
+/-! ## The constructor items entailed by several sentences (`consEntailed`)
+
+A text states a generator's functionality, injectivity and distinctness, and the coherence of its
+injections, in KORE's sorted forms, whose images are no renaming of Γ's items (`funItem`,
+`injItem`, `distItem`, `cohItem`). ConsEntail.lean proves, generically over texts, that each item
+is entailed by a finite list of premise patterns: the image of the ruled sentence and the
+signature's sentences it is read with (`funPremises`, `injPremises`, `distPremises`,
+`cohPremises`). The checker below certifies an item when it is the item of some generator datum
+(`ConsDatum`) and family 1 certifies each of that datum's premises from the text's sentences.
+Its soundness reads only the pattern equality and the entailment, never how the data are
+enumerated (`consData`): a datum that matches no item, or a premise the text does not state, loses
+certification, never soundness. -/
+
+/-- A generator datum: the item of Γ it names, with the premises that entail it. Dist reads the
+no-confusion image in either order (`swap`). -/
+inductive ConsDatum where
+  | fn (N : String) (g : KoreAML.Gen)
+  | inj (N : String) (g : KoreAML.Gen)
+  | dist (N : String) (g g' : KoreAML.Gen) (swap : Bool)
+  | coh (A B C : String)
+
+def ConsDatum.item : ConsDatum → KoreAML.Item
+  | .fn N g => KoreAML.Cons.funItem N g
+  | .inj N g => KoreAML.Cons.injItem N g
+  | .dist N g g' _ => KoreAML.Cons.distItem N g g'
+  | .coh A B C => KoreAML.Cons.cohItem A B C
+
+def ConsDatum.premises : ConsDatum → List KoreAML.P
+  | .fn N g => ConsEntail.funPremises N g
+  | .inj N g => ConsEntail.injPremises N g
+  | .dist N g g' swap => ConsEntail.distPremises N g g' swap
+  | .coh A B C => ConsEntail.cohPremises A B C
+
+/-- **A datum's premises entail its item**, in every model of definedness. -/
+theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hD : KoreAML.DefOK I) : ∀ d : ConsDatum, (∀ φ ∈ d.premises, I ⊧ᴵ φ) → I ⊧ᴵ d.item.pat
+  | .fn _ _, h => ConsEntail.funItem_entailed hD h
+  | .inj _ _, h => ConsEntail.injItem_entailed hD h
+  | .dist _ _ _ _, h => ConsEntail.distItem_entailed hD h
+  | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
+
+/-- The generator data of `c`, as `consItemsK` enumerates its constructor items: per constructor
+sort, Fun, Inj and Dist (both orders) of its generators that are no open generator, then the
+coherence triangles of every chain of `subsorts`. -/
+def consData (c : Semantics) : List ConsDatum :=
+  let n := c.sortName
+  let perSort := (consSorts c).flatMap fun N =>
+    let ks := ((c.gens N).filter (!c.isOpenGen ·)).map (Gen.toK c)
+    ks.map (.fn (n N)) ++ ks.map (.inj (n N)) ++
+      (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
+  let coh := c.subsorts.flatMap fun (a, b) =>
+    (c.subsorts.filter (·.1 == b)).map fun (_, e) => ConsDatum.coh (n a) (n b) (n e)
+  perSort ++ coh
+
+/-- The data by their item's label, a lookup only: soundness reads none of it. -/
+abbrev ConsIndex := Std.HashMap String (List ConsDatum)
+
+def consIndex (c : Semantics) : ConsIndex :=
+  (consData c).foldl (fun m d => m.insert d.item.label (d :: m.getD d.item.label [])) {}
+
+/-- The source that certifies each premise of `d` (`witness`), if each has one. -/
+def premiseSources (G : List (String × List KP)) (d : ConsDatum) : Option (List String) :=
+  let ws := d.premises.map fun φ => witness G (kp φ)
+  if ws.all (·.isSome) then some (ws.filterMap (·.map (·.1))).eraseDups else none
+
+/-- The sources an item's datum reads, joined by `+`: a datum of `X` whose item is `it`, and whose
+premises family 1 all certifies. -/
+def consWitness (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) : Option String :=
+  (X.getD it.label []).findSome? fun d =>
+    if d.item.pat == it.pat then (premiseSources G d).map ("+".intercalate ·) else none
+
+/-- **The constructor items' checker**: `it` is the item of a datum of `X` whose premises family 1
+all certifies. -/
+def consEntailed (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) : Bool :=
+  (consWitness G X it).isSome
+
+/-- **`consEntailed` is sound**: where family 1 is sound on `G`, in every model of definedness. -/
+theorem consEntailed_sound {G : List (String × List KP)} {X : ConsIndex} {it : KoreAML.Item}
+    (h : consEntailed G X it = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hD : KoreAML.DefOK I) (hG : ∀ φ, certifyG G (kp φ) = true → I ⊧ᴵ φ) : I ⊧ᴵ it.pat := by
+  unfold consEntailed consWitness at h
+  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp h
+  obtain ⟨d, -, hd⟩ := List.exists_of_findSome?_eq_some hs
+  by_cases he : (d.item.pat == it.pat) = true
+  · simp only [he, ↓reduceIte] at hd
+    obtain ⟨ss, hss, -⟩ := Option.map_eq_some_iff.mp hd
+    unfold premiseSources at hss
+    by_cases hall : ((d.premises.map fun φ => witness G (kp φ)).all (·.isSome)) = true
+    · rw [← beq_iff_eq.mp he]
+      refine ConsDatum.entailed hD d fun φ hφ => hG φ ?_
+      rw [← witness_isSome]
+      exact List.all_eq_true.mp hall _ (List.mem_map_of_mem hφ)
+    · simp only [hall, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hss
+  · simp only [he, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hd
+
+/-- An item's witness: family 1's (`witness`), else `consEntailed`'s, with the sources its
+premises read. -/
+def witnessItem (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) :
+    Option (String × Checker) :=
+  match witness G (kp it.pat) with
+  | some w => some w
+  | none => (consWitness G X it).map (·, .consEntailed)
+
+/-- An item's witness exists exactly where family 1 or `consEntailed` certifies it. -/
+theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) :
+    (witnessItem G X it).isSome = (certifyG G (kp it.pat) || consEntailed G X it) := by
+  rw [← witness_isSome]
+  unfold witnessItem consEntailed
+  cases witness G (kp it.pat) <;> simp
 
 /-! ## The text's theory -/
 
@@ -611,42 +725,44 @@ def SchemaFallback (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
 
 /-! ## The checker and the tie -/
 
-/-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it. -/
-def itemOK (G : List (String × List KP)) (k : Kore.Definition) (c : Semantics) (it : KoreAML.Item) :
-    Bool :=
-  !own k c it.pat || certifyG G (kp it.pat)
+/-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
+it is a constructor item whose premises family 1 certifies (`consEntailed`). -/
+def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
+    (it : KoreAML.Item) : Bool :=
+  !own k c it.pat || (certifyG G (kp it.pat) || consEntailed G X it)
 
 /-- **The forward tie's checker**, under the chosen finite readings `Rs` and `Cs`: the detached
 names are detached (`detachedB`), and every own item of the finite part is certified by family 1
-from the text's finite sentences, keyed once. -/
+from the text's finite sentences, keyed once, or, a constructor item, entailed by premises family 1
+certifies (`consEntailed`). -/
 def tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
   let G := kgroups (groups Rs Cs k)
-  detachedB c (detSorts k) (detSyms k) && (items c).all (itemOK G k c)
+  detachedB c (detSorts k) (detSyms k) && (items c).all (itemOK G (consIndex c) k c)
 
 /-- `tieCheck` part by part, through the witnesses `tiecount` reports. -/
 theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
     tieCheck Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && (parts c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
-        (witness (kgroups (groups Rs Cs k)) (kp it.pat)).isSome) := by
-  simp only [tieCheck, items, List.all_flatMap, witness_isSome]
+        (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) it).isSome) := by
+  simp only [tieCheck, items, List.all_flatMap, witnessItem_isSome]
   rfl
 
 /-! ### The sound check, the closure's check and the complete check -/
 
 /-- **The sound part's checker**: the detached names are detached (`detachedB`), and every own item
-of `itemsSound c` is certified by family 1 from the text's finite sentences. It reads neither the
-closure's item nor a fallback premise. -/
+of `itemsSound c` is certified by family 1 from the text's finite sentences, or by `consEntailed`.
+It reads neither the closure's item nor a fallback premise. -/
 def tieCheckSound (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
   let G := kgroups (groups Rs Cs k)
-  detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G k c)
+  detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c)
 
 /-- The closure's item passes. -/
 def closureOK (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
-  itemOK (kgroups (groups Rs Cs k)) k c (stepClosureItem c)
+  itemOK (kgroups (groups Rs Cs k)) (consIndex c) k c (stepClosureItem c)
 
 /-- **The complete checker**: the sound part and the closure. It is `tieCheck`
 (`tieCheckComplete_eq`). -/
@@ -664,16 +780,16 @@ theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.Conv
     (k : Kore.Definition) (c : Semantics) :
     tieCheckSound Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
-        (witness (kgroups (groups Rs Cs k)) (kp it.pat)).isSome) := by
-  simp only [tieCheckSound, itemsSound, List.all_flatMap, witness_isSome]
+        (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) it).isSome) := by
+  simp only [tieCheckSound, itemsSound, List.all_flatMap, witnessItem_isSome]
   rfl
 
 /-- `closureOK` through the closure item's witness. -/
 theorem closureOK_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
     closureOK Rs Cs k c = (!own k c (stepClosureItem c).pat ||
-      (witness (kgroups (groups Rs Cs k)) (kp (stepClosureItem c).pat)).isSome) := by
-  simp only [closureOK, itemOK, witness_isSome]
+      (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) (stepClosureItem c)).isSome) := by
+  simp only [closureOK, itemOK, witnessItem_isSome]
 
 theorem detachedB_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     {k : Kore.Definition} {c : Semantics} (ht : tieCheckSound Rs Cs k c = true) :
@@ -681,17 +797,22 @@ theorem detachedB_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.Co
   simp only [tieCheckSound, Bool.and_eq_true] at ht
   exact ht.1
 
-/-- An own item that passes holds in every model of the text's theory. -/
+/-- An own item that passes holds in every model of the text's theory, whatever the index `X` of
+generator data: family 1 is sound (`certify1_sound`), and so is `consEntailed`
+(`consEntailed_sound`), the theory stating definedness. -/
 theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
-    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} {M : Type}
-    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) {it : KoreAML.Item}
-    (h : itemOK (kgroups (groups Rs Cs k)) k c it = true)
+    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} {X : ConsIndex} {M : Type}
+    [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) {it : KoreAML.Item}
+    (h : itemOK (kgroups (groups Rs Cs k)) X k c it = true)
     (hcl : ∀ σ ∈ psyms it.pat, ¬ detNames k c σ) : I ⊧ᴵ it.pat := by
+  have hG : ∀ φ, certifyG (kgroups (groups Rs Cs k)) (kp φ) = true → I ⊧ᴵ φ := fun φ hφ => by
+    rw [certifyG_kgroups] at hφ
+    exact certify1_sound hφ (sat_textSentences hI)
   simp only [itemOK, Bool.or_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | h
+  rcases h with h | h | h
   · rw [own_of_clean hcl] at h; cases h
-  · rw [certifyG_kgroups] at h
-    exact certify1_sound h (sat_textSentences hI)
+  · exact hG _ h
+  · exact consEntailed_sound h (KoreAML.defOK_of (sat_definedness hI)) hG
 
 /-- **The sound part of the tie at one pair `tieCheckSound` accepts**: under `SchemaDvArity` and
 `SchemaDomains`, every model of the text's theory is a model of `ΓownSound` at the detached names.

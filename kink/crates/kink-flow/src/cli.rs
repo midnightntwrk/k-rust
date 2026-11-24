@@ -86,7 +86,7 @@ macro_rules! usage_line {
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
-         [--progress] | kink-flow accept FLOW.toml --projection NAME [--only \
+         [--compare] [--progress] | kink-flow accept FLOW.toml --projection NAME [--only \
          CASE]... [--cache DIR] [--output json|text]; --help (or -h), anywhere, prints the loop, \
          the mutation format and the exit statuses"
     };
@@ -876,7 +876,8 @@ const ADMIT_OPTIONS: &[VerbOption] = &[
     ),
     option(
         "--cache DIR",
-        "the cache whose records are read, never written (default: .kink-flow beside FLOW.toml)",
+        "the cache whose records are read (default: .kink-flow beside FLOW.toml); only --compare \
+         writes to it, the answers of the implementations, as compare caches them",
     ),
     option(
         "--mutations MUTATIONS",
@@ -892,6 +893,11 @@ const ADMIT_OPTIONS: &[VerbOption] = &[
         "--only ID",
         "with --mutations: judge only this mutation of the list (repeatable; a generated set's \
          id selects its rows), as run --only does",
+    ),
+    option(
+        "--compare",
+        "also run every [[implementation]] of the flow on each admitted candidate, as compare runs \
+         it on a case: its rows and pair verdicts; a difference is an answer, not a finding",
     ),
     option(
         "--progress",
@@ -1093,7 +1099,7 @@ impl Verb {
             }
             Self::Admit => {
                 "admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR] \
-                 [--mutations MUTATIONS [--lock FILE] [--only ID]...] [--progress]"
+                 [--mutations MUTATIONS [--lock FILE] [--only ID]...] [--compare] [--progress]"
             }
             Self::Accept => {
                 "accept FLOW.toml --projection NAME [--only CASE]... [--cache DIR] [--output \
@@ -1178,9 +1184,12 @@ impl Verb {
                  unknown; the obligations its baseline run would newly discharge (coverage's \
                  tier-1 families, argued evidence, declared patterns; no flip, which needs \
                  mutant runs), each against the corpus alone; with --mutations, the mutations \
-                 it kills and those of them no corpus case kills; and each admitted candidate \
-                 as a case document fragment carrying provenance = { found_by, reason } from \
-                 --found-by and --reason. It writes nothing: no case file, lock or cache entry."
+                 it kills and those of them no corpus case kills; with --compare, what the \
+                 flow's implementations answer on it, compared with the definition and with \
+                 each other as compare compares a case; and each admitted candidate as a case \
+                 document fragment carrying provenance = { found_by, reason } from --found-by \
+                 and --reason. It writes no case file, lock or committed answer record, and \
+                 no cache entry but the implementations' answers --compare caches."
             }
             Self::Accept => {
                 "Write the value each case's implementation states under a snapshot projection \
@@ -3198,9 +3207,9 @@ fn fuzz_options(args: &[String], files: &CommandFiles) -> Result<FuzzRequest, St
 }
 
 /// `admit`'s options: `--found-by TEXT`, `--reason TEXT` (each a nonempty string, the rule of a
-/// case document's `provenance` member), `--cache DIR`, `--mutations MUTATIONS` and `--lock FILE`
-/// (only beside `--mutations`); every other argument that does not begin with `-` is a candidate
-/// FILE, in order.
+/// case document's `provenance` member), `--cache DIR`, `--mutations MUTATIONS`, `--lock FILE` and
+/// `--only ID` (only beside `--mutations`), `--compare` and `--progress`; every other argument
+/// that does not begin with `-` is a candidate FILE, in order.
 fn admit_options(args: &[String]) -> Result<crate::candidates::AdmitOptions, String> {
     let mut options = crate::candidates::AdmitOptions::default();
     let mut args = args.iter();
@@ -3242,6 +3251,7 @@ fn admit_options(args: &[String]) -> Result<crate::candidates::AdmitOptions, Str
                     options.only.push(id.clone());
                 }
             }
+            "--compare" if !options.compare => options.compare = true,
             "--progress" if !options.progress => options.progress = true,
             _ => return Err(repeated(arg)),
         }

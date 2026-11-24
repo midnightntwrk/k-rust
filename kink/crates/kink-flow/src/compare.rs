@@ -1982,6 +1982,54 @@ fn digest(bytes: &[u8]) -> String {
     sha256(bytes).to_string()
 }
 
+/// The digest of `implementation`'s `identity` under `root` ([`identity_digest`]), `None` where it
+/// declares none; the error is the detail of compare's refusal (stage `implementation`, reason
+/// `identity`).
+fn identity_of(
+    root: &Path,
+    implementation: &ImplementationSection,
+) -> Result<Option<String>, String> {
+    implementation
+        .identity
+        .as_ref()
+        .map(|identity| {
+            identity_digest(root, identity)
+                .map_err(|detail| format!("implementation `{}`: {detail}", implementation.name))
+        })
+        .transpose()
+}
+
+/// What refuses `compare` of every implementation of `manifest` with the front end's
+/// `vocabulary` and reads no more than the declarations' own files, so that a caller asks it
+/// before any program runs (`admit --compare`, [`crate::candidates`]): a front end that cannot
+/// compare an implementation ([`front_end_compares`], the first in the order written, as
+/// `compare` names it), then an `identity` that cannot be read ([`identity_of`]), or a manifest
+/// directory that is unavailable. The refusal's `(reason, detail)` is compare's; every other
+/// check of a declaration is compare's run's own. `None`: none of these refuses it.
+pub(crate) fn declared_refusal(
+    manifest: &FlowManifest,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Option<(&'static str, String)> {
+    if let Some(refusal) = manifest
+        .implementations
+        .iter()
+        .find_map(|implementation| front_end_compares(manifest, implementation, vocabulary).err())
+    {
+        return Some((refusal.reason, refusal.detail));
+    }
+    let Ok(root) = std::fs::canonicalize(&manifest.directory) else {
+        return Some((
+            "manifest-directory",
+            "the manifest's directory is unavailable".to_owned(),
+        ));
+    };
+    manifest
+        .implementations
+        .iter()
+        .find_map(|implementation| identity_of(&root, implementation).err())
+        .map(|detail| ("identity", detail))
+}
+
 /// The digest of an implementation's `identity`, its files relative to `root`: for `{ file }` the
 /// digest of the file's bytes; for `{ files }` the digest of the canonical JSON array of the
 /// files' digests, in the order written, so the build is renamed by a change of any file or of
@@ -3101,44 +3149,47 @@ fn definition_rows(
 /// acceptance views judged decides only them). A view that is not required decides nothing.
 #[must_use]
 pub fn row_status(row: &Value) -> u8 {
+    row_statuses(row, EXIT_UNANSWERED)
+        .into_iter()
+        .fold(EXIT_YES, exit_join)
+}
+
+/// The statuses [`row_status`] joins: one per part of `row` that decides one, a required view's
+/// `pending` (no value or baseline is accepted for the program) being `pending`.
+fn row_statuses(row: &Value, pending: u8) -> Vec<u8> {
     let required = row["views"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|view| view["required"] == true);
-    let mut status = EXIT_YES;
+    let mut statuses = Vec::new();
     // An expected difference's own outcome (`claims`): an entry that outlives its difference is
     // a finding whether or not its view is required.
     for view in row["views"].as_array().into_iter().flatten() {
         if claims::difference_status(view) == Some(EXIT_NO) {
-            status = exit_join(status, EXIT_NO);
+            statuses.push(EXIT_NO);
         }
     }
     for view in required {
-        status = exit_join(
-            status,
-            match view["verdict"].as_str() {
-                // A `different` the implementation declares (`[[implementation.difference]]`).
-                Some("different") if claims::difference_status(view) == Some(EXIT_YES) => EXIT_YES,
-                Some("equal") => EXIT_YES,
-                Some("different" | "could-not-apply") => EXIT_NO,
-                Some("pending") => EXIT_UNANSWERED,
-                // A metric's verdict states its own status: 1 for a regression beyond its
-                // projection's `max_regression`, else 0.
-                Some(
-                    "not-compared" | "agree-up-to" | "improved" | "regressed" | "stayed"
-                    | "measured",
-                ) => view["status"]
-                    .as_u64()
-                    .and_then(|status| u8::try_from(status).ok())
-                    .unwrap_or(EXIT_UNASKED),
-                _ => EXIT_UNASKED,
-            },
-        );
+        statuses.push(match view["verdict"].as_str() {
+            // A `different` the implementation declares (`[[implementation.difference]]`).
+            Some("different") if claims::difference_status(view) == Some(EXIT_YES) => EXIT_YES,
+            Some("equal") => EXIT_YES,
+            Some("different" | "could-not-apply") => EXIT_NO,
+            Some("pending") => pending,
+            // A metric's verdict states its own status: 1 for a regression beyond its
+            // projection's `max_regression`, else 0.
+            Some(
+                "not-compared" | "agree-up-to" | "improved" | "regressed" | "stayed" | "measured",
+            ) => view["status"]
+                .as_u64()
+                .and_then(|status| u8::try_from(status).ok())
+                .unwrap_or(EXIT_UNASKED),
+            _ => EXIT_UNASKED,
+        });
     }
     if row["failure"].is_object() && row["required"] == true && row["failure"]["decided"] != true {
-        status = exit_join(
-            status,
+        statuses.push(
             if row["failure"]["kind"] == "timeout" || row["failure"]["kind"] == EXHAUSTED {
                 EXIT_UNANSWERED
             } else {
@@ -3146,7 +3197,37 @@ pub fn row_status(row: &Value) -> u8 {
             },
         );
     }
-    status
+    statuses
+}
+
+/// The status of `part`, what a compare run says of one program that is no corpus case
+/// ([`program_part`], `admit --compare`): each part of its rows that decides a status
+/// ([`row_status`]) and each pair verdict's, a finding ([`EXIT_NO`]: a `different` or
+/// `could-not-apply` verdict, a `disagree` pair) read as [`EXIT_YES`], joined. A disagreement on
+/// such a program is the answer asked of it; a verdict that could not be asked or was not decided
+/// keeps its status. A required view's `pending` is [`EXIT_YES`]: it says that no value or
+/// baseline is accepted for the program (its snapshot file does not exist), and a program that is
+/// no corpus case has no accepted past, so the view asks nothing of it. A snapshot that cannot be
+/// read, or a metric not measured, is `not-compared` and keeps its status.
+#[must_use]
+pub(crate) fn answered_status(part: &Value) -> u8 {
+    let answered = |status: u8| if status == EXIT_NO { EXIT_YES } else { status };
+    let rows = part["rows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|row| row_statuses(row, EXIT_YES));
+    let pairs = part[claims::PAIRS]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|pair| {
+            pair["status"]
+                .as_u64()
+                .and_then(|status| u8::try_from(status).ok())
+                .unwrap_or(EXIT_UNASKED)
+        });
+    rows.chain(pairs).map(answered).fold(EXIT_YES, exit_join)
 }
 
 /// The status of a `compare` document: [`EXIT_UNASKED`] for a refused one (its lock included),
@@ -3315,7 +3396,13 @@ pub fn command(
     };
     let mut document = named(
         manifest,
-        compared(manifest, options, vocabulary, records, &mut Vec::new()),
+        compared(
+            manifest,
+            options,
+            vocabulary,
+            Subjects::Corpus(records),
+            &mut Vec::new(),
+        ),
     );
     if let Some(lock) = &lock {
         document["lock"] = if document["refusal"].is_object() || document["spec"].is_null() {
@@ -3352,7 +3439,7 @@ pub(crate) fn observed_snapshots(
             manifest,
             options,
             vocabulary,
-            RecordMode::Read,
+            Subjects::Corpus(RecordMode::Read),
             &mut observed,
         ),
     );
@@ -3380,6 +3467,21 @@ fn lock_refused(manifest: &FlowManifest, path: &Path, detail: &str) -> Value {
     document
 }
 
+/// Whose programs a run of compare asks about, which decides what it reads and writes beside the
+/// result cache.
+#[derive(Clone, Copy)]
+enum Subjects<'a> {
+    /// The flow's corpus: the committed answer records are read and written as the mode says
+    /// ([`crate::answer_records`]), and each expected difference is read against its verdict
+    /// ([`claims`]).
+    Corpus(RecordMode),
+    /// Candidates `admit --compare` asks about ([`crate::candidates`]), no corpus cases: no
+    /// answer record is read or written and no expected difference applies, since both name
+    /// corpus cases. The answers are cached in `answers`, the flow's cache, while the baselines'
+    /// records and the definition traces stay in the run's cache (`--cache`, admit's scratch).
+    Candidates { answers: &'a Path },
+}
+
 /// [`command`] without its lock. The document of a flow some selected implementation of which
 /// declares another protocol than [`PROTOCOL`] names the protocols of the selected
 /// implementations (`protocols`, in place of `protocol`) and says what its verdicts are
@@ -3389,7 +3491,7 @@ fn compared(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
-    records: RecordMode,
+    subjects: Subjects<'_>,
     observed: &mut Vec<SnapshotObserved>,
 ) -> Value {
     // A behavioral domain the command line's dispatch did not resolve (a caller of this module's
@@ -3403,7 +3505,7 @@ fn compared(
         Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
-    let mut document = compared_selected(manifest, options, vocabulary, records, observed);
+    let mut document = compared_selected(manifest, options, vocabulary, subjects, observed);
     let protocols = manifest
         .implementations
         .iter()
@@ -3620,7 +3722,7 @@ fn compared_selected(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
-    record_mode: RecordMode,
+    subjects: Subjects<'_>,
     observed_values: &mut Vec<SnapshotObserved>,
 ) -> Value {
     // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations in K
@@ -3757,22 +3859,19 @@ fn compared_selected(
             }
         });
         let mut value = implementation.value();
-        if let Some(identity) = &implementation.identity {
-            match identity_digest(&root, identity) {
-                Ok(sha256) => value["identity"]["sha256"] = json!(sha256),
-                Err(detail) => {
-                    return refused(
-                        manifest,
-                        "identity",
-                        format!("implementation `{}`: {detail}", implementation.name),
-                    );
-                }
-            }
+        match identity_of(&root, implementation) {
+            Ok(Some(sha256)) => value["identity"]["sha256"] = json!(sha256),
+            Ok(None) => {}
+            Err(detail) => return refused(manifest, "identity", detail),
         }
         declared.push(value);
     }
     // The committed answer records of the implementations that declare `answers`, read before
-    // the cache (`crate::answer_records`).
+    // the cache (`crate::answer_records`); a candidate's are none.
+    let (record_mode, corpus) = match subjects {
+        Subjects::Corpus(mode) => (mode, true),
+        Subjects::Candidates { .. } => (RecordMode::Read, false),
+    };
     let mut records = Records::new(
         record_mode,
         &root,
@@ -3784,6 +3883,7 @@ fn compared_selected(
         selected
             .iter()
             .zip(&declared)
+            .filter(|_| corpus)
             .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
     );
     let (mut record, admitted) = admit_spec(manifest);
@@ -3806,7 +3906,13 @@ fn compared_selected(
     };
     let update = update_results(&spec, manifest, &mut inputs, &runner, &cache, false, None);
     let not_compared = spec.result.not_compared.clone();
-    let answers = Store::new(&cache);
+    // The result cache, which holds the definition traces, and the cache of the implementations'
+    // answers: one directory but for candidates ([`Subjects::Candidates`]).
+    let store = Store::new(&cache);
+    let answers = match subjects {
+        Subjects::Corpus(_) => Store::new(&cache),
+        Subjects::Candidates { answers } => Store::new(answers),
+    };
     // kink's build where a baseline's result is a function of its key: the definition trace
     // cache is on exactly where the result cache is.
     let build = result_store(manifest.budget.backend_options()).ok();
@@ -4176,7 +4282,7 @@ fn compared_selected(
                                     observed.as_ref(),
                                     &observed_channels,
                                     key.as_ref(),
-                                    &answers,
+                                    &store,
                                 )
                             });
                             match definition {
@@ -4362,33 +4468,32 @@ fn compared_selected(
             }
         }
     }
-    // Each expected difference read against its verdict (`claims`).
-    let differences = claims::with_differences(&selected, &mut rows);
+    // Each expected difference read against its verdict (`claims`); none names a candidate.
+    let differences = if corpus {
+        claims::with_differences(&selected, &mut rows)
+    } else {
+        Vec::new()
+    };
     document["implementations"] = json!(declared);
     document["programs"] = json!(programs);
     if let Some(stop) = manifest.stop_value() {
         document["stop"] = stop;
     }
     document["result"] = json!({"not_compared": not_compared});
-    let declarations = json!({
-        "implementations": declared,
-        "projections": manifest.projections_value(),
-    });
-    let snapshots = snapshot_views(&declarations);
-    let metrics = metric_views(&declarations);
-    document["summary"] = summary(&rows, second_protocol, &snapshots, &metrics);
     // A flow without a selected pair or an expected difference has neither member.
     let declares_pairs = !pairs.is_empty();
-    let [pair_counts, difference_counts] = claims::counts(
+    document["summary"] = summarized(
+        manifest,
+        &document["implementations"],
+        second_protocol,
+        &rows,
         declares_pairs.then_some(pair_verdicts.as_slice()),
         (!differences.is_empty()).then_some(differences.as_slice()),
     );
-    if let Some(counts) = pair_counts {
-        document["summary"][claims::PAIRS] = counts;
+    if declares_pairs {
         document[claims::PAIRS] = json!(pair_verdicts);
     }
-    if let Some(counts) = difference_counts {
-        document["summary"]["differences"] = counts;
+    if !differences.is_empty() {
         document["differences"] = json!(differences);
     }
     document["rows"] = json!(rows);
@@ -4399,6 +4504,87 @@ fn compared_selected(
         document["cache_error"] = json!(true);
     }
     document
+}
+
+/// A compare document's `summary` over `rows`, the rows of the implementations `declared`
+/// (`implementations`, their declarations as the document states them), with the counts of
+/// `pairs` and `differences` where the document has those members (`None`: it has not).
+fn summarized(
+    manifest: &FlowManifest,
+    declared: &Value,
+    second_protocol: bool,
+    rows: &[Value],
+    pairs: Option<&[Value]>,
+    differences: Option<&[Value]>,
+) -> Value {
+    let declarations = json!({
+        "implementations": declared,
+        "projections": manifest.projections_value(),
+    });
+    let snapshots = snapshot_views(&declarations);
+    let metrics = metric_views(&declarations);
+    let mut summary = summary(rows, second_protocol, &snapshots, &metrics);
+    let [pair_counts, difference_counts] = claims::counts(pairs, differences);
+    if let Some(counts) = pair_counts {
+        summary[claims::PAIRS] = counts;
+    }
+    if let Some(counts) = difference_counts {
+        summary["differences"] = counts;
+    }
+    summary
+}
+
+/// `compare` of `manifest`'s programs, candidates `admit --compare` asks about, no corpus cases
+/// ([`crate::candidates`]): compare's own run with `cache` as its result cache (admit's scratch,
+/// whose records of the candidates' baselines admit's coverage wrote), caching the answers in
+/// `answers` (the flow's cache, read and written as `compare` reads and writes it), and reading
+/// and writing no committed answer record and no expected difference ([`Subjects::Candidates`]).
+/// [`program_part`] gives what it says of each candidate.
+pub(crate) fn candidates(
+    manifest: &FlowManifest,
+    cache: &Path,
+    answers: &Path,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Value {
+    let options = CompareOptions {
+        cache: Some(cache.to_path_buf()),
+        ..CompareOptions::default()
+    };
+    compared(
+        manifest,
+        &options,
+        vocabulary,
+        Subjects::Candidates { answers },
+        &mut Vec::new(),
+    )
+}
+
+/// What `document`, a compare document of `manifest`, says of `program`: `{rows, pairs,
+/// summary}`, its rows and its pair verdicts as the document states them (`pairs` empty where
+/// the document has none), and the document's `summary` counted over them alone. No verdict of
+/// a program depends on another's, so the part is what a compare of `program` alone gives.
+pub(crate) fn program_part(manifest: &FlowManifest, document: &Value, program: &str) -> Value {
+    let of = |member: &str| {
+        document[member]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|entry| entry["program"] == program)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let rows = of("rows");
+    let pairs = of(claims::PAIRS);
+    let differences = of("differences");
+    let summary = summarized(
+        manifest,
+        &document["implementations"],
+        document.get("protocols").is_some(),
+        &rows,
+        document.get(claims::PAIRS).map(|_| pairs.as_slice()),
+        document.get("differences").map(|_| differences.as_slice()),
+    );
+    json!({"rows": rows, "pairs": pairs, "summary": summary})
 }
 
 /// Whether a program's record could not be written (its row's `cache_error`), which fails the

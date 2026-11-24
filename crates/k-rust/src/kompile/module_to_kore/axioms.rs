@@ -637,23 +637,6 @@ fn functional_axiom(production: &Sentence) -> Option<KoreSentence> {
     })
 }
 
-/// Whether a production with these attributes is hooked to an operation K's text specifies as
-/// nilpotent ([`k_rust_backend::builtin::is_nilpotent_hook`]), where its `idem` attribute states
-/// no axiom.
-///
-/// `idem` states `K K = K`. Where the hook makes `K K` undefined for every nonempty `K`, the
-/// most the attribute can mean is that `K K` is `K` wherever it has a value, which holds only at
-/// the unit and which the unit axiom already states; the unconditional axiom would contradict the
-/// hook and leave the definition no model (ruling t35, point 5). `_Set_` in `domains.md` carries
-/// `idem` beside the text that makes set concatenation nilpotent. Every other `idem` production
-/// has its axiom: an unhooked one, whose meaning the axiom states, and one hooked to an operation
-/// K's text does not make nilpotent.
-fn hooked_to_a_nilpotent_operation(attributes: &crate::definition::Attributes) -> bool {
-    attributes
-        .string(AttributeKey::Hook)
-        .is_some_and(k_rust_backend::builtin::is_nilpotent_hook)
-}
-
 fn algebraic_axioms(
     id: ProductionId,
     production: &Sentence,
@@ -838,24 +821,22 @@ fn algebraic_axioms(
             name: "K".into(),
             sort: result_sort.clone(),
         };
-        if !hooked_to_a_nilpotent_operation(attributes) {
-            axioms.push(KoreSentence::Axiom {
-                parameters: axiom_parameters.clone(),
-                pattern: Box::new(Pattern::Equals {
-                    operand_sort: Box::new(result_sort.clone()),
-                    result_sort: KoreSort::Variable("R".into()),
-                    left: Box::new(Pattern::Application {
-                        symbol: symbol.clone(),
-                        arguments: vec![
-                            Pattern::Variable(variable.clone()),
-                            Pattern::Variable(variable.clone()),
-                        ],
-                    }),
-                    right: Box::new(Pattern::Variable(variable)),
+        axioms.push(KoreSentence::Axiom {
+            parameters: axiom_parameters.clone(),
+            pattern: Box::new(Pattern::Equals {
+                operand_sort: Box::new(result_sort.clone()),
+                result_sort: KoreSort::Variable("R".into()),
+                left: Box::new(Pattern::Application {
+                    symbol: symbol.clone(),
+                    arguments: vec![
+                        Pattern::Variable(variable.clone()),
+                        Pattern::Variable(variable.clone()),
+                    ],
                 }),
-                attributes: marker_attribute(KoreAttribute::Idem),
-            });
-        }
+                right: Box::new(Pattern::Variable(variable)),
+            }),
+            attributes: marker_attribute(KoreAttribute::Idem),
+        });
     }
 
     if let Some(unit) = unit {

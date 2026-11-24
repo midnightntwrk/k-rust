@@ -485,8 +485,8 @@ OWISE_STATUSES = {
     "pick-other-zero": "proven",
 }
 OWISE_FRAGMENTS = (
-    "  rule isOne ( _ ) => false [owise, label(",
-    "  rule pick ( _ ) => 0 [owise, label(pick-other-rule)]\n",
+    "  rule isOne ( _:Int ) => false [owise, label(",
+    "  rule pick ( _:Int ) => 0 [owise, label(pick-other-rule)]\n",
 )
 
 NEGATIVE = (

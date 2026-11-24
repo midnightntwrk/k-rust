@@ -326,13 +326,13 @@ fn a_flip_of_a_matches_test_that_binds_nothing_is_admitted() {
         triples(&[
             (
                 "tag-other",
-                "notBool ( raise _ :=K Next:Cmd )",
-                "( raise _ :=K Next:Cmd )"
+                "notBool ( raise _:Int :=K Next:Cmd )",
+                "( raise _:Int :=K Next:Cmd )"
             ),
             (
                 "tag-raise",
-                "( raise _ :=K Next:Cmd )",
-                "(notBool (( raise _ :=K Next:Cmd )))"
+                "( raise _:Int :=K Next:Cmd )",
+                "(notBool (( raise _:Int :=K Next:Cmd )))"
             ),
         ])
     );
@@ -357,8 +357,8 @@ fn a_flip_beside_a_matches_test_is_admitted() {
             ("mark-held", "notBool Ime:Bool", "Ime:Bool"),
             (
                 "mark-raise",
-                "( raise _ :=K Next:Cmd ) andThenBool Ime:Bool",
-                "( raise _ :=K Next:Cmd ) andThenBool (notBool (Ime:Bool))"
+                "( raise _:Int :=K Next:Cmd ) andThenBool Ime:Bool",
+                "( raise _:Int :=K Next:Cmd ) andThenBool (notBool (Ime:Bool))"
             ),
         ])
     );
@@ -373,8 +373,8 @@ fn a_flip_beside_a_matches_test_is_admitted() {
             edits(matches),
             triples(&[(
                 rule,
-                "( raise _ :=K Next:Cmd )",
-                "(notBool (( raise _ :=K Next:Cmd )))"
+                "( raise _:Int :=K Next:Cmd )",
+                "(notBool (( raise _:Int :=K Next:Cmd )))"
             )])
         );
     }

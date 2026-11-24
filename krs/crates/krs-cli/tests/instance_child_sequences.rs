@@ -323,29 +323,29 @@ fn an_instance_child_s_brackets_are_judged_as_its_cell_s() {
     }
     expect_test::expect![[r"
         list-back
-          twin: rule [go]: <k> go => .K ... </k> <ll> Krs_RestLl:List ListItem(X:KItem) </ll> <out> _ => ListItem(X:KItem) </out>
-          braces: rule [go]: <k> go => .K ... </k> <th> <tl> _ ListItem(X:KItem) </tl> ... </th> <out> _ => ListItem(X:KItem) </out>
-          brackets: rule [go]: <k> go => .K ... </k> <out> _ => ListItem(X:KItem) </out> <jobs> <job> <jl> _ ListItem(X:KItem) </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> go => .K ... </k> <ll> Krs_RestLl:List ListItem(X:KItem) </ll> <out> _:List => ListItem(X:KItem) </out>
+          braces: rule [go]: <k> go => .K ... </k> <th> <tl> _:List ListItem(X:KItem) </tl> ... </th> <out> _:List => ListItem(X:KItem) </out>
+          brackets: rule [go]: <k> go => .K ... </k> <out> _:List => ListItem(X:KItem) </out> <jobs> <job> <jl> _:List ListItem(X:KItem) </jl> ... </job> ... </jobs>
         list-ends
-          twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) Krs_RestLl:List ListItem(Y:KItem) </ll> <out> _ => ListItem(X:KItem) ListItem(Y:KItem) </out>
-          braces: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) _ ListItem(Y:KItem) </tl> ... </th> <out> _ => ListItem(X:KItem) ListItem(Y:KItem) </out>
-          brackets: rule [go]: <k> go => .K ... </k> <out> _ => ListItem(X:KItem) ListItem(Y:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) _ ListItem(Y:KItem) </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) Krs_RestLl:List ListItem(Y:KItem) </ll> <out> _:List => ListItem(X:KItem) ListItem(Y:KItem) </out>
+          braces: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) _:List ListItem(Y:KItem) </tl> ... </th> <out> _:List => ListItem(X:KItem) ListItem(Y:KItem) </out>
+          brackets: rule [go]: <k> go => .K ... </k> <out> _:List => ListItem(X:KItem) ListItem(Y:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) _:List ListItem(Y:KItem) </jl> ... </job> ... </jobs>
         list-mid
           twin: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
           braces: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
           brackets: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
         list-named-back
-          twin: rule [go]: <k> go => .K ... </k> <ll> R:List ListItem(X:KItem) </ll> <out> _ => ListItem(X:KItem) </out>
-          braces: rule [go]: <k> go => .K ... </k> <th> <tl> R:List ListItem(X:KItem) </tl> ... </th> <out> _ => ListItem(X:KItem) </out>
-          brackets: rule [go]: <k> go => .K ... </k> <out> _ => ListItem(X:KItem) </out> <jobs> <job> <jl> R:List ListItem(X:KItem) </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> go => .K ... </k> <ll> R:List ListItem(X:KItem) </ll> <out> _:List => ListItem(X:KItem) </out>
+          braces: rule [go]: <k> go => .K ... </k> <th> <tl> R:List ListItem(X:KItem) </tl> ... </th> <out> _:List => ListItem(X:KItem) </out>
+          brackets: rule [go]: <k> go => .K ... </k> <out> _:List => ListItem(X:KItem) </out> <jobs> <job> <jl> R:List ListItem(X:KItem) </jl> ... </job> ... </jobs>
         list-named-ends
-          twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) R:List ListItem(Y:KItem) </ll> <out> _ => ListItem(X:KItem) ListItem(Y:KItem) </out>
-          braces: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) R:List ListItem(Y:KItem) </tl> ... </th> <out> _ => ListItem(X:KItem) ListItem(Y:KItem) </out>
-          brackets: rule [go]: <k> go => .K ... </k> <out> _ => ListItem(X:KItem) ListItem(Y:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) R:List ListItem(Y:KItem) </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) R:List ListItem(Y:KItem) </ll> <out> _:List => ListItem(X:KItem) ListItem(Y:KItem) </out>
+          braces: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) R:List ListItem(Y:KItem) </tl> ... </th> <out> _:List => ListItem(X:KItem) ListItem(Y:KItem) </out>
+          brackets: rule [go]: <k> go => .K ... </k> <out> _:List => ListItem(X:KItem) ListItem(Y:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) R:List ListItem(Y:KItem) </jl> ... </job> ... </jobs>
         list-named-front
-          twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) R:List </ll> <out> _ => ListItem(X:KItem) </out>
-          braces: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) R:List </tl> ... </th> <out> _ => ListItem(X:KItem) </out>
-          brackets: rule [go]: <k> go => .K ... </k> <out> _ => ListItem(X:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) R:List </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) R:List </ll> <out> _:List => ListItem(X:KItem) </out>
+          braces: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) R:List </tl> ... </th> <out> _:List => ListItem(X:KItem) </out>
+          brackets: rule [go]: <k> go => .K ... </k> <out> _:List => ListItem(X:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) R:List </jl> ... </job> ... </jobs>
         list-named-mid
           twin: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
           braces: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
@@ -431,7 +431,7 @@ fn an_instance_child_s_brackets_in_a_claim_are_judged_as_in_a_rule() {
         )
     });
     expect_test::expect![[r"
-        claim-list-back: claim [go]: <k> go => .K ... </k> <th> <tl> _ ListItem(X:KItem) </tl> ... </th> <out> _ => ListItem(X:KItem) </out>
+        claim-list-back: claim [go]: <k> go => .K ... </k> <th> <tl> _:List ListItem(X:KItem) </tl> ... </th> <out> _:List => ListItem(X:KItem) </out>
         claim-computation-back: error[krs::collect::invalid-configuration]: the entry of the computation cell `jk` has an item after its rest: not supported: a pattern the target matches is matched from the computation's front, one item at a time, so a rest before an item is a match from the computation's end, which the target does not perform; and a result, or a claim's subject, that writes items after the rest has no lowering yet; the rest (`..`) ends the computation's items"]].assert_eq(&claims.join("\n"));
 }
 
@@ -594,29 +594,29 @@ fn a_cells_instance_child_keeps_its_rest_as_its_twin_does() {
         .collect::<Vec<_>>();
     expect_test::expect![[r"
         list-back-braces (tl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) Krs_RestTl:List => Krs_RestTl:List ListItem(A:Int) </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => Krs_RestLl:List ListItem(A:Int) </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) Krs_RestTl:List => Krs_RestTl:List ListItem(A:Int) </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => Krs_RestLl:List ListItem(A:Int) </ll>
         list-back-brackets (jl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_) Krs_RestJl:List => Krs_RestJl:List ListItem(A:Int) </jl> ... </job> ... </jobs>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => Krs_RestLl:List ListItem(A:Int) </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_:KItem) Krs_RestJl:List => Krs_RestJl:List ListItem(A:Int) </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => Krs_RestLl:List ListItem(A:Int) </ll>
         list-ends-braces (tl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) Krs_RestTl:List => ListItem(A:Int) Krs_RestTl:List ListItem(A:Int) </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List ListItem(A:Int) </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) Krs_RestTl:List => ListItem(A:Int) Krs_RestTl:List ListItem(A:Int) </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List ListItem(A:Int) </ll>
         list-ends-brackets (jl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_) Krs_RestJl:List => ListItem(A:Int) Krs_RestJl:List ListItem(A:Int) </jl> ... </job> ... </jobs>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List ListItem(A:Int) </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_:KItem) Krs_RestJl:List => ListItem(A:Int) Krs_RestJl:List ListItem(A:Int) </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List ListItem(A:Int) </ll>
         list-front-braces (tl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) Krs_RestTl:List => ListItem(A:Int) Krs_RestTl:List </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) Krs_RestTl:List => ListItem(A:Int) Krs_RestTl:List </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List </ll>
         list-front-brackets (jl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_) Krs_RestJl:List => ListItem(A:Int) Krs_RestJl:List </jl> ... </job> ... </jobs>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_:KItem) Krs_RestJl:List => ListItem(A:Int) Krs_RestJl:List </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List </ll>
         list-all-braces (tl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) Krs_RestTl:List => Krs_RestTl:List </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => Krs_RestLl:List </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) Krs_RestTl:List => Krs_RestTl:List </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => Krs_RestLl:List </ll>
         list-all-brackets (jl)
-          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_) Krs_RestJl:List => Krs_RestJl:List </jl> ... </job> ... </jobs>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => Krs_RestLl:List </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <jobs> <job> <jl> ListItem(_:KItem) Krs_RestJl:List => Krs_RestJl:List </jl> ... </job> ... </jobs>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => Krs_RestLl:List </ll>
         computation-front-braces (tk)
           instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tk> _:KItem => A:Int ... </tk> ... </th>
           twin: rule [go]: <k> push A:Int => .K ... </k> <aux> _:KItem => A:Int ... </aux>
@@ -727,10 +727,10 @@ fn a_kept_rest_of_an_instance_child_matched_at_its_back_is_a_stated_limit() {
         alias-back: error[krs::analysis::collection-entry]: the result's unnamed rest `..` keeps the rest of `tl` that its subject matches inside a term, below an alias or in parentheses: keeping it is not supported yet, since a result's `..` keeps a rest only where the subject's own brackets hold it, not inside a term; name the rest in the subject and write it back by its name
         alias-front: error[krs::analysis::collection-entry]: the result's unnamed rest `..` keeps the rest of `tl` that its subject matches inside a term, below an alias or in parentheses: keeping it is not supported yet, since a result's `..` keeps a rest only where the subject's own brackets hold it, not inside a term; name the rest in the subject and write it back by its name
         claim: error[krs::analysis::collection-entry]: the result's unnamed rest `..` keeps the rest of the instance child `jl`, which its subject matches with items after it: keeping it is not supported yet, since an instance child keeps a rest only after its subject's items; name the rest in the subject and write it back by its name
-        named: rule [go]: <k> go => .K ... </k> <th> <tl> R:List ListItem(X:KItem) => ListItem(X:KItem) R:List </tl> ... </th> <out> _ => ListItem(X:KItem) </out>
-        named-twin: rule [go]: <k> go => .K ... </k> <ll> R:List ListItem(X:KItem) => ListItem(X:KItem) R:List </ll> <out> _ => ListItem(X:KItem) </out>
-        named-brackets: rule [go]: <k> go => .K ... </k> <out> _ => ListItem(X:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) R:List ListItem(Y:KItem) => ListItem(Y:KItem) R:List ListItem(X:KItem) </jl> ... </job> ... </jobs>
-        named-brackets-twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) R:List ListItem(Y:KItem) => ListItem(Y:KItem) R:List ListItem(X:KItem) </ll> <out> _ => ListItem(X:KItem) </out>"]].assert_eq(&rows.join("\n"));
+        named: rule [go]: <k> go => .K ... </k> <th> <tl> R:List ListItem(X:KItem) => ListItem(X:KItem) R:List </tl> ... </th> <out> _:List => ListItem(X:KItem) </out>
+        named-twin: rule [go]: <k> go => .K ... </k> <ll> R:List ListItem(X:KItem) => ListItem(X:KItem) R:List </ll> <out> _:List => ListItem(X:KItem) </out>
+        named-brackets: rule [go]: <k> go => .K ... </k> <out> _:List => ListItem(X:KItem) </out> <jobs> <job> <jl> ListItem(X:KItem) R:List ListItem(Y:KItem) => ListItem(Y:KItem) R:List ListItem(X:KItem) </jl> ... </job> ... </jobs>
+        named-brackets-twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) R:List ListItem(Y:KItem) => ListItem(Y:KItem) R:List ListItem(X:KItem) </ll> <out> _:List => ListItem(X:KItem) </out>"]].assert_eq(&rows.join("\n"));
 }
 
 /// Each spelling the entry table once could not read, or read past, beside its twin at a top cell
@@ -846,19 +846,19 @@ fn every_kept_rest_spelling_of_an_instance_child_is_judged_as_its_twin_s() {
           twin: error[krs::syntax::rust-syntax]: expected `,` between machine-rule cells
         item-alternatives
           instance: error[krs::analysis::collection-entry]: the result's unnamed rest `..` keeps the rest of the instance child `tl`, which its subject matches with items after it: keeping it is not supported yet, since an instance child keeps a rest only after its subject's items; name the rest in the subject and write it back by its name
-          twin: rule [go]: <k> ( go #Or last ) => .K ... </k> <ll> Krs_RestLl:List ListItem(X:KItem) => Krs_RestLl:List </ll> <out> _ => ListItem(X:KItem) </out>
+          twin: rule [go]: <k> ( go #Or last ) => .K ... </k> <ll> Krs_RestLl:List ListItem(X:KItem) => Krs_RestLl:List </ll> <out> _:List => ListItem(X:KItem) </out>
         rest-unkept
           instance: error[krs::syntax::invalid-list-notation]: the entry of the cell `tl` has a rest (`..`) on one side of the rule only: a result's `..` keeps the rest its subject's `..` matched, and a result without it writes the whole list, which drops a rest the subject leaves unnamed; write `..` on both sides to keep the rest, or name it in the subject (`rest @ ..`) to drop or move it
           twin: error[krs::syntax::invalid-list-notation]: the entry of the cell `ll` has a rest (`..`) on one side of the rule only: a result's `..` keeps the rest its subject's `..` matched, and a result without it writes the whole list, which drops a rest the subject leaves unnamed; write `..` on both sides to keep the rest, or name it in the subject (`rest @ ..`) to drop or move it
         splice-term
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) R:List => ListItem(A:Int) R:List R:List </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) R:List => ListItem(A:Int) R:List R:List </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) R:List => ListItem(A:Int) R:List R:List </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) R:List => ListItem(A:Int) R:List R:List </ll>
         items-after-rest
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) Tail0:List => Tail0:List ListItem(A:Int) </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => Krs_RestLl:List ListItem(A:Int) </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) Tail0:List => Tail0:List ListItem(A:Int) </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => Krs_RestLl:List ListItem(A:Int) </ll>
         items-around-rest
-          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_) Tail0:List => ListItem(A:Int) Tail0:List ListItem(A:Int) </tl> ... </th>
-          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List ListItem(A:Int) </ll>
+          instance: rule [go]: <k> push A:Int => .K ... </k> <th> <tl> ListItem(_:KItem) Tail0:List => ListItem(A:Int) Tail0:List ListItem(A:Int) </tl> ... </th>
+          twin: rule [go]: <k> push A:Int => .K ... </k> <ll> ListItem(_:KItem) Krs_RestLl:List => ListItem(A:Int) Krs_RestLl:List ListItem(A:Int) </ll>
         two-rests
           instance: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
           twin: error[krs::syntax::invalid-list-notation]: a list holds at most one rest `..`: the elements before it are the list's front and those after it its back, so with a second rest the elements between the two would have no fixed place; join two lists with `list::concat(xs, ys)`
@@ -1031,7 +1031,7 @@ fn a_result_s_items_after_an_instance_child_s_rest_keep_the_subject_s_rest_befor
         .collect::<Vec<_>>();
     expect_test::expect![[r"
         list-let
-          instance: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) Tail0:List => Tail0:List ListItem(X:KItem) </tl> <ts> _ => ( #let S:Set = .Set #in S:Set ) </ts> ... </th>
+          instance: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) Tail0:List => Tail0:List ListItem(X:KItem) </tl> <ts> _:Set => ( #let S:Set = .Set #in S:Set ) </ts> ... </th>
           twin: rule [go]: <k> go => .K ... </k> <ll> ListItem(X:KItem) Krs_RestLl:List => Krs_RestLl:List ListItem(X:KItem) </ll>
         computation-let
           instance: error[krs::collect::invalid-configuration]: the entry of the computation cell `tk` has an item after its rest: not supported: a pattern the target matches is matched from the computation's front, one item at a time, so a rest before an item is a match from the computation's end, which the target does not perform; and a result, or a claim's subject, that writes items after the rest has no lowering yet; the rest (`..`) ends the computation's items
@@ -1040,7 +1040,7 @@ fn a_result_s_items_after_an_instance_child_s_rest_keep_the_subject_s_rest_befor
           instance: error[krs::analysis::invalid-list-notation]: the cell `ts` holds a `Set` leaf, which brackets do not denote: a bracketed entry is a computation's items, a List collection's instances, or the elements of a list (the builtin `List`, a `#[k::syntax_list]` sort, or a `#[k::cons_list]` enum's)
           twin: error[krs::analysis::invalid-list-notation]: the cell `ss` holds a `Set` leaf, which brackets do not denote: a bracketed entry is a computation's items, a List collection's instances, or the elements of a list (the builtin `List`, a `#[k::syntax_list]` sort, or a `#[k::cons_list]` enum's)
         brackets-let
-          instance: rule [go]: <k> go => .K ... </k> <jobs> <job> <jl> ListItem(X:KItem) Tail0:List => Tail0:List ListItem(X:KItem) </jl> <js> _ => ( #let S:Set = .Set #in S:Set ) </js> ... </job> ... </jobs>
+          instance: rule [go]: <k> go => .K ... </k> <jobs> <job> <jl> ListItem(X:KItem) Tail0:List => Tail0:List ListItem(X:KItem) </jl> <js> _:Set => ( #let S:Set = .Set #in S:Set ) </js> ... </job> ... </jobs>
         kept-let
           instance: error[krs::analysis::collection-entry]: the result's unnamed rest `..` keeps the rest of the instance child `tl`, which its subject matches with items after it: keeping it is not supported yet, since an instance child keeps a rest only after its subject's items; name the rest in the subject and write it back by its name
         kept-let-subject
@@ -1063,7 +1063,7 @@ fn a_result_s_items_after_an_instance_child_s_rest_keep_the_subject_s_rest_befor
           instance: error[krs::analysis::invalid-list-notation]: the cell `ts` holds a `Set` leaf, which brackets do not denote: a bracketed entry is a computation's items, a List collection's instances, or the elements of a list (the builtin `List`, a `#[k::syntax_list]` sort, or a `#[k::cons_list]` enum's)
         alias-twin
           instance: error[krs::analysis::collection-entry]: the result's unnamed rest `..` keeps the rest of `ll` that its subject matches inside a term, below an alias or in parentheses: keeping it is not supported yet, since a result's `..` keeps a rest only where the subject's own brackets hold it, not inside a term; name the rest in the subject and write it back by its name
-          twin: rule [go]: <k> go => .K ... </k> <ll> Krs_RestLl:List ListItem(X:KItem) => Krs_RestLl:List </ll> <out> _ => ListItem(X:KItem) </out>"]].assert_eq(&table.join("\n"));
+          twin: rule [go]: <k> go => .K ... </k> <ll> Krs_RestLl:List ListItem(X:KItem) => Krs_RestLl:List </ll> <out> _:List => ListItem(X:KItem) </out>"]].assert_eq(&table.join("\n"));
     // A claim's result is read as a rule's.
     let claim = verdict(
         target.path(),
@@ -1074,7 +1074,7 @@ fn a_result_s_items_after_an_instance_child_s_rest_keep_the_subject_s_rest_befor
         ),
         true,
     );
-    expect_test::expect!["claim [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) Tail0:List => Tail0:List ListItem(X:KItem) </tl> <ts> _ => krsLocal_ba89d2f46ea827bca2379a16 ( ) </ts> ... </th>"].assert_eq(&claim);
+    expect_test::expect!["claim [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:KItem) Tail0:List => Tail0:List ListItem(X:KItem) </tl> <ts> _:Set => krsLocal_ba89d2f46ea827bca2379a16 ( ) </ts> ... </th>"].assert_eq(&claim);
 }
 
 /// A workspace of a specification package, [`SOURCE`] with no sentence, and a `k::patterns!`
@@ -1142,7 +1142,8 @@ fn step_verdicts(target: &Path, root: &Path, steps: &str) -> Result<Vec<(String,
 }
 
 /// The content of the cell `cell` in a step's K, a list rest the step names for the cell's
-/// unnamed `..` written `_`: the rest occurs once, so its name matches what `_` matches.
+/// unnamed `..` written `_:List`: the rest occurs once, so its name matches what the wildcard of
+/// its sort matches.
 fn content(k: &str, cell: &str) -> String {
     let open = format!("<{cell}> ");
     let start = k.find(&open).unwrap_or_else(|| panic!("<{cell}> in {k}")) + open.len();
@@ -1151,7 +1152,7 @@ fn content(k: &str, cell: &str) -> String {
         .split_whitespace()
         .map(|token| {
             if token.starts_with("Krs_Rest") && token.ends_with(":List") {
-                "_"
+                "_:List"
             } else {
                 token
             }
@@ -1200,10 +1201,10 @@ fn an_instance_child_s_brackets_in_a_step_are_judged_as_its_cell_s() {
         table.push(format!("{shape}: {}", content(&twin, "ll")));
     }
     expect_test::expect![[r"
-        several: _ ListItem(A:KItem) _ ListItem(B:KItem) _
-        back: _ ListItem(X:KItem)
+        several: _:List ListItem(A:KItem) _:List ListItem(B:KItem) _:List
+        back: _:List ListItem(X:KItem)
         named: R:List ListItem(X:KItem)
-        ends: ListItem(X:KItem) _ ListItem(Y:KItem)"]]
+        ends: ListItem(X:KItem) _:List ListItem(Y:KItem)"]]
     .assert_eq(&table.join("\n"));
 
     let mut refusals = Vec::new();
