@@ -30,9 +30,62 @@ source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
 quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
 
+[ruling.kore]
+statement = '''What the written KORE carries of the reading free-sequences, whose sentences (a), (b) and (c) its statement gives.
+- Every text declares kseq{}(SortKItem{}, SortK{}) : SortK{} and dotk{}() : SortK{} with constructor{}(), functional{}() and injective{}(), and append{}(SortK{}, SortK{}) : SortK{} with function{}() and functional{}() (prelude.kore:8-10). append's two equations give its value where its first argument is in dotk and where it is in a kseq (prelude.kore:11-46, at :15 and :33). No other sentence of the prelude names kseq or dotk, and none states (a), (b) or (c): the signature is written, the rest at most by attribute.
+- What the attributes carry is other entries' open point. Under kk:t397-functional-attribute-alone's reading functional-axiom they carry (a). Under kk:t396-ctor-attribute-alone's reading no-confusion they carry (b); under its reading constructors-for-sort, (b) and the no junk of introduction-to-matching-logic.tex:1002-1009.
+- Under no reading of either do they carry (c). No attribute names finiteness, and (a), (b) and that no junk hold of the finite and infinite sequences together.
+- So under free-sequences, (a) and (b) are what the attributes state under those readings, and (c) is a law of which the written KORE carries no trace. Were the entry settled for free-sequences, (c) would be meaning the written KORE does not carry (a frontend difference), not a sentence that a convention keyed on the text adds.
+- Under stated-laws-only the theory holds none of (a), (b) and (c).'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:8-10 (K 7.1.337)"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()] symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()] symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:15 (K 7.1.337)"
+quote = '''\in{SortK{}, R}(X0:SortK{}, dotk{}()),'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:33 (K 7.1.337)"
+quote = '''\in{SortK{}, R}(X0:SortK{}, kseq{}(K:SortKItem{}, KS:SortK{})),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1002-1009 (K 7.1.337)"
+quote = '''\item[No junk:] We require that $A$ contain, or entail, the following pattern $$ \bigvee_{i=1}^n \exists x_i^1:s_i^1\dots\exists x_i^{m_i}:s_i^{m_i}\ .\ c_i(x_i^1,\dots,x_i^{m_i}) $$ This states that any element of sort $s$ is in the image of at least one of the constructors.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1497-1498 (K 7.1.337)"
+quote = '''Let $F \colon 2^M \to 2^M$ be a monotone function. By Knaster-Tarski theorem, it has a unique least fixed-point $\mu x . F \subseteq M$'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
+quote = '''// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'''
+
+[[ruling.kore.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:41-43 (K 7.1.337)"
+quote = "The K cell contains a single term of sort `K`. `K` is a predefined sort in K with two constructors, that can be roughly represented by the following grammar:"
+
+[[ruling.kore.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:53-54 (K 7.1.337)"
+quote = "When a definition is compiled, it will automatically transform the rules you write so that they treat the `K` sort as a cons-list."
+
 [[reading]]
 name = "free-sequences"
-statement = "The elements of K are the finite sequences of KItems: ~> is concatenation, .K the empty sequence, and two sequences are equal exactly when they hold the same items in the same order. This is what the attributes constructor and injective of the KORE symbol name."
+statement = '''The elements of K are the finite sequences of KItems: ~> is concatenation, .K the empty sequence, and two sequences are equal exactly when they hold the same items in the same order. This is what the attributes constructor and injective of the KORE symbol name. The tutorial calls K a sort with two constructors, roughly KItem "~>" K and ".", and says that compiled rules treat K as a cons-list (k-tutorial 13_rewrite_rules/README.md:41-54).
+Its sentences, in the KORE every text holds, where K is SortK{}, its items SortKItem{}, the cons kseq{} and the empty sequence dotk{}() (prelude.kore:8-9):
+(a) kseq and dotk are functions, prepending an item to a sequence and the empty sequence each being one sequence (introduction-to-matching-logic.tex:960-964): axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) and axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))). For these two symbols they are what kk:t397-functional-attribute-alone's reading functional-axiom states.
+(b) No confusion (:1011-1024): axiom{} \not{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), dotk{}())) and axiom{} \implies{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))).
+(c) No junk, every element a finite sequence: axiom{} \mu{}(@S:SortK{}, \or{SortK{}}(dotk{}(), \exists{SortK{}}(X0:SortKItem{}, kseq{}(X0:SortKItem{}, @S:SortK{})))). It states that the least set holding dotk and closed under kseq is the whole of SortK, \mu being the least fixed point (:1496-1499; :2077-2087 reads μf. (φ ∨ •f) so). Matching logic's no junk (:1002-1009), axiom{} \or{SortK{}}(dotk{}(), \exists{SortK{}}(X0:SortKItem{}, \exists{SortK{}}(X1:SortK{}, kseq{}(X0:SortKItem{}, X1:SortK{})))), follows from (c) and does not give it: with (a) and (b) it holds of the finite and infinite sequences of KItems, an infinite one being a kseq of its first item and the rest. So finiteness needs \mu. kore-syntax.md:198-200 gives \mu its syntax and no meaning, and the tex's own encoded μ (:1404-1456) is least only relative to what patterns express (:1436-1446, :1480-1487): (c) states finiteness under the least-fixed-point meaning of \mu.
+With (a), (b) and (c), append's two equations (prelude.kore:11-46) make append the concatenation of any two sequences.'''
 answer = "a ~> b and b ~> a are different for different KItems a and b; a ~> K is never .K; a sequence is matched against a pattern of its first item and the rest by one split only."
 consequence = "A rule whose left side is a sequence pattern matches a given sequence at one item and rest at most, and .K matches only the empty sequence."
 
