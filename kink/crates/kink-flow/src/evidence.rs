@@ -1813,7 +1813,7 @@ mod tests {
         std::fs::write(&path, file.to_string()).unwrap();
         assert!(outcomes.read(identity).is_empty());
         file["records"][&program]["difference"] = difference;
-        file["version"] = json!(crate::outcomes::OUTCOMES_VERSION - 1);
+        file["context_sha256"] = json!("0".repeat(64));
         std::fs::write(&path, file.to_string()).unwrap();
         assert!(outcomes.read(identity).is_empty());
         let _ = std::fs::remove_dir_all(&directory);

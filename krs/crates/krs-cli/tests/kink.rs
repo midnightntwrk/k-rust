@@ -4975,7 +4975,6 @@ fn coverage_gives_a_claim_helper_its_own_status() {
     let counts = &document["families"]["rules"]["counts"];
     assert_eq!(counts["claim_helper"], 1, "{counts:#}");
     assert_eq!(counts["unmatched"], count("unmatched"));
-    assert_eq!(document["version"], 34);
 }
 
 /// A false `total` claim of a KRS function, observed by a run, is a specification diagnostic
@@ -7396,7 +7395,6 @@ fn a_case_expectation_is_reported_and_its_case_kept() {
     let output = project.kink("check", &[]);
     assert_status(&output, 0);
     let check = json(&output);
-    assert_eq!(check["version"], 30, "{check:#}");
     assert_eq!(results["result_cache"]["enabled"], true, "{results:#}");
     assert_eq!(verdicts(&check), expected, "{check:#}");
 
@@ -8227,7 +8225,7 @@ fn story_lock(package: &str, killers: [&str; 3]) -> String {
          schema = \"kink-flow-verdicts\"\ndefinition = \"{package}:main\"\n\n[run]\n\
          # The verdicts of kink's `run` command (`krs kink run`, `kink-flow run`): the next run \
          tries\n# each `killer` first, a run without --locked rewrites this section, and `run \
-         --locked` checks\n# that it is current.\nversion = 29\nprofile = \"z3\"\nz3_version = \
+         --locked` checks\n# that it is current.\nprofile = \"z3\"\nz3_version = \
          \"{}\"\n",
         build.version
     );

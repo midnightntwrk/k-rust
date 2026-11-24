@@ -398,7 +398,6 @@ fn check_flows(
     let status = joint_status(checked.iter().map(|(_, status)| *status));
     let mut document = json!({
         "schema": "kink-flow-check",
-        "version": CHECK_VERSION,
     });
     document["flows"] = json!(
         checked
@@ -3683,182 +3682,12 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
     }
 }
 
-/// The version of the check document: 2 adds `mutation_list`, `mutations` and `coverage` (null
-/// without `--mutations`); 3 adds `spec.exclusion` and the program outcome `excluded`, and
-/// exits 1 when any program cannot be judged on the baseline, a definition exclusion included;
-/// 4 adds `data` and `spec.baseline_findings`, and exits 1 when the baseline has no data under
-/// `[spec] assume_joined` ([`FlowAdmission::verdicts_possible`]); 5 adds `result`, the slots and
-/// the cells the programs' second slot compares ([`crate::observed`]), and the specification's
-/// refusal at stage `result`; 6 (CF-03) adds `spec.short_circuit`, the rules the short-circuit
-/// analysis flags, which are no longer a definition exclusion: each run of such a definition is
-/// judged by k-rust's list of that run, so no program is `excluded` for them before it runs; and
-/// a program whose initial configuration applies a reading-dependent function is `excluded` at
-/// stage `initial-state` only when its depth-0 run lists a reading that counts against it; 7
-/// gives `unreached-rule` for an edited rule no comparable program reached (k-rust `matched`),
-/// whatever the edit (before, an edit that left the `requires` alone was warned about when no
-/// program applied the rule), and adds `unapplied-rule` for one some program reached and none
-/// applied (`applied`), since `check` compiles no mutant and so cannot read `run`'s witness rule
-/// ([`crate::check`]); 8 (CF-40c2) names the first `unmatched-rule`, after the predicate it
-/// reads (k-rust `matched`), so that each coverage predicate has one name in every kink-flow
-/// document, and says `matches` for `reaches` in both warnings' text; 9 adds `stop` for a corpus
-/// with `[stop]` (absent without one), the warnings `stop-hides-edit` and `stop-rule-deleted`,
-/// and the specification's refusal at stage `stop` (`stop-unresolved`, `backend-error`); 10 adds
-/// named cases of a case document (each a program whose id is the document's path, `#` and its
-/// name), and each case's `expectation`, checked against its current result record without
-/// running it (`crate::expect`; it decides no exit status), and refuses a program whose
-/// expectation no front end reads at stage `inputs` (`typed-expectation`, `expectation-value`);
-/// 11 since `result` may name cells inside `?` and `*` cells, each left out (or compared) in
-/// every instance, and a narrowing's `compared` names the key of each Map that encloses a named
-/// cell; the refusals `unobservable-cell-position` and `result-cell-position` are gone, and a
-/// Map's key left out is refused (`map-key-left-out`) ([`crate::observed`]); 12 since `[stop]
-/// when`: a stop with a condition names it in `stop` (`when`, the condition's identity as the
-/// front end resolved it), a specification whose front end states no condition is refused at
-/// stage `stop` (`unsupported-front-end`), and under a condition `stop-hides-edit` is given for
-/// a rule no comparable program's run took the step of, read from coverage that decides; 13
-/// since `[observe]`: a corpus with observation channels names the declaration (`observe`, as
-/// every run compares by it; absent without one), a specification on which a class's rule labels
-/// no rewrite rule or a cell states no observation is refused at stage `observe`
-/// (`point-unresolved`, `cell-refused`, `backend-error`), a key that names a function of an
-/// observer is refused there too (`unsupported-front-end`), and a mutation that deletes a rule a
-/// point class names is warned `point-rule-deleted`; 14 since under the Z3 profile the document
-/// names the Z3 build (`z3`, [`crate::with_z3_build`]): each case's expectation and the coverage
-/// warnings are read from result records, whose classes and coverage baseline runs decided by
-/// asking the solver, and a record is read only under a key that names this build, so they are a
-/// function of the build as much as of `profile`.
-/// 15 names each finding of the full critical-pair check by its kind, sentences and a digest of its
-/// compiled sentences (`root:A,B#D`, k-rust-backend `data_term::names`) where it named it by
-/// generated-K positions, gives each finding its `sentences` (`{part, at}`, `at` information only),
-/// and refuses a `[spec] assume_joined` name with one of the reasons `malformed`, `position-name`,
-/// `unnamed-sentence`, `no-digest`, `changed`, `no-finding`, `decided` or `ambiguous` where it
-/// refused `name-refused` (KINK-FINDING-NAMES).
-/// 16 gives the row of a case whose case document states `provenance` its `provenance`,
-/// `{found_by, reason}` ([`crate::manifest::Provenance`], PJ-22); a row of a case without one is
-/// version 15's.
-/// 17 since `[[projection]]` replaces `[result]` (projections PJ-10): a manifest that writes
-/// `[result]` is refused at stage `manifest`; a refusal at stage `result` names the projection
-/// whose `compare` names the cell; a projection with `views` or `observer` is refused in a K
-/// flow at stage `projection`, reason `unsupported-front-end`, and, under a front end that
-/// resolves it (krs), at that stage, reason `projection-unresolved`, where its observer or a
-/// view does not resolve; and a flow that declares projections names them (`projections`,
-/// [`crate::FlowManifest::projections_value`]: each
-/// projection's keys as written and, where it has `views` or `observer`, the identity of its
-/// `observation` as the front end resolved it). A flow that declares no projection and writes
-/// no `[result]` gives version 16's document but for its version.
-/// 18 (PJ-30) adds `--with`, other flows on the corpus root ([`crate::check::with_flows`]): the
-/// document's `with` lists each, `{flow, outcome, definition, detail}` (a flow that does not
-/// decode or reads its cases from another tree is refused, exit 2), and a case's row gives
-/// `warnings`, `{reason, definition, detail, next}`, with `unread-scope` for each definition the
-/// case scopes an expectation to (`expect_for`) that no flow given has while reading the case;
-/// both are absent without `--with`. A case whose only expectation its flow checks is scoped to
-/// the flow's definition now has its row's `expectation`, which version 17 left out. (Version 21
-/// names the other flows as operands in place of `--with`.)
-/// 19 (PJ-32) adds the program outcomes `rejected` and `accepted` of a program whose
-/// `[[program]]` or `files` entry states `expect = { rejected = "parse" | "input" }`: rejected at
-/// that stage (the refusal's `stage`, `reason` and `detail`), or admitted (null), each with its
-/// `expectation`, met or unmet ([`crate::expect::rejection_check`]); neither decides the exit
-/// status. A flow whose entries state no rejection gives version 18's document but for its
-/// version.
-/// 20 (PJ-34) resolves grammar edits: an edit addressed by `production = NAME`, or by a line or
-/// text in a grammar declaration, resolves (where it was `non-rule-sentence`), its row's `rules`
-/// entry has `kind: "grammar"` and the declaration's lines and texts, the anchor warnings name
-/// `production = NAME`, and the refusals `no-program-parser`, `unread-declaration` and
-/// `rule-and-grammar-edits` are new. A list whose edits are all rule edits gives version 19's
-/// document but for its version.
-/// 21 (PJ-31) names the other flows on the corpus root by their manifests on the command line,
-/// `check FLOW.toml FLOW.toml...`, in place of `--with`, which is removed: each flow named is
-/// checked, its `with` listing the others, and the document of several flows is `{schema,
-/// version, flows}`, each of `flows` a flow's check document with its `flow` (the path as
-/// given). A command line that names one flow gives version 20's document but for its version.
-/// Still 21 (PJ-34, U34h; the version is this branch's) since a list may name a generated grammar
-/// set ([`crate::grammar_set`]): its rows follow the written ones, each with `generated`, the
-/// document has `grammar_sets`, and the refusals `grammar-set-not-judged` and
-/// `grammar-set-id-collision` are new; a list with no set gives the document it gave.
-/// Still 21 (PJ-35, U35d): a set may name its forms (`grammar = { forms = [...] }`), and its
-/// summary's and rows' `grammar` repeat the value as written; a `grammar = "default"` set writes
-/// `"default"` as before (its rows are those of `kink-flow/grammar-set/v2`).
-/// Still 21 (PJ-35, U35a; branch-only) since a mutation may edit rules beside grammar
-/// declarations: it resolves where it was refused `rule-and-grammar-edits` (removed), its `rules`
-/// list each edited rule beside the grammar entries, in sentence order; a list of rule mutations
-/// gives the document it gave.
-/// 22 (feedback R4) adds `definition_metrics`, absent without a definition-sourced metric
-/// projection (`kind = "metric"`, `source = "definition"`): per such projection
-/// `{projection, count, direction, max_regression, cases, counts}`, each case of its domain
-/// `{case, snapshot, verdict, reason, detail, metric}` judged against the baseline a user
-/// accepted (`improved`, `regressed`, `stayed`, `pending`, or `not-compared` with `no-record`,
-/// `value-undecided` or `snapshot-unreadable`), its value read from the case's current result
-/// record ([`crate::check::definition_metrics`]); a regression beyond the projection's
-/// `max_regression` is a finding (exit 1). A flow without one gives version 21's document but for
-/// its version. Also in 22 (feedback R2): a case such a projection's domain may hold, which names
-/// patterns (`hits`, `excludes_hit`), is `not-compared` with `domain-undecided` (status 3), since
-/// `check` runs nothing and so asks no pattern (`crate::domain`).
-/// 23 (Foldiboy round 4, R4-2) adds `cycle_cells` under `[observe]`, as the run document has it
-/// (`crate::report::cycle_cells_value`): `check` is where an author asks why a return is or is
-/// not recognized up to a cell, before any run. A flow without `[observe]` gives version 22's
-/// document but for its version.
-/// 24 (KCore feedback kc1, R3 and R6): a flow that declares `[[implementation]]`s has
-/// `implementations`, each `{implementation, outcome, stage, reason, detail}`, `ok` or refused at
-/// stage `implementation` with the reason and detail `compare` gives it (`unsupported-front-end`
-/// under kink-flow's own front end, [`crate::check::implementations_checked`]), a refused one
-/// exiting 2, with or without `--mutations`; the specification, the programs and the mutations
-/// are checked as before; and each form of a generated grammar set's summary has `no_rows`,
-/// null where the form gives a row, else why it gives none (`every-variant-rejected`,
-/// `no-variant`, `no-authored-site` or `no-site`, with a detail; `crate::grammar_set`). A flow
-/// with no implementation and a list with no grammar set give version 23's document but for its
-/// version.
-/// 25 (KCore feedback kc1, R4) reads a K flow's case expectation as K patterns over its end
-/// (`crate::expect::ends`): a case stating `ends` is admitted where version 24 refused it
-/// `typed-expectation`, its row carries `expectation` checked against its current result record, and a pattern that does not lower
-/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
-/// 24's document but for its version.
-/// 26 (KC-A) since kink-flow's own front end compares a K flow's implementation that is given
-/// `inputs`, omits no cell and has only acceptance and metric views (`crate::own_vocabulary`,
-/// `compare` version 16): its `implementations` entry is `ok` where version 25 refused it
-/// (`unsupported-front-end`); and a K flow may declare its ends (`[[end]]`,
-/// `crate::declared_ends`), whose declaration admission may refuse at stage `ends`. A flow a
-/// front end binds, and a K flow with neither, give version 25's document but for its version.
-/// Still 26 (KC-D) since `--mutations`' `coverage` leaves out the programs whose entry states
-/// that they are rejected before they run (`crate::check::corpus_coverage`): they run nothing,
-/// so they have no record and witness no rule, and `decides` can be true in a flow that holds
-/// one, where it was always false. Every member keeps its meaning, which the document now gives
-/// such a flow too; a flow without such a program gives the document it gave.
-/// 27 (kc2 KC2-A, R10) since a K flow's unmet expectation shows the end it failed on: its
-/// `kink-k-ends/1` difference has `configuration`, the end printed as kill evidence prints a value
-/// (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow with no unmet K flow
-/// expectation gives version 26's document but for its version. (The check document states no
-/// declared class, so D5's null `reason_text` does not reach it.)
-/// 28 (kc3, KC3-A) since kink-flow's own front end compares a K flow's implementation of
-/// `kink-implementation/5` by end views of K cells (`crate::own_vocabulary`, `compare` version
-/// 18): its `implementations` entry is `ok`, and the detail of an `unsupported-front-end` refusal
-/// of a K flow's implementation names what needs typed values, where version 27's said that a K
-/// flow is compared by acceptance and metric views alone. Every reason keeps its meaning; a flow
-/// none of whose implementations is refused on a K flow gives version 27's document but for its
-/// version.
-/// 29 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
-/// does not lower (`crate::pattern`, "Tokens and variables"): a K flow's case whose `[expect]
-/// ends` writes one is refused at stage `inputs` (`expectation-value`, the detail naming each
-/// such variable, its token and its cast), where version 28 admitted it and matched the variable
-/// against every end. Every reason keeps its meaning; a corpus with no such variable writes
-/// version 28's document but for its version.
-/// 30 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
-/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
-/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
-/// one is admitted where version 29 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside the reference's.
-/// Also in 30 (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
-/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
-/// is admitted where version 29 refused it (`inputs`/`expectation-value`), and an unmet
-/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
-/// expectations are all strings, over a definition that declares neither hook other than at the
-/// reference's signatures, writes version 29's document but for its version.
-pub const CHECK_VERSION: u64 = 30;
-
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it
 /// ([`Verb::manifest_refused`]), so each names the build as the verb's own documents do.
 fn header(spec: Value, programs: Vec<Value>, data: Value, result: Value) -> Value {
     crate::with_z3_build(json!({
         "schema": "kink-flow-check",
-        "version": CHECK_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "spec": spec,

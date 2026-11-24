@@ -874,7 +874,7 @@ fn a_horizon_is_recorded_and_a_moved_one_is_stale() {
     assert_eq!(first["lock"]["status"], "created", "{first:#}");
     let written = fs::read_to_string(&record).unwrap();
     let section = &written[written.find("[compare]\n").expect("a compare section")..];
-    assert!(section.contains("\nversion = 29\n"), "{section}");
+    assert!(!section.contains("\nversion = "), "{section}");
     assert!(
         section.contains("protocols = [\"kink-implementation/2\"]\n"),
         "{section}"

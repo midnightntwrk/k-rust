@@ -95,7 +95,6 @@ fn calc_is_admitted_with_every_program_ok_and_the_document_is_exact() {
         "result",
         "schema",
         "spec",
-        "version",
     ];
     if flow_support::z3_member().is_some() {
         expected.push("z3");
@@ -112,7 +111,6 @@ fn calc_is_admitted_with_every_program_ok_and_the_document_is_exact() {
         })
     );
     assert_eq!(document["schema"], "kink-flow-check");
-    assert_eq!(document["version"], 30);
     // Without --mutations no list is checked.
     for key in ["mutation_list", "mutations", "coverage"] {
         assert!(document[key].is_null(), "{key}");
@@ -618,7 +616,6 @@ fn check_reads_the_flows_the_command_line_names() {
     assert_eq!(code, Some(EXIT_UNASKED.into()), "{stdout}{stderr}");
     let document: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(document["schema"], "kink-flow-check", "{document:#}");
-    assert_eq!(document["version"], 30, "{document:#}");
     let flows = document["flows"].as_array().unwrap();
     assert_eq!(flows.len(), 2, "{document:#}");
     assert_eq!(flows[0]["flow"], calc.display().to_string(), "{document:#}");
@@ -837,7 +834,6 @@ fn check_resolves_every_mutation_and_runs_no_program() {
     );
     let (document, status) = check_list(&manifest, &mutations, None);
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
-    assert_eq!(document["version"], 30);
     assert_eq!(document["spec"]["outcome"], "admitted");
     assert_eq!(document["mutation_list"]["outcome"], "ok");
     // Nothing ran and nothing was written: no cache, so no unmatched-rule warning.
@@ -1039,7 +1035,6 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
     let (check, _) = check_list(&manifest, &mutations, None);
     assert_eq!(row(&check, "plus-literal")["outcome"], "ok", "{check:#}");
     let (document, _) = flow_support::corpus_run(&manifest, &mutations);
-    assert_eq!(document["version"], 57, "{document:#}");
     let plus = row(&document, "plus-literal");
     assert_eq!(
         (&plus["status"], &plus["reason"], &plus["direction"]),
@@ -2647,7 +2642,6 @@ fn a_generated_grammar_set_expands_into_rows_whose_ids_survive_an_edit_elsewhere
         .concat(),
     );
     let (check, _) = check_list(&manifest, &mutations, None);
-    assert_eq!(check["version"], 30, "{check:#}");
     let rows = check["mutations"]
         .as_array()
         .unwrap_or_else(|| panic!("{check:#}"));
@@ -2704,7 +2698,6 @@ fn a_generated_grammar_set_expands_into_rows_whose_ids_survive_an_edit_elsewhere
         json!({
             "set": "grammar",
             "grammar": "default",
-            "version": "kink-flow/grammar-set/v2",
             "form": "alternative-without-terminal",
             "effect": "widening",
             "site": "add",
@@ -3519,7 +3512,6 @@ fn a_flagged_definition_names_its_cause_chains_and_passes_check() {
     assert!(exclusions.short_circuit_flagged());
     assert_eq!(exclusions.definition_exclusion(), None);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 30);
     assert_eq!(document["spec"]["outcome"], "admitted");
     assert!(document["spec"]["exclusion"].is_null(), "{document:#}");
     for program in document["programs"].as_array().unwrap() {
@@ -4932,7 +4924,6 @@ fn check_reports_a_program_rejected_at_the_stage_it_states() {
         move || check(&manifest)
     });
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 30);
     let rows = document["programs"].as_array().unwrap();
     let outcome = |id: &str| {
         let row = rows.iter().find(|row| row["id"] == id).unwrap();
@@ -5116,7 +5107,6 @@ fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
     write(&manifest, &text);
     let (document, status) = check(&manifest);
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
-    assert_eq!(document["version"], 30, "{document:#}");
     assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
     assert_eq!(document["programs"], plain["programs"], "{document:#}");
     let entries = document["implementations"]

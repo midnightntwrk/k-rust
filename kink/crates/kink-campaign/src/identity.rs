@@ -329,7 +329,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 55] = [
+pub const OUTSIDE_IDENTITY: [Outside; 39] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -493,25 +493,6 @@ pub const OUTSIDE_IDENTITY: [Outside; 55] = [
     },
     Outside {
         krate: "kink-flow",
-        constant: "OUTCOME_SCHEMA_VERSION",
-        reason: "what a tier-1 outcome record means: a member of the tier-1 context, the only store \
-                 of outcome records, which the reader requires to equal this build's context",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "OUTCOMES_VERSION",
-        reason: "the tier-1 outcome file's format, which its reader requires (outcomes.rs)",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "MUTANT_ENDS_VERSION",
-        reason: "the mutant ends record's format and meaning (mutant_ends.rs, PJ-11): a member of \
-                 the store's context (`ends_schema`), which also holds `kink_build` and the whole \
-                 identity, and of every record, both of which the reader requires; no status is \
-                 decided from a record",
-    },
-    Outside {
-        krate: "kink-flow",
         constant: "MUTANT_ENDS_DOMAIN",
         reason: "the domain of a mutant ends record's digest: the reader recomputes it from the \
                  record (mutant_ends.rs MutantEnds::digest) and reads a record only under a \
@@ -536,28 +517,11 @@ pub const OUTSIDE_IDENTITY: [Outside; 55] = [
     },
     Outside {
         krate: "kink-flow",
-        constant: "RUN_VERSION",
-        reason: "the run document's format, which `kink-flow report` requires (report.rs \
-                 read_report)",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "FUZZ_VERSION",
-        reason: "the `fuzz` command's document format, an output nothing reads back; the command \
-                 decides no status, since kink's `run` proves each program it prints (fuzz.rs)",
-    },
-    Outside {
-        krate: "kink-flow",
         constant: "FILTER_VERSION",
         reason: "the composition of the witness filter `fuzz` runs inside its campaign (fz26 \
                  FZ-COMPARABLE-B), recorded in that campaign's identity: it decides only which \
                  candidates `fuzz` keeps, and kink's `run` proves each program it prints \
                  (fuzz_filter.rs, fuzz.rs)",
-    },
-    Outside {
-        krate: "kink-native",
-        constant: "REPORT_VERSION",
-        reason: "the format of kink-native's step-3 report, a diagnostic output nothing reads back",
     },
     Outside {
         krate: "kink-flow",
@@ -606,32 +570,9 @@ pub const OUTSIDE_IDENTITY: [Outside; 55] = [
     },
     Outside {
         krate: "kink-flow",
-        constant: "GRAMMAR_SET_VERSION",
-        reason: "the expansion of a generated grammar set (grammar_set.rs: its forms, its sites, \
-                 its rows' ids), named by `check`'s `grammar_sets` and each generated run row: it \
-                 keys no record, since a generated row's outcome records are keyed by its patch's \
-                 mutation identity, as every mutation's, and its lock row by its id, so a change \
-                 of the expansion changes which rows exist, which `--locked` reports",
-    },
-    Outside {
-        krate: "kink-flow",
         constant: "MUTATION_OPERATOR",
         reason: "the operator name of a written mutation's generation; what the mutation builds is \
                  its patch, which the mutation identity of the tier-1 key digests",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "ANSWER_SCHEMA_VERSION",
-        reason: "the pattern answer record's format and meaning (flow F-18): its reader requires it \
-                 in the record's key, which also holds `kink_build` and the whole identity, and \
-                 checks the record's digest under that key (query.rs read_record); a pattern answer \
-                 decides no status",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "COMPARE_VERSION",
-        reason: "the compare document's format (compare.rs): no command reads a compare document \
-                 back; its lock section is the verdicts rendering, versioned by VERDICTS_VERSION",
     },
     Outside {
         krate: "kink-flow",
@@ -687,58 +628,6 @@ pub const OUTSIDE_IDENTITY: [Outside; 55] = [
         constant: "PATTERN_RECORD_DOMAIN",
         reason: "the domain of a pattern answer record's digest (flow F-18): the reader recomputes \
                  it from the record under a key that holds `kink_build` (query.rs read_record)",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "QUERY_VERSION",
-        reason: "the query document's format (flow F-18): no command reads a query document back",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "PRUNE_VERSION",
-        reason: "the prune document's format (prune.rs): no command reads a prune document back; \
-                 it is computed from the coverage, run and query documents (a unique-cause \
-                 requirement's pairs from the coverage document's own combination rows) and the \
-                 cells it asks through run's and query's own code after every status is decided, \
-                 and decides none",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "CHECK_VERSION",
-        reason: "the check document's format: no command reads a check document back; check's \
-                 status decides no verdict, since `run` proves each mutation it reports (cli.rs)",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "ADMIT_VERSION",
-        reason: "the admit document's format (candidates.rs): no command reads an admit document \
-                 back, and admit writes nothing a later command reads but, with --compare, the \
-                 implementations' cached answers, compare's own records under compare's key \
-                 (IMPLEMENTATION_ANSWER_VERSION), which hold nothing of the admit document",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "ACCEPT_VERSION",
-        reason: "the accept document's format (accept.rs): no command reads an accept document \
-                 back; the snapshots accept writes are values compare reads as JSON values \
-                 (snapshot.rs), whatever the document's version",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "VERDICTS_VERSION",
-        reason: "the format of the verdicts rendering of a results or run document \
-                 (`--output verdicts`, verdicts.rs): no command reads it back, and it is printed \
-                 from a document after every status is decided",
-    },
-    Outside {
-        krate: "kink-flow",
-        constant: "COVERAGE_VERSION",
-        reason: "the coverage document's format (coverage.rs): its readers (its derived part, its \
-                 text and verdicts renderings) select it by its `schema` and read no version \
-                 back, and it is built from result records read only under keys that hold \
-                 `kink_build` and RESULT_SCHEMA_VERSION and, for the flips family, from outcome \
-                 records (outcomes.rs) read only under a context that holds `kink_build` and \
-                 OUTCOMES_VERSION, after every status is decided",
     },
     Outside {
         krate: "kink-corpus",

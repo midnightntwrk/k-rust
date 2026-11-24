@@ -229,23 +229,6 @@ pub const EXECUTION_DOMAIN: &str = "kink-flow/execution/v1";
 /// The kind of an execution digest that exists ([`execution_digest`]); its fallback's kind is
 /// [`SPEC_DOMAIN`].
 pub const EXECUTION_DIGEST_KIND: &str = EXECUTION_DOMAIN;
-/// The `outcome_schema` of every tier-1 context: what an outcome record means (flow README
-/// 7.5.3). v2: outcomes are recorded under the Z3 profile too, where the solver is
-/// resource-bounded and the context's budget names its units and Z3 build, so a record may hold
-/// an outcome that rests on solver answers. v3 (CF-33d): a record may hold an `unknown` outcome,
-/// one whose run is a function of the context (`crate::outcomes`, "Unknown outcomes"), with its
-/// cause. v4 (FB45-KINK): the context no longer names the mutants' work budget; it is a bound of
-/// polls, `max(work_factor × P, P_max)`, and each record names the polls of its run and serves
-/// exactly the bounds under which a request makes that run (`outcomes::RunPolls::serves`), so a
-/// record of a run that ended serves every `work_factor` it ends under. v5 (Foldiboy round 2,
-/// R2-1): a mutant's request may go on past its first decided difference (its program's stop
-/// set), and each record names its extent (`cut` or `complete`): a complete record serves every
-/// request, a cut one only a request its first difference may end (`crate::outcomes`, "Extent").
-/// v6 (Foldiboy round 3, R3-1 to R3-3): what a record's verdicts rest on moves (a kill at a mark
-/// stands on the facts known at its point, so a run whose request later finds a contradicted
-/// claim is no longer excluded on its own slots; a channel's count is decided where the mutant's
-/// path passes the baseline's closed count), and a record's request keeps `passed` and `past`.
-pub const OUTCOME_SCHEMA_VERSION: &str = "kink-flow/outcome/v6";
 /// Domain of the digest of a tier-1 context, which names its directory under `outcomes/`.
 pub const OUTCOME_CONTEXT_DOMAIN: &str = "kink-flow/outcome-context/v1";
 /// Domain of a mutation's position-free identity (flow README 7.5.4).
@@ -505,10 +488,10 @@ pub fn mutant_ends_context(outcome: &Value, execution: ExecutionDigest) -> Value
         for member in PROJECTION_MEMBERS {
             members.remove(member);
         }
-        members.remove("outcome_schema");
+        // The store the context is of, so its digest is never an outcome context's.
         members.insert(
             "ends_schema".into(),
-            json!(crate::mutant_ends::MUTANT_ENDS_VERSION),
+            json!(crate::mutant_ends::MUTANT_ENDS_SCHEMA),
         );
         members.insert("execution_digest".into(), execution.value());
     }
@@ -550,7 +533,6 @@ pub fn outcome_context(
     // request makes that run (`outcomes::RunPolls::serves`).
     let budget = budget_value(budget);
     let mut context = json!({
-        "outcome_schema": OUTCOME_SCHEMA_VERSION,
         "kink_build": kink_build.to_string(),
         // kink's semantics identity (kink-campaign `identity`, packet CACHE-ID): the k-rust
         // revision, the result schema, claim removal (re-pin R0c-fix-2), the consistency check

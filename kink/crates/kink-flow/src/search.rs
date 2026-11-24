@@ -217,7 +217,7 @@ use crate::{
     projected::{self, Judge, ProjectionStatus, Verdict},
     reparse,
     report::{
-        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, RUN_VERSION, WORK_BUDGET_REASON, action,
+        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, WORK_BUDGET_REASON, action,
         action_spelled, claims_value, executed_cause, horizon_reason, matrix, observation_slot,
         observation_verdict, open_application_cause, refused_action, rules_value, slots_value,
         specification_diagnostics_value, survivor_horizons, survivors, typing_diagnostics_value,
@@ -8002,7 +8002,6 @@ fn document(
         .collect::<Map<_, _>>();
     let mut document = crate::with_z3_build(json!({
         "schema": RUN_SCHEMA,
-        "version": RUN_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "result_schema_version": RESULT_SCHEMA_VERSION,
@@ -8093,7 +8092,6 @@ fn run_document_build() -> Value {
 pub fn mutation_list_refused(detail: &str, schedule: ScheduleMode) -> Value {
     crate::with_z3_build(json!({
         "schema": RUN_SCHEMA,
-        "version": RUN_VERSION,
         "schedule": schedule_name(schedule),
         "matrix": null,
         "k_rust_revision": crate::k_rust_revision(),
@@ -8110,7 +8108,6 @@ pub fn mutation_list_refused(detail: &str, schedule: ScheduleMode) -> Value {
 pub fn lock_refused(path: &Path, detail: &str, schedule: ScheduleMode) -> Value {
     crate::with_z3_build(json!({
         "schema": RUN_SCHEMA,
-        "version": RUN_VERSION,
         "schedule": schedule_name(schedule),
         "matrix": null,
         "k_rust_revision": crate::k_rust_revision(),

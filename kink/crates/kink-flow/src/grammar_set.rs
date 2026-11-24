@@ -63,18 +63,6 @@ use kink_patch::{
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The expansion of a generated grammar set: the forms it takes (kink-patch
-/// `GrammarForm::DEFAULT`, or the forms the list names), what each generates, the sites it selects
-/// (the syntax module's import closure) and the rows' id scheme (module documentation). It keys no
-/// record: a row's outcome records are keyed by its patch's identity and its lock row by its id,
-/// so a change of the expansion changes which rows exist. v2 (PJ-35, U35d): a list names the forms
-/// (`grammar = { forms = [...] }`, any of `GrammarForm::ALL`); `merge-alternative` is no form, so
-/// the default set has no row of it; `alternative-without-terminal` inserts its copy as a macro of
-/// the production with its rule, so a row of that id is another mutant; priority and
-/// associativity sites and `change-terminal` and `change-associativity` variants are keyed by
-/// their content.
-pub const GRAMMAR_SET_VERSION: &str = "kink-flow/grammar-set/v2";
-
 /// One row a set expands into: a mutation of the list as `run` and `check` read it.
 #[derive(Clone, Debug)]
 pub struct GeneratedRow {
@@ -155,7 +143,6 @@ pub fn expand(manifest: &FlowManifest, loaded: &LoadedSource, set: &GrammarSet) 
     let mut summary = json!({
         "id": set.id,
         "grammar": set.set.value(),
-        "version": GRAMMAR_SET_VERSION,
         "modules": [],
         "forms": [],
         "refusal": null,
@@ -477,7 +464,6 @@ fn refused_row(set: &GrammarSet, refusal: InvalidMutation) -> GeneratedRow {
         generated: json!({
             "set": set.id,
             "grammar": set.set.value(),
-            "version": GRAMMAR_SET_VERSION,
         }),
     }
 }
@@ -521,7 +507,6 @@ fn generated_row(
     let generated = json!({
         "set": set.id,
         "grammar": set.set.value(),
-        "version": GRAMMAR_SET_VERSION,
         "form": form.name(),
         "effect": effect_name(form.effect()),
         "site": site,

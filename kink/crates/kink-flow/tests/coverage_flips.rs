@@ -311,33 +311,6 @@ fn an_undecodable_coverage_lock_refuses_the_command() {
     }
 }
 
-/// Under `--locked`, a coverage lock of another version of the rendering is refused before
-/// admission, exit 2, naming the command that rewrites it without `--locked`: the check could
-/// only find it stale.
-#[test]
-fn a_coverage_lock_of_another_version_is_refused_under_locked() {
-    let dir = guards("other-version");
-    let lock = dir.join("kink.lock");
-    let text = "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"coverage\"\n\n\
-                [arguments]\n\"rule:GUARDS.wake\" = \"text\"\n";
-    fs::write(&lock, text).unwrap();
-    let path = lock.to_str().unwrap();
-    let (document, status) = coverage(&dir, &["--lock", path, "--locked"], Derived::default());
-    assert_eq!(status, EXIT_UNASKED, "{document:#}");
-    assert_eq!(document["lock"]["outcome"], "refused", "{document:#}");
-    assert_eq!(
-        document["lock"]["detail"],
-        format!(
-            "{path}: it is recorded at version 23 of the verdicts rendering, and this build writes \
-             version {}, so --locked cannot find it current; run `kink-flow coverage` without \
-             --locked once to rewrite it, and review its diff",
-            kink_flow::verdicts::VERDICTS_VERSION
-        )
-    );
-    assert!(document.get("programs").is_none(), "{document:#}");
-    assert_eq!(fs::read_to_string(&lock).unwrap(), text);
-}
-
 mod kink_tier {
     use super::*;
 
@@ -1152,7 +1125,6 @@ fn a_kill_job_of_a_refused_or_unknown_flip_is_refused() {
     };
     let (document, status) = fuzz("flip--wake--I", Derived::Flips(&list));
     assert_eq!(status, kink_flow::cli::EXIT_UNASKED, "{document:#}");
-    assert_eq!(document["version"], 21, "{document:#}");
     let job = &document["job"];
     assert_eq!(
         (&job["kind"], &job["flip"], &job["status"], &job["outcome"]),

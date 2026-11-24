@@ -95,46 +95,6 @@ use std::path::{Path, PathBuf};
 /// The schema of the accept document.
 pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 
-/// The accept document's version: its keys and their meanings. 2 (KCore feedback kc1, D1): a
-/// case rejected before it runs is `skipped`, reason `rejected-before-run`, and decides no exit
-/// status, where version 1 made it `not-accepted` (exit 3); `summary` adds `skipped`, and the
-/// text's last line names no implementation, `accept P: ...`, for a definition metric (D2), where
-/// version 1 printed `accept P (): ...`.
-/// 3 (KC-A) since a K flow's comparison runs where every compared implementation is compared by
-/// acceptance alone (`crate::own_vocabulary`, `compare` version 16), so a snapshot view of an
-/// `accepts` projection on a K flow is accepted where version 2 refused the command
-/// (`unsupported-front-end`); a flow a front end binds gives version 2's document but for its
-/// version.
-/// 4 (kc2, R11) since an implementation of `kink-implementation/4` may answer `unavailable`
-/// (`compare` version 17): a case whose answer it is is `not-accepted` with the reason
-/// `unavailable` and the implementation's reason as its detail, as a case whose command cannot
-/// be started is with the reason `spawn`, and its file is left as it is; a flow without an
-/// implementation of the fourth protocol gives version 3's document but for its version.
-/// 5 (kc3, KC3-A) since an implementation of `kink-implementation/5` may answer `exhausted`
-/// (`compare` version 18): a case whose answer it is is `not-accepted` with the reason
-/// `exhausted` and the implementation's reason as its detail, as a case whose answer is
-/// `unavailable` is, and its file is left as it is; a flow without an implementation of the fifth
-/// protocol gives version 4's document but for its version.
-/// 6 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
-/// does not lower (`crate::pattern`, "Tokens and variables"), as in `compare` version 21: on a K
-/// flow a case whose answer's cell or reason text writes one is `not-accepted` (`malformed`) with
-/// a detail naming each such variable, its token and its cast; a case whose `[expect] ends`
-/// writes one is refused at admission; and a domain pattern that writes one leaves the
-/// membership it decides undecided (`domain-undecided`). A corpus and answers with no such
-/// variable write version 5's document but for its version.
-/// 7 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
-/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
-/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
-/// one is admitted where version 6 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside the reference's.
-/// Also in 7 (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
-/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
-/// is admitted where version 6 refused it (`inputs`/`expectation-value`), and an unmet
-/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
-/// expectations are all strings, over a definition that declares neither hook other than at the
-/// reference's signatures, writes version 6's document but for its version.
-pub const ACCEPT_VERSION: u64 = 7;
-
 /// The outcome of a case rejected before it runs (module documentation, "Cases rejected before
 /// they run").
 const SKIPPED: &str = "skipped";
@@ -176,7 +136,6 @@ pub struct AcceptOptions {
 fn refused(options: &AcceptOptions, stage: &str, reason: &str, detail: &str) -> Value {
     json!({
         "schema": ACCEPT_SCHEMA,
-        "version": ACCEPT_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "projection": options.projection,
         "implementation": null,
@@ -311,7 +270,6 @@ pub fn command(
     let (compared, observed) = crate::compare::observed_snapshots(&selected, &compare, vocabulary);
     let mut document = json!({
         "schema": ACCEPT_SCHEMA,
-        "version": ACCEPT_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "projection": projection.name,
         "implementation": producer.name,
@@ -427,7 +385,6 @@ fn definition(
     }
     let mut document = json!({
         "schema": ACCEPT_SCHEMA,
-        "version": ACCEPT_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "projection": projection.name,
         "implementation": null,

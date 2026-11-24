@@ -189,145 +189,8 @@ mod explain;
 /// manifest has them, and each row names its route (`route`: `search` or `stopped-run`); a hit's
 /// witness on the stopped route has `rules` null.
 pub const QUERY_SCHEMA: &str = "kink-flow-query";
-/// Version 6 names each finding of the full critical-pair check by its kind, sentences and a digest
-/// of its compiled sentences (`root:A,B#D`, k-rust-backend `data_term::names`) where it named it by
-/// generated-K positions, gives each finding its `sentences` (`{part, at}`, `at` information only),
-/// and refuses a `[spec] assume_joined` name with one of the reasons `malformed`, `position-name`,
-/// `unnamed-sentence`, `no-digest`, `changed`, `no-finding`, `decided` or `ambiguous` where it
-/// refused `name-refused` (KINK-FINDING-NAMES).
-/// Version 7 (FB54-WITNESS) makes every pattern an obligation of the corpus: `obligations`, one
-/// per selected pattern (`{id, status, witness, recorded_witness, witness_change, hitters,
-/// unanswered, expect, expectation, clock_stopped}`, module docs), each row's `clock_stopped`,
-/// `full` and, with `--lock`, `lock`. A pattern without `programs` is asked until its first hit
-/// (its recorded witness first, then corpus order) unless `--full`, where version 6 asked every
-/// program, so `rows` holds only the pairs asked; a pattern with `programs` is also asked for
-/// its obligation.
-/// Version 8 (FB-51) prints a hit's witness for a reader (`crate::pattern::rendered_witness`): the
-/// state `{cells: [{path, named, value}]}`, the cells the pattern names in full as K text and every
-/// other shortened by its structure (`crate::evidence`, "A query witness"), each binding's
-/// `variable` by its name and its `value` printed likewise, `rendering` `k`, where version 7 gave
-/// the state and the bindings as KORE text cut to 4000 characters (`{kore, truncated}`). A
-/// `--verify` mismatch keeps the witnesses' facts, KORE text in full, since two witnesses may
-/// differ in a cell the printing shortens. A pattern that does not parse and writes a cell tag
-/// that is no cell of the configuration names it, and the configuration's cells, in its `cause`
-/// (FB-53).
-/// Version 9 answers a chain pattern (`steps`): its entry in `patterns` carries `steps`
-/// (`[{pattern, unless, kore, unless_kore}]`, each step's and its `unless`'s text and compiled
-/// target) with `pattern` and `kore` null and `digest` the chain's digest, each of its rows names
-/// the route `chain-run`, and a hit's witness also lists `steps` (`[{step, depth, state,
-/// bindings, rendering}]`, each step's state printed with the cells that step names in full),
-/// with `bindings` every variable of the chain's steps once and `rules` null. A version 8 list
-/// holding a chain was refused (`pattern_list`); a single pattern's entry, rows and witness are
-/// as in version 8.
-/// Version 10 (FB50-EXPLAIN) explains a failed answer (module docs, "Explanations"): every row
-/// and every obligation carries `explain`, null except on a refuted claim's row and on an open
-/// obligation whose pattern does not `expect = "no"`, where it is `{form, parts, leads}` (a
-/// chain's also `prefix` and `step`); the document carries `explanations` (`{enabled, asked,
-/// from_cache, records_written}`), and a `--verify` mismatch of a derived pattern's record names
-/// the part (`explain`). Every answer, exit status, lock row and key of a version 9 document is
-/// unchanged.
-/// Version 11 names where each pattern is written: every entry of `patterns` carries `source`,
-/// `{file}` for a pattern of a kink pattern list (its path relative to the manifest's directory,
-/// as `[[patterns]] files` matched it or as the command line names a list inside that directory,
-/// else as the command line names it), `{krs, item, file, line}` for one a front end compiled
-/// from a KRS patterns package (`[[patterns]] krs`), and null for a list given to the library as
-/// text ([`crate::pattern::PatternSource`]). The patterns asked are the list the command line
-/// names, else the patterns the manifest declares ([`crate::pattern::declared_patterns`]); a
-/// refusal of the declared patterns is the `pattern_list` refusal a list's is. Every answer, exit
-/// status, lock row and key of a version 10 document is unchanged.
-/// Version 12 (CHAIN-STOPLESS-WORK) bounds every chain run by its work budget,
-/// `max(work_factor × P, P_max)` polls (`crate::pattern::ChainWork`): a chain's row may answer
-/// `unknown` where a version 11 run went on until it ended or `time_ms` stopped it, its cause
-/// naming the bound and `[budget] work_factor`; such a row is read from the cache (`cached`
-/// true) on the next query, and its `clock_stopped` is `baseline` where the clock stopped a
-/// baseline run of the command. A chain on a corpus none of whose programs has a comparable
-/// baseline is not run and is `unknown` (`no-work-bound`). A chain's key names the bound
-/// (`budget.max_polls`), so every chain answer is asked again once. Every single pattern's
-/// answer, row and witness is unchanged.
-/// 13 since, in a definition that declares ends, program rows carry their ends' declared classes
-/// and `declared_end`, as the run document's do; a definition that declares none writes the
-/// document it wrote, but for `version`.
-/// 14 since the row of a case whose case document states `provenance` carries it, as the run
-/// document's does; a corpus that states none writes the document it wrote, but for `version`.
-/// 15 since a flow that declares `[[projection]]` names its projections (`projections`, as the
-/// run document does): a pattern's answer is a fact of the definition's run, which no projection
-/// changes, but each program row reads its result record, which keeps the cells the projections
-/// compare; a flow that declares none writes the document it wrote, but for `version`.
-/// 16 since a program whose entry states that it must be rejected before it runs has the class
-/// `rejected` or `accepted` in `programs`, as in the run document, no pattern is asked of it
-/// (no row; an obligation is `open` when every other program answered a final `no`), and a
-/// claim naming it refuses the pattern list; a flow whose entries state no rejection writes the
-/// document it wrote, but for `version`.
-/// 17 (Foldiboy round 2, R2-2) since `--locked` that finds the whole section stale gives
-/// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
-/// values are written ("The corpus record"); every other document is version 16's but for its
-/// version.
-/// 18 (feedback R4) reads a K flow's case expectation as K patterns over its end
-/// (`crate::expect::ends`): a case stating `ends` is admitted where version 17 refused it
-/// `typed-expectation`, its row carries `expectation`, and a pattern that does not lower
-/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
-/// 17's document but for its version.
-/// Still 18 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
-/// kink-flow's own front end then fills program rows' `declared` and `declared_end` as a front end
-/// that reads declared ends does, with the same keys and meanings, and admission may refuse the
-/// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
-/// `[[end]]` did not decode before, so no document written before changes.
-/// 19 (kc2 KC2-A, D5 and R10) since a refused end with no reason function states no reason, so
-/// a program row's end summary has `reason_text` null where version 18 wrote `""` (`reason` was
-/// null already), under either front end; and since a K flow's unmet expectation shows the end it
-/// failed on: its `kink-k-ends/1` difference has `configuration`, the end printed as kill evidence
-/// prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`, as in the run
-/// document's version 54. A flow with no such refused end and no unmet K flow expectation gives
-/// version 18's document but for its version.
-/// 20 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
-/// does not lower (`crate::pattern`, "Tokens and variables"): such a pattern of the list, or a
-/// chain one of whose steps or `unless` writes one, is `invalid-pattern` (the detail naming each
-/// such variable, its token and its cast) and is asked of no program, where version 19 asked it
-/// and the variable matched every term; and a K flow's case whose `[expect] ends` writes one is
-/// refused (`inputs`/`expectation-value`), as in the run document's version 56. A corpus with no
-/// such variable writes version 19's document but for its version.
-/// 21 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
-/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
-/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
-/// one is admitted where version 20 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside the reference's.
-/// Also in 21 (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
-/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
-/// is admitted where version 20 refused it (`inputs`/`expectation-value`), and an unmet
-/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
-/// expectations are all strings, over a definition that declares neither hook other than at the
-/// reference's signatures, writes version 20's document but for its version.
-pub const QUERY_VERSION: u64 = 21;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
-/// The record's format and what its answers mean: it changes whenever what counts as a hit or a
-/// no changes (v2, flow F-18 tail: a matched state holding a term-level `\and` is not a hit; v3,
-/// fz26 KRUST-ANYWHERE-HEAD: a matched state is defined when k-rust's `ground_defined` holds,
-/// which also accepts an irreducible `value-production` application such as SIMPLE's `a[4]`; v4,
-/// KINK-R4: a match is no hit when the search left a hook application unevaluated, its
-/// `unsupportedHooks` or `allowanceRefusals` list not empty, so a v3 `hit` may no longer be one;
-/// an exploration with such a list is not complete, so a v3 `no` may no longer be one either; and
-/// a `no` needs the definition to have data, its check complete as well as finding-free; v5, kink27
-/// R3-CENSUS-RUNLEVEL: a `no` also needs the search's `implementationChosenValues` empty, since
-/// k-rust's classes are judged per run rather than by the census, so a v4 `no` may no longer be
-/// one; v6, CF-03: on a definition whose short-circuit analysis flags a rule, a `no` needs the
-/// search's `shortCircuitReadings` list to hold no entry that counts, as a run's list is judged,
-/// where before no `no` was given on such a definition, and an initial state that applies a
-/// reading-dependent function is judged by the same list on every definition, as a run's is; a
-/// `no` may now be given where a v5 answer was `unknown`, and a `hit` is unchanged; v7: answers
-/// are stored under the Z3 profile too, where the solver is resource-bounded and the key's budget
-/// names its units and Z3 build, so a record may hold an answer that rests on solver answers; v8,
-/// KINK-query-no-z3: a `no` is given under the Z3 profile too, on a completed search that received
-/// no undecided solver answer, so a `no` may now be given where a v7 answer was `unknown`, and a
-/// stored `no` stands for a search that counted none; the stopped route's records are v8 too:
-/// their key holds a `stop`, which no earlier record's does, so no stored answer changes meaning;
-/// v9, FB-51: a hit's witness is kept as facts, `{depth, state, bindings, rules}`, the state and
-/// each binding as whole KORE text, where a v8 witness held the text cut to 4000 characters and a
-/// rendering; the answers mean what they meant; v10, CHAIN-STOPLESS-WORK: a record holds
-/// `cause`, which its digest covers, null for a hit and a `no`; a chain's record may hold an
-/// `unknown`, the answer of a run its bound of polls cut, with its cause, and a chain's key names
-/// that bound, `budget.max_polls`; a hit and a `no` mean what they meant).
-pub const ANSWER_SCHEMA_VERSION: &str = "kink-flow/pattern-answer/v10";
 /// Domain of a record's digest.
 pub const PATTERN_RECORD_DOMAIN: &str = "kink-flow/pattern-answer/v1";
 /// The cache's directory in the cache directory.
@@ -372,7 +235,6 @@ pub fn answer_key(
     stop: Option<Value>,
 ) -> Value {
     let mut key = json!({
-        "schema_version": ANSWER_SCHEMA_VERSION,
         "lowering": LOWERING_VERSION,
         "k_rust_revision": K_RUST_REVISION,
         "kink_build": build.to_string(),
@@ -2002,7 +1864,6 @@ fn document(
         .collect::<Vec<_>>();
     crate::with_z3_build(json!({
         "schema": QUERY_SCHEMA,
-        "version": QUERY_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "kink_build": kink_campaign::kink_build().map_or(Value::Null, |b| json!(b.to_string())),
@@ -2049,7 +1910,6 @@ fn refused_document(record: &AdmissionRecord) -> Value {
 pub fn pattern_list_refused(error: &ManifestError) -> Value {
     crate::with_z3_build(json!({
         "schema": QUERY_SCHEMA,
-        "version": QUERY_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "pattern_list": {"outcome": "refused", "detail": error.to_string()},

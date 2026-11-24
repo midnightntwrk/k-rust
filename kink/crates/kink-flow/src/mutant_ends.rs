@@ -72,12 +72,6 @@ use std::{
 
 /// The `schema` field of a mutant ends record.
 pub const MUTANT_ENDS_SCHEMA: &str = "kink-flow-mutant-ends";
-/// The format and meaning of a mutant ends record: the `version` of every record and the
-/// `ends_schema` of every context, so a change moves the directory too. v2 (Foldiboy round 2,
-/// R2-1): a record holds the ends of the mutant's request, which goes on past its first decided
-/// difference where its program's stop set needs it ([`MutantEnds::of_request`]), and a request
-/// proven never to end has the empty set of ends, complete.
-pub const MUTANT_ENDS_VERSION: &str = "kink-flow/mutant-ends/v2";
 /// Domain of a mutant ends record's integrity digest.
 pub const MUTANT_ENDS_DOMAIN: &str = "kink-flow/mutant-ends-record/v1";
 /// The store's directory in the cache directory.
@@ -461,7 +455,6 @@ impl MutantEndStore {
         let value = kink_patch::parse_json(&text).ok()?;
         let identity = identity.to_string();
         let current = value["schema"] == MUTANT_ENDS_SCHEMA
-            && value["version"] == MUTANT_ENDS_VERSION
             && value["context_sha256"] == self.context_sha256.as_str()
             && value["mutation_identity"] == identity.as_str()
             && value["program_digest"] == program;
@@ -487,7 +480,6 @@ impl MutantEndStore {
         for (program, record) in records {
             let mut value = record.payload();
             value["schema"] = json!(MUTANT_ENDS_SCHEMA);
-            value["version"] = json!(MUTANT_ENDS_VERSION);
             value["context_sha256"] = json!(self.context_sha256);
             value["mutation_identity"] = json!(identity_text);
             value["program_digest"] = json!(program);
@@ -661,7 +653,6 @@ mod tests {
             digest: kink_patch::sha256(b"definition"),
         };
         let outcome = json!({
-            "outcome_schema": "kink-flow/outcome/v5",
             "kink_build": "b",
             "kink": {"one_sided": 5},
             "profile": "portable",
@@ -681,7 +672,7 @@ mod tests {
         assert_eq!(
             context,
             json!({
-                "ends_schema": MUTANT_ENDS_VERSION,
+                "ends_schema": MUTANT_ENDS_SCHEMA,
                 "kink_build": "b",
                 "kink": {"one_sided": 5},
                 "profile": "portable",

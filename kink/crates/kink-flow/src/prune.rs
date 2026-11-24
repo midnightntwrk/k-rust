@@ -348,73 +348,6 @@ use std::path::{Path, PathBuf};
 
 /// The `schema` of the prune document.
 pub const PRUNE_SCHEMA: &str = "kink-flow-prune";
-/// The version of the prune document. Version 2 asks the `mutations` and `patterns` rows lazily
-/// unless `--full` (module docs, "Lazy cells"), with the same decisions, and names what the
-/// evidence holds: the document's `mode` (`lazy` or `full`); each family's `list` (`{path,
-/// corpus_own}`, the `mutations` and `patterns` families) and `complete`; each `redundant`
-/// entry's obligations and unknown cells with `complete`, and its `unasked`; `unanswered`'s
-/// `complete`; `accounting.cells`; and the limit `lazy` of a lazy report. Every field of
-/// version 1 keeps its name and, under `--full`, its value. Version 3 reads a unique-cause
-/// requirement as a pair obligation (module docs, "Pair obligations"), which a pair of cases
-/// may discharge together, where version 2 read its covering list as single dischargers and
-/// could call both cases of its only pair redundant: its entries of a `redundant` case's
-/// `obligations` and `unknown` name the pairs that hold without the case (`pairs`, each
-/// `{held, refuted}`) in place of `others` and `dischargers`, and a kept case's reason may be
-/// `unknown-partner` (`{reason, family, id, with}`). A corpus whose coverage has no unique-cause
-/// requirement gives version 2's document but for its version.
-/// Version 4 names the projections of a flow that declares `[[projection]]` (`projections`,
-/// [`FlowManifest::projections_value`]), as every kink-flow document does; a flow that declares
-/// none gives version 3's document but for its version.
-/// Version 5 keeps every case whose entry states that it must be rejected before it runs
-/// (classes `rejected` and `accepted`, PJ-32), with the reason `rejected-before-run`
-/// (`{reason, class}`), and asks no cell of it; a flow whose entries state no rejection gives
-/// version 4's document but for its version.
-/// Version 6 reads the `mutations` obligations of a flow that declares `[[projection]]` as
-/// (mutation, projection) pairs, one per projection `[run] projections` lists (module docs,
-/// "Projections"): each entry and reason naming one has `projection`, and a run row of the
-/// record moves where its killer under a projection is removed (`lock`). It reads a grammar
-/// mutation's row whole (module docs, "Grammar mutations"), and `expect = { default =
-/// "survive" }` in a flow that declares no projection as `expect = "survive"`. A flow that
-/// declares no projection and whose list has neither gives version 5's document but for its
-/// version.
-/// Version 7 prunes several flows that read one corpus root (module docs, "Several flows"): its
-/// document names each flow in every entry and reason naming an obligation or keeping a case
-/// (`flow`), each case's class per flow (`classes`), each flow's `spec`, `families`,
-/// `accounting` and `projections` (`flows`), the order `reverse-flow-manifest`, the scope of the
-/// flows given (`flow_only: false`, `flows`) and the limit `flows`; a refusal names its flow
-/// (`refused.flow`). A flow named by its manifest alone reads the lists `[mutations] lists`
-/// names (`families[].list.declared`). A prune of one flow given its list gives version 6's
-/// document but for its version.
-/// Version 8 (Foldiboy round 2, R2-1) reads each kill cell as the run document's version 49
-/// gives it: a cell under a projection that reads less than the search's slots is judged from
-/// the mutant's run past its first decided difference, so it may be a kill or an agreement where
-/// it was unknown, and a cell of a mutant whose one path returns to an earlier state of itself
-/// with nothing new observed is a kill where its baseline has ends. A flow without `[observe]`
-/// gives version 7's document but for its version.
-/// Version 9 (Foldiboy round 3, R3-1 and R3-3) reads each kill cell as the run document's version
-/// 50 gives it: a kill at a mark stands on the facts known at its point (a claim the request found
-/// contradicted past it no longer makes the cell unknown), and a cell under a definition metric
-/// is a kill where the mutant's one path passes the baseline's closed count. A flow without
-/// `[observe]` gives version 8's document but for its version.
-/// Version 10 (R23) since a K pattern that writes a variable spelled as a token of a sort where it
-/// stands does not lower (`crate::pattern`, "Tokens and variables"): a pattern of the list
-/// pruned against, or a domain pattern, that writes one is `invalid-pattern`, as in the query
-/// document's version 20, where version 9 read its hits, and a K flow's case whose `[expect]
-/// ends` writes one is refused at admission, as in the run document's version 56. A corpus with
-/// no such variable gives version 9's document but for its version.
-/// Version 11 (KN-1) since rule H of the declaration census passes `STRING.token2string` at
-/// `(T) -> String` and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the
-/// definition with no sort hook (kink-native `census::natural_token_hook`, census v3): a
-/// specification that declares one is admitted where version 10 refused it at stage
-/// `declaration-census` (`vi-t13`), and the detail of a refusal of either hook at another sort
-/// names that signature beside the reference's. Also in 11 (KN-1): an element of a K flow's
-/// `[expect] ends` may state cells by name and content, `{ cells = { <cell> = "<content>" } }`
-/// (`crate::expect::ends::EndPattern`): a case stating one is admitted where version 10 refused it
-/// (`inputs`/`expectation-value`), and an unmet expectation's `kink-k-ends/1` difference prints the
-/// element as the table written. A corpus whose expectations are all strings, over a definition
-/// that declares neither hook other than at the reference's signatures, writes version 10's
-/// document but for its version.
-pub const PRUNE_VERSION: u64 = 11;
 
 /// The order the removable set is built in (`removable.order`, module docs).
 pub const REVERSE_MANIFEST_ORDER: &str = "reverse-manifest";
@@ -1998,7 +1931,6 @@ fn scope(corpus: &crate::manifest::CorpusSection) -> Value {
 fn header() -> Value {
     crate::with_z3_build(json!({
         "schema": PRUNE_SCHEMA,
-        "version": PRUNE_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
     }))
@@ -2018,7 +1950,6 @@ fn refused(family: &str, document: Option<&Value>, detail: &str) -> (Value, u8) 
 pub fn manifest_refused(error: &crate::ManifestError) -> Value {
     let mut document = crate::cli::manifest_refused(error);
     document["schema"] = json!(PRUNE_SCHEMA);
-    document["version"] = json!(PRUNE_VERSION);
     document
 }
 

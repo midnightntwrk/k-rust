@@ -14,7 +14,6 @@
 //! [coverage]
 //! # The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
 //! # ...
-//! version = 29
 //! profile = "z3"
 //! z3_version = "5.3.3.0 430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e 430d19e"
 //! z3_library_sha256 = "7ca2ea1f27e40c86269d6ff7f0e82293708253cb05dbec094c90b08c4ec04d31"
@@ -191,137 +190,6 @@ use std::fmt::Write as _;
 
 /// The `schema` of the rendering.
 pub const VERDICTS_SCHEMA: &str = "kink-flow-verdicts";
-/// The version of the rendering: 1, the first; 2 since CF-23 added the header's `schedule` (run
-/// documents) and `profile`, and a full run's `killed_by`; 3 since a mutation's `status` names
-/// the runner status version 2 rendered `invalid` `not-admitted` (run document version 18), so a
-/// lock that moves from one name to the other shows a new version, not a moved verdict; 4 since
-/// the header's `krs_annotation` names the front end's annotation version, which a rule's KRS
-/// item is spelled by, so that a lock whose names move with the annotation shows why; 5 since an
-/// `invalid-mutation` or `not-admitted` mutation has its `reason`; 6 since a killed mutation of a
-/// run has its `killer` under both schedules (the recorded killer while it kills, else the first
-/// in the search's order), the header no longer names the schedule, a run rendering no longer has
-/// `krs_annotation`, and a refused lock has its `[lock]` section; 7 since a `results` rendering
-/// lists each fired or matched rule whose guard misses an outcome (`[[guard]]`); 8 since the
-/// header names the Z3 build under the Z3 profile (`z3_version`, `z3_library_sha256`), so that a
-/// lock whose verdicts moved with the solver build says why, and one recorded on another build is
-/// a finding under `--locked` ([`crate::lock`]); 9 since the `coverage` document replaces the
-/// `results` document: its rendering (`document = "coverage"`) gives the settings and each
-/// family's open obligations by id, and no case; 10 since a `coverage` rendering lists the open
-/// obligations of the syntax family (`[syntax]`), so that a lock that gains the section shows a
-/// new version, not a moved verdict; 11 since a `coverage` rendering whose flips ran lists each
-/// flip (`[[flip]]`) with its status, a refused flip's reason and a distinguished flip's killer,
-/// the recorded one while it kills, so that a `coverage.lock` records the flips' verdicts; 12 since
-/// a survivor some program of which agreed only up to its baseline's observation horizon (`[observe]`)
-/// has `horizon`, each such program's channels and the number of elements they agreed on, so that
-/// a lock shows when a survivor rests on a prefix; 13 since
-/// a `coverage` rendering lists each family's argued obligations (`argued`, beside `open`) and an
-/// argued flip has status `argued`, so that a lock records which obligations are argued rather
-/// than covered; 14 since each horizon names why its channel opened (`opening`: `bound`,
-/// `undecided-element`, `branch`, `undecided-path`, `cycle`), so that a lock shows whether a larger budget
-/// could observe more, and a `coverage` rendering gives an undistinguished flip that rests on a
-/// horizon its `horizon`; 15 since
-/// `[coverage] mcdc` is read: `mcdc` is the names or `true`, and a family
-/// with undecided obligations lists them (`undecided`, beside `open`, which leaves them out), so
-/// that a lock shows a pair the record cannot decide apart from one no program shows; 16 since a
-/// `coverage` rendering's `[rules]` lists the heating rules the compile generates from `strict`
-/// and `seqstrict` productions and `context` sentences by their ids
-/// (`rule:<production>:heat:<position>`), so that a lock that gains them shows a new version,
-/// not a moved verdict; 17 since a `coverage` rendering of a depth above 1 lists the open and
-/// argued rule windows (`[rule_windows]`, every open window, on the frontier or not), where such a
-/// document was refused before; 18 since such a rendering also lists the open and argued syntax
-/// paths (`[syntax_paths]`, every open path and joint field value, on the frontier or not), so a
-/// lock of depth above 1 shows a path opening or closing; a rendering of depth 1 is unchanged but
-/// for its `version` line; 19 since a function equation's guard outcomes, and so the
-/// `[[guard]]` entries and the open requirements of a `coverage` rendering, cover every
-/// application its left-hand side matches whose deciding priority group is its own, whether or
-/// not the run tried it there, so that a lock whose guard and requirement lists move for that
-/// reason shows a new version, not a corpus change; 20 since every array of strings or inline
-/// tables the rendering writes has one value per line, an empty one included (module
-/// documentation), so that a lock whose layout moves shows a new version; its values are
-/// unchanged; 21 since a `coverage` rendering lists each argued item with the standing of its
-/// argument (`[arguments]`, one line per item, an empty section where none is argued), so that a
-/// lock records what each argument rests on and a standing that moves makes it stale; 22 since an
-/// equation of a function only the manifest's invariants reach is no obligation (coverage
-/// document version 19), so that a lock whose open lists and flips move for that reason shows a
-/// new version, not a corpus change, and since an `[arguments]` line states the assumed findings
-/// a standing rests on (`"<id>" = "<standing>, assuming joined <name>, ..."`) and an argued
-/// item whose invariant is not shown to be a function is `unchecked`; a run rendering differs in
-/// its `version` line only.
-/// 23 since an `[arguments]` line names the assumed findings a standing rests on by their names of
-/// kind, sentences and digest (`root:A,B#D`, KINK-FINDING-NAMES), where 22 named them by
-/// generated-K positions, so that a lock whose arguments name findings shows a new version; a lock
-/// whose standings assume nothing differs in its `version` line only.
-/// 24 since a rendering is the corpus record's header and its command's section (FB48-NAMES,
-/// FB48-ONE-LOCK): the header is a comment saying what the file is and `schema`; the section,
-/// `[run]` or `[coverage]`, states its own `version`, `profile`, Z3 build and `krs_annotation`,
-/// opens with a comment naming the command whose verdicts it holds and what that command does with
-/// it as a lock, holds the command's tables under its own (`[run.spec]`, `[[run.mutation]]`,
-/// `[coverage.rules]`, `[[coverage.flip]]`), and writes a comment before its rows saying what a
-/// row and each status is, where 23 wrote one command's rendering at the top of its file with a
-/// `document`; a coverage section gives each argued item once, in its family's `argued`, with its
-/// standing (`{ id, standing }`; an argued flip's `standing` on its row), where `[arguments]`
-/// repeated the ids, gives each flip the condition it negates or the bit it toggles and the rules
-/// it edits, and no longer writes `[settings] tiers`, which `[coverage.flips] run` states. Under
-/// `--locked` a section of another version, or a lock before 24, is refused, naming the command
-/// that rewrites it ([`crate::lock`]).
-/// 25 since a record has a third section, `[compare]` (FB47-VERDICTS), `compare`'s verdicts, one
-/// `[[compare.verdict]]` per (implementation, program, view), and the record's comment names it:
-/// a `[run]` or `[coverage]` section differs in its `version` line only, and the record in its
-/// comment.
-/// 26 since a `[run]` section names the work budget its verdicts were decided under
-/// (`work_factor`, FB45-KINK: a mutant's run is bounded by `max(work_factor × P, P_max)` polls,
-/// and a run the bound cuts is `unknown`), and so does a `[coverage.settings]` table, for its
-/// flips: a lock says which budget its verdicts are complete to, and one written under another
-/// budget is stale. A program whose mutant run never ends is `unknown` where it was a `timeout`.
-/// 27 since a record has a fourth section, `[query]` (FB54-WITNESS), `query`'s obligations, one
-/// `[[query.pattern]]` per pattern of the list with its status and, for a hit, its recorded
-/// `witness`, and the record's comment names it: a `[run]`, `[coverage]` or `[compare]` section
-/// differs in its `version` line only, and the record in its comment.
-/// 28 since the header of a record whose flow names its definition (a KRS flow) states it
-/// (`definition = "PACKAGE:FACET"`, FLOW-NAMES-PACKAGE): every section is a function of that
-/// definition, and a command whose flow is for another is refused ([`crate::lock`]). Every
-/// section differs in its `version` line only, and the record of a K flow in nothing else.
-/// 29 since an implementation may be of a second protocol and compare traces
-/// (IMPLEMENTATION-TRACES): the header of a `[compare]` section names the protocols of its
-/// implementations (`protocols = [..]`, where it named the one, `protocol`), a trace view's row
-/// may have the verdict `agree-up-to` with its `horizon` (canonical JSON, as `difference` is),
-/// which `--locked` compares, and the section's comments say what a verdict is, a test. A
-/// `[run]`, `[coverage]` or `[query]` section differs in its `version` line only; a `[compare]`
-/// section of implementations of the first protocol differs in its header only (its `version`
-/// line, its `protocols` line and its comments), every row being the bytes it was.
-/// A `[compare]` section's `[[compare.view]]` rows, each (implementation, view)'s `compared` and
-/// `agreeing` programs counted from its verdict rows, were added at 29 without a new version:
-/// they add rows to the compare section alone, and a new version would refuse every committed
-/// `[run]` and `[coverage]` section until rewritten. A compare section written before them
-/// (committed by a downstream corpus, Foldiboy round 2) is `stale` under `--locked`, exit 1,
-/// with every verdict unchanged: `lock.rendering_only` says so and `--locked` prints that no
-/// verdict moved ([`crate::lock`], R2-2), so the one rewrite it needs is told apart from a
-/// moved verdict.
-/// A snapshot view's rows (the verdict `pending`, the reason `snapshot-unreadable`, no
-/// `difference`) and the `[[compare.snapshot]]` counts after the
-/// `[[compare.view]]` rows (projections PJ-20) were added at 29 for the same reason: they occur
-/// only in the compare section of a flow with a snapshot projection, which no committed record
-/// has, and every other section is the bytes it was.
-/// A metric view's rows (the verdicts `improved`, `regressed`, `stayed` and `pending`, the
-/// reason `metric-unstated`) and the `[[compare.metric]]` counts after the
-/// `[[compare.snapshot]]` rows (projections PJ-21) were added at 29 for the same reason: they
-/// occur only in the compare section of a flow with a metric projection.
-/// A `[run]` row's `projections` (the mutation's status and killer under each projection `run`
-/// lists) and the `[[run.projection]]` counts were added at 29 for the same reason (projections
-/// PJ-11): only a flow that declares `[[projection]]` has them, no committed record's flow does,
-/// and a flow that declares none renders the bytes it rendered.
-/// A section's `[<command>.spec] hook_modules` (the identities of the hook modules the
-/// definition was run with, sorted, HM-41d) was added at 29 for the same reason: only a flow run
-/// with hook modules has it (a K flow's `[spec] hook_modules`, or the modules the krs front end
-/// builds for a package with a hooks crate), no committed record's flow is, and a flow without
-/// modules renders the bytes it rendered.
-/// A `[compare]` section's `[[compare.pair]]` rows (kc3, KC3-C: the verdict of each pair of
-/// implementations `agrees_with` declares, per program and view, after the `[[compare.verdict]]`
-/// rows, with the comment saying what one is) were added at 29 for the same reason: only a flow
-/// that declares `agrees_with` has them, no committed record's flow does, and every other section
-/// is the bytes it was. A new version would refuse every committed section under `--locked`
-/// until a run rewrote it, for rows none of them holds.
-pub const VERDICTS_VERSION: u64 = 29;
 
 /// The comment a record opens with, before its `schema`: what the file is, which section each
 /// command keeps, and that a command touches only its own, so that a reader of `kink.lock` needs
@@ -627,7 +495,6 @@ fn section(
             _ => RUN_PREAMBLE,
         },
     );
-    line(&mut text, "version", &VERDICTS_VERSION.to_string());
     if let Some(value) = document["profile"].as_str() {
         line(&mut text, "profile", &string(value));
     }
