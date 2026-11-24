@@ -7,6 +7,12 @@ The cases are an external test suite for any implementation of KORE's semantics.
 
 The expected result of each case is its ruling, derived from the K and KORE texts and written by hand in the case's `entry.toml`, with the sentences it rests on quoted by file and line (`SCHEMA.md`); where the text does not settle a point, the case is unsettled and names one reading per answer. Every implementation, the reference backends and `kore.k` itself among them, is evidence checked against the ruling: a result that is not the ruling, or no reading, is recorded with its reason, and is no failure.
 
+> **Retired (2026-11-24).** This directory is being rebuilt as KORE in K, literally: `kore.k`'s syntax becomes KORE's own grammar, and a case's program becomes the real `.kore` text. There will be no encoder (NORTH-STAR, `draft-personal/k-semantics-core-2026-11/`).
+> - What is retired: the encoded `kore.k`, the Python tools (`tools/*.py`), the encoded programs and documents (`kore.pgm`, `symbols.json`, `case.toml`), and the verdict records over them (`kink.lock`, `kill-matrix.json`, `MUTATIONS.toml`, `FLOW.toml`, `COVERAGE.toml`). They stay until the native `kore.k` replaces them.
+> - No check runs them, and they are never extended. Entries added from the 2026-11-24 corpus landing on have no `kore.pgm`, `symbols.json` or `case.toml`.
+> - Still current: the rulings (`entry.toml`), the K texts and programs, `pgm.kore`, and the recorded reference answers (`kompile.txt`, `kore.txt`, `evidence.json`).
+> - The counts in "Status" describe the retired encoded fragment.
+
 `kore.k` is written in K, not KRS; [Why K and not KRS](#why-k-and-not-krs) gives the reason and what a KRS port takes.
 
 ## The reading of KORE
