@@ -14,7 +14,8 @@ reason = """
 (1) The initial program is inserted into the k cell, and the resulting term is the configuration (k-tutorial 13_rewrite_rules/README.md:77-80).
 (2) The equation of inv gives inv(0) the value of 1 /Int 0, and division by zero is #False (domains.md:1233-1234): inv(0) denotes no value. Terms evaluate to sets of values, which is how a term captures partiality as in 3/0, and a symbol's interpretation is extended to sets of arguments (user_manual.md:2337-2341; introduction-to-matching-logic.tex:714-716). An application to an argument that denotes the empty set denotes the empty set, the extension being taken point by point (a step, not a quoted sentence): a(inv(0)) and the configuration that holds it denote no value.
 (3) A configuration with no value has no instance for a rule's left side to match, so no rule applies to anything, and there is no configuration to be final (README.md:82-85).
-(4) At a(inv(2)): inv(2) is 1 /Int 2, which t-division rounds to 0 (domains.md:1233-1234), so the configuration is a(0), and the rule for a steps it to b(0)."""
+(4) At a(inv(2)): inv(2) is 1 /Int 2, which t-division rounds to 0 (domains.md:1233-1234), so the configuration is a(0), and the rule for a steps it to b(0).
+(5) What the written KORE sentences state, and that neither convention of kk:t02-step-successors's [ruling.kore] bears on an initial term with no value, is in [ruling.kore]."""
 
 [[ruling.basis]]
 source = "tutorial"
@@ -40,3 +41,33 @@ quote = '''We tacitly use the same notation $\sigma_M$ for its extension to argu
 source = "tutorial"
 locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:82-85 (K 7.1.337)"
 quote = "Rewriting proceeds by iteratively applying rules, also called **taking steps**, until no top-level rewrite rule can be applied. At this point the configuration becomes the **final configuration** and is output by `krun`."
+
+[ruling.kore]
+statement = '''The written axioms:
+- The one rule is one rewrite axiom whose left side is the configuration pattern of a(X) with the conjunct top (kore.txt:91-97, 94). It carries no priority attribute.
+- inv is declared a function only (kore.txt:8). Its equation states inv(X0) = 1 /Int X wherever X0 is X (kore.txt:118-133, 129-131), so inv(0) denotes what 1 /Int 0 denotes: nothing.
+Neither convention of kk:t02-step-successors's [ruling.kore] interacts with an initial term that denotes no value:
+- The priority restriction changes no axiom. The text has one rewrite axiom, of number 50, and no axiom of a smaller number beside it.
+- The closure is a sentence about the states that step, which are elements. A pattern that denotes the empty set has no element, so the closure says nothing of it. Neither do the positive axioms, whose instances at it are the empty set.
+So the program a(inv(0)) gives no configuration, no step and no final configuration, by the denotation of its pattern alone, with or without the conventions: the ruling.
+At a(inv(2)), inv(2) is 1 /Int 2, which is 0, so the configuration is a(0). The axiom gives it the successor b(0), and the closure gives it no other: a(0) steps to b(0) alone. No written sentence states what the statement denies, so the entry records no frontend difference.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:8"
+quote = ''': SortInt{} [function{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:129-131"
+quote = '''Lblinv'LParUndsRParUnds'T07-UNDEFINED-INITIAL-TERM'Unds'Int'Unds'Int{}(X0:SortInt{}), \and{SortInt{}} ( Lbl'UndsSlsh'Int'Unds'{}(\dv{SortInt{}}("1"),VarX:SortInt{}),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:94"
+quote = '''\top{SortGeneratedTopCell{}}()),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1970 (K 7.1.337)"
+quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule $\varphi \Rightarrow \varphi'$ in $M$.'''

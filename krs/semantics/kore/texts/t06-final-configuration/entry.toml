@@ -15,7 +15,8 @@ statement = "Rewriting goes on while some rule can be applied; a configuration t
 reason = """
 (1) Rewriting proceeds by applying rules until no top-level rewrite rule can be applied, and the configuration at that point is the final configuration (k-tutorial 13_rewrite_rules/README.md:82-85). Where more than one rule applies, any of them may, and the search lists all final configurations reachable by each choice (README.md:87-93).
 (2) A rule applies where its left side matches and its requires is true (kk:t01-rule-applies). At a(1) both rules for a apply, giving b(1) and c(1); at b(1) the rule for b applies (1 >Int 0) and gives c(2); no rule applies to c(1) or c(2). At a(0): b(0) and c(0), and no rule applies to either.
-(3) No sentence names a configuration where a rule applies and nothing results (the manual uses the word once more, of alias rules applied before unparsing the final configuration, user_manual.md:1273-1274); the statement leaves it to kk:t03-applied-rule-blocks."""
+(3) No sentence names a configuration where a rule applies and nothing results (the manual uses the word once more, of alias rules applied before unparsing the final configuration, user_manual.md:1273-1274); the statement leaves it to kk:t03-applied-rule-blocks.
+(4) What the written KORE sentences state, and that the run ends at a final configuration only by the closure of kk:t02-step-successors's [ruling.kore], is in [ruling.kore]."""
 
 [[ruling.basis]]
 source = "tutorial"
@@ -26,3 +27,32 @@ quote = "Rewriting proceeds by iteratively applying rules, also called **taking 
 source = "tutorial"
 locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:87-93 (K 7.1.337)"
 quote = "However, it is **non-deterministic** which rule applies. In theory, it could be any of them. By passing the `--search` flag to `krun`, you are able to tell `krun` to explore all possible non-deterministic choices, and generate a complete list of all possible final configurations reachable by each nondeterminstic choice that can be made."
+
+[ruling.kore]
+statement = '''The written axioms. The three rules are three rewrite axioms (kore.txt:99-105, 108-114, 117-125), and the third has \equals(X >Int 0, true) beside its left side (kore.txt:120-122). None carries a priority attribute (kore.txt:105, 114, 125), so all three have number 50 and the priority restriction of kk:t02-step-successors's [ruling.kore] changes none. Each axiom is positive: it states which successors a configuration must have, never that one has none. The total transition system is always one of their models, so the written axioms alone make no configuration final.
+"Final" is read in KORE through the rules, not through the step alone. A configuration is final where no rule applies to it: it is no element of the disjunction over the rules r of \exists x_r. App_r, with App_r as in (1) of kk:t02-step-successors's [ruling.kore]. Every right side in this text denotes a value at every instance (b(X), c(X), c(X +Int 1)), so App_r is L_r, the left side with its requires, under both readings of kk:t03-applied-rule-blocks. That disjunction holds the same configurations whether its rules are restricted or not, so priority does not enter. That such a configuration has no successor is the closure of the same entry, by which every state that steps lies in some rule's restricted left side. So that the run ends at a final configuration depends on the closure.
+In the text:
+- b(0) is held by no left side. The third axiom's \equals(0 >Int 0, true) denotes the empty set, and the a-axioms' patterns share no element with it (no confusion of a and b, kore.txt:64).
+- c(0), c(1) and c(2) are held by none (kore.txt:66, 74).
+- By the closure none of them has a successor. With the positive axioms, the final configurations from a(1) are c(1) and c(2), and from a(0) they are b(0) and c(0): the ruling.
+The converse fails: a configuration with no successor is final only where no rule applies to it. Where a rule applies with a result that has no value, the configuration is one some rule applies to, and it has no successor. Examples are kk:t05-rule-ensures-result's a(0) and kk:t03-applied-rule-blocks's a(0) under applied-blocks, each a configuration by the result restriction, (3) of kk:t02-step-successors's [ruling.kore]. So KORE's "has no successor", \not(•\top), is not the statement's "final"; the statement leaves that case to kk:t03-applied-rule-blocks, and so does this ruling. No written sentence states what the statement denies, so the entry records no frontend difference.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:120-122"
+quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( Lbl'Unds-GT-'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("0")), \dv{SortBool{}}("true"))),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:64"
+quote = '''axiom{}\not{SortCmd{}} (\and{SortCmd{}} (Lbla'LParUndsRParUnds'T06-FINAL-CONFIGURATION'Unds'Cmd'Unds'Int{}(X0:SortInt{}), Lblb'LParUndsRParUnds'T06-FINAL-CONFIGURATION'Unds'Cmd'Unds'Int{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:2146-2152 (K 7.1.337)"
+quote = '''Note that \prule{Axiom A} is a \emph{positive axiom}, meaning that it merely says what the transition system \emph{must do}, but not constrains what it \emph{cannot do}. Positive axioms will \emph{not} introduce inconsistency, as the total transition system (i.e., the translation relation is the total relation and all states can go to all other states, including themselves) is always a candidate model.'''
+
+[[ruling.kore.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:82-85 (K 7.1.337)"
+quote = "Rewriting proceeds by iteratively applying rules, also called **taking steps**, until no top-level rewrite rule can be applied. At this point the configuration becomes the **final configuration** and is output by `krun`."

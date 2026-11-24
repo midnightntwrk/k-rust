@@ -33,7 +33,10 @@ locator = "haskell-backend/docs/introduction-to-matching-logic.tex:898-902 (K 7.
 quote = 'Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'
 
 [ruling.kore]
-statement = '''Each subsort is an axiom that the injection of every element of the smaller sort is one element of the larger (kore.txt:34 for A < B, 36 for B < C). f's first axiom has the premise X0 \in inj{A,C}(_Gen0:A) (kore.txt:119-134), its second X0 \in inj{B,C}(b(_Gen0)) (kore.txt:137-152), g's X0 \in inj{B,C}(_Gen0:B) (kore.txt:155-170). The prelude's axiom equates inj{B,C}(inj{A,B}(T)) with inj{A,C}(T) (prelude.kore:51; its simplification attribute is a hint, kore-syntax.md:223-228). The text's theory holds it at the chains of the subsort pairs the text writes (kk:t298-inj-triangle-chains), and A < B < C is one (kore.txt:34, 36): there it holds for every T of A. So the premise of g's axiom holds at inj{A,C}(a(0)) with _Gen0 the element inj{A,B}(a(0)). The text writes no axiom that injections of different sorts, or an injection and a constructor, are distinct; the case (2) of the reason needs none.'''
+statement = '''(1) Each subsort is an axiom that the injection of every element of the smaller sort is one element of the larger (kore.txt:34 for A < B, 36 for B < C). The text writes no subsort axiom for A < C (its subsort axioms are kore.txt:28, 30, 32, 34, 36), though f's first axiom applies inj{A,C}. f's first axiom has the premise X0 \in inj{A,C}(_Gen0:A) (kore.txt:119-134), its second X0 \in inj{B,C}(b(_Gen0)) (kore.txt:137-152), g's X0 \in inj{B,C}(_Gen0:B) (kore.txt:155-170).
+(2) The prelude's axiom equating inj{B,C}(inj{A,B}(T)) with inj{A,C}(T) (prelude.kore:51) carries simplification{}() and is a claim (kk:t399-inj-coherence-convention, as kk:t217-simp-ens rules of a simplification): no written sentence states the triangle at A < B < C, or gives inj{A,C}(a(0)) a value.
+(3) The chain instance is a convention (kk:t399-inj-coherence-convention): the K text states it (kk:t298-inj-triangle-chains), and the text's theory holds it at the chains of the subsort pairs the written text states, A < B < C among them (kore.txt:34, 36). With it, inj{A,C}(a(0)) is inj{B,C}(inj{A,B}(a(0))), the premise of g's axiom holds there with _Gen0 the element inj{A,B}(a(0)), and the written text states g(a(0)) = 3, as the ruling does. f(a(0)) = 1 needs the convention too: only through it is inj{A,C}(a(0)) an element, at which f's first axiom applies. f(b(0)) = 2 and g(b(0)) = 3 need none.
+(4) The text writes no axiom that injections of different sorts, or an injection and a constructor, are distinct; the case (2) of the reason needs none.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -56,6 +59,6 @@ locator = "kore.txt:159-162"
 quote = '''\in{SortC{}, R} ( X0:SortC{}, inj{SortB{}, SortC{}}(Var'Unds'Gen0:SortB{}) ),'''
 
 [[ruling.kore.basis]]
-source = "kore-syntax"
-locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
-quote = "Attributes are hints to the backend, often collected by the frontend. ... All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+source = "manual"
+locator = "docs/user_manual.md:1388-1389 (K 7.1.337)"
+quote = "The simplification attribute identifies rules outside the main semantics that are used to simplify function patterns."

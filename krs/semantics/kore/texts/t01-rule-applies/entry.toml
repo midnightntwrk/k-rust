@@ -6,7 +6,8 @@ retro = ["R2"]
 [text]
 files = ["t01-rule-applies.k"]
 kompile = "accepts"
-frontend = "as-ruled"
+frontend = "differs"
+frontend_difference = "The manual gives a(1) the successor b(1) alone. The axiom kompile writes for the second rule has the conjunct top beside its left side (kore.txt:113) and no guard, the first rule's priority being only its attribute priority{}(\"40\") (kore.txt:107); so as written it makes c(1) a successor of a(1) in every model. The first axiom states what the manual states of the first rule. The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] give the ruling; a finding about how the written KORE encodes priority, not an erratum."
 
 [ruling]
 status = "settled"
@@ -16,7 +17,7 @@ reason = """
 (1) The requires clause is a Bool term evaluated before the rule is applied, and if it does not evaluate to true the rule does not apply (user_manual.md:1154-1157). Of a rule that does not apply the manual says that a rule of a larger priority number is tried after it "has been shown not to apply" (user_manual.md:1722-1724), and rules are tried in increasing order of priority (user_manual.md:1727-1730). A rule with no priority attribute has priority 50 (user_manual.md:1748-1749), so the text's second rule has priority 50 and the first 40.
 (2) At a(1) the first rule's requires is 10 /Int 1 >Int 0, that is 10 >Int 0, true: the rule applies and a(1) steps to b(1); the second rule is not tried. At a(-1) the requires is -10 >Int 0, false: the first rule does not apply, the second is tried and applies, and a(-1) steps to c(-1).
 (3) At a(0): division by zero is #False (domains.md:1233-1234), so 10 /Int 0 denotes no value. A symbol's interpretation is extended to sets of arguments, which is how a term captures partiality as in 3/0 (user_manual.md:2337-2341; introduction-to-matching-logic.tex:714-716): an application to an argument that denotes the empty set denotes the empty set, the extension being taken point by point (a step, not a quoted sentence). So 10 /Int 0 >Int 0 has no value, it does not evaluate to true, and by (1) the first rule does not apply: a(0) steps to c(0) alone. That the first rule gives no step at a(0) needs no more than "does not evaluate to true"; that the second is tried is (1).
-(4) What the written KORE sentence states is ruled in [ruling.kore], and agrees."""
+(4) What the written KORE sentences state is ruled in [ruling.kore]. The first axiom states what (1)-(3) state of the first rule. The second, written without a guard, states more: c(1) as a successor of a(1). The conventions of kk:t02-step-successors's [ruling.kore] complete the sentences to the ruling."""
 
 [[ruling.basis]]
 source = "manual"
@@ -54,7 +55,7 @@ locator = "haskell-backend/docs/introduction-to-matching-logic.tex:714-716 (K 7.
 quote = '''We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
 
 [ruling.kore]
-statement = "The first rule is one rewrite axiom whose left side is the configuration pattern and the conjunct \\equals(10 /Int X >Int 0, true) at sort Bool (kore.txt:99-107). Where 10 /Int X >Int 0 denotes false or nothing (X = 0), the equality denotes the empty set, so does the left side, and the axiom asks nothing of that instance: the written sentence gives no step there, as the manual does. The second axiom's left side has the conjunct top (kore.txt:110-116). The axioms name no other rule; priority 40 is an attribute (kore.txt:107)."
+statement = "The first rule is one rewrite axiom whose left side is the configuration pattern and the conjunct \\equals(10 /Int X >Int 0, true) at sort Bool (kore.txt:99-107). Where 10 /Int X >Int 0 denotes false or nothing (X = 0), the equality denotes the empty set, so does the left side, and the axiom asks nothing of that instance: the written sentence gives no step there, as the manual does. The second axiom's left side has the conjunct top (kore.txt:110-116, 113), and it carries no priority attribute. The axioms name no other rule; priority 40 is an attribute (kore.txt:107). As written, the second axiom makes c(x) a successor of every a(x), c(1) of a(1) among them, and the positive axioms deny no successor. The conventions of kk:t02-step-successors's [ruling.kore] complete them. By the priority restriction, the second rule has number 50 (no attribute) and the first 40 (priority{}(\"40\")). So the second axiom enters guarded by \\not(\\exists X. (the configuration pattern of a(X) and \\equals(10 /Int X >Int 0, true))): its instance is kept at a(-1) and at a(0), where the first rule does not apply, and asks nothing at a(1). The first axiom is of the least number and is unchanged. The closure then gives a(1) the successor b(1) alone, a(-1) c(-1) alone and a(0) c(0) alone: the ruling. The first rule's right side b(X) denotes a value at every X, so the guard does not depend on kk:t03-applied-rule-blocks's open point."
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -65,6 +66,11 @@ quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( Lbl'Unds-GT-'Int'Unds'{}(
 source = "kompiled"
 locator = "kore.txt:107"
 quote = '''priority{}("40")'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:113"
+quote = '''\top{SortGeneratedTopCell{}}()),'''
 
 [[ruling.kore.basis]]
 source = "matching-logic"
