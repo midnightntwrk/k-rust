@@ -894,6 +894,9 @@ pub(super) fn isolated<R>(ask: impl FnOnce() -> R) -> R {
     let (answer, _) = crate::coverage::isolated(u64::MAX, || {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
+        // A probe's answer is the caller's, taken in no reading of an open parameter.
+        let _strict =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
         crate::term::domain::outside_definition_scopes(ask)
     });
     answer

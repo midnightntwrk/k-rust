@@ -1481,6 +1481,8 @@ export interface SearchMatch {
   state: SearchState
   /** Diagnostics of matching `state` against the pattern, apart from `state.diagnostics`. */
   diagnostics?: BackendDiagnostic[]
+  /** The readings of open parameters the match took, apart from `state.readings`; absent when none. */
+  readings?: ParameterReading[]
 }
 
 export interface PatternSearchResult {
@@ -1513,6 +1515,8 @@ export interface PathSearchMatch {
   witness: PathWitness
   /** Diagnostics of matching `witness` against the pattern, apart from `witness.diagnostics`. */
   diagnostics?: BackendDiagnostic[]
+  /** The readings of open parameters the match took, apart from `witness.readings`; absent when none. */
+  readings?: ParameterReading[]
 }
 
 export interface PathPatternSearchResult {

@@ -296,11 +296,13 @@ while IFS=$'\t' read -r kind name module definition_module; do
   case "$kind" in
     program)
       run_case "$program_timeout" "$name" krun --definition "$work/definition" --sort Stmts \
+        "${krust_gate_reading_args[@]}" \
         "$wasm_checkout/tests/$name.wast"
       ;;
     proof)
       run_case "$proof_timeout" "$name" kprove "$wasm_checkout/tests/$name-spec.k" \
         --main-module "$module" --definition-module "$definition_module" -I "$semantics" \
+        "${krust_gate_reading_args[@]}" \
         --builtin-directory "$builtin"
       ;;
   esac

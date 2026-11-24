@@ -115,16 +115,22 @@ fn every_gate_runs_krust_with_strict_readings() {
         "scripts/reference-rpc-differential.sh",
         "scripts/reference-mir-execution-differential.sh",
         SYMBOLIC_EXECUTION_SCRIPT_PATH,
+        "scripts/wasm-execution-gate.sh",
     ] {
         let text = fs::read_to_string(workspace.join(script)).expect("read gate script");
         let mut executions = 0;
-        for starter in ["\"$krust_gate_binary\"", "\"$krust\" ", "cargo run "] {
+        // The WASM gate runs krust through `run_case LIMIT NAME SUBCOMMAND ...`.
+        for starter in [
+            "\"$krust_gate_binary\"",
+            "\"$krust\" ",
+            "cargo run ",
+            "run_case \"$",
+        ] {
             for (at, _) in text.match_indices(starter) {
                 let line_start = text[..at].rfind('\n').map_or(0, |offset| offset + 1);
                 let command = shell_command_at(&text, line_start);
-                let words = command
+                let words = command[at - line_start..]
                     .split_whitespace()
-                    .skip_while(|word| !word.contains("krust"))
                     .collect::<Vec<_>>();
                 if !words.iter().any(|word| EXECUTING.contains(word)) {
                     continue;

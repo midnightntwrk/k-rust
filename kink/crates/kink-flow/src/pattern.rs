@@ -3365,6 +3365,7 @@ mod tests {
             constraints: Vec::new(),
             state: reached(configuration(), 2),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
         }
     }
 

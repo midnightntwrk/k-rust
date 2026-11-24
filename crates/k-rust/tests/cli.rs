@@ -15288,6 +15288,35 @@ endmodule
     }
 }
 
+/// kk:t427-mint-literal-width: a default-mode proof takes the reading `residue` (`256p8` is
+/// `0p8`), proves the claim that rests on it, warns which reading it took, and does not save the
+/// proof; under `--strict-readings` the claim is undecided and nothing is warned.
+#[test]
+fn kprove_takes_the_residue_in_default_mode_and_warns() {
+    let source = format!(
+        "{OPEN_LITERALS}
+module LIT-SPEC
+  imports LIT
+  claim [big-zero]: <k> big(1) => r(0p8) </k>
+endmodule
+"
+    );
+    let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
+    assert_eq!(
+        claim_verdict(&verdicts, "big-zero", &output),
+        "proven",
+        "{output}"
+    );
+    assert!(
+        output.contains("took the reading residue of the open parameter mint-literal-out-of-range"),
+        "{output}"
+    );
+    let (verdicts, output) =
+        claim_verdicts_with(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
+    assert_undecided(&verdicts, "big-zero", &output);
+    assert!(!output.contains("took the reading"), "{output}");
+}
+
 /// GAP A2: the definition K3 wrote with `1.0e400` in each of [`OPEN_LITERALS`]'s places, beside
 /// `Infinity` and a nonzero literal rounding to a zero (`-1.0e-400`).
 const FLOAT_LITERALS: &str = r#"

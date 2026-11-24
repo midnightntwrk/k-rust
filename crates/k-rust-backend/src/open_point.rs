@@ -297,6 +297,14 @@ impl Drop for ReadingScope {
     }
 }
 
+/// Run `action`, work whose answer must hold in every reading (a judgement in `Proof`
+/// evaluation mode inside a run, an observer's or a probe's isolated work), in a strict scope:
+/// it takes no reading, whatever scope it runs in.
+pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
+    let _strict = ReadingScope::enter(ReadingMode::Strict);
+    action()
+}
+
 /// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.
 pub fn current() -> Option<ReadingMode> {
     SCOPE.with_borrow(|scope| scope.as_ref().map(|record| record.mode))

@@ -1282,6 +1282,11 @@ pub struct SearchMatchOutput<K = Value> {
     /// state's own path diagnostics (`state.diagnostics`); omitted when the match emitted none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the match took (a default-mode search evaluating an
+    /// equation that holds a machine-integer literal its width cannot hold,
+    /// [`ReadingOutput`]), apart from the state's own; omitted when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1327,6 +1332,10 @@ pub struct PathSearchMatchOutput<K = Value> {
     /// witness path's own (`witness.diagnostics`); omitted when the match emitted none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the match took, apart from the witness's own
+    /// ([`SearchMatchOutput::readings`]); omitted when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1930,20 +1939,6 @@ fn diagnostics_output<K: WireKore>(
         .map(|diagnostic| diagnostic_output(diagnostic, result_sort))
         .collect::<Result<_, _>>()?;
     Ok((diagnostics, readings))
-}
-
-/// The diagnostics of matching a state against a target. A match takes no rewrite step, so it
-/// takes no reading; the readings of the matched state's path are on the state.
-fn match_diagnostics_output<K: WireKore>(
-    diagnostics: Vec<BackendDiagnostic>,
-    result_sort: &Sort,
-) -> Result<Vec<BackendDiagnosticOutput<K>>, BackendError> {
-    let (diagnostics, readings) = diagnostics_output(diagnostics, result_sort)?;
-    debug_assert!(
-        readings.is_empty(),
-        "a match takes no reading: {readings:?}"
-    );
-    Ok(diagnostics)
 }
 
 fn candidate_output<K: WireKore>(
@@ -3034,11 +3029,13 @@ pub(super) fn pattern_search_response<K: WireKore>(
             .into_iter()
             .map(|found| {
                 let result_sort = found.state.pattern.term.sort();
+                let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
                 Ok(SearchMatchOutput {
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
                     state: search_state_output(found.state)?,
-                    diagnostics: match_diagnostics_output(found.diagnostics, &result_sort)?,
+                    diagnostics,
+                    readings,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
@@ -3077,11 +3074,13 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
             .into_iter()
             .map(|found| {
                 let result_sort = found.witness.pattern.term.sort();
+                let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
                 Ok(PathSearchMatchOutput {
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
                     witness: path_witness_output(found.witness)?,
-                    diagnostics: match_diagnostics_output(found.diagnostics, &result_sort)?,
+                    diagnostics,
+                    readings,
                 })
             })
             .collect::<Result<_, BackendError>>()?,

@@ -3939,7 +3939,9 @@ fn record_effects(
     for effect in effects {
         // An observer is the caller's code, not part of the search: whatever it evaluates is
         // outside the execution, in `Proof` mode.
-        with_evaluation(EvaluationMode::Proof, || observe(&effect));
+        with_evaluation(EvaluationMode::Proof, || {
+            crate::open_point::reading_free(|| observe(&effect));
+        });
         recorded.push(effect);
     }
 }

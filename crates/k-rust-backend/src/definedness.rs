@@ -173,7 +173,9 @@ impl BackendDefinition {
             return true;
         }
         crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
-            crate::instance_normal::with_scan_memo(|| ceil_term(self, term))
+            crate::open_point::reading_free(|| {
+                crate::instance_normal::with_scan_memo(|| ceil_term(self, term))
+            })
         })
         .is_ok_and(|obligations| only_top(&obligations))
     }
@@ -202,7 +204,9 @@ pub fn application_owes_nothing(definition: &BackendDefinition, term: &Term) -> 
     };
     symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
         || crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
-            crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
+            crate::open_point::reading_free(|| {
+                crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
+            })
         })
         .is_some_and(|obligations| only_top(&obligations))
 }

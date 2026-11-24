@@ -3976,9 +3976,11 @@ impl<'a> Execution<'a> {
             // outside the execution, in `Proof` mode.
             // Nor does it report to the run's coverage, or count in the run's polls.
             crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
-                crate::coverage::suspend(|| {
-                    crate::path_facts::suspend(|| {
-                        crate::stop::off_the_run_count(|| (self.observe)(effect));
+                crate::open_point::reading_free(|| {
+                    crate::coverage::suspend(|| {
+                        crate::path_facts::suspend(|| {
+                            crate::stop::off_the_run_count(|| (self.observe)(effect));
+                        });
                     });
                 });
             });
