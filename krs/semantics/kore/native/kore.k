@@ -58,6 +58,23 @@ module KORE-NATIVE
       <answer> .K </answer>
     </kore>
 
+  // The ends a run of this definition has, by class (kink's declared ends, FLOW.toml [[end]]).
+  // A run ends where the answer cell holds an answer: done(_) and open(_) finish (an open answer is
+  // a named silence of the catalogue, no refusal), refused(_) and unsupported(_) refuse, and the
+  // reason of a refusal is its id or ticket, a String, so that two refusals compare by it. A run
+  // that ends with no answer is of no class.
+  syntax Bool   ::= answerFinished(KoreCell) [function, total, symbol(answerFinished)]
+                  | answerRefused(KoreCell)  [function, total, symbol(answerRefused)]
+  syntax String ::= answerReason(KoreCell)   [function, symbol(answerReason)]
+  rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
+  rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
+  rule answerFinished(_) => false [owise]
+  rule answerRefused(<kore> <answer> refused(_) </answer> ... </kore>) => true
+  rule answerRefused(<kore> <answer> unsupported(_) </answer> ... </kore>) => true
+  rule answerRefused(_) => false [owise]
+  rule answerReason(<kore> <answer> refused(R) </answer> ... </kore>) => R
+  rule answerReason(<kore> <answer> unsupported(T) </answer> ... </kore>) => T
+
   // The tickets of an unsupported answer.
   //   KK-WAVE0-S2: a construct a later slice reads: \mu, \nu, \left-assoc, \right-assoc, a string
   //     literal as a pattern, an alias sentence, a claim sentence; and what the step meets beyond
