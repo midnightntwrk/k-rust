@@ -43,6 +43,23 @@
 //! its port removes the entry. A load whose path or module name is not a string
 //! literal is not resolved (`crates/k-rust/tests/fixtures/conformance/expected_errors.py` imports
 //! `scripts/conformance/run.py` through an argv `sys.path` entry, undetected).
+//!
+//! A separate detector, `k-syntax` ([`k_syntax`]), flags a file that spells K or KORE syntax in
+//! a Python string literal: one of [`K_SYNTAX`] (`#token(`, `~>`, `<k>`, `</k>`, `// claim`)
+//! inside a plain, raw, f-, bytes, single-, double- or triple-quoted literal, regex strings
+//! included. It lexes the file with the import resolver's tokenizer ([`statements`]), so a
+//! comment is never flagged, and neither is a docstring: a literal (no `f` or `b` prefix) that
+//! is the whole first statement of the module or of a `class` or `def` body. It does not change
+//! what [`MARKERS`] mean: an entry without `via=` or `k-text` is still stale once no marker flags
+//! it. A flagged file passes when it is an allowlist entry (any form) or on the allowlist's
+//! k-syntax inventory (`k-syntax PATH OWNER [TICKET]`, after the importer inventory). That
+//! inventory only shrinks: a flagged file on neither fails as new Python that spells K/KORE
+//! syntax in a string, an inventory line whose file is no longer flagged (or no longer tracked)
+//! fails as stale, and so does a line for a file that is also an allowlist entry. Inventory lines
+//! are not blob-pinned, so an inventoried file stays editable until its port removes the line.
+//! The lexer is line-based: it reads escapes without decoding them (`"\x7e>"` is not `~>`), and
+//! a quote of the same kind nested in an f-string's replacement field (Python 3.12) ends the
+//! literal early.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -57,7 +74,8 @@ const RULE: &str = "\
 Rule (owner, 2026-11-24): no Python parses, prints, encodes, decodes, compares, normalizes or interprets KORE or K text; Python may only plumb the JSON or TOML that the Rust tools emit.
 Use the Rust surface instead: crates/k-rust-kore (KORE parse, print, normalize, compare) or the krs crates; only the owner may add an allowlist entry or an importer inventory line.
 An inventoried importer of a listed module is not pinned and could start calling the module's KORE functions undetected; only porting the listed module closes that gap.
-A load whose path or module name is not a string literal (a variable, an argv path) is not resolved, so its importer is not detected.";
+A load whose path or module name is not a string literal (a variable, an argv path) is not resolved, so its importer is not detected.
+A file that spells K/KORE syntax (#token(, ~>, <k>, </k>, // claim) in a string literal other than a docstring must be an allowlist entry or on the shrink-only k-syntax inventory (`k-syntax PATH OWNER [TICKET]`); inventoried files are not pinned, and only the owner adds a line.";
 
 /// A marker: whether it occurs at a position of the bytes.
 type Matcher = fn(&[u8], usize) -> bool;
@@ -252,20 +270,61 @@ struct Entry {
     k_text: bool,
 }
 
-/// The allowlist: the entries by path, and the importer inventory, each line an importer and the
-/// listed module it imports.
+/// The allowlist: the entries by path, the importer inventory, each line an importer and the
+/// listed module it imports, and the k-syntax inventory, each line a file that spells K/KORE
+/// syntax in a string, with its owner and optional port ticket.
 #[derive(Debug, Default)]
 struct Allowlist {
     entries: BTreeMap<String, Entry>,
     importers: BTreeSet<(String, String)>,
+    k_syntax: BTreeMap<String, (String, Option<String>)>,
 }
 
-/// The allowlist's entries and inventory; a malformed, duplicate or unsorted line is an error, and
-/// so is an entry after the inventory.
+/// The owners a k-syntax inventory line may name.
+const OWNERS: [&str; 3] = ["krs", "kcore", "k-rust"];
+
+/// The path, owner and optional ticket of the k-syntax inventory line `line` (number `number`,
+/// split into `fields`), which must sort after the `previous` line's path and becomes the new
+/// `previous`; a missing or extra field, or an owner other than [`OWNERS`], is an error.
+fn k_syntax_line(
+    number: usize,
+    line: &str,
+    fields: &[&str],
+    previous: &mut Option<String>,
+) -> Result<(String, String, Option<String>), String> {
+    let (path, owner, ticket) = match *fields {
+        [_, path, owner] => (path, owner, None),
+        [_, path, owner, ticket] => (path, owner, Some(ticket.to_owned())),
+        _ => {
+            return Err(format!(
+                "line {number}: expected `k-syntax PATH OWNER [TICKET]`, found {line:?}"
+            ));
+        }
+    };
+    if !OWNERS.contains(&owner) {
+        return Err(format!(
+            "line {number}: `k-syntax {path}` names owner {owner:?}; the owner is krs, kcore or \
+             k-rust"
+        ));
+    }
+    if previous.as_deref().is_some_and(|previous| previous >= path) {
+        return Err(format!(
+            "line {number}: `k-syntax {path}` is out of order or repeated; keep the k-syntax \
+             inventory sorted"
+        ));
+    }
+    *previous = Some(path.to_owned());
+    Ok((path.to_owned(), owner.to_owned(), ticket))
+}
+
+/// The allowlist's entries and inventories; a malformed, duplicate or unsorted line is an error,
+/// and so is a line out of section order (entries, then the importer inventory, then the
+/// k-syntax inventory).
 fn parse_allowlist(text: &str) -> Result<Allowlist, String> {
     let mut allowlist = Allowlist::default();
     let mut previous: Option<String> = None;
     let mut previous_importer: Option<(String, String)> = None;
+    let mut previous_k_syntax: Option<String> = None;
     for (index, line) in text.lines().enumerate() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -273,6 +332,17 @@ fn parse_allowlist(text: &str) -> Result<Allowlist, String> {
         }
         let number = index + 1;
         let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.first() == Some(&"k-syntax") {
+            let (path, owner, ticket) =
+                k_syntax_line(number, line, &fields, &mut previous_k_syntax)?;
+            allowlist.k_syntax.insert(path, (owner, ticket));
+            continue;
+        }
+        if previous_k_syntax.is_some() {
+            return Err(format!(
+                "line {number}: {line:?} follows the k-syntax inventory, which comes last"
+            ));
+        }
         if fields.first() == Some(&"importer") {
             let [_, importer, listed] = fields[..] else {
                 return Err(format!(
@@ -442,6 +512,75 @@ fn statements(text: &[u8]) -> Vec<Vec<Token<'_>>> {
         statements.push(current);
     }
     statements
+}
+
+/// The K and KORE syntax the `k-syntax` detector looks for inside a Python string literal: a
+/// token literal, the K sequence arrow, the `<k>` cell's tags, and a commented-out claim.
+const K_SYNTAX: [&str; 5] = ["#token(", "~>", "<k>", "</k>", "// claim"];
+
+/// The offset in `text` of `body`, a slice of it.
+fn offset(text: &[u8], body: &[u8]) -> usize {
+    body.as_ptr() as usize - text.as_ptr() as usize
+}
+
+/// Whether the string literal of body `body` in `text` has a prefix (`f`, `b`) that makes it no
+/// docstring: an f-string or a bytes literal is an expression, never a docstring.
+fn formatted_or_bytes(text: &[u8], body: &[u8]) -> bool {
+    let mut at = offset(text, body);
+    while at > 0 && matches!(text[at - 1], b'\'' | b'"') {
+        at -= 1;
+    }
+    let start = text[..at]
+        .iter()
+        .rposition(|&byte| !is_word(byte))
+        .map_or(0, |before| before + 1);
+    text[start..at].iter().any(|byte| b"fFbB".contains(byte))
+}
+
+/// Whether a statement opens a body whose first statement may be a docstring: a `class` or
+/// `def` (or `async def`) header.
+fn opens_body(tokens: &[Token]) -> bool {
+    is_name(tokens.first(), "class")
+        || is_name(tokens.first(), "def")
+        || is_name(tokens.first(), "async") && is_name(tokens.get(1), "def")
+}
+
+/// The first occurrence of each of [`K_SYNTAX`] inside a string literal of the Python source
+/// `text`, as the syntax and a 1-based line, in line order. A comment is not read, and a
+/// docstring (a statement of string literals only, none an f-string or bytes, that is the
+/// module's first statement or the first of a `class` or `def` body) is skipped.
+fn k_syntax(text: &[u8]) -> Vec<(&'static str, usize)> {
+    let mut found: Vec<(&'static str, usize)> = Vec::new();
+    let mut first = true;
+    for statement in statements(text) {
+        let docstring = first
+            && statement.iter().all(|token| match token {
+                Token::Str(body) => !formatted_or_bytes(text, body),
+                _ => false,
+            });
+        first = opens_body(&statement);
+        if docstring {
+            continue;
+        }
+        for token in &statement {
+            let Token::Str(body) = token else { continue };
+            for syntax in K_SYNTAX {
+                if found.iter().any(|(seen, _)| *seen == syntax) {
+                    continue;
+                }
+                let Some(at) = body
+                    .windows(syntax.len())
+                    .position(|window| window == syntax.as_bytes())
+                else {
+                    continue;
+                };
+                let at = offset(text, body) + at;
+                found.push((syntax, text[..at].split(|&byte| byte == b'\n').count()));
+            }
+        }
+    }
+    found.sort_by_key(|&(syntax, line)| (line, K_SYNTAX.iter().position(|known| *known == syntax)));
+    found
 }
 
 /// A module an import statement names: its relative level (the leading dots) and its segments.
@@ -875,17 +1014,63 @@ fn problems(
     problems
 }
 
-/// The flagged files among `paths` under `root`; a tracked file absent from the working tree is
-/// not flagged (so its allowlist entry is stale).
-fn flagged(root: &Path, paths: &[String]) -> BTreeMap<String, Vec<(&'static str, usize)>> {
+/// The problems of the files the `k-syntax` detector flags (`spelled`) against the allowlist's
+/// entries and k-syntax inventory, one line each.
+fn k_syntax_problems(
+    spelled: &BTreeMap<String, Vec<(&'static str, usize)>>,
+    allowlist: &Allowlist,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (path, found) in spelled {
+        if !allowlist.entries.contains_key(path) && !allowlist.k_syntax.contains_key(path) {
+            let found: Vec<String> = found
+                .iter()
+                .map(|(syntax, line)| format!("`{syntax}` at line {line}"))
+                .collect();
+            problems.push(format!(
+                "{path}: new Python that spells K/KORE syntax in a string ({}); build or check the \
+                 K text with the Rust surface instead",
+                found.join(", ")
+            ));
+        }
+    }
+    for path in allowlist.k_syntax.keys() {
+        if allowlist.entries.contains_key(path) {
+            problems.push(format!(
+                "k-syntax {path}: {path} is on the allowlist, so it needs no k-syntax inventory \
+                 line; remove the inventory line"
+            ));
+        } else if !spelled.contains_key(path) {
+            problems.push(format!(
+                "k-syntax {path}: {path} no longer spells K/KORE syntax in a string (or is no \
+                 longer tracked); remove the inventory line"
+            ));
+        }
+    }
+    problems
+}
+
+/// The files among `paths` under `root` that one of `detector`'s findings flags; a tracked file
+/// absent from the working tree is not flagged (so its allowlist entry or inventory line is
+/// stale).
+fn flagged_by(
+    root: &Path,
+    paths: &[String],
+    detector: fn(&[u8]) -> Vec<(&'static str, usize)>,
+) -> BTreeMap<String, Vec<(&'static str, usize)>> {
     paths
         .iter()
         .filter_map(|path| {
             let text = std::fs::read(root.join(path)).ok()?;
-            let hits = hits(&text);
-            (!hits.is_empty()).then(|| (path.clone(), hits))
+            let found = detector(&text);
+            (!found.is_empty()).then(|| (path.clone(), found))
         })
         .collect()
+}
+
+/// The files among `paths` under `root` that a marker flags.
+fn flagged(root: &Path, paths: &[String]) -> BTreeMap<String, Vec<(&'static str, usize)>> {
+    flagged_by(root, paths, hits)
 }
 
 #[test]
@@ -906,7 +1091,11 @@ fn tracked_python_holds_no_kore_or_k_text_handling_beyond_the_allowlist() {
         .filter(|path| allowlist.entries.contains_key(*path) && root.join(path).is_file())
         .collect();
     let blobs = blob_ids(&root, &listed);
-    let problems = problems(&flagged, &imports, &allowlist, &blobs);
+    let mut problems = problems(&flagged, &imports, &allowlist, &blobs);
+    problems.extend(k_syntax_problems(
+        &flagged_by(&root, &tracked, k_syntax),
+        &allowlist,
+    ));
     if !problems.is_empty() {
         let mut message = format!("{RULE}\n\n");
         for problem in &problems {
@@ -986,6 +1175,113 @@ fn each_marker_matches_kore_and_not_plumbing() {
     assert!(marker_names("unhooked-symbolic").is_empty());
     assert!(marker_names("the sort of a term, the symbol table").is_empty());
     assert_eq!(hits(b"a\nb\n  axiom{}"), [("sentence", 3)]);
+}
+
+fn spelled(text: &str) -> Vec<&'static str> {
+    k_syntax(text.as_bytes())
+        .into_iter()
+        .map(|(syntax, _)| syntax)
+        .collect()
+}
+
+#[test]
+fn k_syntax_is_flagged_in_strings_and_not_in_comments_or_docstrings() {
+    let flagged: [(&str, &[&str]); 9] = [
+        ("expected = '<k> 1 ~> 2 </k>'\n", &["~>", "<k>", "</k>"]),
+        (
+            "CELL = re.compile(r'<k>\\s*(.*?)\\s*</k>', re.S)\n",
+            &["<k>", "</k>"],
+        ),
+        (
+            "line = f\"  #token(\\\"{value}\\\", \\\"{sort}\\\")\"\n",
+            &["#token("],
+        ),
+        ("out = b'trap ~> .Instrs'\n", &["~>"]),
+        (
+            "TEMPLATE = \"\"\"\nmodule M\n  // claim <k> X </k>\n\"\"\"\n",
+            &["<k>", "</k>", "// claim"],
+        ),
+        // Not a docstring: a string statement after other code, an f-string first statement, a
+        // string first in an `if` body, and a default argument.
+        ("import re\n'~>'\n", &["~>"]),
+        ("f'~> {x}'\n", &["~>"]),
+        ("if x:\n    '~>'\n", &["~>"]),
+        ("def f(x='~>'):\n    pass\n", &["~>"]),
+    ];
+    for (text, expected) in flagged {
+        assert_eq!(spelled(text), expected.to_vec(), "{text:?}");
+    }
+    let quiet = [
+        "# rewrites <k> X ~> Y </k>\nx = 1  # #token(\"1\", \"Int\")\n",
+        "#!/usr/bin/env python3\n\"\"\"Checks that <k> X ~> Y </k> holds.\"\"\"\nimport os\n",
+        "def check(out):\n    \"\"\"The `<k>` cell must hold `#token(`.\"\"\"\n    return out\n",
+        "async def check(out):\n    r'''A `// claim` ~> line.'''\n",
+        "class Gate:\n    'The <k> cell.'\n\n    def run(self): 'Runs ~> stops.'\n",
+        "@cache\ndef f(\n    a,\n) -> int:\n    \"<k>\" \"</k>\"\n",
+        "text = 'k ~ > x'  # ~>\n",
+    ];
+    for text in quiet {
+        assert!(spelled(text).is_empty(), "{text:?}: {:?}", spelled(text));
+    }
+    assert_eq!(
+        k_syntax(b"\"\"\"Doc ~>.\"\"\"\nx = 1\ny = \"\"\"\n\n<k>\"\"\"\n"),
+        [("<k>", 5)]
+    );
+}
+
+#[test]
+fn the_k_syntax_inventory_only_shrinks() {
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    let spelled: BTreeMap<String, Vec<(&'static str, usize)>> = [
+        ("both.py".to_owned(), vec![("~>", 1)]),
+        ("edited.py".to_owned(), vec![("<k>", 9)]),
+        ("listed.py".to_owned(), vec![("~>", 2)]),
+        ("new.py".to_owned(), vec![("#token(", 3), ("~>", 4)]),
+    ]
+    .into();
+    let allowlist = parse_allowlist(&format!(
+        "both.py krs {id}\nlisted.py PY.port-kk {id} k-text\n\
+         importer user.py listed.py\n\
+         k-syntax both.py krs\nk-syntax edited.py kcore\n\
+         k-syntax ported.py krs PY.residual-k-text\n"
+    ))
+    .unwrap();
+    assert_eq!(
+        allowlist.k_syntax["ported.py"],
+        ("krs".to_owned(), Some("PY.residual-k-text".to_owned()))
+    );
+    let found = k_syntax_problems(&spelled, &allowlist);
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert!(found[0].starts_with(
+        "new.py: new Python that spells K/KORE syntax in a string (`#token(` at line 3, `~>` at \
+         line 4)"
+    ));
+    assert!(found[1].starts_with("k-syntax both.py: both.py is on the allowlist"));
+    assert!(found[1].ends_with("remove the inventory line"));
+    assert!(found[2].starts_with("k-syntax ported.py: ported.py no longer spells"));
+
+    // An inventoried file may change bytes: no check reads its blob, and it passes for as long
+    // as it still spells K syntax.
+    let allowlist = parse_allowlist("k-syntax edited.py kcore\n").unwrap();
+    let edited: BTreeMap<String, String> = [("edited.py".to_owned(), "f".repeat(40))].into();
+    assert!(problems(&BTreeMap::new(), &BTreeMap::new(), &allowlist, &edited).is_empty());
+    assert!(
+        k_syntax_problems(&spelled, &allowlist)
+            .iter()
+            .all(
+                |problem| !problem.starts_with("edited.py") && !problem.contains("k-syntax edited")
+            )
+    );
+
+    // Malformed, unowned, unsorted or misplaced lines are refused.
+    assert!(parse_allowlist("k-syntax a.py\n").is_err());
+    assert!(parse_allowlist("k-syntax a.py unassigned\n").is_err());
+    assert!(parse_allowlist("k-syntax a.py krs T extra\n").is_err());
+    assert!(parse_allowlist("k-syntax b.py krs\nk-syntax a.py krs\n").is_err());
+    assert!(parse_allowlist("k-syntax a.py krs\nk-syntax a.py krs\n").is_err());
+    assert!(parse_allowlist(&format!("k-syntax a.py krs\nb.py T {id}\n")).is_err());
+    assert!(parse_allowlist("k-syntax a.py krs\nimporter b.py c.py\n").is_err());
+    assert!(parse_allowlist("k-syntax a.py k-rust\n").is_ok());
 }
 
 #[test]

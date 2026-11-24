@@ -28,6 +28,18 @@
 # module closes that gap. A load whose path or module name is not a string literal is not resolved
 # either: crates/k-rust/tests/fixtures/conformance/expected_errors.py puts an argv path on sys.path
 # and imports scripts/conformance/run.py as `run`, and no line here records it.
+# A separate detector (python_kore_guard.rs, `k_syntax`) flags a file that spells K or KORE syntax,
+# one of `#token(`, `~>`, `<k>`, `</k>` or `// claim`, inside a Python string literal (plain, raw,
+# f-, bytes, any quoting, regex strings included); comments and docstrings (a literal that is the
+# whole first statement of the module or of a class or def body) are not read. It does not change
+# what the markers above mean. A file it flags must be an entry here (any form) or on the k-syntax
+# inventory, the last section of this file: `k-syntax PATH OWNER [TICKET]`, sorted, OWNER one of
+# `krs`, `kcore`, `k-rust`, TICKET optional (`PY.residual-k-text` for krs files). Its lines are not
+# blob-pinned, so an inventoried file stays editable; a line leaves when its file's port lands.
+# Shrink-only: a flagged file on neither fails as new Python that spells K/KORE syntax in a
+# string, and a line fails as stale once its file is no longer flagged or no longer tracked. A
+# file that is an entry needs no inventory line: one listed both ways fails. Only the owner adds a
+# line.
 # TICKET is the port ticket, or, where no ticket names the file yet, the session that owns it:
 # `kcore` (kcore/, k2lean/), `k-rust` (crates/, scripts/, benchmarks/) or `krs` (krs/). Every entry
 # has an owner: `unassigned` is refused.
@@ -88,3 +100,34 @@ importer scripts/conformance/test_kore_output_comparison.py scripts/conformance/
 importer scripts/conformance/test_run_names.py scripts/conformance/run.py
 importer scripts/conformance/test_run_schedule.py scripts/conformance/run.py
 importer scripts/conformance/test_source_tree_marker.py scripts/conformance/run.py
+
+# K-syntax inventory: every tracked .py file, not itself an entry, that spells K/KORE syntax in a
+# string literal (python_kore_guard.rs, `k_syntax`), as `k-syntax PATH OWNER [TICKET]`, sorted.
+# Shrink-only and not blob-pinned: a line leaves when its file's port lands.
+k-syntax benchmarks/programs/toy/compile-shapes/gen3.py k-rust
+k-syntax benchmarks/programs/toy/compile-shapes/gen4.py k-rust
+k-syntax benchmarks/programs/toy/growth/unspecified-records/gen.py k-rust
+k-syntax docs-site/scripts/sync-story.py krs PY.residual-k-text
+k-syntax k2lean/tests/contract-owise.py kcore
+k-syntax k2lean/tests/gate-check.py kcore
+k-syntax k2lean/tests/kimp-owise.py kcore
+k-syntax k2lean/tests/kimp-print.py kcore
+k-syntax k2lean/tests/racelog-owise.py kcore
+k-syntax k2lean/tests/refine-mutant.py kcore
+k-syntax k2lean/tests/simple-acceptance.py kcore
+k-syntax krs/tests/builtin-domains/verify.py krs PY.residual-k-text
+k-syntax krs/tests/configuration-cells/verify.py krs PY.residual-k-text
+k-syntax krs/tests/grammar-lexing/verify.py krs PY.residual-k-text
+k-syntax krs/tests/imp-control-flow/verify.py krs PY.residual-k-text
+k-syntax krs/tests/imp-state/verify.py krs PY.residual-k-text
+k-syntax krs/tests/patterns-functions/verify.py krs PY.residual-k-text
+k-syntax krs/tests/precedence-associativity/verify.py krs PY.residual-k-text
+k-syntax krs/tests/rule-forms/verify.py krs PY.residual-k-text
+k-syntax krs/tests/sorts-algebra/verify.py krs PY.residual-k-text
+k-syntax krs/tests/support/k_round_trip.py krs PY.residual-k-text
+k-syntax krs/tests/support/test_k_round_trip.py krs PY.residual-k-text
+k-syntax krs/tests/support/test_support.py krs PY.residual-k-text
+k-syntax krs/tests/tour-minimal/verify.py krs PY.residual-k-text
+k-syntax krs/tests/tour-proof-evidence/verify.py krs PY.residual-k-text
+k-syntax krs/tests/verification-surface/verify.py krs PY.residual-k-text
+k-syntax scripts/generative/gen.py k-rust
