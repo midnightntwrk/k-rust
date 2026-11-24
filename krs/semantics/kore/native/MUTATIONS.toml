@@ -330,8 +330,8 @@ id = "eq-priority-owise-taken"
 misunderstanding = "owise{}() beside a priority attribute on an equation gives it owise's 200 (kk:t425-eq-owise-beside-another-priority's reading priority-owise taken as the ruling), where t425 leaves the point open [premise: ends]"
   [[mutation.edit]]
   file = "kore.k"
-  find = "       #else candList(As, .List)"
-  replace = '''       #else #if hasBare(As, #token("owise", "KoreId")) #then ListItem(200) #else candList(As, .List) #fi'''
+  find = "rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)"
+  replace = '''rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => #if hasBare(As, #token("owise", "KoreId")) #then ListItem(200) #else candList(As, .List) #fi'''
 
 [[mutation]]
 id = "open-wherever-a-parameter-forks"
@@ -346,16 +346,16 @@ id = "eq-false-ensures-unblocks"
 misunderstanding = "an equation whose ensures empties its value has not applied, so the equations of a larger number are tried (against kk:t15-eq-ensures (3): the equation applied, and the owise one gives no value there) [premise: equations]. native/controls/c12-t03-false-ensures kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule levelDone(Cx, Sg, Stk, _, _, _, _, lv(Ms, jHolds)) => memberVals(Cx, Sg, Stk, Ms)"
-  replace = "rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds)) => #if memberVals(Cx, Sg, Stk, Ms) ==K vals(.List) #then walk(Cx, Sg, Stk, F, Vs, Es, least(N)) #else memberVals(Cx, Sg, Stk, Ms) #fi"
+  find = "rule levelValue(_, _, _, _, _, _, _, vals(.List)) => vals(.List)"
+  replace = "rule levelValue(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, vals(.List)) => walk(Cx, Sg, Stk, F, Vs, Es, least(N))"
 
 [[mutation]]
 id = "eq-closure-none-taken"
 misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open [premise: ends]. native/controls/c13-t13-uncovered kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "       #else evStop(openAt(fnNoEquation()))"
-  replace = "       #else vals(.List)"
+  find = "rule uncoveredBy(false, false, false, false) => evStop(openAt(fnNoEquation()))"
+  replace = "rule uncoveredBy(false, false, false, false) => vals(.List)"
 
 [[mutation]]
 id = "eq-simplification-read"
@@ -373,8 +373,8 @@ id = "eq-nonexec-in-order"
 misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-nonexec-owise's reading in-order taken as the ruling), where t214 leaves the point open [premise: ends]. native/controls/c16-t214-nonexec kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "       #then evNeeds(pNonExec, ListItem(true) ListItem(false))"
-  replace = "       #then valued(Cx, Sg, Stk, F, Vs, Es)"
+  find = "rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))"
+  replace = "rule execNeedBy(true, false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)"
 
 [[mutation]]
 id = "eq-undefined-premise-holds"
@@ -407,8 +407,8 @@ id = "eq-self-application-is-cycle"
 misunderstanding = "an equation whose right side is exactly the application evaluated is a cycle with no reading (against kk:t13-fn-no-equation (6), widened 2026-11-25: it applies, fixes no value, and the point is t13's) [premise: equations]. native/controls/c24-self-equation kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "    => #if selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))) #then evNoMember #else ev(Cx, Sg, Stk, Th, Q) #fi"
-  replace = "    => ev(Cx, Sg, Stk, Th, Q)"
+  find = "rule memberValBy(true, _, _, _, _, _) => evNoMember"
+  replace = "rule memberValBy(true, Cx, Sg, Stk, Th, Q:KorePattern) => ev(Cx, Sg, Stk, Th, Q)"
 
 [[mutation]]
 id = "eq-equality-not-read"

@@ -2267,15 +2267,14 @@ module KORE-NATIVE
   // A premise with no verdict at a number at or below the stopping one leaves the value unknown.
   syntax EvRes ::= apply(Ctx, Map, List, KoreSymbolId, KorePatterns) [function, total, symbol(apply)]
                  | applyEqs(Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(applyEqs)]
-  rule apply(_, _, Stk, F:KoreSymbolId, Vs:KorePatterns) => evStop(unsupported(ticketCycle()))
-    requires `kore'App`(F, .KoreSorts, Vs) in Stk
-  rule apply(Cx, _, Stk, F:KoreSymbolId, Vs:KorePatterns) => evStop(whyAnswer(termsValuesWhy(cxFa(Cx), patList(Vs))))
-    requires notBool `kore'App`(F, .KoreSorts, Vs) in Stk
-             andBool termsValuesWhy(cxFa(Cx), patList(Vs)) =/=K noWhy
   rule apply(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns)
+    => applyBy(`kore'App`(F, .KoreSorts, Vs) in Stk, termsValuesWhy(cxFa(Cx), patList(Vs)), Cx, Sg, Stk, F, Vs)
+  // Dispatch by rule: no test that reads the context stands where a backend may skip it.
+  syntax EvRes ::= applyBy(Bool, Why, Ctx, Map, List, KoreSymbolId, KorePatterns) [function, total, symbol(applyBy)]
+  rule applyBy(true, _, _, _, _, _, _) => evStop(unsupported(ticketCycle()))
+  rule applyBy(false, why(A:Answer), _, _, _, _, _) => evStop(A)
+  rule applyBy(false, noWhy, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns)
     => applyEqs(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), F, Vs, cxEqs(Cx, F))
-    requires notBool `kore'App`(F, .KoreSorts, Vs) in Stk
-             andBool termsValuesWhy(cxFa(Cx), patList(Vs)) ==K noWhy
 
   // The equations' marks first: an unread number (an escape, owise of another form, anywhere) is
   // unsupported. Then the parameters the value rests on, each forked on where no reading of Sg
@@ -2292,28 +2291,25 @@ module KORE-NATIVE
   syntax List ::= openOf(List, List) [function, total, symbol(openOf)]
   rule openOf(.List, A) => A
   rule openOf(ListItem(E:EqAx) Es, A) => openOf(Es, #if numOpen(E) #then A ListItem(E) #else A #fi)
-  syntax Bool ::= otherNum(List, Int) [function, total, symbol(otherNum)]   // a key pNum(J, _), J not I, among the keys
-  rule otherNum(.List, _) => false
-  rule otherNum(ListItem(pNum(J, _)) Ks, I) => J =/=Int I orBool otherNum(Ks, I)
-  rule otherNum(ListItem(_) Ks, I) => otherNum(Ks, I) [owise]
 
   syntax EvRes ::= numNeed(Ctx, Map, List, KoreSymbolId, KorePatterns, List, List)  [function, total, symbol(numNeed)]
                  | execNeed(Ctx, Map, List, KoreSymbolId, KorePatterns, List)       [function, total, symbol(execNeed)]
   rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, .List) => execNeed(Cx, Sg, Stk, F, Vs, Es)
   rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, ListItem(E:EqAx))
-    => #if numParam(E) in_keys(Sg)
-       #then execNeed(Cx, Sg, Stk, F, Vs, Es)
-       #else #if otherNum(keys_list(Sg), placeOf(E))
-             #then evStop(unsupported(ticketEqS1()))
-             #else evNeeds(numParam(E), numReadings(E, Es, Sg))
-             #fi
-       #fi
+    => numNeedBy(numParam(E) in_keys(Sg), (Sg[pAnyNum] orDefault placeOf(E)) =/=K placeOf(E), Cx, Sg, Stk, F, Vs, Es, E)
   rule numNeed(_, _, _, _, _, _, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketEqS1()))
+  // Dispatch by rule (memberValBy): read already, another open number read, or fork.
+  syntax EvRes ::= numNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List, EqAx) [function, total, symbol(numNeedBy)]
+  rule numNeedBy(true, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, _) => execNeed(Cx, Sg, Stk, F, Vs, Es)
+  rule numNeedBy(false, true, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
+  rule numNeedBy(false, false, _, Sg, _, _, _, Es, E:EqAx) => evNeeds(numParam(E), numReadings(E, Es, Sg))
   rule execNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
-    => #if anyNonExec(Es) andBool notBool pNonExec in_keys(Sg)
-       #then evNeeds(pNonExec, ListItem(true) ListItem(false))
-       #else valued(Cx, Sg, Stk, F, Vs, Es)
-       #fi
+    => execNeedBy(anyNonExec(Es), pNonExec in_keys(Sg), Cx, Sg, Stk, F, Vs, Es)
+  // A non-executable equation of f, and whether a reading of t214 is fixed.
+  syntax EvRes ::= execNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(execNeedBy)]
+  rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))
+  rule execNeedBy(false, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)
+  rule execNeedBy(true, true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)
   syntax Int ::= placeOf(EqAx) [function, total, symbol(placeOf)]
   rule placeOf(eqn(I, _, _, _, _, _)) => I
 
@@ -2340,11 +2336,11 @@ module KORE-NATIVE
   rule nonExecOnly(.List) => .List
   rule nonExecOnly(ListItem(E:EqAx) Es) => #if isNonExec(E) #then ListItem(E) nonExecOnly(Es) #else nonExecOnly(Es) #fi
   rule valued(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
-    => settled(Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F),
-         oneOf(Cx, #if inOrder(Sg)
-                   #then walk(Cx, Sg, Stk, F, Vs, Es, noLeast)
-                   #else outside(Cx, Sg, Stk, Vs, nonExecOnly(Es), walk(Cx, Sg, Stk, F, Vs, execOnly(Es), noLeast))
-                   #fi)))
+    => settled(Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F), oneOf(Cx, ordered(inOrder(Sg), Cx, Sg, Stk, F, Vs, Es))))
+  syntax EvRes ::= ordered(Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ordered)]
+  rule ordered(true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => walk(Cx, Sg, Stk, F, Vs, Es, noLeast)
+  rule ordered(false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => outside(Cx, Sg, Stk, Vs, nonExecOnly(Es), walk(Cx, Sg, Stk, F, Vs, execOnly(Es), noLeast))
   rule outside(_, _, _, _, .List, R) => R
   rule outside(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R)
     => outside(Cx, Sg, Stk, Vs, Es, unionEv(R, eqValue(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs))))
@@ -2417,8 +2413,14 @@ module KORE-NATIVE
   rule walkAt(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, least(N))
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
-  rule levelDone(Cx, Sg, Stk, _, _, _, _, lv(Ms, jHolds)) => memberVals(Cx, Sg, Stk, Ms)
+  rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds)) => levelValue(Cx, Sg, Stk, F, Vs, Es, N, memberVals(Cx, Sg, Stk, Ms))
     requires Ms =/=K .List
+  // The value the members of the least number state. A member applied, so the walk stops at its
+  // number whatever its value, an empty one included: an equation whose ensures is false still
+  // applies and blocks its larger siblings (kk:t15-eq-ensures (3)).
+  syntax EvRes ::= levelValue(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Int, EvRes) [function, total, symbol(levelValue)]
+  rule levelValue(_, _, _, _, _, _, _, vals(.List)) => vals(.List)
+  rule levelValue(_, _, _, _, _, _, _, E) => E [owise]
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(.List, jHolds)) => walk(Cx, Sg, Stk, F, Vs, Es, least(N))
   rule levelDone(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1())) [owise]   // no Lv is built with jFails
 
@@ -2471,7 +2473,11 @@ module KORE-NATIVE
   rule memberVals(_, _, _, .List) => evNoMember
   rule memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms) => unionEv(memberVal(Cx, Sg, Stk, Th, Q), memberVals(Cx, Sg, Stk, Ms))
   rule memberVal(Cx, Sg, Stk, Th, Q:KorePattern)
-    => #if selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))) #then evNoMember #else ev(Cx, Sg, Stk, Th, Q) #fi
+    => memberValBy(selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))), Cx, Sg, Stk, Th, Q)
+  // Dispatch by rule, not #if: a branch holding the context is never left for a backend to skip.
+  syntax EvRes ::= memberValBy(Bool, Ctx, Map, List, Map, KorePattern) [function, total, symbol(memberValBy)]
+  rule memberValBy(true, _, _, _, _, _) => evNoMember
+  rule memberValBy(false, Cx, Sg, Stk, Th, Q:KorePattern) => ev(Cx, Sg, Stk, Th, Q)
   // The right side without an ensures of \top, and whether it is exactly an application of a
   // function symbol whose arguments' values make an application on the stack.
   syntax KorePattern ::= bareRhs(KorePattern) [function, total, symbol(bareRhs)]
@@ -2512,12 +2518,15 @@ module KORE-NATIVE
   //     kk:t13-fn-no-equation's open point.
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, _)
-    => #if cxUnread(Cx, F) #then evStop(unsupported(ticketOffForm()))
-       #else #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evStop(silentAnswer())
-       #else #if symHas(cxAt(Cx), F, #token("functional", "KoreId")) #then evStop(openAt(functionalAlone()))
-       #else #if symHas(cxAt(Cx), F, #token("total", "KoreId")) #then evStop(unsupported(ticketTotalAttr()))
-       #else evStop(openAt(fnNoEquation()))
-       #fi #fi #fi #fi
+    => uncoveredBy(cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
+                   symHas(cxAt(Cx), F, #token("functional", "KoreId")), symHas(cxAt(Cx), F, #token("total", "KoreId")))
+  // Each test is made, and the first that holds decides (dispatch by rule, not #if).
+  syntax EvRes ::= uncoveredBy(Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
+  rule uncoveredBy(true, _, _, _) => evStop(unsupported(ticketOffForm()))
+  rule uncoveredBy(false, true, _, _) => evStop(silentAnswer())
+  rule uncoveredBy(false, false, true, _) => evStop(openAt(functionalAlone()))
+  rule uncoveredBy(false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
+  rule uncoveredBy(false, false, false, false) => evStop(openAt(fnNoEquation()))
 
   // ---- premises
   //
@@ -2573,10 +2582,15 @@ module KORE-NATIVE
 
   rule conj(Cx, Sg, Stk, Th, Cs) => bindIns(Cx, Sg, Stk, Th, Cs, .List, jHolds)
   rule bindIns(Cx, Sg, Stk, Th, .List, Rest, J) => judgeRest(Cx, Sg, Stk, Rest, pj(Th, J))
-  rule bindIns(Cx, Sg, Stk, Th, ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern )) Cs, Rest, J)
-    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th[`kore'ElemVar`(X, S)]}:>KorePattern), J))
-    requires `kore'ElemVar`(X, S) in_keys(Th) andBool ctorTerm(cxSy(Cx), cxAt(Cx), T, true)
+  rule bindIns(Cx, Sg, Stk, Th, ListItem(\in { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern )) Cs, Rest, J)
+    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,
+              \in { S1 , S2 } ( `kore'ElemVar`(X, S) , T ), Cs, Rest, J)
   rule bindIns(Cx, Sg, Stk, Th, ListItem(C) Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
+  // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
+  syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
+  rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th[`kore'ElemVar`(X, S)]}:>KorePattern), J))
+  rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
 
   syntax PJ ::= boundBy(Facts, Map, Match, Jd) [function, total, symbol(boundBy)]
@@ -2686,14 +2700,21 @@ module KORE-NATIVE
   syntax Param ::= pNum(Int, String) [symbol(pNum)]
                  | "pNonExec"        [symbol(pNonExec)]
                  | "pBlocks"         [symbol(pBlocks)]
+  // pAnyNum is no parameter: the readings hold under it the place of the equation whose number a
+  // reading fixed, so that a second open number is told without reading the keys in an order
+  // (keys_list's order is the implementation's).
+                 | "pAnyNum"         [symbol(pAnyNum)]
+  syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
+  rule withParam(Sg, pNum(I, Id), R) => Sg[pNum(I, Id) <- R][pAnyNum <- I]
+  rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
   syntax String ::= entryOf(Param) [function, total, symbol(entryOf)]
   rule entryOf(pNum(_, Id)) => Id
   rule entryOf(pNonExec) => eqNonExec()
   rule entryOf(pBlocks) => appliedBlocks()
 
   syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
-  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, Sg[Pm <- R], P)
-  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(Cx, Rs, Sg[Pm <- R], Q, Seen, Fs, FL)
+  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
+  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(Cx, Rs, withParam(Sg, Pm, R), Q, Seen, Fs, FL)
 
   // The numbers an equation's open number may have, as far as they part the run. The value of f
   // reads an equation's number only through its order against the numbers of f's other equation
@@ -2716,12 +2737,12 @@ module KORE-NATIVE
                 | asIntOf(List)                 [function, total, symbol(asIntOf)]
                 | signedInt(String)             [function, total, symbol(signedInt)]
                 | allInts(List, List)           [function, total, symbol(allInts)]
-  rule numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
-    => #if numOf(As) ==K badNum
-       #then allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
-                       ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)
-       #else candList(As, .List)
-       #fi
+  rule numReadings(E:EqAx, Es, Sg) => numReadingsBy(eqNum(E) ==K badNum, E, Es, Sg)
+  syntax List ::= numReadingsBy(Bool, EqAx, List, Map) [function, total, symbol(numReadingsBy)]
+  rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
+               ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)
+  rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)
   rule candList(.List, Acc) => Acc
   rule candList(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L, Acc)
     => candList(L, addInt(Acc, String2Int(unquote(kstring(S)))))
@@ -2734,8 +2755,9 @@ module KORE-NATIVE
   rule allInts(ListItem(I:Int) L, Acc) => allInts(L, addInt(Acc, I))
   rule allInts(ListItem(_) L, Acc) => allInts(L, Acc) [owise]
   rule siblingNums(_, .List, _) => .List
-  rule siblingNums(E:EqAx, ListItem(E2:EqAx) Es, Sg)
-    => #if placeOf(E2) ==Int placeOf(E) #then siblingNums(E, Es, Sg) #else ListItem(eqNumber(E2, Sg)) siblingNums(E, Es, Sg) #fi
+  rule siblingNums(E:EqAx, ListItem(E2:EqAx) Es, Sg) => siblingNums(E, Es, Sg) requires placeOf(E2) ==Int placeOf(E)
+  rule siblingNums(E:EqAx, ListItem(E2:EqAx) Es, Sg) => ListItem(eqNumber(E2, Sg)) siblingNums(E, Es, Sg) requires placeOf(E2) =/=Int placeOf(E)
+  rule siblingNums(E:EqAx, ListItem(_) Es, Sg) => siblingNums(E, Es, Sg) [owise]
   rule sortInts(.List, Acc) => Acc
   rule sortInts(ListItem(I:Int) L, Acc) => sortInts(L, insertInt(I, Acc))
   rule sortInts(ListItem(_) L, Acc) => sortInts(L, Acc) [owise]
