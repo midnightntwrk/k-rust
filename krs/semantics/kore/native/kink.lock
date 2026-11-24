@@ -844,6 +844,46 @@ identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9c
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
+program = "texts/t425-eq-owise-beside-another-priority/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"KK-WAVE0-S2\""}'
+request_sha256 = "427f9f0bde8450673226ca6491d9c318b406078c934f108ceb676c66741fea2a"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t425-eq-owise-beside-another-priority/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"KK-WAVE0-S2\""}'
+request_sha256 = "427f9f0bde8450673226ca6491d9c318b406078c934f108ceb676c66741fea2a"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t426-eq-owise-beside-numbered-sibling/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"KK-WAVE0-S2\""}'
+request_sha256 = "4dffc4dd50a7ed52f99a87e0d0fec077cb6bbd1b6775de7a765e1c9190b3ac3b"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t426-eq-owise-beside-numbered-sibling/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"KK-WAVE0-S2\""}'
+request_sha256 = "4dffc4dd50a7ed52f99a87e0d0fec077cb6bbd1b6775de7a765e1c9190b3ac3b"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
 program = "malformed/n20-arity-count/kore-k.toml"
 view = "answer"
 required = true
@@ -1477,12 +1517,12 @@ identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9c
 implementation = "reference-k-kore-k"
 view = "answer"
 required = true
-compared = 39
-agreeing = 39
+compared = 41
+agreeing = 41
 
 [[compare.view]]
 implementation = "reference-k-kore-k"
 view = "kore-text"
 required = true
-compared = 39
-agreeing = 39
+compared = 41
+agreeing = 41
