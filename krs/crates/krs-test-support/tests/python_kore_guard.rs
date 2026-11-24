@@ -36,7 +36,7 @@ const ALLOWLIST: &str = "python_kore_guard.allowlist";
 /// The rule and the Rust alternative, which every failure states.
 const RULE: &str = "\
 Rule (owner, 2026-11-24): no Python parses, prints, encodes, decodes, compares, normalizes or interprets KORE or K text; Python may only plumb the JSON or TOML that the Rust tools emit.
-Use the Rust surface instead: crates/k-rust-kore (KORE parse, print, normalize, compare) or `krust kore` (KORE as JSON, lane PY.kore-cli); only the owner may add an allowlist entry.";
+Use the Rust surface instead: crates/k-rust-kore (KORE parse, print, normalize, compare) or the krs crates; only the owner may add an allowlist entry.";
 
 /// A marker: whether it occurs at a position of the bytes.
 type Matcher = fn(&[u8], usize) -> bool;
