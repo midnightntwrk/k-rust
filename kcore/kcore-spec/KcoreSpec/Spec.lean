@@ -25,7 +25,8 @@
   `kk:t35#nilpotent-hook` is not a reading any more: t405 `[ruling.kore]` (4) states SET.concat's
   nilpotence in spec (below). `kk:t35#silent-hook` is kept as it is (t35 does not cite t405 yet).
 
-  **`hookSpec k`** (t405-hook-attribute, settled; in `spec k`, an infinite schema, so premises).
+  **`hookSpec k`** (t405-hook-attribute, settled): spec's addition, an infinite schema (premises),
+  not yet joined to `spec`/`specFull` (TieCheck.lean and SpecConv.lean are not this lane's).
   - Reach, `[ruling.kore]` (2) (`hookReach?`): a symbol declared with `hook{}("H")`, by either
     keyword, `H` a registry hook with library signature `s̄ → s`, at text sorts `S̄ → S`, each of
     which passes: `SortK{}`/`SortKItem{}` where `s` is K/KItem; else a sort whose `hooked-sort`
@@ -46,7 +47,8 @@
     kk:t34-collection-values's values" (t34 has no `[ruling.kore]`), nor hook values at collection,
     K or KItem points other than (4)'s ("stated over values", no form).
 
-  **`hookPremises k .t207HookCarries`**: the same sentences at the declarations outside the reach.
+  **`hookPremises k .t207HookCarries`**: (4)'s nilpotence at the declarations outside the reach (a
+  cell set's concatenation); no literal sentence and no MAP.concat form (t36 has no `[ruling.kore]`).
 
   **In `SpecConv.lean` (L2b):** the restricted rule sentences and the step closure (t02, t03's two
   readings), injection coherence and injectivity (t399), injections apart (t401).
@@ -404,11 +406,12 @@ def nilpotentAxiom? (k : Kore.Definition) (d : SymDecl) : Option Kore.Axiom := d
   let R : Kore.KSort := .var sortR
   pure ⟨[sortR], .forall R E (.forall R A (.forall R B (.not R (.ceil S R body)))), []⟩
 
-/-- The hook sentences of the declarations `hookReach?` puts in `b`, labelled `key`: an infinite
-schema over literal tuples, so premises, not a list. -/
+/-- The hook sentences of the declarations `hookReach?` puts in `b`, labelled `key`: the literal
+tuples in `.spec` only (outside the reach no sort is a literal carrier the ruling names), and (4)'s
+nilpotence in either. An infinite schema, so premises, not a list. -/
 def hookSentences (k : Kore.Definition) (b : HookReach) (key : String) : Premises KoreAML.Sym := fun φ =>
   ∃ d ∈ symDecls k, hookReach? k d = some b ∧
-    ((∃ ls ax, hookLitAxiom? d ls = some ax ∧ φ = (readingItem k key ax).pat) ∨
+    ((b = .spec ∧ ∃ ls ax, hookLitAxiom? d ls = some ax ∧ φ = (readingItem k key ax).pat) ∨
       ∃ ax, nilpotentAxiom? k d = some ax ∧ φ = (readingItem k key ax).pat)
 
 /-! ### t405 D at Int -/
@@ -461,11 +464,10 @@ Int. -/
 def hookSpec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   hookSentences k .spec "kk:t405" φ ∨ dvIntSentences k φ
 
-/-- The text's kept written sentences and t405's additions. `SpecConv.lean`'s `specFull` (a list's
-premises) adds the other conventions but not yet these: t405's are an infinite schema, which `specFull`
-must join by a union (`∨ hookSpec k φ`; SpecConv.lean is not edited by this lane). -/
-def spec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  itemsPremises (specSentences k) φ ∨ hookSpec k φ
+/-- The text's kept written sentences, as before L2c. t405's additions (`hookSpec`) are an infinite
+schema and join neither this list's premises nor `SpecConv.lean`'s `specFull` here: TieCheck.lean reads
+`spec` as `itemsPremises` by position, and neither file is this lane's; the owner adds the union. -/
+def spec (k : Kore.Definition) : Premises KoreAML.Sym := itemsPremises (specSentences k)
 
 /-- The hook readings: `kk:t207#hook-carries`, the sentences t405 gives, at the hooked
 declarations outside its reach (a cell collection's concatenation). -/
