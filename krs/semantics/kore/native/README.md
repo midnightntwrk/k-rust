@@ -266,6 +266,7 @@ krun -d <kompiled> --output kore --depth 100000 -cDEF=<text> -pDEF=parsers/KoreD
 - **Exhausted.** The answer is `exhausted` where the run took all 100000 steps (`[budget] max_depth`) or a heap bound was exceeded. The adapter has no clock; kink's `time_ms` is the host's.
   - kore-exec prints `WarnDepthLimitExceeded` whenever N steps were taken, also for a run that ends on its own at step N. t412 ends at step 5: the warning shows at `--depth 5` and not at 6, and both outputs are the term of the full run.
   - So a run of exactly 100000 steps answers `exhausted`, which is undecided, never wrong. No slice-1 run comes near: each takes a few steps.
+  - The heap branch was tested on t412 with a scratch copy of the adapter at `GHCRTS=-M160M`: kore-exec reports `Error (ErrorException): heap overflow`, answered `exhausted`. The JVM's branch (`java.lang.OutOfMemoryError`) is untested: t412 runs to its end even at `-Xmx24m`. A run the scope's MemoryMax kills is a failed run, not `exhausted`.
 - **Environment.** `KORE_K_BINDING` is the binding's `k-rust.linux-x64-gnu.node`, and `KORE_K_KRUST_DEFINITION` is `krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`. Without them, the pinned store path or a cache entry, the answer is `unavailable`.
 
 ### Symbol identity
@@ -295,43 +296,43 @@ Both required views, `answer` and `kore-text`, are `equal` on all 33 programs.
 - 6 programs end finished (`final`) and 27 refused (`rejected`).
 - No run is `exhausted`, and no answer differs.
 - `compare --lock kink.lock` wrote the `[compare]` section, the only change to `kink.lock`. `compare --locked` exits 0, and a second `compare` writes no byte.
-- Each krun ran alone, one JVM at a time: wall 0.44 to 0.96 s, scope peak 0.74 to 0.97 GiB (largest t420, 992 MiB). The whole compare took 33 s.
+- Each krun ran alone, one JVM at a time: wall 0.46 to 0.98 s, scope peak 0.74 to 0.97 GiB (largest t410 and t420, 992 MiB). The whole compare took 41 s.
 
 | program | answer | answer, kore-text | krun wall (ms) | scope peak (MiB) |
 | --- | --- | --- | --- | --- |
-| `texts/t410-two-priority-attributes` | final | equal, equal | 900 | 979 |
-| `texts/t412-ill-sorted-application` | rejected | equal, equal | 568 | 898 |
-| `texts/t413-inj-no-subsort-pair` | final | equal, equal | 582 | 979 |
-| `texts/t420-priority-numerals` | final | equal, equal | 959 | 992 |
-| `texts/t421-next-control` | final | equal, equal | 644 | 979 |
-| `texts/t422-two-priority-attributes-one-number` | final | equal, equal | 771 | 980 |
-| `texts/t424-rewrite-owise-beside-another-priority` | final | equal, equal | 758 | 979 |
-| `malformed/n20-arity-count` | rejected | equal, equal | 528 | 923 |
-| `malformed/n20-arity-sorts` | rejected | equal, equal | 613 | 913 |
-| `malformed/n20-arity` | rejected | equal, equal | 521 | 909 |
-| `malformed/n21-connective-operand` | rejected | equal, equal | 650 | 883 |
-| `malformed/n22-ill-unimported` | rejected | equal, equal | 551 | 954 |
-| `malformed/n23-dup-module` | rejected | equal, equal | 539 | 759 |
-| `malformed/n23-dup-sort` | rejected | equal, equal | 606 | 756 |
-| `malformed/n23-dup-symbol` | rejected | equal, equal | 505 | 764 |
-| `malformed/n23-dup-unimported` | rejected | equal, equal | 472 | 757 |
-| `malformed/n23-name-shared` | rejected | equal, equal | 448 | 759 |
-| `malformed/n24-import-after-sentence` | rejected | equal, equal | 448 | 786 |
-| `malformed/n24-import-undefined` | rejected | equal, equal | 443 | 778 |
-| `malformed/n25-hooked-out-of-scope` | rejected | equal, equal | 483 | 835 |
-| `malformed/n25-sort-arity` | rejected | equal, equal | 488 | 819 |
-| `malformed/n25-sort-undeclared` | rejected | equal, equal | 481 | 809 |
-| `malformed/n26-sortvar-repeated` | rejected | equal, equal | 480 | 762 |
-| `malformed/n27-param-repeated` | rejected | equal, equal | 468 | 761 |
-| `malformed/n28-sortvar-unlisted` | rejected | equal, equal | 461 | 772 |
-| `malformed/n29-binder-sort` | rejected | equal, equal | 489 | 805 |
-| `malformed/n30-sort-arity` | rejected | equal, equal | 557 | 849 |
-| `malformed/n31-sort-undeclared` | rejected | equal, equal | 490 | 833 |
-| `malformed/n31-symbol-out-of-scope` | rejected | equal, equal | 508 | 895 |
-| `malformed/n32-alias-free-variable` | rejected | equal, equal | 495 | 836 |
-| `malformed/n32-alias-lhs-repeated` | rejected | equal, equal | 490 | 845 |
-| `malformed/n32-alias-lhs-sorts` | rejected | equal, equal | 505 | 851 |
-| `malformed/n32-alias-result-sort` | rejected | equal, equal | 494 | 844 |
+| `texts/t410-two-priority-attributes` | final | equal, equal | 871 | 992 |
+| `texts/t412-ill-sorted-application` | rejected | equal, equal | 551 | 898 |
+| `texts/t413-inj-no-subsort-pair` | final | equal, equal | 614 | 980 |
+| `texts/t420-priority-numerals` | final | equal, equal | 978 | 992 |
+| `texts/t421-next-control` | final | equal, equal | 686 | 980 |
+| `texts/t422-two-priority-attributes-one-number` | final | equal, equal | 820 | 980 |
+| `texts/t424-rewrite-owise-beside-another-priority` | final | equal, equal | 785 | 982 |
+| `malformed/n20-arity-count` | rejected | equal, equal | 564 | 921 |
+| `malformed/n20-arity-sorts` | rejected | equal, equal | 567 | 914 |
+| `malformed/n20-arity` | rejected | equal, equal | 545 | 909 |
+| `malformed/n21-connective-operand` | rejected | equal, equal | 557 | 884 |
+| `malformed/n22-ill-unimported` | rejected | equal, equal | 593 | 954 |
+| `malformed/n23-dup-module` | rejected | equal, equal | 464 | 759 |
+| `malformed/n23-dup-sort` | rejected | equal, equal | 455 | 757 |
+| `malformed/n23-dup-symbol` | rejected | equal, equal | 472 | 763 |
+| `malformed/n23-dup-unimported` | rejected | equal, equal | 476 | 758 |
+| `malformed/n23-name-shared` | rejected | equal, equal | 494 | 759 |
+| `malformed/n24-import-after-sentence` | rejected | equal, equal | 490 | 785 |
+| `malformed/n24-import-undefined` | rejected | equal, equal | 481 | 778 |
+| `malformed/n25-hooked-out-of-scope` | rejected | equal, equal | 507 | 835 |
+| `malformed/n25-sort-arity` | rejected | equal, equal | 498 | 817 |
+| `malformed/n25-sort-undeclared` | rejected | equal, equal | 495 | 809 |
+| `malformed/n26-sortvar-repeated` | rejected | equal, equal | 482 | 762 |
+| `malformed/n27-param-repeated` | rejected | equal, equal | 469 | 761 |
+| `malformed/n28-sortvar-unlisted` | rejected | equal, equal | 473 | 773 |
+| `malformed/n29-binder-sort` | rejected | equal, equal | 513 | 805 |
+| `malformed/n30-sort-arity` | rejected | equal, equal | 521 | 849 |
+| `malformed/n31-sort-undeclared` | rejected | equal, equal | 507 | 833 |
+| `malformed/n31-symbol-out-of-scope` | rejected | equal, equal | 542 | 894 |
+| `malformed/n32-alias-free-variable` | rejected | equal, equal | 525 | 836 |
+| `malformed/n32-alias-lhs-repeated` | rejected | equal, equal | 522 | 845 |
+| `malformed/n32-alias-lhs-sorts` | rejected | equal, equal | 567 | 852 |
+| `malformed/n32-alias-result-sort` | rejected | equal, equal | 547 | 845 |
 
 **What `equal` shows.**
 - For the 27 refused programs, kink compares acceptance and the refusal's reason. The reason is the full catalogue id, a String compared in its normal form.

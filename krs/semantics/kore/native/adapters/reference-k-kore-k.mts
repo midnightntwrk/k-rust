@@ -42,8 +42,10 @@
 // Budget, answered {"end": "exhausted"}: the run took all of its --depth steps (kore-exec's
 // WarnDepthLimitExceeded, which it also prints for a run that ends on its own at exactly that
 // step: such a run is answered exhausted, an undecided answer, never a wrong one), or a heap bound
-// was exceeded: the JVM's 8 GiB (K_OPTS) or kore-exec's 8 GiB (GHCRTS=-M8G). The adapter has no
-// clock of its own; kink's time_ms is the host's.
+// was exceeded: the JVM's 8 GiB (K_OPTS; java.lang.OutOfMemoryError) or kore-exec's 8 GiB
+// (GHCRTS=-M8G; kore-exec reports GHC's HeapOverflow as `Error (ErrorException): heap overflow`,
+// and the RTS's own message is `Heap exhausted`). A run the scope's MemoryMax kills is no answer:
+// a failed run. The adapter has no clock of its own; kink's time_ms is the host's.
 //
 // The run is bounded as scripts/reference-memory-guard.sh bounds a reference job: its own
 // `systemd-run --user --scope` with MemoryMax 16G and no swap, or, with no user manager, an
@@ -299,7 +301,7 @@ function respond(stdin: string): unknown {
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
     }
     if (run.stderr.includes("java.lang.OutOfMemoryError")) return { end: "exhausted", reason: "the reference JVM exceeded its 8 GiB heap (K_OPTS -Xmx8192m)" };
-    if (run.stderr.includes("Heap exhausted")) return { end: "exhausted", reason: "kore-exec exceeded its 8 GiB heap (GHCRTS=-M8G)" };
+    if (run.stderr.includes("heap overflow") || run.stderr.includes("Heap exhausted")) return { end: "exhausted", reason: "kore-exec exceeded its 8 GiB heap (GHCRTS=-M8G)" };
     if (run.exit !== 0) fail(1, `krun exited ${run.exit}:\n${run.stderr.slice(-4000)}`);
     if (run.stderr.includes("(WarnDepthLimitExceeded)")) return { end: "exhausted", reason: `krun --depth ${DEPTH}: the run took all ${DEPTH} steps` };
     const kore = s.binding.parseKoreNative(run.stdout);
