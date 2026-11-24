@@ -1,0 +1,20 @@
+[]
+module M
+  sort SortS{} []
+  sort SortT{} []
+  symbol f{}(SortS{}, SortS{}) : SortS{} []
+  symbol g{}(SortS{}, SortT{}) : SortS{} []
+  // 4 and 5: the same sentence but for the label and the generated variables' numbers
+  axiom{} f{}(Var'Unds'Gen3:SortS{}, Var'Unds'Gen1:SortS{}) [label{}("first")]
+  axiom{} f{}(Var'Unds'Gen8:SortS{}, Var'Unds'Gen2:SortS{}) [label{}("second")]
+  // 6: one generated variable where 4 has two
+  axiom{} f{}(Var'Unds'Gen1:SortS{}, Var'Unds'Gen1:SortS{}) [label{}("merged")]
+  // 7: one name at two sorts, two variables
+  axiom{} g{}(Var'Unds'Gen0:SortS{}, Var'Unds'Gen0:SortT{}) []
+  // 8 and 9: they differ in a variable that is not generated
+  axiom{} f{}(X:SortS{}, Var'Unds'Gen5:SortS{}) []
+  axiom{} f{}(Y:SortS{}, Var'Unds'Gen5:SortS{}) []
+  // 10 and 11: the same but for the order of two adjacent existential binders
+  axiom{} \exists{SortS{}}(Var'Unds'Gen1:SortS{}, \exists{SortS{}}(Var'Unds'Gen2:SortS{}, f{}(Var'Unds'Gen1:SortS{}, Var'Unds'Gen2:SortS{}))) []
+  axiom{} \exists{SortS{}}(Var'Unds'Gen2:SortS{}, \exists{SortS{}}(Var'Unds'Gen1:SortS{}, f{}(Var'Unds'Gen1:SortS{}, Var'Unds'Gen2:SortS{}))) []
+endmodule []

@@ -12,7 +12,14 @@ import test from 'node:test'
 import binding from '../dist/index.js'
 import type { KoreDefinitionDocument, KoreSentenceFilter } from '../dist/index.js'
 
-const { KoreDefinition, collectionHooks, decodeKoreLabel } = binding
+const {
+  KoreDefinition,
+  collectionHooks,
+  decodeKoreLabel,
+  koreSentencesEqual,
+  printKoreSentence,
+  renumberGeneratedVariables,
+} = binding
 
 const fixture = (relative: string): string =>
   fs.readFileSync(path.join(import.meta.dirname, '../..', relative), 'utf8')
@@ -148,4 +155,30 @@ test('validity names the first condition a text breaks, and a valid text breaks 
     fixture('../krs/semantics/kore/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore'),
   )
   assert.equal(t413.validity(), null)
+})
+
+test('a sentence prints without the attribute keys named, and with its generated variables renumbered', () => {
+  const sentences = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-generated.kore'))
+    .sentences()
+    .map((located) => located.sentence)
+  const read = { dropAttributes: ['label'], renumberGenerated: true }
+  assert.equal(printKoreSentence(sentences[4], read), printKoreSentence(sentences[5], read))
+  assert.notEqual(printKoreSentence(sentences[4], { renumberGenerated: true }), printKoreSentence(sentences[5], { renumberGenerated: true }))
+  assert.notEqual(printKoreSentence(sentences[4], { dropAttributes: ['label'] }), printKoreSentence(sentences[5], { dropAttributes: ['label'] }))
+  assert.equal(
+    printKoreSentence(renumberGeneratedVariables(sentences[4]), { compact: true }),
+    printKoreSentence(sentences[4], { renumberGenerated: true, compact: true }),
+  )
+  assert.throws(() => printKoreSentence(sentences[4], { drop: ['label'] } as never))
+})
+
+test('sentence equality identifies only the attribute keys named and the generated variables\' numbers', () => {
+  const sentences = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-generated.kore'))
+    .sentences()
+    .map((located) => located.sentence)
+  assert.ok(koreSentencesEqual(sentences[4], sentences[5], ['label']))
+  assert.ok(!koreSentencesEqual(sentences[4], sentences[5]))
+  assert.ok(!koreSentencesEqual(sentences[4], sentences[6], ['label']))
+  assert.ok(!koreSentencesEqual(sentences[8], sentences[9]))
+  assert.ok(!koreSentencesEqual(sentences[10], sentences[11]))
 })

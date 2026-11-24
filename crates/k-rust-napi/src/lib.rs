@@ -654,6 +654,88 @@ pub fn kore_definition_from_json_native(json: String) -> Result<NativeKoreDefini
     })
 }
 
+/// How `print_kore_sentence_native` prints a sentence.
+#[napi(object)]
+pub struct NativeSentencePrintOptions {
+    /// Attribute keys left out (`kore::canonical::drop_attributes`).
+    pub drop_attributes: Option<Vec<String>>,
+    /// Whether the generated variables are renumbered by first occurrence
+    /// (`kore::canonical::renumber_generated_variables`).
+    pub renumber_generated: Option<bool>,
+    /// The pretty print's width, 100 by default; ignored by the compact print.
+    pub width: Option<u32>,
+    /// Whether the sentence is printed on one line.
+    pub compact: Option<bool>,
+}
+
+fn read_sentence_json(json: &str) -> Result<k_rust::kore::ast::Sentence> {
+    k_rust::kore::definition_json::sentence_from_str(json).map_err(napi_error)
+}
+
+fn attribute_keys(keys: Option<&[String]>) -> Vec<&str> {
+    keys.unwrap_or_default()
+        .iter()
+        .map(String::as_str)
+        .collect()
+}
+
+/// Print one sentence, given as KORE definition JSON v1's `Sentence`, leaving out the attribute
+/// keys `options.dropAttributes` names (KB-1), after renumbering its generated variables where
+/// `options.renumberGenerated` holds (KB-2).
+#[napi]
+pub fn print_kore_sentence_native(
+    sentence: String,
+    options: Option<NativeSentencePrintOptions>,
+) -> Result<String> {
+    let mut sentence = read_sentence_json(&sentence)?;
+    let options = options.unwrap_or(NativeSentencePrintOptions {
+        drop_attributes: None,
+        renumber_generated: None,
+        width: None,
+        compact: None,
+    });
+    k_rust::kore::canonical::drop_attributes(
+        &mut sentence,
+        &attribute_keys(options.drop_attributes.as_deref()),
+    );
+    if options.renumber_generated.unwrap_or(false) {
+        k_rust::kore::canonical::renumber_generated_variables(&mut sentence);
+    }
+    let printer = if options.compact.unwrap_or(false) {
+        KorePrinter::compact()
+    } else {
+        kore_printer(options.width)
+    };
+    Ok(printer.print_sentence(&sentence))
+}
+
+/// One sentence, as KORE definition JSON v1's `Sentence`, with its generated variables
+/// renumbered by first occurrence (KB-2, `kore::canonical::renumber_generated_variables`).
+#[napi]
+pub fn renumber_generated_variables_native(sentence: String) -> Result<String> {
+    let mut sentence = read_sentence_json(&sentence)?;
+    k_rust::kore::canonical::renumber_generated_variables(&mut sentence);
+    Ok(k_rust::kore::definition_json::sentence_to_string(
+        &sentence, false,
+    ))
+}
+
+/// Whether two sentences, as KORE definition JSON v1's `Sentence`, are equal once each leaves
+/// out the attribute keys `drop_attributes` names and has its generated variables renumbered
+/// (KB-3, `kore::canonical::equal_modulo`); nothing else is identified.
+#[napi]
+pub fn kore_sentences_equal_native(
+    left: String,
+    right: String,
+    drop_attributes: Option<Vec<String>>,
+) -> Result<bool> {
+    Ok(k_rust::kore::canonical::equal_modulo(
+        &read_sentence_json(&left)?,
+        &read_sentence_json(&right)?,
+        &attribute_keys(drop_attributes.as_deref()),
+    ))
+}
+
 /// The K label a KORE symbol name encodes (`kast::identifier::decode_label`).
 #[napi]
 pub fn decode_kore_label_native(symbol: String) -> Result<String> {

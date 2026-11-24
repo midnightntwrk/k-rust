@@ -20,7 +20,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ast::{Attributes, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
-use super::query::sentence_patterns_mut;
+use super::query::{sentence_attributes_mut, sentence_patterns_mut};
 
 /// Order `attributes`; none is dropped.
 pub fn sort_attributes(attributes: &mut Attributes) {
@@ -490,15 +490,57 @@ pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
     }
 }
 
-/// Renumber the compiler-generated variables of a sentence `Var'Unds'Gen0`, `Var'Unds'Gen1`, ... in order of first occurrence.
+/// Renumber the generated variables of a sentence `Var'Unds'Gen0`, `Var'Unds'Gen1`, ... in
+/// order of first occurrence (KB-2).
 ///
-/// Generated free variables are implicitly quantified by their sentence, so their names are alpha names.
-/// Every generated variable is renamed, one new name per kind, name and sort, and only to a generated name, which no other variable has, so no variable is captured.
+/// A generated variable is any variable whose name is [`GENERATED_VARIABLE`] followed by a
+/// nonempty run of digits, whoever wrote it: K's encoding writes a K variable `_Gen3` as
+/// `Var'Unds'Gen3`, and a hand-written text may write the name itself.
+///
+/// The renaming is injective on the sentence, so no variable is captured:
+/// - every generated variable is renamed, so none keeps its old name;
+/// - each gets one new name per kind, name and sort, the same at every occurrence, so `X:S1`
+///   and `X:S2` stay distinct and a binder keeps binding the occurrences it bound;
+/// - the new names are generated names, and every other variable keeps its name.
+///
+/// The new names follow the order in which the sentence's patterns are walked
+/// ([`super::query::sentence_patterns`], each in preorder, a binder before its body), so two
+/// sentences renumber to the same sentence exactly when one is the other under an injective
+/// renaming of its generated variables. That is alpha-equivalence on generated variables where
+/// each name is bound at most once; a name a sentence binds twice, or binds and also leaves free,
+/// is renamed as one name.
 pub fn renumber_generated_variables(sentence: &mut Sentence) {
     let mut names = BTreeMap::new();
     for pattern in sentence_patterns_mut(sentence) {
         alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedInPlace);
     }
+}
+
+/// Leave out of `sentence`'s attributes each one whose key is in `keys` (KB-1). An attribute's
+/// key is the name of the symbol it applies: `label` in `label{}("IMP.plus")`.
+///
+/// The keys are the caller's choice. The canonical form itself leaves out no attribute.
+pub fn drop_attributes(sentence: &mut Sentence, keys: &[&str]) {
+    sentence_attributes_mut(sentence).0.retain(|attribute| {
+        !matches!(attribute, Pattern::Application { symbol, .. } if keys.contains(&symbol.name.as_str()))
+    });
+}
+
+/// Whether `left` and `right` are the same sentence once each leaves out the attributes `keys`
+/// names ([`drop_attributes`]) and has its generated variables renumbered
+/// ([`renumber_generated_variables`]) (KB-3).
+///
+/// Nothing else is identified: other variables' names, the order of binders, operands and
+/// attributes, and every other part of the sentence must be the same.
+#[must_use]
+pub fn equal_modulo(left: &Sentence, right: &Sentence, keys: &[&str]) -> bool {
+    let read = |sentence: &Sentence| {
+        let mut sentence = sentence.clone();
+        drop_attributes(&mut sentence, keys);
+        renumber_generated_variables(&mut sentence);
+        sentence
+    };
+    read(left) == read(right)
 }
 
 /// The variables a per-sentence alpha renaming renames, and the spelling of their new names.

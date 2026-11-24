@@ -75,6 +75,21 @@ pub fn definition_from_str(input: &str) -> Result<Definition, Error> {
     Ok(definition)
 }
 
+/// `sentence` as JSON, the schema's `Sentence`.
+#[must_use]
+pub fn sentence_to_string(sentence: &Sentence, pretty: bool) -> String {
+    json_tree::to_string(&sentence_node(sentence), pretty)
+}
+
+/// The sentence a JSON text of the schema's `Sentence` holds.
+///
+/// # Errors
+///
+/// Returns an error for malformed JSON or a value that does not follow the schema.
+pub fn sentence_from_str(input: &str) -> Result<Sentence, Error> {
+    read_sentence(json_tree::parse(input)?)
+}
+
 /// The JSON node of `definition` (the schema's `Definition`).
 #[must_use]
 pub fn definition_node(definition: &Definition) -> Node {
