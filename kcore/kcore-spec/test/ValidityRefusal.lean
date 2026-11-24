@@ -11,10 +11,11 @@
   - two declarations of one name, refused `invalid` where they are the same declaration and as no
     meaning where they differ (kk:t414-duplicate-declaration (3)): symbols that differ in
     attributes or parameter names only, a hooked-symbol beside a symbol and a hooked-sort beside a
-    sort, all the same; aliases that differ by a renaming of their left side's variables (the same),
-    or in a variable's kind, a variable's sort, an inner binder's variable, or a renaming that an
-    inner binder would capture (each different), and one whose inner binder shadows a left variable
-    (the same);
+    sort, all the same; aliases whose sides are α-equivalent once their left side's variables are
+    renamed (the same: a left variable renamed, an inner binder's variable renamed, an inner binder
+    shadowing a left variable), or that differ in a variable's kind, a variable's sort, by a
+    renaming that an inner binder would capture, or by an inner body that is a left variable where
+    the other's is the bound one (each different);
   - t413's tracked text is valid, and not refused as no meaning or invalid;
   - base and bandctor read; every f2-examples text is valid but the three fixtures built ill-sorted
     (refused at L17 already): no text that read is newly refused.
@@ -237,17 +238,27 @@ def mutations : List (String × String × (Definition → Option Definition) × 
        aliasDecl "Lblf" [A] A [evar "X" B] (.top A)],
       some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
     -- an inner binder shadows the left variable `X`: `\and(X, \exists X. X)` beside
-    -- `\and(Y, \exists X. X)`, the renaming of X to Y reaching the free `X` only: the same
+    -- `\and(Y, \exists X. X)`, the renaming of X to Y reaching the free `X` only: the same, as
+    -- kk:t414-duplicate-declaration (3) states ("so that \and(X, \exists X. X) with left variable X
+    -- and \and(Y, \exists X. X) with left variable Y are the same declaration")
     ("def-3-alias-inner-binder-shadows", "t419-alias-sentence", withPair 3
       [aliasDecl "Lblf" [A] A [evar "X" A] (.and A [evar "X" A, exists_ A "X" (evar "X" A)]),
        aliasDecl "Lblf" [A] A [evar "Y" A] (.and A [evar "Y" A, exists_ A "X" (evar "X" A)])],
       some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
-    -- `\exists X. X` beside `\exists Y. Y` under left variables X and Y: an inner binder's
-    -- variable compares as written, different
+    -- kk:t414-duplicate-declaration (3)'s non-example: `\and(X, \exists X. X)` beside
+    -- `\and(Y, \exists X. Y)`, whose inner body is the left variable Y, not the bound X; the sides
+    -- are the same only "up to α-equivalence", by a renaming "that captures no other variable", and
+    -- no such renaming takes one to the other: different
+    ("def-3-alias-inner-body-left-variable", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (.and A [evar "X" A, exists_ A "X" (evar "X" A)]),
+       aliasDecl "Lblf" [A] A [evar "Y" A] (.and A [evar "Y" A, exists_ A "X" (evar "Y" A)])],
+      some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
+    -- `\exists X. X` beside `\exists Y. Y` under left variables X and Y: the two sides are
+    -- α-equivalent, one pattern, the same
     ("def-3-alias-inner-binder-renamed", "t419-alias-sentence", withPair 3
       [aliasDecl "Lblf" [A] A [evar "X" A] (exists_ A "X" (evar "X" A)),
        aliasDecl "Lblf" [A] A [evar "Y" A] (exists_ A "Y" (evar "Y" A))],
-      some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
     -- `Lblf(X) := \exists Y. X` beside `Lblf(Y) := \exists Y. Y`: the renaming of Y to X would be
     -- captured by the inner binder, so the second's right side is no renaming of the first's
     ("def-3-alias-renaming-captured", "t419-alias-sentence", withPair 3
