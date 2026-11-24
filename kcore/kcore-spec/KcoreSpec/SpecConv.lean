@@ -50,7 +50,7 @@
   - two injections apart (t401 (6), at the pairs `S1 < S`, `S2 < S`, `S1 ≠ S2`, no sort `D` below or
     equal to both): `axiom{} \not{S}(\and{S}(inj{S1,S}(X0:S1), inj{S2,S}(Y0:S2)))`;
   - a symbol apart from each injection into its sort (t401 (6)), at each symbol `c : S1 … Sn -> S`
-    and pair `S' < S` the scope test of t401 (4) selects (`t401Scope`: `S` not `SortK`, `S` not below
+    and pair `S' < S` the scope test of t401 (4) selects (`ctorApartScope`: `S` not `SortK`, `S` not below
     or equal to `S'`; a symbol sentence, not a hooked-symbol sentence; none of `function{}()`,
     `sortInjection{}()`, `anywhere{}()`, `macro{}()`, `macro-rec{}()`, `alias{}()`, `alias-rec{}()`,
     `idem{}()`, `unit{}()`; no axiom whose attributes hold `symbol-overload{}()` names `c`):
@@ -66,7 +66,7 @@
   written (kk:t406 [ruling] (3)), and no sentence below is keyed on it.
 
   **`kk:t400#one-value` and `#at-least-one`** (t400 unsettled; readings). At each symbol t400
-  `[ruling.kore]` (3)'s test selects (`t400Scope`: a symbol sentence, not a hooked-symbol sentence;
+  `[ruling.kore]` (3)'s test selects (`oneValueScope`: a symbol sentence, not a hooked-symbol sentence;
   result sort not `SortK`; none of `function{}()`, `sortInjection{}()`, `anywhere{}()`, `macro{}()`,
   `macro-rec{}()`, `alias{}()`, `alias-rec{}()`; `constructor{}()` not read), (4)'s sentences:
   one-value `axiom{R} \exists{R}(Val:S, \equals{S, R}(Val:S, c(K0:S1, ..., Kn-1:Sn)))`, at-least-one
@@ -274,7 +274,7 @@ def OpenWhy.keys (rs : List RuleAx) : OpenWhy → List String
 /-! ## The restricted sentences -/
 
 /-- kk:t03-applied-rule-blocks's two readings. -/
-inductive T03 where
+inductive AppReading where
   | appliedBlocks
   | undefinedRhs
   deriving Repr, DecidableEq
@@ -306,7 +306,7 @@ def rhsCore? (S : Kore.KSort) (R : Kore.Pattern) : Option Kore.Pattern :=
   | _ => some R
 
 /-- App' of a competitor under a t03 reading (t03 entry.toml:96-97). -/
-def app? : T03 → RuleAx → Option Kore.Pattern
+def app? : AppReading → RuleAx → Option Kore.Pattern
   | .appliedBlocks, c => some c.lhs
   | .undefinedRhs, c => (rhsCore? c.sort c.rhs).map fun q => .and c.sort [c.lhs, .ceil c.sort c.sort q]
 
@@ -328,7 +328,7 @@ def disjK (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
 
 /-- The restricted left side of a rule with competitors `cs` (kk:t02 (1), (3), entry.toml:74-75,
 92: `\ceil` of R whole). -/
-def guardedLhs? (t : T03) (r : RuleAx) (cs : List RuleAx) : Option Kore.Pattern :=
+def guardedLhs? (t : AppReading) (r : RuleAx) (cs : List RuleAx) : Option Kore.Pattern :=
   let ceilR : Kore.Pattern := .ceil r.sort r.sort r.rhs
   match cs with
   | [] => some (.and r.sort [r.lhs, ceilR])
@@ -337,7 +337,7 @@ def guardedLhs? (t : T03) (r : RuleAx) (cs : List RuleAx) : Option Kore.Pattern 
         ceilR]
 
 /-- The restricted rule sentence under a t03 reading; `none` where it is open or not formed. -/
-def ruleAxiom? (rs : List RuleAx) (t : T03) (r : RuleAx) : Option Kore.Axiom :=
+def ruleAxiom? (rs : List RuleAx) (t : AppReading) (r : RuleAx) : Option Kore.Axiom :=
   match ruleState rs r with
   | .ok cs => (guardedLhs? t r cs).map fun g => ⟨[], .rewrites r.sort g r.rhs, r.ad.ax.attributes⟩
   | .error _ => none
@@ -366,7 +366,7 @@ def closureY (rs : List RuleAx) (S : Kore.KSort) : Kore.Pattern :=
   .var (.evar (evarK (freshName names "Y") S))
 
 /-- Rule `r`'s disjunct of the closure: `∃x̄_r. \and{S}(G_r, \in{S,S}(Y, R_r))`. -/
-def closureDisjunct? (rs : List RuleAx) (t : T03) (S : Kore.KSort) (r : RuleAx) : Option Kore.Pattern := do
+def closureDisjunct? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) (r : RuleAx) : Option Kore.Pattern := do
   let cs ← (ruleState rs r).toOption
   let g ← guardedLhs? t r cs
   pure (existsAll S (freeEVars r.ad.ax.pattern) (.and S [g, .in S S (closureY rs S) r.rhs]))
@@ -374,7 +374,7 @@ def closureDisjunct? (rs : List RuleAx) (t : T03) (S : Kore.KSort) (r : RuleAx) 
 /-- The closure at sort `S` (kk:t02 (2), entry.toml:79, 86) under a t03 reading; `none` where a rule
 at `S` is open or a sentence is not formed. With no rule at `S` it is `\implies{S}(\next{S}(Y:S),
 \bottom{S}())`. -/
-def closureAxiom? (rs : List RuleAx) (t : T03) (S : Kore.KSort) : Option Kore.Axiom :=
+def closureAxiom? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) : Option Kore.Axiom :=
   ((rs.filter (reaches · S)).mapM (closureDisjunct? rs t S)).map fun ds =>
     ⟨[], .implies S (.next S (closureY rs S)) (disjK S ds), []⟩
 
@@ -423,7 +423,7 @@ def StepOpen.keys (k : Kore.Definition) : StepOpen → List String
 
 /-- Rules whose sentence (or closure, index 0) `undefined-rhs-does-not-block` does not form: a
 competitor's right side has no R° (kk:t03 entry.toml:100: open under that reading). -/
-def t03Unformed (k : Kore.Definition) : List Nat :=
+def rhsUnformed (k : Kore.Definition) : List Nat :=
   let rs := rules k
   rs.filterMap fun r =>
     if !isOpen rs r && (ruleAxiom? rs .undefinedRhs r).isNone then some r.ad.index else none
@@ -450,7 +450,7 @@ def stepSpec (k : Kore.Definition) : List (Nat × Kore.Axiom) :=
     if closureFree rs S then (closureAxiom? rs .appliedBlocks S).map (0, ·) else none
 
 /-- The step sentences of a t03 reading, those that read App'. -/
-def stepReading (k : Kore.Definition) (t : T03) : List (Nat × Kore.Axiom) :=
+def stepReading (k : Kore.Definition) (t : AppReading) : List (Nat × Kore.Axiom) :=
   let rs := rules k
   (rs.filterMap fun r =>
     if noCompetitor rs r then none else (ruleAxiom? rs t r).map (r.ad.index, ·)) ++
@@ -558,14 +558,14 @@ def overloadNamed (k : Kore.Definition) (c : String) : Bool :=
 def sortK : Kore.KSort := .ctor ⟨⟨"SortK"⟩⟩ []
 
 /-- The attributes t401 `[ruling.kore]` (4)'s test excludes, by name. -/
-def t401Excluded : List String :=
+def ctorApartExcluded : List String :=
   ["function", "sortInjection", "anywhere", "macro", "macro-rec", "alias", "alias-rec", "idem", "unit"]
 
 /-- t401 `[ruling.kore]` (4)'s test at a symbol, apart from its sort and the pair: declared by a symbol
-sentence, not a hooked-symbol sentence; none of `t401Excluded`; no `symbol-overload` axiom names it.
+sentence, not a hooked-symbol sentence; none of `ctorApartExcluded`; no `symbol-overload` axiom names it.
 It does not read `constructor{}()`. -/
-def t401Scope (k : Kore.Definition) (d : SymDecl) : Bool :=
-  !d.hooked && !(t401Excluded.any (hasAttr d.attrs ·)) && !overloadNamed k d.name
+def ctorApartScope (k : Kore.Definition) (d : SymDecl) : Bool :=
+  !d.hooked && !(ctorApartExcluded.any (hasAttr d.attrs ·)) && !overloadNamed k d.name
 
 /-- The variables `p1:s₁, …, pn:sₙ` (t401 (6) numbers them from 1). -/
 def argVars1 (p : String) (ss : List Kore.KSort) : List Kore.Pattern :=
@@ -579,7 +579,7 @@ def ctorApartAx (n : String) (c : SymDecl) (s' s : Kore.KSort) : Kore.Axiom :=
 
 /-- The pairs `S' < S` of the relation with `S` the given sort, not `SortK`, and `S` not below or
 equal to `S'`. -/
-def t401Pairs (rel : List (Kore.KSort × Kore.KSort)) (s : Kore.KSort) : List Kore.KSort :=
+def ctorApartPairs (rel : List (Kore.KSort × Kore.KSort)) (s : Kore.KSort) : List Kore.KSort :=
   rel.filterMap fun (s', t) => if t = s ∧ s ≠ sortK ∧ !leS rel s s' then some s' else none
 
 /-- The sentences of t401 (1), at each symbol with no sort parameters and pair the test selects. -/
@@ -588,19 +588,19 @@ def ctorApartAxioms (k : Kore.Definition) : List Kore.Axiom :=
   | none => []
   | some n =>
     let rel := subsortRel k
-    ((symDecls k).filter fun d => t401Scope k d && d.params.isEmpty).flatMap fun c =>
-      (t401Pairs rel c.result).map fun s' => ctorApartAx n c s' c.result
+    ((symDecls k).filter fun d => ctorApartScope k d && d.params.isEmpty).flatMap fun c =>
+      (ctorApartPairs rel c.result).map fun s' => ctorApartAx n c s' c.result
 
 /-! ### `kk:t400-ctor-functional` -/
 
 /-- The attributes t400 `[ruling.kore]` (3)'s test excludes, by name. -/
-def t400Excluded : List String :=
+def oneValueExcluded : List String :=
   ["function", "sortInjection", "anywhere", "macro", "macro-rec", "alias", "alias-rec"]
 
 /-- t400 `[ruling.kore]` (3)'s test: declared by a symbol sentence, not a hooked-symbol sentence,
-result sort not `SortK`, none of `t400Excluded`. It does not read `constructor{}()`. -/
-def t400Scope (d : SymDecl) : Bool :=
-  !d.hooked && d.result ≠ sortK && !(t400Excluded.any (hasAttr d.attrs ·))
+result sort not `SortK`, none of `oneValueExcluded`. It does not read `constructor{}()`. -/
+def oneValueScope (d : SymDecl) : Bool :=
+  !d.hooked && d.result ≠ sortK && !(oneValueExcluded.any (hasAttr d.attrs ·))
 
 /-- `c(K0:S1, …, Kn-1:Sn)`, `c` at no sort arguments. -/
 def appK (c : SymDecl) : Kore.Pattern := .app ⟨⟨c.name⟩⟩ [] (argVars "K" c.args)
@@ -645,16 +645,16 @@ def seqAxioms (k : Kore.Definition) : List Kore.Axiom :=
   | none => []
 
 /-- The symbols t400's test selects, with no sort parameters. -/
-def t400Syms (k : Kore.Definition) : List SymDecl :=
-  (symDecls k).filter fun d => t400Scope d && d.params.isEmpty
+def oneValueSyms (k : Kore.Definition) : List SymDecl :=
+  (symDecls k).filter fun d => oneValueScope d && d.params.isEmpty
 
 /-- The symbols a test selects (`(entry, symbol)`) whose sentence the rulings give no form for: they
 have sort parameters, and the forms write `axiom{}` and `axiom{R}` with `c` at no sort arguments. -/
 def paramOpen (k : Kore.Definition) : List (String × String) :=
   let rel := subsortRel k
-  ((symDecls k).filter fun d => !d.params.isEmpty && (injName? k).isSome && t401Scope k d &&
-      !(t401Pairs rel d.result).isEmpty).map (("kk:t401", ·.name)) ++
-  ((symDecls k).filter fun d => !d.params.isEmpty && t400Scope d).map (("kk:t400", ·.name))
+  ((symDecls k).filter fun d => !d.params.isEmpty && (injName? k).isSome && ctorApartScope k d &&
+      !(ctorApartPairs rel d.result).isEmpty).map (("kk:t401", ·.name)) ++
+  ((symDecls k).filter fun d => !d.params.isEmpty && oneValueScope d).map (("kk:t400", ·.name))
 
 /-! ## `specFull` and the conventions' readings -/
 
@@ -681,38 +681,38 @@ def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
 
 /-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four. -/
 inductive ConvReading where
-  | t03AppliedBlocks
-  | t03UndefinedRhs
-  | t104FreeSequences
-  | t400OneValue
-  | t400AtLeastOne
-  | t407OverloadEqual
-  | t407OverloadEqualCoveredOnly
-  | t407Distinct
-  | t407AsWritten
+  | appliedRuleBlocks
+  | undefinedRhsDoesNotBlock
+  | kFreeSequences
+  | ctorOneValue
+  | ctorDefined
+  | overloadEqual
+  | overloadEqualCoveredOnly
+  | overloadDistinct
+  | overloadAsWritten
   deriving Repr, DecidableEq
 
 def ConvReading.key : ConvReading → String
-  | .t03AppliedBlocks => "kk:t03#applied-blocks"
-  | .t03UndefinedRhs => "kk:t03#undefined-rhs-does-not-block"
-  | .t104FreeSequences => "kk:t104#free-sequences"
-  | .t400OneValue => "kk:t400#one-value"
-  | .t400AtLeastOne => "kk:t400#at-least-one"
-  | .t407OverloadEqual => "kk:t407#overload-equal"
-  | .t407OverloadEqualCoveredOnly => "kk:t407#overload-equal-covered-only"
-  | .t407Distinct => "kk:t407#distinct"
-  | .t407AsWritten => "kk:t407#as-written"
+  | .appliedRuleBlocks => "kk:t03#applied-blocks"
+  | .undefinedRhsDoesNotBlock => "kk:t03#undefined-rhs-does-not-block"
+  | .kFreeSequences => "kk:t104#free-sequences"
+  | .ctorOneValue => "kk:t400#one-value"
+  | .ctorDefined => "kk:t400#at-least-one"
+  | .overloadEqual => "kk:t407#overload-equal"
+  | .overloadEqualCoveredOnly => "kk:t407#overload-equal-covered-only"
+  | .overloadDistinct => "kk:t407#distinct"
+  | .overloadAsWritten => "kk:t407#as-written"
 
 /-- The sentences each conventions' reading states. t407's readings state none: its `[ruling.kore]`
 gives no KORE sentence for distinctness at uncovered arguments (Γ's `distUncItem` rests on
 `kk:t407#overload-equal`, whose form is not stated). -/
 def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.Axiom)
-  | .t03AppliedBlocks => stepReading k .appliedBlocks
-  | .t03UndefinedRhs => stepReading k .undefinedRhs
-  | .t104FreeSequences => (seqAxioms k).map (0, ·)
-  | .t400OneValue => (t400Syms k).map fun c => (0, oneValueAx c)
-  | .t400AtLeastOne => (t400Syms k).map fun c => (0, atLeastOneAx c)
-  | .t407OverloadEqual | .t407OverloadEqualCoveredOnly | .t407Distinct | .t407AsWritten => []
+  | .appliedRuleBlocks => stepReading k .appliedBlocks
+  | .undefinedRhsDoesNotBlock => stepReading k .undefinedRhs
+  | .kFreeSequences => (seqAxioms k).map (0, ·)
+  | .ctorOneValue => (oneValueSyms k).map fun c => (0, oneValueAx c)
+  | .ctorDefined => (oneValueSyms k).map fun c => (0, atLeastOneAx c)
+  | .overloadEqual | .overloadEqualCoveredOnly | .overloadDistinct | .overloadAsWritten => []
 
 def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
   (convReadingAxioms k C).map fun (i, ax) => axiomItem k ⟨i, C.key, ax⟩
@@ -720,7 +720,7 @@ def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
 /-- `Spec.lean`'s readings that may be chosen. `kk:t35#silent-hook` is retired: refuted by kk:t405
 (4)'s settled nilpotence (`hookSpec`, in `specFull`), its idem sentence would make the theory
 inconsistent. -/
-def liveReadings (Rs : List ReadingId) : List ReadingId := Rs.filter (· ≠ .t35SilentHook)
+def liveReadings (Rs : List ReadingId) : List ReadingId := Rs.filter (· ≠ .setIdemAsWritten)
 
 /-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions'. -/
 def readingsFull (k : Kore.Definition) (Rs : List ReadingId) (Cs : List ConvReading)
@@ -735,13 +735,13 @@ theorem ruleAxiom_alike_of_none (rs : List RuleAx) (r : RuleAx) (h : ruleState r
   simp [ruleAxiom?, h, guardedLhs?]
 
 /-- The rule sentences of spec are those of the rules with no competitor, unchanged but for `⌈R⌉`. -/
-theorem ruleAxiom_none (rs : List RuleAx) (t : T03) (r : RuleAx) (h : ruleState rs r = .ok []) :
+theorem ruleAxiom_none (rs : List RuleAx) (t : AppReading) (r : RuleAx) (h : ruleState rs r = .ok []) :
     ruleAxiom? rs t r =
       some ⟨[], .rewrites r.sort (.and r.sort [r.lhs, .ceil r.sort r.sort r.rhs]) r.rhs, r.ad.ax.attributes⟩ := by
   simp [ruleAxiom?, h, guardedLhs?]
 
 /-- A rule whose own number is open has no sentence under any reading. -/
-theorem ruleAxiom_clash (rs : List RuleAx) (t : T03) (r : RuleAx) (ns : List Nat)
+theorem ruleAxiom_clash (rs : List RuleAx) (t : AppReading) (r : RuleAx) (ns : List Nat)
     (h : numOf r.ad.ax.attributes = .clash ns) : ruleAxiom? rs t r = none := by
   have : ∃ w, ruleState rs r = .error w := by
     unfold ruleState
@@ -760,7 +760,7 @@ theorem noCompetitor_state {rs : List RuleAx} {r : RuleAx} (h : noCompetitor rs 
   · cases h
 
 /-- A rule sentence in spec is each t03 reading's. -/
-theorem stepSpec_rule_alike (rs : List RuleAx) (r : RuleAx) (h : noCompetitor rs r = true) (t : T03) :
+theorem stepSpec_rule_alike (rs : List RuleAx) (r : RuleAx) (h : noCompetitor rs r = true) (t : AppReading) :
     ruleAxiom? rs t r = ruleAxiom? rs .appliedBlocks r := by
   cases t
   · rfl
@@ -775,7 +775,7 @@ theorem mapM_congr_mem {α β : Type} (f g : α → Option β) :
 
 /-- A closure in spec is each t03 reading's. -/
 theorem closureAxiom_alike_of_free (rs : List RuleAx) (S : Kore.KSort) (h : closureFree rs S = true)
-    (t : T03) : closureAxiom? rs t S = closureAxiom? rs .appliedBlocks S := by
+    (t : AppReading) : closureAxiom? rs t S = closureAxiom? rs .appliedBlocks S := by
   unfold closureAxiom?
   rw [mapM_congr_mem (closureDisjunct? rs t S) (closureDisjunct? rs .appliedBlocks S)]
   intro r hr
@@ -803,7 +803,7 @@ theorem mem_of_mem_specDedup {α : Type} [DecidableEq α] {a : α} {xs : List α
   (mem_of_mem_specDedup_aux xs [] h).resolve_left List.not_mem_nil
 
 /-- The closure at a sort with no rules: no successors, under either t03 reading. -/
-theorem closureAxiom_of_noRules (rs : List RuleAx) (t : T03) (S : Kore.KSort)
+theorem closureAxiom_of_noRules (rs : List RuleAx) (t : AppReading) (S : Kore.KSort)
     (h : rs.filter (reaches · S) = []) :
     closureAxiom? rs t S = some ⟨[], .implies S (.next S (ev "Y" S)) (.bottom S), []⟩ := by
   simp [closureAxiom?, closureY, h, disjK, freshName, freshName.go, ev]
@@ -821,7 +821,7 @@ theorem stepSpec_noRules (k : Kore.Definition) (S : Kore.KSort) (hS : S ∈ clos
 /-- t401 (1) states distinctness only, never injectivity: each of its sentences is
 `\not{S}(\and{S}(c(X̄), inj{S',S}(Y0)))`, at a symbol the test selects. -/
 theorem ctorApartAxioms_shape (k : Kore.Definition) (ax : Kore.Axiom) (h : ax ∈ ctorApartAxioms k) :
-    ∃ n c s' s, t401Scope k c = true ∧ c ∈ symDecls k ∧
+    ∃ n c s' s, ctorApartScope k c = true ∧ c ∈ symDecls k ∧
       ax.pattern = .not s (.and s [.app ⟨⟨c.name⟩⟩ [] (argVars1 "X" c.args), injApp n s' s (ev "Y0" s')]) := by
   unfold ctorApartAxioms at h
   split at h
@@ -911,7 +911,7 @@ example : ((stepReading (stepText []) .appliedBlocks).find? (·.1 = 0)).map (·.
   decide
 
 /-- No rule is open, and every competitor's right side has R°. -/
-example : stepOpen (stepText []) = [] ∧ t03Unformed (stepText []) = [] := by
+example : stepOpen (stepText []) = [] ∧ rhsUnformed (stepText []) = [] := by
   decide
 
 /-- An owise/priority clash (rule 4: owise and 40): open, and so is every rule it may compete with
@@ -1100,24 +1100,24 @@ private def injectiveAt? (ax : Kore.Axiom) : Option String :=
 /-- No injectivity at `q`, which t401 admits only because `function{}()` is absent: the injectivity
 sentences of spec's conventions and of every reading are at `constructor{}()` symbols (t396) and at
 `inj` (t399); t400's sentences are no injectivity. -/
-example : ((readingAxioms injText .t396NoConfusion ++ injAxioms injText ++ ctorApartAxioms injText ++
-      seqAxioms injText ++ ((ConvReading.t400OneValue :: ConvReading.t400AtLeastOne ::
-        [.t407OverloadEqual, .t407OverloadEqualCoveredOnly, .t407Distinct, .t407AsWritten]).flatMap
+example : ((readingAxioms injText .ctorNoConfusion ++ injAxioms injText ++ ctorApartAxioms injText ++
+      seqAxioms injText ++ ((ConvReading.ctorOneValue :: ConvReading.ctorDefined ::
+        [.overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten]).flatMap
           fun C => (convReadingAxioms injText C).map (·.2))).filterMap injectiveAt?) =
     ["e", "g", "o1", "o2", "dotk", "inj", "inj", "inj", "inj"] := by decide
 
 /-- The overload family `o1`, `o2`: out of t401's scope, and t407's readings state nothing (no form). -/
 example : overloadNamed injText "o1" ∧ overloadNamed injText "o2" ∧ !overloadNamed injText "e" ∧
-    [ConvReading.t407OverloadEqual, .t407OverloadEqualCoveredOnly, .t407Distinct, .t407AsWritten].all
+    [ConvReading.overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten].all
       (fun C => (convReadingAxioms injText C).isEmpty) := by decide
 
 /-- t400's test: in, `e`, `g` (unit is not excluded), `q` (no constructor{}() read), `o1`, `o2`; out,
 `inj`, `fn`, `hk`, `par` (open) and `dotk` (SortK). Its two readings' sentences at `q` and `e`. -/
-example : (t400Syms injText).map (·.name) = ["e", "g", "q", "o1", "o2"] ∧
+example : (oneValueSyms injText).map (·.name) = ["e", "g", "q", "o1", "o2"] ∧
     oneValueAx ⟨"q", [], [C, C], C, false, []⟩ =
       ⟨[sv "R"], .exist (.var (sv "R")) (evarK "Val" C)
         (.equals C (.var (sv "R")) (ev "Val" C) (f "q" [ev "K0" C, ev "K1" C])), []⟩ ∧
-    (convReadingAxioms injText .t400AtLeastOne).head? = some (0, ⟨[sv "R"], .ceil C (.var (sv "R")) (f "e" []), []⟩) := by
+    (convReadingAxioms injText .ctorDefined).head? = some (0, ⟨[sv "R"], .ceil C (.var (sv "R")) (f "e" []), []⟩) := by
   decide
 
 /-- No sortInjection symbol, no injection sentences. -/
@@ -1139,8 +1139,8 @@ example : let KI := srt "SortKItem"
   decide
 
 /-- `kk:t35#silent-hook` is retired; the other readings stay. -/
-example : liveReadings [.t396NoConfusion, .t35SilentHook, .t397FunctionalAxiom] =
-    [.t396NoConfusion, .t397FunctionalAxiom] := by decide
+example : liveReadings [.ctorNoConfusion, .setIdemAsWritten, .functionalAttr] =
+    [.ctorNoConfusion, .functionalAttr] := by decide
 
 end Tests
 
