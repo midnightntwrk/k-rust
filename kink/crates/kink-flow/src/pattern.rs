@@ -330,7 +330,10 @@ use k_rust::{
         definition::{BackendDefinition, DefinitionError},
         stop::{CancellationToken, StopCause, with_operation_record},
     },
-    kompile::{CompileSearchPatternError, ProgramGrammar, compile_search_pattern_with_splits},
+    kompile::{
+        CompileSearchPatternError, ProgramGrammar, TokenShadowingVariable,
+        compile_search_pattern_with_splits,
+    },
     kore::{
         ast::{Associativity, Pattern},
         json as kore_json,
@@ -1237,6 +1240,9 @@ impl Lowering {
             }
             message
         })?;
+        if !compiled.token_shadowing_variables.is_empty() {
+            return Err(token_shadowing_refusal(&compiled.token_shadowing_variables));
+        }
         admit_target(definition, &compiled.pattern).map_err(|refusal| {
             let outside = self.outside_the_compile(imports);
             if outside.is_empty() {
@@ -1278,6 +1284,36 @@ impl Lowering {
             requires_only,
         })
     }
+}
+
+/// The refusal of a pattern whose text writes a variable spelled as a token of a sort where it
+/// stands (module docs, "Tokens and variables"): each such variable, in the order k-rust lists
+/// them (first occurrence, once per place), with both readings of its name, the token as a
+/// `#token` literal and the variable as a written sort cast.
+fn token_shadowing_refusal(variables: &[TokenShadowingVariable]) -> String {
+    let each = variables
+        .iter()
+        .map(|variable| {
+            let TokenShadowingVariable {
+                name,
+                place,
+                token_sorts,
+                spellings,
+            } = variable;
+            let sorts = token_sorts
+                .iter()
+                .map(|sort| format!("`{sort}`"))
+                .collect::<Vec<_>>()
+                .join(" and of ");
+            format!(
+                "`{name}` stands at `{place}`, and `{name}` is also a token of {sorts}: K reads \
+                 it as a variable, which matches every `{place}`. Write `{spellings}` for the \
+                 token, or `{name}:{place}` for a variable"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!("the pattern writes a variable spelled as a token: {each}")
 }
 
 /// Check a pattern's compiled `target` as the search admits it ([`Searcher::search`]): as a
