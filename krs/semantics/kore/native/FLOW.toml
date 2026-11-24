@@ -10,6 +10,37 @@
 entry = "kore.k"
 main_module = "KORE-NATIVE"
 syntax_module = "KORE-NATIVE-SYNTAX"
+# The findings of kink's critical-pair check that kore.k's Set folds give: an equation whose Set
+# pattern SetItem(X) S matches a set at any of its elements, whose result kink cannot show to be
+# the same for each. Each fold's result does not depend on the element matched first:
+#   leastOf, leastFrom: the least Int of the set (and of leastFrom's first argument) under numLess,
+#     which is <Int, a total order: the minimum of a set; the [owise] rule drops an element only
+#     where no smaller Int is left, and a set with no Int gives 50 whichever way it is read.
+#   setVarIn: whether some element is a set variable, a disjunction over the elements; its [owise]
+#     rule drops an element only where none is one, so every order ends at false.
+#   oneWayAll, valuesWhy: the worse (larger whyRank) of the Whys of the elements. oneWayWhy gives
+#     noWhy, why(open(ctorAlone())) or why(unsupported(ticketUnstated())), ranks 0, 2 and 3, and
+#     oneValueWhy noWhy, why(open(functionalAlone())) or why(unsupported(ticketUnstated())), ranks
+#     0, 1 and 3; each rank holds one value, so worse is the maximum, which no order changes. The
+#     [owise] rule drops an element that is no symbol, which has no Why.
+assume_joined = [
+  # leastOf, leastFrom
+  "self:id:fff3ef05f918301ae7e7a9009eee5e4f262526c1a9ad61745d30618dcd3b010e#95635c7967a2303e0da4ccab1459c479",
+  "self:id:c903cd0d5ce054b0808a9ad3bf4e19343b87e9215790c88ea30945d13ac663d8#b03bf78c4bc826ccf98d3fbb3a6c1da6",
+  "self:id:1d3c033331fdf8039a883669fdf53fef433b9e3daa49d8202ac1186af6d6e121#fc3cdf7f2d623cf2a3ae26519a2d5531",
+  "root:id:c903cd0d5ce054b0808a9ad3bf4e19343b87e9215790c88ea30945d13ac663d8,id:f38e44e7e4213c603a0dffd0dc13562951ff56d2ff4e65006805b14f1d8d7b16#9594a9c6a3796ee66c1369b5be649543",
+  # setVarIn
+  "self:id:e11d35a0582a24b19f384309a24eb8cecc31853d9b12ec7c379fa46e1b78e7c3#6e21bd3a7fdfa1ff39c41cbcc1e976c8",
+  "root:id:15694c70e9ef4196618fc599aa93a9d58049a69747736e8afa1c92e1929b4028,id:9971f0ee30b4f491b3f160ccbf83ad17dbd781061d96b70253d5ab2fcf502271#6333dd1e6f95c87daee2fb405e7789d7",
+  # oneWayAll
+  "self:id:0bd75d39e6853af7f1d49d1ed6412b3cc959d70f799a5b046842633d549de4d1#e3feab57c49efdcff6eaf337032534b2",
+  "self:id:0e97b8828d926a2946cc56a6f1cfe5caecf06947707b1c7efea275fd6ae963b9#762b2937cf76f4fb05bf33f08f30dc9c",
+  "root:id:0bd75d39e6853af7f1d49d1ed6412b3cc959d70f799a5b046842633d549de4d1,id:3f947875407ea427c5d189edbec6f2509e0b989194f6e87efb7af3d062741ddc#3618e3965d961a58615f8146413bbbb6",
+  # valuesWhy
+  "self:id:0f2bd882cc81d306c5b656aba33d961122e9a1d94e406d062101b805b1486806#cd4a049e1c3ee260d92de62351344600",
+  "self:id:804ac59ea18cb046eb126f0b5f06be2924cc5b9c4232d66fa62c0db74e2f279b#6adb4aa945596e162633dd6eae2e1d88",
+  "root:id:0f2bd882cc81d306c5b656aba33d961122e9a1d94e406d062101b805b1486806,id:decf5b1f1d385ed0d8ba4fa0fdff189fc7d0de8f99d124f9700c9dcfe52901ef#26f2a60ecff51b3cf587791c070eba94",
+]
 
 # The cases sit beside the entries and the malformed programs, which belong to no definition.
 [corpus]
