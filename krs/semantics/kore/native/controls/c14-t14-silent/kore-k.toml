@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c14-t14-silent.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c13-t13-uncovered's, with one more axiom, the one-value axiom of f,
+#   \exists Val. Val = f(K0), in the form kk:t397-functional-attribute-alone [ruling.kore] quotes
+#   (basis kore.txt:47): f has exactly one value at every argument
+#   (introduction-to-matching-logic.tex:960-964).
+#   At f(c). No equation applies there (a and c are apart), and the one-value axiom states that f(c)
+#   denotes exactly one element, which no sentence names: kk:t14-total-no-equation's shape, a settled
+#   silent point. The shared rule of KCore and k-rust-a8 (NORTH-STAR) gives its end as the finals
+#   holding the unnamed application itself, f(c), where nothing inspects its value. Here the step
+#   inspects it: d steps to f(c)'s element, and whether d => f(c) applies to that element again asks
+#   whether f(c)'s element is d's, which no sentence states.
+#   The end, an interim. Where a match or a premise inspects such a value the end is conditioned
+#   (kk:t423-unstated-fact-conditional-end's kind), and no executor carries one until its normal form
+#   is ruled (../SCHEMA.md 2.3, "The patterns"); kore.k carries no unnamed-application end in slice 1
+#   at all. Its answer there is the interim ticket unsupported("KK-EQ-SILENT"), never open(t14), which
+#   retires when the unnamed-application and conditioned ends land.
+
+[inputs]
+DEF = { "$file" = "c14-t14-silent.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C14-T14-SILENT"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

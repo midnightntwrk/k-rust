@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c24-self-equation.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol with function{}() alone and no one-value
+#   axiom; e, f(X0) = f(X0) where X0 is a, with no mark (50); e', f(X0) = b for every X0, with
+#   owise{}() (200); the rewrite axiom d => f(a). Each constant denotes one element, and no two share
+#   one.
+#   At a. e's premise holds, so e applies (kk:t11-eq-applies) and restricts e', whose A_200 holds e's
+#   premise at a (kk:t12-eq-priority-owise [ruling.kore]): e' states nothing at a. e states
+#   f(a) = f(a), true of every value, so it fixes none. kk:t13-fn-no-equation, widened
+#   (2026-11-25), reason (6): such an equation "applies at 0 (kk:t11-eq-applies)", no rule of a larger
+#   number is tried there, and "an equality of a pattern with itself is the whole carrier at every
+#   valuation", so it bounds f(a) neither from above nor from below: "the point is (2)'s and (3)'s at
+#   those applications". With no one-value fact (kk:t14-total-no-equation's shape needs one), f(a)
+#   may denote nothing or one unnamed element.
+#   The end. As at t13's point, the readings part the ends (closure-none: d's right side has no
+#   value; any-member: d steps to f(a)'s element), so the end is open("kk:t13-fn-no-equation")
+#   (../SCHEMA.md 2.3, `open`). e' is not reached: were the owise equation read as unrestricted
+#   beside a self-equation, f(a) = b would be the end's value, {b}.
+
+[inputs]
+DEF = { "$file" = "c24-self-equation.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C24-SELF-EQUATION"
+
+[expect]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t13-fn-no-equation\\\"\",\"String\")))" } }]

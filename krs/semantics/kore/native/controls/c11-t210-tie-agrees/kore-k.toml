@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c11-t210-tie-agrees.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, and e2,
+#   f(X0) = b where X0 is any element (X0 in Y), each with owise{}(); the rewrite axiom d => f(a).
+#   Each constant denotes one element, and no two share one.
+#   The numbers. Both have 200 (kk:t12-eq-priority-owise [ruling.kore]: owise{}() 200). Neither has a
+#   sibling of a smaller number, so A_200 is \bottom for each, and both enter as written: at equal
+#   numbers neither restricts the other (kk:t426-eq-owise-beside-numbered-sibling (5): "At exactly
+#   200 neither of two siblings restricts the other").
+#   At a. Both premises hold. As kk:t210-eq-several-owise rules of several owise equations
+#   ("Equations that apply at one argument state each their right side there; where they agree ...
+#   the application has that one value", reason (3)), each states its value, and both state b: f(a)
+#   is the element of b.
+#   The end. d steps to the element f(a) denotes (kk:t02-step-successors [ruling.kore]), b, which
+#   has no successor: the end is {Lblb{}()}.
+
+[inputs]
+DEF = { "$file" = "c11-t210-tie-agrees.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C11-T210-TIE-AGREES"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
