@@ -1,0 +1,12 @@
+[]
+module N31-SYMBOL-OUT-OF-SCOPE-OTHER
+  sort SortB{} []
+  symbol Lblb{}() : SortB{} []
+endmodule []
+module N31-SYMBOL-OUT-OF-SCOPE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // b is declared in the module above, which this module does not import
+  axiom{R} \equals{SortA{}, R} (Lbla{}(), Lbla{}()) []
+  axiom{R} \ceil{SortA{}, R} (Lblb{}()) []
+endmodule []

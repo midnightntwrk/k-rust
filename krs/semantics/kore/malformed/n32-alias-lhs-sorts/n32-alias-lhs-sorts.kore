@@ -1,0 +1,8 @@
+[]
+module N32-ALIAS-LHS-SORTS
+  sort SortA{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortA{} []
+  // the left side's variable is of sort SortB, and the alias's argument sort is SortA
+  alias Lblg{}(SortA{}) : SortA{} where Lblg{}(X:SortB{}) := Lbla{}() []
+endmodule []

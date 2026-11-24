@@ -1,0 +1,8 @@
+[]
+module N30-SORT-ARITY
+  sort SortA{} []
+  sort SortList{E} []
+  symbol Lbla{}() : SortA{} []
+  // SortList is declared with one sort parameter and named here with none
+  axiom{R} \equals{SortList{}, R} (X:SortList{}, X:SortList{}) []
+endmodule []

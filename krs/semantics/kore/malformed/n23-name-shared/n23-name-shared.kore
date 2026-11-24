@@ -1,0 +1,7 @@
+[]
+module N23-NAME-SHARED
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // the name of the sort is also the name of a symbol
+  symbol SortA{}() : SortA{} []
+endmodule []

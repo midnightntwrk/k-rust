@@ -1,0 +1,15 @@
+[]
+module N22-ILL-UNIMPORTED-OTHER
+  sort SortA{} []
+  sort SortC{} []
+  symbol Lblf{}(SortA{}) : SortA{} []
+  symbol Lblc{}() : SortC{} []
+  // f's argument is c(), of sort C, where f's declaration asks for an argument of sort A
+  axiom{R} \equals{SortA{}, R} (Lblf{}(Lblc{}()), Lblf{}(Lblc{}())) []
+endmodule []
+module N22-ILL-UNIMPORTED
+  // valid, and it does not import the module above
+  sort SortB{} []
+  symbol Lblb{}() : SortB{} []
+  axiom{R} \equals{SortB{}, R} (Lblb{}(), Lblb{}()) []
+endmodule []

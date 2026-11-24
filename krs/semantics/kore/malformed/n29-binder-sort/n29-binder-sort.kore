@@ -1,0 +1,8 @@
+[]
+module N29-BINDER-SORT
+  sort SortA{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortA{} []
+  // the binder's X is of sort SortA, and its free occurrences in the body are of sort SortB
+  axiom{R} \exists{R} (X:SortA{}, \equals{SortB{}, R} (X:SortB{}, X:SortB{})) []
+endmodule []

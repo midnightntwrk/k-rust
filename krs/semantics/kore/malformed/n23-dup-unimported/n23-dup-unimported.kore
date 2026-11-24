@@ -1,0 +1,9 @@
+[]
+module N23-DUP-UNIMPORTED-OTHER
+  sort SortA{} []
+endmodule []
+module N23-DUP-UNIMPORTED
+  // SortA is declared again; neither module imports the other, so no scope holds both declarations
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+endmodule []

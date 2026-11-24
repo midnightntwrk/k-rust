@@ -1,0 +1,11 @@
+[]
+module N25-HOOKED-OUT-OF-SCOPE-OTHER
+  sort SortA{} []
+endmodule []
+module N25-HOOKED-OUT-OF-SCOPE
+  sort SortList{E} []
+  sort SortB{} []
+  symbol Lblb{}() : SortB{} []
+  // SortList is in scope, but its argument SortA is declared only in the module above, not imported
+  hooked-symbol Lblnil{}() : SortList{SortA{}} []
+endmodule []

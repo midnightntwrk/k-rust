@@ -1,0 +1,10 @@
+[]
+module N24-IMPORT-AFTER-SENTENCE-BASE
+  sort SortA{} []
+endmodule []
+module N24-IMPORT-AFTER-SENTENCE
+  sort SortB{} []
+  // the import names an earlier module, but comes after a sort sentence
+  import N24-IMPORT-AFTER-SENTENCE-BASE []
+  symbol Lbla{}() : SortA{} []
+endmodule []

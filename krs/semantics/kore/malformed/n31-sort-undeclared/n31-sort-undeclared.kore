@@ -1,0 +1,7 @@
+[]
+module N31-SORT-UNDECLARED
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // SortZ is declared by no sentence of the text
+  axiom{R} \equals{SortZ{}, R} (X:SortZ{}, X:SortZ{}) []
+endmodule []

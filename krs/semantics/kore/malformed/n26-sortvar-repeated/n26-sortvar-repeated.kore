@@ -1,0 +1,7 @@
+[]
+module N26-SORTVAR-REPEATED
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // the axiom's sort variable list names R twice
+  axiom{R, R} \equals{SortA{}, R} (Lbla{}(), Lbla{}()) []
+endmodule []
