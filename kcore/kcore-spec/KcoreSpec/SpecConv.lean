@@ -23,20 +23,30 @@
     competitor's left side; `undefined-rhs-does-not-block`: `\and{S}(L_c, \ceil{S,S}(R°_c))`, R° read
     off R's written form (`rhsCore?`). A sentence the two readings give alike is in spec; the others
     enter through the reading's items.
-  - (2) the closure, at every sort of the text (t02:79, 85-86): the declared sorts without sort
-    parameters, and the sorts of the rules:
+  - (2) the closure (kk:t02-step-successors `[ruling.kore]` (2)): "one at each sort S of the text",
+    and "The scope is every sort, not only the configuration's". A sort of the text is a ground
+    sort over its declared sort constructors (`groundSort`): a declared sort with sort parameters
+    is a constructor, and each of its instances (`MInt{s}`, and `MInt{MInt{s}}`, without end) is a
+    sort with its own closure. The sentence at S:
     `\implies{S}(\next{S}(Y:S), \or{S}(D_1, …, D_n))`, `D_i = ∃x_i. \and{S}(G_i, \in{S,S}(Y:S, R_i))`,
-    `G_i` the restricted left side of rule i, `Y` fresh. A sort with no rule gets
-    `\implies{S}(\next{S}(Y:S), \bottom{S}())`, the same sentence with no disjunct (t02:86).
+    `G_i` the restricted left side of rule i, `Y` fresh. "Where no rewrite axiom has sort S the
+    disjunction has no disjunct and is \bottom{S}()": `\implies{S}(\next{S}(Y:S), \bottom{S}())`.
+    The sorts are infinitely many where a constructor has a parameter, so the closures are a
+    schema (`closureSchema`, in `specFull` and, where they read App', in `readingsFull`), every
+    ground sort of the text in it (`closureSchema_noRule`: `\bottom` wherever no rule stands).
+    `stepSpec`/`stepReading` list the same sentences at the finitely many sorts of `closureSorts`
+    (the declared sorts without parameters and the rules' ground sorts), which the tie reads.
+  - "A rewrite axiom with sort parameters stands for its instances, and enters (1), (2) and (3)
+    instance by instance, at the sort of each" (t02 (2)). That is ruled, and no open point. KCore
+    does not form the instances yet (ticket param-sort-closure): the rule's own sentence, the
+    closure at each ground sort an instance may have (`reaches`), and the guards there are left
+    unstated, and listed by `stepUnformed`, never by `stepOpen`. The theory is then weaker at
+    those sorts, never wrong.
   - Open (`stepOpen`, in neither spec nor the readings), each with its reading names
     (`StepOpen.keys`):
     - a rule whose number is open, and the sentences whose form depends on it (t02:69-71);
-    - a rule with sort parameters: it stands for its instances (t02:88); its own sentence, the
-      closure at every sort its sort can instantiate to, and the guards of the rules there it may
-      compete with stay open (no instance-by-instance form is written);
     - a rule with a free set variable (t02:89): the closure at its sort and the guard of every rule
       it competes with (`kk:t411-rewrite-free-set-variable#{model-condition,outside-step}`);
-    - a declared sort with sort parameters: the closure at its instances (no form written);
     - a text that declares more than one `sortInjection{}()` symbol (kk:t399-inj-coherence-convention `[ruling.kore]` (4),
       entry.toml:76): no injection sentence, and the text is listed.
 
@@ -330,7 +340,8 @@ inductive OpenWhy where
   | clash (ns : List Nat) (owise : Bool)
   /-- a `priority` attribute of another form, beside another rule of its sort -/
   | unread
-  /-- sort parameters -/
+  /-- sort parameters: ruled (the rule enters instance by instance), and the instances are not
+  formed yet. No open point: `stepUnformed` lists it, `stepOpen` does not. -/
   | form
   /-- a free set variable -/
   | setVar
@@ -390,7 +401,7 @@ def ruleState (rs : List RuleAx) (r : RuleAx) : Except OpenWhy (List RuleAx) :=
     | none => .ok (rs.filter (compAt r · = .yes))
 
 /-- The reading names under which an open reason is named: those of the rule the reason traces to
-(`dependsOn`); none for sort parameters, which no entry names yet. -/
+(`dependsOn`); none for sort parameters, which are ruled and no open point (`stepUnformed`). -/
 def OpenWhy.keys (rs : List RuleAx) : OpenWhy → List String
   | .clash ns ow => clashKeys ns ow
   | .unread => unreadKeys
@@ -922,20 +933,21 @@ def closureAxiom? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) : Option 
 def declSorts (k : Kore.Definition) : List Kore.KSort :=
   dedup ((k.sortDecls.filter (·.params.isEmpty)).map (namedSort ·.name))
 
-/-- The sorts the closure is written at (kk:t02-step-successors entry.toml:79, 85-86: "one at each sort S of the
-text"): the declared sorts without sort parameters, then the rules' sorts free of sort variables
-that are not among them. -/
+/-- The finitely many sorts the closure is listed at, for the tie to read (`stepSpec`,
+`stepReading`): the declared sorts without sort parameters, then the rules' sorts free of sort
+variables that are not among them. They are not the closure's scope: kk:t02-step-successors
+`[ruling.kore]` (2) puts "one at each sort S of the text", every instance of a declared sort with
+parameters among them, which `closureSchema` states. -/
 def closureSorts (k : Kore.Definition) (rs : List RuleAx) : List Kore.KSort :=
   let ds := declSorts k
   ds ++ (ruleSorts rs).filter fun s => (sortVarsOfList [s]).isEmpty && !ds.any (fun d => decide (d = s))
 
 /-- A step sentence left open: a rule's by its axiom index, the closure at a sort (with the reason of
-the first open rule at it), the closure at the instances of a declared sort with sort parameters, or
-a text with more than one injection symbol. -/
+the first open rule at it), or a text with more than one injection symbol. A declared sort with
+sort parameters opens nothing: its instances are sorts, each with its closure (`closureSchema`). -/
 inductive StepOpen where
   | rule (idx : Nat) (why : OpenWhy)
   | closure (S : Kore.KSort) (why : OpenWhy)
-  | paramSort (name : String)
   | injections (names : List String)
   deriving Repr, DecidableEq
 
@@ -943,8 +955,15 @@ inductive StepOpen where
 def injSyms (k : Kore.Definition) : List String :=
   ((symDecls k).filter (hasAttr ·.attrs "sortInjection")).map (·.name)
 
-/-- The step sentences in neither spec nor a reading, each with why. -/
-def stepOpen (k : Kore.Definition) : List StepOpen :=
+/-- The reason traces to a rule with sort parameters: the sentence is ruled (instance by instance,
+kk:t02-step-successors `[ruling.kore]` (2)) and its instances are not formed. -/
+def OpenWhy.unformed (rs : List RuleAx) : OpenWhy → Bool
+  | .form => true
+  | .dependsOn i => (rs.find? (·.ad.index = i)).any (!·.ad.ax.sortVars.isEmpty)
+  | _ => false
+
+/-- The rule and closure sentences that are not formed, each with why, open or not. -/
+def stepPending (k : Kore.Definition) : List StepOpen :=
   let rs := rules k
   rs.filterMap (fun r => match ruleState rs r with
     | .error w => some (.rule r.ad.index w)
@@ -952,14 +971,28 @@ def stepOpen (k : Kore.Definition) : List StepOpen :=
   (closureSorts k rs).filterMap (fun S =>
     (rs.find? (fun r => reaches r S && isOpen rs r)).bind fun r => match ruleState rs r with
       | .error w => some (.closure S w)
-      | .ok _ => none) ++
-  (k.sortDecls.filter (!·.params.isEmpty)).map (.paramSort ·.name) ++
+      | .ok _ => none)
+
+def StepOpen.unformed (rs : List RuleAx) : StepOpen → Bool
+  | .rule _ w | .closure _ w => w.unformed rs
+  | .injections _ => false
+
+/-- The step sentences in neither spec nor a reading, each with why: those an open point of the
+catalogue leaves unstated. No entry comes from a sort with sort parameters, declared or a rule's. -/
+def stepOpen (k : Kore.Definition) : List StepOpen :=
+  (stepPending k).filter (!·.unformed (rules k)) ++
   (if (injSyms k).length > 1 then [.injections (injSyms k)] else [])
+
+/-- The step sentences that are ruled and that KCore does not form: those of a rule with sort
+parameters, at the finitely many sorts of `closureSorts` (ticket param-sort-closure). A limit of
+KCore, reported as unsupported; no open point. -/
+def stepUnformed (k : Kore.Definition) : List StepOpen :=
+  (stepPending k).filter (·.unformed (rules k))
 
 /-- The reading names an open step sentence is named under. -/
 def StepOpen.keys (k : Kore.Definition) : StepOpen → List String
   | .rule _ w | .closure _ w => w.keys (rules k)
-  | .paramSort _ | .injections _ => []
+  | .injections _ => []
 
 /-- Rules whose sentence (or closure, index 0) `undefined-rhs-does-not-block` does not form: a
 competitor's right side has no R° (kk:t03-applied-rule-blocks entry.toml:100: open under that reading). -/
@@ -1206,6 +1239,31 @@ KORE's grammar has `\next{S}(φ)` at every sort, its argument of the same sort (
 def nextArityItems (k : Kore.Definition) : List Item :=
   (declSorts k).map (KoreAML.nextArityItem [])
 
+mutual
+  /-- A sort of the text: no sort variable, and each constructor declared, at its number of
+  parameters. `MInt{s}` is one for each such `s`, `MInt{MInt{s}}` among them. -/
+  def groundSort (ds : List KoreAML.SortDecl) : Kore.KSort → Bool
+    | .var _ => false
+    | .ctor c args =>
+      ds.any (fun d => d.name == c.ident.name && d.params.length == args.length) && groundSorts ds args
+  def groundSorts (ds : List KoreAML.SortDecl) : List Kore.KSort → Bool
+    | [] => true
+    | s :: ss => groundSort ds s && groundSorts ds ss
+end
+
+/-- **The closure at every sort of the text** (kk:t02-step-successors `[ruling.kore]` (2): "one at
+each sort S of the text", "The scope is every sort, not only the configuration's"), with the image
+of `\next{S}`'s signature there. A schema: the sorts are infinitely many where a declared sort has
+a parameter. `free`: the closures no App' is read by (`closureFree`, in spec under either t03
+reading, `closureAxiom_alike_of_free`), or the others (a t03 reading's). At a sort an instance of a
+rule with sort parameters may have, no sentence is stated (`closureAxiom?` is `none`,
+`stepUnformed`). -/
+def closureSchema (k : Kore.Definition) (t : AppReading) (free : Bool) : Premises KoreAML.Sym := fun φ =>
+  ∃ S, groundSort k.sortDecls S = true ∧
+    ((free = true ∧ φ = (KoreAML.nextArityItem [] S).pat) ∨
+     ∃ ax, closureFree (rules k) S = free ∧ closureAxiom? (rules k) t S = some ax ∧
+      φ = (axiomItem k ⟨0, "kk:t02-step-successors", ax⟩).pat)
+
 /-- The conventions in spec: the step sentences the t03 readings give alike, the settled
 injection sentences (t399, t401 (1) and (2)), the image of `\next`'s signature, and the finite
 sentences of t405 D, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collections'). -/
@@ -1216,10 +1274,12 @@ def convSentences (k : Kore.Definition) : List Item :=
   nextArityItems k ++
   domainSentences k
 
-/-- The text's theory: its kept written sentences, the conventions, and t405's hook additions
-(`hookSpec`, an infinite schema). -/
+/-- The text's theory: its kept written sentences, the conventions, t405's hook additions
+(`hookSpec`, an infinite schema), and the closure at every sort of the text that reads no App'
+(`closureSchema`). -/
 def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ
+  itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨
+    closureSchema k .appliedBlocks true φ
 
 /-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four. -/
 inductive ConvReading where
@@ -1265,10 +1325,19 @@ nilpotence (`hookSpec`, in `specFull`) refutes. The cell Set's idem sentence is 
 kk:t207-hook-result-sort and comes back under t207's own reading, `kk:t207-hook-result-sort#dedup` (`cellSetDedup`). -/
 def liveReadings (Rs : List ReadingId) : List ReadingId := Rs.filter (· ≠ .setIdemAsWritten)
 
-/-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions'. -/
+/-- The closures of a conventions' reading at every sort of the text: those that read App', under
+a t03 reading. -/
+def convReadingSchema (k : Kore.Definition) : ConvReading → Premises KoreAML.Sym
+  | .appliedRuleBlocks => closureSchema k .appliedBlocks false
+  | .undefinedRhsDoesNotBlock => closureSchema k .undefinedRhs false
+  | _ => fun _ => False
+
+/-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions', a t03
+reading's closures at every sort of the text among them (`convReadingSchema`). -/
 def readingsFull (k : Kore.Definition) (Rs : List ReadingId) (Cs : List ConvReading)
     (Hs : List HookReadingId) : Premises KoreAML.Sym := fun φ =>
-  readingsP k (liveReadings Rs) Hs φ ∨ ∃ C ∈ Cs, itemsPremises (convReadingItems k C) φ
+  readingsP k (liveReadings Rs) Hs φ ∨ (∃ C ∈ Cs, itemsPremises (convReadingItems k C) φ) ∨
+    ∃ C ∈ Cs, convReadingSchema k C φ
 
 /-! ## Generic facts -/
 
@@ -1348,6 +1417,36 @@ theorem stepSpec_noRules (k : Kore.Definition) (S : Kore.KSort) (hS : S ∈ clos
   unfold stepSpec
   refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨S, hS, ?_⟩)
   simp [hfree, closureAxiom_of_noRules _ _ _ h]
+
+/-- **The closure at a sort no rule stands at is in the text's theory**, for every ground sort of
+the text: `\implies{S}(\next{S}(Y:S), \bottom{S}())`, no element of `S` has a successor. `S` ranges
+over the instances of the declared sorts with parameters too (`MInt{s}`, `MInt{MInt{s}}`, …): no
+list of sorts is read, so no sort is left out. -/
+theorem closureSchema_noRule (k : Kore.Definition) (S : Kore.KSort)
+    (hS : groundSort k.sortDecls S = true) (h : (rules k).filter (reaches · S) = []) :
+    specFull k (axiomItem k ⟨0, "kk:t02-step-successors",
+      ⟨[], .implies S (.next S (ev "Y" S)) (.bottom S), []⟩⟩).pat := by
+  have hfree : closureFree (rules k) S = true := by simp [closureFree, h]
+  exact Or.inr (Or.inr ⟨S, hS, Or.inr ⟨_, hfree, closureAxiom_of_noRules _ .appliedBlocks _ h, rfl⟩⟩)
+
+/-- The closure at a sort of the text, where it is formed and reads no App', is in the text's
+theory: at the sorts with rules too. -/
+theorem closureSchema_specFull (k : Kore.Definition) (S : Kore.KSort)
+    (hS : groundSort k.sortDecls S = true) (hfree : closureFree (rules k) S = true)
+    {ax : Kore.Axiom} (h : closureAxiom? (rules k) .appliedBlocks S = some ax) :
+    specFull k (axiomItem k ⟨0, "kk:t02-step-successors", ax⟩).pat :=
+  Or.inr (Or.inr ⟨S, hS, Or.inr ⟨ax, hfree, h, rfl⟩⟩)
+
+/-- `stepOpen` and `stepUnformed` part the pending rule and closure sentences. -/
+theorem stepOpen_no_unformed (k : Kore.Definition) :
+    ∀ o ∈ stepOpen k, o.unformed (rules k) = false := by
+  intro o ho
+  simp only [stepOpen, List.mem_append, List.mem_filter, Bool.not_eq_true'] at ho
+  rcases ho with ho | ho
+  · exact ho.2
+  · split at ho
+    · simp only [List.mem_singleton] at ho; subst ho; rfl
+    · cases ho
 
 /-- t401 (1) states distinctness only, never injectivity: each of its sentences is
 `\not{S}(\and{S}(c(X̄), inj{S',S}(Y0)))`, at a symbol the test selects. -/
@@ -1591,10 +1690,11 @@ example : let k : Kore.Definition := ⟨[], [⟨⟨⟨"M"⟩⟩, [sortDecl "Sort
   decide
 
 /-- A rule with sort parameters at a sort variable stands at every sort: the closures at `S` and at
-`T`, and the guards of the rules it may compete with, are open. -/
-example : stepOpen (stepText [sortDecl "SortT",
-      .axiom ⟨[⟨⟨⟨"Q"⟩⟩⟩], .rewrites (.var ⟨⟨⟨"Q"⟩⟩⟩) (ev "Z" (.var ⟨⟨⟨"Q"⟩⟩⟩)) (ev "Z" (.var ⟨⟨⟨"Q"⟩⟩⟩)), []⟩]) =
-    [.rule 3 (.dependsOn 4), .rule 4 .form, .closure S (.dependsOn 4), .closure T .form] := by
+`T`, and the guards of the rules it may compete with, are not formed. None is open. -/
+example : let k := stepText [sortDecl "SortT",
+      .axiom ⟨[⟨⟨⟨"Q"⟩⟩⟩], .rewrites (.var ⟨⟨⟨"Q"⟩⟩⟩) (ev "Z" (.var ⟨⟨⟨"Q"⟩⟩⟩)) (ev "Z" (.var ⟨⟨⟨"Q"⟩⟩⟩)), []⟩]
+    stepOpen k = [] ∧ stepUnformed k =
+      [.rule 3 (.dependsOn 4), .rule 4 .form, .closure S (.dependsOn 4), .closure T .form] := by
   decide
 
 /-- A rule with a free set variable: its closure and the guards of the rules it competes with are
@@ -1605,8 +1705,13 @@ example : let k := stepText [.axiom ⟨[], .rewrites S (.var (.svar ⟨⟨⟨"V"
       .closure S (.dependsOn 4)] ∧ (StepOpen.closure S (.dependsOn 4)).keys k = setVarKeys := by
   decide
 
-/-- A declared sort with sort parameters: its closure is open. -/
-example : stepOpen ⟨[], [⟨⟨⟨"M"⟩⟩, [.sort ⟨⟨⟨"SortL"⟩⟩, [⟨⟨⟨"E"⟩⟩⟩], []⟩], []⟩]⟩ = [.paramSort "SortL"] := by
+/-- A declared sort with sort parameters opens nothing, and its instances are sorts of the text,
+nested ones too: each has its closure (`closureSchema_noRule`). -/
+example : let k : Kore.Definition := ⟨[], [⟨⟨⟨"M"⟩⟩, [.sort ⟨⟨⟨"SortL"⟩⟩, [⟨⟨⟨"E"⟩⟩⟩], []⟩, sortDecl "SortT"], []⟩]⟩
+    let L := fun (s : Kore.KSort) => Kore.KSort.ctor ⟨⟨"SortL"⟩⟩ [s]
+    stepOpen k = [] ∧ stepUnformed k = [] ∧ groundSort k.sortDecls (L T) = true ∧
+      groundSort k.sortDecls (L (L T)) = true ∧ groundSort k.sortDecls (L (.var ⟨⟨⟨"E"⟩⟩⟩)) = false ∧
+      groundSort k.sortDecls (.ctor ⟨⟨"SortL"⟩⟩ []) = false := by
   decide
 
 /-! ### t03's R° -/
