@@ -782,6 +782,34 @@ fn compare_compares_the_two_answers_of_a_pair() {
     );
 }
 
+/// A pair's end view that compares a cell the corpus's ends leave out (`n`, which no projection
+/// compares where the corpus's one projection compares `k`) is `not-compared` (`left-out`, status
+/// 2) though both answers state the cell, as each side's row of the view is: the pair answers the
+/// question its rows answer.
+#[test]
+fn a_pair_is_not_compared_on_a_cell_the_corpus_leaves_out() {
+    let implementations = format!(
+        "[[projection]]\nname = \"kept\"\ncompare = [\"k\"]\n\n{}{}",
+        paired("first", "rejects", "[\"k\"]", N, None),
+        paired("same", "rejects", "[\"k\"]", N, Some("first")),
+    );
+    let package = Package::with_implementations(&CASES[..1], &implementations, None);
+    let output = package.kink("compare", &[]);
+    let document = json_of(&output);
+    let left_out = pair(&document, "same", "halt", "n");
+    assert_eq!(left_out["verdict"], "not-compared", "{left_out:#}");
+    assert_eq!(left_out["reason"], "left-out", "{left_out:#}");
+    assert_eq!(left_out["status"], 2, "{left_out:#}");
+    let rows = document["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert_eq!(rows.len(), 2, "{document:#}");
+    for row in rows {
+        assert_eq!(row["views"][0]["reason"], "left-out", "{row:#}");
+    }
+    assert_status(&output, 2);
+}
+
 /// Every file under `dir` with its bytes, by its path relative to `dir`.
 fn files_under(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut found = BTreeMap::new();

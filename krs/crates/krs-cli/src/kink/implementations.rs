@@ -293,7 +293,8 @@ fn comparison(
     {
         return Ok(Err(NotCompared::LeftOut(format!(
             "the view compares `{path}`, which the corpus's ends leave out (cells no projection \
-             compares, unobservable cells): the definition's side does not state it"
+             compares, unobservable cells): the corpus does not observe it, and the definition's \
+             side does not state it"
         ))));
     }
     let compare = if observation.cells == super::projections::Cells::Stated {
@@ -329,7 +330,8 @@ fn comparison(
         let cause = if leaves(&cells, left_out).is_empty() {
             "the corpus's ends keep no cell (cells no projection compares, unobservable cells)"
         } else {
-            "the implementation omits (`omits`) every cell the corpus's ends keep"
+            "the cells the answers compared may omit (`omits`) are every cell the corpus's ends \
+             keep"
         };
         return Ok(Err(NotCompared::ComparedNothing(format!(
             "the view compares no cell: {cause}, so it would agree with any answer"
@@ -600,10 +602,14 @@ impl Vocabulary for KrsImplementations {
     /// ([`answer_end`]), so the comparison asks whether the two readings are one end under the
     /// view, whichever is called the first. What the view compares is decided as for one
     /// implementation's row ([`comparison`]), with the cells either answer may leave unstated
-    /// (both `omits`) and the cells the corpus's ends leave out (`not_compared`): a compared cell
-    /// either side omits, or the corpus leaves out, is no cell both answers state as the view
-    /// reads it, so the view is `not-compared` there for the reason it is for a row. The first
-    /// difference is `kink-pair/1` at a cell ([`pair_difference`]).
+    /// (both `omits`) and the cells the corpus's ends leave out (`not_compared`). A compared cell
+    /// either side omits is no cell both answers state. One the corpus's ends leave out is no
+    /// part of what the corpus observes of an end, which is what the view is a view of: the two
+    /// rows of the view do not compare it, and the pair's verdict is read beside theirs (it is
+    /// `both-differ-from-definition` where it agrees and both differ from the definition), so it
+    /// answers the question they answer. Either way the view is `not-compared` there for the
+    /// reason it is for a row. The first difference is `kink-pair/1` at a cell
+    /// ([`pair_difference`]).
     fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
         let AnswersQuestion {
             implementations,
