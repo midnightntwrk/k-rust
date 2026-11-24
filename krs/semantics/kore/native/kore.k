@@ -995,7 +995,7 @@ module KORE-NATIVE
   //   nums(Ns, K, Sp): Ns the numbers stated, K the number of priority attributes, Sp their span.
   //     Where Ns holds two or more, the axiom is of kk:t410-two-priority-attributes's form, and
   //     owise{}() beside them adds the 200 it states to the candidates (t02 (1): owise{}() states
-  //     200 wherever it stands).
+  //     200 wherever it stands; t424 reason (6)).
   //   withOwise(Ns, Sp): owise{}() beside priority attributes that state the one number n of Ns, n
   //     not 200: kk:t424-rewrite-owise-beside-another-priority's form, whose candidates are n and
   //     200 (t424 reason (2): priority-attribute and priority-owise). Sp is the span of Ns.
@@ -1074,8 +1074,8 @@ module KORE-NATIVE
   // owise{}() beside one other number: t424's form, the two candidates kept (resolved in section 2).
   rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))
     requires N =/=K SetItem(200) andBool size(N) <Int 2
-  // owise{}() beside two or more numbers: t410's form (t424 [ruling.kore], "where they state two"),
-  // owise's 200 a candidate beside them.
+  // owise{}() beside two or more numbers: t410's form, owise's 200 a candidate beside them
+  // (t424 reason (6) and [ruling.kore], "where they state two or more").
   rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), true)) => nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))
     requires N =/=K SetItem(200) andBool size(N) >=Int 2
   rule numOfMarks(marks(badNum, _)) => badNum
