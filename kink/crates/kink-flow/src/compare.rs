@@ -136,6 +136,7 @@
 //! runs.
 
 use crate::admit::{InputFiles, admit_spec, case_root};
+use crate::answer_records::{AnswerSource, RecordMode, Records};
 use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
@@ -293,7 +294,15 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// `different` (`kink-end/1`): its acceptance is among the definition's outcomes, so the word
 /// decides nothing the acceptance view cannot. A program whose ends agree on acceptance keeps
 /// its verdict.
-pub const COMPARE_VERSION: u64 = 18;
+/// 19 (kc3, KC3-B, R15) since an implementation may declare `answers`, the directory of its
+/// committed answer records ([`crate::answer_records`]), read before the cache: every row has
+/// `answer_source` (`record`, `cache` or `run`, null where nothing was asked; `cached` is true
+/// where it is not `run`), and the document of a flow whose selected implementation declares
+/// `answers` has `records`, `{written, missing, unwritten, stale}`, a record `--locked` finds
+/// missing being a finding (status 1) and one that cannot be written status 2, which
+/// `--output text` counts on one line. A document of a flow none of whose selected
+/// implementations declares `answers` is version 18's but for its version and `answer_source`.
+pub const COMPARE_VERSION: u64 = 19;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -3026,7 +3035,13 @@ pub fn compare_status(document: &Value) -> u8 {
         .into_iter()
         .flatten()
         .map(row_status)
-        .fold(crate::cli::lock_status(document), exit_join)
+        .fold(
+            exit_join(
+                crate::cli::lock_status(document),
+                crate::answer_records::status(document),
+            ),
+            exit_join,
+        )
 }
 
 /// The document's head: its schema, the builds and the specification's admission.
@@ -3138,9 +3153,14 @@ pub fn command(
             Err(detail) => return named(manifest, lock_refused(manifest, path, &detail)),
         },
     };
+    let records = if options.locked {
+        RecordMode::Locked
+    } else {
+        RecordMode::Write
+    };
     let mut document = named(
         manifest,
-        compared(manifest, options, vocabulary, &mut Vec::new()),
+        compared(manifest, options, vocabulary, records, &mut Vec::new()),
     );
     if let Some(lock) = &lock {
         document["lock"] = if document["refusal"].is_object() || document["spec"].is_null() {
@@ -3161,8 +3181,10 @@ pub fn command(
 
 /// [`command`] without its lock, with the value each snapshot view judged
 /// ([`SnapshotObserved`]), in the order compare judged them: the run `accept` writes the values
-/// of ([`crate::accept`]). The run is compare's own (requests, the answer cache, the result
-/// cache), so the values are those a `compare` of the same flow, cache and build judges.
+/// of ([`crate::accept`]). The run is compare's own (requests, the answer records, the answer
+/// cache, the result cache), so the values are those a `compare` of the same flow, cache and
+/// build judges; it reads the answer records and writes none, since `accept` writes nothing
+/// under the flow but snapshots.
 pub(crate) fn observed_snapshots(
     manifest: &FlowManifest,
     options: &CompareOptions,
@@ -3171,7 +3193,13 @@ pub(crate) fn observed_snapshots(
     let mut observed = Vec::new();
     let document = named(
         manifest,
-        compared(manifest, options, vocabulary, &mut observed),
+        compared(
+            manifest,
+            options,
+            vocabulary,
+            RecordMode::Read,
+            &mut observed,
+        ),
     );
     (document, observed)
 }
@@ -3206,6 +3234,7 @@ fn compared(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
+    records: RecordMode,
     observed: &mut Vec<SnapshotObserved>,
 ) -> Value {
     // A behavioral domain the command line's dispatch did not resolve (a caller of this module's
@@ -3219,7 +3248,7 @@ fn compared(
         Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
-    let mut document = compared_selected(manifest, options, vocabulary, observed);
+    let mut document = compared_selected(manifest, options, vocabulary, records, observed);
     let protocols = manifest
         .implementations
         .iter()
@@ -3436,6 +3465,7 @@ fn compared_selected(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
+    record_mode: RecordMode,
     observed_values: &mut Vec<SnapshotObserved>,
 ) -> Value {
     // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations in K
@@ -3583,6 +3613,16 @@ fn compared_selected(
         }
         declared.push(value);
     }
+    // The committed answer records of the implementations that declare `answers`, read before
+    // the cache (`crate::answer_records`).
+    let mut records = Records::new(
+        record_mode,
+        &root,
+        selected
+            .iter()
+            .zip(&declared)
+            .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
+    );
     let (mut record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
         return head(&record, None);
@@ -3684,6 +3724,7 @@ fn compared_selected(
                 "request_sha256": null,
                 "answer": null,
                 "cached": false,
+                "answer_source": null,
                 "failure": null,
                 "wall_ms": null,
                 "clock_stopped": null,
@@ -3820,16 +3861,31 @@ fn compared_selected(
                 .as_str()
                 .filter(|_| !measures_host(manifest, declared_implementation))
                 .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
-            let cached = key.as_ref().and_then(|key| key.read(&answers));
-            out["cached"] = json!(cached.is_some());
-            let stdout = match cached {
-                Some(stdout) => Ok(stdout),
+            // Its committed record first, then the cache, then a run.
+            let stored = key.as_ref().and_then(|key| {
+                records
+                    .read(&implementation.name, key)
+                    .map(|stdout| (AnswerSource::Record, stdout))
+                    .or_else(|| {
+                        key.read(&answers)
+                            .map(|stdout| (AnswerSource::Cache, stdout))
+                    })
+            });
+            let source = stored
+                .as_ref()
+                .map_or(AnswerSource::Run, |(source, _)| *source);
+            out["answer_source"] = json!(source.as_str());
+            out["cached"] = json!(source != AnswerSource::Run);
+            let stdout = match stored {
+                Some((_, stdout)) => Ok(stdout),
                 None => run_process(&implementation.command, &root, bytes, limit).map(|ran| {
                     out["wall_ms"] = json!(ran.wall_ms);
                     ran.stdout
                 }),
             };
-            let fresh = out["cached"] == false;
+            let fresh = source == AnswerSource::Run;
+            // The answer a record may hold: one the protocol reads, or an `exhausted` one.
+            let mut readable = None;
             let asks = Asked {
                 observe: asked.is_some(),
                 end_view: end_views,
@@ -3849,14 +3905,15 @@ fn compared_selected(
                 };
                 // An `exhausted` answer is the build's answer to the request, its budget being
                 // the implementation's own: it is cached as every answer is, and gives no verdict.
-                if fresh
-                    && let Some(key) = &key
-                    && read
-                        .as_ref()
-                        .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
+                if read
+                    .as_ref()
+                    .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
                 {
-                    // A cache that cannot be written costs the next run a start, nothing else.
-                    key.write(&answers, &stdout);
+                    if fresh && let Some(key) = &key {
+                        // A cache that cannot be written costs the next run a start, nothing else.
+                        key.write(&answers, &stdout);
+                    }
+                    readable = Some(stdout.clone());
                 }
                 let stated = read?;
                 if let Some(cells) = &stated.cells {
@@ -4091,6 +4148,10 @@ fn compared_selected(
                     }
                 }
             }
+            // Its record, once the row has read the whole answer: a failure is never written.
+            if let (Some(key), Some(stdout)) = (&key, &readable) {
+                records.settle(&implementation.name, &program.id, key, source, stdout, &out);
+            }
             rows.push(out);
         }
         debug_assert_eq!(rows.len(), first + selected.len());
@@ -4126,6 +4187,9 @@ fn compared_selected(
     let metrics = metric_views(&declarations);
     document["summary"] = summary(&rows, second_protocol, &snapshots, &metrics);
     document["rows"] = json!(rows);
+    if let Some(records) = records.value() {
+        document["records"] = records;
+    }
     if programs_failed(&update) && document["refusal"].is_null() {
         document["cache_error"] = json!(true);
     }
@@ -4272,9 +4336,11 @@ fn request(
 /// the digest of the implementation's `identity` file, its command and the request's digest
 /// (module documentation). A run with the same four reads the answer instead of starting the
 /// implementation.
-struct AnswerKey {
-    record: Value,
-    name: String,
+pub(crate) struct AnswerKey {
+    /// `{version, protocol, identity_sha256, command, request_sha256}`.
+    pub(crate) record: Value,
+    /// The digest of `record`'s canonical JSON: the stored answer's file name.
+    pub(crate) name: String,
 }
 
 impl AnswerKey {
@@ -5504,6 +5570,21 @@ pub fn text(document: &Value) -> Result<String, String> {
             counts("verdicts"),
             counts("required"),
             summary["failures"]
+        ));
+    }
+    if let Some(records) = document["records"].as_object() {
+        let count = |member: &str| {
+            records
+                .get(member)
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len)
+        };
+        text.push_str(&format!(
+            "records: {} written, {} missing, {} unwritten, {} stale\n",
+            count("written"),
+            count("missing"),
+            count("unwritten"),
+            count("stale")
         ));
     }
     Ok(text)
