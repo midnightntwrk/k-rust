@@ -916,7 +916,8 @@ fn blocking_entry<'t>(
 ///   stored in its kind's canonical text (`term::domain`). At a hooked sort the hook makes
 ///   distinct canonical texts distinct elements; at an unhooked sort, whose values KORE gives no
 ///   domain and no axiom separates, that distinct token texts are distinct elements is a
-///   structural default the backend builds in (the matcher too) and records nowhere;
+///   structural default the backend builds in (the matcher too) and records nowhere (entry
+///   pending: KRS's token-sort entry);
 /// - a conjunction on either side, which clashes where one of its conjuncts does.
 ///
 /// Anything else may match: a variable on either side, a function or partial application, an
