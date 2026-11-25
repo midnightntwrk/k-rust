@@ -151,11 +151,71 @@ reason = "Undecided. Leaning closure-none (a function's graph is exactly its equ
 status = "undecided"
 lean = "not checked at L18a; Parse reads a function with no equation and no total or functional as a parameter symbol"
 
+[[parameter]]
+name = "start-counter"
+entry = "kk:t439-kompiled-start"
+default = "initializer-value"
+reason = "A run starts from one configuration, and the counter's value there is what the written initGeneratedCounterCell equation states; the one reading is that the topCellInitializer attribute, the marker the compiler writes for exactly this role, names the start's initializer. Under counter-unstated the start is a set of states, and every end with a final differs from every executor's for a counter no text constrains."
+status = "decided"
+lean = "KCore's Lean states no start: specSound_of_tieCheck holds at every step from every configuration, so no theorem reads the counter"
+
+[[parameter]]
+name = "int-pow-negative"
+entry = "kk:t202-int-pow-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+reason = "At |A| = 1 the power at a negative exponent is an integer (1, or -1 at an odd exponent), and integer-power is the reading under which domains.md:1228's \"exponentiation of two integers\" states it (kk:t202-int-pow-negative (6), kk:t405-hook-attribute B's first kind): the policy picks integer-power there. At |A| > 1 and at A = 0 no integer is the power, so no reading states a value, and the policy picks no-value, choosing no integer no sentence names (^Int is function and not total: at most one value, kk:t244-eq-many-valued-no-functional). Each pick is the reading of one K sentence or the absence of any. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); at |A| = 1 too, so KCore's Lean does not yet follow the integer-power pick"
+
+[[parameter]]
+name = "int-powmod-negative"
+entry = "kk:t208-int-powmod-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+reason = "Every reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C (kk:t208-int-powmod-negative), so this point is answered by int-pow-negative's pick at the same A and B, never independently: integer-power at |A| = 1 (the remainder of 1, or of -1 at an odd exponent, by C), no-value elsewhere. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); an executor must answer this point by int-pow-negative's reading (one reading for both)"
+
+[[parameter]]
+name = "replace-negative-count"
+entry = "kk:t175-replace-negative-count"
+default = "no-value"
+reason = "replace is declared function and not total, and both a value and none are consistent with its sentences at a negative count; no-value chooses no string no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
+[[parameter]]
+name = "memset-bounds"
+entry = "kk:t179-memset-bounds"
+default = "no-value"
+reason = "memsetBytes is declared function and not total (at most one value, kk:t244-eq-many-valued-no-functional); at an index + count that is no valid index (kk:t177-bytes-valid-index) and at a byte value outside -128 to 127 the text states an exception, which the entry rules states no value either way (its reason (4), (5)). no-value chooses no Bytes no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); KCore's memset gives a value at index + count = length today, a faithfulness bug being fixed (it becomes this point)"
+
+[[parameter]]
+name = "rangemap-off-domain"
+entry = "kk:t355-rangemap-off-domain"
+default = "no-value"
+reason = "At lookup and find_range off the map, and concat of overlapping ranges, the point is open; no-value is the entry's reading of \"only defined on\" as definedness and chooses no value no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
+[[parameter]]
+name = "list-off-range"
+entry = "kk:t356-list-off-range"
+default = "no-value"
+reason = "Every off-range point of range, get, set, makeList, updateList and fillList is open; no-value chooses no value no sentence names. from-back-update stays a reading at -size <= i < 0 for set. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
-# - kk:t14-total-no-equation: one value exists and none is named, so it is a silent point (open, or a
-#   symbolic unknown). Its readings are named for its even(1) example.
+# - kk:t14-total-no-equation: settled at the KORE level, never open. The one value is written
+#   (kore.txt:50) and no K sentence is a candidate to choose it, so the end is the theory's own: the
+#   unnamed application where nothing inspects it, conditioned where something does. Its readings
+#   are named for its even(1) example.
 # - silent-hook, a name under kk:t35-set-concat-overlap: a retired placeholder (that entry is settled, with no readings).
 # - kk:t405-hook-attribute's int/float-no-other-hypothesis names: kk:t405-hook-attribute is settled. L18a's checker decides whether
 #   these names are live.
