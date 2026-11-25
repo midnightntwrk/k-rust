@@ -1,0 +1,384 @@
+//@ 7
+  sort SortKw{} []
+//@ 13
+  sort SortLit{} [hasDomainValues{}()]
+//@ 16
+  sort SortName{} [hasDomainValues{}()]
+//@ 18
+  sort SortPgm{} []
+//@ 51
+  symbol Lblabc'Unds'T432-LITERAL-BEFORE-REGEX'Unds'Kw{}() : SortKw{} [constructor{}(), functional{}(), injective{}()]
+//@ 69
+  symbol LblisKw{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 71
+  symbol LblisLit{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 73
+  symbol LblisName{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 74
+  symbol LblisPgm{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 78
+  symbol Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(SortKw{}) : SortPgm{} [constructor{}(), functional{}(), injective{}()]
+//@ 79
+  symbol Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(SortLit{}) : SortPgm{} [constructor{}(), functional{}(), injective{}()]
+//@ 81
+  symbol Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(SortName{}) : SortPgm{} [constructor{}(), functional{}(), injective{}()]
+//@ 94
+  symbol Lblproject'Coln'Kw{}(SortK{}) : SortKw{} [function{}()]
+//@ 96
+  symbol Lblproject'Coln'Lit{}(SortK{}) : SortLit{} [function{}()]
+//@ 98
+  symbol Lblproject'Coln'Name{}(SortK{}) : SortName{} [function{}()]
+//@ 99
+  symbol Lblproject'Coln'Pgm{}(SortK{}) : SortPgm{} [function{}()]
+//@ 110
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortKw{}, SortKItem{}} (From:SortKw{}))) [subsort{SortKw{}, SortKItem{}}()] // subsort
+//@ 121
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortLit{}, SortKItem{}} (From:SortLit{}))) [subsort{SortLit{}, SortKItem{}}()] // subsort
+//@ 123
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortPgm{}, SortKItem{}} (From:SortPgm{}))) [subsort{SortPgm{}, SortKItem{}}()] // subsort
+//@ 126
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortName{}, SortKItem{}} (From:SortName{}))) [subsort{SortName{}, SortKItem{}}()] // subsort
+//@ 164
+  axiom{R} \exists{R} (Val:SortKw{}, \equals{SortKw{}, R} (Val:SortKw{}, Lblabc'Unds'T432-LITERAL-BEFORE-REGEX'Unds'Kw{}())) [functional{}()] // functional
+//@ 178
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisKw{}(K0:SortK{}))) [functional{}()] // functional
+//@ 180
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisLit{}(K0:SortK{}))) [functional{}()] // functional
+//@ 182
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisName{}(K0:SortK{}))) [functional{}()] // functional
+//@ 183
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisPgm{}(K0:SortK{}))) [functional{}()] // functional
+//@ 186
+  axiom{R} \exists{R} (Val:SortPgm{}, \equals{SortPgm{}, R} (Val:SortPgm{}, Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(K0:SortKw{}))) [functional{}()] // functional
+//@ 187
+  axiom{}\implies{SortPgm{}} (\and{SortPgm{}} (Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(X0:SortKw{}), Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(Y0:SortKw{})), Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(\and{SortKw{}} (X0:SortKw{}, Y0:SortKw{}))) [constructor{}()] // no confusion same constructor
+//@ 188
+  axiom{}\not{SortPgm{}} (\and{SortPgm{}} (Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(X0:SortKw{}), Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(Y0:SortLit{}))) [constructor{}()] // no confusion different constructors
+//@ 189
+  axiom{}\not{SortPgm{}} (\and{SortPgm{}} (Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(X0:SortKw{}), Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(Y0:SortName{}))) [constructor{}()] // no confusion different constructors
+//@ 190
+  axiom{R} \exists{R} (Val:SortPgm{}, \equals{SortPgm{}, R} (Val:SortPgm{}, Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(K0:SortLit{}))) [functional{}()] // functional
+//@ 191
+  axiom{}\implies{SortPgm{}} (\and{SortPgm{}} (Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(X0:SortLit{}), Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(Y0:SortLit{})), Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(\and{SortLit{}} (X0:SortLit{}, Y0:SortLit{}))) [constructor{}()] // no confusion same constructor
+//@ 192
+  axiom{}\not{SortPgm{}} (\and{SortPgm{}} (Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(X0:SortLit{}), Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(Y0:SortName{}))) [constructor{}()] // no confusion different constructors
+//@ 193
+  axiom{R} \exists{R} (Val:SortPgm{}, \equals{SortPgm{}, R} (Val:SortPgm{}, Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(K0:SortName{}))) [functional{}()] // functional
+//@ 194
+  axiom{}\implies{SortPgm{}} (\and{SortPgm{}} (Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(X0:SortName{}), Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(Y0:SortName{})), Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(\and{SortName{}} (X0:SortName{}, Y0:SortName{}))) [constructor{}()] // no confusion same constructor
+//@ 212
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortBool{}, inj{SortBool{}, SortKItem{}} (Val:SortBool{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCell{}, inj{SortGeneratedCounterCell{}, SortKItem{}} (Val:SortGeneratedCounterCell{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCellOpt{}, inj{SortGeneratedCounterCellOpt{}, SortKItem{}} (Val:SortGeneratedCounterCellOpt{})), \exists{SortKItem{}} (Val:SortGeneratedTopCell{}, inj{SortGeneratedTopCell{}, SortKItem{}} (Val:SortGeneratedTopCell{})), \exists{SortKItem{}} (Val:SortGeneratedTopCellFragment{}, inj{SortGeneratedTopCellFragment{}, SortKItem{}} (Val:SortGeneratedTopCellFragment{})), \exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \exists{SortKItem{}} (Val:SortKCell{}, inj{SortKCell{}, SortKItem{}} (Val:SortKCell{})), \exists{SortKItem{}} (Val:SortKCellOpt{}, inj{SortKCellOpt{}, SortKItem{}} (Val:SortKCellOpt{})), \exists{SortKItem{}} (Val:SortKConfigVar{}, inj{SortKConfigVar{}, SortKItem{}} (Val:SortKConfigVar{})), \exists{SortKItem{}} (Val:SortKw{}, inj{SortKw{}, SortKItem{}} (Val:SortKw{})), \exists{SortKItem{}} (Val:SortList{}, inj{SortList{}, SortKItem{}} (Val:SortList{})), \exists{SortKItem{}} (Val:SortLit{}, inj{SortLit{}, SortKItem{}} (Val:SortLit{})), \exists{SortKItem{}} (Val:SortMap{}, inj{SortMap{}, SortKItem{}} (Val:SortMap{})), \exists{SortKItem{}} (Val:SortName{}, inj{SortName{}, SortKItem{}} (Val:SortName{})), \exists{SortKItem{}} (Val:SortPgm{}, inj{SortPgm{}, SortKItem{}} (Val:SortPgm{})), \exists{SortKItem{}} (Val:SortSet{}, inj{SortSet{}, SortKItem{}} (Val:SortSet{})), \bottom{SortKItem{}}()) [constructor{}()] // no junk
+//@ 213
+  axiom{} \or{SortKw{}} (Lblabc'Unds'T432-LITERAL-BEFORE-REGEX'Unds'Kw{}(), \bottom{SortKw{}}()) [constructor{}()] // no junk
+//@ 214
+  axiom{} \or{SortLit{}} (\top{SortLit{}}(), \bottom{SortLit{}}()) [constructor{}()] // no junk (TODO: fix bug with \dv)
+//@ 215
+  axiom{} \or{SortName{}} (\top{SortName{}}(), \bottom{SortName{}}()) [constructor{}()] // no junk (TODO: fix bug with \dv)
+//@ 216
+  axiom{} \or{SortPgm{}} (\exists{SortPgm{}} (X0:SortKw{}, Lblkw'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Kw{}(X0:SortKw{})), \exists{SortPgm{}} (X0:SortLit{}, Lbllit'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Lit{}(X0:SortLit{})), \exists{SortPgm{}} (X0:SortName{}, Lblname'LParUndsRParUnds'T432-LITERAL-BEFORE-REGEX'Unds'Pgm'Unds'Name{}(X0:SortName{})), \bottom{SortPgm{}}()) [constructor{}()] // no junk
+//@ 221
+// rule initKCell(Init)=>`<k>`(inj{Pgm,KItem}(`project:Pgm`(`Map:lookup`(Init,inj{KConfigVar,KItem}(#token("$PGM","KConfigVar")))))) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(2c27c82d95db0d013b27337c5057cdbf7d8d5ae5460c4707579c33ffff961106), initializer]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortMap{}, R} (
+            X0:SortMap{},
+            VarInit:SortMap{}
+          ),
+          \top{R} ()
+        )),
+    \equals{SortKCell{},R} (
+      LblinitKCell{}(X0:SortMap{}),
+     \and{SortKCell{}} (
+       Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblproject'Coln'Pgm{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))),dotk{}()))),dotk{}())),
+        \top{SortKCell{}}())))
+  [UNIQUE'Unds'ID{}("2c27c82d95db0d013b27337c5057cdbf7d8d5ae5460c4707579c33ffff961106")]
+//@ 243
+// rule isKw(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(7d7aa000a1573635c34951af48c5521a9c545a1ed4e911bbea6224d7ecfe2f38), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortKw{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortKw{}, SortKItem{}}(Var'Unds'Gen0:SortKw{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisKw{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("7d7aa000a1573635c34951af48c5521a9c545a1ed4e911bbea6224d7ecfe2f38"), owise{}()]
+//@ 244
+// rule isKw(inj{Kw,KItem}(Kw))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(9bb06fbe24463ec39499e7d8b7062712a64a22b383bd270c4623810b04b720d9)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortKw{}, SortKItem{}}(VarKw:SortKw{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisKw{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("9bb06fbe24463ec39499e7d8b7062712a64a22b383bd270c4623810b04b720d9")]
+//@ 247
+// rule isLit(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(5ed8f6cea8a36f50ade708cb8c1f6c5defbe2396c96a221dda7492312884e90d), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortLit{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortLit{}, SortKItem{}}(Var'Unds'Gen0:SortLit{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisLit{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("5ed8f6cea8a36f50ade708cb8c1f6c5defbe2396c96a221dda7492312884e90d"), owise{}()]
+//@ 248
+// rule isLit(inj{Lit,KItem}(Lit))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(7b98bd12f37f5c8f6abe58316ed9757836e0f830da3911f7f2a6ba70ace374af)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortLit{}, SortKItem{}}(VarLit:SortLit{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisLit{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("7b98bd12f37f5c8f6abe58316ed9757836e0f830da3911f7f2a6ba70ace374af")]
+//@ 251
+// rule isName(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(a609ae82c78eb988df3e509522588de57aab9f3e5aa1e9c6d073e6bc11087b0d), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortName{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortName{}, SortKItem{}}(Var'Unds'Gen0:SortName{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisName{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("a609ae82c78eb988df3e509522588de57aab9f3e5aa1e9c6d073e6bc11087b0d"), owise{}()]
+//@ 252
+// rule isName(inj{Name,KItem}(Name))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(cbb44e542abcc552caf768c61317b1c236c9d330f6b5ba7ba04e5f7ce14a0361)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortName{}, SortKItem{}}(VarName:SortName{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisName{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("cbb44e542abcc552caf768c61317b1c236c9d330f6b5ba7ba04e5f7ce14a0361")]
+//@ 253
+// rule isPgm(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(d81e24a5fb48fd63fad83552f4be2f353fc339daa0f1287ac210fda817b975c8), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortPgm{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortPgm{}, SortKItem{}}(Var'Unds'Gen0:SortPgm{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisPgm{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("d81e24a5fb48fd63fad83552f4be2f353fc339daa0f1287ac210fda817b975c8"), owise{}()]
+//@ 254
+// rule isPgm(inj{Pgm,KItem}(Pgm))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(ab1ce0ad25ba45a63671fdb97f4420e1f04f944e98383fcf5e38be330aa4a7d7)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortPgm{}, SortKItem{}}(VarPgm:SortPgm{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisPgm{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("ab1ce0ad25ba45a63671fdb97f4420e1f04f944e98383fcf5e38be330aa4a7d7")]
+//@ 267
+// rule `project:Kw`(inj{Kw,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(58c0a661846bc4abc267816aaf1d9256086fbbcf1ade5edfe4581b046fc4b625), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortKw{}, SortKItem{}}(VarK:SortKw{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortKw{},R} (
+      Lblproject'Coln'Kw{}(X0:SortK{}),
+     \and{SortKw{}} (
+       VarK:SortKw{},
+        \top{SortKw{}}())))
+  [UNIQUE'Unds'ID{}("58c0a661846bc4abc267816aaf1d9256086fbbcf1ade5edfe4581b046fc4b625")]
+//@ 269
+// rule `project:Lit`(inj{Lit,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(329870acac6d6cc505711311e2b7c0115fa52c5bd5d8c88c6bbbce82a6aa0ebc), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortLit{}, SortKItem{}}(VarK:SortLit{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortLit{},R} (
+      Lblproject'Coln'Lit{}(X0:SortK{}),
+     \and{SortLit{}} (
+       VarK:SortLit{},
+        \top{SortLit{}}())))
+  [UNIQUE'Unds'ID{}("329870acac6d6cc505711311e2b7c0115fa52c5bd5d8c88c6bbbce82a6aa0ebc")]
+//@ 271
+// rule `project:Name`(inj{Name,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(b584bf962fdc7133e957f0360f6d390778ba516f4dc0cdb65b0aaccd1fdf4814), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortName{}, SortKItem{}}(VarK:SortName{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortName{},R} (
+      Lblproject'Coln'Name{}(X0:SortK{}),
+     \and{SortName{}} (
+       VarK:SortName{},
+        \top{SortName{}}())))
+  [UNIQUE'Unds'ID{}("b584bf962fdc7133e957f0360f6d390778ba516f4dc0cdb65b0aaccd1fdf4814")]
+//@ 272
+// rule `project:Pgm`(inj{Pgm,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(ddb4777eb97ab87ee0e1ea5bab55f10607991a4f447f275af1037d1b7c18329d), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortPgm{}, SortKItem{}}(VarK:SortPgm{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortPgm{},R} (
+      Lblproject'Coln'Pgm{}(X0:SortK{}),
+     \and{SortPgm{}} (
+       VarK:SortPgm{},
+        \top{SortPgm{}}())))
+  [UNIQUE'Unds'ID{}("ddb4777eb97ab87ee0e1ea5bab55f10607991a4f447f275af1037d1b7c18329d")]

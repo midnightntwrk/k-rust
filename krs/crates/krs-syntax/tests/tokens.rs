@@ -35,7 +35,7 @@ fn a_token_attribute_takes_one_regex_or_one_terminal() {
         ),
         (
             r#"terminal = "main", prec = 1"#,
-            "`prec` orders regex tokens only",
+            "`prec` is for regex tokens only",
         ),
         (r#"terminal = """#, "the token terminal must not be empty"),
         (r#"terminal = "a b""#, "exactly one K terminal"),

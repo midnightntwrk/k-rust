@@ -21,8 +21,8 @@ pub use parser::{
 };
 #[cfg(feature = "cli")]
 pub(crate) use parser::{
-    DEFAULT_LAYOUT, concretize_parametric_productions, literal_precedence_open_message,
-    parse_apply_priority,
+    DEFAULT_LAYOUT, LiteralMention, concretize_parametric_productions,
+    literal_precedence_open_message, parse_apply_priority,
 };
 pub(crate) use programs::LOCATION_LABEL;
 pub use programs::{

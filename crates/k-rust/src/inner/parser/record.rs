@@ -267,6 +267,10 @@ impl Grammar {
         Ok(())
     }
 
+    /// A record production is krust's, written over its source production's terminals; it
+    /// declares no precedence, so its literals share the lexemes the source production and the
+    /// others that write them registered (`Scanner::register_shared`): a source production with
+    /// `prec(N)` keeps its literals at `N`, and is not met by krust's default for its record form.
     fn add_record_production(
         &mut self,
         result: Sort,
@@ -275,7 +279,16 @@ impl Grammar {
         record: RecordProduction,
     ) -> Result<(), ParseError> {
         let index = self.productions.len();
-        self.add(result, items, label, false, false)?;
+        self.add_production_with_lexical(
+            result,
+            &items,
+            label,
+            super::ProductionOptions {
+                shares_literals: true,
+                ..super::ProductionOptions::default()
+            },
+            &BTreeMap::new(),
+        )?;
         self.productions[index].record = Some(record);
         Ok(())
     }

@@ -184,6 +184,9 @@ struct Lexeme {
     key: LexemeKey,
     item: Item,
     precedence: i32,
+    /// Whether the production that registered the lexeme declares `precedence` with `prec`, or
+    /// writes none and `precedence` is the default ([`token_precedence`]).
+    declared: bool,
     /// Whether the lexeme is one of K's own rule syntax ([`Scanner::mark_kernel`]).
     kernel: bool,
     declaration: DeclarationSite,
@@ -218,15 +221,21 @@ pub(super) struct DeclarationSite {
     pub(super) source: Option<String>,
     pub(super) location: Option<crate::definition::Location>,
     pub(super) production: ProductionText,
+    /// Whether the production is a token production, or an ordinary one whose literals are its
+    /// keywords.
+    pub(super) token: bool,
 }
 
 impl DeclarationSite {
-    fn declaration(&self, precedence: i32) -> TokenPrecedenceDeclaration {
+    /// The declaration as the refusal reports it, with the precedence the production declares
+    /// (`None` when it writes no `prec`).
+    fn declaration(&self, declared: Option<i32>) -> TokenPrecedenceDeclaration {
         TokenPrecedenceDeclaration {
             source: self.source.clone(),
             location: self.location,
             production: self.production.as_str().to_owned(),
-            precedence,
+            precedence: declared,
+            token: self.token,
         }
     }
 }
@@ -247,9 +256,10 @@ impl Scanner {
     ///
     /// A regex is one lexeme per precedence ([`LexemeIdentity`]). The scanner keys a literal by
     /// its text alone. K's text does not settle whether a literal may have two precedences, or
-    /// how it then lexes (a literal is also the keyword of ordinary productions, which
-    /// `kk:t429-token-two-prec-int-syntax`, a ruling on regular expressions, does not reach), so
-    /// two productions that give one literal two precedences stop the scanner with
+    /// how it then lexes (`kk:t430-literal-two-prec`, two literal token productions, and
+    /// `kk:t431-literal-keyword-and-token`, a keyword beside one, are both unsettled; the ruling
+    /// on regular expressions, `kk:t429-token-two-prec-int-syntax`, does not carry over), so two
+    /// productions that give one literal two precedences stop the scanner with
     /// [`ParseError::LiteralPrecedenceOpen`]: krust takes no reading of that open point, which is
     /// no judgement that the text is invalid.
     pub(super) fn register(
@@ -261,14 +271,17 @@ impl Scanner {
         let Some(key) = lexeme_key(item) else {
             return Ok(None);
         };
+        let declared = precedence.is_some();
         let precedence = token_precedence(item, precedence)?;
         let identity = LexemeIdentity::new(&key, precedence);
         if let Some(existing) = self.ids.get(&identity).copied() {
             let lexeme = &self.lexemes[existing];
             if lexeme.precedence != precedence {
                 let mut declarations = vec![
-                    lexeme.declaration.declaration(lexeme.precedence),
-                    declaration.declaration(precedence),
+                    lexeme
+                        .declaration
+                        .declaration(lexeme.declared.then_some(lexeme.precedence)),
+                    declaration.declaration(declared.then_some(precedence)),
                 ];
                 declarations.sort();
                 return Err(ParseError::LiteralPrecedenceOpen {
@@ -276,6 +289,9 @@ impl Scanner {
                     declarations,
                 });
             }
+            // A literal some production writes `prec(N)` for has a written precedence, even where
+            // another, without `prec`, gives it the same one by default.
+            self.lexemes[existing].declared |= declared;
             return Ok(Some(existing));
         }
 
@@ -293,10 +309,36 @@ impl Scanner {
             key,
             item: item.clone(),
             precedence,
+            declared,
             kernel: false,
             declaration: declaration.clone(),
         });
         Ok(Some(index))
+    }
+
+    /// The lexeme of `item` for a production that krust adds to a grammar and that declares no
+    /// precedence of its own, only reading a literal the grammar's other productions write: the
+    /// lexeme those productions registered for the literal, whatever precedence they gave it;
+    /// `item` is registered at its default precedence only when it is no literal or no
+    /// production has written it yet.
+    ///
+    /// Such a production (a `#CellName` reading of a terminal, a record production over its
+    /// source production's terminals) is krust's construction and states nothing about how its
+    /// literal lexes. Registering its literal at the default precedence would give the literal a
+    /// precedence no text wrote, and, where the text gave it another, stop at
+    /// [`ParseError::LiteralPrecedenceOpen`] over a mention the text does not hold; sharing the
+    /// lexeme leaves the literal exactly as the text orders it.
+    pub(super) fn register_shared(
+        &mut self,
+        item: &Item,
+        declaration: &DeclarationSite,
+    ) -> Result<Option<usize>, ParseError> {
+        if let Item::Terminal(terminal) = item
+            && let Some(existing) = self.terminal_lexeme_id(terminal)
+        {
+            return Ok(Some(existing));
+        }
+        self.register(item, None, declaration)
     }
 
     /// Mark the lexeme of `item` at `precedence`, as [`Self::register`] reads them, as one of K's
@@ -347,14 +389,18 @@ impl Scanner {
         match_lexeme(&self.lexemes[lexeme].item, input, position) == Some(end)
     }
 
-    /// Lexeme `lexeme` as a diagnostic names it: its spelling and its precedence.
+    /// Lexeme `lexeme` as a diagnostic names it: its spelling and its precedence. A literal
+    /// whose productions write no `prec` is said to be one, which `kk:t432-literal-before-regex`
+    /// (settled) takes ahead of every regular expression that matches it at equal length.
     pub(super) fn lexeme_description(&self, lexeme: usize) -> String {
         let lexeme = &self.lexemes[lexeme];
-        match (&lexeme.item, lexeme.precedence) {
-            (Item::Terminal(_), i32::MAX) => {
-                format!("{} (a literal's precedence)", lexeme.item.description())
-            }
-            (item, precedence) => format!("{} (prec({precedence}))", item.description()),
+        match (&lexeme.item, lexeme.declared) {
+            (Item::Terminal(_), false) => format!(
+                "{} (a literal without prec, which kk:t432-literal-before-regex takes ahead of \
+                 every equal-length regex)",
+                lexeme.item.description()
+            ),
+            (item, _) => format!("{} (prec({}))", item.description(), lexeme.precedence),
         }
     }
 
@@ -564,14 +610,21 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// declares one, otherwise the largest precedence (`i32::MAX`) for a literal terminal and 0 for a
 /// regex.
 ///
-/// A literal's default makes a keyword win over an equal-length regex token (`if` over an
-/// identifier regex), which every grammar with keywords needs; a declared `prec` is the author
-/// asking for another order (for example a literal that loses to an identifier regex), so it
-/// replaces the default for literals exactly as for regexes. Every production that mentions a
-/// lexeme declares its precedence this way, explicitly or by default. A regex at two precedences
-/// is two lexemes ([`LexemeIdentity`]); [`Scanner::register`] stops at a literal two productions
-/// order differently, whatever their order in the grammar, an open point of which krust takes no
-/// reading ([`ParseError::LiteralPrecedenceOpen`]).
+/// A literal's default takes it ahead of every regex that matches it at equal length, whatever
+/// the regex's precedence: a literal whose production writes no `prec`, a keyword (`if` beside an
+/// identifier regex) or a literal token, is taken ahead of such a regex
+/// (`kk:t432-literal-before-regex`, settled: the manual's keyword `underbar` beside `#LowerId` at
+/// `prec(2)`, and `domains.md`'s rule `notBool true => false` with `Bool ::= "true" [token]`
+/// beside `#LowerId`). A literal whose production writes `prec(N)` is ordered at `N`, exactly as
+/// a regex is; whether that is how such a literal stands against a regex of equal or higher
+/// precedence is `kk:t433-literal-own-prec-before-regex`, unsettled. Every production of the text that
+/// mentions a lexeme declares its precedence this way, explicitly or by default; a production
+/// krust adds that only reads a literal of the text declares none and shares its lexeme
+/// ([`Scanner::register_shared`]). A regex at two precedences is two lexemes
+/// ([`LexemeIdentity`]); [`Scanner::register`] stops at a literal two productions order
+/// differently, whatever their order in the grammar, an open point of which krust takes no
+/// reading ([`ParseError::LiteralPrecedenceOpen`]; `kk:t430-literal-two-prec` and
+/// `kk:t431-literal-keyword-and-token`, both unsettled).
 fn token_precedence(item: &Item, precedence: Option<&str>) -> Result<i32, ParseError> {
     let Some(value) = precedence else {
         return Ok(if matches!(item, Item::Terminal(_)) {
@@ -631,6 +684,7 @@ mod tests {
             source: None,
             location: None,
             production: ProductionText::rendered(format!("syntax S ::= {terminal:?}")),
+            token: false,
         }
     }
 

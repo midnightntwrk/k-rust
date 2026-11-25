@@ -1,0 +1,83 @@
+id = "t433-literal-own-prec-before-regex"
+kind = "text"
+subject = '''A literal token production that writes its own precedence, Kw ::= "abc" [token, prec(1)], beside Name ::= r"[a-c]+" [token, prec(2)], which matches abc at its whole length, in a module whose program sort Pgm ::= kw(Kw) | name(Name) observes how abc lexes: whether kk:t432-literal-before-regex's literal-first reaches a literal whose production declares a lower precedence than the regular expression's. Where the two precedences are equal, each reading's answer is kk:t434-literal-equal-prec-regex's.'''
+rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex"]
+
+[text]
+files = ["t433-literal-own-prec-before-regex.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = '''The text is valid under each reading; kompile 7.1.337 refuses it with "Inconsistent token precedence detected", located at Kw's "abc" [token, prec(1)], the one production that writes abc, and delivers no text. No sentence of K's text makes a literal token production that writes a prec attribute an error.'''
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is in view. As at kk:t432-literal-before-regex, point (1), from the same sentences: the text's one module imports nothing and is the main syntax module (05_modules/README.md:131-133; 02_basics/README.md:53-55; kk:t428-token-two-prec, point (2)), its configuration declaration takes the place of DEFAULT-CONFIGURATION, and DEFAULT-LAYOUT brings regular expressions of comments and whitespace only. In the program parser abc is matched at its whole length by Kw's literal token production, which writes prec(1), and by Name's r"[a-c]+" at prec(2), and by nothing else; the regular expression does not match the terminals kw and name, whose first letters are outside its class. Kw and Name are sorts inhabited by domain values with no constructor (user_manual.md:610-612). The statements are of the program parser.
+(2) What is settled. kk:t432-literal-before-regex rules that a literal whose production writes no prec attribute, a keyword or a literal token, is taken ahead of a regular expression matching it at equal length, whatever the regular expression's precedence: the order of user_manual.md:683-686, with its default zero, would rank the manual's keyword underbar and Bool's literal true below #LowerId, and K's texts take them. Every literal in those cases writes no prec attribute.
+(3) What the text leaves open. Kw's literal writes prec(1), and Kw's production is a token production, which the manual orders by precedence: when the lexer has to choose between two different tokens of equal length, token productions with higher precedence are tried first (user_manual.md:684-685); prec(_) is an attribute of type token, not ignored there (user_manual.md:3067, 3128). What kk:t432-literal-before-regex refutes is that order applied to a literal at the precedence it gives one that specifies none, zero (user_manual.md:685-686). Two readings remove that refutation, and no sentence chooses between them.
+- literal-first: the order does not place a literal against a regular expression at all, whatever precedence the literal's production writes. The prec attribute supplies what K cannot calculate, the inclusions and intersections between regular expressions (user_manual.md:681-682), and the tutorial's lexer picks the highest prec among ambiguous regular expressions (03_parsing/README.md:107-109); a literal's precedence then orders it against no regular expression, and Kw's abc is taken ahead of Name's regular expression as a literal that writes no prec attribute is.
+- prec-order: the order holds for a literal token production at the precedence it writes, as the words token productions with higher precedence are tried first (user_manual.md:684-685) say of every token production, and it is the default zero that does not stand for a literal against a regular expression, since a literal that specifies none is taken ahead (kk:t432-literal-before-regex). Kw's production writes 1, Name's 2, so Name's regular expression is tried first.
+Each reading reads one sentence against its words in the case K's texts leave unwritten: literal-first the scope of user_manual.md:684-685, which speaks of token productions, Kw's among them; prec-order the default of user_manual.md:685-686, which gives zero where no prec attribute is specified, a literal's included. kk:t432-literal-before-regex forces one of the two departures for a literal without prec and decides neither.
+(4) Readings set aside.
+- The lexer gives the literal and the regular expression's token both, and the parse chooses: excluded as at kk:t432-literal-before-regex, point (2), by user_manual.md:240-243 and 673-679, the literal and the regular expression's token being two different tokens.
+- An arbitrary choice between Kw's token and Name's: no sentence leaves them unordered; each reading orders them.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3067 (K 7.1.337)"
+quote = "| `prec(_)` | token | all | [`prec` attribute](#prec-attribute) |"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3128 (K 7.1.337)"
+quote = "`Type` - the syntactic categories where this attribute is *not* ignored;"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:107-109 (K 7.1.337)"
+quote = "Flex looks for the longest possible match of a regular expression in the input. If there are ambiguities between two or more regular expressions, it will pick the one with the highest `prec` attribute."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:240-243 (K 7.1.337)"
+quote = "2. the input string is lexed into a token stream 3. the token stream is parsed into K terms/claims"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:131-133 (K 7.1.337)"
+quote = "The main syntax module, as well as all the modules it imports recursively, are used to create the parser for programs that you use to parse programs that you execute with `krun`."
+
+[[reading]]
+name = "literal-first"
+statement = '''The order of user_manual.md:683-686 does not place a literal against a regular expression, whatever precedence the literal's production writes: prec orders regular expressions, whose inclusions K cannot calculate (user_manual.md:681-682; 03_parsing/README.md:107-109). Kw's abc is taken ahead of Name's r"[a-c]+", as kk:t432-literal-before-regex rules for a literal that writes no prec.'''
+answer = '''In the program parser abc is lexed as a token of sort Kw. The program kw(abc) parses; name(abc) does not, as sharp(foo) does not in user_manual.md:673-679. Every other string of a, b and c, such as cab, is a token of sort Name. The text is valid.'''
+consequence = "A consumer lexes abc as Kw and refuses name(abc) as a parse error at abc; it accepts the text."
+
+[[reading]]
+name = "prec-order"
+statement = '''A literal token production that writes prec(N) is ordered by N against a regular expression of equal length, as user_manual.md:684-685 orders token productions; only a literal that specifies no precedence stands ahead of every regular expression (kk:t432-literal-before-regex). Name's precedence 2 is above Kw's 1, so Name's regular expression is tried first.'''
+answer = '''In the program parser abc is lexed as a token of sort Name. The program name(abc) parses; kw(abc) does not. Kw's production yields no token. The text is valid.'''
+consequence = "A consumer lexes abc as Name and refuses kw(abc) as a parse error at abc; it accepts the text."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Inconsistent token precedence detected"
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent token precedence detected", located at Kw's "abc" [token, prec(1)], though no other production writes abc: the message it gives at kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token. No reading makes the text invalid; the difference is recorded in [text], and the refusal is no evidence for either reading.'''

@@ -63,6 +63,19 @@ partition end to end on both routes:
   and a quote-bearing
   regex lexes `"hi"`; `k::lexeme!` terms on a `cells!` rule and in readable
   rules fire on both routes, and `call bar` matches neither rule;
+- `token-k-regex` (a fixture): `Name`'s regex is spelled like K's own
+  `#LowerId` at the default `prec`, valid K in which each token production
+  keeps its own `prec` (kk:t429-token-two-prec-int-syntax). `krs check`
+  passes on every native route without a warning, `symbols.json` records the
+  `KTokenRegexOtherPrecedence` requirement, the native and browser routes
+  accept it, and the Java K routes refuse it before kompile with the pinned
+  `krs::capability::unavailable` messages. Natively, a program has no
+  `#LowerId` in view, so `call foo` lexes `foo` as a `Name` and runs to
+  `done` through a lexeme rule, `call bar` stays, and `call Foo` is rejected;
+  `krs parse` and `krs run` print are pinned. Its twin
+  `token-k-regex-raw-rule` writes `call bar` in a `raw_k!` rule, where K's
+  rule parser has `#LowerId` (`prec(2)`) in view and takes `bar`, so the rule
+  does not parse (a negative fixture);
 - `layout`: `k::layout!` declares a `;` line comment and whitespace, which
   replaces K's default layout, and `k::lexical!` names the fragments of
   `Name`'s regex; both are emitted in `KRS-LAYOUT-SYNTAX`. Programs with `;`
@@ -102,7 +115,7 @@ partition end to end on both routes:
   constructor of a token sort, a lexeme of a sort without tokens or of a
   builtin sort, a token declared twice on one sort, a token alias of `Int`, a
   program production whose token-sort field has only private tokens, a
-  token regex spelled like K's own `#LowerId` at another `prec`, one at
+  `raw_k!` rule whose bare `Name` text K's `#LowerId` takes, a token regex at
   `prec(2)` that would lex the cell name `k` of the configuration, a
   lexical declared twice, a regex that refers to an undefined lexical, two
   lexicals that refer to each other, a production whose symbol is a list's
@@ -346,7 +359,7 @@ NEGATIVE = (
     ("token-duplicate", "token-duplicate", "krs-grammar-token-duplicate", ()),
     ("token-alias-builtin", "token-alias-builtin", "krs-grammar-token-alias-builtin", ()),
     ("token-private-field", "token-private-field", "krs-grammar-token-private-field", ()),
-    ("token-k-regex", "token-k-regex", "krs-grammar-token-k-regex", ()),
+    ("token-k-regex-raw-rule", "token-k-regex-raw-rule", "krs-grammar-token-k-regex-raw-rule", ()),
     ("token-cell-name", "token-cell-name", "krs-grammar-token-cell-name", ()),
     ("lexical-duplicate", "lexical-duplicate", "krs-grammar-lexical-duplicate", ()),
     ("lexical-undefined", "lexical-undefined", "krs-grammar-lexical-undefined", ()),
@@ -361,8 +374,16 @@ NEGATIVE = (
 )
 
 
+TOKEN_K_REGEX = "krs-grammar-token-k-regex"
+TOKEN_K_REGEX_PROGRAMS = (
+    Program("foo", "call foo", "accepted", "done"),
+    Program("bar", "call bar", "accepted", "call bar"),
+    Program("upper", "call Foo", "rejected"),
+)
+
+
 def materialize(name: str, workspace: Path) -> Path:
-    """Copy one negative fixture into the workspace with the facade path filled in."""
+    """Copy one fixture into the workspace with the facade path filled in."""
 
     destination = workspace / "fixtures" / name
     shutil.copytree(FIXTURES / name, destination)
@@ -503,6 +524,54 @@ def verify_induced_visibility(harness: FixtureGate, pins: Ledger, emitted, works
         "native": native.replace(os.fspath(directory), "{{work}}"),
     })
     print(f"PASS grammar-lexing visibility-induced reference snapshot: {k.finish()}")
+
+
+def verify_token_k_regex(harness: FixtureGate, workspace: Path) -> None:
+    """A K token regex at another `prec`: the native routes run it, the Java K routes refuse it (V8)."""
+
+    fixture = Fixture(materialize("token-k-regex", workspace), TOKEN_K_REGEX)
+    # Only the Java K routes lack the feature, and `krs check` judges the native routes.
+    for extra in ((), ("--backend", "llvm"), ("--backend", "haskell")):
+        reported = diagnostic_lines(harness.check(fixture, *extra).stderr)
+        if reported:
+            raise GateError(f"{TOKEN_K_REGEX}: krs check {' '.join(extra)} reported {reported}")
+    harness.expand(fixture)
+    emitted = harness.emit(fixture)
+    symbols = json.loads((emitted.directory / "symbols.json").read_text(encoding="utf-8"))
+    requirements = sorted(
+        (row["feature"], row["symbol"]) for row in symbols.get("capability_requirements") or ()
+    )
+    if requirements != [("KTokenRegexOtherPrecedence", "Name")]:
+        raise GateError(f"symbols.json records {requirements!r} as the capability requirements")
+    for route in ("native-rust", "native-llvm", "browser"):
+        krs_gate.require_route(harness.gate, emitted.directory, route, environment=harness.environment)
+    # The Java K reference steps stop at the capability check, before kompile.
+    for route in ("java-llvm-reference", "java-haskell-reference"):
+        try:
+            krs_gate.require_route(harness.gate, emitted.directory, route, environment=harness.environment)
+        except GateError as refusal:
+            harness.pins.expect(("capability_refusals", route), str(refusal))
+        else:
+            raise GateError(f"the {route} route accepted a K token regex at another prec")
+    native = harness._native_outcomes(emitted, TOKEN_K_REGEX_PROGRAMS)  # noqa: SLF001
+    for program in TOKEN_K_REGEX_PROGRAMS:
+        expected = {"parse": program.parse, "run": program.run}
+        if native[program.name] != expected:
+            raise GateError(f"{TOKEN_K_REGEX} {program.name}: k-rust observed {native[program.name]}, expected {expected}")
+    harness.pins.expect(("outcomes", TOKEN_K_REGEX), native)
+    # End to end through the CLI: the parsed program and the final state `krs run` prints.
+    printed = {}
+    for program in TOKEN_K_REGEX_PROGRAMS:
+        if program.parse != "accepted":
+            continue
+        path = workspace / "programs" / f"token-k-regex-{program.name}.pgm"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(program.text + "\n", encoding="utf-8")
+        printed[program.name] = {
+            "parse": harness.run_command(fixture, "parse", path),
+            "run": harness.run_command(fixture, "run", path),
+        }
+    harness.pins.expect(("krs_run", TOKEN_K_REGEX), printed)
 
 
 def relocate_workspace(destination: Path) -> Path:
@@ -751,6 +820,12 @@ def main() -> int:
         print(
             "PASS program-warning: pinned krs::partition::not-program-syntax warning, also reported by expand and run, "
             "and before the error of a parse it explains"
+        )
+
+        verify_token_k_regex(harness, workspace)
+        print(
+            "PASS token-k-regex: call foo lexes foo as a Name and runs to done natively; "
+            "the Java K routes refuse it (KTokenRegexOtherPrecedence)"
         )
 
         for name, directory, package, dependencies in NEGATIVE:

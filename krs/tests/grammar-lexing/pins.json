@@ -13,7 +13,8 @@
     "krs-grammar-layout": "ba67770ab61adb54158233f18f020b889bf3bbcc9ff67061ee3caeb86005fb37",
     "krs-grammar-lists": "e83ca5e8e6a372a473a72c86764cb910f895077a1904e558dbad7d208853ba7c",
     "krs-grammar-strict-lists": "1333b7d862a818ff0614191c962d983ac340b330bb9d04aa13367c3af6331b72",
-    "krs-grammar-symbols": "1a857ad8ff56b896f64792ad57d533546035395a2884f8de41f53e4367794694"
+    "krs-grammar-symbols": "1a857ad8ff56b896f64792ad57d533546035395a2884f8de41f53e4367794694",
+    "krs-grammar-token-k-regex": "1c2b469071e3c0168383fbba887805f55689935660cbb8e7d3ed01bfc9f23ea3"
   },
   "emitted": {
     "krs-grammar-partition": {
@@ -60,6 +61,9 @@
     },
     "krs-grammar-symbols": {
       "definition.k": "954e5b68fd5d8da8e209a935214aa7c54a5660f7ebb76be11cac77eb4f2ced84"
+    },
+    "krs-grammar-token-k-regex": {
+      "definition.k": "0cf5708b6fc4df8e23f109db62dd6f0cfdb4c01491b3a55414632dd877799dde"
     }
   },
   "partition": {
@@ -301,6 +305,20 @@
         "parse": "accepted",
         "run": "42"
       }
+    },
+    "krs-grammar-token-k-regex": {
+      "foo": {
+        "parse": "accepted",
+        "run": "done"
+      },
+      "bar": {
+        "parse": "accepted",
+        "run": "call bar"
+      },
+      "upper": {
+        "parse": "rejected",
+        "run": null
+      }
     }
   },
   "diagnostics": {
@@ -385,9 +403,6 @@
     "token-private-field": [
       "error[krs::analysis::invalid-token-sort]: `StmtSyntax::Call` is program syntax, but every token production of `Name`, the sort of its field `target`, is private, so no program can contain it. Make the `#[k::token]` carrier of `Name` `pub`, or take `StmtSyntax::Call` out of program syntax: make it non-`pub`, or mark it `internal`"
     ],
-    "token-k-regex": [
-      "error[krs::analysis::token-collision]: the token regex r\"[a-z][a-zA-Z0-9]*\" at `prec(0)` is the regex of K's own `#LowerId` token, which K declares at `prec(2)`; the text is valid K and k-rust accepts it, but K 7.1.337's kompile keys a regex token by its text and refuses the definition. Use a different regex, or `prec = 2`"
-    ],
     "token-cell-name": [
       "error[krs::analysis::token-collision]: the token regex r\"[a-z][a-z0-9_]*\" at `prec(2)` lexes `k`, the name of the configuration cell `<k>`, at least as strongly as K's own `#LowerId` token (`prec(2)`), so Java K cannot parse the emitted configuration. Lower its `prec` below 2, or change the regex so it does not match `k`"
     ],
@@ -402,6 +417,10 @@
     ],
     "symbol-explicit": [
       "error[krs::analysis::symbol-name-collision]: emitted symbol name collision for \"same\" between production `One` of KRS-SYMBOL-EXPLICIT (pinned by `#[k::symbol(\"second::Same\")]`) and production `ExpSyntax::Zero` of KRS-SYMBOL-EXPLICIT (pinned by `#[k::symbol(\"first::Same\")]`)"
+    ],
+    "token-k-regex-raw-rule": [
+      "warning[krs::semantic::raw-k]: `raw_k!` rule: unchecked K text, opaque to KRS; K parses it with this package's grammar",
+      "error[krs::native::raw-k-parse]: K cannot parse this `raw_k!` rule with the grammar of module \"KRS-TOKEN-K-REGEX-RAW-RULE\": Parse error: unexpected token '=>' following token 'bar'. The token 'bar' is read as r\"[a-z][a-zA-Z0-9]*\" (prec(2)) of sort #LowerId, not as r\"[a-z][a-zA-Z0-9]*\" (prec(0)) of sort Name, which the parse expects there and which matches the same text: the scanner reads one token at each position, the longest match, then the one of highest precedence, whatever the parse expects. Write it #token(\"bar\", \"Name\")."
     ]
   },
   "format": {
@@ -484,6 +503,26 @@
       "values": [],
       "empty": [],
       "nested": []
+    },
+    "krs-grammar-token-k-regex": {
+      "foo": [],
+      "bar": []
+    }
+  },
+  "capability_refusals": {
+    "java-llvm-reference": "error[krs::capability::unavailable]: definition contains token regexes spelled like one of K's own token regexes at another `prec` [Name]; K 7.1.337's kompile keys a regex token by its text and refuses the emitted definition (\"Inconsistent token precedence detected\"), though the text is valid K and each token production keeps its own `prec` (kk:t429-token-two-prec-int-syntax); run this on the k-rust or native LLVM route, or give the regex K's own `prec` for it or another spelling",
+    "java-haskell-reference": "error[krs::capability::unavailable]: definition contains token regexes spelled like one of K's own token regexes at another `prec` [Name]; K 7.1.337's kompile keys a regex token by its text and refuses the emitted definition (\"Inconsistent token precedence detected\"), though the text is valid K and each token production keeps its own `prec` (kk:t429-token-two-prec-int-syntax); run this on the k-rust or native LLVM route, or give the regex K's own `prec` for it or another spelling"
+  },
+  "krs_run": {
+    "krs-grammar-token-k-regex": {
+      "foo": {
+        "parse": "stmtSyntaxCall(#token(\"foo\",\"Name\"))\n",
+        "run": "<k>\n  done ~> .K\n</k>\n"
+      },
+      "bar": {
+        "parse": "stmtSyntaxCall(#token(\"bar\",\"Name\"))\n",
+        "run": "<k>\n  call bar ~> .K\n</k>\n"
+      }
     }
   }
 }
