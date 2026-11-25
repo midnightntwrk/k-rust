@@ -3288,6 +3288,14 @@ fn incomplete_cause(
                 "the search did not finish within time_ms = {}",
                 budget.time_ms
             ),
+            I::Indeterminate {
+                reason: SearchFailureOutput::OpenPoint { parameter, .. },
+                ..
+            }
+            | I::Simplification {
+                error: SearchFailureOutput::OpenPoint { parameter, .. },
+                ..
+            } => format!("a step depending on {parameter}, taking no reading of it (open-point)"),
             I::Indeterminate { .. } => "a step k-rust could not decide (indeterminate)".to_owned(),
             I::Simplification {
                 error: SearchFailureOutput::StackExhausted,
@@ -3772,6 +3780,26 @@ mod tests {
             !matches!(&failed, SearchOutcome::Incomplete(why) if why.contains("stack-exhausted")),
             "{failed:?}"
         );
+        // A strict search that stopped at an open point, at a step or in a state's
+        // simplification, names the parameter it took no reading of.
+        let open = || SearchFailureOutput::OpenPoint {
+            parameter: "mint-literal-out-of-range".into(),
+            rule: None,
+            term: None,
+        };
+        for entry in [
+            IncompleteSearchOutput::Indeterminate {
+                state: reached(configuration(), 1),
+                reason: open(),
+            },
+            simplification(open()),
+        ] {
+            incomplete(
+                &run(response(vec![], vec![entry]), &always),
+                "a step depending on mint-literal-out-of-range, taking no reading of it \
+                 (open-point)",
+            );
+        }
     }
 
     #[test]
