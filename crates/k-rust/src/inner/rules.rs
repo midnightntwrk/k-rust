@@ -68,6 +68,10 @@ pub enum RuleError {
         module: String,
     },
     Parse(Box<RuleParseError>),
+    /// [`ParseError::LexingHalt`] of a rule-like sentence: lexing it stopped at a token whose
+    /// lexing may depend on an open point, taking no reading; no failure to parse the sentence
+    /// and no judgement that the text is invalid.
+    LexingHalt(Box<RuleParseError>),
     /// [`ParseError::LiteralPrecedenceOpen`] of a module's rule grammar: a refusal at an open
     /// point, not a judgement that the text is invalid.
     LiteralPrecedenceOpen {
@@ -112,6 +116,16 @@ impl fmt::Display for RuleError {
                     formatter,
                     "could not parse {} in module {:?}: {}",
                     error.sentence_type, error.module, error.error
+                )
+            }
+            Self::LexingHalt(halt) => {
+                if let Some(source) = &halt.source {
+                    write!(formatter, "{source}: ")?;
+                }
+                write!(
+                    formatter,
+                    "{} in module {:?}: {}",
+                    halt.sentence_type, halt.module, halt.error
                 )
             }
             Self::LiteralPrecedenceOpen {
@@ -306,6 +320,10 @@ fn parse_rule_like_sentence(
         AttributeKey::Alias,
         AttributeKey::AliasRec,
     ]);
+    // Rules, contexts and claims are parsed in the rule view (`kk:t437-lexemes-in-rule-view`),
+    // where lexing halts at a token whose lexing may depend on an open point; the parse of a
+    // context alias is not ruled, and keeps krust's lexing (a known gap).
+    let halts = sentence_type != "alias";
     let parsed = if let Some(source) = attributes.source_id() {
         grammar.parse_with_context(
             &Sort::new("#RuleContent"),
@@ -313,12 +331,14 @@ fn parse_rule_like_sentence(
             is_anywhere,
             source,
             content_start_offset(&attributes),
+            halts,
         )
     } else {
         grammar.parse_with_context_without_provenance(
             &Sort::new("#RuleContent"),
             contents,
             is_anywhere,
+            halts,
         )
     }
     .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
@@ -353,6 +373,25 @@ fn bubble_error(
 ) -> RuleError {
     if let Some(contents) = contents {
         locate_ambiguity_places(&mut error, attributes, contents);
+    }
+    // A halt of lexing is no failure to parse the sentence: it is reported apart, at the token's
+    // place in the source.
+    if let ParseError::LexingHalt(halt) = &mut error {
+        if let Some(location) = halt
+            .span
+            .zip(contents)
+            .and_then(|(span, contents)| span_location(attributes, contents, span))
+        {
+            halt.location = Some(location);
+        }
+        let location = halt.location.or_else(|| attributes.location());
+        return RuleError::LexingHalt(Box::new(RuleParseError {
+            module: module.to_owned(),
+            sentence_type: sentence_type.to_owned(),
+            source: attributes.source().map(str::to_owned),
+            location,
+            error,
+        }));
     }
     #[expect(
         clippy::wildcard_enum_match_arm,

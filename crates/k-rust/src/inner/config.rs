@@ -53,6 +53,15 @@ pub enum ConfigError {
         location: Option<Location>,
         error: Box<ParseError>,
     },
+    /// [`ParseError::LexingHalt`] of a configuration: lexing it stopped at a token whose lexing
+    /// may depend on an open point, taking no reading; no failure to parse the configuration and
+    /// no judgement that the text is invalid.
+    LexingHalt {
+        module: String,
+        source: Option<String>,
+        location: Option<Location>,
+        error: Box<ParseError>,
+    },
     /// [`ParseError::LiteralPrecedenceOpen`] of a module's configuration grammar: a refusal at
     /// an open point, not a judgement that the text is invalid, and no failure to parse the
     /// configuration.
@@ -76,6 +85,17 @@ impl fmt::Display for ConfigError {
                     formatter,
                     "could not parse configuration in module {module:?}: {error}"
                 )
+            }
+            Self::LexingHalt {
+                module,
+                source,
+                error,
+                ..
+            } => {
+                if let Some(source) = source {
+                    write!(formatter, "{source}: ")?;
+                }
+                write!(formatter, "configuration in module {module:?}: {error}")
             }
             Self::LiteralPrecedenceOpen {
                 token,
@@ -203,6 +223,24 @@ fn bubble_error(
 ) -> ConfigError {
     if let Some(contents) = contents {
         locate_ambiguity_places(&mut error, attributes, contents);
+    }
+    // A halt of lexing is no failure to parse the configuration: it is reported apart, at the
+    // token's place in the source.
+    if let ParseError::LexingHalt(halt) = &mut error {
+        if let Some(location) = halt
+            .span
+            .zip(contents)
+            .and_then(|(span, contents)| span_location(attributes, contents, span))
+        {
+            halt.location = Some(location);
+        }
+        let location = halt.location.or_else(|| attributes.location());
+        return ConfigError::LexingHalt {
+            module: module.to_owned(),
+            source: attributes.source().map(str::to_owned),
+            location,
+            error: Box::new(error),
+        };
     }
     #[expect(
         clippy::wildcard_enum_match_arm,

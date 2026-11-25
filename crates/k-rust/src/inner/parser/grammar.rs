@@ -310,9 +310,13 @@ impl Grammar {
             associativities,
             overloads: overload_order,
             role,
-            // A program parse halts at a token whose lexing may depend on an open point
-            // (`Grammar::lexing_halt`).
-            halt_view: (role == ParserRole::Program).then_some(LexingView::Program),
+            // A parse halts at a token whose lexing may depend on an open point
+            // (`Grammar::lexing_halt`), in the program view or in the rule and configuration
+            // views, which hold K's lexemes (`kk:t437-lexemes-in-rule-view`).
+            halt_view: Some(match role {
+                ParserRole::Program => LexingView::Program,
+                ParserRole::Rule => LexingView::RuleOrConfiguration,
+            }),
             ..Self::default()
         };
         // The placeholders come from the parametric plan and are registered before any

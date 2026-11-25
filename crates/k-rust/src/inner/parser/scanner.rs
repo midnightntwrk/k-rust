@@ -781,19 +781,21 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// a regex is. Whether that is how a literal token production that writes `prec(N)` stands
 /// against a regex of a higher or the same precedence that matches it at equal length is open
 /// (`kk:t433-literal-own-prec-before-regex` and `kk:t434-literal-equal-prec-regex`, both
-/// unsettled): a program parse that meets such a token stops there, taking no reading
+/// unsettled): a parse that meets such a token stops there, taking no reading
 /// ([`Scanner::halt_at`], [`ParseError::LexingHalt`]), and against a regex at a lower precedence
 /// both readings give the literal, as the order at `N` does. A `prec` written on an ordinary
 /// production is ignored, `prec(_)` having the type `token` (`kk:t436-nontoken-prec`, settled):
 /// the grammar passes such a production no precedence ([`crate::definition::Attributes::token_precedence`]),
 /// so its keywords are literals that write none, at the default above.
 ///
-/// Known gap, not a reading krust endorses: the rule and configuration grammars add K's builtin
-/// lexemes (`#LowerId` and `#UpperId` at `prec(2)`, the `KLabel` and `#KVariable` spellings at
-/// `prec(1)`; `add_builtin_tokens`), and there a literal token production that writes `prec(N)`
-/// is ordered by `N` against such a lexeme silently, without the program parser's halt. Whether
-/// K's text puts those lexemes in a rule grammar's view of such a literal is a question pending
-/// for the catalogue; until it is ruled, the rule and configuration grammars lex as before.
+/// The rule grammar, which parses rules, contexts and claims, and the configuration grammar add
+/// K's own lexemes (`add_builtin_tokens`): `#LowerId` and `#UpperId` at `prec(2)`, `KLabel`'s
+/// regex and `#KVariable` at `prec(1)`, `KConfigVar`, `KString` and the backquoted `KLabel` at 0,
+/// and in a configuration `#CellName` at `prec(1)`, exactly the lexemes K's text puts in those
+/// views beside the module's (`kk:t437-lexemes-in-rule-view`, settled). There the open point
+/// reaches a literal a sentence writes (`kk:t435-literal-rule-view`), and the parse stops at it as
+/// a program parse does. Known gap: the parse of a context alias is not ruled, and keeps this
+/// order without the halt.
 ///
 /// Known gap, kept on purpose: in the program grammar of a module whose imports reach `ID-SYNTAX`
 /// or `KVAR-SYNTAX`, whether K's `#LowerId` and `#UpperId` are in view is not ruled

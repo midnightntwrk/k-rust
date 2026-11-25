@@ -1027,7 +1027,9 @@ pub(crate) fn literal_precedence_open_message(
 pub enum LexingView {
     /// A program grammar: the module's own sentences and its imports'.
     Program,
-    /// A rule or configuration grammar, which holds K's own lexemes beside the module's.
+    /// A rule grammar, which parses rules, contexts and claims, or a configuration grammar: K's
+    /// own lexemes are in their view beside the module's (`kk:t437-lexemes-in-rule-view`,
+    /// settled), and the open point reaches a literal written there (`kk:t435-literal-rule-view`).
     RuleOrConfiguration,
 }
 
@@ -1067,8 +1069,9 @@ pub enum HaltReason {
 /// sort the parse expects there might make both lex it alike), only that its lexing may depend
 /// on the open point, which the catalogue entry names: a regex at a higher precedence is
 /// `kk:t433-literal-own-prec-before-regex`, one at the same precedence
-/// `kk:t434-literal-equal-prec-regex`, both unsettled; in a rule or a configuration the view
-/// that holds K's lexemes is `kk:t435-literal-rule-view`'s.
+/// `kk:t434-literal-equal-prec-regex`, both unsettled; in a rule, a context, a claim or a
+/// configuration the view that holds K's lexemes is `kk:t437-lexemes-in-rule-view`'s (settled),
+/// and `kk:t435-literal-rule-view` carries the point there.
 pub(crate) fn beside_regex_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1084,7 +1087,9 @@ pub(crate) fn beside_regex_halt_message(
     };
     let basis = match view {
         LexingView::Program => "",
-        LexingView::RuleOrConfiguration => ", with kk:t435-literal-rule-view as the view's basis",
+        LexingView::RuleOrConfiguration => {
+            ", with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view"
+        }
     };
     let (relation, entry) = if effective > literal_precedence {
         (
@@ -2251,6 +2256,7 @@ impl Grammar {
             SourceId(0),
             0,
             false,
+            true,
         )
     }
 
@@ -2269,9 +2275,13 @@ impl Grammar {
             source,
             base_offset,
             true,
+            true,
         )
     }
 
+    /// Parse a rule-like sentence's contents. `halts` is whether lexing may halt in it
+    /// ([`Self::lexing_halt`]): the rules, contexts and claims K's text gives the rule view
+    /// (`kk:t437-lexemes-in-rule-view`), not a context alias, whose parse that ruling leaves out.
     pub(crate) fn parse_with_context(
         &self,
         start: &Sort,
@@ -2279,6 +2289,7 @@ impl Grammar {
         is_anywhere: bool,
         source: SourceId,
         base_offset: usize,
+        halts: bool,
     ) -> Result<Term, ParseError> {
         self.parse_with_context_and_diagnostic_provenance(
             start,
@@ -2287,14 +2298,17 @@ impl Grammar {
             source,
             base_offset,
             true,
+            halts,
         )
     }
 
+    /// [`Self::parse_with_context`] for contents read from no source.
     pub(crate) fn parse_with_context_without_provenance(
         &self,
         start: &Sort,
         input: &str,
         is_anywhere: bool,
+        halts: bool,
     ) -> Result<Term, ParseError> {
         self.parse_with_context_and_diagnostic_provenance(
             start,
@@ -2303,9 +2317,14 @@ impl Grammar {
             SourceId(0),
             0,
             false,
+            halts,
         )
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each flag of the parse context is its caller's own"
+    )]
     fn parse_with_context_and_diagnostic_provenance(
         &self,
         start: &Sort,
@@ -2314,20 +2333,21 @@ impl Grammar {
         source: SourceId,
         base_offset: usize,
         diagnostic_provenance: bool,
+        halts: bool,
     ) -> Result<Term, ParseError> {
-        self.parse_in_context(
-            start,
-            input,
-            ParseContext {
-                is_anywhere,
-                provenance: ParseProvenance {
-                    source,
-                    base_offset,
-                },
-                diagnostic_provenance,
-                diagnostic_work: DiagnosticWork::from_environment(),
+        let context = ParseContext {
+            is_anywhere,
+            provenance: ParseProvenance {
+                source,
+                base_offset,
             },
-        )
+            diagnostic_provenance,
+            diagnostic_work: DiagnosticWork::from_environment(),
+        };
+        if halts && let Some(halt) = self.lexing_halt(input, context) {
+            return Err(ParseError::LexingHalt(Box::new(halt)));
+        }
+        self.parse_in_context(start, input, context)
     }
 
     /// Parse `input` from the sort `start` denotes, with the diagnostic of a failure limited to
@@ -2338,19 +2358,19 @@ impl Grammar {
         input: &str,
         diagnostic_work: DiagnosticWork,
     ) -> Result<Term, ParseError> {
-        self.parse_in_context(
-            start,
-            input,
-            ParseContext {
-                is_anywhere: false,
-                provenance: ParseProvenance {
-                    source: SourceId(0),
-                    base_offset: 0,
-                },
-                diagnostic_provenance: false,
-                diagnostic_work,
+        let context = ParseContext {
+            is_anywhere: false,
+            provenance: ParseProvenance {
+                source: SourceId(0),
+                base_offset: 0,
             },
-        )
+            diagnostic_provenance: false,
+            diagnostic_work,
+        };
+        if let Some(halt) = self.lexing_halt(input, context) {
+            return Err(ParseError::LexingHalt(Box::new(halt)));
+        }
+        self.parse_in_context(start, input, context)
     }
 
     /// A parse: one filtered attempt and, when it fails, the diagnostic of the failure, within
@@ -2363,9 +2383,6 @@ impl Grammar {
         input: &str,
         context: ParseContext,
     ) -> Result<Term, ParseError> {
-        if let Some(halt) = self.lexing_halt(input, context) {
-            return Err(ParseError::LexingHalt(Box::new(halt)));
-        }
         let start = self.sort_denotations.denote(start);
         let mut pruning = Pruning::default();
         let mut first_work = WorkMeter::unlimited();
