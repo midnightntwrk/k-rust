@@ -567,8 +567,9 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// product catalog admits the same rows and kink's reading is unchanged. `products_field` is
 /// re-pinned; the rest is byte-identical.
 ///
-/// Open points as KCore's parameters (k-rust 7c5c37bfb and a590b5213; re-pinned later, as their
-/// own checks did not run this test): `ground_defined` and `application_owes_nothing` now run
+/// Open points as KCore's parameters (k-rust e0a8e72bb for the first two functions, a590b5213
+/// for the other two; re-pinned later, as their own checks did not run this test):
+/// `ground_defined` and `application_owes_nothing` now run
 /// their walks inside `open_point::reading_free`, a withholding scope (strict, answering no
 /// `open`) whatever scope the caller is in, so every parameter the walk meets answers
 /// `Withhold`. `value_production_ceil_equations` and `ceil_theory_condition` now ask
