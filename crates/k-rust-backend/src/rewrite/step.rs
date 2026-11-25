@@ -908,7 +908,9 @@ fn blocking_entry<'t>(
 ///   backend builds in at every site and records nowhere (as the matcher's constructor clashes);
 /// - two injections with the same closed source and target sort, which clash where their
 ///   operands do: an injection is the embedding of its source sort in its target
-///   (docs/compatibility.md, "Sorts of compiled terms"), so equal injections have equal operands;
+///   (docs/compatibility.md, "Sorts of compiled terms"), so equal injections have equal operands:
+///   injection injectivity, one of the injection axioms the unifier reads, a structural default
+///   the backend builds in and records nowhere, beside the two readings above;
 /// - two domain values of one closed sort with different texts, two distinct literals: a
 ///   literal's element is fixed where its text is read (`crate::literal`);
 /// - a conjunction on either side, which clashes where one of its conjuncts does.
