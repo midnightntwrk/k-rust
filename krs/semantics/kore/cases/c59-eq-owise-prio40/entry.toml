@@ -1,11 +1,13 @@
 id = "c59-eq-owise-prio40"
 kind = "case"
 subject = "An equation with both owise and priority(40), beside an equation of the default priority: which priority it has, and so what f(5) is."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t212-eq-owise-prio40"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t212-eq-owise-prio40", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
 kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual leaves the priority of the equation f(_) => 0, which carries both owise and priority(40), between 200 and 40 (kk:t212-eq-owise-prio40), so K's text gives f(5) = 5 or f(5) = 0, and [ruling] is open between out(5, 0) and out(0, 0). The [owise] axiom kompile writes has a premise that negates the equation of 50 (kore.txt:120-149), holding exactly at X0 <= 0, so under the priority restriction of equations with either number each restricted premise holds where the written one does, and the written KORE gives f(5) = 5 under every reading: its run's successor holds out(5, 0), and K's reading priority-40, out(0, 0), is the end of no reading of the written KORE ([ruling.kore])."
 
 [ruling]
 status = "unsettled"
@@ -40,6 +42,64 @@ quote = "You can compute whether two integers are less than or equal to, less th
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
 quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[ruling.kore]
+statement = '''The written axioms. The rule is the text's only rewrite axiom, at SortGeneratedTopCell{} with no priority mark: a configuration whose k cell holds go(X) steps to the one whose k cell holds out(f(X), f(0 -Int X)), the counter cell _DotVar0 carried through (kore.txt:91-97). f has two equation axioms, each of the form \implies{R}(P, \equals{SortInt{},R}(f(X0), Q)) with no simplification attribute (kk:t12-eq-priority-owise [ruling.kore], the form as the key):
+- the first, with no priority mark, states f(X0) = X under the premise X >Int 0 = true and X0 \in X (kore.txt:100-117);
+- the second, with owise{}() and priority{}("40") (kore.txt:155), states f(X0) = 0 under the premise \not(\or(\exists _Gen0. (_Gen0 >Int 0 = true and X0 \in _Gen0), \bottom)) and X0 \in _Gen1 (kore.txt:120-149). At an integer X0, \exists _Gen0. (_Gen0 >Int 0 = true and X0 \in _Gen0) holds exactly where X0 > 0, _Gen0 being X0 itself (>Int by its hook, kk:t405-hook-attribute), so this premise holds exactly where X0 <= 0. The two premises hold at disjoint sets of integers that cover them all.
+The theory under the conventions. The priority restriction of equations (kk:t12-eq-priority-owise [ruling.kore]) is keyed on the marks, with the written premises kept. The first axiom's number is 50. The second's marks state 40 and 200, and which number it has is kk:t425-eq-owise-beside-another-priority's point, of which kk:t212-eq-owise-prio40 is the instance at 40. The theory is the same at both:
+- at 40, the second axiom has no sibling of a smaller number and enters as written, and the first is restricted by the negation of the second's premise under \exists, which holds wherever X0 > 0: its restricted premise holds where the written one does;
+- at 200, the first has no sibling of a smaller number and enters as written, and the second is restricted by the negation of the first's premise under \exists, which holds wherever X0 <= 0: its restricted premise holds where the written one does.
+So under either number f(x) = x at every integer x > 0 and f(x) = 0 at every x <= 0. That function satisfies both axioms and the at-most-one-value bound of function{}() (kore.txt:4), so the sentences of f have a model, and in each of their models f(5) = 5 and f(0 -Int 5), f(-5) by -Int's hook, is 0. The number does not bear on the end, and the end does not rest on kk:t425-eq-owise-beside-another-priority.
+- The rewrite axiom has no competitor at its sort, so its guard (kk:t02-step-successors [ruling.kore] (1)) is \bottom. Its left side holds the start at X = 5, and its right side there denotes what out(5, 0) in the k cell denotes, so the result restriction (3) keeps the instance wherever that has a value, and the closure (2) gives the start no successor outside P, the configuration whose k cell holds out(5, 0) and whose counter cell is the start's.
+- No state of P is in the rule's left side. The cells' written no-confusion axioms (in the kompiled definition; an empty module's text holds them too, so kore.txt leaves them out) make an element of both lie in <k>(s) for some s in both kseq(inj{SortS{}, SortKItem{}}(out(5, 0)), dotk) and kseq(inj{SortS{}, SortKItem{}}(go(x)), dotk). project:S's one equation then gives project:S(s) both out(5, 0) and go(x) (kore.txt:230-245). go and out each have exactly one value (kore.txt:64, 80) and share none (kore.txt:68). So no rule applies at a state of P, and it has no successor (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(go(5)), dotk)), C), go(5) the program (pgm.kore), with its counter C its one open point; where the initializers are kept, initGeneratedTopCell's application at the map from $PGM to the program is a second name for it (t439 [ruling.kore] (3)-(5)). By the initializer equations (initKCell's, kore.txt:158-173, with project:S's; initGeneratedTopCell's and initGeneratedCounterCell's, which an empty module's text holds too, so kore.txt leaves them out) it denotes in every model the states of the configuration whose k cell holds go(5) and whose counter cell holds <generatedCounter>(0): project:S gives go(5) at every element of kseq(inj{SortS{}, SortKItem{}}(go(5)), dotk), and nothing where that sequence has none. That is the start under kk:t439-kompiled-start's reading initializer-value; under its counter-unstated the start is the same pattern with every counter, C quantified (t439 [ruling.kore] (5)). The readings differ in the counter only, and the rewrite axiom carries the counter cell through unchanged.
+What the end turns on. P holds kseq{}(inj{SortS{}, SortKItem{}}(out(5, 0)), dotk{}()), a sequence the start does not hold. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t104-kseq-attributes, its note; kk:t397-functional-attribute-alone (6)). append's two equations and the bound of function{}() give kseq(k, x) at most one element wherever kseq(k, d) has one for some d in dotk (kk:t397-functional-attribute-alone (6)); nothing read here bounds dotk or makes the sequence non-empty.
+- Under kk:t397-functional-attribute-alone's reading functional-axiom the sequence is one element, and so are the start and P (the cells, go, out and the injection have their written functional axioms). The closure gives the start its one successor, the state of P, which is final: the end is P alone.
+- Under t397's stated-laws-only, the theory fixes no list of patterns as the end. Where dotk denotes two elements, P may denote two states while the closure lets the start reach only one of them. Where the sequence denotes nothing, P denotes nothing and the rule's right side has no value at the start. Then the two readings of kk:t03-applied-rule-blocks give that model different ends: under applied-blocks the rule applies at the start, which has no successor and is no end; under undefined-rhs-does-not-block it has failed there, and the start is final.
+- kk:t396-ctor-attribute-alone's readings state no value count (its reason (5)), and the derivation above uses nothing they add: the states are told apart by the cells' written no-confusion axioms, project:S's equation and go's and out's written axioms. Under each of its readings the models where the sequence has no element or two remain, and a model has the same ends under both, so it does not bear (SCHEMA.md 2.3, "Where a point bears"). Nor does kk:t104-kseq-attributes: no reading of it adds a sentence to the written theory, the one element of kseq and dotk being in it only under kk:t397-functional-attribute-alone's functional-axiom (t104 [ruling.kore], its reading stated-laws-only); under each of its readings the same models remain, with the same ends.
+- kk:t439-kompiled-start's readings give every end that has a final different finals: each final holds the start's counter, <generatedCounter>(0) under initializer-value and every counter, C quantified, under counter-unstated (t439 [ruling.kore] (6)). Under functional-axiom the end is the one pattern above under each, with two different counters, so t439 bears.
+So [ruling.kore].end is open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone and kk:t439-kompiled-start. kk:t212-eq-owise-prio40, the case's own open point, is not among them: it parts K's text, not the written KORE.
+K's text and the written KORE disagree. K's text leaves the equation's number open between 200 and 40 (kk:t212-eq-owise-prio40), so f(5) is 5 or 0 and [ruling] is unsettled between out(5, 0) and out(0, 0). The written KORE gives f(5) = 5 under every reading of kk:t425-eq-owise-beside-another-priority: kompile's premise writes the [owise] order whatever the number. No state of P is a state of out(0, 0): out's no-confusion axiom (kore.txt:82) and the distinct integers 5 and 0 (kk:t405-hook-attribute (D)) give the two k cells no common sequence, by the route above through the cells and project:S. So K's reading priority-40 is the end of no reading of the written KORE, under any reading of t03, t397 and t439, and of t104, which does not bear: that is a frontend difference ([text].frontend_difference).
+The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the three entries: functional-axiom, applied-blocks and kk:t439-kompiled-start's initializer-value, which gives the start, and so every final, the counter <generatedCounter>(0). Under functional-axiom the end is P alone, as above; its pattern there is P with kompile's symbol names, the counter cell <generatedCounter>(\dv{SortInt{}}("0")). applied-blocks is named because t03 is an id of the open end; where the sequence is one element the right side has a value, and t03 does not bear. That end is execution's default, not the ruling, and no argument for the reading owise-200, which K's text leaves open.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:122-136"
+quote = '''\not{R} ( \or{R} ( \exists{R} (Var'Unds'Gen0:SortInt{}, \and{R} ( \equals{SortBool{},R}( Lbl'Unds-GT-'Int'Unds'{}(Var'Unds'Gen0:SortInt{},\dv{SortInt{}}("0")), \dv{SortBool{}}("true")), \and{R} ( \in{SortInt{}, R} ( X0:SortInt{}, Var'Unds'Gen0:SortInt{} ), \top{R} () ) )),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:150-155"
+quote = '''\equals{SortInt{},R} ( Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(X0:SortInt{}), \and{SortInt{}} ( \dv{SortInt{}}("0"), \top{SortInt{}}()))) [UNIQUE'Unds'ID{}("b88450d5f7d6d756685d5e2501503669106f43037d613e0e4a26f3f58b68b9a9"), owise{}(), priority{}("40")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:102-104"
+quote = '''\equals{SortBool{},R}( Lbl'Unds-GT-'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("0")), \dv{SortBool{}}("true")),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:96"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblout'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(VarX:SortInt{}),Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(Lbl'Unds'-Int'Unds'{}(\dv{SortInt{}}("0"),VarX:SortInt{})))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:68"
+quote = '''axiom{}\not{SortS{}} (\and{SortS{}} (Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(X0:SortInt{}), Lblout'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(Y0:SortInt{}, Y1:SortInt{}))) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:234-243"
+quote = '''\in{SortK{}, R} ( X0:SortK{}, kseq{}(inj{SortS{}, SortKItem{}}(VarK:SortS{}),dotk{}()) ), \top{R} () )), \equals{SortS{},R} ( Lblproject'Coln'S{}(X0:SortK{}), \and{SortS{}} ( VarK:SortS{},'''
+
+[ruling.kore.end]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblout'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(\dv{SortInt{}}("5"),\dv{SortInt{}}("0"))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks", start-counter = "initializer-value" }
 
 [[reading]]
 name = "priority-40"

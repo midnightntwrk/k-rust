@@ -26,7 +26,7 @@ reason = '''
   - The token attribute's sentence (user_manual.md:610-612) says that the sort is inhabited by domain values, not when two are one; (4) rests on the sentences it cites, not on that one.
   - At a sort with a hook two texts can write one element: Int's 7 and 07 (kk:t405-hook-attribute (11)). That is the builtin case the tutorial sets apart, and the conversions' "its name" is not read there. So (4) is of a token sort with no hook attribute.
   - Id and KConfigVar are declared in K's builtin files with no hook (domains.md:2287-2289; kast.md:40). The tutorial's "builtin types such as Map and Set where equality is not purely structural" names builtin types by the equality they have, and K's text names none for these two; at Id the conversions of (4) decide on their own.
-  - Which texts such a sort has tokens of is not ruled here. Its tokens include those its productions parse, each an element ((1)). Two sentences reach further, and neither settles it. The manual says that a conversion from a String "does NOT do any sort of parsing or validation. Thus, we can create arbitary tokens of any sort" (user_manual.md:634-638), of a function the text declares with the hook STRING.string2token (user_manual.md:628-631; String2Id at Id, domains.md:2296), and what such a function gives is that hook's (kk:t405-hook-attribute A). And KAST, the abstract syntax of concrete terms, writes a token as #token of its text and its sort's name (kast.md:48-49, 79; user_manual.md:695-699), and its production takes any string literal as the text; but that syntax is a reference for the representation the implementation uses, not to be imported by the user (kast.md:53-55), its term is of sort KBott (kast.md:79), and no sentence read here gives #token(s, S) a denotation where S's productions do not parse s. Among the sentences read (user_manual.md:600-649, 688-700; kast.md:20-180; domains.md:2268-2302; 03_parsing/README.md:355-394), none says that a sort at which the text declares no such conversion has, or lacks, a token whose text its regular expressions do not match; the manual's other passages that write #token were not read. (4) and (5) do not depend on it: each speaks of two tokens that are elements. kk:c39-tokens-preds writes V ==K #token("x", "Key") at a sort Key whose regular expression [$][a-z]+ does not match x, and its final r(true, false, true, false, false, false) needs that term to have a value: that case rests on the point this entry leaves open. In a KORE text the point is part of kk:t440-hookless-token-dv's open point: that entry's reading every-string-one-element gives such a sort an element for every string.'''
+  - Which texts such a sort has tokens of is not ruled here. Its tokens include those its productions parse, each an element ((1)). Two sentences reach further, and neither settles it. The manual says that a conversion from a String "does NOT do any sort of parsing or validation. Thus, we can create arbitary tokens of any sort" (user_manual.md:634-638), of a function the text declares with the hook STRING.string2token (user_manual.md:628-631; String2Id at Id, domains.md:2296), and what such a function gives is that hook's (kk:t405-hook-attribute A). And KAST, the abstract syntax of concrete terms, writes a token as #token of its text and its sort's name (kast.md:48-49, 79; user_manual.md:695-699), and its production takes any string literal as the text; but that syntax is a reference for the representation the implementation uses, not to be imported by the user (kast.md:53-55), its term is of sort KBott (kast.md:79), and no sentence read here gives #token(s, S) a denotation where S's productions do not parse s. Among the sentences read (user_manual.md:600-649, 688-700; kast.md:20-180; domains.md:2268-2302; 03_parsing/README.md:355-394), none says that a sort at which the text declares no such conversion has, or lacks, a token whose text its regular expressions do not match; the manual's other passages that write #token were not read. (4) and (5) do not depend on it: each speaks of two tokens that are elements. kk:c39-tokens-preds writes V ==K #token("x", "Key") at a sort Key whose regular expression [$][a-z]+ does not match x, and its final r(true, false, true, false, false, false) needs that term to have a value: that case rests on the point this entry leaves open. In a KORE text the point is part of kk:t440-hookless-token-dv's open point: that entry's reading every-string-one-element gives such a sort an element for every string. KConfigVar's texts are among those its productions parse: it is declared syntax KConfigVar [token] with no hook in BASIC-K (kast.md:40), a module users import (kast.md:15-18), below KItem there (kast.md:41), and kast.md's modules parse inner syntax, the contents of rules and configuration declarations (kast.md:8-9), among them the sort's one lexical production, syntax KConfigVar ::= r"(\\$)([A-Z][A-Za-z0-9'_]*)" [token] (kast.md:208, in KSEQ-SYMBOLIC, which the modules for parsing rules and terms import, kast.md:451-452, 484-485), which parses $PGM, the text DEFAULT-CONFIGURATION's configuration declaration writes (kast.md:527), and every text of $ followed by a capital letter and letters, digits, ' or _, as $MODE; so at the K level two such texts, $PGM and $MODE, are two tokens of KConfigVar and by (1) and (4) two different elements, and since KConfigVar is the one sort declared [token] with no hook in the modules kast.md:15-18 lists, this reaches no other sort, nor any subsort production of the modules that parse inner syntax (kast.md:209-210, 362-369), which parse no token of a user's text.'''
 
 [[ruling.basis]]
 source = "manual"
@@ -128,6 +128,51 @@ quote = "This syntax is used directly by the K implementation, and exists here a
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/kast.md:79 (K 7.1.337)"
 quote = '''syntax KBott ::= "#token" "(" KString "," KString ")"  [symbol(#KToken)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:8-9 (K 7.1.337)"
+quote = "Defined below is a series of modules used to parse inner syntax in K (ie, the contents of rules, configuration declarations, and contexts)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:15-18 (K 7.1.337)"
+quote = "Users should only import a few modules from this file. In particular, this includes `SORT-K`, `BASIC-K`, `ML-SYNTAX`, `DEFAULT-LAYOUT`, `DEFAULT-CONFIGURATION`, and `K-AMBIGUITIES`. The remaining modules should not be imported by the user; they are used implicitly by the implementation of K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:41 (K 7.1.337)"
+quote = "syntax KItem ::= KConfigVar"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:208 (K 7.1.337)"
+quote = '''syntax KConfigVar ::= r"(\\$)([A-Z][A-Za-z0-9'_]*)" [token]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:209-210 (K 7.1.337)"
+quote = "syntax KBott ::= #KVariable syntax KBott ::= KConfigVar"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:362-369 (K 7.1.337)"
+quote = "syntax KItem ::= KBott syntax {Sort} KItem ::= Sort endmodule module K-BOTTOM-SORT imports SORT-KBOTT syntax KItem ::= KBott syntax {Sort} Sort ::= KBott"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:451-452 (K 7.1.337)"
+quote = "module K imports KSEQ-SYMBOLIC"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:484-485 (K 7.1.337)"
+quote = "module K-TERM imports KSEQ-SYMBOLIC"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:527 (K 7.1.337)"
+quote = "configuration <k> $PGM:K </k>"
 
 [ruling.kore]
 statement = '''Id is declared with domain values (kore.txt:2) and is a subsort of Exp and of KItem (kore.txt:16, 20). isId's equations are written isId(X0) = true where X0 is kseq(inj{Id,KItem}(VarId), dotk) (kore.txt:145-160), and false under the owise premise that X0 is no such sequence; isExp's alike with inj{Exp,KItem} (kore.txt:91-106). For a token x, isExp's premise holds with VarExp the element inj{Id,Exp}(x), by the prelude's composition of injections (as in kk:t16-match-inj). The text holds no axiom that kseq is injective or that the injection of n(t) into Exp differs from the injection of an Id: isId(n(x)) = false is the K text's (the manual's sentence), not a consequence of the kompiled sentences. What a \dv of a sort declared with hasDomainValues{}() and no hook{}() denotes in a written text, and whether two of different decoded strings are apart, is kk:t440-hookless-token-dv's open point.'''
