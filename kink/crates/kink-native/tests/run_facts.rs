@@ -330,6 +330,14 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// run with a non-empty list now admits runs that read only such values, which agree in every
 /// such model. Whether kink adopts the amendments' models as its own is the premise this re-pin
 /// rests on (GAP Phase 2's design; the kink session's to confirm).
+///
+/// Contradicted ceil equations (k-rust `317798eb2`, `72a908b0b`): the record-rules passage now
+/// says the checks for ceil equations, like those for `total` and `preserves-definedness`,
+/// observe and decide nothing, and that the work done only to find a record also runs over a
+/// definition with an unconditional ceil equation. So a run's leaves, order, work and other
+/// lists are those they were, and its `contradictedClaims` list may gain `ceil-equation`
+/// records. A-1 excludes a run whose list is non-empty whatever the claim's kind, so the change
+/// only refuses more runs and never admits one. `61a132b0` is re-pinned.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -350,7 +358,7 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "A record is a path fact, as an",
         lines: 9,
-        digest: "61a132b02858ecd84dba10c1341bd64effab638b78bc5857102340a016d2edc0",
+        digest: "13efdf2af9d42af26a4cae54f9bff6f03ab84740373819c1bf3588c83df8a920",
     },
     passage::Passage {
         file: "docs/compatibility.md",

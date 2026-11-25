@@ -55,7 +55,11 @@ const OPEN_RULES: &str = "  rule [a]: <k> mid(I:Int) => I ...</k> requires 511p8
 ///   undefined (`I /Int 0`), a `Trivial` leaf (an undefined candidate beside a defined one of the
 ///   same step is rolled back, and leaves none);
 /// - `zop(I)`, whose rule's result is undefined beside an `owise` rule that would apply, so its
-///   step depends on `rule-blocks-with-undefined-result`.
+///   step depends on `rule-blocks-with-undefined-result`;
+/// - `lg(I)`, whose rule's result `g(I)` a false ceil lemma states defined (`g(I) = I /Int 0`
+///   beside `#Ceil(g(_)) => #Top`), beside an `owise` rule that gives `I`;
+/// - `lh(I)`, the same with `I %Int 0`, which a false ceil lemma over the hooked `%Int` states
+///   defined.
 fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
     let assumed = if with_f { F_FINDING } else { "" };
     let flow = format!(
@@ -66,7 +70,8 @@ fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
     let function = if with_f { F_RULES } else { "" };
     let specification = format!(
         "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int) | forks(Int) | deep(Int) | \
-         climb(Int) | calc(Int) | lit(Int) | \"wide\" | undef(Int) | zap(Int) | zop(Int)\n  rule [go]: <k> go(I:Int) => keep(I) ...</k>\n  rule [keep]: <k> \
+         climb(Int) | calc(Int) | lit(Int) | \"wide\" | undef(Int) | zap(Int) | zop(Int) | lg(Int) \
+         | lh(Int)\n  rule [go]: <k> go(I:Int) => keep(I) ...</k>\n  rule [keep]: <k> \
          keep(I:Int) => I ...</k>\n  rule [fork-mid]: <k> fork(I:Int) => mid(I) ...</k>\n  rule \
          [fork-nine]: <k> fork(_:Int) => 9 ...</k>\n  rule [forks-mid]: <k> forks(I:Int) => \
          mid(I) ...</k>\n  rule [forks-next]: <k> forks(I:Int) => mid(I +Int 1) ...</k>\n  rule \
@@ -78,7 +83,7 @@ fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
          [undef-fork]: <k> undef(I:Int) => fork(I) ...</k>\n  rule [undef-zap]: <k> \
          undef(I:Int) => zap(I) ...</k>\n  rule [zap]: <k> zap(I:Int) => I /Int 0 ...</k>\n  rule [zop]: <k> zop(I:Int) => I /Int 0 \
          ...</k>\n  rule [zop-owise]: <k> zop(_:Int) => 7 ...</k> [owise]\n\
-         {OPEN_RULES}endmodule\n",
+         {LATE_RULES}{OPEN_RULES}endmodule\n",
         header("")
     );
     let mutations = mutations
@@ -93,6 +98,17 @@ fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
         .collect();
     (flow, specification, mutations)
 }
+
+/// `lg` and `lh`: each step's right-hand side is undefined at 5, and a false unconditional ceil
+/// lemma states it defined, so the step commits and blocks its `owise` rule, and only the
+/// successor's normalization finds `\bottom` (a "late bottom", kink `trust.md`). An equation
+/// of the definition refutes `g`'s lemma; only `%Int`'s hook refutes `%Int`'s.
+const LATE_RULES: &str = "  syntax Int ::= g(Int) [function]\n  rule [g]: g(I:Int) => I /Int 0\n  \
+                          rule [g-defined]: #Ceil(g(_:Int)) => #Top [simplification]\n  rule \
+                          [lg]: <k> lg(I:Int) => g(I) ...</k>\n  rule [lg-owise]: <k> lg(I:Int) \
+                          => I ...</k> [owise]\n  rule [rem-defined]: #Ceil(_:Int %Int _:Int) => \
+                          #Top [simplification(10)]\n  rule [lh]: <k> lh(I:Int) => I %Int 0 \
+                          ...</k>\n  rule [lh-owise]: <k> lh(I:Int) => I ...</k> [owise]\n";
 
 /// `f`, `calc`'s step to it, and `f`'s equations: one holds the open literal, beside an `owise`
 /// one.
@@ -312,6 +328,34 @@ fn an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point() {
         ),
         "{zop:#}"
     );
+}
+
+/// `lg(5)` commits its step to `g(5)` on `g`'s false lemma and blocks `lg-owise`, so strict mode
+/// takes no reading of `rule-blocks-with-undefined-result` there, and `g(5)`'s normalization
+/// finds `5 /Int 0` undefined. Under `undefined-rhs-does-not-block` `lg-owise` gives 5, the
+/// baseline's end. k-rust records the lemma's contradiction (`ceil-equation`, k-rust
+/// `317798eb2`), so the mutant's run is excluded and the mutation is no kill.
+#[test]
+fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
+    let rows = rows("lg", ends(&[("to-lg", "lg(I)")], false));
+    let lg = row(&rows, "to-lg");
+    assert_eq!(lg["status"], "unknown", "{lg:#}");
+    assert_eq!(lg["killer"], Value::Null, "{lg:#}");
+    assert!(cause(lg).contains("contradicted-claim"), "{lg:#}");
+}
+
+/// A known defect (kink `trust.md`, "Known defects, not hypotheses"; k-rust records a false ceil
+/// lemma only where an equation of the definition refutes it; ticket
+/// `krust-ceil-claim-hook-refuted`): `lh(5)` is `lg(5)` with `%Int`'s
+/// hook refuting the lemma, which k-rust does not record, so the mutant's `Trivial` leaf is
+/// compared and kills, where under `undefined-rhs-does-not-block` it ends in 5 as the baseline
+/// does. When k-rust records it, this mutation is no kill, as `to-lg` is.
+#[test]
+fn a_late_bottom_through_a_false_ceil_lemma_on_a_hook_still_kills() {
+    let rows = rows("lh", ends(&[("to-lh", "lh(I)")], false));
+    let lh = row(&rows, "to-lh");
+    assert_eq!(lh["status"], "killed", "{lh:#}");
+    assert_eq!(lh["killer"], "five", "{lh:#}");
 }
 
 #[test]

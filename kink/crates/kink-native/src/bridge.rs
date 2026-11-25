@@ -1290,9 +1290,11 @@ pub fn mark_paths(
 ///   normalization finds `\bottom`. The step's defined sub-case carries every definedness
 ///   obligation of the right-hand side that it did not discharge, so its normalization finds
 ///   `\bottom` only where a claim it trusted is false. A false `total` or
-///   `preserves-definedness` claim is listed, and the run is refused; a false `\ceil` equation
-///   is not (kink `trust.md`, "Known defects, not hypotheses"), and that defect reaches every
-///   side's `Trivial` leaves alike, a complete baseline's included, not this form alone;
+///   `preserves-definedness` claim, or a false unconditional `\ceil` equation that an equation
+///   of the definition refutes (`ceil-equation`), is listed, and the run is refused; a false
+///   `\ceil` equation no equation refutes (a conditional one, or one a hook refutes) is not (kink
+///   `trust.md`, "Known defects, not hypotheses"), and that defect reaches every side's
+///   `Trivial` leaves alike, a complete baseline's included, not this form alone;
 /// - no complete terminal is a semantic crash.
 ///
 /// Every step strict mode completes takes no reading of a parameter it stops at, so an
@@ -1345,7 +1347,8 @@ pub fn work_bound_stuck_terminals(
         // A `Trivial` leaf beside an open point is settled only in a run that contradicts no
         // claim: strict mode stops at `rule-blocks-with-undefined-result` wherever the readings
         // could part, and the one `Trivial` leaf it gives past that stop, a late bottom, rests
-        // on a false claim, which the run lists unless it is a `\ceil` equation (see above).
+        // on a false claim, which the run lists unless it is a `\ceil` equation no equation of
+        // the definition refutes (see above).
         // The run-level exclusion refuses a run that lists one already (`exclusion`,
         // contradicted claims); the gate states the condition too.
         || (open && !execution.facts.contradicted_claims.is_empty())
