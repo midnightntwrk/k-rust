@@ -25906,6 +25906,57 @@ fn the_catalogue_texts_capitalized_name_in_a_rule_is_a_variable() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A configuration variable's text is read with the syntax module's grammar first, then the main
+/// module's. Where the syntax module's parse stops at a halt of lexing, that grammar's reading of
+/// the text is undecided (`kk:t433-literal-own-prec-before-regex`: `abc`, a literal token at
+/// `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`), so the bind stops
+/// there with the halt, though the main module's grammar, which holds no such regex, would read
+/// `kw(abc)`: trying it would decide the point without saying so. With the syntax module's regex
+/// at `prec(0)`, below the literal, both readings give the literal and the value binds.
+#[test]
+fn a_configuration_value_whose_syntax_module_parse_halts_is_not_read_by_the_main_module() {
+    let source = |prec: &str| {
+        format!(
+            "module VALS\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax Val ::= kw(Kw)\n  \
+             syntax Pgm ::= \"go\"\nendmodule\n\nmodule MAIN-SYNTAX\n  imports VALS\n  syntax \
+             Name ::= r\"[a-c]+\" [token, prec({prec})]\n  syntax Val ::= name(Name)\nendmodule\n\n\
+             module MAIN\n  imports VALS\n  configuration <k> $PGM:Pgm </k> <v> $V:Val </v>\n\
+             endmodule\n"
+        )
+    };
+    for (prec, halts) in [("2", true), ("0", false)] {
+        let (root, definition) = fixture();
+        fs::write(&definition, source(prec)).unwrap();
+        let compiled = root.join("kompiled");
+        kcompile_for_krun(
+            &definition,
+            &["--main-module", "MAIN", "--syntax-module", "MAIN-SYNTAX"],
+            &compiled,
+        );
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", "go", "-c", "V=kw(abc)"])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.success(), !halts, "prec({prec}): {stderr}");
+        if halts {
+            assert!(
+                stderr.contains(
+                    "configuration variable `$V` at sort Val: program as Val with module \
+                     \"MAIN-SYNTAX\": stopped at the token \"abc\" (1:4), whose lexing may depend \
+                     on kk:t433-literal-own-prec-before-regex (unsettled)"
+                ),
+                "{stderr}"
+            );
+            assert!(!stderr.contains("could not parse"), "{stderr}");
+        }
+    }
+}
+
 /// A configuration cell may be named by a keyword of the module: the configuration grammar reads
 /// such a terminal as a `#CellName` too. That reading is krust's own production, which declares
 /// no precedence, so it shares the literal's lexeme at the precedence the text gives it: a
