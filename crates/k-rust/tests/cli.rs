@@ -25211,13 +25211,38 @@ fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
     );
 }
 
+/// The headline of the refusal of a literal given two precedences, `given` (what the two
+/// productions give it) followed by `open_point` (what K's text does not settle, with the
+/// catalogue entry that holds it).
+fn literal_two_precedences_headline(given: &str, open_point: &str) -> String {
+    format!(
+        "the literal {given}; K's text does not settle {open_point}, and krust takes no reading of \
+         this open point, so it does not compile the text"
+    )
+}
+
+/// What K's text does not settle for two literal token productions (`kk:t430-literal-two-prec`).
+const TWO_LITERAL_TOKENS_OPEN_POINT: &str = "whether a literal may have two precedences or how it \
+                                             then lexes (kk:t430-literal-two-prec, unsettled)";
+
+/// What K's text does not settle for a keyword beside a literal token production
+/// (`kk:t431-literal-keyword-and-token`).
+const KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT: &str = "whether a keyword has a precedence or how it \
+                                                    lexes beside a token production of the same \
+                                                    literal \
+                                                    (kk:t431-literal-keyword-and-token, \
+                                                    unsettled, which rests on \
+                                                    kk:t430-literal-two-prec)";
+
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
 /// two precedences: two token productions of the literal, or a token production and an ordinary
 /// production that mentions it, in a module with or without a configuration. K's text does not
 /// settle whether a literal may have two precedences or how it then lexes
-/// (`kk:t429-token-two-prec-int-syntax` rules on regular expressions only), so `kcompile` stops
-/// at that open point: it compiles nothing, says that it takes no reading of the point, and does
-/// not call the text invalid. The literal at one precedence everywhere compiles.
+/// (`kk:t430-literal-two-prec` for two token productions, `kk:t431-literal-keyword-and-token` for
+/// a keyword beside one, both unsettled), so `kcompile` stops at that open point: it compiles
+/// nothing, says that the production without `prec` gives none, names the catalogue entry, says
+/// that it takes no reading of the point, and does not call the text invalid. The literal at one
+/// precedence everywhere compiles.
 #[test]
 fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
     let source = |second: &str, rest: &str| {
@@ -25226,18 +25251,20 @@ fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
         )
     };
     let configuration = "  configuration <k> $PGM:K </k>\n";
-    let headline = format!(
-        "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text \
-         does not settle whether a literal may have two precedences or how it then lexes, and \
-         krust takes no reading of this open point, so it does not compile the text",
+    let given = format!(
+        "\"ab\" is given precedence -1 by one production and none by another (krust reads a \
+         literal without prec at the largest precedence, {})",
         i32::MAX
     );
-    for (second, rest) in [
-        ("syntax Baz ::= \"ab\" [token]", ""),
-        ("syntax Bar ::= \"ab\" \"!\"", ""),
-        ("syntax Baz ::= \"ab\" [token]", configuration),
-        ("syntax Bar ::= \"ab\" \"!\"", configuration),
+    let token = "syntax Baz ::= \"ab\" [token]";
+    let keyword = "syntax Bar ::= \"ab\" \"!\"";
+    for (second, rest, open_point) in [
+        (token, "", TWO_LITERAL_TOKENS_OPEN_POINT),
+        (keyword, "", KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT),
+        (token, configuration, TWO_LITERAL_TOKENS_OPEN_POINT),
+        (keyword, configuration, KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT),
     ] {
+        let headline = literal_two_precedences_headline(&given, open_point);
         let output = kcompile_source(&source(second, rest));
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{stderr}");
@@ -25246,6 +25273,7 @@ fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
             stderr.starts_with(&format!("error: {headline}\n")),
             "{second:?} {rest:?}: {stderr}"
         );
+        assert!(!stderr.contains(&format!("prec({})", i32::MAX)), "{stderr}");
         assert!(
             !stderr.to_lowercase().contains("invalid") && !stderr.contains("Inconsistent"),
             "{stderr}"
@@ -25262,6 +25290,88 @@ fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
             "{second:?}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
+    }
+}
+
+/// The catalogue's texts of a literal at two precedences are refused at their open point, with
+/// their configurations: `kk:t430-literal-two-prec`, one literal in two token productions at
+/// `prec(1)` and `prec(2)`, and `kk:t431-literal-keyword-and-token`, a keyword without `prec`
+/// beside a literal token production at `prec(1)`. Both entries are unsettled.
+#[test]
+fn kcompile_refuses_the_catalogue_texts_of_a_literal_at_two_precedences() {
+    let texts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
+    let one_undeclared = format!(
+        "\"abc\" is given precedence 1 by one production and none by another (krust reads a \
+         literal without prec at the largest precedence, {})",
+        i32::MAX
+    );
+    for (directory, module, given, open_point) in [
+        (
+            "t430-literal-two-prec",
+            "T430-LITERAL-TWO-PREC",
+            "\"abc\" is given two precedences, 1 and 2, by two productions",
+            TWO_LITERAL_TOKENS_OPEN_POINT,
+        ),
+        (
+            "t431-literal-keyword-and-token",
+            "T431-LITERAL-KEYWORD-AND-TOKEN",
+            one_undeclared.as_str(),
+            KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT,
+        ),
+    ] {
+        let (root, _) = fixture();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("kcompile")
+            .arg(texts.join(directory).join(format!("{directory}.k")))
+            .args(["--main-module", module, "--output-directory"])
+            .arg(&root)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{directory}: {stderr}");
+        let headline = literal_two_precedences_headline(given, open_point);
+        assert!(
+            stderr.starts_with(&format!("error: {headline}\n")),
+            "{directory}: {stderr}"
+        );
+    }
+}
+
+/// A configuration cell may be named by a keyword of the module: the configuration grammar reads
+/// such a terminal as a `#CellName` too. That reading is krust's own production, which declares
+/// no precedence, so it shares the literal's lexeme at the precedence the text gives it: a
+/// literal token at `prec(5)` (above every lexeme of K's in the configuration grammar, so only
+/// the literal reads `abc`) names the cell `<abc>`, and the module compiles, where the reading at
+/// krust's default precedence gave the literal a second precedence no text wrote and stopped at
+/// the literal-precedence open point. Programs read `abc` as the literal token and `abd` as a
+/// `#LowerId` name; the `k` cell is named by the keyword `k`, which writes no `prec`.
+#[test]
+fn a_cell_named_by_a_literal_with_a_prec_reads_the_literal_at_that_prec() {
+    let source = "module CELLNAME\n  imports BUILTIN-ID-TOKENS\n  syntax Kw ::= \"abc\" [token, \
+                  prec(5)]\n  syntax Name ::= #LowerId [token]\n  syntax Pgm ::= k(Kw) | \
+                  n(Name)\n  configuration <abc> <k> $PGM:Pgm </k> </abc>\nendmodule\n";
+    for (program, token) in [
+        ("k(abc)", r#"\dv{SortKw{}}("abc")"#),
+        ("n(abd)", r#"\dv{SortName{}}("abd")"#),
+    ] {
+        let output = krun_source(
+            source,
+            &[
+                "--main-module",
+                "CELLNAME",
+                "--sort",
+                "Pgm",
+                "--expression",
+                program,
+            ],
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{program}: {stderr}");
+        assert!(!stderr.contains("precedence"), "{program}: {stderr}");
+        assert!(stdout.contains(token), "{program}: {stdout}");
     }
 }
 

@@ -114,9 +114,9 @@ reason = "a user token or terminal takes precedence over a token of the same mod
 [[category]]
 id = "literal-two-precedences"
 outcome = "load_error"
-message = "is given two precedences, -?[0-9]+ and -?[0-9]+, by two productions; K's text does not settle"
+message = "is given (two precedences, -?[0-9]+ and -?[0-9]+, by two productions|precedence -?[0-9]+ by one production and none by another [^;]*); K's text does not settle"
 verdict = "open-point"
-reason = "two productions give one literal two precedences (a random prec attribute on a production that shares a literal with another); no ruling covers a literal at two precedences and K's text does not settle whether it may have two or how it then lexes, so krust takes no reading and stops (docs/compatibility.md, Grammar scope of token precedence)"
+reason = "two productions give one literal two precedences, one of them possibly by writing no prec (a random prec attribute on a production that shares a literal with another); K's text does not settle whether a literal may have two or how it then lexes (kk:t430-literal-two-prec, two token productions, and kk:t431-literal-keyword-and-token, a keyword beside one, both unsettled), so krust takes no reading and stops (docs/compatibility.md, Grammar scope of token precedence)"
 
 [[category]]
 id = "rule-construct-in-token-phrase"
