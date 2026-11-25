@@ -231,6 +231,119 @@ theorem tr_collSameItem (c : Spec.CollAt) (t : VarTable) (al : List String) (ev 
     rw [q _ _ (ha _ (by simp))]
     simp only [List.cons.injEq, and_true]
 
+omit [Inhabited M] hD hc in
+theorem itemsAt_one (c : Spec.CollAt) (t : VarTable) (ev : Valuation M) (side : String) (n : Nat) :
+    itemsAt c t ev side 1 n = ((List.range n).map (· + 1)).map (itemAt c t ev side) := by
+  simp [itemsAt, Nat.add_comm]
+
+/-- **The image of `P`**, the items of both sides in `SortKItem{}`: the sort `S` where the two
+sides' items are the same for the kind (`SameItems`), and no element where they are not. This is
+where `SameItems` is checked against the ruling's cases. -/
+theorem tr_collSame (c : Spec.CollAt) (t : VarTable) (al : List String) (ev : Valuation M) {S : String}
+    {σ σK : M} (hcS : c.S = Spec.namedSort ("Sort" ++ S))
+    (hS : ∀ a, (KoreAML.Cons.sortP S).interpret I ev a ↔ a = σ) (hσ : KoreAML.IsSort I σ)
+    (hK : ∀ a, (KoreAML.Cons.sortP "KItem").interpret I ev a ↔ a = σK) (hσK : KoreAML.IsSort I σK)
+    (n m : Nat) (hE : ∀ i ∈ (List.range n).map (· + 1), ItemIn I σK (itemAt c t ev "E" i))
+    (hF : ∀ j ∈ (List.range m).map (· + 1), ItemIn I σK (itemAt c t ev "F" j)) (a : M) :
+    (KoreAML.tr ⟨t, al⟩ (Spec.collSame c n m)).interpret I ev a ↔
+      KoreAML.Inh I σ a ∧ SameItems (decide (c.dom = "LIST.List")) (itemsAt c t ev "E" 1 n) (itemsAt c t ev "F" 1 m) := by
+  have Q := fun (x : String) i (y : String) j hx => tr_collSameItem hD hc c t al ev hcS hS hσ hK hσK x i y j hx a
+  have hinh : (KoreAML.inhOf (KoreAML.trSort t c.S)).interpret I ev a ↔ KoreAML.Inh I σ a := by
+    rw [hcS]
+    simp only [Spec.namedSort, KoreAML.trSort_const]
+    exact KoreAML.interp_inhOf_of hS
+  have hR : ∀ (A B : String) (LA LB : List Nat), LB ≠ [] → (∀ i ∈ LA, ItemIn I σK (itemAt c t ev A i)) →
+      ∀ i ∈ LA, ((KoreAML.tr ⟨t, al⟩ (Spec.orOne c.S (LB.map fun j => Spec.collSameItem c A i B j))).interpret I ev a ↔
+        KoreAML.Inh I σ a ∧ ∃ j ∈ LB, itemAt c t ev A i = itemAt c t ev B j) := by
+    intro A B LA LB hLB hA i hi
+    rw [tr_orOne (by simpa using hLB) (fun p hp h => by
+      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hp
+      exact hinh.mpr ((Q A i B j (hA i hi)).mp h).1)]
+    constructor
+    · rintro ⟨_, hp, h⟩
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
+      have := (Q A i B j (hA i hi)).mp h
+      exact ⟨this.1, j, hj, this.2⟩
+    · rintro ⟨h, j, hj, e⟩
+      exact ⟨_, List.mem_map.mpr ⟨j, hj, rfl⟩, (Q A i B j (hA i hi)).mpr ⟨h, e⟩⟩
+  have hnil : ∀ k : Nat, (List.range k).map (· + 1) = [] ↔ k = 0 := fun k => by simp
+  rw [itemsAt_one, itemsAt_one]
+  unfold Spec.collSame
+  simp only []
+  generalize hLn : (List.range n).map (· + 1) = L at hE ⊢
+  generalize hLm : (List.range m).map (· + 1) = L' at hF ⊢
+  have hn : L = [] ↔ n = 0 := hLn ▸ hnil n
+  have hm : L' = [] ↔ m = 0 := hLm ▸ hnil m
+  have hlen : n = m → L = L' := fun h => by rw [← hLn, ← hLm, h]
+  have hlen' : L.length = L'.length → n = m := fun h => by simpa [← hLn, ← hLm] using h
+  by_cases h0 : n = 0 ∧ m = 0
+  · rw [if_pos h0, hcS, tr_top hD t al ev hS, hn.mpr h0.1, hm.mpr h0.2]
+    simp [SameItems]
+  rw [if_neg h0]
+  by_cases h1 : n = 0 ∨ m = 0
+  · rw [if_pos h1, hcS]
+    refine iff_of_false (tr_bottom hD t al ev S a) ?_
+    rintro ⟨_, hs⟩
+    unfold SameItems at hs
+    split at hs
+    · exact h0 (by have := hlen' (by simpa using congrArg List.length hs); omega)
+    · rcases h1 with h1 | h1
+      · rw [hn.mpr h1] at hs
+        cases L' with
+        | nil => exact h0 ⟨h1, hm.mp rfl⟩
+        | cons j _ => simpa using hs.2 _ (List.mem_map.mpr ⟨j, List.mem_cons_self .., rfl⟩)
+      · rw [hm.mpr h1] at hs
+        cases L with
+        | nil => exact h0 ⟨hn.mp rfl, h1⟩
+        | cons i _ => simpa using hs.1 _ (List.mem_map.mpr ⟨i, List.mem_cons_self .., rfl⟩)
+  rw [if_neg h1]
+  have hL : L ≠ [] := fun h => h1 (.inl (hn.mp h))
+  have hL' : L' ≠ [] := fun h => h1 (.inr (hm.mp h))
+  obtain ⟨i0, hi0⟩ := List.exists_mem_of_ne_nil L hL
+  by_cases hl : c.dom = "LIST.List"
+  · rw [if_pos hl]
+    have hs : ∀ X Y : List (List M), SameItems (decide (c.dom = "LIST.List")) X Y ↔ X = Y := fun X Y => by
+      simp [SameItems, hl]
+    rw [hs]
+    by_cases hnm : n = m
+    · rw [if_pos hnm, ← hlen hnm, tr_andOne (by simpa using hL)]
+      rw [← hlen hnm] at hF
+      constructor
+      · intro h
+        have h1 := fun i hi => (Q "E" i "F" i (hE i hi)).mp (h _ (List.mem_map.mpr ⟨i, hi, rfl⟩))
+        exact ⟨(h1 i0 hi0).1, List.map_congr_left fun i hi => (h1 i hi).2⟩
+      · rintro ⟨hin, he⟩ p hp
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hp
+        exact (Q "E" i "F" i (hE i hi)).mpr ⟨hin, List.map_inj_left.mp he i hi⟩
+    · rw [if_neg hnm, hcS]
+      exact iff_of_false (tr_bottom hD t al ev S a)
+        (fun h => hnm (hlen' (by simpa using congrArg List.length h.2)))
+  · rw [if_neg hl]
+    have hs : ∀ X Y : List (List M), SameItems (decide (c.dom = "LIST.List")) X Y ↔
+        ((∀ x ∈ X, x ∈ Y) ∧ ∀ y ∈ Y, y ∈ X) := fun X Y => by simp [SameItems, hl]
+    rw [hs, tr_andOne (by simpa using fun h : L = [] => (hL h).elim)]
+    constructor
+    · intro h
+      have h1 := fun i hi => (hR "E" "F" L L' hL' hE i hi).mp
+        (h _ (List.mem_append_left _ (List.mem_map.mpr ⟨i, hi, rfl⟩)))
+      have h2 := fun j hj => (hR "F" "E" L' L hL hF j hj).mp
+        (h _ (List.mem_append_right _ (List.mem_map.mpr ⟨j, hj, rfl⟩)))
+      refine ⟨(h1 i0 hi0).1, fun x hx => ?_, fun y hy => ?_⟩
+      · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+        obtain ⟨_, j, hj, e⟩ := h1 i hi
+        exact List.mem_map.mpr ⟨j, hj, e.symm⟩
+      · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hy
+        obtain ⟨_, i, hi, e⟩ := h2 j hj
+        exact List.mem_map.mpr ⟨i, hi, e.symm⟩
+    · rintro ⟨hin, h1, h2⟩ p hp
+      rcases List.mem_append.mp hp with hp | hp
+      · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hp
+        obtain ⟨j, hj, e⟩ := List.mem_map.mp (h1 _ (List.mem_map.mpr ⟨i, hi, rfl⟩))
+        exact (hR "E" "F" L L' hL' hE i hi).mpr ⟨hin, j, hj, e.symm⟩
+      · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
+        obtain ⟨i, hi, e⟩ := List.mem_map.mp (h2 _ (List.mem_map.mpr ⟨j, hj, rfl⟩))
+        exact (hR "F" "E" L' L hL hF j hj).mpr ⟨hin, i, hi, e.symm⟩
+
 end
 
 end CollDistinctSem
