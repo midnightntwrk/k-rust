@@ -1485,7 +1485,19 @@ misunderstanding = "a test mutation"
                 "{document:#}"
             );
             let slots = &row["executed"][0]["slots"];
-            assert_eq!(slots["exit-stop"]["sides"]["mutant"], json!([]), "{row:#}");
+            // The exit-stop kill's whole slot, with both sides: the baseline's one end is
+            // `normal` under the flow's all-normal classifier, and the mutant has none. A flow has
+            // no exit-code cell, so no start is the one way its exit stop tells sides apart, and
+            // this is the test that pins the slot's `sides` evidence (it was also pinned by the
+            // divide fixture until kink R1-UNDEF-REVERT made that mutant equivalent).
+            assert_eq!(
+                slots["exit-stop"],
+                json!({
+                    "outcome": "distinguish",
+                    "sides": {"baseline": ["normal"], "mutant": []}
+                }),
+                "{row:#}"
+            );
             assert_eq!(
                 slots["whole-term"]["sides"]["mutant"]["final_configurations"], 0,
                 "{row:#}"
