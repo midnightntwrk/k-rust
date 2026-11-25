@@ -45,3 +45,9 @@ name = "rest"
 statement = "The text does not choose: in each interpretation replace at a negative count takes some value or none (replace is not total), and the text holds of it only what holds under every choice."
 answer = 'replace("aaa", "a", "b", -1) is what each interpretation gives: a string, or none.'
 consequence = "A consumer may compute replace only at a count of at least 0; elsewhere a value it computes is one interpretation's, not the text's."
+
+[default]
+parameter = "replace-negative-count"
+reading = "no-value"
+decided_by = "KCore"
+reason = "At kk:t175-replace-negative-count, replace is declared function and not total and both a value and none are consistent with its sentences at a negative count, so no-value chooses no string no sentence names; the default names a hypothesis and discharges nothing."
