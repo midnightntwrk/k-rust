@@ -1648,10 +1648,12 @@ def convSentences (k : Kore.Definition) : List Item :=
 
 /-- The text's theory: its kept written sentences, the conventions, the schemas of t405's hooks
 and of t34 (2)(c)'s distinct collections (`hookSpec`, infinite), and the closure at every sort of the text that reads no App'
-(`closureSchema`). -/
+(`closureSchema`).
+The encoding includes `dvArityAll` because KORE assigns `\dv{S}(L)` sort S.
+Every spelling must therefore denote inside S, including spellings absent from the text. -/
 def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨
-    closureSchema k .appliedBlocks true φ
+    closureSchema k .appliedBlocks true φ ∨ KoreAML.dvArityAll φ
 
 /-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four;
 kk:t214-eq-nonexec-owise's two. -/
@@ -1806,7 +1808,7 @@ theorem closureSchema_noRule (k : Kore.Definition) (S : Kore.KSort)
     specFull k (axiomItem k ⟨0, "kk:t02-step-successors",
       ⟨[], .implies S (.next S (ev "Y" S)) (.bottom S), []⟩⟩).pat := by
   have hfree : closureFree (rules k) S = true := by simp [closureFree, h]
-  exact Or.inr (Or.inr ⟨S, hS, Or.inr ⟨_, hfree, closureAxiom_of_noRules _ .appliedBlocks _ h, rfl⟩⟩)
+  exact Or.inr (Or.inr (Or.inl ⟨S, hS, Or.inr ⟨_, hfree, closureAxiom_of_noRules _ .appliedBlocks _ h, rfl⟩⟩))
 
 /-- The closure at a sort of the text, where it is formed and reads no App', is in the text's
 theory: at the sorts with rules too. -/
@@ -1814,7 +1816,7 @@ theorem closureSchema_specFull (k : Kore.Definition) (S : Kore.KSort)
     (hS : groundSort k.sortDecls S = true) (hfree : closureFree (rules k) S = true)
     {ax : Kore.Axiom} (h : closureAxiom? (rules k) .appliedBlocks S = some ax) :
     specFull k (axiomItem k ⟨0, "kk:t02-step-successors", ax⟩).pat :=
-  Or.inr (Or.inr ⟨S, hS, Or.inr ⟨ax, hfree, h, rfl⟩⟩)
+  Or.inr (Or.inr (Or.inl ⟨S, hS, Or.inr ⟨ax, hfree, h, rfl⟩⟩))
 
 /-- `stepOpen` and `stepUnformed` part the pending rule and closure sentences. -/
 theorem stepOpen_no_unformed (k : Kore.Definition) :

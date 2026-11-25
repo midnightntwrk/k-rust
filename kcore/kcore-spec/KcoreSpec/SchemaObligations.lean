@@ -12,7 +12,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 
 | Kind | Class | Sentence or obstruction |
 | --- | --- | --- |
-| Literal arity (Kore/Gamma.lean:176) | C | G-dv-arity occurs at each literal in an axiom of the text, even a dropped axiom (Kore/Translate.lean:452–461, Spec.lean:363). G-sorts (Kore/Translate.lean:352) entails the whole schema if every sort constructor takes a parameter. With a ground sort, a fresh literal can escape its carrier. |
+| Literal arity (Kore/Gamma.lean:176) | E | The encoding in `specFull` contains G-dv-arity at every spelling. |
 | Hook graph (Faithful.lean:353–359) | N | The literal equations and negative ceils in reach (Spec.lean:526–543,569–572), SET nilpotence and the sorted conditional branches (Spec.lean:894–903) cover particular operations and inputs. Even a successful literal equation compares its sides only inside its result sort (FaithfulTr.lean:279). |
 | Parameter graph (Faithful.lean:360–365) | N | The arity of the declaration (Kore/Translate.lean:359) bounds the result. At an unimplemented non-raw parameter, `paramVal` reads the supplied interpretation (Evaluation.lean:237). No theory member assigns that interpretation to the parameter. |
 | Value item (Faithful.lean:366–367) | N | Int, Bool and String have sorted singleton sentences (Spec.lean:604,621,655,771). Neither those nor constructor functionality (Spec.lean:456, SpecConv.lean:1692) ensure that every ground value denotes a singleton in the AML universe. |
@@ -22,8 +22,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 
 ## Discharged obligations
 
-* `dvArity_of_writtenLiteral` puts each checked spelling directly in the theory.
-  `schemaDvArity_of_noGroundSorts` gives `SchemaDvArity` for **all** spellings under `noGroundSorts`.
+* `schemaDvArity` gives `SchemaDvArity` for every text and every spelling.
 * `graph_of_literalGraphCheck` gives a positive hook or parameter graph at the checked tuple.
   `literalGraphCheck` checks the applied head's arity, the sorted equation for the proposed result, and arity for every argument and result literal at its declared sort.
   The equation may come from an in-reach hook declaration or a finite theory sentence. The theorem applies when the proposed result is the one returned by `hook` or `paramVal`.
@@ -35,7 +34,11 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   `exists_not_fails_of_functionsCovered` eliminates the equation disjunct under `functionsCovered`, using `EmptyInh.sortPreds_noFail` for generated predicates.
   Together `schemaFallback_of_checks` gives the entire `SchemaFallback`. Both checks run beside the tie and inspect declarations and clause syntax.
 
-## One text and model witnessing the gaps
+## Historical countermodel for the finite literal encoding
+
+The interpretation below witnesses the L29 gaps before universal arity entered `specFull`.
+The extra element ω now violates G-dv-arity at "4" and "5".
+Removing ω from the literal denotations preserves the parameter and fallback counterexamples.
 
 Take empty reading lists and the following module, with no axioms, aliases or other declarations.
 
@@ -119,35 +122,10 @@ theorem dvArity_of_writtenLiteral {lit : String} (h : writtenLiteral k lit = tru
   refine ⟨lit, List.mem_eraseDups.mpr ?_, rfl⟩
   simpa [writtenLiteral, List.any_eq_true, List.mem_flatMap] using h
 
-/-- Without a nullary sort constructor, the empty set is closed under every sort constructor. -/
-def noGroundSorts (k : Kore.Definition) : Bool :=
-  k.sortDecls.all fun d => !d.params.isEmpty
-
-/-- G-sorts then makes the guard of every literal arity false. -/
-theorem schemaDvArity_of_noGroundSorts (h : noGroundSorts k = true) :
-    SchemaDvArity Rs Cs Hs k c := by
-  rintro M _ I hI _ ⟨lit, rfl⟩ _ e m
-  have hD : DefOK I := defOK_of (sat_definedness hI)
-  have hs : I ⊧ᴵ (sortsItem k.sortDecls).pat := by
-    apply hI _ (theory_signature ?_)
-    simp only [Theory.ofDefinition, List.mem_append, List.mem_singleton]
-    exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr trivial))))
-  intro hg
-  have hσ := (interp_member hD).mp (show (sortGuard ⟨1⟩).interpret I e m from hg)
-  have hmu := ((interp_equal hD).mp (hs e m) _).mp hσ
-  apply False.elim
-  apply hmu (fun _ => False)
-  intro a ha
-  obtain ⟨_, hφ, hφa⟩ := TieUnion.interp_disjList.mp ha
-  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hφ
-  obtain ⟨_, _, _, hargs, _⟩ := (interp_appList _ _ _).mp hφa
-  have hp := List.all_eq_true.mp h d hd
-  cases he : d.params with
-  | nil => simp [he] at hp
-  | cons x xs =>
-    rw [he, List.map_cons] at hargs
-    cases hargs with
-    | cons hfirst _ => exact hfirst
+/-- The encoding bounds every spelling in every model of the text. -/
+theorem schemaDvArity : SchemaDvArity Rs Cs Hs k c := by
+  intro M _ I hI φ hφ _
+  exact hI φ (.inl (.inr (.inr (.inr hφ))))
 
 /-- Every fixed hook capable of a silent point has a detached head in this text. -/
 def silentHooksDetached (k : Kore.Definition) : Bool :=

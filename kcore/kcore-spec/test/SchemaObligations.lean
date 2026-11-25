@@ -22,10 +22,10 @@ private def sem : Semantics :=
 private def square (k : Kore.Definition) (result : Int) :=
   literalGraphCheck [] [] k sem intPow [(Srt.int, .int 2), (Srt.int, .int 2)] Srt.int (.int result)
 
--- The countermodel's text retains power and Int but gives no literal any arity item.
+-- The original countermodel's text retains power and Int and writes no literal.
 #guard (text (intDecl ++ powerDecl ++ "hooked-symbol p{}() : SortInt{} [hook{}(\"USER.p\")]\n" ++
   "symbol f{}() : SortInt{} [function{}()]")).map (fun k =>
-    !noGroundSorts k && !silentHooksDetached k && !writtenLiteral k "4" &&
+    !silentHooksDetached k && !writtenLiteral k "4" &&
     !literalOneCheck [] [] k "Int" "4" && !literalApartCheck [] [] k "Int" "4" "5" && !square k 4) == some true
 
 -- The arities are collected from the written literals. The singleton, apartness and power equation
@@ -35,7 +35,9 @@ private def square (k : Kore.Definition) (result : Int) :=
   !literalApartCheck [] [] k "Int" "4" "04" && square k 4 && !square k 5) == some true
 
 #guard (text (intDecl ++ powerDecl ++ observed "2")).map (fun k => !square k 4) == some true
-#guard (text "sort F{T} []").map (fun k => noGroundSorts k && silentHooksDetached k) == some true
+#guard (text "sort F{T} []").map silentHooksDetached == some true
+
+example (k : Kore.Definition) (c : Semantics) : SchemaDvArity [] [] [] k c := schemaDvArity
 
 private def unary : Clause :=
   { vars := [Srt.int], pats := [.var 0], req := none, pre := .top, rhs := .var 0, ens := none }
