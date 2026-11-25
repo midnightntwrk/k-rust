@@ -162,16 +162,18 @@ lean = "KCore's Lean states no start: specSound_of_tieCheck holds at every step 
 [[parameter]]
 name = "int-pow-negative"
 entry = "kk:t202-int-pow-negative"
-default = "no-value"
-reason = "^Int is declared function and not total, so at most one value (kk:t244-eq-many-valued-no-functional) and no sentence asks for one at a negative exponent. no-value is the reading an executor can take without choosing an integer no sentence names; integer-power at |A| = 1 stays a reading. A default names a hypothesis; it discharges nothing."
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+reason = "At |A| = 1 the power at a negative exponent is an integer (1, or -1 at an odd exponent), and integer-power is the reading under which domains.md:1228's \"exponentiation of two integers\" states it (kk:t202-int-pow-negative (6), t405 B's first kind): the policy picks integer-power there. At |A| > 1 and at A = 0 no integer is the power, so no reading states a value, and the policy picks no-value, choosing no integer no sentence names (^Int is function and not total: at most one value, kk:t244-eq-many-valued-no-functional). Each pick is the reading of one K sentence or the absence of any. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); at |A| = 1 too, so KCore's Lean does not yet follow the integer-power pick"
 
 [[parameter]]
 name = "int-powmod-negative"
 entry = "kk:t208-int-powmod-negative"
-default = "no-value"
-reason = "Every reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C, so this point is answered by the reading int-pow-negative takes, never independently: no-value here exactly where int-pow-negative's default is no-value. A default names a hypothesis; it discharges nothing."
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+reason = "Every reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C (kk:t208-int-powmod-negative), so this point is answered by int-pow-negative's pick at the same A and B, never independently: integer-power at |A| = 1 (the remainder of 1, or of -1 at an odd exponent, by C), no-value elsewhere. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); an executor must answer this point by int-pow-negative's reading (one reading for both)"
 
