@@ -1,0 +1,173 @@
+id = "t436-nontoken-prec"
+kind = "text"
+subject = '''An ordinary production, not a token production, that writes a prec attribute of negative value, Bar ::= "ab" "!" [prec(-1)], beside Name ::= r"[ab]+" [token, prec(1)], which matches the keyword ab at its whole length, in a module whose program sort Pgm ::= key(Bar) | name(Name) observes how ab lexes: what prec means on a production without the token attribute, and whether that production's keywords are literals that write no prec attribute, kk:t432-literal-before-regex's case.'''
+rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex"]
+
+[text]
+files = ["t436-nontoken-prec.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = '''The text is valid, prec being ignored on Bar's production; kompile 7.1.337 refuses it with "Inconsistent token precedence detected", located at Bar's "ab" "!" [prec(-1)], a production without the token attribute, and delivers no text. No sentence of K's text makes a prec attribute on an ordinary production an error, or gives it an effect there.'''
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text is valid. The prec attribute has an effect on token productions only and is ignored on a production without the token attribute, so Bar's prec(-1) gives its keyword ab no precedence: ab is a literal whose production specifies no precedence, kk:t432-literal-before-regex's case, and it is taken ahead of Name's r"[ab]+" at precedence 1, which matches it at equal length. In the program parser the program key(ab !) parses, ab Bar's keyword, and name(ab) does not parse; every other string of a and b, such as ba, is a token of sort Name, and name(ba) parses. No value of the ignored attribute, -1 or another, changes this. The ruling states nothing of a negative precedence on a token production.'''
+reason = '''
+(1) What is in view. As at kk:t432-literal-before-regex, point (1), from the same sentences: the text's one module imports nothing and is the main syntax module (05_modules/README.md:131-133; 02_basics/README.md:53-55; kk:t428-token-two-prec, point (2)), its configuration declaration takes the place of DEFAULT-CONFIGURATION (kast.md:520-521), and DEFAULT-LAYOUT brings regular expressions of comments and whitespace only (kast.md:503-505, 510-514). In the program parser the string ab is matched at its whole length by Bar's terminal and by Name's r"[ab]+" at prec(1), and by nothing else; the regular expression does not match the terminals key, name and !, whose first characters are outside its class. Bar's production does not carry the token attribute; Name's does. The text holds no rule. The statement is of the program parser.
+(2) Where prec is not ignored. Each attribute has a type, which describes where it may occur (user_manual.md:2996-2997): the syntactic category to which it can be attached where it has some semantic effect (user_manual.md:3020-3022). The index's Type column names the categories where the attribute is not ignored (user_manual.md:3128), and gives prec(_) the Type token (user_manual.md:3067). token is not one of the values the legend lists, the attribute types it names and their shorthands (user_manual.md:3002-3011, 3129-3138), among which production, prod, is the category of every production. It names a part of that category, the token productions, the only productions of which K's text states an effect of prec: when the lexer has to choose between two different tokens of equal length, token productions with higher precedence are tried first, the default being zero where no prec attribute is specified (user_manual.md:683-686); the prec section, to which the index refers, speaks of nothing else, and the tutorial's lexer orders by prec the regular expressions it finds ambiguous (03_parsing/README.md:107-109). A token production is one that carries the token attribute, of a regular expression or of a literal (03_parsing/README.md:362-365, 379-380), and a literal written with that attribute is parsed as a token instead of as a symbol (03_parsing/README.md:388-389). Bar's production carries no token attribute, so its prec is attached outside the category where the attribute is not ignored: it is ignored there (user_manual.md:3128).
+(3) No other effect of prec on a production. K's text orders productions in the parse by other attributes and declarations: priority by > and syntax priority, associativity by left, right and non-assoc, and the remaining disambiguation by prefer and avoid (user_manual.md:767-769, 775-777, 857-858), each its own attribute or declaration, prefer one of type prod in the index (user_manual.md:3068), as priority(_) is one of type rule (user_manual.md:3069). Every production K's manual, tutorial and builtin modules write with a prec attribute carries the token attribute, as #LowerId's, KLabel's and Float's do (kast.md:63-66, 84-86; domains.md:1495-1497; user_manual.md:702-710): none of K's texts writes prec on an ordinary production, and none gives it there an effect of its own.
+(4) The keyword. The prec attribute being ignored on Bar's production, the production specifies no precedence, and its terminal ab is a literal whose production specifies none, a keyword: kk:t432-literal-before-regex rules that such a literal is taken ahead of a regular expression that matches it at equal length, whatever the regular expression's precedence. A literal token production that writes its own prec attribute, where that attribute is not ignored (user_manual.md:3067, 3128), is a case that ruling leaves open; Bar's production is no token production, so that case does not arise here.
+(5) The value. The manual writes the attribute prec(N) (user_manual.md:681-682) and gives N no range; the precedences K's texts write are 1, 2 and 3 (kast.md:63-66, 84-86; domains.md:1495-1497) besides the default zero. On Bar's production the attribute is ignored, so no value of N, -1 or any other, has an effect, and the ruling turns on none. An attribute recognized by the index is no error where it is ignored: unrecognized attributes are reported as an error (user_manual.md:3020), and prec(_) is in the index (user_manual.md:3067).
+(6) Readings set aside.
+- prec on an ordinary production places that production's keywords in the order of user_manual.md:683-686 at the precedence it writes, ab at -1 tried after Name's regular expression at 1, so that name(ab) parses and key(ab !) does not. The order's sentence ranks token productions, and Bar's is none ((2)). That K produces a token for each terminal (03_parsing/README.md:350-352) makes ab a token the lexer gives, not Bar's production a token production: a terminal of a production without the token attribute is part of a symbol (03_parsing/README.md:388-389).
+- The text is invalid, prec standing where it has no effect: an attribute outside its type is ignored (user_manual.md:3128), not reported as an error, which is said of unrecognized attributes (user_manual.md:3020).
+(7) The text. ab is lexed as Bar's keyword: key(ab !) parses to the constant of sort Bar, and name(ab) does not parse, as sharp(foo) does not in user_manual.md:673-679. A string of a and b that no literal spells is a token of sort Name. Name is a sort inhabited by domain values with no constructor (user_manual.md:610-612), Bar has its one constructor, and the text is valid.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:131-133 (K 7.1.337)"
+quote = "The main syntax module, as well as all the modules it imports recursively, are used to create the parser for programs that you use to parse programs that you execute with `krun`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:53-55 (K 7.1.337)"
+quote = "[Warning] Compiler: Could not find main syntax module with name LESSON-02-A-SYNTAX in definition. Use --syntax-module to specify one. Using LESSON-02-A as default."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:520-521 (K 7.1.337)"
+quote = "If the user has no configuration declaration in their seamantics, the below configuration declaration will be implicitly imported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:503-505 (K 7.1.337)"
+quote = "However, this module will be implicitly imported if no productions are declared of sort `#Layout`. This module will also be used for the purposes of parsing K rules."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:510-514 (K 7.1.337)"
+quote = "module DEFAULT-LAYOUT syntax #Layout ::= ... endmodule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2996-2997 (K 7.1.337)"
+quote = "Each attribute also has a type which describes where it may occur."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3020-3022 (K 7.1.337)"
+quote = "Unrecognized attributes are reported as an error. When we talk about the *type* of an attribute, we mean a syntactic category to which an attribute can be attached where the attribute has some semantic effect."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3128 (K 7.1.337)"
+quote = "`Type` - the syntactic categories where this attribute is *not* ignored;"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3067 (K 7.1.337)"
+quote = "| `prec(_)` | token | all | [`prec` attribute](#prec-attribute) |"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3002-3011 (K 7.1.337)"
+quote = "1. `module` attributes - may appear immediately after the `module` keyword 2. `sort` attributes - may appear immediately after a sort declaration 3. `production` attributes - may appear immediately after a BNF production alternative"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3129-3138 (K 7.1.337)"
+quote = "the possible values are the types mentioned above or shorthands: 1. `all` - short for any type except `cell` 2. `mod` - short for `module` 3. `sort` 4. `prod` - short for `production` 5. `rule` 6. `ctxt` - short for `context` or `context alias` 7. `claim` 8. `cell`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:107-109 (K 7.1.337)"
+quote = "Flex looks for the longest possible match of a regular expression in the input. If there are ambiguities between two or more regular expressions, it will pick the one with the highest `prec` attribute."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:362-365 (K 7.1.337)"
+quote = "K allows you to define **token** productions, which consist ... followed by the `token` attribute."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:379-380 (K 7.1.337)"
+quote = "let us mention that it is also possible to define tokens that do not use regular expressions."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:388-389 (K 7.1.337)"
+quote = "Here, we declare `main` as a token of sort `Id`. Instead of being parsed as a symbol, it gets parsed as a token, generating a typed string in the AST."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:350-352 (K 7.1.337)"
+quote = "So far we have seen how to define the grammar of a language and we have implicitly been using K's automatic lexer generation to produce a token for each terminal in our grammar."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:767-769 (K 7.1.337)"
+quote = "If multiple parses remain, they might be resolved by further disambiguation such as via the `prefer` and `avoid` attributes"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:775-777 (K 7.1.337)"
+quote = "Priority is specified in K grammars by means of one of two different mechanisms. The first, and simplest, simply replaces the `|` operator in a sequence of K productions with the `>` operator."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:857-858 (K 7.1.337)"
+quote = "For this purpose, we introduce the equivalent `syntax priority`, `syntax left`, `syntax right`, and `syntax non-assoc` declarations."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3068 (K 7.1.337)"
+quote = "| `prefer` | prod | all | [Symbol priority and associativity](#symbol-priority-and-associativity) |"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3069 (K 7.1.337)"
+quote = "| `priority(_)` | rule | all | [`owise` and `priority` attributes](#owise-and-priority-attributes) |"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:63-66 (K 7.1.337)"
+quote = '''module BUILTIN-ID-TOKENS syntax #LowerId ::= r"[a-z][a-zA-Z0-9]*" [prec(2), token] syntax #UpperId ::= r"[A-Z][a-zA-Z0-9]*" [prec(2), token] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:84-86 (K 7.1.337)"
+quote = '''| #LowerId [token] | r"[#a-z][a-zA-Z0-9]*" [token, prec(1)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1495-1497 (K 7.1.337)"
+quote = '''syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:702-710 (K 7.1.337)"
+quote = '''imports BUILTIN-ID-TOKENS syntax NameWithUnderbar ::= r"[a-zA-Z][A-Za-z0-9_]*" [prec(1), token] | #UpperId [token] | #LowerId [token] syntax NameWithSharp ::= r"[a-zA-Z][A-Za-z0-9_#]*" [prec(1), token] | #UpperId [token] | #LowerId [token] syntax Pgm ::= underbar(NameWithUnderbar) | sharp(NameWithSharp)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Inconsistent token precedence detected"
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent token precedence detected", located at Bar's "ab" "!" [prec(-1)], the message it gives at kk:t433-literal-own-prec-before-regex for a literal token production that writes a prec attribute: it reads the attribute on a production without the token attribute. A copy of the text with prec(2) in place of prec(-1) is refused with the same message, and one whose Bar's production writes no prec attribute is accepted, so the refusal is not of the negative value. An observation of one release, no part of the reason.'''
