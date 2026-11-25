@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t432-literal-before-regex.k": "71a8746202fffeb99a7712f3b4f83ab528faa87ac132957308fc0b9b097b3dad"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t432-literal-before-regex.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "fa63c303f290e53c9880aaf0c149f7deb0bb7903bd9485d05a3f91c21254dcb0",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

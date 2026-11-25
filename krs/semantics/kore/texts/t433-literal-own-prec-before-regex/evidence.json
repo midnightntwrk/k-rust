@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "06a7c6cfdc85933f0a9b8c1187632e9ee82c05eeddd1b100e12814feeaf97e33",
+  "t433-literal-own-prec-before-regex.k": "9b537bc3b4129cf879eb03cc087fe98cc7ba5c0403fa4f070d260365f152acea"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t433-literal-own-prec-before-regex.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(t433-literal-own-prec-before-regex.k)\n\tLocation(4,17,4,39)\n\t4 |\t  syntax Kw ::= \"abc\" [token, prec(1)]\n\t  .\t                ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT433-LITERAL-OWN-PREC-BEFORE-REGEX-SYNTAX in definition.  Use --syntax-module\nto specify one. Using T433-LITERAL-OWN-PREC-BEFORE-REGEX as default.",
+  "release": "K v7.1.337"
+ }
+}

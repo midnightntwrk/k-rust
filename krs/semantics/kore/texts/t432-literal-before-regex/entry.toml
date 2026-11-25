@@ -1,0 +1,187 @@
+id = "t432-literal-before-regex"
+kind = "text"
+subject = '''A literal that writes no prec attribute beside a regular expression of higher precedence that matches it at its whole length: the keyword of Kw ::= "abc" and the literal token Lit ::= "xyz" [token], each beside Name ::= r"[a-cx-z]+" [token, prec(2)], in a module whose program sort Pgm ::= kw(Kw) | lit(Lit) | name(Name) observes how each lexes: whether such a literal is taken ahead of an equal-length regular expression whatever the regular expression's precedence. A literal token production that writes its own prec is kk:t433-literal-own-prec-before-regex's point.'''
+rests_on = ["kk:t428-token-two-prec"]
+
+[text]
+files = ["t432-literal-before-regex.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text is valid. In the program parser a literal whose production writes no prec attribute, the literal of an ordinary production (a keyword) and the literal of a token production alike, is taken ahead of a regular expression that matches it at equal length, whatever the regular expression's precedence. abc is lexed as Kw's keyword and xyz as a token of sort Lit, though Name's r"[a-cx-z]+" at precedence 2 matches each: the programs kw(abc) and lit(xyz) parse, and name(abc) and name(xyz) do not. Every other string the regular expression matches, such as cab, is a token of sort Name, and name(cab) parses. The ruling states nothing of a literal token production that writes its own prec attribute.'''
+reason = '''
+(1) What is in view. Programs are parsed by the main syntax module and the modules it imports recursively (05_modules/README.md:131-133). The text holds one module, T432-LITERAL-BEFORE-REGEX, which imports nothing; it holds no T432-LITERAL-BEFORE-REGEX-SYNTAX, and the main module is taken in its place (02_basics/README.md:53-55; kk:t428-token-two-prec, point (2)). It declares a configuration, so DEFAULT-CONFIGURATION, imported only where there is none (kast.md:520-521), is not; the declaration generates the productions of its cell (kast.md:293-295), whose terminals are the cell's tags (kast.md:275). DEFAULT-LAYOUT is imported, no production of sort #Layout being declared (kast.md:503-505), and its regular expressions match comments and whitespace (kast.md:510-514). Nothing else enters, as at kk:t428-token-two-prec, point (2): no cell carries a stream attribute, no production is strict, no sort carries the locations attribute. So each of abc and xyz is matched at its whole length by its own literal and by Name's r"[a-cx-z]+" at precedence 2, and by nothing else; the regular expression does not match the terminals kw, lit and name, whose first letters k, l and n are outside its classes. Neither Kw's production nor Lit's writes a prec attribute. The statement is of the program parser.
+(2) The lexer chooses before the parse. The input string is lexed into a token stream, and the token stream is parsed (user_manual.md:240-243). When the lexer has to choose between two different tokens of equal length (user_manual.md:684-685), it does not take into account which production a token is parsed for, so that a program needing the token not chosen does not parse (user_manual.md:673-679). A literal and a token of a regular expression's production are two different tokens, whatever is open of two literals that spell one string; so at abc the lexer gives the literal or a token of sort Name, not both for the parse to choose between. Programs and rules are both parsed by the inner syntax (03_parsing/README.md:15-19), and the manual's lexing sentences speak of the inner parser (user_manual.md:679), so what (3) and (4) find of the lexer in a rule and in a program is one lexer's.
+(3) A keyword, by the manual's prec example. BUILTIN-ID-TOKENS defines #UpperId and #LowerId at prec(2) (user_manual.md:688-689; kast.md:63-66). The manual's program imports it and declares two regular expressions at prec(1) that match every lower-case name, with Pgm ::= underbar(NameWithUnderbar) | sharp(NameWithSharp) (user_manual.md:702-710). The keyword underbar is matched at its whole length by #LowerId at 2 and by both regular expressions at 1, and the manual gives the parse underbar(#token("foo", "NameWithUnderbar")) (user_manual.md:695-699): underbar is lexed as the keyword. In the manual's first program the keywords meet the two regular expressions at the default zero (user_manual.md:667-670), and the one program that fails, fails at foo, not at its keyword (user_manual.md:676-679).
+(4) A literal token, by K's library. K's text includes its library: kast.md and domains.md are integral to defining semantics in K and are required by every definition (prelude.md:8-9, 19-20). A reading under which the library's own rules do not parse is refuted by them, as a reading that contradicts a sentence of the manual is. Bool ::= "true" [token] has the default zero (domains.md:1091-1095), and BOOL-COMMON, which imports it, holds the rule notBool true => false (domains.md:1097-1099, 1134-1138). Rules are parsed with their module's syntax enriched with the basic syntax of K (05_modules/README.md:105-107): the module K, to be used to parse semantic rules, imports KSEQ-SYMBOLIC, which imports KSEQ, which imports KAST, which imports BUILTIN-ID-TOKENS (kast.md:450-452, 201-202, 95-96, 73-77). There true is matched at its whole length by #LowerId at 2 and by KLabel's r"[#a-z][a-zA-Z0-9]*" at 1 (kast.md:63-66, 84-86). notBool takes a Bool (domains.md:1120). A token of sort #LowerId or KLabel cannot stand there: #LowerId enters the rule syntax only as a KLabel (kast.md:85), and a KLabel only as the head of KLabel "(" KList ")" (kast.md:79-81), which needs the parenthesis the rule does not write after true. Had the lexer given true either regular expression's sort, the rule would not parse, by (2). So true is lexed as Bool's literal token.
+(5) From the cases to the rule. Precedence enters lexing through one sentence: when the lexer has to choose between two different tokens of equal length, token productions with higher precedence are tried first, and the precedence is zero where no prec attribute is specified (user_manual.md:683-686). If that order placed a literal against a regular expression, the keyword underbar and Bool's true would stand at zero, the one value K's text gives an unspecified precedence, below #LowerId at 2, and (3) and (4) refute it. So the order does not place a literal that specifies no precedence against a regular expression. Such a literal has no precedence of its own but that zero, so no value of the regular expression's precedence, 2 in those cases or any other, ranks it above the literal: a regular expression's precedence orders only through user_manual.md:683-686. Between the two the lexer gives the literal, the one choice K's texts make in each case they write. Every literal in those cases writes no prec attribute, so they decide nothing of a literal token production that writes its own. This agrees with what the prec attribute is for: K cannot calculate inclusions and intersections between regular expressions, and the attribute supplies them (user_manual.md:681-682); the tutorial's lexer picks the highest prec among ambiguous regular expressions (03_parsing/README.md:107-109).
+(6) Readings set aside.
+- Literal-first only up to the precedences the examples write, the literal having some rank of its own above 2 that a regular expression of a higher precedence outranks. No sentence gives an unspecified precedence any value but zero (user_manual.md:685-686), which (3) and (4) refute in the order; a rank above 2, or any other, has no sentence.
+- The lexer gives the literal and the regular expression's token both, and the parse chooses. (2) excludes it: the two are different tokens, and the lexer's choice between them does not consult the parse.
+(7) The text. abc and xyz are lexed as their literals: kw(abc) parses to the constant abc of sort Kw and lit(xyz) to a token of sort Lit, and name(abc) and name(xyz) do not parse, as sharp(foo) does not in user_manual.md:673-679. A string the regular expression matches that no literal spells is a token of sort Name. Name and Lit are sorts inhabited by domain values with no constructor (user_manual.md:610-612), and the text is valid.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:688-689 (K 7.1.337)"
+quote = "For example, the `BUILTIN-ID-TOKENS` module defines `#UpperId` and `#LowerId` with the `prec(2)` attribute."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:702-710 (K 7.1.337)"
+quote = '''imports BUILTIN-ID-TOKENS syntax NameWithUnderbar ::= r"[a-zA-Z][A-Za-z0-9_]*" [prec(1), token] | #UpperId [token] | #LowerId [token] syntax NameWithSharp ::= r"[a-zA-Z][A-Za-z0-9_#]*" [prec(1), token] | #UpperId [token] | #LowerId [token] syntax Pgm ::= underbar(NameWithUnderbar) | sharp(NameWithSharp)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:695-699 (K 7.1.337)"
+quote = '''Furthermore, we also need to make sorts with more specific tokens subsorts of ones with more general tokens. We add the token attribute to this production so that all tokens of a particular sort are marked with the sort they are parsed as and not a subsort thereof. e.g. we get `underbar(#token("foo", "NameWithUnderbar"))` instead of `underbar(#token("foo", "#LowerId"))`'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:667-670 (K 7.1.337)"
+quote = '''syntax NameWithUnderbar ::= r"[a-zA-Z][A-Za-z0-9_]*" [token] syntax NameWithSharp ::= r"[a-zA-Z][A-Za-z0-9_#]*" [token] syntax Pgm ::= underbar(NameWithUnderbar) | sharp(NameWithSharp)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:15-19 (K 7.1.337)"
+quote = "Inner syntax refers to the parsing of **rules** and **programs**."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1120 (K 7.1.337)"
+quote = '''syntax Bool ::= "notBool" Bool'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:79-81 (K 7.1.337)"
+quote = '''| KLabel "(" KList ")" [symbol(#KApply)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:240-243 (K 7.1.337)"
+quote = "2. the input string is lexed into a token stream 3. the token stream is parsed into K terms/claims"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/prelude.md:8-9 (K 7.1.337)"
+quote = "The following files, integral to defining semantics in K, are automatically required by every definition via this file."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/prelude.md:19-20 (K 7.1.337)"
+quote = '''requires "kast.md" requires "domains.md"'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1091-1095 (K 7.1.337)"
+quote = '''module BOOL-SYNTAX imports SORT-BOOL syntax Bool ::= "true" [token] syntax Bool ::= "false" [token] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1097-1099 (K 7.1.337)"
+quote = "module BOOL-COMMON imports private BASIC-K imports BOOL-SYNTAX"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1134-1135 (K 7.1.337)"
+quote = "The remainder of this section consists of an implementation in K of the operations listed above."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1138 (K 7.1.337)"
+quote = "rule notBool true => false"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:105-107 (K 7.1.337)"
+quote = "When parsing the sentences in a module, we use the syntax **of that module**, enriched with the basic syntax of K, in order to parse rules in that module."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:450-452 (K 7.1.337)"
+quote = "// To be used to parse semantic rules module K imports KSEQ-SYMBOLIC"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:201-202 (K 7.1.337)"
+quote = "module KSEQ-SYMBOLIC imports KSEQ"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:95-96 (K 7.1.337)"
+quote = "module KSEQ imports KAST"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:73-77 (K 7.1.337)"
+quote = "module KAST imports BASIC-K imports SORT-KBOTT imports KSTRING imports BUILTIN-ID-TOKENS"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:63-66 (K 7.1.337)"
+quote = '''module BUILTIN-ID-TOKENS syntax #LowerId ::= r"[a-z][a-zA-Z0-9]*" [prec(2), token] syntax #UpperId ::= r"[A-Z][a-zA-Z0-9]*" [prec(2), token] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:84-86 (K 7.1.337)"
+quote = '''| #LowerId [token] | r"[#a-z][a-zA-Z0-9]*" [token, prec(1)]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:107-109 (K 7.1.337)"
+quote = "Flex looks for the longest possible match of a regular expression in the input. If there are ambiguities between two or more regular expressions, it will pick the one with the highest `prec` attribute."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:131-133 (K 7.1.337)"
+quote = "The main syntax module, as well as all the modules it imports recursively, are used to create the parser for programs that you use to parse programs that you execute with `krun`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:53-55 (K 7.1.337)"
+quote = "[Warning] Compiler: Could not find main syntax module with name LESSON-02-A-SYNTAX in definition. Use --syntax-module to specify one. Using LESSON-02-A as default."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:520-521 (K 7.1.337)"
+quote = "If the user has no configuration declaration in their seamantics, the below configuration declaration will be implicitly imported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:293-295 (K 7.1.337)"
+quote = "Users can also declare cells in a configuration declaration. This generates a specific set of productions that is used internally to implement the cell."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:275 (K 7.1.337)"
+quote = '''//syntax Cell ::= "<top>" #OptionalDots K #OptionalDots "</top>" [symbol(<top>)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:503-505 (K 7.1.337)"
+quote = "However, this module will be implicitly imported if no productions are declared of sort `#Layout`. This module will also be used for the purposes of parsing K rules."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:510-514 (K 7.1.337)"
+quote = "module DEFAULT-LAYOUT syntax #Layout ::= ... endmodule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 accepts the text. kast -e against the haskell-kompiled text (K v7.1.337) parses kw(abc), lit(xyz) and name(cab), and refuses name(abc) and name(xyz) (exit 113): the frontend lexes as the ruling states. An observation of one release, no part of the reason.'''
