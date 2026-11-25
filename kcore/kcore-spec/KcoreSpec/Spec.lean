@@ -885,7 +885,12 @@ def iteBranch (head : String) (B : Kore.KSort) (b : Bool) : P :=
     (appList (sym (.symbol head)) [S, sym (.dv (toString b)) ⬝ trSort [] B, x, y] ≡
       (if b then x else y))
 
-/-- t405's graph for a sort-parametric conditional (domains.md 2314–2316). -/
+/-- kk:t405-hook-attribute, ruling A and ruling.kore (2), assign the declared
+operation its specified values at the sorts of its library signature. For KEQUAL.ite
+that signature is sort-parametric (domains.md 2330), and the Boolean selects the
+branch (2314–2316, 2357–2358). A text may write the equations at K alone or omit
+both, as kk:t337-ite-pick-hook does at Foo. The hook supplies the graph at each
+carrier of the declared family. -/
 def iteSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   ∃ d ∈ symDecls k, ∃ B, iteCondition? k d = some B ∧ ∃ b, φ = iteBranch d.name B b
 
