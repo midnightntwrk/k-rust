@@ -33,6 +33,7 @@ import KcoreSpec.FaithOK
 import KcoreSpec.RightHeld
 import KcoreSpec.OvlHeldDefs
 import KcoreSpec.ParseAttr
+import KcoreSpec.RuleNumber
 import KcoreSpec.ClausePlainEx
 import KoreParser.Validity
 
@@ -233,11 +234,21 @@ inductive RefusalReason where
   | userHookedSort
   /-- A rewrite axiom's attribute that `attrVerdict` refuses at class `rule` (`ruleAttrFault?`): one
   that changes where or how the rule applies, or of no meaning any text states for a rule, or a name
-  that is no key of the construct table's E2 rows; or `owise` beside `priority{}("n")` with n other
-  than 200, two priorities of the rule (`ruleOwisePrioFault?`); or, refused by `classifyAxiom`, such an
+  that is no key of the construct table's E2 rows; or, refused by `classifyAxiom`, such an
   attribute of a rewrite axiom with a vacuous left side, which no reader of a rule reads. The detail
-  names the attribute, or both keys, and why. -/
+  names the attribute and why. -/
   | ruleAttribute
+  /-- A rewrite axiom whose marks state two or more numbers, or a `priority` attribute that states
+  none that is read, beside another rewrite axiom standing at its sort that the uniform readings of
+  those marks order differently against it (`Spec.below` answers `unsure`; `priorityGuard`). The
+  two readings give different steps there, and the entries hold them open:
+  kk:t410-two-priority-attributes (two `priority` numbers),
+  kk:t424-rewrite-owise-beside-another-priority (`owise` beside one `priority` number) and
+  kk:t409-priority-not-numeral (a `priority` attribute that is no decimal numeral). Where every
+  pair of the text's rewrite axioms is ordered alike under every reading, the axiom is read at its
+  least stated number (`Spec.Num.least`, `Spec.settled_lt_iff`). The detail cites the entry and the
+  two rules' numbers. -/
+  | priorityConflict
   /-- A quantifier or a `\floor` of a term over a sort the text may leave unconfined (no sentence
   of the text states which elements it has), in a condition: its truth at given values differs
   between models of the text. The reader refuses one over every sort but Bool: which sorts a text confines
@@ -4956,8 +4967,8 @@ def ruleEns? (a : Kore.Axiom) : Option (Option Kore.Pattern) :=
 
 /-- The first attribute of a rewrite axiom that `attrVerdict` refuses at class `rule`
 (`ruleAttribute`), with its name and why. The keys read are its unique id, label, priority, place
-and `owise` (priority 200; beside `priority{}("n")` with n other than 200 refused,
-`ruleOwisePrioFault?`); the inert ones say nothing of where or how the rule applies, and are kept
+and `owise` (the rule's number is `Spec.numOf`'s, read at its least where the whole text orders its
+rules alike under every reading, `priorityGuard`); the inert ones say nothing of where or how the rule applies, and are kept
 in the presentation (`inertRuleAttrs`, `inertArgAttrs`, with no argument or a string). -/
 def ruleAttrFault? (as : List Kore.AppPattern) : Option String :=
   as.findSome? fun ap =>
@@ -4965,22 +4976,6 @@ def ruleAttrFault? (as : List Kore.AppPattern) : Option String :=
     match attrVerdictOf .rule .ruleAttribute n with
     | .refused _ w => some s!"{n} on a \\rewrites axiom: {w}"
     | _ => none
-
-/-- A rewrite axiom carrying `owise{}()` beside `priority{}("n")` with n other than 200
-(`ruleAttribute`), with why. Each key is a mark of the rule's priority: `owise` sets it to 200,
-`priority` to n, and no sentence of the text says which holds when both are written. Where n is
-not 200 the two readings give different steps: a rule of a priority p between n and 200 (either end
-included where the other is strictly ordered) that matches the same configuration is tried before
-the rule under one reading and after it, or beside it, under the other. With n = 200 the two marks
-state the same priority and the rule is read with it. -/
-def ruleOwisePrioFault? (as : List Kore.AppPattern) : Option String :=
-  if as.any (fun ap => ap.head.ident.name == "owise") then
-    match attrStr? as "priority" with
-    | some s =>
-      if digitsVal s.toList 0 == some 200 then none
-      else some s!"owise and priority\{}(\"{s}\") on a \\rewrites axiom: owise sets the rule's priority to 200 and priority to {s}, two priorities that order the rule differently against a rule of a priority between them matching the same configuration, and no sentence of the text chooses between them"
-    | none => none
-  else none
 
 /-- The `\exists` binders heading a rewrite axiom's right side renamed apart: each binder whose
 name is one of `outer` (the names the left side and the `requires` hold) gets, with the occurrences
@@ -5087,6 +5082,18 @@ def ruleEqTrueCnjWith (ts : List Term) (cs : List Cond) : Cond :=
   if cs.isEmpty then ruleEqTrueCnj ts
   else ovlCutConj (ts.map (fun t => Cond.equals Srt.bool t (.dv Srt.bool (.bool true))) ++ cs)
 
+/-- The number a rewrite axiom is read at: the least number its marks state, 50 where they state
+none that is read (`Spec.Num.least` of `Spec.numOf`: `priority{}("N")` is N, `owise{}()` 200,
+neither 50). -/
+def rulePrio (as : List Kore.AppPattern) : Nat := (Spec.numOf as).least
+
+/-- The rule's number is written with a `priority` attribute (`RulePres.prioAttr`): some
+`priority` attribute states a number. A rule without one has 50 or `owise`'s 200. -/
+def rulePrioWritten (as : List Kore.AppPattern) : Bool :=
+  match Spec.numOf as with
+  | .unread _ => false
+  | _ => !(Spec.prioMarks as).isEmpty
+
 /-- A rewrite axiom `\rewrites(\and(lhs, req), \exists(x̄, \and(rhs, ens)))`, x̄ possibly empty and
 renamed apart from the names the left side and the `requires` hold (`rhsApart`). Refused
 `rhsOperandSort` where rhs is not `rhsSorted`. -/
@@ -5096,7 +5103,6 @@ def ruleBodyAnd (N : Names) (msrc : String) (a : Kore.Axiom) (l r0 : Kore.Patter
     rhsSortGuard r
     let ens ← need (req? en) .ruleShape
     if let some d := ruleAttrFault? a.attributes then fail .ruleAttribute d
-    if let some d := ruleOwisePrioFault? a.attributes then fail .ruleAttribute d
     -- `\top` and `\exists` in the left side as variables of the rule (`lhsBound`)
     let (lhs, vs) ← term N [] (lhsBound a.pattern l)
     -- a variable the left side does not bind (in the `requires`, the `ensures` or the right side)
@@ -5140,15 +5146,13 @@ def ruleBodyAnd (N : Names) (msrc : String) (a : Kore.Axiom) (l r0 : Kore.Patter
     let rhs := if empty then stripAs lhs else rhs
     let plain := a.attributes.filterMap fun ap =>
       if ap.sorts.isEmpty && ap.args.isEmpty then some ap.head.ident.name else none
-    -- `digitsVal`, not `String.toNat?`: the latter reaches an opaque well-founded fixpoint in
-    -- Lean v4.34.0's string iterators, which the kernel cannot unfold (test/OpaqueAudit.lean)
-    let explicit := (attrStr? a.attributes "priority").bind fun s => digitsVal s.toList 0
-    let prio := match explicit with
-      | some n => n
-      | none => if plain.contains "owise" then 200 else 50
+    -- the rule's number as `spec k` reads its marks (`Spec.numOf`), at the least stated one
+    -- (`rulePrio`); `envOf` refuses the text where that is not every uniform reading's order
+    -- (`priorityGuard`)
+    let prio := rulePrio a.attributes
     pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
           ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
-           plain.filter (· != "owise"), explicit.isSome,
+           plain.filter (· != "owise"), rulePrioWritten a.attributes,
            a.attributes.filterMap (fun ap => match ap.sorts, ap.args with
              | [], [.string v] =>
                let n := ap.head.ident.name
@@ -7748,7 +7752,7 @@ def iteNamed (n : String) : Bool :=
   | some ("Lblite", [_]) => true
   | _ => false
 
-def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
+def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
   -- the module's source, `""` without one (`srcOver`, `KCore.placeAttrs`)
   let src ← sourceOrNo m.attributes .moduleSource
   -- the module's attributes, as `attrVerdict` rules them at class `module`
@@ -8056,6 +8060,76 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     ← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← N.srtE b),
     hookFnNames⟩
 
+
+/-- The module's rewrite axioms as `spec k`'s competitor test reads them (`Spec.rules`: no
+`simplification` attribute), each named by its sentence's place, with its axiom. -/
+def statedRules (ss : List Kore.Sentence) : List (Spec.Stated × Kore.Axiom) :=
+  ss.zipIdx.filterMap fun (s, i) => match s with
+    | .axiom a => match a.pattern with
+      | .rewrites S _ _ =>
+        if Spec.hasAttr a.attributes "simplification" then none
+        else some (⟨i, !a.sortVars.isEmpty, S, Spec.numOf a.attributes⟩, a)
+      | _ => none
+    | _ => none
+
+/-- The entry that holds a number's readings open, and the numbers it states. -/
+def priorityOpenPoint : Spec.Num → String
+  | .is n => s!"the number {n}"
+  | .clash ns ow =>
+    if ow && ns.length == 1 then
+      s!"owise (200) beside priority {ns} (kk:t424-rewrite-owise-beside-another-priority)"
+    else s!"the numbers {ns ++ (if ow then [200] else [])} (kk:t410-two-priority-attributes)"
+  | .unread _ => "a priority attribute that is no decimal numeral (kk:t409-priority-not-numeral)"
+
+/-- `priorityGuard`'s refusal, at whichever of the two rules states more than one number, or none
+that is read. -/
+def priorityRefusal (rs : List (Spec.Stated × Kore.Axiom)) (r c : Spec.Stated) : Rd Unit :=
+  let b := if r.num.plain then c else r
+  let o := if r.num.plain then r else c
+  let site := match rs.find? (fun x => x.1.id == b.id) with
+    | some (_, a) => Site.sentence (.axiom a)
+    | none => .unset
+  Rd.within site (fail .priorityConflict
+    s!"a \\rewrites axiom stating {priorityOpenPoint b.num} beside one of its sort stating {priorityOpenPoint o.num}: the readings of the marks order the two rules differently, and no sentence of the text chooses between them")
+
+theorem priorityRefusal_ne_ok (rs : List (Spec.Stated × Kore.Axiom)) (r c : Spec.Stated) (u : Unit) :
+    priorityRefusal rs r c ≠ .ok u := by
+  simp [priorityRefusal, Rd.within, fail]
+
+/-- The whole-text test of the rewrite axioms' numbers (`Spec.firstOpen`, `spec k`'s own test):
+refused `priorityConflict` at the first rewrite axiom with another, standing at its sort, that the
+uniform readings of their marks order differently; at whichever of the two states more than one
+number, or none that is read. A text it passes is read with each rule at its least number
+(`rulePrio`), which is then every reading's order (`Spec.settled_lt_iff`). -/
+def priorityGuard (m : Kore.Module) : Rd Unit :=
+  match Spec.firstOpen ((statedRules m.sentences).map (·.1)) with
+  | none => pure ()
+  | some (r, c) => priorityRefusal (statedRules m.sentences) r c
+
+theorem priorityGuard_ok {m : Kore.Module} {u : Unit} (h : priorityGuard m = .ok u) :
+    Spec.firstOpen ((statedRules m.sentences).map (·.1)) = none := by
+  unfold priorityGuard at h
+  split at h
+  · assumption
+  · exact absurd h (priorityRefusal_ne_ok _ _ _ _)
+
+/-- The names of the text (`envRead`), where its rewrite axioms' numbers order them alike under
+every uniform reading (`priorityGuard`). -/
+def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
+  let E ← envRead m S
+  priorityGuard m
+  pure E
+
+/-- A text whose names are read passes `spec k`'s whole-text test of the rules' numbers. -/
+theorem envOf_settled {m : Kore.Module} {S : Scan} {E : Env} (h : envOf m S = .ok E) :
+    Spec.firstOpen ((statedRules m.sentences).map (·.1)) = none := by
+  unfold envOf at h
+  cases hE : envRead m S with
+  | error e => simp [hE, bind, Except.bind] at h
+  | ok E' =>
+    cases hg : priorityGuard m with
+    | error e => simp [hE, hg, bind, Except.bind] at h
+    | ok u => exact priorityGuard_ok hg
 
 /-- The names `parse` reads the user module's rules with (`envOf` on the scan), or `Names.empty`
 with the module's cell-collection pairs where it refuses the text before them: what `classify`
