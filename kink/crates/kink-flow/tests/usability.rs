@@ -617,19 +617,19 @@ text = 'h(opaque(1), 2)'
 
     #[test]
     #[ignore = "kink"]
-    fn an_exit_stop_kill_names_its_slot_and_both_sides() {
-        // F-09's divzero, in small: the mutant's rule applies to 1 / 0 with an undefined result
-        // where the baseline is stuck. An undefined step is no end (kink27 R1-UNDEF), so the mutant
-        // has no end where the baseline has one (`normal` under the flow's all-normal classifier):
-        // the exit stop distinguishes `["normal"]` from `[]`, and the whole final configuration 1
-        // from 0. Before the ticket the exit stop read the mutant's class `undefined-step`, and the
-        // whole term read the mutant's pre-step configuration, the baseline's stuck one, and agreed.
+    fn a_dropped_division_guard_agrees_on_both_slots() {
+        // F-09's divzero, in small: without its guard the mutant's rule's result at 1 / 0 has no
+        // value, so the rule does not apply there (t02 [ruling.kore] (3)) and the configuration
+        // is final with no successor, the baseline's stuck one (kink R1-UNDEF-REVERT): the exit
+        // stop and the whole term agree, and the mutant survives. kink27 R1-UNDEF read the step as
+        // no end and killed by the exit stop (`["normal"]` against `[]`) and the whole term; before
+        // it the exit stop read the mutant's class `undefined-step`.
         let dir = fixture("divide", "exit-stop");
         let manifest = dir.join("FLOW.toml");
         let document = search(&manifest, &dir.join("MUTATIONS.toml"));
         let row = mutation(&document, "guard-dropped");
-        assert_eq!(row["status"], "killed");
-        assert_eq!(row["killer"], "by-zero");
+        assert_eq!(row["status"], "survived");
+        assert!(row["killer"].is_null(), "{row:#}");
         // Re-pin R0c-fix-3: version 5 adds each row's `inconsistent_pairs`; re-pin L2-2-fix-1:
         // version 6 adds each row's `typing_diagnostics`; packet CACHE-ID: version 7 adds the
         // document's `kink` identity; packet CACHE-ID-fix-1: version 8 adds its `kink_build`; re-pin
@@ -651,19 +651,7 @@ text = 'h(opaque(1), 2)'
         assert_eq!(row["typing_diagnostics"], json!([]));
         assert_eq!(
             entry(&document, "guard-dropped", "by-zero")["slots"],
-            json!({
-                "exit-stop": {
-                    "outcome": "distinguish",
-                    "sides": {"baseline": ["normal"], "mutant": []}
-                },
-                "whole-term": {
-                    "outcome": "distinguish",
-                    "sides": {
-                        "baseline": {"final_configurations": 1},
-                        "mutant": {"final_configurations": 0, "kore": []}
-                    }
-                }
-            })
+            json!({"exit-stop": {"outcome": "agree"}, "whole-term": {"outcome": "agree"}})
         );
         assert_eq!(
             entry(&document, "guard-dropped", "quotient")["slots"],

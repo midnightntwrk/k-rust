@@ -111,48 +111,65 @@ kink-flow run FLOW.toml MUTATIONS.toml > run.json # exit 3
 {
   "counts": { "killed": 0, "survived": 4, "unknown": 3 },
   "mutations": [
-    { "id": "div-guard-dropped", "status": "survived", "witnesses": ["primes"] }
+    { "id": "div-guard-dropped", "status": "survived", "witnesses": ["primes"] },
+    { "id": "and-true-ignores-rhs", "status": "survived", "witnesses": ["primes"] }
   ]
 }
 ```
 
-`div-guard-dropped` deletes the guard `requires I2 =/=Int 0` of IMP's division rule, so that `I1 / 0` steps to `I1 /Int 0`, which is undefined, where the definition gets stuck.
-`primes` matches the rule (it is the mutation's witness), but it only ever divides by numbers from 2 up, so both definitions give the same result.
+`and-true-ignores-rhs` rewrites `true && B` to `true` whatever `B` is.
+`primes` matches the rule (it is the mutation's witness), but on its input both definitions give the same result.
 Fuzz the template built on it:
 
 ```sh
 cd /tmp/fuzz-imp
-kink-flow fuzz FLOW.toml TEMPLATES.toml --template primes-holes --kill div-guard-dropped --mutations MUTATIONS.toml --cases 50 > kill.json
+kink-flow fuzz FLOW.toml TEMPLATES.toml --template primes-holes --kill and-true-ignores-rhs --mutations MUTATIONS.toml --cases 50 > kill.json
 ```
 
 ```json
 {
   "stopped": null,
-  "program": { "id": "primes-holes-fz-b92f03bf", "confirmed": true, "premises": [] },
+  "program": { "id": "primes-holes-fz-f377f8ff", "confirmed": true, "premises": [] },
   "attempts": [
     {
       "candidate": {
         "case": "shrunk",
-        "kill": "removed-end",
+        "kill": "added-end",
         "holes": [
-          { "name": "M", "k-text": "0" },
+          { "name": "M", "k-text": "1" },
           { "name": "N", "k-text": "0" },
-          { "name": "I", "k-text": "0" },
+          { "name": "I", "k-text": "1" },
           { "name": "T", "k-text": "0" }
         ]
       },
-      "confirmation": { "confirmed": true, "status": "killed", "killer": "primes-holes-fz-b92f03bf" }
+      "confirmation": { "confirmed": true, "status": "killed", "killer": "primes-holes-fz-f377f8ff" }
     }
   ],
   "action": "append the [[program]] fragment to FLOW.toml…"
 }
 ```
 
-The second case killed the mutant, and shrinking moved every hole to 0. The value that matters is `I = 0`: `q = n/i` then divides by zero.
-The definition stops at `0 / 0` with no rule to apply, a final configuration. This transcript was recorded before the ruling of 2026-11-26, when the fuzz read the mutant's undefined step there as no final configuration, and so took the definition's stop for an end the mutant lacks, a *removed end*.
-That is no kill: the mutant's division rule applies at `0 / 0` and its result `0 /Int 0` has no value, and a rule enters the theory restricted to the instances whose result has a value (the result restriction, `kk:t02-step-successors` `[ruling.kore]` (3)), so in the mutant the configuration holding `0 / 0` exists and has no successor either. Rewriting goes no further there, as at a final configuration (`kk:t06-final-configuration`). Both definitions end at that configuration, so the fuzz now compares the mutant's undefined step as an end and proposes no such candidate; this changes what an existing differential verdict means, by design. A mutant whose run ends, defined or not, at another configuration than the definition's is still killed.
+On the shrunk input the mutant ends at a configuration the definition cannot reach, an *added end*: the inner loop's guard `i<=q && 1<=t` meets a true left operand and a false right one, which the mutant reads as true.
 A *removed end* is a final configuration the definition reaches and the mutant cannot; an *added end* is one the mutant reaches and the definition cannot.
 `confirmation` is kink's own `run`, made on the flow with this program as its only program: it killed the mutation.
+
+`div-guard-dropped` deletes the guard `requires I2 =/=Int 0` of IMP's division rule, so that `I1 / 0` would step to `I1 /Int 0`, which has no value.
+It survives, and no template kills it:
+
+```sh
+cd /tmp/fuzz-imp
+kink-flow fuzz FLOW.toml TEMPLATES.toml --template primes-holes --kill div-guard-dropped --mutations MUTATIONS.toml --cases 50 > guard.json # exit 3
+```
+
+```json
+{
+  "stopped": "budget",
+  "program": null,
+  "action": "no witness: No witness was found in 50 cases…"
+}
+```
+
+A rule enters the theory restricted to the instances whose result has a value (the result restriction, `kk:t02-step-successors` `[ruling.kore]` (3)), so the mutant's rule does not apply at `0 / 0`: the configuration holding it exists and has no successor, as in the definition, where the guard refuses the step, and rewriting goes no further there (`kk:t06-final-configuration`). Both definitions end at that configuration, and both the fuzz and kink compare the mutant's undefined step's configuration as an end, so a mutant whose run ends, defined or not, at the definition's configuration is not killed, and one that ends at another is. (Before the ruling of 2026-11-26 both tools read the undefined step as no final configuration and killed `div-guard-dropped` by a removed end.)
 `program.fragment` holds the `[[program]]` table to append (shown for the next example).
 
 ### When the template cannot show the difference

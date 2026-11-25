@@ -2314,13 +2314,13 @@ text = 'h(opaque(1), 2)'
     /// taken from a configuration holding a ground two-entry Map with distinct Int keys. Without a
     /// collection axiom the configuration is a terminal value and the run is `comparable`; its
     /// final configuration is that pre-step configuration (kink R1-UNDEF-REVERT: an undefined
-    /// step's configuration is final; under kink27 R1-UNDEF the run had none). With a simplification rooted at the Map element role symbol, which
-    /// k-rust neither applies nor reports, kink does not trust what a collection term denotes:
-    /// the configuration has no terminal value, and its existence is not read either, because
-    /// k-rust's collection obligations read its builtin collection model, which such an axiom may
-    /// contradict. The run stays `unknown`, named by the undefined-step cause. Fails if
-    /// `configuration_exists` ignores collection trust, or answers `true` for a configuration it
-    /// does not show to exist (the end-to-end pin of that direction; review probe 2).
+    /// step's configuration is final; under kink27 R1-UNDEF the run had none). With a
+    /// simplification rooted at the Map element role symbol, which k-rust neither applies nor
+    /// reports, kink does not trust what a collection term denotes: the configuration has no
+    /// terminal value, so the end is not data and the run stays `unknown`, named by the cause a
+    /// stuck end holding that Map would give (kink R1-UNDEF-REVERT; kink27 R3-UNDEF-BRIDGE read
+    /// the configuration's existence instead). Fails if an undefined step's end is judged by
+    /// another bar than a stuck end's.
     #[test]
     #[ignore = "kink"]
     fn an_undefined_step_over_a_map_needs_trusted_collections() {
@@ -2380,10 +2380,11 @@ module MU
         let cause = distrusted["programs"][0]["cause"].as_str().unwrap();
         assert!(
             cause.contains(
-                "every path ended, but the configuration an undefined step is taken from is not \
-                 shown to exist: in the trivial leaf at depth 1, k-rust does not show it defined"
+                "every path ended, but a final configuration is not a value kink can compare: in \
+                 the trivial leaf at depth 1"
             ) && cause.contains(
-                "a collection term of a definition with an axiom rooted at a collection role symbol"
+                "it is a collection term, and the definition has an axiom rooted at a collection \
+                 symbol, so collection terms are not trusted"
             ),
             "{cause}"
         );

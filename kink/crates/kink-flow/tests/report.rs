@@ -372,14 +372,14 @@ fn report_reprints_the_same_bytes() {
     }
 }
 
-/// FX1 (projections review run-projection 1): a baseline run that ends on one path and takes an
-/// undefined step on another lists only the end (an undefined step is no end in kink's record),
-/// so its program row and result record state the undefined step (`undefined_steps`), which
-/// whether the definition accepts the program on every path rests on. `go(0)` steps to `left(0)`
-/// and to `right(0)`: the first ends at `done(0)`, and the second's only rule, `div`, has no
-/// defined successor (`10 /Int 0`), an undefined step; `go(1)` ends twice. The member is absent
-/// where no path takes one, and the row read back from the stored record says the same as the
-/// live one.
+/// FX1 (projections review run-projection 1), re-pinned by kink R1-UNDEF-REVERT: a baseline run
+/// that ends on one path and takes an undefined step on another lists both ends, the undefined
+/// step's pre-step configuration being final, and its program row and result record state the
+/// undefined step (`undefined_steps`) as a fact of the run. `go(0)` steps to `left(0)` and to
+/// `right(0)`: the first ends at `done(0)`, and the second's only rule, `div`, has no defined
+/// successor (`10 /Int 0`), an undefined step, so `right(0)` is final; `go(1)` ends twice. The
+/// member is absent where no path takes one, and the row read back from the stored record says
+/// the same as the live one. Under kink27 R1-UNDEF `go(0)` listed `done(0)` alone.
 #[test]
 fn a_baseline_undefined_step_is_stated_on_its_program_row() {
     let dir = scratch("baseline-undefined-step");
@@ -443,7 +443,7 @@ endmodule
             (&json!("comparable"), &json!(cached)),
             "{zero:#}"
         );
-        assert_eq!(zero["ends"].as_array().map(Vec::len), Some(1), "{zero:#}");
+        assert_eq!(zero["ends"].as_array().map(Vec::len), Some(2), "{zero:#}");
         assert_eq!(zero["undefined_steps"], true, "{zero:#}");
         assert_eq!(one["ends"].as_array().map(Vec::len), Some(2), "{one:#}");
         assert!(one.get("undefined_steps").is_none(), "{one:#}");

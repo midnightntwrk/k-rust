@@ -38,7 +38,8 @@ file = "programs/collatz.imp"
 
 # Programs written for the survivors of the first run (README.md):
 # `arith` kills div-becomes-mul, add-becomes-sub and neg-drops-sign; `and` kills the two && mutations;
-# `divzero` kills div-guard-dropped; `redeclare` kills decl-allows-redeclaration.
+# `divzero` and `redeclare` reach div-guard-dropped and decl-allows-redeclaration, which are
+# equivalent since kink R1-UNDEF-REVERT (README.md): they kill nothing.
 
 [[program]]
 id = "arith"

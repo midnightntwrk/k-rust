@@ -555,6 +555,9 @@ mod kink_tier {
     /// programs whose coverage witnesses the edit. `by-zero` (`1 / 0`) matches the division rule
     /// and refutes its guard, so it reached the rule without firing it: it witnesses an edit of the
     /// `requires` (alone or with the right-hand side), never one of the right-hand side alone.
+    /// `guard-dropped` survives (kink R1-UNDEF-REVERT): without the guard the rule's result
+    /// `1 /Int 0` has no value, so the rule does not apply (t02 [ruling.kore] (3)) and `1 / 0` is
+    /// final as the baseline's stuck one is. kink27 R1-UNDEF killed it by `by-zero`.
     #[test]
     #[ignore = "kink"]
     fn the_first_tier_is_the_programs_whose_coverage_witnesses_the_edit() {
@@ -600,7 +603,7 @@ note = "requires and right-hand side"
         assert_eq!(
             verdicts(&document),
             expect(&[
-                ("guard-dropped", "killed", Some("by-zero"), false),
+                ("guard-dropped", "survived", None, false),
                 ("operands-swapped", "killed", Some("quotient"), false),
                 ("both", "killed", Some("quotient"), false),
             ])
@@ -608,7 +611,12 @@ note = "requires and right-hand side"
         // The witnesses are read from the compiled mutant, which the outcome file keeps: a warm
         // run decides every row from tier 1 with no compile and names the same witnesses.
         let (warm, _) = search(&dir.join("FLOW.toml"), &mutations, &[]);
-        for id in ["guard-dropped", "operands-swapped", "both"] {
+        assert_eq!(mutation(&warm, "guard-dropped")["status"], "survived");
+        assert_eq!(
+            mutation(&warm, "guard-dropped")["witnesses"],
+            mutation(&document, "guard-dropped")["witnesses"]
+        );
+        for id in ["operands-swapped", "both"] {
             let row = mutation(&warm, id);
             assert_eq!(row["status"], "killed", "{id}");
             assert_eq!(row["killer_source"], "outcome-cache", "{id}");
@@ -625,8 +633,12 @@ note = "requires and right-hand side"
     /// lifts the literal `0` the left-hand side and the guard share, so the compiled rule's
     /// left-hand side changes with its `requires`. `by-zero` (`go(14, 0)`) matches `end` and
     /// refutes its guard: it witnesses that edit, since the edited rule takes the step the guard
-    /// refused (and `by-zero` is the program that kills it). An edit of the right-hand side alone
-    /// keeps the guard, so only `equal-ends`, which applied `end`, witnesses it.
+    /// refused (and `by-zero` is the program that reaches it). An edit of the right-hand side alone
+    /// keeps the guard, so only `equal-ends`, which applied `end`, witnesses it. `end-guard-dropped`
+    /// survives (kink R1-UNDEF-REVERT): at `go(0, 0)`, after the diamonds, the edited rule's result
+    /// `100 /Int 0` has no value, so the rule does not apply and the configuration is final, the
+    /// baseline's stuck one.
+    /// kink27 R1-UNDEF killed it by `by-zero`.
     #[test]
     #[ignore = "kink"]
     fn an_edit_of_the_left_hand_side_is_witnessed_by_the_programs_that_matched_the_rule() {
@@ -663,7 +675,7 @@ note = "right-hand side"
         assert_eq!(
             verdicts(&document),
             expect(&[
-                ("end-guard-dropped", "killed", Some("by-zero"), false),
+                ("end-guard-dropped", "survived", None, false),
                 ("end-result", "killed", Some("equal-ends"), false),
             ])
         );

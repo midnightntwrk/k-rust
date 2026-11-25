@@ -331,44 +331,40 @@ mod kink_tier {
 
     /// fz26 KINK-PATHSET-FALLBACK, S9 (`testdata/flow/diamonds`): `end-guard-dropped` makes
     /// `go(14, 0)` end in one undefined step after 14 converging diamonds. The mutant's state set
-    /// is complete in about 60 states, within `4 * W + 10000`, and `by-zero` kills through the
-    /// exit stop (`{Stuck}` against the empty set) and the whole term (`{go(0, 0)}` against the
-    /// empty set): an undefined step is no end (kink27 R1-UNDEF), so the mutant has none. Before
-    /// the ticket kink replaced that state set by its path set, about 49 000 states, which the work
-    /// budget cut: `by-zero` was `unknown` (2554 `trivial` leaves and one `work-bound`), and so
+    /// is complete in about 60 states, within `4 * W + 10000`, so `by-zero` is decided: its one
+    /// undefined step's configuration `go(0, 0)` is final (kink R1-UNDEF-REVERT), the baseline's
+    /// stuck one, so it agrees and the mutation survives (the guard guarded only a result with no
+    /// value). Under kink27 R1-UNDEF the step was no end and `by-zero` killed (a removed end).
+    /// Before KINK-PATHSET-FALLBACK kink replaced that state set by its path set, about 49 000
+    /// states, which the work budget cut: `by-zero` was `unknown` (2554 `trivial` leaves and one `work-bound`), and so
     /// was the mutation.
     #[test]
     #[ignore = "kink"]
-    fn a_dropped_guard_after_converging_diamonds_is_killed_under_the_work_budget() {
+    fn a_dropped_guard_after_converging_diamonds_is_decided_under_the_work_budget() {
         let manifest = diamonds("diamonds", false);
         assert_eq!(
             verdict(&search(&manifest)),
-            (
-                "killed".to_owned(),
-                Some("by-zero".to_owned()),
-                "distinguish".to_owned()
-            )
+            ("survived".to_owned(), None, "agree".to_owned())
         );
     }
 
     /// fz26 KINK-PATHSET-FALLBACK, S9, the baseline direction (`testdata/flow/diamonds/unguarded`):
     /// the baseline's run of `go(14, 0)` ends in one undefined step after 14 converging diamonds,
-    /// and `end-guard-added` makes it stuck there. Both sides are complete state sets and `by-zero`
-    /// kills. Before the ticket the baseline's state set was replaced by its path set, about
+    /// and `end-guard-added` makes it stuck there. Both sides are complete state sets, so `by-zero`
+    /// is decided: the baseline's undefined step's configuration `go(0, 0)` is final (kink
+    /// R1-UNDEF-REVERT), the mutant's stuck one, so it agrees and the mutation survives. Under
+    /// kink27 R1-UNDEF the baseline had no end and `by-zero` killed (an added end). Before
+    /// KINK-PATHSET-FALLBACK the baseline's state set was replaced by its path set, about
     /// 49 000 states, which the flow's 500 ms bound cuts (a baseline run has no work budget, so
     /// the clock is what separates the two; the margin is wide on both sides): `by-zero` was not
     /// comparable and the mutation survived.
     #[test]
     #[ignore = "kink"]
-    fn an_added_guard_on_a_baseline_with_an_undefined_step_is_killed() {
+    fn an_added_guard_on_a_baseline_with_an_undefined_step_is_decided() {
         let manifest = diamonds("diamonds-unguarded", true);
         assert_eq!(
             verdict(&search(&manifest)),
-            (
-                "killed".to_owned(),
-                Some("by-zero".to_owned()),
-                "distinguish".to_owned()
-            )
+            ("survived".to_owned(), None, "agree".to_owned())
         );
     }
 }

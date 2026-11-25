@@ -1232,9 +1232,8 @@ pub fn mark_paths(
 /// - every other leaf is `Stuck`, `CutPoint`, `TerminalRule`, `Trivial` or `Vacuous`, no leaf
 ///   carries a diagnostic (a cut point's proposed successor included), and every other path is
 ///   complete (a depth, breadth or other undecided stop, a diagnosed leaf or a stuck term that
-///   is not a value makes the run more than that); a `Trivial` leaf completes when its pre-step
-///   configuration is shown to exist (`exists`, see [`paths_from_execution_values`]), not only
-///   by a terminal value;
+///   is not a value makes the run more than that); a `Trivial` leaf completes as a stuck one
+///   does, by a terminal value ([`paths_from_execution_values`]);
 /// - a run with an open-point leaf contradicts no claim (`RunFacts::contradicted_claims`):
 ///   k-rust's strict mode stops at `rule-blocks-with-undefined-result` wherever an undefined
 ///   application's instances may be ones a rule of a larger priority number applies to (kink
@@ -1256,15 +1255,16 @@ pub fn mark_paths(
 /// only add final configurations to the run: it takes none of the explored terminals away.
 ///
 /// A terminal is one leaf's: halt `Stuck` (no rule applies to it: k-rust decides the halt after
-/// normalising the state, and an applied candidate whose result is undefined gives a `Trivial`
-/// leaf instead), `CutPoint` (its one successor is a step of a rule the run stops before) or
+/// normalising the state), `Trivial` (every applied candidate's result is undefined, so no rule
+/// applies to it either, t02 [ruling.kore] (3): its configuration exists and has no successor,
+/// R1-UNDEF-REVERT), `CutPoint` (its one successor is a step of a rule the run stops before) or
 /// `TerminalRule` (it is the successor of such a step of a rule the run stops after), no
 /// contradicted claim, and a state that is decided (one term, no path predicate, no free
 /// variable) with a definition-independent value (`value`, against this execution's own
 /// definition, TV-01), classified `Normal` or `Stuck`. Its configuration is reached by the run's
 /// initial state and final, in every model of the definition, in the system the run computes (the
-/// truncated system of its stop rules, the definition's own without them): a stuck leaf has no
-/// successor, and a stop leaf's stop is a fact of its own path, decided within its step without a
+/// truncated system of its stop rules, the definition's own without them): a stuck or `Trivial`
+/// leaf has no successor, and a stop leaf's stop is a fact of its own path, decided within its step without a
 /// diagnostic. So it is a final configuration of every completion of the run. These are the
 /// leaf's own-path conditions of the per-path principle for claims (re-pin L1-2-fix-1: a contradiction on the leaf's own path voids it, one
 /// on another path does not; kink-campaign `OneSided`).
@@ -3221,10 +3221,12 @@ mod tests {
         #[rustfmt::skip]
         let rows: Vec<(&str, AdaptedExecution, Vec<ExecutionTerminal>)> = vec![
             ("a ground stuck leaf before the work bound", execution(vec![ground(), bound()]), vec![terminal(GROUND)]),
+            // R1-UNDEF-REVERT: a decided undefined step's pre-step configuration is final and read
+            // as a stuck leaf's is. kink27 R1-UNDEF: no terminal.
             ("beside a decided undefined step and a vacuous leaf",
                 execution(vec![leaf(H::Trivial, GROUND, U, 1), leaf(H::Vacuous, BOTTOM, U, 1), ground(), bound()]),
-                vec![terminal(GROUND)]),
-            ("an undefined step is no stuck leaf", execution(vec![leaf(H::Trivial, GROUND, U, 1), bound()]), vec![]),
+                vec![terminal(GROUND), terminal(GROUND)]),
+            ("an undefined step is read as a stuck leaf is", execution(vec![leaf(H::Trivial, GROUND, U, 1), bound()]), vec![terminal(GROUND)]),
             ("a complete run is not work-bound", execution(vec![ground()]), vec![]),
             ("the work-bound leaf must be last", execution(vec![bound(), ground()]), vec![]),
             ("one work-bound leaf", execution(vec![ground(), bound(), bound()]), vec![]),
@@ -3265,7 +3267,7 @@ mod tests {
             ("only open points", execution(vec![open(), open()]), vec![]),
             // G1 lifted: strict mode stops wherever an undefined step's readings could part, so
             // a `Trivial` leaf beside an open point is settled (the run contradicts no claim).
-            ("an open point beside an undefined step", execution(vec![open(), leaf(H::Trivial, GROUND, U, 1), ground()]), vec![terminal(GROUND)]),
+            ("an open point beside an undefined step", execution(vec![open(), leaf(H::Trivial, GROUND, U, 1), ground()]), vec![terminal(GROUND), terminal(GROUND)]),
             ("an open point and a depth bound", execution(vec![open(), leaf(H::DepthBound, GROUND, U, 1), ground()]), vec![]),
             ("an open point and an indeterminate leaf of another cause", execution(vec![open(), leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),
             ("an indeterminate leaf of another cause alone", execution(vec![leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),

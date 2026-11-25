@@ -26,8 +26,10 @@ kink-flow run FLOW.toml MUTATIONS.toml
 - `run`: 20 mutations are killed; `add-commuted` survives and is equivalent
   (`+Int` is commutative and the rule only fires on two `Int` values), so it is kept as the one explained survivor.
 - Killers, in the search's order (the manifest's order, the programs that reach an edited rule first): `sum` 8, `primes` 5, `arith` 3, `and` 2, `divzero` 1, `redeclare` 1.
-  `divzero` and `redeclare` kill through both state oracles (the report's `slots` show `exit-stop` distinguishing, `["normal"]` against `[]`, and `whole-term` 1 final configuration against 0):
-  the baseline is stuck, and the mutant's rule now applies with an undefined result (`1 /Int 0`, a map with a repeated key), which is no end, so the mutant has no end and lacks the baseline's (kink27 R1-UNDEF; before it, the exit stop read `["undefined-step"]` and the whole term agreed).
+  `divzero` and `redeclare` killed through both state oracles under kink27 R1-UNDEF, which read the mutant's undefined step (`1 /Int 0`, a map with a repeated key) as no end.
+  Since kink R1-UNDEF-REVERT (orchestrator ruling 2026-11-26, t02 [ruling.kore] (3)) a rule applies only where its result has a value, so the mutant's configuration there is final, the baseline's stuck one, and both slots agree:
+  `div-guard-dropped` and `decl-allows-redeclaration` survive, and are equivalent (each guard refused only a step whose result has no value), so a run at the revert kills 18 and survives 3 (measured on the revert's debug build).
+  `divzero` and `redeclare` now kill nothing; they are kept as the programs that show it.
 - `collatz` is `timeout` (see below) and cannot kill a mutant. Its cause shows path explosion:
   `when the bound fired k-rust returned 1287 leaves (stuck 1286, cancelled 1), the deepest at depth 505; those leaves had applied 15 of the 17 rules a run can observe`,
   where a mutant that loops forever shows one cancelled leaf tens of thousands of steps deep.
