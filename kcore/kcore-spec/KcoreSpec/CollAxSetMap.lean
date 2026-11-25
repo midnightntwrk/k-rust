@@ -25,7 +25,8 @@
 
   A set's two items are read from those facts in "A set's items entailed": Γ's `setElemAtomAx` is
   `CollAxList.elemAtomPat` (`setElemAtom_of`), and `setDecompAx` is `setDecompPat`
-  (`setDecomp_of`). A map's are not read yet.
+  (`setDecomp_of`). A map's two items are not read as patterns yet; its `UnionLaws` is
+  `unionLaws_map_of`.
 -/
 import KcoreSpec.CollTerms
 import KcoreSpec.CollAxList
@@ -356,7 +357,8 @@ Each reads one premise in a model of definedness, as `CollTerms.laws_of` does: (
 (`comm_of`), its associativity and right unit from right to left (`assocR_of`, `unitR_of`), the
 element's one value (`elemOne_of`), a set's two sentences (`nilpotent_of`, `setDisjoint_of`) and a
 map's no value at a key in common (`mapSharedKey_of`). At a set they are `UnionLaws`
-(`unionLaws_set_of`). A map's value at no key in common (`mapDisjointPrem`) is not read yet. -/
+(`unionLaws_set_of`). At a map, with its value at no key in common (`mapDisjoint_of`), they are
+`UnionLaws` at the clash "the same key" (`unionLaws_map_of`). -/
 
 section Read
 variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {S cc : String}
@@ -690,6 +692,112 @@ theorem unionLaws_set_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) 
       cases ht
       exact setDisjoint_of hD hc hS L.elemS L.catS hd hk hi hA
         (fun ⟨j, B, hj, hB, hjB⟩ => hno ⟨_, j, B, .cons hk .nil, rfl, hj, hB, hjB⟩) hx hx'
+
+/-- **`UnionLaws.disjOne` at a map**, from kk:t36-map-concat `[ruling.kore]` (3): where `A` is no
+concatenation of an entry at the key with an element of the sort, the entry in front of `A` has
+at most one value. -/
+theorem mapDisjoint_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K V e : String}
+    (elemS : ∀ {xs x}, All2 (fun K a => InS I K a) [K, V] xs → SymE I e xs x → InS I S x)
+    (catS : ∀ {a b x}, InS I S a → InS I S b → SymE I cc [a, b] x → InS I S x)
+    (h : I ⊧ᴵ mapDisjointPrem S K V e cc) {k v i A x x' : M} (hk : InS I K k) (hv : InS I V v)
+    (hi : SymE I e [k, v] i) (hA : InS I S A)
+    (hno : ¬ ∃ w j B, InS I V w ∧ SymE I e [k, w] j ∧ InS I S B ∧ SymE I cc [j, B] A)
+    (hx : SymE I cc [i, A] x) (hx' : SymE I cc [i, A] x') : x = x' := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  have inh : ∀ {a}, InS I S a → Inh I σ a := fun h => (ConsEntail.inS_iff_inh hσ _).mp h
+  have hiS := elemS (.cons hk (.cons hv .nil)) hi
+  have hxS := catS hiS hA hx
+  obtain ⟨ev, hev⟩ : ∃ ev : Valuation M, ev = listVal [σ, A, k, v] := ⟨_, rfl⟩
+  have e1 : ev.evalEvar ⟨1⟩ = σ := by simp [hev, listVal]
+  have e2 : ev.evalEvar ⟨2⟩ = A := by simp [hev, listVal]
+  have e3 : ev.evalEvar ⟨3⟩ = k := by simp [hev, listVal]
+  have e4 : ev.evalEvar ⟨4⟩ = v := by simp [hev, listVal]
+  have h1 : ∀ v : Valuation M, v.evalEvar ⟨1⟩ = σ → ∀ a, (Pattern.evar ⟨1⟩ : KoreAML.P).interpret I v a ↔ a = σ :=
+    fun v hv a => by rw [KoreAML.interp_evar, hv]
+  have el : ∀ (v' : Valuation M) (n : Nat) (t : M), v'.evalEvar ⟨3⟩ = k → v'.evalEvar ⟨n⟩ = t → ∀ w : M,
+      (KoreAML.appList (symC e) [.evar ⟨3⟩, .evar ⟨n⟩]).interpret I v' w ↔ SymE I e [k, t] w :=
+    fun v' n t h3 hn w => by
+      have := interp_symList (I := I) (e := v') e _ [v'.evalEvar ⟨3⟩, v'.evalEvar ⟨n⟩]
+        (.cons (fun _ => KoreAML.interp_evar) (.cons (fun _ => KoreAML.interp_evar) .nil)) w
+      rw [h3, hn] at this; exact this
+  have hm := h ev x
+  unfold mapDisjointPrem atR at hm
+  rw [interpret_impl] at hm
+  have hm2 := hm (KoreAML.interp_conjList fun w hw => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl
+    · unfold KoreAML.sortGuard
+      rw [KoreAML.interp_member hD, KoreAML.interp_sortsDomain, e1]; exact hs
+    · exact memI hD (by rw [e2]; exact hA)
+    · exact memI hD (by rw [e3]; exact hk)
+    · exact memI hD (by rw [e4]; exact hv))
+  rw [KoreAML.interp_equal hD] at hm2
+  have hr : (KoreAML.inhOf (.evar ⟨1⟩)).interpret I ev x := by
+    rw [KoreAML.interp_inhOf_of (h1 ev e1)]; exact inh hxS
+  have hm3 := (KoreAML.interp_sImp.mp ((hm2 x).mpr hr)).2 (KoreAML.interp_sNot.mpr ⟨fun hex => by
+    obtain ⟨w, hw, hex2⟩ := KoreAML.interp_sExists.mp hex
+    obtain ⟨b, hb, hq⟩ := KoreAML.interp_sExists.mp hex2
+    rw [KoreAML.interp_member hD] at hw hb
+    have hwV : InS I V w := by simpa using (inS_iff _).mp hw
+    have hbS : InS I S b := by simpa using (inS_iff _).mp hb
+    rw [KoreAML.interp_sEquals hD hc (σ := σ) (σ' := σ) (hσ _) (h1 _ (by simpa [Function.update] using e1)) hs hs] at hq
+    have h5 := (hq.2 A (inh hA)).mp (KoreAML.interp_evar.mpr (by simpa [Function.update] using e2.symm))
+    obtain ⟨j, b', hj, hb', hjb⟩ := interp_cc.mp h5
+    rw [KoreAML.interp_evar] at hb'
+    have hb'' : b' = b := by simpa using hb'
+    rw [hb''] at hjb
+    exact hno ⟨w, j, b, hwV, (el _ 5 w (by simpa [Function.update] using e3) (by simp [Function.update]) j).mp hj,
+      hbS, hjb⟩, hr⟩)
+  obtain ⟨z, -, hq⟩ := KoreAML.interp_sExists.mp hm3
+  rw [KoreAML.interp_sEquals hD hc (σ := σ) (σ' := σ) (hσ _) (h1 _ (by simpa [Function.update] using e1)) hs hs] at hq
+  have key : ∀ {y : M}, SymE I cc [i, A] y → y = z := fun {y} hy => by
+    have h6 := (hq.2 y (inh (catS hiS hA hy))).mpr (interp_cc.mpr ⟨i, A,
+      (el _ 4 v (by simpa [Function.update] using e3) (by simpa [Function.update] using e4) i).mpr hi,
+      KoreAML.interp_evar.mpr (by simpa [Function.update] using e2.symm), hy⟩)
+    rw [KoreAML.interp_evar] at h6
+    simpa using h6
+  rw [key hx, key hx']
+
+/-- **`UnionLaws` at a map**, `clash` the same key, in a model of the premises: (b)'s
+commutativity, right unit and associativity, the element's one-value sentence, and
+kk:t36-map-concat `[ruling.kore]` (2) and (3). -/
+theorem unionLaws_map_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K V u e : String} (L : Laws I S [K, V] u e cc) (hcomm : I ⊧ᴵ commPrem S cc)
+    (hur : I ⊧ᴵ atR [mem 2 S] (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (symC u)) (.evar ⟨2⟩)))
+    (has : I ⊧ᴵ assocPrem S cc) (hf : I ⊧ᴵ funPrem S (.ctor ⟨e, [K, V], S⟩))
+    (hsk : I ⊧ᴵ mapSharedKeyPrem S K V e cc) (hd : I ⊧ᴵ mapDisjointPrem S K V e cc) :
+    UnionLaws I S [K, V] u e cc (fun zi zj => zi.head? = zj.head?) where
+  clashRefl := fun _ => rfl
+  comm := comm_of hD hc hS L.catS hcomm
+  unitR := unitR_of hD hc hS hur
+  assocR := assocR_of hD hc hS L.catS has
+  elemOne := elemOne_of hD hc hS L.elemS hf
+  noValue := by
+    intro zi zj i j A B p q x hzi hzj hcl hi hj hA hB hp hq hx
+    cases hzi with
+    | cons hk ht =>
+      cases ht with
+      | cons hv ht =>
+        cases ht
+        cases hzj with
+        | cons hk' ht' =>
+          cases ht' with
+          | cons hv' ht' =>
+            cases ht'
+            simp only [List.head?_cons, Option.some.injEq] at hcl
+            subst hcl
+            exact mapSharedKey_of hD hc hS L.elemS L.catS hsk hk hv hv' hi hj hA hB hp hq hx
+  disjOne := by
+    intro zi i A x x' hzi hi hA hno hx hx'
+    cases hzi with
+    | cons hk ht =>
+      cases ht with
+      | cons hv ht =>
+        cases ht
+        exact mapDisjoint_of hD hc hS L.elemS L.catS hd hk hv hi hA
+          (fun ⟨w, j, B, hw, hj, hB, hjB⟩ => hno ⟨[_, w], j, B, .cons hk (.cons hw .nil), rfl, hj, hB, hjB⟩)
+          hx hx'
 
 end Read
 
