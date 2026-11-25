@@ -13,11 +13,11 @@
 //!
 //! [[cost]]
 //! mode = "All"
-//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group"
+//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, on a variable-free subject, at most one isolated left-hand-side match per candidate of the larger numbers"
 //!
 //! [[cost]]
 //! mode = "Any"
-//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked)"
+//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, on a variable-free subject, at most one isolated left-hand-side match per candidate of the larger numbers"
 //!
 //! [[cost]]
 //! mode = "collecting the offered coverage level (ExecutionOptions::collect_offered)"
@@ -794,6 +794,148 @@ fn with_order_readings(
     result
 }
 
+/// kk:t03-applied-rule-blocks' default, `applied-blocks`, as the reading a step takes of
+/// `rule-blocks-with-undefined-result`.
+fn applied_blocks() -> crate::open_point::ParameterReading {
+    crate::open_point::ParameterReading::of(
+        crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+        crate::open_point::APPLIED_BLOCKS,
+    )
+}
+
+/// The priorities of `groups` of a number larger than `priority`, each with its candidates.
+fn groups_below(
+    groups: &BTreeMap<u64, Vec<Arc<RewriteRule>>>,
+    priority: u64,
+) -> Vec<&[Arc<RewriteRule>]> {
+    groups
+        .range((
+            std::ops::Bound::Excluded(priority),
+            std::ops::Bound::Unbounded,
+        ))
+        .map(|(_, rules)| rules.as_slice())
+        .collect()
+}
+
+/// The first entry of `trivial`, the undefined sub-cases a priority group left at the end of its
+/// priority, at whose instances the step's successors depend on `rule-blocks-with-undefined-result`
+/// (kk:t03-applied-rule-blocks), `below` being the priorities of a larger number the selection
+/// holds for the subject the group was applied to, each with the candidates it keeps.
+///
+/// At such an instance a rule of the group applies and every rule of the group that applies has
+/// a result with no value (`TrivialApplication::undefined`, which excludes the instances an
+/// applied candidate of the priority takes to a defined successor). Under `applied-blocks` the
+/// instance has no successor; under `undefined-rhs-does-not-block` the rules of the larger
+/// numbers are tried there. The readings give the same successors unless some of those rules
+/// applies at some such instance, so the step depends on the parameter only where an entry
+///
+/// - may stand for a right-hand side with no value (`right_side_may_be_undefined`): a result
+///   emptied by its `ensures` alone, its right-hand side shown defined, blocks under both
+///   readings, and an undefined binding of the subject is no configuration under either;
+/// - has instances: its `undefined` is not refuted, by its constants or a solver's `Unsat`;
+/// - and a rule of a larger number may apply to them. With no larger number in `below` none
+///   can: the selection holds every priority stored under the subject's term index, whatever
+///   the cell keys of a simplified subject would be (`fold_lower_priority_groups`). On a
+///   variable-free subject a rule may apply unless the match an attempt begins with fails on
+///   the subject's term (`rule_probe`, an undecided match counting as one that may apply, and so
+///   does a rule holding a literal whose element is open), the rule index dropping a candidate
+///   only where that match fails (`rule::rule_index`): the subject is one configuration, which
+///   no condition restricts further, so the match an attempt there begins with is the probe's.
+///   On a subject with variables every rule of a larger number is taken as one that may apply:
+///   under an entry's stronger condition the subject may simplify to a term whose heads the
+///   probe did not read (the remainder's re-selection, `fold_lower_priority_groups`).
+///
+/// Each test may only over-approximate, so the step stops (strict mode) or records the reading
+/// (default mode) wherever the readings could differ, and possibly at a step where they agree.
+fn blocking_entry<'t>(
+    definition: &BackendDefinition,
+    trivial: &'t [TrivialApplication],
+    below: &[&[Arc<RewriteRule>]],
+    solver: &dyn SmtSolver,
+) -> Stoppable<Option<&'t TrivialApplication>> {
+    if below.is_empty() {
+        return Ok(None);
+    }
+    for entry in trivial {
+        if !entry.right_side_may_be_undefined {
+            continue;
+        }
+        let Some(instances) = entry.undefined_instances() else {
+            continue;
+        };
+        let may_apply = !entry.before.term.attributes().variables.is_empty() || {
+            let mut probe = rule_probe(definition, &entry.before);
+            below.iter().flat_map(|rules| rules.iter()).any(|rule| {
+                !rule.computed_attributes.open_literals.is_empty() || probe(rule.as_ref())
+            })
+        };
+        if may_apply && may_have_instance(definition, &instances.constraints, solver)? {
+            return Ok(Some(entry));
+        }
+    }
+    Ok(None)
+}
+
+/// How a step answers `rule-blocks-with-undefined-result` at `entry` ([`blocking_entry`]):
+/// `None` where it takes `applied-blocks` (default mode, which records it,
+/// `open_point::takes_readings`) and goes on as that reading gives, the open point naming
+/// `entry`'s rule otherwise, at which the step stops taking no reading (strict mode, or no
+/// reading scope).
+fn blocking_answer(entry: &TrivialApplication) -> Option<IndeterminateReason> {
+    let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+    if crate::open_point::takes_readings(point, &[applied_blocks()]) {
+        return None;
+    }
+    Some(IndeterminateReason::OpenPoint {
+        rule_id: entry.rule_id.clone(),
+        point,
+    })
+}
+
+/// `result`, a step that took `applied-blocks` (`took`), with the reading recorded on every
+/// candidate, remainder and undefined sub-case it gives: which instances have no successor, and
+/// so what the step's successor set is, rests on it. A step that took none is `result` itself.
+fn with_blocking_reading(
+    mut result: Stoppable<RewriteResult>,
+    took: bool,
+) -> Stoppable<RewriteResult> {
+    if !took {
+        return result;
+    }
+    let diagnostic = BackendDiagnostic::ParameterReading(applied_blocks());
+    let record = |diagnostics: &mut Vec<BackendDiagnostic>| {
+        if !diagnostics.contains(&diagnostic) {
+            diagnostics.push(diagnostic.clone());
+        }
+    };
+    match &mut result {
+        Ok(RewriteResult::Finished(applied)) => record(&mut applied.diagnostics),
+        Ok(RewriteResult::Branch {
+            branches,
+            remainder,
+            trivial,
+            ..
+        }) => {
+            for applied in branches {
+                record(&mut applied.diagnostics);
+            }
+            if let Some(remainder) = remainder {
+                record(&mut remainder.diagnostics);
+            }
+            for entry in trivial {
+                record(&mut entry.diagnostics);
+            }
+        }
+        Ok(RewriteResult::Trivial(_, trivial)) => {
+            for entry in trivial {
+                record(&mut entry.diagnostics);
+            }
+        }
+        _ => {}
+    }
+    result
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
     definition: &BackendDefinition,
@@ -805,6 +947,7 @@ pub(super) fn rewrite_step_all(
     io: Option<&ExecutionIoState>,
     ground_halt: bool,
 ) -> Stoppable<RewriteResult> {
+    let mut took_blocking = false;
     let result = rewrite_step_all_ranked(
         definition,
         pattern,
@@ -814,7 +957,9 @@ pub(super) fn rewrite_step_all(
         subject_definedness,
         io,
         ground_halt,
+        &mut took_blocking,
     );
+    let result = with_blocking_reading(result, took_blocking);
     with_order_readings(definition, pattern, result)
 }
 
@@ -828,6 +973,7 @@ fn rewrite_step_all_ranked(
     subject_definedness: SubjectDefinedness<'_>,
     io: Option<&ExecutionIoState>,
     ground_halt: bool,
+    took_blocking: &mut bool,
 ) -> Stoppable<RewriteResult> {
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
@@ -887,6 +1033,24 @@ fn rewrite_step_all_ranked(
             mut remainder,
         } => {
             drop(selection);
+            // The group's undefined sub-cases block the larger priority numbers, which
+            // `rule-blocks-with-undefined-result` decides where one of their rules may apply.
+            if let Some(entry) = blocking_entry(
+                definition,
+                &trivial,
+                &groups_below(&priority_groups, visited),
+                solver,
+            )? {
+                match blocking_answer(entry) {
+                    Some(reason) => {
+                        return Ok(RewriteResult::Indeterminate {
+                            pattern: pattern.clone(),
+                            reason,
+                        });
+                    }
+                    None => *took_blocking = true,
+                }
+            }
             let mut groups = priority_groups;
             groups.retain(|priority, _| *priority > visited);
             fold_lower_priority_groups(
@@ -904,6 +1068,7 @@ fn rewrite_step_all_ranked(
                 solver,
                 subject_definedness,
                 ground_halt,
+                took_blocking,
             )?;
             classify_first_group(pattern, branches, trivial, remainder)
         }
@@ -1002,6 +1167,7 @@ fn fold_lower_priority_groups(
     solver: &dyn SmtSolver,
     subject_definedness: SubjectDefinedness<'_>,
     ground_halt: bool,
+    took_blocking: &mut bool,
 ) -> Stoppable<()> {
     let mut needs_simplification = true;
     // Invariant: each pass either applies and removes one group of `lower.groups` or, at most
@@ -1103,6 +1269,7 @@ fn fold_lower_priority_groups(
             )
         });
         drop(selection);
+        let below = &lower.groups;
         match outcome? {
             // The lower group did not apply to the remainder, which goes on unchanged.
             PriorityGroupOutcome::NotProductive => {}
@@ -1137,6 +1304,33 @@ fn fold_lower_priority_groups(
                 trivial: mut lower_trivial,
                 remainder: lower_remainder,
             } => {
+                // This group's undefined sub-cases block the groups after it, which
+                // `rule-blocks-with-undefined-result` decides where one of their rules may
+                // apply; where the step takes no reading of it the remainder's successors are
+                // left open, as an undecided group leaves them.
+                if let Some(entry) = blocking_entry(
+                    definition,
+                    &lower_trivial,
+                    &below.values().map(Vec::as_slice).collect::<Vec<_>>(),
+                    solver,
+                )? {
+                    match blocking_answer(entry) {
+                        Some(reason) => {
+                            let current = remainder
+                                .as_mut()
+                                .expect("the current remainder is present");
+                            offer_all(
+                                by_priority(below),
+                                every,
+                                rule_probe(definition, &current.pattern),
+                            );
+                            extend_distinct(&mut current.diagnostics, &diagnostics);
+                            current.indeterminate = Some(UndecidedStep::Indeterminate(reason));
+                            return Ok(());
+                        }
+                        None => *took_blocking = true,
+                    }
+                }
                 let previous = remainder.take().expect("the current remainder is present");
                 for application in &mut lower {
                     application
@@ -1465,6 +1659,7 @@ pub(super) fn rewrite_step_any(
     memo: Option<&mut RefutationMemo>,
     satisfiability: SuccessorSatisfiability,
 ) -> Stoppable<RewriteResult> {
+    let mut took_blocking = false;
     let result = rewrite_step_any_ranked(
         definition,
         pattern,
@@ -1477,8 +1672,43 @@ pub(super) fn rewrite_step_any(
         determinism,
         memo,
         satisfiability,
+        &mut took_blocking,
     );
+    let result = with_blocking_reading(result, took_blocking);
     with_order_readings(definition, pattern, result)
+}
+
+/// How the sequential step answers `rule-blocks-with-undefined-result` as it ends the priority
+/// `ended` ([`blocking_entry`] over `ended_trivial`, the priority's undefined sub-cases, final once
+/// its last rule was tried): the open point where it takes no reading, after which the step
+/// stops; `None` where it does not depend on the parameter or took `applied-blocks`
+/// (`took_blocking`).
+fn sequential_blocking(
+    definition: &BackendDefinition,
+    priority_groups: &BTreeMap<u64, Vec<Arc<RewriteRule>>>,
+    ended: Option<u64>,
+    ended_trivial: &[TrivialApplication],
+    solver: &dyn SmtSolver,
+    took_blocking: &mut bool,
+) -> Stoppable<Option<IndeterminateReason>> {
+    let Some(ended) = ended else {
+        return Ok(None);
+    };
+    if ended_trivial.is_empty() {
+        return Ok(None);
+    }
+    let Some(entry) = blocking_entry(
+        definition,
+        ended_trivial,
+        &groups_below(priority_groups, ended),
+        solver,
+    )?
+    else {
+        return Ok(None);
+    };
+    let answer = blocking_answer(entry);
+    *took_blocking |= answer.is_none();
+    Ok(answer)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1494,6 +1724,7 @@ fn rewrite_step_any_ranked(
     mut determinism: Option<&mut SequentialDeterminism>,
     mut memo: Option<&mut RefutationMemo>,
     satisfiability: SuccessorSatisfiability,
+    took_blocking: &mut bool,
 ) -> Stoppable<RewriteResult> {
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
@@ -1555,6 +1786,21 @@ fn rewrite_step_any_ranked(
         if remaining.priority() != Some(priority) {
             if let Some(guards) = group_guards.take() {
                 guards.enter(definition, simplification_options);
+            }
+            // The ended priority's undefined sub-cases block this priority and the later ones.
+            if let Some(reason) = sequential_blocking(
+                definition,
+                &priority_groups,
+                remaining.priority(),
+                &trivial[priority_trivial..],
+                solver,
+                took_blocking,
+            )? {
+                selection.give_back();
+                return Ok(RewriteResult::Indeterminate {
+                    pattern: pattern.clone(),
+                    reason,
+                });
             }
             if let Err(error) = close_priority(
                 definition,
@@ -1918,6 +2164,21 @@ fn rewrite_step_any_ranked(
     }
     if let Some(guards) = group_guards.take() {
         guards.enter(definition, simplification_options);
+    }
+    // The last priority tried: the step may have ended it early, with every instance taken,
+    // before the larger numbers were tried.
+    if let Some(reason) = sequential_blocking(
+        definition,
+        &priority_groups,
+        remaining.priority(),
+        &trivial[priority_trivial..],
+        solver,
+        took_blocking,
+    )? {
+        return Ok(RewriteResult::Indeterminate {
+            pattern: pattern.clone(),
+            reason,
+        });
     }
     if let Err(error) = close_priority(
         definition,

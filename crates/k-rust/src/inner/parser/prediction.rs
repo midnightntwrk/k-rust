@@ -1853,17 +1853,16 @@ mod tests {
         assert!(filtered(&grammar, "a").is_ok());
         assert_eq!(PREDICTION_ANALYSIS_BUILDS.get(), 3);
 
-        // A literal is one lexeme, so a second precedence for it fails to register. (A regex at a
-        // second precedence is a second lexeme, `kk:t429-token-two-prec-int-syntax`.)
+        // A literal is one lexeme, so a second precedence for it registers as a conflict, at which
+        // lexing halts (`kk:t430-literal-two-prec`); the registration still invalidates the cache.
+        // (A regex at a second precedence is a second lexeme, `kk:t429-token-two-prec-int-syntax`.)
         grammar
             .add_token_with_precedence(Sort::new("Token"), terminal("cc"), "1")
             .unwrap();
         assert!(filtered(&grammar, "a").is_ok());
-        assert!(
-            grammar
-                .add_token_with_precedence(Sort::new("Token"), terminal("cc"), "2")
-                .is_err()
-        );
+        grammar
+            .add_token_with_precedence(Sort::new("Token"), terminal("cc"), "2")
+            .unwrap();
         assert!(grammar.prediction_analysis.get().is_none());
         assert!(filtered(&grammar, "a").is_ok());
     }

@@ -135,8 +135,10 @@ import KcoreSpec.Collections
 import KcoreSpec.Statements
 import KcoreSpec.SoundDefs
 import KcoreSpec.Sound
+import KcoreSpec.ClosureCheck
 import KcoreSpec.TieCheck
 import KcoreSpec.ClosureEntail
+import KcoreSpec.ClosureMatch
 import KcoreSpec.CollEntail
 import KcoreSpec.CollDistinct
 import KcoreSpec.CollDistinctSem

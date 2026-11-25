@@ -32,6 +32,16 @@ pub struct OpenPoint {
 }
 
 impl OpenPoint {
+    /// kk:t03-applied-rule-blocks: whether a rule whose left side matches and whose `requires`
+    /// holds, but whose right side (read without its `ensures`) has no value there, blocks the
+    /// rules of a larger priority number. Where such an application is the only one its priority
+    /// group has at some instances and a rule of a larger number could apply there, the
+    /// instances have no successor under `applied-blocks` and that rule's under
+    /// `undefined-rhs-does-not-block` (`rewrite::step`).
+    pub const RULE_BLOCKS_WITH_UNDEFINED_RESULT: Self = Self {
+        parameter: "rule-blocks-with-undefined-result",
+    };
+
     /// kk:t207-hook-result-sort: what a collection hook gives at a sort other than its library
     /// sort. At a cell `Set` collection's sort ((5)) and at any other `SET.Set` sort that is not
     /// the library's ((7)), the concatenation of two sets with an element in common is no value
@@ -118,6 +128,10 @@ impl Parameter {
     }
 }
 
+/// kk:t03-applied-rule-blocks' reading `applied-blocks`: whether a rule applies is decided by
+/// its left side and its `requires`, so an application whose result has no value still blocks
+/// the rules of a larger priority number.
+pub(crate) const APPLIED_BLOCKS: &str = "applied-blocks";
 /// kk:t410-two-priority-attributes' reading `priority-smaller`: the least stated number holds.
 pub(crate) const SMALLER_PRIORITY: &str = "priority-smaller";
 /// kk:t424-rewrite-owise-beside-another-priority's reading `priority-attribute`: the priority
@@ -135,7 +149,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
         entry: "kk:t03-applied-rule-blocks",
-        choice: Choice::Default("applied-blocks"),
+        choice: Choice::Default(APPLIED_BLOCKS),
     },
     Parameter {
         name: "hook-at-declared-sort",

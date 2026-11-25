@@ -8,7 +8,6 @@ schema = "kink-flow-verdicts"
 # The verdicts of kink's `run` command (`krs kink run`, `kink-flow run`): the next run tries
 # each `killer` first, a run without --locked rewrites this section, and `run --locked` checks
 # that it is current.
-version = 29
 profile = "no-z3"
 work_factor = 4
 
@@ -591,6 +590,22 @@ projections = [
 ]
 
 [[run.mutation]]
+id = "owise-two-marks-read-attribute"
+status = "killed"
+killer = "cases/c59-eq-owise-prio40/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c59-eq-owise-prio40/case.toml" },
+]
+
+[[run.mutation]]
+id = "owise-two-marks-refuse-text"
+status = "killed"
+killer = "cases/c61-rule-owise-prio40-only/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c61-rule-owise-prio40-only/case.toml" },
+]
+
+[[run.mutation]]
 id = "col-frames-unchecked"
 status = "killed"
 killer = "malformed/n16-map-two-frames/case.toml"
@@ -618,7 +633,7 @@ projections = [
 # killed under it, and `survivors`, those that survived, timed out or are unknown under it.
 [[run.projection]]
 name = "default"
-killed = 73
+killed = 75
 survivors = 1
 
 [coverage]

@@ -179,13 +179,19 @@ pub(super) struct RuleApplication {
     /// The carried result condition, when the application's sub-case has instances outside
     /// `defined`: its conjunction is the obligation its `Carried` trivial entry reports.
     pub(super) carried: Option<CarriedCondition>,
+    /// Whether the carried result condition may hold an obligation of the right-hand side's own
+    /// definedness, beside the `ensures` (`TrivialApplication::right_side_may_be_undefined` of
+    /// its `Carried` entry).
+    pub(super) right_side_carried: bool,
     /// The diagnostics of this right-hand-side alternative's own construction; its group's
     /// `common` work is not in it.
     pub(super) diagnostics: Vec<Sequenced>,
 }
 
 /// The `Refuted` entry of an application whose result is bottom on its whole sub-case
-/// `applicability` of `pattern`.
+/// `applicability` of `pattern`; `right_side` says whether the right-hand side may be what has
+/// no value there (`TrivialApplication::right_side_may_be_undefined`).
+#[allow(clippy::too_many_arguments)]
 fn trivial_application(
     rule: &RewriteRule,
     pattern: &Pattern,
@@ -193,6 +199,7 @@ fn trivial_application(
     obligation: Predicate,
     effects: Vec<BuiltinEffect>,
     contradicted_total: Option<Box<ContradictedTotal>>,
+    right_side: bool,
 ) -> TrivialApplication {
     crate::coverage::note_applied(&rule.attributes.unique_id);
     TrivialApplication {
@@ -203,6 +210,7 @@ fn trivial_application(
         obligation,
         applicability: applicability.clone(),
         remainder: applicability.remainder(),
+        right_side_may_be_undefined: right_side,
         undefined: applicability.as_predicate().clone(),
         before: pattern.clone(),
         effects,
@@ -216,6 +224,8 @@ fn trivial_application(
 /// sub-case `D` but whose successor's normalization shows undefined (`obligation`, with
 /// `contradicted_total` when an equation of a `total` symbol produced the undefined term): the
 /// entry stands for `D`, the rest of the application's applicability being its carried entry's.
+/// What the normalization found `\bottom` may be the right-hand side itself, so the entry may
+/// be one whose right-hand side has no value.
 pub(super) fn undefined_successor_application(
     application: RuleApplication,
     obligation: Predicate,
@@ -231,6 +241,7 @@ pub(super) fn undefined_successor_application(
         undefined: applicability.as_predicate().clone(),
         applicability,
         remainder: application.remainder,
+        right_side_may_be_undefined: true,
         before: application.applied.before,
         effects: application.applied.effects,
         diagnostics: Vec::new(),
@@ -259,6 +270,7 @@ fn carried_trivial_application(
         undefined: undefined.as_predicate().clone(),
         applicability: undefined,
         remainder: applicability.remainder(),
+        right_side_may_be_undefined: application.right_side_carried,
         before: pattern.clone(),
         effects: application.applied.effects.clone(),
         diagnostics: Vec::new(),
@@ -1454,6 +1466,8 @@ fn definedness(
     };
     if predicates_truth(&definedness_conditions) == Truth::False {
         let applicability = Applicability::close(context.pattern, std::mem::take(match_conditions));
+        // What fails is the definedness of what the match binds or consumes of the subject:
+        // the instances are no configuration, under every reading of the right-hand side.
         return Err(PhaseExit::Attempt(RuleAttempt::Unified {
             groups: vec![RuleApplicationGroup {
                 applied: Vec::new(),
@@ -1464,6 +1478,7 @@ fn definedness(
                     Predicate::False,
                     Vec::new(),
                     None,
+                    false,
                 )],
                 common: None,
                 trivial_work: Vec::new(),
@@ -1959,6 +1974,7 @@ fn instantiate(
                         Predicate::False,
                         Vec::new(),
                         None,
+                        true,
                     )],
                     common: None,
                     trivial_work: Vec::new(),
@@ -2041,6 +2057,7 @@ fn instantiate(
                 effects,
                 contradicted_total,
                 result_bottom: _,
+                right_side,
             } => {
                 trivial.push(trivial_application(
                     rule,
@@ -2049,6 +2066,7 @@ fn instantiate(
                     obligation,
                     effects,
                     contradicted_total,
+                    right_side,
                 ));
                 trivial_work.extend(own_diagnostics);
             }
@@ -2176,6 +2194,9 @@ enum RhsAlternativeAttempt {
         /// For a declared `preserves-definedness`, when the result term itself is `\bottom`:
         /// the instance, where `\bottom` was found, and whether the premises hold.
         result_bottom: Option<Box<(Term, Term, bool)>>,
+        /// Whether the right-hand side may be what has no value
+        /// (`TrivialApplication::right_side_may_be_undefined`).
+        right_side: bool,
     },
     Indeterminate(IndeterminateReason),
     Simplification(SimplificationError),
@@ -2333,6 +2354,7 @@ fn apply_rhs_alternative(
             obligation: Predicate::Ceil(term),
             effects,
             contradicted_total,
+            right_side: true,
         });
     }
     if predicates_truth(rhs_conditions.as_slice()) == Truth::False {
@@ -2341,6 +2363,7 @@ fn apply_rhs_alternative(
             obligation: conjunction(rhs_conditions.as_slice()),
             effects,
             contradicted_total: None,
+            right_side: true,
         });
     }
     extend_unique(
@@ -2385,6 +2408,7 @@ fn apply_rhs_alternative(
                     obligation: reported_obligation,
                     effects,
                     contradicted_total: None,
+                    right_side: true,
                 });
             }
             ObligationVerdict::Carried => rhs_definedness = Some(obligations),
@@ -2408,14 +2432,24 @@ fn apply_rhs_alternative(
             return Ok(RhsAlternativeAttempt::Simplification(error));
         }
     };
+    // Whether the right-hand side's own definedness is left open on some instances: its
+    // simplification's obligations or its definedness obligations are carried. Otherwise it was
+    // shown defined, wherever the match and the `requires` hold.
+    let right_side_carried = rhs_definedness.is_some()
+        || rhs_conditions
+            .obligations()
+            .any(|obligation| *obligation.as_predicate() != Predicate::True);
     match rhs_ensures_verdict(decide_condition(&ensures, &condition_knowledge, solver)?) {
         EnsuresStepVerdict::Cleared => ensures.clear(),
         EnsuresStepVerdict::Trivial => {
+            // A result emptied by the `ensures` alone, its right-hand side shown defined, blocks
+            // under both readings of kk:t03-applied-rule-blocks (its [ruling.kore], last case).
             return Ok(RhsAlternativeAttempt::Trivial {
                 result_bottom: None,
                 obligation: reported_ensures,
                 effects,
                 contradicted_total: None,
+                right_side: right_side_carried,
             });
         }
         EnsuresStepVerdict::Carried => {}
@@ -2525,6 +2559,7 @@ fn apply_rhs_alternative(
         remainder: applicability.remainder(),
         defined,
         carried,
+        right_side_carried,
         diagnostics: Vec::new(),
     }))
 }
