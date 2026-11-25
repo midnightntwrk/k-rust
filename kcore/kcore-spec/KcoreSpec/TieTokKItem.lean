@@ -4,6 +4,26 @@
   the parameters; at an element of that sort, no model of `Γ` satisfies it. KItem's no-junk
   sentence over its generators but the injections from a list of sorts: in a model of `Γ` it holds
   exactly where none of those sorts has an element (`kitemOmit_holds_iff_empty`).
+
+  What these theorems are about. They are statements about `Γ`, the reader's theory, in which
+  every sort of the definition is below KItem (`Semantics.sortsBelowKItem`, `Semantics.subsorts`),
+  whether the text writes a `subsort{X, KItem}` axiom or not. They are not statements about the
+  text. The text's subsort relation is the set of pairs some axiom carries in a `subsort{A, B}()`
+  attribute, closed under transitivity, and a pair K's text states and the written text has no such
+  axiom for is outside the relation (kk:t399-inj-coherence-convention, [ruling.kore] (4)); a pair
+  X < KItem that no sentence writes is a law with no trace in the written text, which no convention
+  keyed on what is written can add (kk:t241-kitem-nojunk-sort-left-out, [ruling.kore]). So the
+  pair X < KItem that `Γ` holds for a sort X the text writes no pair for is `Γ`'s, not the text's,
+  and the refutations below (`noJunk_omitted_refuted`, `kitemOmit_refuted_exhibit`,
+  `kitemOmit_refuted_nonempty`) show what that addition costs: on a text whose no-junk sentence of
+  KItem leaves out a sort with an element, the text's sentence and `Γ` have no model in common, so
+  every theorem stated over the models of `Γc` (Sound.lean's `sound_at`, `complete_at`,
+  `consistent_of`, `sound_hyp`, `complete_hyp`, `exact_hyp`, `has_model_choice`, `sound`,
+  `sound_withHooks`, `complete`; FaithfulSound.lean's `step_sound_core`, `step_sound`;
+  FaithfulComplete.lean's `step_complete`) is a statement about `Γc` alone there and says nothing
+  of the text's models. They are statements about the
+  text only where the account's list of such sentences (`Parse.tokKItemOmitted`) is empty, or under
+  a tie hypothesis.
 -/
 import KcoreSpec.Confined
 import KcoreSpec.HypWf

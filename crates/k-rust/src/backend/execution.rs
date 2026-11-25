@@ -283,8 +283,8 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
 }
 
 /// The opening and the finding of a contradicted-ceil-equation message: the ceil equation, with
-/// its written position, the application it states defined, and where an equation of the
-/// definition applied to that application found it undefined.
+/// its written position, the application it states defined, and where the definition (an
+/// equation applied to that application, or the application's own hook) found it undefined.
 fn contradicted_ceil_equation(
     ceil: &k_rust_backend::path_facts::ContradictedCeilEquation,
 ) -> (String, String) {
@@ -301,7 +301,7 @@ fn contradicted_ceil_equation(
     (
         format!("the ceil equation {equation}{position} is contradicted"),
         format!(
-            "it states {application} defined, which an equation of the definition reduces to bottom (undefined at {undefined})"
+            "it states {application} defined, which the definition reduces to bottom (undefined at {undefined})"
         ),
     )
 }

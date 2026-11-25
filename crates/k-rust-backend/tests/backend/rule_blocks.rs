@@ -90,6 +90,48 @@ const CEIL_H: [&str; 4] = [
 /// `a(X) => b(h(X))` at priority 40, shown defined by `h`'s ceil lemma.
 const TRUSTED_TRUE_CEIL: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(h{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-true-ceil")]"#;
 
+/// `modInt` (`INT.tmod`, defined exactly where its modulus is not 0) and the ceil lemma
+/// `\ceil(I1 %Int I2) = \top`, which states every application of `modInt` defined: no equation of
+/// the definition rewrites `5 %Int 0`, and the hook's own evaluation gives it no value there.
+const CEIL_MOD: [&str; 2] = [
+    r#"hooked-symbol modInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.tmod"), smt-hook{}("mod")]"#,
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(modInt{}(I1:SortInt{}, I2:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-mod"), simplification{}("10")]"#,
+];
+
+/// `lh(I) = I %Int 0`, and `lh(I) = I` otherwise: every right side of `lh` is defined under the
+/// lemma `ceil-mod`, which the first one's hook contradicts at every argument.
+const LH_MOD_ZERO: [&str; 3] = [
+    r#"symbol lh{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(lh{}(X0:SortInt{}), \and{SortInt{}}(modInt{}(X:SortInt{}, \dv{SortInt{}}("0")), \top{SortInt{}}()))) [label{}("lh")]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(lh{}(X0:SortInt{}), \and{SortInt{}}(X:SortInt{}, \top{SortInt{}}()))) [label{}("lh-owise"), owise{}()]"#,
+];
+
+/// `lh(I) = I %Int 2`, and `lh(I) = I` otherwise: the lemma `ceil-mod` holds at every
+/// application `lh`'s equations reach.
+const LH_MOD_TWO: [&str; 3] = [
+    r#"symbol lh{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(lh{}(X0:SortInt{}), \and{SortInt{}}(modInt{}(X:SortInt{}, \dv{SortInt{}}("2")), \top{SortInt{}}()))) [label{}("lh")]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(lh{}(X0:SortInt{}), \and{SortInt{}}(X:SortInt{}, \top{SortInt{}}()))) [label{}("lh-owise"), owise{}()]"#,
+];
+
+/// The ceil lemma `\ceil(I1 /Int I2) = \top`, beside the definition's `ceil-div`, which it
+/// contradicts wherever `I2` is 0; and `ld(I) = I /Int 0`, and `ld(I) = I` otherwise.
+const CEIL_DIV_TOP: [&str; 4] = [
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(divInt{}(I1:SortInt{}, I2:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-div-top"), simplification{}("10")]"#,
+    r#"symbol ld{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(ld{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(X:SortInt{}, \dv{SortInt{}}("0")), \top{SortInt{}}()))) [label{}("ld")]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(ld{}(X0:SortInt{}), \and{SortInt{}}(X:SortInt{}, \top{SortInt{}}()))) [label{}("ld-owise"), owise{}()]"#,
+];
+
+/// `a(X) => b(lh(X))` at priority 40, whose right side the step decides at its instance.
+const TRUSTED_MOD: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(lh{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-mod")]"#;
+
+/// `a(X) => b(X %Int 0)` at priority 40, shown defined by `ceil-mod`.
+const TRUSTED_MOD_ZERO: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(modInt{}(X:SortInt{}, \dv{SortInt{}}("0"))))) [priority{}("40"), label{}("trusted-mod-zero")]"#;
+
+/// `a(X) => b(ld(X))` at priority 40, whose right side the step decides at its instance.
+const TRUSTED_DIV: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(ld{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-div")]"#;
+
 /// `a(1) => d(1)` at priority 30, before the others: on a symbolic `a(Y)` it leaves the
 /// remainder `Y =/= 1` to the rules of priority 40 and 50.
 #[cfg(feature = "z3")]
@@ -134,6 +176,7 @@ fn subject(definition: &BackendDefinition, term: &str) -> Pattern {
 
 const ZERO: &str = r#"a{}(\dv{SortInt{}}("0"))"#;
 const TWO: &str = r#"a{}(\dv{SortInt{}}("2"))"#;
+const FIVE: &str = r#"a{}(\dv{SortInt{}}("5"))"#;
 
 /// How a leaf halted, as far as these tests tell them apart.
 #[derive(Debug, Eq, PartialEq)]
@@ -393,7 +436,13 @@ fn a_right_side_a_trusted_claim_shows_defined_is_no_dependence() {
 fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
     let mut rules = CEIL_G.to_vec();
     rules.extend([TRUSTED_CEIL, FALLBACK]);
-    records_the_lemma(&rules, "trusted-ceil", "ceil-g", r#"g{}(\dv{SortInt{}}("0"))"#);
+    records_the_lemma(
+        &rules,
+        ZERO,
+        "trusted-ceil",
+        "ceil-g",
+        r#"g{}(\dv{SortInt{}}("0"))"#,
+    );
 }
 
 /// A ceil lemma whose condition is `\top` at the instance only once simplified,
@@ -407,14 +456,34 @@ fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
 fn a_right_side_a_contradicted_guarded_ceil_lemma_shows_defined_records_the_lemma() {
     let mut rules = CEIL_G_GUARDED.to_vec();
     rules.extend([TRUSTED_GUARDED_CEIL, FALLBACK]);
-    let definition = load(&rules);
-    let application = internal_term(&definition, r#"g2{}(\dv{SortInt{}}("0"))"#);
-    let zero = printed(&definition, ZERO);
+    records_the_lemma_at_the_open_point(
+        &rules,
+        ZERO,
+        "trusted-guarded-ceil",
+        "ceil-g2",
+        r#"g2{}(\dv{SortInt{}}("0"))"#,
+    );
+}
+
+/// The run from `from` over `rules`, in every execution and reading mode, whose step finds its
+/// right side undefined itself: one leaf at `from`, the parameter's open point in strict mode,
+/// and in default mode `rule`'s undefined step under `applied-blocks`; in both, the result's list
+/// carries the ground record of the ceil equation `lemma` at `application`, observed by `rule`.
+fn records_the_lemma_at_the_open_point(
+    rules: &[&str],
+    from: &str,
+    rule_label: &str,
+    lemma: &str,
+    application: &str,
+) {
+    let definition = load(rules);
+    let application = internal_term(&definition, application);
+    let zero = printed(&definition, from);
     for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
         for reading_mode in [ReadingMode::Default, ReadingMode::Strict] {
             let result = execute(
                 &definition,
-                subject(&definition, ZERO),
+                subject(&definition, from),
                 ExecutionOptions {
                     max_depth: 1,
                     mode: execution_mode,
@@ -446,7 +515,7 @@ fn a_right_side_a_contradicted_guarded_ceil_lemma_shows_defined_records_the_lemm
                         matches!(
                             &leaf.halt_reason,
                             HaltReason::Trivial { rule_id: Some(rule), .. }
-                                if rule == "trusted-guarded-ceil"
+                                if rule == rule_label
                         ),
                         "{context}"
                     );
@@ -463,8 +532,12 @@ fn a_right_side_a_contradicted_guarded_ceil_lemma_shows_defined_records_the_lemm
             assert!(
                 result.contradicted_claims.iter().any(|claim| {
                     claim.ceil_equation().is_some_and(|ceil| {
-                        ceil.label.as_deref() == Some("ceil-g2") && ceil.application == application
-                    }) && claim.ground
+                        ceil.label.as_deref() == Some(lemma) && ceil.application == application
+                    }) && claim
+                        .rule
+                        .as_ref()
+                        .is_some_and(|rule| rule.label.as_deref() == Some(rule_label))
+                        && claim.ground
                 }),
                 "{context}"
             );
@@ -472,13 +545,13 @@ fn a_right_side_a_contradicted_guarded_ceil_lemma_shows_defined_records_the_lemm
     }
 }
 
-/// The run from `a(0)` over `rules`, in every execution and reading mode: one `Trivial` leaf of
+/// The run from `from` over `rules`, in every execution and reading mode: one `Trivial` leaf of
 /// `rule`, without `contradictedTotal` and taking no reading, which with the result's list
 /// carries the ground record of the ceil equation `lemma` at `application`, observed by `rule`;
 /// and, with the claim checks off, the same leaf and no record.
-fn records_the_lemma(rules: &[&str], rule_label: &str, lemma: &str, application: &str) {
+fn records_the_lemma(rules: &[&str], from: &str, rule_label: &str, lemma: &str, application: &str) {
     let definition = load(rules);
-    let zero = subject(&definition, ZERO);
+    let zero = subject(&definition, from);
     let application = internal_term(&definition, application);
     let names_the_lemma = |claim: &k_rust_backend::path_facts::ContradictedClaim| {
         claim.ceil_equation().is_some_and(|ceil| {
@@ -556,6 +629,90 @@ fn a_right_side_a_true_ceil_lemma_shows_defined_records_nothing() {
             let result = execute(
                 &definition,
                 subject(&definition, ZERO),
+                ExecutionOptions {
+                    max_depth: 1,
+                    mode: execution_mode,
+                    reading_mode,
+                    ..ExecutionOptions::default()
+                },
+            );
+            let context = format!("{execution_mode:?} {reading_mode:?}: {result:#?}");
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("one leaf: {context}");
+            };
+            assert_eq!(format!("{:?}", leaf.pattern.term), one, "{context}");
+            assert!(result.contradicted_claims.is_empty(), "{context}");
+        }
+    }
+}
+
+/// A ceil lemma refuted by a builtin alone: at `a(5)` the step's obligation evaluates
+/// `b(lh(5))`, whose equation gives `5 %Int 0`, which no equation rewrites and whose hook gives
+/// no value: the right side is undefined, the parameter's open point. A hook's semantics are
+/// axioms of the definition as its equations are, so `5 %Int 0` is `\bottom` and the lemma
+/// `\ceil(I1 %Int I2) = \top`, which states it defined, is contradicted there: the run records
+/// that, ground, in both modes.
+#[test]
+fn a_ceil_lemma_a_builtin_refutes_records_the_lemma() {
+    let mut rules = CEIL_MOD.to_vec();
+    rules.extend(LH_MOD_ZERO);
+    rules.extend([TRUSTED_MOD, FALLBACK]);
+    records_the_lemma_at_the_open_point(
+        &rules,
+        FIVE,
+        "trusted-mod",
+        "ceil-mod",
+        r#"modInt{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#,
+    );
+}
+
+/// The same with `/Int`: `\ceil(I1 /Int I2) = \top` is contradicted at `5 /Int 0`, which
+/// `INT.tdiv` gives no value.
+#[test]
+fn a_ceil_lemma_a_division_refutes_records_the_lemma() {
+    let mut rules = CEIL_DIV_TOP.to_vec();
+    rules.extend([TRUSTED_DIV, FALLBACK]);
+    records_the_lemma_at_the_open_point(
+        &rules,
+        FIVE,
+        "trusted-div",
+        "ceil-div-top",
+        r#"divInt{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#,
+    );
+}
+
+/// A right side the load shows defined by a ceil lemma a builtin refutes: `\ceil(I1 %Int I2) =
+/// \top` shows `b(X %Int 0)` defined, so `a(5)` steps under both readings without the open point,
+/// and only the successor's normalization finds `5 %Int 0` `\bottom`, by the hook: the run
+/// records the lemma contradicted there, as for a lemma an equation refutes.
+#[test]
+fn a_right_side_a_ceil_lemma_a_builtin_refutes_shows_defined_records_the_lemma() {
+    let mut rules = CEIL_MOD.to_vec();
+    rules.extend([TRUSTED_MOD_ZERO, FALLBACK]);
+    records_the_lemma(
+        &rules,
+        FIVE,
+        "trusted-mod-zero",
+        "ceil-mod",
+        r#"modInt{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#,
+    );
+}
+
+/// A ceil lemma a builtin does not refute records nothing: `lh(5)` is `5 %Int 2`, which the hook
+/// gives the value `1`, so `a(5)` steps to `b(1)` in every mode, and the run records no
+/// contradicted claim.
+#[test]
+fn a_ceil_lemma_a_builtin_upholds_records_nothing() {
+    let mut rules = CEIL_MOD.to_vec();
+    rules.extend(LH_MOD_TWO);
+    rules.extend([TRUSTED_MOD, FALLBACK]);
+    let definition = load(&rules);
+    let one = printed(&definition, r#"b{}(\dv{SortInt{}}("1"))"#);
+    for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
+        for reading_mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let result = execute(
+                &definition,
+                subject(&definition, FIVE),
                 ExecutionOptions {
                     max_depth: 1,
                     mode: execution_mode,

@@ -67,7 +67,7 @@ commit = "1e139fbf5"
 # KCore.Faithful.restRhs, fallbackEquation, fallbackItems; texts changed: ΓFallback (16 -> 15, its
 # function disjunct now the guarded equation's items), ΓFns (9 -> 10) and Γ (docstrings only, which
 # now say what ΓFallback states); cone_size is computed there.
-frozen_at = ["a9534f9ab", "e2eb85728", "ce30f76ca", "9ec9eccc5", "a7a67572d"]
+frozen_at = ["a9534f9ab", "e2eb85728", "ce30f76ca", "9ec9eccc5", "a7a67572d", "58e6ef119"]
 path = "kcore-spec"
 roots = [
   "KCore.SoundC",
