@@ -151,6 +151,14 @@ reason = "Undecided. Leaning closure-none (a function's graph is exactly its equ
 status = "undecided"
 lean = "not checked at L18a; Parse reads a function with no equation and no total or functional as a parameter symbol"
 
+[[parameter]]
+name = "start-counter"
+entry = "kk:t439-kompiled-start"
+default = "initializer-value"
+reason = "A run starts from one configuration, and the counter's value there is what the written initGeneratedCounterCell equation states; the one reading is that the topCellInitializer attribute, the marker the compiler writes for exactly this role, names the start's initializer. Under counter-unstated the start is a set of states, and every end with a final differs from every executor's for a counter no text constrains."
+status = "decided"
+lean = "KCore's Lean states no start: specSound_of_tieCheck holds at every step from every configuration, so no theorem reads the counter"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
