@@ -38,9 +38,9 @@
     model of Γ, for every H (`lib166`, direction Ev, from `ΓDomains`' graph of `-Int`).
   - Sentences applying a symbol Γ does not have (`absent_syms` for four of them): the cell
     initializers and the counter's getter, the 14 projections, seven hooked symbols' `functional`
-    sentences, two library sentences (157 and 189) over symbols without a hook here, and the three
-    sentences over instances of `ite` (99, `ite{Sort}`'s `functional` sentence, and 244, 245,
-    `ite{K}`'s equations; `ite_absent`): no direction. The six sentences over the shifts (128, 129, 171, 172, 178, 179; 171 is `X <<Int 0 = X`)
+    sentences, two library sentences (157 and 189) over symbols without a hook here, and the
+    sort-variable application of `ite` in functional sentence 99. Its branch equations 244 and 245
+    use the registry instance at K (`ite_heads`) and are in the library class. The six sentences over the shifts (128, 129, 171, 172, 178, 179; 171 is `X <<Int 0 = X`)
     apply symbols Γ interprets: 171, 172, 178, 179 are of the class library, 128 and 129 of the
     class set-variable lemma. The equations of `bitRangeInt` and `signExtendBitRangeInt` (208, 265)
     apply symbols Γ interprets and are of the class library.
@@ -695,9 +695,8 @@ The cell initializers and the counter's getter (82, 210, 212 to 214), the projec
 seven hooked symbols' `functional` sentences (36, 40, 42, 73, 75, 113, 114) and two library
 sentences (157, 189) apply a symbol that is not among
 Γ's symbols (`kernelSyms`): Γ states nothing of it, so no direction holds for these sentences.
-The same holds of 99 (`ite{Sort}`'s `functional` sentence, at the sort variable `Sort`) and 244,
-245 (`ite{K}`'s two equations): a symbol with sort parameters is one symbol at each instance, and
-Γ applies its `ite`, the registry's `kIte` at KItem, at no sort argument (`ite_absent`).
+The functional axiom 99 applies `Lblite` at its sort variable. The two branch equations
+(244, 245) apply the registry instance `Lblite{SortK{}}` (`ite_heads`).
 `<<Int` and `>>Int` are symbols of Γ (interpreted hooks), so the sentences over them alone are
 not of this kind (`shift_syms`, `account_absent`); nor are the equations of the two bit ranges
 (208, 265), also interpreted hooks. -/
@@ -706,9 +705,11 @@ theorem absent_syms : ["LblinitKCell", "LblgetGeneratedCounterCell", "Lblproject
     "Lbl'UndsAnd-'Int'Unds'"].all (fun n => (kernelSyms c).all (fun k => c.symName k.name != n)) = true := by
   decide +kernel
 
-theorem ite_absent : [U.ax99, U.ax244, U.ax245].all (fun ad =>
-      (appHeadsOf ad.ax.pattern).any (fun h => h.1 == "Lblite" && !gammaHasHead c h)) = true ∧
-    gammaHasHead c ("Lblite", []) = true := by
+theorem ite_heads :
+    (appHeadsOf U.ax99.ax.pattern).any (fun h => decide (h = ("Lblite", [.var ⟨⟨⟨"SortSort"⟩⟩⟩]))) = true ∧
+    [U.ax244, U.ax245].all (fun ad =>
+      (appHeadsOf ad.ax.pattern).any (fun h => decide (h = ("Lblite", [KoreAML.srt "K"])))) = true ∧
+    (gammaHeads c).filter (·.1 == "Lblite") = [("Lblite", [KoreAML.srt "K"])] := by
   decide +kernel
 
 theorem shift_syms : ["Lbl'Unds-LT--LT-'Int'Unds'", "Lbl'Unds-GT--GT-'Int'Unds'"].all
@@ -751,7 +752,7 @@ def classes : List (String × List Nat) :=
    ("library", [131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147,
       148, 149, 150, 151, 152, 153, 154, 156, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173,
       174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 190, 191, 192, 193, 194, 195, 196, 197, 198,
-      199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 246, 247, 248, 249, 264, 265]),
+      199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 244, 245, 246, 247, 248, 249, 264, 265]),
    ("set idempotence", [61]),
    ("set-variable lemma", [126, 127, 128, 129, 130, 266]),
    ("function law", []),
@@ -762,7 +763,7 @@ def classes : List (String × List Nat) :=
    ("user lemma", []),
    ("user lemma at values", []),
    ("no direction", [36, 40, 42, 73, 75, 82, 99, 113, 114, 157, 189, 210, 212, 213,
-      214, 244, 245, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263])]
+      214, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263])]
 
 /-- The indices of a class. -/
 def classOf (n : String) : List Nat := (classes.filter (·.1 == n)).flatMap (·.2)
@@ -778,8 +779,8 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
     [("function equation", 30), ("rewrite rule", 1), ("priority equation", 0), ("constructor functional", 8),
      ("subsort", 15), ("injectivity", 6), ("distinctness", 1), ("no junk", 11), ("function functional", 15),
-     ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1),
-     ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 31)] := by
+     ("hooked functional", 47), ("collection law", 9), ("library", 84), ("set idempotence", 1),
+     ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 29)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -801,7 +802,7 @@ sort arguments (`appHeadsOf`) among Γ's (`gammaHeads`), and each sentence of th
 Γ lacks. -/
 theorem account_absent : userAxioms.all (fun ad =>
     (classOf "no direction").contains ad.index != (appHeadsOf ad.ax.pattern).all (gammaHasHead c)) = true := by
-  rw [userAxioms_eq, gammaHasHead_regCD (c := c) (by decide +kernel)]; decide_cheap 50
+  rw [userAxioms_eq]; decide_cheap 50
 
 /-- **The no-direction class is closed**: every sentence outside it applies only symbols Γ has,
 so no sentence with a direction applies a symbol Γ lacks. The injection `inj` is no member of
