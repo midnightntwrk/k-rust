@@ -62,8 +62,9 @@
 //   - an axiom whose marks state two numbers, [owise] (200) and priority(N) with N other than 200,
 //     has one of them, and no sentence says which (the unsettled entries kk:t212-eq-owise-prio40
 //     and kk:t213-rule-owise-prio40 of the K text, kk:t424-rewrite-owise-beside-another-priority
-//     and kk:t425-eq-owise-beside-another-priority of its KORE): the text is read under every way
-//     of giving each such axiom one of its two numbers, and where the initial term's value or a
+//     and kk:t425-eq-owise-beside-another-priority of its KORE): the text is read under each of
+//     the two readings, priority-attribute (every such axiom has its N) and priority-owise (every
+//     one has 200), and where the initial term's value or a
 //     configuration's successors differ between them the run ends there, at refused(owisePriority),
 //     the text's open point; where they are the same it goes on, so a text whose results never
 //     depend on the number is read (kk:c61-rule-owise-prio40-only);
@@ -176,20 +177,21 @@ module KORE
   // [owise]), or priority-owise, 200 (the axiom read as [owise] alone, whose 200 `prio` gives).
   // An [owise] equation beside one of a number above 200 has the one number 200 and is tried first
   // (the settled entry kk:t211-eq-owise-prio250), as a rule is (kk:t04-rule-priority-owise).
-  // `reads` gives the definition under every way of giving each such axiom one of its readings,
-  // the axioms taken in the order of the text, rules first, then the equations of each function:
-  // 2^K definitions for K such axioms, and the definition itself, alone, where K is 0.
+  // A reading gives every axiom of the form the number of its mark
+  // (kk:t424-rewrite-owise-beside-another-priority [ruling.kore]; kk:t425 for equations): one
+  // assignment of numbers for the whole text, not one per axiom. `reads` gives the definition
+  // under priority-attribute and under priority-owise where some axiom's marks state two numbers,
+  // and the definition itself, alone, where none does.
   syntax Bool ::= twoMarks(Pr, Bool) [function]   // priority(N) with [owise], N not 200
   rule [marks-two]: twoMarks(P:Int, true) => P =/=Int 200
   rule [marks-one]: twoMarks(_, _) => false [owise]
 
   syntax Ds ::= ".Ds" | ds(Def, Ds)            // the definitions of the readings
-  // a reading of every axiom whose marks state two numbers, in the order of the text: true for
-  // priority-attribute, false for priority-owise
-  syntax Picks ::= ".Pk" | pk(Bool, Picks)
-  syntax PicksL ::= ".PkL" | pl(Picks, PicksL)
   syntax Ds ::= reads(Def) [function]
-  rule [reads]: reads(def(S, Fs, Rs, U)) => readAll(def(S, Fs, Rs, U), picks(twoRl(Rs) +Int twoFn(Fs)))
+  rule [reads]: reads(def(S, Fs, Rs, U)) => readsIf(twoRl(Rs) +Int twoFn(Fs) >Int 0, def(S, Fs, Rs, U))
+  syntax Ds ::= readsIf(Bool, Def) [function]
+  rule [reads-one]: readsIf(false, D) => ds(D, .Ds)
+  rule [reads-two]: readsIf(true, D) => ds(readAs(true, D), ds(readAs(false, D), .Ds))
   syntax Int ::= twoRl(Rules) [function]
   rule [two-rl-nil]: twoRl(.Rules) => 0
   rule [two-rl-cons]: twoRl(rl(Q, O, _, _, _, Rs)) => b2i(twoMarks(Q, O)) +Int twoRl(Rs)
@@ -199,43 +201,23 @@ module KORE
   syntax Int ::= twoCl(Clauses) [function]
   rule [two-cl-nil]: twoCl(.Cls) => 0
   rule [two-cl-cons]: twoCl(cl(Q, O, _, _, _, Cs)) => b2i(twoMarks(Q, O)) +Int twoCl(Cs)
-  // every list of N readings
-  syntax PicksL ::= picks(Int) [function]
-  rule [picks-none]: picks(0) => pl(.Pk, .PkL)
-  rule [picks-more]: picks(N) => both(picks(N -Int 1)) [owise]
-  syntax PicksL ::= both(PicksL) [function]
-  rule [both-nil]: both(.PkL) => .PkL
-  rule [both-cons]: both(pl(P, Ps)) => pl(pk(true, P), pl(pk(false, P), both(Ps)))
-  syntax Ds ::= readAll(Def, PicksL) [function]
-  rule [read-all-nil]: readAll(_, .PkL) => .Ds
-  rule [read-all-cons]: readAll(D, pl(P, Ps)) => ds(readDef(D, P), readAll(D, Ps))
-  syntax Def ::= readDef(Def, Picks) [function]
-  rule [read-def]: readDef(def(S, Fs, Rs, U), P) => def(S, readFn(Fs, skipRl(Rs, P)), readRl(Rs, P), U)
-  // an axiom with its reading: [owise] kept for priority-owise, dropped for priority-attribute;
-  // the readings left for the axioms after it
-  syntax Bool ::= markOw(Bool, Bool, Picks) [function]
+  // the definition under one reading, A: true for priority-attribute, false for priority-owise.
+  // An axiom whose marks state two numbers keeps [owise] under priority-owise and drops it under
+  // priority-attribute; every other axiom is as written.
+  syntax Def ::= readAs(Bool, Def) [function]
+  rule [read-as]: readAs(A, def(S, Fs, Rs, U)) => def(S, readFn(A, Fs), readRl(A, Rs), U)
+  syntax Bool ::= markOw(Bool, Bool, Bool) [function]
   rule [mark-one]: markOw(false, O, _) => O
-  rule [mark-two]: markOw(true, _, pk(B, _)) => notBool B
-  syntax Picks ::= restPk(Bool, Picks) [function]
-  rule [rest-one]: restPk(false, P) => P
-  rule [rest-two]: restPk(true, pk(_, P)) => P
-  syntax Rules ::= readRl(Rules, Picks) [function]
-  rule [read-rl-nil]: readRl(.Rules, _) => .Rules
-  rule [read-rl-cons]: readRl(rl(Q, O, L, R, X, Rs), P)
-    => rl(Q, markOw(twoMarks(Q, O), O, P), L, R, X, readRl(Rs, restPk(twoMarks(Q, O), P)))
-  syntax Picks ::= skipRl(Rules, Picks) [function]
-  rule [skip-rl-nil]: skipRl(.Rules, P) => P
-  rule [skip-rl-cons]: skipRl(rl(Q, O, _, _, _, Rs), P) => skipRl(Rs, restPk(twoMarks(Q, O), P))
-  syntax Fns ::= readFn(Fns, Picks) [function]
-  rule [read-fn-nil]: readFn(.Fns, _) => .Fns
-  rule [read-fn-cons]: readFn(fn(F, Cs, Fs), P) => fn(F, readCl(Cs, P), readFn(Fs, skipCl(Cs, P)))
-  syntax Clauses ::= readCl(Clauses, Picks) [function]
-  rule [read-cl-nil]: readCl(.Cls, _) => .Cls
-  rule [read-cl-cons]: readCl(cl(Q, O, Ps, R, X, Cs), P)
-    => cl(Q, markOw(twoMarks(Q, O), O, P), Ps, R, X, readCl(Cs, restPk(twoMarks(Q, O), P)))
-  syntax Picks ::= skipCl(Clauses, Picks) [function]
-  rule [skip-cl-nil]: skipCl(.Cls, P) => P
-  rule [skip-cl-cons]: skipCl(cl(Q, O, _, _, _, Cs), P) => skipCl(Cs, restPk(twoMarks(Q, O), P))
+  rule [mark-two]: markOw(true, _, A) => notBool A
+  syntax Rules ::= readRl(Bool, Rules) [function]
+  rule [read-rl-nil]: readRl(_, .Rules) => .Rules
+  rule [read-rl-cons]: readRl(A, rl(Q, O, L, R, X, Rs)) => rl(Q, markOw(twoMarks(Q, O), O, A), L, R, X, readRl(A, Rs))
+  syntax Fns ::= readFn(Bool, Fns) [function]
+  rule [read-fn-nil]: readFn(_, .Fns) => .Fns
+  rule [read-fn-cons]: readFn(A, fn(F, Cs, Fs)) => fn(F, readCl(A, Cs), readFn(A, Fs))
+  syntax Clauses ::= readCl(Bool, Clauses) [function]
+  rule [read-cl-nil]: readCl(_, .Cls) => .Cls
+  rule [read-cl-cons]: readCl(A, cl(Q, O, Ps, R, X, Cs)) => cl(Q, markOw(twoMarks(Q, O), O, A), Ps, R, X, readCl(A, Cs))
 
   // The initial term's value (initial) or a configuration's successors (later) under every
   // reading: the one result where they all give it, else split. Results are compared as what a

@@ -697,9 +697,9 @@ misunderstanding = "an [owise] axiom that also carries priority(N), N not 200, i
 id = "owise-two-marks-read-attribute"
 misunderstanding = "an [owise] axiom that also carries priority(N), N not 200, is read with the N of its priority attribute: the other reading of a point the text leaves open, taken without saying so [premise: refusal]"
   [[mutation.edit]]
-  rule = "KORE.both-cons"
-  find = "pl(pk(true, P), pl(pk(false, P), both(Ps)))"
-  replace = "pl(pk(true, P), both(Ps))"
+  rule = "KORE.reads-two"
+  find = "ds(readAs(true, D), ds(readAs(false, D), .Ds))"
+  replace = "ds(readAs(true, D), .Ds)"
 
 [[mutation]]
 id = "owise-two-marks-refuse-text"
