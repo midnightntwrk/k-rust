@@ -123,6 +123,14 @@ impl fmt::Display for ProgramParseError {
                 "could not parse configuration value declared K: item attempt: {item_attempt}; K attempt: "
             )?;
         }
+        // A halt of lexing is no failure to parse: krust takes no reading of the token.
+        if matches!(*self.error, ParseError::LexingHalt(_)) {
+            return write!(
+                formatter,
+                "program as {} with module {:?}: {}",
+                self.start_sort, self.module, self.error
+            );
+        }
         write!(
             formatter,
             "could not parse program as {} with module {:?}: {}",
@@ -452,6 +460,9 @@ impl ProgramParser {
                 .clone(),
         )
         .map_err(grammar_error)?;
+        if reaches_identifier_syntax(definition, module_id) {
+            grammar.leave_k_identifier_lexemes_unruled();
+        }
         match syntax {
             ProgramSyntax::Program => {}
             ProgramSyntax::GroundValues => {
@@ -720,47 +731,18 @@ pub(crate) fn program_start_sort(
         .clone()
 }
 
-/// Whether a production is a token production that writes `prec` and mentions a literal: the
-/// only production whose literal [`ParseError::LiteralBesideRegexOpen`] can name.
-pub(crate) fn is_literal_token_with_precedence(sentence: &Sentence) -> bool {
-    matches!(
-        sentence,
-        Sentence::Production { items, attributes, .. }
-            if attributes.has(AttributeKey::Token)
-                && attributes.has(AttributeKey::Prec)
-                && items
-                    .iter()
-                    .any(|item| matches!(item, ProductionItem::Terminal(text) if !text.is_empty()))
-    )
-}
-
-/// The refusal [`ParseError::LiteralBesideRegexOpen`] of `module`'s program grammar, the grammar
-/// [`ProgramParser::from_resolved`] builds, when it stops there; `None` when it does not.
-///
-/// `kcompile` calls this for the syntax and the main module, so a text whose program grammar
-/// stops at that open point is not compiled into a definition no program can be read with. The
-/// grammar is built only when the module's program view holds a literal token production that
-/// writes `prec`, the only one the refusal names. Any other error of the grammar is left to the
-/// program parser that is built when a program is read, as before.
-pub(crate) fn literal_beside_regex_refusal(
-    definition: &ResolvedDefinition,
-    module: ModuleId,
-) -> Option<ParseError> {
-    let sentences = prepared_program_sentences(definition, module);
-    if !sentences.iter().any(is_literal_token_with_precedence) {
-        return None;
-    }
-    let source_catalog = definition.production_catalog(module);
-    match Grammar::from_program_sentences(
-        &sentences,
-        &source_catalog,
-        SortSynonyms::of_module(definition, module)
-            .denotations()
-            .clone(),
-    ) {
-        Err(error @ ParseError::LiteralBesideRegexOpen { .. }) => Some(error),
-        Ok(_) | Err(_) => None,
-    }
+/// Whether the program grammar of `module` collects `ID-SYNTAX` or `KVAR-SYNTAX` (or their
+/// `-PROGRAM-PARSING` companions, which take their place): the modules whose program parser's
+/// view of K's `#LowerId` and `#UpperId` `kk:t437-lexemes-in-rule-view` leaves unruled, K's text
+/// importing an identifier syntax there that it names by no sentence.
+pub(crate) fn reaches_identifier_syntax(definition: &ResolvedDefinition, module: ModuleId) -> bool {
+    let mut reaches = false;
+    walk_program_syntax_modules(definition, module, &mut |collected, _| {
+        let name = definition.module(collected).name.as_str();
+        let base = name.strip_suffix(PROGRAM_PARSING_POSTFIX).unwrap_or(name);
+        reaches |= matches!(base, "ID-SYNTAX" | "KVAR-SYNTAX");
+    });
+    reaches
 }
 
 /// Build the program grammar sentence set shared by the in-process parser and generated parsers.

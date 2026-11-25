@@ -1,5 +1,7 @@
 use k_rust::definition::{Associativity, Attributes, ProductionItem, Sentence};
-use k_rust::inner::{Grammar, NoParseInput, NoParseNotes, ParseError, ShadowedToken};
+use k_rust::inner::{
+    Grammar, HaltReason, LexingView, NoParseInput, NoParseNotes, ParseError, ShadowedToken,
+};
 use k_rust::kast::{Label, Sort, Term};
 
 macro_rules! assert_inner_parse_snapshot {
@@ -1408,34 +1410,29 @@ fn literal_beside_regex(
 
 /// A literal token production that writes its own precedence beside a regex that matches the
 /// literal at its whole length, at a higher precedence (`kk:t433-literal-own-prec-before-regex`)
-/// or the same one (`kk:t434-literal-equal-prec-regex`), both unsettled, stops the program
-/// grammar at that open point, whichever of the two productions is registered first, with one
-/// headline that names the literal and the regex with their precedences, cites the entry, takes
-/// no reading and does not call the text invalid; each production's site follows it.
+/// or the same one (`kk:t434-literal-equal-prec-regex`), both unsettled: the text is valid under
+/// each reading, so the program grammar builds, whichever production is registered first, and a
+/// program parse stops at a token the literal spells, the step that depends on the point, with
+/// one headline that names the token and its place, the literal's and the regex's precedences
+/// and the entry, takes no reading, and claims neither that the text is invalid nor that the
+/// readings differ there; each production's site follows it. A program without the token parses.
 #[test]
-fn stops_a_program_grammar_at_a_literal_token_with_its_own_prec_beside_a_regex_in_either_order() {
-    for (literal_prec, regex_prec, relation, open_point) in [
+fn stops_a_program_parse_at_a_literal_token_with_its_own_prec_beside_a_regex_in_either_order() {
+    for (literal_prec, regex_prec, relation, entry) in [
         (
             1,
             2,
             "a higher precedence",
-            "kk:t433-literal-own-prec-before-regex, unsettled",
+            "kk:t433-literal-own-prec-before-regex (unsettled)",
         ),
         (
             2,
             2,
             "the same precedence",
-            "kk:t434-literal-equal-prec-regex, unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex",
+            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex)",
         ),
     ] {
-        let headline = format!(
-            "the literal \"abc\" of a token production that writes prec({literal_prec}) is \
-             matched at its whole length by the regex r\"[a-c]+\" at prec({regex_prec}), \
-             {relation}; K's text does not settle which of the two tokens the lexer takes there \
-             ({open_point}), and krust takes no reading of this open point, so it does not \
-             compile the text"
-        );
         for regex_first in [false, true] {
             let source = literal_beside_regex(
                 &format!("token, prec({literal_prec})"),
@@ -1443,43 +1440,79 @@ fn stops_a_program_grammar_at_a_literal_token_with_its_own_prec_beside_a_regex_i
                 &format!("token, prec({regex_prec})"),
                 regex_first,
             );
-            let Err(k_rust::inner::ProgramError::Grammar { error, .. }) =
-                main_program_parser(&source)
-            else {
-                panic!("{source}: the program grammar builds");
-            };
-            let ParseError::LiteralBesideRegexOpen {
-                ref literal,
-                ref literal_declaration,
-                ref regex,
-                ref regex_declaration,
-            } = *error
-            else {
-                panic!("expected the literal-beside-regex open point, got {error:?}");
-            };
-            assert_eq!(literal, "\"abc\"");
-            assert_eq!(regex, "r\"[a-c]+\"");
-            assert_eq!(literal_declaration.precedence, Some(literal_prec));
-            assert!(literal_declaration.token);
-            assert_eq!(regex_declaration.precedence, Some(regex_prec));
-            let message = error.to_string();
-            let mut lines = message.lines();
-            assert_eq!(lines.next(), Some(headline.as_str()), "{message}");
-            assert!(
-                lines
-                    .next()
-                    .is_some_and(|line| line.starts_with("main.k:") && line.ends_with("(\"abc\")")),
-                "{message}"
-            );
-            assert!(
-                lines.next().is_some_and(
-                    |line| line.starts_with("main.k:") && line.ends_with("(r\"[a-c]+\")")
-                ),
-                "{message}"
-            );
-            assert!(!message.to_lowercase().contains("invalid"), "{message}");
+            let parser =
+                main_program_parser(&source).unwrap_or_else(|error| panic!("{source}: {error}"));
+            let pgm = Sort::new("Pgm");
+            assert!(parser.parse(&pgm, "name(cab)").is_ok(), "{source}");
+            for (program, column) in [("kw(abc)", 4), ("name(abc)", 6)] {
+                let error = parser.parse(&pgm, program).unwrap_err();
+                let ParseError::LexingHalt(ref halt) = *error.error else {
+                    panic!("{program}: expected a lexing halt, got {error:?}");
+                };
+                let HaltReason::BesideRegex {
+                    view,
+                    ref literal_declaration,
+                    ref regex,
+                    ref regex_declaration,
+                } = halt.reason;
+                assert_eq!(view, LexingView::Program);
+                assert_eq!(halt.token, "abc");
+                assert_eq!(regex, "r\"[a-c]+\"");
+                assert_eq!(literal_declaration.precedence, Some(literal_prec));
+                assert!(literal_declaration.token);
+                assert_eq!(regex_declaration.precedence, Some(regex_prec));
+                let headline = format!(
+                    "stopped at the token \"abc\" (1:{column}), whose lexing may depend on \
+                     {entry}: a literal token production writes it at prec({literal_prec}), and \
+                     the regex r\"[a-c]+\" at prec({regex_prec}), {relation}, matches it at its \
+                     whole length; krust takes no reading of it"
+                );
+                let message = halt.to_string();
+                let mut lines = message.lines();
+                assert_eq!(lines.next(), Some(headline.as_str()), "{message}");
+                assert!(
+                    lines.next().is_some_and(
+                        |line| line.starts_with("main.k:") && line.ends_with("(\"abc\")")
+                    ),
+                    "{message}"
+                );
+                assert!(
+                    lines.next().is_some_and(
+                        |line| line.starts_with("main.k:") && line.ends_with("(r\"[a-c]+\")")
+                    ),
+                    "{message}"
+                );
+                assert!(!message.to_lowercase().contains("invalid"), "{message}");
+                // The program parse error names the halt, not a failure to parse.
+                let shown = error.to_string();
+                assert!(shown.starts_with("program as Pgm"), "{shown}");
+            }
         }
     }
+}
+
+/// A literal token production at `prec(0)` or below meets the layout, a token production of
+/// `#Layout` at the default zero: a program whose layout regex spells the literal at the same
+/// length stops there (`kk:t433-literal-own-prec-before-regex` below zero), where the scanner
+/// would have given the text to the layout.
+#[test]
+fn stops_a_program_parse_at_a_literal_token_at_or_below_zero_spelled_by_the_layout() {
+    let source = "module MAIN\n  syntax #Layout ::= r\"[ ]+\"\n  syntax Kw ::= \"  \" [token, \
+                  prec(-1)]\n  syntax Pgm ::= kw(Kw) | \"x\"\nendmodule\n";
+    let parser = main_program_parser(source).unwrap_or_else(|error| panic!("{error}"));
+    let pgm = Sort::new("Pgm");
+    assert!(parser.parse(&pgm, "x").is_ok());
+    let error = parser.parse(&pgm, "x  ").unwrap_err();
+    let ParseError::LexingHalt(ref halt) = *error.error else {
+        panic!("expected a lexing halt, got {error:?}");
+    };
+    assert_eq!(halt.token, "  ");
+    let message = halt.to_string();
+    assert!(
+        message.contains("kk:t433-literal-own-prec-before-regex (unsettled)")
+            && message.contains("at precedence 0 (its production writes no prec)"),
+        "{message}"
+    );
 }
 
 /// Where both readings of `kk:t433-literal-own-prec-before-regex` agree, or the point does not

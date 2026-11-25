@@ -1021,44 +1021,118 @@ pub(crate) fn literal_precedence_open_message(
     )
 }
 
-/// The headline of [`ParseError::LiteralBesideRegexOpen`], shared with the Bison exporter's
-/// refusal of the same text: the literal `literal` (as `Item::description` spells it) of a token
-/// production that writes `prec(literal_precedence)` is matched at its whole length by the regex
-/// `regex` at `regex_precedence` (`None` when its production writes no `prec`, and the regex is at
-/// the default zero), which is at least the literal's.
+/// The parser whose view a [`LexingHalt`] is judged in, which names the basis of the open
+/// point's reach.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LexingView {
+    /// A program grammar: the module's own sentences and its imports'.
+    Program,
+    /// A rule or configuration grammar, which holds K's own lexemes beside the module's.
+    RuleOrConfiguration,
+}
+
+/// Lexing stopped at a token whose lexing may depend on an open point of K's text, of which
+/// krust takes no reading ([`ParseError::LexingHalt`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LexingHalt {
+    /// The token's text.
+    pub token: String,
+    /// Where the token is: in the parsed text, or, once a rule or configuration error places it,
+    /// in its source file.
+    pub location: Option<crate::definition::Location>,
+    pub span: Option<TermSpan>,
+    pub reason: HaltReason,
+}
+
+/// Why lexing stopped at a token ([`LexingHalt`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum HaltReason {
+    /// A literal token production that writes its own precedence writes the token, and a regex
+    /// at that precedence or a higher one matches it at its whole length.
+    BesideRegex {
+        view: LexingView,
+        literal_declaration: TokenPrecedenceDeclaration,
+        regex: String,
+        regex_declaration: TokenPrecedenceDeclaration,
+    },
+}
+
+/// The headline of a [`HaltReason::BesideRegex`] halt, shared with the Bison exporter's halting
+/// rule: lexing stopped at `token` (at `location`, a line and a column, when known), which a
+/// literal token production writes at `prec(literal_precedence)` and the regex `regex` matches
+/// at its whole length at `regex_precedence` (`None` when its production writes no `prec`, the
+/// default zero), at least the literal's.
 ///
-/// The open point is named by the catalogue entry that holds it, both unsettled: a regex at a
-/// higher precedence is `kk:t433-literal-own-prec-before-regex`, one at the same precedence
-/// `kk:t434-literal-equal-prec-regex`.
-pub(crate) fn literal_beside_regex_open_message(
-    literal: &str,
+/// The halt is krust's strict one: it does not say that the readings differ at this token (the
+/// sort the parse expects there might make both lex it alike), only that its lexing may depend
+/// on the open point, which the catalogue entry names: a regex at a higher precedence is
+/// `kk:t433-literal-own-prec-before-regex`, one at the same precedence
+/// `kk:t434-literal-equal-prec-regex`, both unsettled; in a rule or a configuration the view
+/// that holds K's lexemes is `kk:t435-literal-rule-view`'s.
+pub(crate) fn beside_regex_halt_message(
+    token: &str,
+    location: Option<(u32, u32)>,
     literal_precedence: i32,
     regex: &str,
     regex_precedence: Option<i32>,
+    view: LexingView,
 ) -> String {
     let effective = regex_precedence.unwrap_or(0);
     let regex_at = match regex_precedence {
         Some(precedence) => format!("prec({precedence})"),
         None => "precedence 0 (its production writes no prec)".to_owned(),
     };
-    let (relation, open_point) = if effective > literal_precedence {
+    let basis = match view {
+        LexingView::Program => "",
+        LexingView::RuleOrConfiguration => ", with kk:t435-literal-rule-view as the view's basis",
+    };
+    let (relation, entry) = if effective > literal_precedence {
         (
             "a higher precedence",
-            "kk:t433-literal-own-prec-before-regex, unsettled",
+            format!("kk:t433-literal-own-prec-before-regex (unsettled{basis})"),
         )
     } else {
         (
             "the same precedence",
-            "kk:t434-literal-equal-prec-regex, unsettled, which rests on \
-             kk:t433-literal-own-prec-before-regex",
+            format!(
+                "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
+                 kk:t433-literal-own-prec-before-regex{basis})"
+            ),
         )
     };
+    let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
-        "the literal {literal} of a token production that writes prec({literal_precedence}) is \
-         matched at its whole length by the regex {regex} at {regex_at}, {relation}; K's text does \
-         not settle which of the two tokens the lexer takes there ({open_point}), and krust takes \
-         no reading of this open point, so it does not compile the text"
+        "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: a literal token \
+         production writes it at prec({literal_precedence}), and the regex {regex} at \
+         {regex_at}, {relation}, matches it at its whole length; krust takes no reading of it"
     )
+}
+
+impl fmt::Display for LexingHalt {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let location = self
+            .location
+            .map(|location| (location.start_line, location.start_column));
+        match &self.reason {
+            HaltReason::BesideRegex {
+                view,
+                literal_declaration,
+                regex,
+                regex_declaration,
+            } => {
+                formatter.write_str(&beside_regex_halt_message(
+                    &self.token,
+                    location,
+                    literal_declaration.precedence.unwrap_or_default(),
+                    regex,
+                    regex_declaration.precedence,
+                    *view,
+                ))?;
+                literal_declaration.write_line(formatter, &format!("{:?}", self.token))?;
+                regex_declaration.write_line(formatter, regex)
+            }
+        }
+    }
 }
 
 /// One of the two productions [`ParseError::LiteralPrecedenceOpen`] reports: where it is, its
@@ -1144,20 +1218,12 @@ pub enum ParseError {
         token: String,
         declarations: Vec<TokenPrecedenceDeclaration>,
     },
-    /// A literal token production writes its own precedence, and a regex at that precedence or a
-    /// higher one matches the literal at its whole length, in a program grammar (the module's own
-    /// sentences and its imports'). K's text does not settle which of the two tokens the lexer
-    /// takes (`kk:t433-literal-own-prec-before-regex` for a regex at a higher precedence,
-    /// `kk:t434-literal-equal-prec-regex` for one at the same precedence, both unsettled); krust
-    /// takes no reading of this open point and stops. This is a refusal at an open point, not a
-    /// judgement that the text is invalid (docs/compatibility.md, "Grammar scope of token
-    /// precedence").
-    LiteralBesideRegexOpen {
-        literal: String,
-        literal_declaration: Box<TokenPrecedenceDeclaration>,
-        regex: String,
-        regex_declaration: Box<TokenPrecedenceDeclaration>,
-    },
+    /// Lexing the parsed text met a token whose lexing may depend on an open point of K's text,
+    /// and stopped there, taking no reading ([`LexingHalt`], [`HaltReason`]). The text is valid
+    /// under each reading of the point; the halt is of this parse only, at the step that depends
+    /// on it, and is no judgement that the text is invalid (docs/compatibility.md, "Grammar scope
+    /// of token precedence").
+    LexingHalt(Box<LexingHalt>),
     InvalidLayoutProduction,
     EmptyLayout,
     NoParse {
@@ -1335,21 +1401,7 @@ impl fmt::Display for ParseError {
                 }
                 Ok(())
             }
-            Self::LiteralBesideRegexOpen {
-                literal,
-                literal_declaration,
-                regex,
-                regex_declaration,
-            } => {
-                formatter.write_str(&literal_beside_regex_open_message(
-                    literal,
-                    literal_declaration.precedence.unwrap_or_default(),
-                    regex,
-                    regex_declaration.precedence,
-                ))?;
-                literal_declaration.write_line(formatter, literal)?;
-                regex_declaration.write_line(formatter, regex)
-            }
+            Self::LexingHalt(halt) => halt.fmt(formatter),
             Self::InvalidLayoutProduction => formatter
                 .write_str("productions of sort `#Layout` must contain exactly one regex terminal"),
             Self::EmptyLayout => {
@@ -1955,6 +2007,12 @@ pub struct Grammar {
     placeholders: BTreeMap<Sort, Placeholder>,
     productive_unary_cycles: BTreeSet<usize>,
     role: ParserRole,
+    /// The view in which lexing this grammar's texts may halt ([`Grammar::lexing_halt`]), or
+    /// `None` where it never does.
+    halt_view: Option<LexingView>,
+    /// The sorts whose regex lexemes the view may not hold, which no halt rests on
+    /// ([`Scanner::halt_at`]).
+    unruled_halt_sorts: BTreeSet<Sort>,
 }
 
 /// The grammar's relations ([`Exclusions`]), with each production's parse label numbered when
@@ -2079,6 +2137,8 @@ impl Default for Grammar {
             placeholders: BTreeMap::new(),
             productive_unary_cycles: BTreeSet::new(),
             role: ParserRole::Rule,
+            halt_view: None,
+            unruled_halt_sorts: BTreeSet::new(),
         }
     }
 }
@@ -2303,6 +2363,9 @@ impl Grammar {
         input: &str,
         context: ParseContext,
     ) -> Result<Term, ParseError> {
+        if let Some(halt) = self.lexing_halt(input, context) {
+            return Err(ParseError::LexingHalt(Box::new(halt)));
+        }
         let start = self.sort_denotations.denote(start);
         let mut pruning = Pruning::default();
         let mut first_work = WorkMeter::unlimited();
@@ -2353,6 +2416,77 @@ impl Grammar {
                 error => error,
             }),
         }
+    }
+
+    /// Where lexing `input` stops, if anywhere: the first token of its token stream whose lexing
+    /// may depend on an open point of K's text ([`Scanner::halt_at`]), of which krust takes no
+    /// reading.
+    ///
+    /// K's lexer turns the input into a token stream before the parse reads it, and chooses
+    /// between tokens without consulting the parse (K user manual, "`prec` attribute"); the
+    /// scanner here does the same, one winner at each position, so the token stream is the chain
+    /// of winners from the start of the input, layout skipped, and every parse of the input reads
+    /// exactly that stream. Walking it before the parse therefore finds a halting token exactly
+    /// when the parse would meet it, and a text that holds no such token parses as before. Only a
+    /// scanner that may halt is walked ([`Scanner::may_halt`]).
+    ///
+    /// The halt is strict: it stops at every token of the stream whose lexing may depend on the
+    /// point, even where the sort the parse expects there would make each reading lex it alike
+    /// (refusing only where the expected sorts distinguish the readings is a later refinement).
+    fn lexing_halt(&self, input: &str, context: ParseContext) -> Option<LexingHalt> {
+        let view = self.halt_view?;
+        if !self.scanner.may_halt() {
+            return None;
+        }
+        let mut cache = vec![None; input.len() + 1];
+        let mut position = 0;
+        // Invariant: `position` is a token boundary of the input's token stream, and it strictly
+        // increases, so the walk ends.
+        while position < input.len() {
+            let (end, reason) =
+                match self
+                    .scanner
+                    .winner(&self.layout, input, position, &mut cache[position])
+                {
+                    Some(ScanWinner::Layout { end }) if end > position => (
+                        end,
+                        self.scanner
+                            .halt_at_layout(&self.layout, input, position, end, view),
+                    ),
+                    Some(ScanWinner::Token { end, .. }) if end > position => (
+                        end,
+                        self.scanner
+                            .halt_at(input, position, end, view, &self.unruled_halt_sorts),
+                    ),
+                    Some(ScanWinner::Layout { .. } | ScanWinner::Token { .. }) | None => {
+                        return None;
+                    }
+                };
+            if let Some(reason) = reason {
+                return Some(LexingHalt {
+                    token: input[position..end].to_owned(),
+                    location: super::location::location_in_text(input, position, end),
+                    span: context.diagnostic_provenance.then_some(TermSpan {
+                        source: context.provenance.source,
+                        start: context.provenance.base_offset + position,
+                        end: context.provenance.base_offset + end,
+                    }),
+                    reason,
+                });
+            }
+            position = end;
+        }
+        None
+    }
+
+    /// Leave K's `#LowerId` and `#UpperId` lexemes out of the regexes a halt of this program
+    /// grammar rests on. Whether they are in the program parser's view of a module whose imports
+    /// reach `ID-SYNTAX` or `KVAR-SYNTAX` is not ruled (`kk:t437-lexemes-in-rule-view` states
+    /// nothing of it), so krust keeps lexing such a module's programs as before and adds no halt
+    /// that depends on them.
+    pub(in crate::inner) fn leave_k_identifier_lexemes_unruled(&mut self) {
+        self.unruled_halt_sorts
+            .extend([Sort::new("#LowerId"), Sort::new("#UpperId")]);
     }
 
     /// The outcome of a parse whose first attempt failed with `failure`, after `pruning`.

@@ -60,6 +60,16 @@ pub(super) struct Scanner {
     kinds: BTreeMap<TokenIdentity, usize>,
     lexical: Vec<(String, String)>,
     layout: Vec<FlexRule>,
+    /// The literals at which the generated scanner halts ([`halting_literals`]).
+    halts: BTreeMap<String, Halt>,
+}
+
+/// A literal at which the generated scanner halts: the message it reports, and whether a layout
+/// regex is the competing one, so that its rule comes before the layout rules.
+#[derive(Clone, Debug)]
+struct Halt {
+    message: String,
+    beside_layout: bool,
 }
 
 /// One Flex rule's regex: its Flex body and its line anchors.
@@ -80,14 +90,23 @@ pub(super) struct FlexRule {
 }
 
 impl Scanner {
+    #[cfg(test)]
     pub fn new(sentences: &[Sentence]) -> Result<Self, Error> {
+        Self::new_in_view(sentences, &[])
+    }
+
+    /// [`Self::new`] for a program grammar whose view may not hold the regex tokens of the
+    /// `unruled` sorts, on which no halting rule rests ([`halting_literals`]).
+    pub fn new_in_view(sentences: &[Sentence], unruled: &[&str]) -> Result<Self, Error> {
         let mut precedences = BTreeMap::<TokenIdentity, (i32, LiteralMention)>::new();
-        // For the check of a literal token production's own precedence beside a regex, as the
-        // in-process scanner makes it (`Scanner::check_literals_beside_regexes`): each literal a
-        // token production writes `prec` for, and each regex token's source as first mentioned
-        // and whether a production of it writes `prec`.
+        // For the halting rules of literal token productions that write their own precedence
+        // beside a regex ([`halting_literals`]): each literal a token production writes `prec`
+        // for, each regex token's source as first mentioned, whether a production of it writes
+        // `prec` and whether one of its productions is of a sort the view holds, and the layout
+        // regexes' sources.
         let mut literal_token_precedences = BTreeMap::<String, i32>::new();
-        let mut regex_sources = BTreeMap::<TokenIdentity, (String, bool)>::new();
+        let mut regex_sources = BTreeMap::<TokenIdentity, (String, bool, bool)>::new();
+        let mut layout_sources = Vec::<String>::new();
         let mut lexical_regexes = BTreeMap::<String, crate::definition::Regex>::new();
         let mut lexical = BTreeMap::<String, String>::new();
         let mut layout = Vec::new();
@@ -126,6 +145,7 @@ impl Scanner {
                         };
                         layout_declared = true;
                         layout.push(render_rule(regex)?);
+                        layout_sources.push(regex.clone());
                     }
 
                     // `prec` on an ordinary production is ignored, so its keywords are literals
@@ -159,10 +179,11 @@ impl Scanner {
                                     .or_insert(precedence);
                             }
                             (TokenKey::Regex(_), ProductionItem::RegexTerminal { regex, .. }) => {
-                                let (_, written) = regex_sources
+                                let (_, written, in_view) = regex_sources
                                     .entry(TokenIdentity::new(key.clone(), precedence))
-                                    .or_insert_with(|| (regex.clone(), false));
+                                    .or_insert_with(|| (regex.clone(), false, false));
                                 *written |= declared.is_some();
+                                *in_view |= !unruled.contains(&sort.name.as_str());
                             }
                             _ => {}
                         }
@@ -199,12 +220,6 @@ impl Scanner {
             }
         }
 
-        check_literals_beside_regexes(
-            &literal_token_precedences,
-            &regex_sources,
-            &lexical_regexes,
-        )?;
-
         if !layout_declared {
             layout.extend(
                 crate::inner::DEFAULT_LAYOUT
@@ -212,7 +227,14 @@ impl Scanner {
                     .map(render_rule)
                     .collect::<Result<Vec<_>, _>>()?,
             );
+            layout_sources.extend(crate::inner::DEFAULT_LAYOUT.map(str::to_owned));
         }
+        let halts = halting_literals(
+            &literal_token_precedences,
+            &regex_sources,
+            &layout_sources,
+            &lexical_regexes,
+        );
 
         let kinds = precedences
             .keys()
@@ -242,6 +264,7 @@ impl Scanner {
             kinds,
             lexical: lexical.into_iter().collect(),
             layout,
+            halts,
         })
     }
 
@@ -312,7 +335,8 @@ char *filename;\n\
 static void krust_locate(yyscan_t yyscanner, YYLTYPE *location);\n\
 #define KRUST_LOCATE krust_locate(yyscanner, yylloc)\n\
 static void krust_unexpected(yyscan_t yyscanner, YYLTYPE *location);\n\
-#define ECHO krust_unexpected(yyscanner, yylloc)\n",
+#define ECHO krust_unexpected(yyscanner, yylloc)\n\
+void yyerror(YYLTYPE *, void *, const char *);\n",
         );
         if uses_reject {
             output.push_str(
@@ -342,11 +366,43 @@ static int krust_at_line_end(yyscan_t yyscanner);\n\
             .expect("writing to a string cannot fail");
         }
         output.push_str("%%\n\n");
+        // A halting literal's rule comes before every rule its competitor could take the text
+        // with: the layout rules where a layout regex competes, the token rules otherwise (a
+        // layout rule that matches it as well takes it there, as the in-process scanner gives
+        // layout the texts no token outmatches). Its action reports the halt and stops.
+        let halt = |token: &Token| match &token.key {
+            TokenKey::Literal(text) => self.halts.get(text),
+            TokenKey::Regex(_) => None,
+        };
+        let halting = |beside_layout: bool| {
+            self.tokens
+                .iter()
+                .zip(&rules)
+                .filter_map(move |(token, rule)| {
+                    halt(token)
+                        .filter(|halt| halt.beside_layout == beside_layout)
+                        .map(|halt| (rule, halt))
+                })
+        };
+        let halt_action = |halt: &Halt| {
+            format!(
+                "  yyerror(yylloc, yyscanner, {});\n  exit(1);\n",
+                quote_c_string(&halt.message)
+            )
+        };
+        for (rule, halt) in halting(true) {
+            rule.render(&mut output, &halt_action(halt));
+        }
         for rule in &self.layout {
             rule.render(&mut output, "");
         }
+        for (rule, halt) in halting(false) {
+            rule.render(&mut output, &halt_action(halt));
+        }
         for (token, rule) in self.tokens.iter().zip(&rules) {
-            rule.render(&mut output, &format!("  return {};\n", token.kind + 1));
+            if halt(token).is_none() {
+                rule.render(&mut output, &format!("  return {};\n", token.kind + 1));
+            }
         }
         output.push_str("%%\n\n");
         output.push_str(&line_terminator_table());
@@ -578,31 +634,49 @@ impl FlexRule {
     }
 }
 
-/// A production's `prec` attribute, parsed.
-/// Stop the export at a literal token production that writes its own precedence `N` beside a
-/// regex token at a precedence of at least `N` that matches the literal at its whole length, as
-/// the in-process program grammar stops (`ParseError::LiteralBesideRegexOpen`): K's text does not
-/// settle which of the two the lexer takes (`kk:t433-literal-own-prec-before-regex`, a regex at a
-/// higher precedence, and `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled),
-/// so the Flex rule order would take a reading krust does not. `literals` maps each literal a
-/// token production writes `prec` for to its precedence, `regexes` each regex token to its
-/// source and whether a production of it writes `prec`, and `lexical` the named lexical
-/// declarations the regexes refer to. The check reads the final token map, so it does not
-/// depend on the order of the sentences; the literal first in text order and its regex at the
-/// highest precedence (then the first canonical form) are reported.
-fn check_literals_beside_regexes(
+/// The literals at which the generated scanner halts, as the in-process program parser halts at
+/// them (`Scanner::halt_at`, `ParseError::LexingHalt`): a literal token production that writes
+/// its own precedence `p`, where a regex token of the view at a precedence of `p` or more, or a
+/// layout regex (at the default zero) where `p` is zero or less, can match the literal at its
+/// whole length. K's text does not settle which of the two the lexer takes
+/// (`kk:t433-literal-own-prec-before-regex`, a regex at a higher precedence, and
+/// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled), so the Flex rule order
+/// would take a reading krust does not; the literal's rule instead stops the scan where it
+/// matches, at the parse that meets the token, and a program that holds no such token is read as
+/// before.
+///
+/// The generated scanner decides which literals halt from the regexes alone, where the
+/// in-process scanner decides at each token: a `$`- or `^`-anchored competitor can match the
+/// literal at a line end or start only, and the generated scanner halts at every occurrence of
+/// the literal then. `literals` maps each literal a token production writes `prec` for to its
+/// precedence, `regexes` each regex token to its source, whether a production of it writes
+/// `prec` and whether one of its productions is of a sort the view holds, `layout` the layout
+/// regexes' sources, and `lexical` the named lexical declarations the regexes refer to. The
+/// competing regex reported is the one at the highest precedence, then the first canonical form.
+fn halting_literals(
     literals: &BTreeMap<String, i32>,
-    regexes: &BTreeMap<TokenIdentity, (String, bool)>,
+    regexes: &BTreeMap<TokenIdentity, (String, bool, bool)>,
+    layout: &[String],
     lexical: &BTreeMap<String, crate::definition::Regex>,
-) -> Result<(), Error> {
+) -> BTreeMap<String, Halt> {
     let compiled = regexes
         .iter()
-        .filter_map(|(identity, (source, written))| {
+        .filter(|(_, (_, _, in_view))| *in_view)
+        .filter_map(|(identity, (source, written, _))| {
             let precedence = identity.regex_precedence?;
             let regex = crate::inner::TokenRegex::compile(source, lexical)?;
             Some((identity, precedence, *written, regex))
         })
         .collect::<Vec<_>>();
+    let layout = layout
+        .iter()
+        .filter_map(|source| {
+            let regex = crate::inner::TokenRegex::compile(source, lexical)?;
+            let canonical = parse_regex(source).ok()?.to_canonical_string();
+            Some((canonical, regex))
+        })
+        .collect::<Vec<_>>();
+    let mut halts = BTreeMap::new();
     for (literal, &literal_precedence) in literals {
         let competing = compiled
             .iter()
@@ -616,20 +690,42 @@ fn check_literals_beside_regexes(
                         .then_with(|| right.key.cmp(&left.key))
                 },
             );
-        if let Some((identity, precedence, written, _)) = competing {
-            return Err(Error::render(
-                crate::inner::literal_beside_regex_open_message(
-                    &TokenKey::Literal(literal.clone()).description(),
-                    literal_precedence,
-                    &identity.key.description(),
+        let (regex, regex_precedence, beside_layout) =
+            if let Some((identity, precedence, written, _)) = competing {
+                (
+                    identity.key.description(),
                     written.then_some(*precedence),
+                    false,
+                )
+            } else if literal_precedence <= 0
+                && let Some((canonical, _)) = layout
+                    .iter()
+                    .filter(|(_, regex)| regex.matches_literal(literal))
+                    .min_by(|left, right| left.0.cmp(&right.0))
+            {
+                (format!("r{canonical:?}"), None, true)
+            } else {
+                continue;
+            };
+        halts.insert(
+            literal.clone(),
+            Halt {
+                message: crate::inner::beside_regex_halt_message(
+                    literal,
+                    None,
+                    literal_precedence,
+                    &regex,
+                    regex_precedence,
+                    crate::inner::LexingView::Program,
                 ),
-            ));
-        }
+                beside_layout,
+            },
+        );
     }
-    Ok(())
+    halts
 }
 
+/// A production's `prec` attribute, parsed.
 fn declared_precedence(value: Option<&str>) -> Result<Option<i32>, Error> {
     value
         .map(|value| {
@@ -944,15 +1040,19 @@ mod tests {
         assert_eq!(shared.tokens_by_kind().len(), 1);
     }
 
-    /// The export stops, in either order of the sentences, at a literal token production that
-    /// writes its own precedence beside a regex at a higher (`kk:t433-literal-own-prec-before-regex`)
-    /// or the same (`kk:t434-literal-equal-prec-regex`) precedence that matches the literal at its
-    /// whole length, as the in-process program grammar does, with the same headline. A regex at a
-    /// lower precedence, one that matches only longer texts, a literal token production without
-    /// `prec` (`kk:t432-literal-before-regex`, settled) and a keyword of an ordinary production
-    /// that writes `prec` all export.
+    /// The export renders a halting rule, in either order of the sentences, for a literal token
+    /// production that writes its own precedence beside a regex at a higher
+    /// (`kk:t433-literal-own-prec-before-regex`) or the same (`kk:t434-literal-equal-prec-regex`)
+    /// precedence that matches the literal at its whole length: the literal's Flex rule reports
+    /// the in-process program parser's headline through `yyerror` and stops, and returns no
+    /// token; the export itself succeeds, the halt being the generated parser's at the token. A
+    /// layout regex competes with a literal at `prec(0)` or below, and the literal's rule then
+    /// comes before the layout rules. A regex at a lower precedence, one that matches only
+    /// longer texts, one of an unruled sort, a literal token production without `prec`
+    /// (`kk:t432-literal-before-regex`, settled) and a keyword of an ordinary production that
+    /// writes `prec` (`kk:t436-nontoken-prec`) render no halting rule.
     #[test]
-    fn a_literal_token_with_its_own_precedence_beside_a_regex_stops_at_an_open_point() {
+    fn a_literal_token_with_its_own_precedence_beside_a_regex_halts_the_generated_scanner() {
         let production = |sort: &str, item: ProductionItem, token: bool, prec: Option<&str>| {
             let mut attributes = Attributes::default();
             if token {
@@ -975,61 +1075,94 @@ mod tests {
         let regex = |source: &str, prec: Option<&str>| {
             production("Name", ProductionItem::regex(source), true, prec)
         };
-        let message = |sentences: &[Sentence]| {
-            Scanner::new(sentences)
-                .map(|_| ())
-                .map_err(|error| error.to_string())
+        let render = |sentences: &[Sentence], unruled: &[&str]| {
+            Scanner::new_in_view(sentences, unruled)
+                .and_then(|scanner| scanner.render())
+                .unwrap()
+        };
+        let halt_rule = |message: &str| {
+            format!(
+                "\"abc\" {{\n  KRUST_LOCATE;\n  yyerror(yylloc, yyscanner, {});\n  exit(1);\n }}\n",
+                super::quote_c_string(message)
+            )
         };
 
-        for (literal_prec, regex_prec, expected) in [
-            (
-                "1",
-                "2",
-                crate::inner::literal_beside_regex_open_message(
-                    "\"abc\"",
-                    1,
-                    "r\"[a-c]+\"",
-                    Some(2),
-                ),
-            ),
-            (
-                "2",
-                "2",
-                crate::inner::literal_beside_regex_open_message(
-                    "\"abc\"",
-                    2,
-                    "r\"[a-c]+\"",
-                    Some(2),
-                ),
-            ),
+        for (literal_prec, regex_prec, entry) in [
+            (1, "2", "kk:t433-literal-own-prec-before-regex (unsettled)"),
+            (2, "2", "kk:t434-literal-equal-prec-regex (unsettled"),
         ] {
-            let first = literal(true, Some(literal_prec));
+            let message = crate::inner::beside_regex_halt_message(
+                "abc",
+                None,
+                literal_prec,
+                "r\"[a-c]+\"",
+                Some(2),
+                crate::inner::LexingView::Program,
+            );
+            assert!(message.contains(entry), "{message}");
+            assert!(!message.to_lowercase().contains("invalid"), "{message}");
+            let first = literal(true, Some(&literal_prec.to_string()));
             let second = regex("[a-c]+", Some(regex_prec));
             for sentences in [
                 [first.clone(), second.clone()],
                 [second.clone(), first.clone()],
             ] {
-                let refused = message(&sentences).unwrap_err();
-                assert_eq!(refused, expected);
-                assert!(!refused.to_lowercase().contains("invalid"), "{refused}");
+                let rendered = render(&sentences, &[]);
+                assert!(rendered.contains(&halt_rule(&message)), "{rendered}");
+                // The halting rule comes after the layout rules and before every token rule.
+                let halt = rendered.find(&halt_rule(&message)).unwrap();
+                assert!(rendered[..halt].contains("KRUST_LOCATE;\n }"), "{rendered}");
+                assert!(!rendered[..halt].contains("return "), "{rendered}");
             }
         }
-        assert!(
-            crate::inner::literal_beside_regex_open_message("\"abc\"", 1, "r\"[a-c]+\"", Some(2))
-                .contains("(kk:t433-literal-own-prec-before-regex, unsettled)")
+
+        // A layout regex at the default zero competes with a literal at `prec(0)` or below.
+        let message = crate::inner::beside_regex_halt_message(
+            "abc",
+            None,
+            -1,
+            "r\"[a-z]+\"",
+            None,
+            crate::inner::LexingView::Program,
         );
+        let layout = Sentence::Production {
+            label: None,
+            parameters: Vec::new(),
+            sort: Sort::new("#Layout"),
+            items: vec![ProductionItem::regex("[a-z]+")],
+            attributes: Attributes::default(),
+        };
+        let rendered = render(&[literal(true, Some("-1")), layout], &[]);
+        let halt = rendered.find(&halt_rule(&message)).expect(&rendered);
         assert!(
-            crate::inner::literal_beside_regex_open_message("\"abc\"", 2, "r\"[a-c]+\"", Some(2))
-                .contains("(kk:t434-literal-equal-prec-regex, unsettled")
+            !rendered[..halt].contains("KRUST_LOCATE;\n }"),
+            "{rendered}"
         );
 
-        for sentences in [
-            [literal(true, Some("2")), regex("[a-c]+", Some("1"))],
-            [literal(true, Some("1")), regex("abc[a-c]+", Some("2"))],
-            [literal(true, None), regex("[a-c]+", Some("2"))],
-            [literal(false, Some("1")), regex("[a-c]+", Some("2"))],
+        for (sentences, unruled) in [
+            (
+                [literal(true, Some("2")), regex("[a-c]+", Some("1"))],
+                &[][..],
+            ),
+            (
+                [literal(true, Some("1")), regex("abc[a-c]+", Some("2"))],
+                &[][..],
+            ),
+            ([literal(true, None), regex("[a-c]+", Some("2"))], &[][..]),
+            (
+                [literal(false, Some("1")), regex("[a-c]+", Some("2"))],
+                &[][..],
+            ),
+            (
+                [literal(true, Some("1")), regex("[a-c]+", Some("2"))],
+                &["Name"][..],
+            ),
         ] {
-            assert_eq!(message(&sentences), Ok(()), "{sentences:?}");
+            let rendered = render(&sentences, unruled);
+            assert!(
+                !rendered.contains("yyerror(yylloc"),
+                "{sentences:?}: {rendered}"
+            );
         }
     }
 

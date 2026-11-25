@@ -187,10 +187,6 @@ pub enum LoadError {
     DefinitionResolution(ResolveError),
     Configuration(ConfigError),
     ConfigurationExpansion(ConfigurationError),
-    /// The program grammar of the compiled syntax or main module stops at an open point of how
-    /// its tokens lex ([`crate::inner::ParseError::LiteralBesideRegexOpen`]): a refusal at an
-    /// open point, not a judgement that the text is invalid.
-    ProgramLexing(Box<crate::inner::ParseError>),
     RuleParsing(RuleError),
     /// A structured rule-like sentence whose labels carry sort parameters, which are inferred;
     /// the error names the sentence by its module and index in the caller's definition.
@@ -311,7 +307,6 @@ impl fmt::Display for LoadError {
             Self::DefinitionResolution(error) => error.fmt(formatter),
             Self::Configuration(error) => error.fmt(formatter),
             Self::ConfigurationExpansion(error) => error.fmt(formatter),
-            Self::ProgramLexing(error) => error.fmt(formatter),
             Self::RuleParsing(error) => error.fmt(formatter),
             Self::LabelParameters(error) => error.fmt(formatter),
             Self::UnexpandedConfiguration { module, sentence } => write!(
@@ -1318,11 +1313,6 @@ fn finish_expanded_load(
 
     let (definition, resolved) =
         timings.time_nested(load_phase::RESOLVE_RULE_BUBBLES, |nested| {
-            // Before any rule is parsed: a rule that writes the literal would otherwise fail to
-            // parse where the rule grammar orders it by its precedence, and report that instead.
-            if let Some(syntax_module) = &syntax_module {
-                refuse_program_lexing_open_point(&definition, &resolved, syntax_module)?;
-            }
             resolve_rule_bubbles_with_resolved(&definition, &resolved, Some(nested))
                 .map_err(LoadError::RuleParsing)
         })?;
@@ -1346,40 +1336,6 @@ fn finish_expanded_load(
         Some(resolved),
     )?;
     Ok((loaded, syntax_module))
-}
-
-/// Refuse a compilation whose syntax module's or main module's program grammar stops at a
-/// literal token production's own precedence beside a regex (`kk:t433-literal-own-prec-before-regex`,
-/// `kk:t434-literal-equal-prec-regex`): programs are read with the syntax module's grammar, and
-/// configuration values with the syntax or the main module's, so a definition compiled past that
-/// open point would read no program at all. The grammars are built only when the definition
-/// holds a literal token production that writes `prec`.
-fn refuse_program_lexing_open_point(
-    definition: &Definition,
-    resolved: &ResolvedDefinition,
-    syntax_module: &str,
-) -> Result<(), LoadError> {
-    if !definition.modules.iter().any(|module| {
-        module
-            .local_sentences
-            .iter()
-            .any(|sentence| crate::inner::is_literal_token_with_precedence(sentence))
-    }) {
-        return Ok(());
-    }
-    let mut modules = vec![syntax_module];
-    if definition.main_module != syntax_module {
-        modules.push(&definition.main_module);
-    }
-    for module in modules {
-        let Some(module_id) = resolved.module_id(module) else {
-            continue;
-        };
-        if let Some(refusal) = crate::inner::literal_beside_regex_refusal(resolved, module_id) {
-            return Err(LoadError::ProgramLexing(Box::new(refusal)));
-        }
-    }
-    Ok(())
 }
 
 fn remove_temporary_cell_sort_declarations(definition: &mut Definition) {

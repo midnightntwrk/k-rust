@@ -115,7 +115,14 @@ pub fn generate_parser(
     let sentences =
         concrete_program_sentences(prepared_bison_program_sentences(definition, module_id));
     let grammar = grammar::prepare(&sentences)?;
-    let scanner = Scanner::new(&grammar.scanner_sentences())?;
+    // As in the in-process program parser, no halt rests on K's `#LowerId` and `#UpperId` where
+    // the view of them is not ruled (`kk:t437-lexemes-in-rule-view`).
+    let unruled: &[&str] = if crate::inner::reaches_identifier_syntax(definition, module_id) {
+        &["#LowerId", "#UpperId"]
+    } else {
+        &[]
+    };
+    let scanner = Scanner::new_in_view(&grammar.scanner_sentences(), unruled)?;
     let scanner_source = scanner.render()?;
     let parser_source = grammar::render(
         &grammar,

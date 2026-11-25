@@ -57,7 +57,7 @@ use super::disambiguation::parse_apply_priority;
 use super::parametric::concretize_parametric_productions;
 use super::scanner::{DeclarationSite, Item, Layout, Scanner, compile_item};
 use super::{
-    CyclicDerivation, Grammar, ParseError, ParseProvenance, ParserRole, Production,
+    CyclicDerivation, Grammar, LexingView, ParseError, ParseProvenance, ParserRole, Production,
     ProductionOptions,
 };
 use crate::kast::TermSpan;
@@ -310,6 +310,9 @@ impl Grammar {
             associativities,
             overloads: overload_order,
             role,
+            // A program parse halts at a token whose lexing may depend on an open point
+            // (`Grammar::lexing_halt`).
+            halt_view: (role == ParserRole::Program).then_some(LexingView::Program),
             ..Self::default()
         };
         // The placeholders come from the parametric plan and are registered before any
@@ -392,13 +395,6 @@ impl Grammar {
         let original_productions = grammar.productions.len();
         for production in 0..original_productions {
             grammar.add_record_productions(production)?;
-        }
-        // A program grammar's lexemes are now exactly those of the sentences in its view: what a
-        // caller adds afterwards (`add_ground_k_sequence_syntax`) is krust's own syntax, and the
-        // rule and configuration grammars' K lexemes are not in this view. The check reads the
-        // complete set, so it does not depend on the order the productions were registered in.
-        if role == ParserRole::Program {
-            grammar.scanner.check_literals_beside_regexes()?;
         }
         grammar.identify_productive_unary_cycles();
         measure::bump(Counter::ParserGrammarBuilds);
@@ -554,6 +550,7 @@ impl Grammar {
                         Some(precedence),
                     )),
                     token: true,
+                    sort: result.clone(),
                 },
             )?;
             // The production is already in the grammar only when one with its items reads its
@@ -1083,6 +1080,7 @@ impl Grammar {
                 ))
             }),
             token: options.token,
+            sort: result.clone(),
         };
         debug_assert!(
             !(options.shares_literals && options.precedence.is_some()),
