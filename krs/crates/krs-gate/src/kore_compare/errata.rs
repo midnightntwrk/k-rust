@@ -116,8 +116,16 @@ mod tests {
     #[test]
     fn the_t35_axiom_on_one_side_is_accepted() {
         for (reference, native, line) in [
-            (&["t35"][..], &[][..], "reference: accepted as kk:t35-set-concat-overlap: 1"),
-            (&[][..], &["t35"][..], "native: accepted as kk:t35-set-concat-overlap: 1"),
+            (
+                &["t35"][..],
+                &[][..],
+                "reference: accepted as kk:t35-set-concat-overlap: 1",
+            ),
+            (
+                &[][..],
+                &["t35"][..],
+                "native: accepted as kk:t35-set-concat-overlap: 1",
+            ),
         ] {
             let report = compare(reference, native).unwrap();
             assert_eq!(report.errata.lines(), [line]);
@@ -202,6 +210,9 @@ mod tests {
                 .as_str()
             )
         );
-        assert_eq!(error.errata().lines(), ["reference: accepted as kk:t35-set-concat-overlap: 1"]);
+        assert_eq!(
+            error.errata().lines(),
+            ["reference: accepted as kk:t35-set-concat-overlap: 1"]
+        );
     }
 }
