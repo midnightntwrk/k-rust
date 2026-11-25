@@ -25521,42 +25521,136 @@ fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and
     }
 }
 
-/// In a module whose imports reach `ID-SYNTAX`, the program parser's view of K's `#LowerId` and
-/// `#UpperId` is not ruled (`kk:t437-lexemes-in-rule-view` states nothing of it), so no halt rests
-/// on them and krust lexes as before: `Kw ::= "abc" [token, prec(2)]` beside `#LowerId` at 2 reads
-/// `kw(abc)` with `abc` the literal token. The module's own `Id` regex, at `prec(1)`, still counts:
-/// at `prec(1)` the program stops at `abc` (`kk:t434-literal-equal-prec-regex`).
+/// The catalogue's text of a main syntax module that imports `DOMAINS-SYNTAX`, and through it
+/// `ID-SYNTAX` (`kk:t438-id-syntax-program-view`, settled for `Id`): its program parser holds
+/// `Id`'s regex at `prec(1)` and K's `#LowerId` and `#UpperId` at `prec(2)`, so beside
+/// `Name ::= r"[a-z]+" [token, prec(1)]` the program `id(abc)` reads `abc` as an `Id`, by
+/// `#LowerId`, and `name(abc)` does not parse; `id(Abc)` and `id(a_b)` are `Id`s too. krust's
+/// program grammar holds those lexemes and lexes so.
 #[test]
-fn a_program_of_a_module_reaching_id_syntax_rests_no_halt_on_k_identifier_lexemes() {
-    let source = |prec: &str| {
+fn the_catalogue_texts_program_view_of_a_module_reaching_id_syntax_holds_k_identifier_lexemes() {
+    let directory = "t438-id-syntax-program-view";
+    let text = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/texts")
+        .join(directory)
+        .join(format!("{directory}.k"));
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    kcompile_for_krun(
+        &text,
+        &["--main-module", "T438-ID-SYNTAX-PROGRAM-VIEW"],
+        &compiled,
+    );
+    for (program, token) in [
+        ("id(abc)", Some(r#"\dv{SortId{}}("abc")"#)),
+        ("id(Abc)", Some(r#"\dv{SortId{}}("Abc")"#)),
+        ("id(a_b)", Some(r#"\dv{SortId{}}("a_b")"#)),
+        ("name(abc)", None),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", program])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.success(),
+            token.is_some(),
+            "{program}: {stderr}"
+        );
+        if let Some(token) = token {
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains(token),
+                "{program}: {stderr}"
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// In an IMP-like module whose program view reaches `ID-SYNTAX` through `DOMAINS-SYNTAX`, the
+/// halt rests on `Id`, `#LowerId` and `#UpperId` (`kk:t438-id-syntax-program-view`): with
+/// `Kw ::= "abc" [token, prec(1)]` the module compiles, a program that writes `abc` stops there
+/// citing `kk:t433-literal-own-prec-before-regex` beside `#LowerId` at 2 with t438 as the view's
+/// basis, and at `prec(2)` `kk:t434-literal-equal-prec-regex`; a program that does not write it
+/// parses, and so does the keyword `true`, whose production writes no prec
+/// (`kk:t432-literal-before-regex`). Reached only through a private import, the view is not
+/// ruled: krust keeps its order, `#LowerId` ahead of the literal, and `kw(abc)` fails to parse
+/// rather than stopping (a known gap).
+#[test]
+fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syntax() {
+    let source = |import: &str, prec: &str| {
         format!(
-            "module MAIN\n  imports ID-SYNTAX\n  syntax Kw ::= \"abc\" [token, prec({prec})]\n  \
-             syntax Pgm ::= kw(Kw) | id(Id)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n"
+            "module MAIN\n  imports {import}DOMAINS-SYNTAX\n  syntax Kw ::= \"abc\" [token, \
+             prec({prec})]\n  syntax Pgm ::= kw(Kw) | id(Id) | b(Bool)\n  configuration <k> \
+             $PGM:Pgm </k>\nendmodule\n"
         )
     };
-    let arguments = [
-        "--main-module",
-        "MAIN",
-        "--sort",
-        "Pgm",
-        "--expression",
-        "kw(abc)",
-    ];
-    let output = krun_source(&source("2"), &arguments);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{stderr}");
+    let krun = |source: &str, program: &str| {
+        let output = krun_source(
+            source,
+            &[
+                "--main-module",
+                "MAIN",
+                "--sort",
+                "Pgm",
+                "--expression",
+                program,
+            ],
+        );
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    for (prec, entry, relation) in [
+        (
+            "1",
+            "kk:t433-literal-own-prec-before-regex (unsettled, with \
+             kk:t438-id-syntax-program-view as the view's basis)",
+            "a higher precedence",
+        ),
+        (
+            "2",
+            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex, with kk:t438-id-syntax-program-view as the \
+             view's basis)",
+            "the same precedence",
+        ),
+    ] {
+        let source = source("", prec);
+        let compiled = kcompile_source(&source);
+        assert!(
+            compiled.status.success(),
+            "{source}{}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        let (success, _, stderr) = krun(&source, "kw(abc)");
+        assert!(!success, "{source}{stderr}");
+        let headline = format!(
+            "stopped at the token \"abc\" (1:4), whose lexing may depend on {entry}: a literal \
+             token production writes it at prec({prec}), and the regex r\"[a-z][a-zA-Z0-9]*\" at \
+             prec(2), {relation}, matches it at its whole length; krust takes no reading of it"
+        );
+        assert!(stderr.contains(&headline), "{source}{stderr}");
+        for (program, token) in [
+            ("id(x)", r#"\dv{SortId{}}("x")"#),
+            ("b(true)", r#"\dv{SortBool{}}("true")"#),
+        ] {
+            let (success, stdout, stderr) = krun(&source, program);
+            assert!(success, "{source}{program}: {stderr}");
+            assert!(stdout.contains(token), "{source}{program}: {stdout}");
+        }
+    }
+    let source = source("private ", "1");
+    let (success, _, stderr) = krun(&source, "kw(abc)");
+    assert!(!success, "{source}{stderr}");
     assert!(
-        String::from_utf8_lossy(&output.stdout).contains(r#"\dv{SortKw{}}("abc")"#),
-        "{stderr}"
-    );
-    let output = krun_source(&source("1"), &arguments);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!output.status.success(), "{stderr}");
-    assert!(
-        stderr.contains("stopped at the token \"abc\"")
-            && stderr.contains("kk:t434-literal-equal-prec-regex")
-            && stderr.contains("at prec(1), the same precedence"),
-        "{stderr}"
+        !stderr.contains("stopped at the token") && stderr.contains("unexpected token"),
+        "{source}{stderr}"
     );
 }
 

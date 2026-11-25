@@ -115,14 +115,14 @@ pub fn generate_parser(
     let sentences =
         concrete_program_sentences(prepared_bison_program_sentences(definition, module_id));
     let grammar = grammar::prepare(&sentences)?;
-    // As in the in-process program parser, no halt rests on K's `#LowerId` and `#UpperId` where
-    // the view of them is not ruled (`kk:t437-lexemes-in-rule-view`).
-    let unruled: &[&str] = if crate::inner::reaches_identifier_syntax(definition, module_id) {
-        &["#LowerId", "#UpperId"]
-    } else {
-        &[]
-    };
-    let scanner = Scanner::new_in_view(&grammar.scanner_sentences(), unruled)?;
+    // The generated scanner halts in the view the in-process program parser judges halts in, and
+    // rests no halt on a lexeme that view may not hold (`inner::program_lexeme_view`).
+    let (view, unruled) = crate::inner::program_lexeme_view(definition, module_id);
+    let unruled = unruled
+        .iter()
+        .map(|sort| sort.name.as_str())
+        .collect::<Vec<_>>();
+    let scanner = Scanner::new_in_view(&grammar.scanner_sentences(), view, &unruled)?;
     let scanner_source = scanner.render()?;
     let parser_source = grammar::render(
         &grammar,

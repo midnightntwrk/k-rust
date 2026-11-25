@@ -31,7 +31,7 @@ pub use programs::{
 };
 #[cfg(feature = "cli")]
 pub(crate) use programs::{
-    prepared_bison_program_sentences, program_start_sort, reaches_identifier_syntax,
+    prepared_bison_program_sentences, program_lexeme_view, program_start_sort,
 };
 pub use rules::{RuleError, RuleParseError, parse_rule_content, resolve_rule_bubbles};
 pub(crate) use rules::{

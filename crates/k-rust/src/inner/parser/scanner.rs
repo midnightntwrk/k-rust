@@ -797,13 +797,14 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// a program parse does. Known gap: the parse of a context alias is not ruled, and keeps this
 /// order without the halt.
 ///
-/// Known gap, kept on purpose: in the program grammar of a module whose imports reach `ID-SYNTAX`
-/// or `KVAR-SYNTAX`, whether K's `#LowerId` and `#UpperId` are in view is not ruled
-/// (`kk:t437-lexemes-in-rule-view` states nothing of it). krust's program grammar holds them there
-/// (through `ID-SYNTAX-PROGRAM-PARSING`) and orders a literal token production that writes
-/// `prec(N)` against them by `N`, as before; no halt rests on them
-/// ([`super::Grammar::leave_k_identifier_lexemes_unruled`]), while the module's own regexes still
-/// count.
+/// The program grammar of a main syntax module whose imports reach `ID-SYNTAX` publicly holds
+/// `Id`'s regex at `prec(1)` and `#LowerId` and `#UpperId` at `prec(2)` through
+/// `ID-SYNTAX-PROGRAM-PARSING`, as K's text has it (`kk:t438-id-syntax-program-view`, settled for
+/// `Id`), and a halt rests on them there. Known gaps, kept on purpose: a reach of `ID-SYNTAX` only
+/// through a private import and the program view of a module reaching `KVAR-SYNTAX` are not
+/// ruled; krust's program grammar holds those companions there all the same and orders a literal
+/// token production that writes `prec(N)` against their lexemes by `N`, as before, and no halt
+/// rests on them (`programs::program_lexeme_view`), while the module's own regexes still count.
 ///
 /// Every production of the text that
 /// mentions a lexeme declares its precedence this way, explicitly or by default; a production

@@ -1027,6 +1027,10 @@ pub(crate) fn literal_precedence_open_message(
 pub enum LexingView {
     /// A program grammar: the module's own sentences and its imports'.
     Program,
+    /// The program grammar of a main syntax module whose imports reach `ID-SYNTAX`, whose view
+    /// holds `Id`'s regex at `prec(1)` and K's `#LowerId` and `#UpperId` at `prec(2)` through
+    /// `ID-SYNTAX-PROGRAM-PARSING` (`kk:t438-id-syntax-program-view`, settled for `Id`).
+    ProgramWithIdSyntax,
     /// A rule grammar, which parses rules, contexts and claims, or a configuration grammar: K's
     /// own lexemes are in their view beside the module's (`kk:t437-lexemes-in-rule-view`,
     /// settled), and the open point reaches a literal written there (`kk:t435-literal-rule-view`).
@@ -1071,7 +1075,8 @@ pub enum HaltReason {
 /// `kk:t433-literal-own-prec-before-regex`, one at the same precedence
 /// `kk:t434-literal-equal-prec-regex`, both unsettled; in a rule, a context, a claim or a
 /// configuration the view that holds K's lexemes is `kk:t437-lexemes-in-rule-view`'s (settled),
-/// and `kk:t435-literal-rule-view` carries the point there.
+/// and `kk:t435-literal-rule-view` carries the point there; in the program parser of a module
+/// whose imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s.
 pub(crate) fn beside_regex_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1087,6 +1092,9 @@ pub(crate) fn beside_regex_halt_message(
     };
     let basis = match view {
         LexingView::Program => "",
+        LexingView::ProgramWithIdSyntax => {
+            ", with kk:t438-id-syntax-program-view as the view's basis"
+        }
         LexingView::RuleOrConfiguration => {
             ", with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view"
         }
@@ -2496,14 +2504,12 @@ impl Grammar {
         None
     }
 
-    /// Leave K's `#LowerId` and `#UpperId` lexemes out of the regexes a halt of this program
-    /// grammar rests on. Whether they are in the program parser's view of a module whose imports
-    /// reach `ID-SYNTAX` or `KVAR-SYNTAX` is not ruled (`kk:t437-lexemes-in-rule-view` states
-    /// nothing of it), so krust keeps lexing such a module's programs as before and adds no halt
-    /// that depends on them.
-    pub(in crate::inner) fn leave_k_identifier_lexemes_unruled(&mut self) {
-        self.unruled_halt_sorts
-            .extend([Sort::new("#LowerId"), Sort::new("#UpperId")]);
+    /// Judge this program grammar's halts in `view`, leaving the regex lexemes of the `unruled`
+    /// sorts, which the view may not hold, out of the regexes a halt rests on: krust lexes with
+    /// them as before and adds no halt that depends on them (`programs::program_lexeme_view`).
+    pub(in crate::inner) fn judge_halts_in(&mut self, view: LexingView, unruled: BTreeSet<Sort>) {
+        self.halt_view = Some(view);
+        self.unruled_halt_sorts = unruled;
     }
 
     /// The outcome of a parse whose first attempt failed with `failure`, after `pruning`.

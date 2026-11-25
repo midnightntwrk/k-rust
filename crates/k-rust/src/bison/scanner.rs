@@ -92,12 +92,17 @@ pub(super) struct FlexRule {
 impl Scanner {
     #[cfg(test)]
     pub fn new(sentences: &[Sentence]) -> Result<Self, Error> {
-        Self::new_in_view(sentences, &[])
+        Self::new_in_view(sentences, crate::inner::LexingView::Program, &[])
     }
 
-    /// [`Self::new`] for a program grammar whose view may not hold the regex tokens of the
-    /// `unruled` sorts, on which no halting rule rests ([`halting_literals`]).
-    pub fn new_in_view(sentences: &[Sentence], unruled: &[&str]) -> Result<Self, Error> {
+    /// [`Self::new`] for a program grammar whose halts are judged in `view`, and whose view may
+    /// not hold the regex tokens of the `unruled` sorts, on which no halting rule rests
+    /// ([`halting_literals`]).
+    pub fn new_in_view(
+        sentences: &[Sentence],
+        view: crate::inner::LexingView,
+        unruled: &[&str],
+    ) -> Result<Self, Error> {
         let mut precedences = BTreeMap::<TokenIdentity, (i32, LiteralMention)>::new();
         // For the halting rules of literal token productions that write their own precedence
         // beside a regex ([`halting_literals`]): each literal a token production writes `prec`
@@ -234,6 +239,7 @@ impl Scanner {
             &regex_sources,
             &layout_sources,
             &lexical_regexes,
+            view,
         );
 
         let kinds = precedences
@@ -651,13 +657,15 @@ impl FlexRule {
 /// the literal then. `literals` maps each literal a token production writes `prec` for to its
 /// precedence, `regexes` each regex token to its source, whether a production of it writes
 /// `prec` and whether one of its productions is of a sort the view holds, `layout` the layout
-/// regexes' sources, and `lexical` the named lexical declarations the regexes refer to. The
-/// competing regex reported is the one at the highest precedence, then the first canonical form.
+/// regexes' sources, `lexical` the named lexical declarations the regexes refer to, and `view`
+/// the view the halts are judged in, which their message names. The competing regex reported is
+/// the one at the highest precedence, then the first canonical form.
 fn halting_literals(
     literals: &BTreeMap<String, i32>,
     regexes: &BTreeMap<TokenIdentity, (String, bool, bool)>,
     layout: &[String],
     lexical: &BTreeMap<String, crate::definition::Regex>,
+    view: crate::inner::LexingView,
 ) -> BTreeMap<String, Halt> {
     let compiled = regexes
         .iter()
@@ -716,7 +724,7 @@ fn halting_literals(
                     literal_precedence,
                     &regex,
                     regex_precedence,
-                    crate::inner::LexingView::Program,
+                    view,
                 ),
                 beside_layout,
             },
@@ -1076,7 +1084,7 @@ mod tests {
             production("Name", ProductionItem::regex(source), true, prec)
         };
         let render = |sentences: &[Sentence], unruled: &[&str]| {
-            Scanner::new_in_view(sentences, unruled)
+            Scanner::new_in_view(sentences, crate::inner::LexingView::Program, unruled)
                 .and_then(|scanner| scanner.render())
                 .unwrap()
         };

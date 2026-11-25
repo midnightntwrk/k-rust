@@ -53,7 +53,9 @@ use crate::names::{BuiltinSort, WellKnownSymbol};
 use crate::provenance::SourceId;
 
 use super::location::{TextPositions, locate_ambiguity_places_in_text};
-use super::parser::{DiagnosticWork, Grammar, ParseError, named_projection_productions};
+use super::parser::{
+    DiagnosticWork, Grammar, LexingView, ParseError, named_projection_productions,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ProgramError {
@@ -460,9 +462,8 @@ impl ProgramParser {
                 .clone(),
         )
         .map_err(grammar_error)?;
-        if reaches_identifier_syntax(definition, module_id) {
-            grammar.leave_k_identifier_lexemes_unruled();
-        }
+        let (view, unruled) = program_lexeme_view(definition, module_id);
+        grammar.judge_halts_in(view, unruled);
         match syntax {
             ProgramSyntax::Program => {}
             ProgramSyntax::GroundValues => {
@@ -731,18 +732,69 @@ pub(crate) fn program_start_sort(
         .clone()
 }
 
-/// Whether the program grammar of `module` collects `ID-SYNTAX` or `KVAR-SYNTAX` (or their
-/// `-PROGRAM-PARSING` companions, which take their place): the modules whose program parser's
-/// view of K's `#LowerId` and `#UpperId` `kk:t437-lexemes-in-rule-view` leaves unruled, K's text
-/// importing an identifier syntax there that it names by no sentence.
-pub(crate) fn reaches_identifier_syntax(definition: &ResolvedDefinition, module: ModuleId) -> bool {
-    let mut reaches = false;
-    walk_program_syntax_modules(definition, module, &mut |collected, _| {
-        let name = definition.module(collected).name.as_str();
-        let base = name.strip_suffix(PROGRAM_PARSING_POSTFIX).unwrap_or(name);
-        reaches |= matches!(base, "ID-SYNTAX" | "KVAR-SYNTAX");
-    });
-    reaches
+/// The view a halt of `module`'s program parse is judged in ([`Grammar::lexing_halt`]), and the
+/// sorts whose regex lexemes that view may not hold, on which no halt rests.
+///
+/// A main syntax module whose imports reach `ID-SYNTAX`, through public imports below a direct
+/// one, has `ID-SYNTAX-PROGRAM-PARSING` in its program parser's view, and with it `Id`'s regex
+/// at `prec(1)` and K's `#LowerId` and `#UpperId` at `prec(2)` (`kk:t438-id-syntax-program-view`,
+/// settled for `Id`): they compete, and the view names that entry as its basis. What reaches
+/// `ID-SYNTAX` only through a private direct import is not ruled, nor is the view of a module
+/// reaching `KVAR-SYNTAX`: krust's program grammar holds `ID-SYNTAX-PROGRAM-PARSING` and
+/// `KVAR-SYNTAX-PROGRAM-PARSING` there all the same, and keeps lexing with them as before, but no
+/// halt rests on the lexemes they bring (`Id`, `KVar`, `#LowerId`, `#UpperId`), unless a ruled
+/// reach of `ID-SYNTAX` puts the ones it brings in view.
+pub(crate) fn program_lexeme_view(
+    definition: &ResolvedDefinition,
+    module: ModuleId,
+) -> (LexingView, BTreeSet<Sort>) {
+    let reaches = |from: ModuleId, target: &str| {
+        let mut pending = vec![from];
+        let mut seen = BTreeSet::new();
+        // Invariant: `seen` holds the modules whose public imports were pushed.
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            if definition.module(current).name == target {
+                return true;
+            }
+            pending.extend(
+                definition
+                    .direct_imports(current)
+                    .into_iter()
+                    .filter(|import| import.public)
+                    .map(|import| import.module),
+            );
+        }
+        false
+    };
+    let (mut id_public, mut id_private, mut kvar) = (false, false, false);
+    for import in definition.direct_imports(module) {
+        let id = reaches(import.module, "ID-SYNTAX");
+        if import.public {
+            id_public |= id;
+        } else {
+            id_private |= id;
+        }
+        kvar |= reaches(import.module, "KVAR-SYNTAX");
+    }
+    let mut unruled = BTreeSet::new();
+    if id_private && !id_public {
+        unruled.insert(Sort::new("Id"));
+    }
+    if kvar {
+        unruled.insert(Sort::new("KVar"));
+    }
+    if (id_private || kvar) && !id_public {
+        unruled.extend([Sort::new("#LowerId"), Sort::new("#UpperId")]);
+    }
+    let view = if id_public {
+        LexingView::ProgramWithIdSyntax
+    } else {
+        LexingView::Program
+    };
+    (view, unruled)
 }
 
 /// Build the program grammar sentence set shared by the in-process parser and generated parsers.
