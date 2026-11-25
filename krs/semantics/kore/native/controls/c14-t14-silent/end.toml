@@ -16,9 +16,10 @@ inspects it: d steps to f(c)'s element, and whether d => f(c) applies to that el
 whether f(c)'s element is d's, which no sentence states.
 The end, an interim. Where a match or a premise inspects such a value the end is conditioned
 (kk:t423-unstated-fact-conditional-end's kind), and no executor carries one until its normal form
-is ruled (../SCHEMA.md 2.3, "The patterns"); kore.k carries no unnamed-application end in slice 1
-at all. Its answer there is the interim ticket unsupported("KK-EQ-SILENT"), never open(t14), which
-retires when the unnamed-application and conditioned ends land.
+is ruled (../SCHEMA.md 2.3, "The patterns"). kore.k carries the unnamed application f(c) as d's
+successor (c25-t14-uninspected ends with it where nothing inspects it), and answers the match of d
+against it with the interim ticket unsupported("KK-EQ-SILENT"), never open(t14), which retires when
+conditioned ends land.
 '''
 
 [end]
