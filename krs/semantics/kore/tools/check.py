@@ -98,7 +98,7 @@ TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
-KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open'}
+KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
 # [ruling.kore.default_end], the end under the registry's default readings, beside an open end: one
@@ -322,6 +322,17 @@ def schema_faults(entry, directory, index, parameters=None):
             out += default_end_faults(entry, directory, index)
         if 'open' in kore:
             out += kore_open_faults(entry, index)
+        if 'rests_on' in kore:
+            # the entries the KORE derivation uses (SCHEMA.md 2.2): full ids, each once, among rests_on
+            used = kore['rests_on']
+            if not is_texts(used) or len(set(used)) != len(used):
+                out.append('ruling.kore.rests_on is a list of ids, each once')
+            else:
+                for r in used:
+                    if not r.startswith('kk:') or r[3:] not in index:
+                        out.append(f'ruling.kore.rests_on: {r!r} names no entry by its full id')
+                    elif r not in rests:
+                        out.append(f'ruling.kore.rests_on: {r} is not one of rests_on')
     if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
         out.append(f'{START} stands beside a hand-written KORE text only')
 
@@ -653,7 +664,8 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
     the end's readings, so they stand at an unsettled entry too. At the strict end they stand at an
-    unsettled entry whose rests_on names no unsettled entry."""
+    unsettled entry whose [ruling.kore].rests_on, or rests_on where that is absent, names no
+    unsettled entry."""
     ruling = entry['ruling']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
         return [f'{where} has exactly one of {", ".join(END_KEYS)}']
@@ -666,11 +678,14 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
     if key in ('finals', 'nomodel') and status != 'settled':
         # an answer at an unsettled entry is settled at the KORE level: its one key names no open
         # id, and its derivation uses no reading of an unsettled entry (SCHEMA.md 2.2, 2.3 "Which
-        # end"); that no pair of readings parts it is the reason's claim, not tested here
-        for r in rests:
+        # end"); that no pair of readings parts it is the reason's claim, not tested here. The
+        # entries the KORE derivation uses are [ruling.kore].rests_on where stated, else rests_on
+        kore_rests = ruling['kore'].get('rests_on') if isinstance(ruling.get('kore'), dict) else None
+        used, field = (kore_rests, 'ruling.kore.rests_on') if is_texts(kore_rests) else (rests, 'rests_on')
+        for r in used:
             if r.startswith('kk:') and index.get(r[3:]) == 'unsettled':
                 out.append(f'{where}.{key} at an unsettled entry is settled at the KORE level, so its '
-                           f'rests_on names no unsettled entry, and it names {r}')
+                           f'{field} names no unsettled entry, and it names {r}')
     if key == 'finals':
         if not isinstance(value, list) or not all(is_text(p) for p in value):
             out.append(f'{where}.finals is not a list of patterns, each a string')

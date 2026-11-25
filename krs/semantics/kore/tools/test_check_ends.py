@@ -206,5 +206,60 @@ class OpenSetOfATextWithNoEnd(Entries):
                             'set does not name it' in f for f in found), found)
 
 
+class KoreLevelRestsOn(Entries):
+    """[ruling.kore].rests_on: the entries the KORE derivation uses, full ids each once, a subset of
+    rests_on; the strict-answer rule reads it where present and rests_on where absent."""
+
+    def unsettled_case(self, kore_rests, end=None, rests=(kk(SETTLED_ID), kk(UNSETTLED_ID))):
+        entry, d = self.case('unsettled', end or {'finals': ['p']}, rests)
+        if kore_rests is not None:
+            entry['ruling']['kore']['rests_on'] = kore_rests
+        return entry, d
+
+    def test_present_and_clean_at_an_unsettled_entry_passes(self):
+        for kore_rests in ([kk(SETTLED_ID)], []):
+            for end in ({'finals': ['p']}, {'nomodel': kk(SETTLED_ID)}):
+                entry, d = self.unsettled_case(kore_rests, end)
+                self.assertEqual(self.faults(entry, d), [], (kore_rests, end))
+
+    def test_present_with_an_unsettled_id_fails(self):
+        entry, d = self.unsettled_case([kk(SETTLED_ID), kk(UNSETTLED_ID)])
+        found = self.faults(entry, d)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('so its ruling.kore.rests_on names no unsettled entry, and it names '
+                      f'{kk(UNSETTLED_ID)}', found[0])
+
+    def test_not_a_subset_of_rests_on_fails(self):
+        entry, d = self.unsettled_case([kk(SETTLED_ID)], rests=(kk(UNSETTLED_ID),))
+        found = self.faults(entry, d)
+        self.assertTrue(any(f'ruling.kore.rests_on: {kk(SETTLED_ID)} is not one of rests_on' in f
+                            for f in found), found)
+
+    def test_a_duplicate_or_a_bare_id_fails(self):
+        entry, d = self.unsettled_case([kk(SETTLED_ID), kk(SETTLED_ID)])
+        self.assertTrue(any('ruling.kore.rests_on is a list of ids, each once' in f
+                            for f in self.faults(entry, d)))
+        entry, d = self.unsettled_case([SETTLED_ID])
+        self.assertTrue(any(f"ruling.kore.rests_on: '{SETTLED_ID}' names no entry by its full id" in f
+                            for f in self.faults(entry, d)))
+        entry, d = self.unsettled_case(kk(SETTLED_ID))
+        self.assertTrue(any('ruling.kore.rests_on is a list of ids, each once' in f
+                            for f in self.faults(entry, d)))
+
+    def test_absent_falls_back_to_rests_on(self):
+        entry, d = self.unsettled_case(None)
+        found = self.faults(entry, d)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(f'so its rests_on names no unsettled entry, and it names {kk(UNSETTLED_ID)}', found[0])
+        entry, d = self.unsettled_case(None, rests=(kk(SETTLED_ID),))
+        self.assertEqual(self.faults(entry, d), [])
+
+    def test_the_settled_entry_exception_stays_keyed_on_the_open_set(self):
+        entry, d = self.case('settled', {'finals': ['p']}, [kk(UNSETTLED_ID)])
+        entry['ruling']['kore']['rests_on'] = []
+        found = self.faults(entry, d)
+        self.assertTrue(any(f'a settled entry rests on {kk(UNSETTLED_ID)}' in f for f in found), found)
+
+
 if __name__ == '__main__':
     unittest.main()
