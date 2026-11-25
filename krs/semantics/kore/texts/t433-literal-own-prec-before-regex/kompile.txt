@@ -1,0 +1,14 @@
+command: kompile --backend haskell t433-literal-own-prec-before-regex.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Inconsistent token precedence detected.
+  	Source(t433-literal-own-prec-before-regex.k)
+  	Location(4,17,4,39)
+  	4 |	  syntax Kw ::= "abc" [token, prec(1)]
+  	  .	                ^~~~~~~~~~~~~~~~~~~~~~
+  [Error] Compiler: Had 1 parsing errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T433-LITERAL-OWN-PREC-BEFORE-REGEX-SYNTAX in definition.  Use --syntax-module
+  to specify one. Using T433-LITERAL-OWN-PREC-BEFORE-REGEX as default.
