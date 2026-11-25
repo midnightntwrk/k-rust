@@ -7,7 +7,7 @@ rests_on = ["kk:t16-match-inj", "kk:t32-keq-ite", "kk:t231-generated-symbol-defi
 files = ["t19-token-sort-pred.k"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual says isFoo tells whether a term of sort K is a Foo, so isId is false of n(x). kompile writes isId(X0) = true where X0 is the sequence of one injected Id (kore.txt:145-160) and false where X0 is no such sequence, and no axiom that the sequence of an injected n(t) is not the sequence of an injected Id; so the kompiled sentences state the true half and leave isId(n(x)) open."
+frontend_difference = "The manual says isFoo tells whether a term of sort K is a Foo, so isId is false of n(x). kompile writes isId(X0) = true where X0 is the sequence of one injected Id (kore.txt:145-160) and false where X0 is no such sequence. Read alone, the written sentences state the true half and leave isId(n(x)) open: project:Exp's equation (kore.txt:163-178) tells apart the sequences of two different elements of Exp (kk:t231-generated-symbol-definition [ruling.kore] (2)(b)), but no written axiom states that n(t) is no injected Id, or that an Id injected into KItem is its injection into Exp. Under the conventions, kk:t401-inj-ctor-distinct [ruling.kore] (6) and kk:t399-inj-coherence-convention's coherence, with that equation, isId(n(x)) is false, as [ruling.kore] derives, with its caveat at a theory that leaves the equation out (kk:t231-generated-symbol-definition [ruling.kore] (5))."
 
 [ruling]
 status = "settled"
