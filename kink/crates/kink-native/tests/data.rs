@@ -568,7 +568,9 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// re-pinned; the rest is byte-identical.
 ///
 /// Open points as KCore's parameters (k-rust e0a8e72bb for the first two functions, a590b5213
-/// for the other two; re-pinned later, as their own checks did not run this test):
+/// for the code of the other two, whose comments f25c44a5d then reworded, as `git log -L` of
+/// each function from f5738b8e2 shows; re-pinned later, as their own checks did not run this
+/// test):
 /// `ground_defined` and `application_owes_nothing` now run
 /// their walks inside `open_point::reading_free`, a withholding scope (strict, answering no
 /// `open`) whatever scope the caller is in, so every parameter the walk meets answers
