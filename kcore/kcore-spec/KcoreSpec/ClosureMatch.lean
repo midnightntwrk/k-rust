@@ -32,14 +32,9 @@ open KCore.SortedStep KCore.SortBridge KCore.TieCheck
 
 variable {M : Type} {I : Interpretation KoreAML.Sym M}
 
-/-! ## Spec's disjunct, its `\in` read as a membership -/
+/-! ## Spec's disjunct, its `\in` read as a membership
 
-/-- Spec's disjunct `∃x̄. \and{S}(G, \in{S,S}(Y, R))` under the table `t`, with `Y ∈∈ R` for the
-sorted `\in`: `∃x̄:s̄. (G ⋀ Y ∈∈ R)`, the form of Γ's disjuncts. -/
-def specDisjunct (t : VarTable) (aliases : List String) (xs : List Kore.EVar)
-    (g : Kore.Pattern) (Y : Kore.EVar) (R : Kore.Pattern) : P :=
-  xs.foldr (fun x φ => sExists (t.ev (evarKey x)) (trSort t x.sort) φ)
-    (tr ⟨t, aliases⟩ g ⋀ (t.ev (evarKey Y) ∈∈ tr ⟨t, aliases⟩ R))
+`specDisjunct` is in ClosureCheck.lean, below `TieCheck`. -/
 
 /-- **The body lemma**: spec's disjunct as the translation writes it is inside `specDisjunct`.
 `\in{S,S}(Y, R)` is `⌈Y ∧ R⌉{S,S}`; where it holds at any element, `Y` and `R` meet, whatever `S`
@@ -136,30 +131,9 @@ theorem sat_specClosure (hD : DefOK I) {t : VarTable} {aliases : List String} {S
   · simpa using ha
   · simp
 
-/-! ## The matcher -/
+/-! ## The matcher's soundness
 
-/-- **The match at the top cell's sort `C`**: `C` is a ground sort of the text; spec's closure at
-`C` is formed, its only free variable its `Y`, of sort `C`, and its sort `C`; and each of spec's
-disjuncts, its `\in` read as a membership (`specDisjunct`), is inside one of Γ's
-(`closureDisjuncts`), `Y` paired with Γ's `y` and the binders paired by position
-(`Rename.renLe`). -/
-def topMatch (k : Kore.Definition) (c : Semantics) : Bool :=
-  let C := srtOf c topCellSort
-  let rs := Spec.rules k
-  Spec.groundSort k.sortDecls C &&
-  match Spec.closureAxiom? rs .appliedBlocks C, Spec.closureY rs C with
-  | some ax, .var (.evar Y) =>
-    let t := tableOf [] ax.pattern
-    decide ((freeOf [] ax.pattern).eraseDups = [evarKey Y]) &&
-    decide (sortOf k.symbolDecls ax.pattern = some C) &&
-    decide (Y.sort = C) &&
-    (rs.filter (Spec.reaches · C)).all fun r =>
-      match (Spec.ruleState rs r).toOption.bind (Spec.guardedLhs? .appliedBlocks r) with
-      | some g => (closureDisjuncts c).any fun D =>
-          Rename.renLe TieAlpha.acFuel [(t.ev (evarKey Y), closureVar c)] []
-            (specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) g Y r.rhs) D
-      | none => false
-  | _, _ => false
+`topMatch` is in ClosureCheck.lean, below `TieCheck`. -/
 
 /-- Spec's closure at the top cell's sort is in the theory inside the gates. -/
 theorem closure_in_theory {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}

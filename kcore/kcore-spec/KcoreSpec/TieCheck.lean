@@ -56,6 +56,7 @@ import KcoreSpec.Rename
 import KcoreSpec.ConsEntail
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
+import KcoreSpec.ClosureCheck
 import Std.Data.HashMap
 
 set_option autoImplicit false
@@ -761,12 +762,8 @@ def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) 
 /-! ### The closure family's checker
 
 Its soundness (`ClosureEntail.closureEntailed_sound`) is in ClosureEntail.lean, above the modules
-of the sorted step and of the sort bridge; only what `tieCheck` computes is here. -/
-
-/-- Each declared sort's parameters are pairwise distinct (`SortBridge.ParamsDistinct`, decided). A
-text the reader accepts passes (`ClosureEntail.paramsDistinctB_of_read`). -/
-def paramsDistinctB (ds : List KoreAML.SortDecl) : Bool :=
-  ds.all fun d => decide (d.params.map KoreAML.sortVarKey).Nodup
+of the sorted step and of the sort bridge; only what `tieCheck` computes is here and in
+ClosureCheck.lean (the gates, `paramsDistinctB` among them, and the match). -/
 
 /-- **The closure's checker, at a text with no rule**: each declared sort's parameters distinct and
 no rule in the text. No step then lies in any sort of the text, so the closure holds whatever its

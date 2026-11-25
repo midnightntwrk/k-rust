@@ -18,6 +18,7 @@
 -/
 import KcoreSpec.Parse
 import KcoreSpec.SortedStep
+import KcoreSpec.ClosureCheck
 import KcoreSpec.Account
 
 open KCore KoreAML

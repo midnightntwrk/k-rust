@@ -122,28 +122,10 @@ theorem paramsDistinctB_of_read {k : Kore.Definition} {d : Definition}
     (h : Parse.parse k = .ok d) : paramsDistinctB k.sortDecls = true :=
   List.all_eq_true.mpr fun sd hsd => decide_eq_true (paramsDistinct_of_read h sd hsd)
 
-/-- The closure at the sort `C` is in the theory under the chosen readings: no rule at `C` has a
-competitor (the closure is `specFull`'s), or `kk:t03-applied-rule-blocks#applied-blocks` is chosen
-(Γ's competitors are read applied: `Faithful.prioRuleK` negates `applies`, the left side with its
-`requires`). -/
-def topReadingOK (Cs : List Spec.ConvReading) (k : Kore.Definition) (C : Kore.KSort) : Bool :=
-  Spec.closureFree (Spec.rules k) C || decide (Spec.ConvReading.appliedRuleBlocks ∈ Cs)
+/-! ## Γ's closure, its variable and its disjuncts
 
-/-- The three gates of the family: distinct parameters, every rule at the top cell's sort with no
-sort variable, and the closure at that sort in the theory. -/
-def gates (Cs : List Spec.ConvReading) (k : Kore.Definition) (c : Semantics) : Bool :=
-  paramsDistinctB k.sortDecls && rulesAtSort k (srtOf c topCellSort) &&
-    topReadingOK Cs k (srtOf c topCellSort)
-
-/-! ## Γ's closure, its variable and its disjuncts -/
-
-/-- The variable `y` of Γ's closure. -/
-def closureVar (c : Semantics) : EVar :=
-  ⟨tablesLen (c.rules.map (Faithful.prioRuleK c)) 0 + 1⟩
-
-/-- The disjuncts of Γ's closure, one per rule of the semantics. -/
-def closureDisjuncts (c : Semantics) : List P :=
-  ((c.rules.map (Faithful.prioRuleK c)).foldl (stepF (closureVar c)) ([], [], 0)).2.1
+`topReadingOK`, `gates`, `closureVar` and `closureDisjuncts` are in ClosureCheck.lean, below
+`TieCheck`. -/
 
 theorem stepClosure_pat (c : Semantics) :
     (stepClosureItem c).pat =
