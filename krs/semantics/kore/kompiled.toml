@@ -1,6 +1,6 @@
 # The KORE-in-K entries kompiled by K k-7.1.337-4a46d1231473: one row per entry id. definition.kore is at
 # /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/<key>/definition.kore (not committed). key = sha256 of the
-# command line followed by the sha256 of each file of the entry's [text].files, in order, one per line.
+# command line followed by the sha256 of each file of the entry's [text].files, in order, one per line. The key omits the run directory, which kompile's output depends on (SCHEMA.md, kore.txt: c48's [owise] disjunct order), so it is fixed: a row is kompiled in /tmp/kk-kompile/<id>/, which holds only the entry's [text].files under their own names; kompile runs there with -o out, and the directory is removed afterwards. A run refuses if /tmp/kk-kompile/<id>/ already exists, so there is one kompile per id at a time (no lock). Rows written before this rule (2026-11-25) predate it and are not re-kompiled.
 pin = "k-7.1.337-4a46d1231473"
 
 [[entry]]
