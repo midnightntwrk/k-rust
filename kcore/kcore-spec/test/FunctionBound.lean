@@ -1,4 +1,4 @@
-import KcoreSpec.SpecConv
+import KcoreSpec.FunctionBound
 
 namespace KCore.FunctionBoundTest
 
