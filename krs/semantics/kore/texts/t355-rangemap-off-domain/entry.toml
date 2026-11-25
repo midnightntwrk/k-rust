@@ -174,3 +174,9 @@ consequence = "A consumer may compute the concatenation only at maps whose range
 [[note]]
 implementation = "kcore"
 text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps RANGEMAP.concat silent at two maps with a key in common: the value is the interpretation's (the reading rest), the docstring reading 'a partial function only defined on range maps with non overlapping ranges' as saying the function is not total, 'not what it is off them'. Recorded 2026-11-17 by FIX-core.hooks-rangemap as F1, unstated (TICKETS-2026-11-11.toml:430), the library's earlier no-value form being withdrawn by FIX-core.rangemap-silent."
+
+[default]
+parameter = "rangemap-off-domain"
+reading = "no-value"
+decided_by = "KCore"
+reason = "At kk:t355-rangemap-off-domain the point is open at lookup and find_range off the map and at the concatenation of overlapping range maps, and no-value, the entry's reading of \"only defined on\" as definedness, chooses no value no sentence names; the default names a hypothesis and discharges nothing."

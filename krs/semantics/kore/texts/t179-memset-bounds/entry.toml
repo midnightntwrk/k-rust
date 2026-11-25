@@ -128,3 +128,9 @@ name = "rest"
 statement = "The exception describes a run only: in each interpretation memsetBytes there takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 2, 2, 0) and memsetBytes(b"abcd", 0, 1, 200) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."
+
+[default]
+parameter = "memset-bounds"
+reading = "no-value"
+decided_by = "KCore"
+reason = "At kk:t179-memset-bounds, memsetBytes is declared function and not total, and at an index + count that is no valid index (kk:t177-bytes-valid-index, settled, says which) and at a byte value outside -128 to 127 the open part is what the text's \"throw an exception\" states of the value, which the entry rules states neither a value nor its absence (its reason (4), (5)), so no-value chooses no Bytes no sentence names; the default names a hypothesis and discharges nothing."
