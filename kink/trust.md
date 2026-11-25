@@ -288,6 +288,46 @@ What a kill trusts, besides the cache premise above:
   On a corpus with `[stop]` the campaign's stop is the corpus's, its rules and the template's count, on every request, so a case judges the truncated system `run` judges; a stop condition, which its wire route cannot ask, and a kill job under `[observe]`, whose campaign compares ends and not channels, are refused.
 - A mutant is held to compilation, not to K's rule parser (decisions log 2026-10-18, STRUCT-SORT parked). kink-flow takes only text edits: k-rust's K parser parses each edited rule text before the mutant is built (`kink-flow` `mutation`), so every mutant kink-flow scores is one some K text yields. A structural edit, an edit of kink's term tree rather than of text, is held only to compilation: kink-patch's operators (`OperatorSpec` with `Action::ReplaceHead` or `Action::Wrap`, and the other operators of `catalogue_v1`), the kink-corpus manifest's `operators` form and catalogue sweeps that apply them, and any `Patch` a library caller builds from terms. k-rust's compile checks the mutant's sorts and declarations, not that some K text parses to the edited rule, so a structural edit can build a mutant no K text yields. At main such an edit fails closed when it is ill-sorted (a compile refusal, or an infrastructure `error`), and none has been found `Killed`; the decisions log reopens the question if one is, or if structural edits become an input of the flow. A catalogue proposal for the flow is rendered as K text and parsed like any other edit.
 
+## The readings of K's open points a verdict holds under
+
+Where K's text admits several readings of a step, the place is a named parameter of KCore's registry (`kcore/open-points.toml`, mirrored by k-rust-backend `open_point::PARAMETERS`; k-rust `docs/compatibility.md` line 161 at `c4565751f`).
+A registered parameter is decided (a default reading, or a policy that picks one per instance) or undecided.
+A default is one named reading, a hypothesis, and no part of the text's theory.
+kink asks every run in k-rust's strict mode (kink-native `execution.rs`, `reading_mode: Strict` in the execution request; `EXECUTION_REQUEST_VERSION` v10).
+At a step whose successors depend on a parameter it reads, a strict run takes no reading: the step gives no successors, and its leaf is indeterminate, with the parameter as its cause (an `open(<parameter>)` halt, k-rust `SearchFailureOutput::OpenPoint`).
+
+Strict mode reads only some parameters, and only at some of their sites. This scope comes from k-rust's audit of its strict mode (2026-11-25, at `fa40a6014`, relayed by the orchestrator) and from `docs/compatibility.md` line 161: "The parameters a run reads today are `rule-with-two-priorities`, `rule-owise-beside-priority` … and `mint-literal-out-of-range`; a run still stops at a step depending on `hook-at-declared-sort` in both modes".
+The strict stops are:
+- `rule-with-two-priorities` and `rule-owise-beside-priority`, at each sort where the numbers of the sort's rewrite axioms leave their order open (k-rust-backend `rule_order.rs`, `rewrite/step.rs` `open_rule_order`). This covers only rewrite axioms with no sort parameter whose left side is an `\and`: `rule_order.rs` leaves the others out of the check (audit, G3).
+- `mint-literal-out-of-range`: a rule or equation that holds such a literal is withheld after its match (k-rust-backend `literal.rs` `withheld`, which `rewrite/apply.rs` reads of a rule's `open_literals`).
+- `hook-at-declared-sort`: the overlap stop of a Set collection at a sort other than the library's (`docs/compatibility.md`, "At other Set sorts an overlap is open"). The audit found other Set sites that this stop does not reach (G2).
+
+**What every verdict holds under.** Every kink verdict holds under every reading of those parameters at those sites. That includes every kill already recorded, and every agreement behind a `survived` or `undistinguished` status (`equivalent` and `unkillable` come from no run). The reason is that no compared run passed such a site:
+- Every leaf a two-sided comparison reads is complete, and an open-point leaf is not. A state set may merge an open-point leaf into an earlier stuck leaf of its configuration (route 3 under "What a kill trusts"). The stuck leaf it leaves is a decision strict mode made, so it holds under every reading.
+- The one-sided rule (`What a kill trusts`, the poll-bound bullet) reads a run only when its single incompleteness is a last `poll-bound` or `work-bound` leaf. It refuses a run with an open-point leaf.
+- A kill on the channels reads only elements decided before a side's open point. Each such element is a function of steps strict mode completed (kink-flow `tests/open_points.rs`, `a_difference_settled_before_the_open_point_still_kills`).
+- A difference of acceptance compares parses, which take no step.
+
+A step a strict run completes takes no reading of those parameters at those sites, so its successors are the same under each of their readings. So the ends and elements those runs give, and every comparison of them, are the same under every reading.
+A run that stops at one is `unknown`, and its cause names the parameter (kink-flow `report.rs`, `pattern.rs` `incomplete_cause`; `tests/open_points.rs`).
+
+**Hypotheses: the built-in behaviours a verdict rests on.** Every other decided parameter runs at krust's built-in behaviour in strict mode as in default mode, and so do the parameters above at the sites strict mode does not stop at (G2, G3). The run records no reading of any of them.
+A verdict holds under each built-in behaviour as a hypothesis, which kink does not check. The hypotheses are:
+- `rule-blocks-with-undefined-result` at its default `applied-blocks`: a rule whose application is undefined (a `Trivial` leaf) blocks the lower priority groups (`rewrite/step.rs`; audit, G1). Every run that takes such a step rests on it. The one-sided rule admits `Trivial` leaves, so a one-sided kill can rest on it too.
+- `hook-at-declared-sort` at `hook-carries`, at the Set sites beyond the overlap stop (G2).
+- `rule-with-two-priorities` at `priority-smaller`, and `rule-owise-beside-priority` at its policy `least-candidate`, at the sites `rule_order.rs` leaves out (G3).
+- `equation-owise-beside-priority` at its policy `least-candidate`.
+- `constructor-attribute-meaning` at `constructors-for-sort`, `functional-attribute-meaning` at `functional-axiom`, `constructor-term-value-count` at `one-value` and `k-sequence-structure` at `free-sequences`. These are built in everywhere in k-rust (G6).
+
+The registry's other undecided parameters are `overload-uncovered-arguments`, `priority-not-a-numeral`, `rewrite-free-set-variable` and `cell-below-its-collection`. The audit lists none of them among strict mode's silent decisions, and it found two registered parameters with no site in k-rust (G7).
+
+**Known defects, not hypotheses.** Two undecided parameters, `equation-nonexecutable-beside-owise` and `function-application-without-equation`, have no default. Strict mode nevertheless decides them silently today (audit, G4 and G5).
+A verdict that rests on either has no stated reading, so no hypothesis can name what it holds under. These are defects k-rust is fixing (k-rust tickets), and kink does not count them as premises.
+A `function-application-without-equation` site leaves the application unevaluated. That is probably no end kink compares ("Every compared end is data under both definitions", above), but the audit does not show that every such site is caught there.
+
+**When the scope widens.** When k-rust's strict mode stops at G1's or G4's sites, a run that passes one stops there instead, and its verdict becomes `unknown`. No verdict moves the other way. kink reports the count of verdicts that move when that lands.
+Until G1 is fixed, a rule that reads open-point leaves must refuse runs with a `Trivial` leaf. The one-sided rule reads no open-point leaf today.
+
 ## What a kill under a projection trusts
 
 kink-flow `run` judges every mutation under each projection `[run] projections` lists (PJ-11, kink-flow `projected`; kink-flow README, "Kills under each projection").

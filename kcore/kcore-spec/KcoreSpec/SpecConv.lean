@@ -1646,8 +1646,8 @@ def convSentences (k : Kore.Definition) : List Item :=
   domainSentences k ++
   sortedStepItems
 
-/-- The text's theory: its kept written sentences, the conventions, t405's hook additions
-(`hookSpec`, an infinite schema), and the closure at every sort of the text that reads no App'
+/-- The text's theory: its kept written sentences, the conventions, the schemas of t405's hooks
+and of t34 (2)(c)'s distinct collections (`hookSpec`, infinite), and the closure at every sort of the text that reads no App'
 (`closureSchema`). -/
 def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨

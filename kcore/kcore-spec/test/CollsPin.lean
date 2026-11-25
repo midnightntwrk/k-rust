@@ -5,7 +5,7 @@
   List, no rule), `TieCheck.collItems`' own items that no checker certifies, by rule. The three
   no-junk items are certified from kk:t34-collection-values `[ruling.kore]` (2)(a)
   (`CollEntail.noJunk_entailed`), under no reading. The 13 axiom items are not: they need
-  t34 (2)(c), which spec does not state yet. When it does and they are derived, this pin becomes
+  a lemma from t34 (2)(c), which spec states (`Spec.hookSpec`) but no checker reads yet. When they are derived, this pin becomes
   `0 uncertified`; it must never go back up.
 
   It reads the kompiled text outside the repository (the catalogue commits `empty-module`'s key and

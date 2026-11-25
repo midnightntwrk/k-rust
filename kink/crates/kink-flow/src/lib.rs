@@ -65,6 +65,7 @@ pub mod clock;
 pub mod compare;
 pub mod coverage;
 pub mod declared_ends;
+pub mod determination;
 pub mod digest;
 pub mod domain;
 pub mod evidence;

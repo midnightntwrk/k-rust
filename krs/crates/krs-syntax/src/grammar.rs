@@ -1144,7 +1144,7 @@ fn parse_token_attribute_stream(input: ParseStream<'_>) -> ParseResult<TokenAttr
     };
     if let (TokenContent::Terminal(_), Some((literal, _))) = (&content, &precedence) {
         return Err(ParseError::Structured(invalid_token_attribute(
-            "`prec` is for regex tokens only: a terminal that writes no `prec` is taken ahead of every regex token of its length (kk:t432-literal-before-regex), and K's text leaves open how a terminal that writes its own `prec` lexes against a regex token (kk:t433-literal-own-prec-before-regex)",
+            "`prec` is for regex tokens only: a terminal that writes no `prec` is taken ahead of every regex token of its length (kk:t432-literal-before-regex), and K's text leaves open how a terminal that writes its own `prec` lexes against a regex token of its length at an equal or higher `prec` (kk:t433-literal-own-prec-before-regex, kk:t434-literal-equal-prec-regex)",
             literal.span(),
         )));
     }

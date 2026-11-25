@@ -31,8 +31,8 @@
   `nilpotent-hook`, once a name under kk:t35-set-concat-overlap, is not a reading any more: t405 `[ruling.kore]` (4) states SET.concat's
   nilpotence in spec (below), in its exact form.
 
-  **`hookSpec k`** (t405-hook-attribute, settled): spec's addition, an infinite schema (premises),
-  joined to `SpecConv.specFull`.
+  **`hookSpec k`** (t405-hook-attribute and t34 (2)(c), settled): spec's addition, an infinite schema
+  (premises), joined to `SpecConv.specFull`.
   - Reach, `[ruling.kore]` (2) (`hookReach?`): a symbol declared with `hook{}("H")`, by either
     keyword, `H` a registry hook with library signature `s̄ → s`, at text sorts `S̄ → S`, each of
     which passes: `SortK{}`/`SortKItem{}` where `s` is K/KItem; else a sort whose declaration, by
@@ -56,8 +56,12 @@
     four (:382), Int's `\mu` at each INT.add or INT.sub symbol (:381), and at each library
     collection (`collAts`) kk:t34-collection-values `[ruling.kore]` (2)(a)-(b), kk:t36-map-concat `[ruling.kore]` (2)-(3) and
     t405 (4)'s union at disjoint sets. What (3) leaves as a hypothesis or open is
-    `DomainCondition`, with no sentence. Not written yet: t34 (2)(c) (distinct collections, a schema)
-    and Float's literal sentences (no reader of Float's token syntax in the Lean surface).
+    `DomainCondition`, with no sentence. Not written yet: Float's literal sentences (no reader of
+    Float's token syntax in the Lean surface).
+  - t34 (2)(c), distinct collections, a schema over n and m at each collection of `collAts`
+    (`collDistinctSentences`, entry.toml:53). It is proved in the standard interpretation at a
+    collection of the semantics, a `CollSig` (`CollDistinctModel.collDistinctModel`), and is not
+    yet linked to `collAts` (ticket coll-text-link), as (2)(a) and (b) are not.
 
   **`hookPremises k .cellCollHookCarries`** (`kk:t207-hook-result-sort#hook-carries`): (4)'s nilpotence at a cell
   Set's concatenation (t207 (5)) and outside the reach (t207 (6), (7)); no literal sentence and no
@@ -768,6 +772,67 @@ def dvStringSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
     φ = (readingItem k "kk:t405-hook-attribute" (dvOneAx S L)).pat ∨
     (L ≠ M ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvApartAx S L M)).pat)
 
+/-! ### kk:t34-collection-values `[ruling.kore]` (2)(c): different collections, different elements
+
+A schema over `n` and `m` (entry.toml:50, 53; the ruling's words are in
+KcoreSpec/CollDistinct.lean, with tests of the forms). -/
+
+/-- The `i`-th item variable of a side (`"E"` or `"F"`): `Ei:SortKItem{}`; for a map its key and
+value variables are `collItemVar (side ++ "K") i` and `collItemVar (side ++ "V") i`. -/
+def collItemVar (side : String) (i : Nat) : Kore.Pattern := evP s!"{side}{i}" kItemSort
+
+/-- `ELEM{}(Ei)`, for MAP.Map `ELEM{}(Ki, Vi)`, at the side's `i`-th variables. -/
+def collItemAt (c : CollAt) (side : String) (i : Nat) : Kore.Pattern :=
+  if c.dom = "MAP.Map" then app0 c.elem [collItemVar (side ++ "K") i, collItemVar (side ++ "V") i]
+  else app0 c.elem [collItemVar side i]
+
+/-- `Tn` from the item `i` on: `collTermFrom c side i n` is `CONCAT{}(ELEM{}(Ei), … CONCAT{}(
+ELEM{}(E(i+n-1)), UNIT{}()))`, and `UNIT{}()` at `n = 0`. -/
+def collTermFrom (c : CollAt) (side : String) : Nat → Nat → Kore.Pattern
+  | _, 0 => app0 c.unit []
+  | i, n + 1 => app0 c.concat [collItemAt c side i, collTermFrom c side (i + 1) n]
+
+/-- `Tn(E1, ..., En)` at a side's variables. -/
+def collTerm (c : CollAt) (side : String) (n : Nat) : Kore.Pattern := collTermFrom c side 1 n
+
+/-- "A conjunction or disjunction of one pattern below is that pattern." -/
+def andOne (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
+  | [p] => p
+  | ps => .and S ps
+
+def orOne (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
+  | [p] => p
+  | ps => .or S ps
+
+/-- `Q`: the `i`-th item of side `a` is the `j`-th of side `b`, at the sort `S`. -/
+def collSameItem (c : CollAt) (a : String) (i : Nat) (b : String) (j : Nat) : Kore.Pattern :=
+  let q (x y : Kore.Pattern) : Kore.Pattern := .equals kItemSort c.S x y
+  if c.dom = "MAP.Map" then
+    .and c.S [q (collItemVar (a ++ "K") i) (collItemVar (b ++ "K") j),
+              q (collItemVar (a ++ "V") i) (collItemVar (b ++ "V") j)]
+  else q (collItemVar a i) (collItemVar b j)
+
+/-- `P`: the two terms are one collection. -/
+def collSame (c : CollAt) (n m : Nat) : Kore.Pattern :=
+  let ix (k : Nat) : List Nat := (List.range k).map (· + 1)
+  if n = 0 ∧ m = 0 then .top c.S
+  else if n = 0 ∨ m = 0 then .bottom c.S
+  else if c.dom = "LIST.List" then
+    if n = m then andOne c.S ((ix n).map fun i => collSameItem c "E" i "F" i) else .bottom c.S
+  else
+    andOne c.S (((ix n).map fun i => orOne c.S ((ix m).map fun j => collSameItem c "E" i "F" j)) ++
+      ((ix m).map fun j => orOne c.S ((ix n).map fun i => collSameItem c "F" j "E" i)))
+
+/-- kk:t34-collection-values `[ruling.kore]` (2)(c), entry.toml:53, at `n` and `m`:
+`axiom{} \implies{S}(\and{S}(Tn(E1, ..., En), Tm(F1, ..., Fm)), P)`. -/
+def collDistinctAx (c : CollAt) (n m : Nat) : Kore.Axiom :=
+  ⟨[], .implies c.S (.and c.S [collTerm c "E" n, collTerm c "F" m]) (collSame c n m), []⟩
+
+/-- The schema: (c) at every collection of the text (`collAts`) and every `n` and `m`. -/
+def collDistinctSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
+  ∃ c ∈ collAts k, ∃ n m : Nat,
+    φ = (readingItem k "kk:t34-collection-values" (collDistinctAx c n m)).pat
+
 /-- What t405 `[ruling.kore]` (3) leaves as a condition on the models, or open. No sentence is
 written for any of them; each names the sorts it is about (`domainConditionSorts`).
 - `intNoOther` (:381): an Int sort with no symbol hooked INT.add or INT.sub at it: "S has no other
@@ -801,11 +866,13 @@ def domainConditionSorts (k : Kore.Definition) : DomainCondition → List Kore.K
   | .stringCodePoints | .stringNoOther => hookedSorts k "STRING.String"
   | .bytesDomain => hookedSorts k "BYTES.Bytes"
 
-/-- t405's additions to `spec` that are schemas: A and B at the hooks in reach, SET.concat's
-nilpotence, and D's literal sentences at Int and String. The finite ones are `domainSentences`,
-in `SpecConv.lean`'s `convSentences`. -/
+/-- The additions to `spec` that are schemas. t405's: A and B at the hooks in reach, SET.concat's
+nilpotence, and D's literal sentences at Int and String. t34 (2)(c)'s: different collections,
+different elements, at every collection of the text (`collDistinctSentences`). The finite ones are
+`domainSentences`, in `SpecConv.lean`'s `convSentences`. -/
 def hookSpec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  hookSentences k .spec "kk:t405-hook-attribute" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ
+  hookSentences k .spec "kk:t405-hook-attribute" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ ∨
+    collDistinctSentences k φ
 
 /-- The text's kept written sentences alone, as premises. The text's theory is `SpecConv.specFull`:
 these, the conventions' sentences, and t405's additions (`hookSpec`, an infinite schema). -/

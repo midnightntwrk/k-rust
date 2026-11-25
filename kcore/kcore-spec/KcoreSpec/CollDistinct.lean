@@ -1,9 +1,13 @@
 /-
   kk:t34-collection-values `[ruling.kore]` (2)(c), written as a schema over n and m (lane L23).
 
-  **Not joined to `spec` yet.** `collDistinctSentences` is the schema `Spec.hookSpec` is to hold
-  beside t405's (as `dvStringSentences` is held); it is kept out until it is shown to hold in the
-  model the other collection sentences are read in, so that spec states no unmodelled schema.
+  **In spec.** `Spec.collDistinctSentences` (KcoreSpec/Spec.lean, with the definitions it is made
+  of) is a disjunct of `Spec.hookSpec`, beside t405's schemas, at every collection of the text by
+  hook (`Spec.collAts`), as (2)(a) and (b) are. It is proved in the standard interpretation at a
+  collection of the semantics, a `CollSig` (`CollDistinctModel.collDistinctModel`, with the image
+  `CollDistinctImage.collDistinctImage`). It is not yet linked to `collAts`: no lemma says that a
+  `CollAt` of the text is read as a `CollSig` (ticket coll-text-link, which is open for (a) and
+  (b) alike). This file keeps the ruling's words and the tests of the forms.
 
   The ruling's words (krs/semantics/kore/texts/t34-collection-values/entry.toml:50, 53):
   "Write T0 for UNIT{}(), and Tn(E1, ..., En) for CONCAT{}(ELEM{}(E1:SortKItem{}), T(n-1)(E2, ...,
@@ -29,62 +33,6 @@ set_option autoImplicit false
 namespace KCore.Spec
 
 open ML KoreAML
-
-/-- The `i`-th item variable of a side (`"E"` or `"F"`): `Ei:SortKItem{}`; for a map its key and
-value variables are `collItemVar (side ++ "K") i` and `collItemVar (side ++ "V") i`. -/
-def collItemVar (side : String) (i : Nat) : Kore.Pattern := evP s!"{side}{i}" kItemSort
-
-/-- `ELEM{}(Ei)`, for MAP.Map `ELEM{}(Ki, Vi)`, at the side's `i`-th variables. -/
-def collItemAt (c : CollAt) (side : String) (i : Nat) : Kore.Pattern :=
-  if c.dom = "MAP.Map" then app0 c.elem [collItemVar (side ++ "K") i, collItemVar (side ++ "V") i]
-  else app0 c.elem [collItemVar side i]
-
-/-- `Tn` from the item `i` on: `collTermFrom c side i n` is `CONCAT{}(ELEM{}(Ei), … CONCAT{}(
-ELEM{}(E(i+n-1)), UNIT{}()))`, and `UNIT{}()` at `n = 0`. -/
-def collTermFrom (c : CollAt) (side : String) : Nat → Nat → Kore.Pattern
-  | _, 0 => app0 c.unit []
-  | i, n + 1 => app0 c.concat [collItemAt c side i, collTermFrom c side (i + 1) n]
-
-/-- `Tn(E1, ..., En)` at a side's variables. -/
-def collTerm (c : CollAt) (side : String) (n : Nat) : Kore.Pattern := collTermFrom c side 1 n
-
-/-- "A conjunction or disjunction of one pattern below is that pattern." -/
-def andOne (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
-  | [p] => p
-  | ps => .and S ps
-
-def orOne (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
-  | [p] => p
-  | ps => .or S ps
-
-/-- `Q`: the `i`-th item of side `a` is the `j`-th of side `b`, at the sort `S`. -/
-def collSameItem (c : CollAt) (a : String) (i : Nat) (b : String) (j : Nat) : Kore.Pattern :=
-  let q (x y : Kore.Pattern) : Kore.Pattern := .equals kItemSort c.S x y
-  if c.dom = "MAP.Map" then
-    .and c.S [q (collItemVar (a ++ "K") i) (collItemVar (b ++ "K") j),
-              q (collItemVar (a ++ "V") i) (collItemVar (b ++ "V") j)]
-  else q (collItemVar a i) (collItemVar b j)
-
-/-- `P`: the two terms are one collection. -/
-def collSame (c : CollAt) (n m : Nat) : Kore.Pattern :=
-  let ix (k : Nat) : List Nat := (List.range k).map (· + 1)
-  if n = 0 ∧ m = 0 then .top c.S
-  else if n = 0 ∨ m = 0 then .bottom c.S
-  else if c.dom = "LIST.List" then
-    if n = m then andOne c.S ((ix n).map fun i => collSameItem c "E" i "F" i) else .bottom c.S
-  else
-    andOne c.S (((ix n).map fun i => orOne c.S ((ix m).map fun j => collSameItem c "E" i "F" j)) ++
-      ((ix m).map fun j => orOne c.S ((ix n).map fun i => collSameItem c "F" j "E" i)))
-
-/-- kk:t34-collection-values `[ruling.kore]` (2)(c), entry.toml:53, at `n` and `m`:
-`axiom{} \implies{S}(\and{S}(Tn(E1, ..., En), Tm(F1, ..., Fm)), P)`. -/
-def collDistinctAx (c : CollAt) (n m : Nat) : Kore.Axiom :=
-  ⟨[], .implies c.S (.and c.S [collTerm c "E" n, collTerm c "F" m]) (collSame c n m), []⟩
-
-/-- The schema: (c) at every collection of the text (`collAts`) and every `n` and `m`. -/
-def collDistinctSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  ∃ c ∈ collAts k, ∃ n m : Nat,
-    φ = (readingItem k "kk:t34-collection-values" (collDistinctAx c n m)).pat
 
 section Tests
 

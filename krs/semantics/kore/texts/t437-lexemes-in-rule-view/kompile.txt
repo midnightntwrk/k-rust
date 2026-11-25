@@ -1,0 +1,14 @@
+command: kompile --backend haskell t437-lexemes-in-rule-view.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 0
+kore.txt: 24 of the main module's 249 sentences: those that come from no builtin file of K and that the main module of an empty module does not hold
+messages:
+  [Warning] Compiler: Variable 'Abc' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t437-lexemes-in-rule-view.k)
+  	Location(6,17,6,20)
+  	6 |	  rule <k> name(Abc) => .K </k>
+  	  .	                ^~~
+  [Warning] Compiler: Could not find main syntax module with name
+  T437-LEXEMES-IN-RULE-VIEW-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using T437-LEXEMES-IN-RULE-VIEW as default.

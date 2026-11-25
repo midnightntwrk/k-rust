@@ -122,3 +122,89 @@ fn every_reader_table_is_in_the_reference() {
     reference.sort();
     assert_eq!(source_key_lists(), reference);
 }
+
+/// `reference/checks.toml` lists every word the code gives a check it derives a status from, as
+/// a determination or a not-run word; and every command a stake names answers checks. A word
+/// added to the code without a row here, or a result class added, fails this test (the class's
+/// match is exhaustive), so the table stays the one statement of what each word means.
+#[test]
+fn every_word_a_status_reads_is_in_the_checks_table() {
+    use kink_flow::determination::checks;
+    use kink_flow::results::ResultClass;
+    let checks = checks();
+    let listed = |check: &str, word: &str| {
+        let row = checks
+            .get(check)
+            .unwrap_or_else(|| panic!("checks.toml has no check {check}"));
+        assert!(
+            row.words.contains_key(word) || row.not_run.contains_key(word),
+            "checks.toml's check {check} does not list the word {word}"
+        );
+    };
+    for status in kink_flow::search::STATUSES {
+        listed("kill", status);
+    }
+    for word in [
+        kink_flow::flips::DISTINGUISHED,
+        kink_flow::flips::UNDISTINGUISHED,
+        kink_flow::flips::UNREACHED,
+        kink_flow::flips::UNKNOWN,
+        kink_flow::flips::REFUSED,
+        kink_flow::flips::EQUIVALENT,
+    ] {
+        listed("flip", word);
+    }
+    let class = |class: ResultClass| match class {
+        ResultClass::Comparable
+        | ResultClass::ComparablePrefix
+        | ResultClass::Timeout
+        | ResultClass::Unknown
+        | ResultClass::Refused
+        | ResultClass::Rejected
+        | ResultClass::Accepted
+        | ResultClass::Error => class.as_str(),
+    };
+    for each in [
+        ResultClass::Comparable,
+        ResultClass::ComparablePrefix,
+        ResultClass::Timeout,
+        ResultClass::Unknown,
+        ResultClass::Refused,
+        ResultClass::Rejected,
+        ResultClass::Accepted,
+        ResultClass::Error,
+    ] {
+        listed("baseline", class(each));
+    }
+    for word in [
+        kink_flow::expect::UNDECLARED_END,
+        kink_flow::expect::END_UNDECIDED,
+        kink_flow::expect::END_CLASSES_OVERLAP,
+    ] {
+        listed("declared-end", word);
+    }
+    for check in ["expectation", "mutation-expectation", "pattern-expectation"] {
+        for word in ["met", "unmet", "inconclusive"] {
+            listed(check, word);
+        }
+    }
+    listed("expectation", kink_flow::expect::WAIVED);
+    for word in ["hit", "no", "unknown", "invalid-pattern", "error"] {
+        listed("pattern", word);
+    }
+    for word in ["confirmed", "refuted", "unconfirmed"] {
+        listed("claim", word);
+    }
+    for word in ["unchanged", "written", "stale", "undecided", "not-written"] {
+        listed("lock", word);
+    }
+    for (name, row) in checks {
+        assert!(!row.words.is_empty(), "check {name} has no words");
+        for command in row.stakes.keys() {
+            assert!(
+                ["coverage", "run", "query", "check", "compare"].contains(&command.as_str()),
+                "check {name}: {command} is no command"
+            );
+        }
+    }
+}
