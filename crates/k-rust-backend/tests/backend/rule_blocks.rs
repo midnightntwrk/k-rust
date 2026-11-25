@@ -605,12 +605,14 @@ mod symbolic {
     }
 
     /// A subject with variables is not probed: under the undefined sub-case's condition it may
-    /// simplify to a term the probe did not read, so every priority of a larger number its rule
-    /// index holds counts as one that may apply. On `a(Y)` the index holds none beside `divides`
-    /// alone, nor beside `d(X) => c(X)`, which is stored under another root; then the undefined
-    /// sub-case at `Y = 0` has no successor under both readings and the step takes none. Beside
-    /// the fallback it answers the open point, and beside `a(1) => c(1)` too, though that rule
-    /// applies at no instance of the sub-case: the over-approximation, which only stops more often.
+    /// simplify to a term the probe did not read, so a rule of a larger number its rule index
+    /// holds counts as one that may apply unless its left-hand side clashes with the subject at a
+    /// constructor or a literal. On `a(Y)` the index holds none beside `divides` alone, nor
+    /// beside `d(X) => c(X)`, which is stored under another root; then the undefined sub-case at
+    /// `Y = 0` has no successor under both readings and the step takes none. Beside the fallback
+    /// it answers the open point, and beside `a(1) => c(1)` too, whose literal meets the
+    /// subject's variable `Y`, though that rule applies at no instance of the sub-case (`Y = 0`):
+    /// the over-approximation, which only stops more often.
     #[test]
     fn a_symbolic_step_depends_where_its_index_holds_a_larger_number() {
         assert_eq!(symbolic_step(&[DIVIDES]), Ok(1));
@@ -739,6 +741,79 @@ mod symbolic {
                 parameter: APPLIED_BLOCKS.0,
                 reading: APPLIED_BLOCKS.1,
             }]
+        );
+    }
+
+    /// `q`, a constructor of `Cmd` over two `Cmd`s.
+    const PAIR: &str =
+        r#"symbol q{}(SortCmd{}, SortCmd{}) : SortCmd{} [constructor{}(), functional{}()]"#;
+
+    /// `q(a(X), C) => b(10 /Int X)` at priority 40, whose right side has no value at `X = 0`.
+    const PAIR_DIVIDES: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), q{}(a{}(X:SortInt{}), C:SortCmd{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{})))) [priority{}("40"), label{}("pair-divides")]"#;
+
+    /// `q(d(X), C) => c(X)`, at the unstated 50: stored under the root `q` with `pair-divides`,
+    /// its first argument's root `d` clashes with `a`.
+    const PAIR_CLASH: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), q{}(d{}(X:SortInt{}), C:SortCmd{})), \and{SortCmd{}}(\top{SortCmd{}}(), c{}(X:SortInt{})))  [label{}("pair-clash")]"#;
+
+    /// `q(a(X), d(W)) => c(X)`, at the unstated 50: its second argument `d(W)` is a constructor
+    /// application where the subject below has a variable.
+    const PAIR_MAY: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), q{}(a{}(X:SortInt{}), d{}(W:SortInt{}))), \and{SortCmd{}}(\top{SortCmd{}}(), c{}(X:SortInt{})))  [label{}("pair-may")]"#;
+
+    /// The step from the symbolic `q(a(Y), Z)` in a `mode` scope: `Ok` the number of candidates
+    /// where it takes no open point, `Err` the open point it answers; and the readings the scope
+    /// records.
+    fn pair_step(
+        sibling: &str,
+        mode: ReadingMode,
+    ) -> (Result<usize, OpenPoint>, Vec<ParameterReading>) {
+        let definition = load(&[PAIR, PAIR_DIVIDES, sibling]);
+        let symbolic = subject(&definition, "q{}(a{}(Y:SortInt{}), Z:SortCmd{})");
+        let solver = Z3Solver::new(&definition).expect("Z3 starts");
+        let scope = ReadingScope::enter(mode);
+        let step = match rewrite_step_with_solver(
+            &definition,
+            &symbolic,
+            &mut FreshCounter::default(),
+            &solver,
+        )
+        .expect("not stopped")
+        {
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { point, .. },
+                ..
+            } => Err(point),
+            RewriteResult::Branch { branches, .. } => Ok(branches.len()),
+            RewriteResult::Finished(_) => Ok(1),
+            other => panic!("unexpected step: {other:#?}"),
+        };
+        (step, scope.readings().to_vec())
+    }
+
+    /// On the symbolic `q(a(Y), Z)` the first rule gives `b(10 /Int Y)` where `Y =/= 0` and
+    /// leaves an undefined sub-case at `Y = 0`. `q(d(X), C) => c(X)` clashes with the subject at
+    /// `a` against `d`, two symbols declared `constructor`, which no instance of `Y` or `Z` and
+    /// no simplification of the subject changes: it applies at no instance, both readings give
+    /// the sub-case no successor, and the step takes no reading in either mode. `q(a(X), d(W))`
+    /// meets the subject's variable `Z` with `d(W)`, so it may apply at an instance of the
+    /// sub-case: strict mode answers the open point and default mode records `applied-blocks`.
+    #[test]
+    fn a_symbolic_sibling_clashing_at_a_constructor_takes_no_reading() {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(pair_step(PAIR_CLASH, mode), (Ok(1), vec![]), "{mode:?}");
+        }
+        assert_eq!(
+            pair_step(PAIR_MAY, ReadingMode::Strict),
+            (Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT), vec![])
+        );
+        assert_eq!(
+            pair_step(PAIR_MAY, ReadingMode::Default),
+            (
+                Ok(1),
+                vec![ParameterReading {
+                    parameter: APPLIED_BLOCKS.0,
+                    reading: APPLIED_BLOCKS.1,
+                }]
+            )
         );
     }
 }

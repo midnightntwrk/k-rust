@@ -13,11 +13,11 @@
 //!
 //! [[cost]]
 //! mode = "All"
-//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, on a variable-free subject, at most one isolated left-hand-side match per candidate of the larger numbers"
+//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, per candidate of the larger numbers, at most one left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (clashes_at_every_instance)"
 //!
 //! [[cost]]
 //! mode = "Any"
-//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, on a variable-free subject, at most one isolated left-hand-side match per candidate of the larger numbers"
+//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, per candidate of the larger numbers, at most one left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (clashes_at_every_instance)"
 //!
 //! [[cost]]
 //! mode = "collecting the offered coverage level (ExecutionOptions::collect_offered)"
@@ -75,7 +75,7 @@ use crate::{
     smt::{Satisfiability, SmtSolver},
     stop::Stoppable,
     substitution::{Substitution, substitute},
-    term::TermKind,
+    term::{HeadRole, Sort, Symbol, Term, TermKind},
     transition::ExecutionIoState,
 };
 
@@ -841,12 +841,18 @@ fn groups_below(
 ///   does a rule holding a literal whose element is open), the rule index dropping a candidate
 ///   only where that match fails (`rule::rule_index`): the subject is one configuration, which
 ///   no condition restricts further, so the match an attempt there begins with is the probe's.
-///   On a subject with variables every rule of a larger number is taken as one that may apply:
-///   under an entry's stronger condition the subject may simplify to a term whose heads the
-///   probe did not read (the remainder's re-selection, `fold_lower_priority_groups`).
+///   On a subject with variables a rule may apply unless its left-hand side clashes with the
+///   subject at a position no instance and no simplification of the subject changes
+///   ([`clashes_at_every_instance`]), and so does a rule holding a literal whose element is open.
+///   The probe is not read there: under an entry's stronger condition the subject may simplify
+///   to a term whose heads the probe did not read (the remainder's re-selection,
+///   `fold_lower_priority_groups`), while a clash holds of every value the subject denotes.
 ///
 /// Each test may only over-approximate, so the step stops (strict mode) or records the reading
 /// (default mode) wherever the readings could differ, and possibly at a step where they agree.
+/// The rule found to may apply at the entry returned is offered (`coverage::note_offered`): its
+/// left-hand side may match the subject, and its place among the priorities decides the step, so
+/// an edit of its priority can change the run (docs/compatibility.md, "Run coverage").
 fn blocking_entry<'t>(
     definition: &BackendDefinition,
     trivial: &'t [TrivialApplication],
@@ -863,17 +869,142 @@ fn blocking_entry<'t>(
         let Some(instances) = entry.undefined_instances() else {
             continue;
         };
-        let may_apply = !entry.before.term.attributes().variables.is_empty() || {
-            let mut probe = rule_probe(definition, &entry.before);
-            below.iter().flat_map(|rules| rules.iter()).any(|rule| {
-                !rule.computed_attributes.open_literals.is_empty() || probe(rule.as_ref())
-            })
+        let subject = &entry.before.term;
+        let mut probe = rule_probe(definition, &entry.before);
+        let ground = subject.attributes().variables.is_empty();
+        let may_apply = below.iter().flat_map(|rules| rules.iter()).find(|rule| {
+            !rule.computed_attributes.open_literals.is_empty()
+                || if ground {
+                    probe(rule.as_ref())
+                } else {
+                    !clashes_at_every_instance(definition, &rule.lhs, subject)
+                }
+        });
+        let Some(may_apply) = may_apply else {
+            continue;
         };
-        if may_apply && may_have_instance(definition, &instances.constraints, solver)? {
+        if may_have_instance(definition, &instances.constraints, solver)? {
+            // Where it may apply, its place in the order decides the step: listed, as a
+            // candidate whose left-hand side may match the subject (`coverage::Selection`).
+            crate::coverage::note_offered(&may_apply.attributes.unique_id);
             return Ok(Some(entry));
         }
     }
     Ok(None)
+}
+
+/// Whether no instance of `subject` is an instance of `pattern`, a rule's left-hand side, by a
+/// clash at a position whose root no valuation of the subject's variables and no simplification
+/// of it changes. The walk descends from the roots of both together and reads only:
+///
+/// - two applications of symbols each declared `constructor` (with a free-constructor role, so
+///   no `anywhere`, macro, alias or algebraic axiom, and in no overload relation, whose
+///   equations may identify an application with another production's), with closed sort
+///   arguments: distinct symbols clash, and one symbol with equal sort arguments and arity
+///   clashes where some argument pair does. This is no confusion between constructors, the
+///   reading `constructors-for-sort` of `constructor-attribute-meaning`
+///   (kk:t396-ctor-attribute-alone), and for `kseq` and `dotk` also (b) of the reading
+///   `free-sequences` of `k-sequence-structure` (kk:t104-kseq-attributes), both of which the
+///   backend builds in at every site and records nowhere (as the matcher's constructor clashes);
+/// - two injections with the same closed source and target sort, which clash where their
+///   operands do: an injection is the embedding of its source sort in its target
+///   (docs/compatibility.md, "Sorts of compiled terms"), so equal injections have equal operands:
+///   injection injectivity, one of the injection axioms the unifier reads, a structural default
+///   the backend builds in and records nowhere, beside the two readings above;
+/// - two domain values of one closed sort with different texts, two distinct literals: a
+///   literal's element is fixed where its text is read (`crate::literal`);
+/// - a conjunction on either side, which clashes where one of its conjuncts does.
+///
+/// Anything else may match: a variable on either side, a function or partial application, an
+/// equation head, a collection, a symbol carrying no `constructor` attribute (an overload
+/// greater among them), two injections of different sorts, an injection or a literal against
+/// an application, and a sort variable. The walk reads no equation, rule or solver, and no
+/// variable binding, so a non-linear pattern is read as its linear generalization: it only
+/// over-approximates where a rule may apply.
+fn clashes_at_every_instance(
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+) -> bool {
+    match (pattern.kind(), subject.kind()) {
+        (TermKind::And(first, second), _) => {
+            clashes_at_every_instance(definition, first, subject)
+                || clashes_at_every_instance(definition, second, subject)
+        }
+        (_, TermKind::And(first, second)) => {
+            clashes_at_every_instance(definition, pattern, first)
+                || clashes_at_every_instance(definition, pattern, second)
+        }
+        (
+            TermKind::DomainValue {
+                sort: pattern_sort,
+                value: pattern_value,
+            },
+            TermKind::DomainValue {
+                sort: subject_sort,
+                value: subject_value,
+            },
+        ) => {
+            pattern_sort == subject_sort
+                && !pattern_sort.has_variable()
+                && pattern_value != subject_value
+        }
+        (
+            TermKind::Injection {
+                source: pattern_source,
+                target: pattern_target,
+                term: pattern_operand,
+            },
+            TermKind::Injection {
+                source: subject_source,
+                target: subject_target,
+                term: subject_operand,
+            },
+        ) => {
+            pattern_source == subject_source
+                && pattern_target == subject_target
+                && !pattern_source.has_variable()
+                && !pattern_target.has_variable()
+                && clashes_at_every_instance(definition, pattern_operand, subject_operand)
+        }
+        (
+            TermKind::Application {
+                symbol: pattern_symbol,
+                sort_arguments: pattern_sorts,
+                arguments: pattern_arguments,
+            },
+            TermKind::Application {
+                symbol: subject_symbol,
+                sort_arguments: subject_sorts,
+                arguments: subject_arguments,
+            },
+        ) => {
+            let declared_free = |symbol: &Symbol| {
+                symbol.attributes.declares_constructor()
+                    && symbol.attributes.head_role() == HeadRole::FreeConstructor
+                    && !definition.overloads().is_overloaded(&symbol.name)
+            };
+            if !declared_free(pattern_symbol)
+                || !declared_free(subject_symbol)
+                || pattern_sorts.iter().any(Sort::has_variable)
+                || subject_sorts.iter().any(Sort::has_variable)
+            {
+                return false;
+            }
+            if pattern_symbol.name != subject_symbol.name {
+                return true;
+            }
+            pattern_sorts == subject_sorts
+                && pattern_arguments.len() == subject_arguments.len()
+                && pattern_arguments
+                    .iter()
+                    .zip(subject_arguments)
+                    .any(|(pattern, subject)| {
+                        clashes_at_every_instance(definition, pattern, subject)
+                    })
+        }
+        _ => false,
+    }
 }
 
 /// How a step answers `rule-blocks-with-undefined-result` at `entry` ([`blocking_entry`]):
