@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "eb47cc01a503cb855977a2d4118301ad2387d3e466864acfc3d72bbcac94a753",
+  "t430-literal-two-prec.k": "3b17bc790e48cbaa51d30132f8c3f3e7583cb377929d1dce3caa2ef51e7b2494"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t430-literal-two-prec.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(t430-literal-two-prec.k)\n\tLocation(4,18,4,40)\n\t4 |\t  syntax Bar ::= \"abc\" [token, prec(2)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT430-LITERAL-TWO-PREC-SYNTAX in definition.  Use --syntax-module to specify\none. Using T430-LITERAL-TWO-PREC as default.",
+  "release": "K v7.1.337"
+ }
+}
