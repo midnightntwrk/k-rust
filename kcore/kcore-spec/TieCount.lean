@@ -8,7 +8,7 @@
     as `kcore gen --refusals-json` prints them.
   - `readings`: the finite readings `tieCheck` is run under, `Spec.lean`'s (`ReadingId`) and the
     conventions' (`ConvReading`). Default: `kk:t396-ctor-attribute-alone#no-confusion`, `kk:t397-functional-attribute-alone#functional-axiom`,
-    `kk:t03-applied-rule-blocks#applied-blocks`, `kk:t104-kseq-attributes#free-sequences` (no placeholder, and one of the two t03
+    `kk:t03-applied-rule-blocks#applied-blocks`, `kk:t396-ctor-attribute-alone#constructors-for-sort` (no placeholder, and one of the two t03
     alternatives). `--readings=` with no key runs under none.
   - `detachedB`: the detached names' check, at `detSorts`/`detSyms` (their counts in `detached`).
   - `sources`: the number of sentences of each source of `textSentences` (`TieCheck.groups`).
@@ -92,8 +92,8 @@ inductive Key where
   | conv (C : Spec.ConvReading)
 
 def allKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .cellSetDedup,
-   .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock, .conv .kFreeSequences,
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .spec .cellSetDedup,
+   .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
    .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder]
@@ -105,7 +105,7 @@ def Key.key : Key → String
 def keyOf? (s : String) : Option Key := allKeys.find? (·.key == s)
 
 def defaultKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr, .conv .appliedRuleBlocks, .conv .kFreeSequences]
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .conv .appliedRuleBlocks]
 
 def specOf : Key → Option Spec.ReadingId
   | .spec R => some R

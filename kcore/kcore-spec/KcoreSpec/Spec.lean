@@ -460,12 +460,12 @@ no confusion and the one-step no junk of introduction-to-matching-logic.tex:1002
 Coverage by these two constructors requires that they exhaust the constructors at SortK. -/
 def seqCtorAxioms (k : Kore.Definition) : List Kore.Axiom := Id.run do
   let K := KoreAML.srt "K"
-  let cs := (symDecls k).filter fun d => d.attrs.contains (KoreAML.attr "constructor")
+  let cs := (symDecls k).filter fun d => d.attrs.any fun a => a.head.ident.name == "constructor" && a.sorts.isEmpty && a.args.isEmpty
   let some ks := cs.find? (fun d => d.name == "kseq" && d.params.isEmpty &&
-      d.args == [KoreAML.srt "KItem", K] && d.result == K) | return []
+      d.args = [KoreAML.srt "KItem", K] && d.result = K) | return []
   let some dk := cs.find? (fun d => d.name == "dotk" && d.params.isEmpty &&
-      d.args.isEmpty && d.result == K) | return []
-  let other := cs.any fun d => d != ks && d != dk && (d.result == K || d.result matches .var _)
+      d.args.isEmpty && d.result = K) | return []
+  let other := cs.any fun d => d != ks && d != dk && (d.result = K || d.result matches .var _)
   return [noConfusionPair ks dk, noConfusionSelf ks] ++ (if other then [] else [seqNoJunkAx])
 
 /-- The sentences each finite reading states, as KORE axioms. -/

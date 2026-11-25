@@ -31,7 +31,7 @@ def rulesCount : IO (Nat × Nat) := do
   let .ok k := Kore.parseDefinition (← kompiled) | throw (IO.userError "KORE read error")
   let .ok d := Parse.parse k | throw (IO.userError "the reader refuses the text")
   let c := d.sem
-  let G := kgroups (groups [.ctorNoConfusion, .functionalAttr] [.appliedRuleBlocks, .kFreeSequences] k)
+  let G := kgroups (groups [.ctorNoConfusion, .functionalAttr, .ctorsForSort] [.appliedRuleBlocks] k)
   let X := consIndex c
   let own := ((parts c).filter (·.1 == "rules")).flatMap fun p => p.2.filter fun it => own k c it.pat
   return (own.length, (own.filter fun it => (witnessItem G X k c it).isNone).length)

@@ -3,8 +3,8 @@
 
   `TieCheck.tieCheck` is true on the catalogue's `empty-module` (kompiled.toml, key 1896074343ca…:
   the library's Map, Set and List, no rule), the smallest kompiled text of the catalogue it
-  accepts, under the readings `tiecount` runs by default: `ctorNoConfusion` and `functionalAttr`
-  of Spec.lean, `appliedRuleBlocks` and `kFreeSequences` of SpecConv.lean. It must never go back to
+  accepts, under the readings `tiecount` runs by default: `ctorNoConfusion`, `functionalAttr` and `ctorsForSort`
+  of Spec.lean and `appliedRuleBlocks` of SpecConv.lean. It must never go back to
   false. Under no reading the checker refuses the text; the pin states that too, so that a change
   of what the readings are needed for shows here.
 
@@ -30,6 +30,6 @@ def tieAccepted (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (path : 
 #guard_msgs in
 #eval do
   let p := "test/fixtures/kk-empty-module/definition.kore"
-  let a ← tieAccepted [.ctorNoConfusion, .functionalAttr] [.appliedRuleBlocks, .kFreeSequences] p
+  let a ← tieAccepted [.ctorNoConfusion, .functionalAttr, .ctorsForSort] [.appliedRuleBlocks] p
   let n ← tieAccepted [] [] p
   IO.println s!"empty-module: tieCheck {a} under the default readings, {n} under none"

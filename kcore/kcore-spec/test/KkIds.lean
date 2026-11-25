@@ -33,7 +33,7 @@ theorem hookReadingIds_complete (r : HookReadingId) : r ∈ hookReadingIds := by
 
 /-- Every conventions' reading. -/
 def convReadings : List ConvReading :=
-  [.appliedRuleBlocks, .undefinedRhsDoesNotBlock, .kFreeSequences, .ctorOneValue, .ctorDefined,
+  [.appliedRuleBlocks, .undefinedRhsDoesNotBlock, .ctorOneValue, .ctorDefined,
    .overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten,
    .eqNonExecInOrder, .eqNonExecOutsideOrder]
 

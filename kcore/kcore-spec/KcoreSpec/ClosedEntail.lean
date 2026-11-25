@@ -25,7 +25,7 @@ open KoreAML.Cons (sortP)
 
 /-! ## The premise patterns and the items -/
 
-/-- K's generators as the text declares them (t104's names and signatures, `Spec.seqSyms?`). -/
+/-- K's generators as the text declares them (t104's names and signatures, `Spec.seqCtorAxioms`). -/
 def kseqGen : KoreAML.Gen := .ctor ⟨"kseq", ["KItem", "K"], "K"⟩
 def dotkGen : KoreAML.Gen := .ctor ⟨"dotk", [], "K"⟩
 

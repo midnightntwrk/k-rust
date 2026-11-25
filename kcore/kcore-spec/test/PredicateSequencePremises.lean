@@ -16,8 +16,8 @@ The two sequence constructors' functional sentences come from the functional-axi
     unless functionalItems.any (fun it => decide (it.pat = pat)) &&
         decide (pat = ConsEntail.funPrem "K" gen) do
       throw (IO.userError s!"{name}: functional reading and Cons-Fun patterns differ")
-    if (Spec.convReadingItems k .kFreeSequences).any (fun it => decide (it.pat = pat)) then
-      throw (IO.userError s!"{name}: duplicated functionality under free sequences")
+    if (Spec.readings k .ctorsForSort).any (fun it => decide (it.pat = pat)) then
+      throw (IO.userError s!"{name}: duplicated functionality under constructors-for-sort")
     if TieCheck.certify1 (Spec.specSentences k ++ Spec.convSentences k) pat then
       throw (IO.userError s!"{name}: functionality is certified from bare specFull")
   let names := [Sym.symbol "kseq", .symbol "dotk"]
