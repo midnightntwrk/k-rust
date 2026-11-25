@@ -973,11 +973,22 @@ pub fn census_clause(census: &LeafCensus) -> String {
         .map(|(halt, count)| format!("{} {count}", kebab(&format!("{halt:?}"))))
         .collect::<Vec<_>>()
         .join(", ");
-    format!(
+    let mut clause = format!(
         "k-rust returned {total} {} ({kinds}), the deepest at depth {}",
         if total == 1 { "leaf" } else { "leaves" },
         census.deepest.unwrap_or_default()
-    )
+    );
+    for (parameter, count) in &census.open_points {
+        clause.push_str(&format!(
+            "; {count} {} at a step depending on {parameter}, taking no reading of it",
+            if *count == 1 {
+                "leaf stopped"
+            } else {
+                "leaves stopped"
+            },
+        ));
+    }
+    clause
 }
 
 /// What [`executed_cause`] reads of a mutant's run beyond the runner's evidence, when the session
@@ -2652,6 +2663,7 @@ mod tests {
             rule_ids: BTreeSet::new(),
             work: Some(1),
             open: Vec::new(),
+            open_points: BTreeMap::new(),
             leaf_open: leaf_open
                 .iter()
                 .map(|symbols| symbols.iter().map(|s| (*s).to_owned()).collect())

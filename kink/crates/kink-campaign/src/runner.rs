@@ -1419,6 +1419,12 @@ pub struct LeafCensus {
     /// [`RunNotes::incomplete_leaves`] it says whether every leaf that keeps a state slot
     /// undecided holds such an application.
     pub leaf_open: Vec<BTreeSet<String>>,
+    /// The open points the run's paths stopped at, by registry parameter, each with the number
+    /// of leaves that stopped there: kink asks for strict readings (kink-native
+    /// `execution::request`), so a step whose successors depend on a parameter K's text leaves
+    /// open takes no reading of it and the leaf is `Indeterminate`, its cause
+    /// `SearchFailureOutput::OpenPoint`.
+    pub open_points: BTreeMap<String, usize>,
 }
 
 impl LeafCensus {
@@ -1436,11 +1442,18 @@ impl LeafCensus {
                 work: None,
                 open: Vec::new(),
                 leaf_open: Vec::new(),
+                open_points: BTreeMap::new(),
             };
         };
         let mut leaves = BTreeMap::new();
+        let mut open_points = BTreeMap::new();
         for leaf in execution.leaves() {
             *leaves.entry(leaf.halt).or_insert(0) += 1;
+            if let Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) =
+                &leaf.cause
+            {
+                *open_points.entry(parameter.clone()).or_insert(0) += 1;
+            }
         }
         let rule_ids = execution
             .coverage()
@@ -1478,6 +1491,7 @@ impl LeafCensus {
                     }
                     open
                 }),
+            open_points,
         }
     }
 
