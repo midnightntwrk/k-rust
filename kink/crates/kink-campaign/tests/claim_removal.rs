@@ -335,12 +335,19 @@ mod kink_tier {
     /// stuck), `cho` takes its `owise` rule (`no()`) and `k` its `owise` equation (`val(2)`), where
     /// the baseline gives `yes()`, `yes()` and `val(1)`: each is killed by its own test, in both
     /// schedules, on a consistent theory. Before R0c-fix-2 the same kills stood on the mutant that
-    /// still claimed `td` total, an inconsistent theory at 0 (the review's critical defect). `pr(0)`
-    /// (`td` in the right-hand side of the higher-priority rule) and `sb(0)` (beside a same-priority
-    /// sibling) are killed too: the claim-free mutant's step to `val(td(0))` is undefined, an
-    /// undefined step (`pr`) or a candidate k-rust drops beside its sibling's successor (`sb`), where
-    /// the baseline gives `val(10)`. Before, `pr(0)` was `Failed(ContradictedClaim)` (the mutant's
-    /// contradicted `total`) and `sb(0)` was killed on the inconsistent mutant.
+    /// still claimed `td` total, an inconsistent theory at 0 (the review's critical defect). `sb(0)`
+    /// (`td` beside a same-priority sibling) is killed too: the claim-free mutant's candidate to
+    /// `val(td(0))` is undefined and k-rust drops it beside its sibling's successor `no()`, where
+    /// the baseline gives `val(10)`; before, it was killed on the inconsistent mutant.
+    ///
+    /// `pr(0)` (`td` in the right-hand side of the higher-priority rule `prhi`) is `unknown`
+    /// since k-rust's G1 fix (a0bcb81f5): the mutant's step from `pr(0)` is undefined at
+    /// priority 10, and `prlo` (priority 20) applies there, so its successors depend on
+    /// `rule-blocks-with-undefined-result` (none under `applied-blocks`, `no()` under
+    /// `undefined-rhs-does-not-block`), and a strict run stops there, taking no reading. Each
+    /// reading alone would kill (no end, or `no()`, against `val(10)`), but kink compares only
+    /// ends a strict run settled. Before G1 it was killed as an undefined step, which held under
+    /// `applied-blocks` alone; before R0c-fix-2 it was `Failed(ContradictedClaim)`.
     #[test]
     #[ignore = "kink"]
     fn a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant() {
@@ -352,7 +359,6 @@ mod kink_tier {
                 ("chk0", "Lblchk"),
                 ("cho0", "Lblcho"),
                 ("kv0", "Lblkv"),
-                ("pr0", "Lblpr"),
                 ("sb0", "Lblsb"),
             ] {
                 let tests = [test(id, support::app(symbol, vec![support::int(0)]))];
@@ -383,6 +389,34 @@ mod kink_tier {
                     assert_eq!(mutant.report.killing_test_ids, vec![id.to_owned()]);
                     assert_clean(&run, mutant, id);
                 }
+            }
+            let tests = [test("pr0", support::app("Lblpr", vec![support::int(0)]))];
+            let campaign = campaign(&validator, "TDCONDB", &tests);
+            for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
+                let run = run_campaign(&campaign, &generation, schedule).unwrap();
+                let [mutant] = run.mutants.as_slice() else {
+                    panic!("one mutant")
+                };
+                assert_eq!(
+                    named(baseline, "TDCONDB", &mutant.report.claims.withdrawn),
+                    [pair("td", "total")],
+                    "pr0 {schedule:?}"
+                );
+                assert!(
+                    matches!(&mutant.plan.tests[0].run, TestRun::Compared(outcomes)
+                        if outcomes.iter().all(|outcome| *outcome == OracleOutcome::Unknown)),
+                    "pr0 {schedule:?}: {:?}",
+                    mutant.plan.tests
+                );
+                assert_eq!(
+                    mutant.report.status,
+                    MutantStatus::Unknown,
+                    "pr0 {schedule:?}"
+                );
+                assert!(
+                    mutant.report.killing_test_ids.is_empty(),
+                    "pr0 {schedule:?}"
+                );
             }
         });
     }
