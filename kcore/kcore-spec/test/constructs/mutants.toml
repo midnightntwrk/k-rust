@@ -917,14 +917,13 @@ argument = "on f2-examples/hashsort.kompile.kore (syntax #Tok [token], syntax Ex
 # constructors of the E3 rows KSEQ-SYMBOLIC #existential-? and #set-@, of the E6 rows and of the C3
 # rows. Each mutant changes the reader line that gives the constructor on its fixture; where several
 # lines give it (setVariable at classifyAxiom, svinPats and ruleBodyUncut; owisePriority for the
-# [owise] equation and for its sibling; ruleAttribute at ruleOwisePrioFault? and at attrVerdict's
-# anywhere arm), one mutant for each line a fixture reaches. test/mutants.sh does not rebuild the
-# modules importing the patched one, and their compiled code names the patched module's
-# specializations: where `false &&` would drop code holding one (openRefusal's, envOf's), the check
-# is made false by a condition false at every input it sees. Parse.term's `| _ => fail .iteShape`
-# arm of `Lblite` is unreachable (taken only at one sort, which the arm before it matches), so
-# iteShape's mutant is envOf's check of a text's own Lblite. UnreadReason.overloadConfusion is given
-# by Account.ovlConfused.
+# [owise] equation and for its sibling; ruleAttribute at attrVerdict's anywhere arm), one mutant for
+# each line a fixture reaches. test/mutants.sh does not rebuild the modules importing the patched
+# one, and their compiled code names the patched module's specializations: where `false &&` would
+# drop code holding one (openRefusal's, envOf's), the check is made false by a condition false at
+# every input it sees. Parse.term's `| _ => fail .iteShape` arm of `Lblite` is unreachable (taken
+# only at one sort, which the arm before it matches), so iteShape's mutant is envOf's check of a
+# text's own Lblite. UnreadReason.overloadConfusion is given by Account.ovlConfused.
 [mutant."held-setvar-lhs-read"]
 summary = "an equation applying its function to a set variable on the left side, without the memberships kompile writes, is not refused setVariable: it is classified by the arms after it"
 breaks = "RefusalReason.setVariable at classifyAxiom (lhsSetVar?): f(@S, @S) = r as an axiom holds at every valuation of @S, a set, so at {a, b} it states only that f(a, b) is r or undefined; no clause states that"
@@ -1244,24 +1243,25 @@ patch = '''
 '''
 
 [mutant."held-rule-owise-priority-read"]
-summary = "a rewrite axiom carrying owise beside priority(40) is not refused ruleAttribute"
-breaks = "RefusalReason.ruleAttribute (ruleOwisePrioFault?): owise sets the rule's priority to 200 and priority to 40, two priorities that order the rule differently against a rule of a priority between them, and no sentence of the text chooses"
+summary = "a rewrite axiom carrying owise beside priority(40), alone at its sort, is read at owise's 200 ahead of the priority, not at the least of its two numbers"
+breaks = "Parse.rulePrio (Spec.Num.least of Spec.numOf): the axiom states two numbers, 40 and 200 (Num.clash), and the reader reads it at the least, the number the tie's attribute check reads too (AttrsAgree.rewritePrioOf); read at 200 ahead of the priority, the rule's number is one the text's marks do not single out and the emitted text writes no priority 40"
 row = 'C3 rule priority x rule owise'
 fixture = "c3-rule-prio-owise-one"
+theorems = "test/RuleOwisePrio.lean"
 expect = "killed"
-killed_by = "account: the stage refusal `1 ruleAttribute` (sentence 311) gone, the text read (c3-rule-prio-owise-one; 2026-11-20)"
+killed_by = "not yet run against this patch (recorded 2026-11-25; the account of c3-rule-prio-owise-one prints no rule number, so the theorems module, whose owise-beside-40 lines read prio [40], is the one expected to kill it)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -4419,7 +4419,7 @@
-     rhsSortGuard r
-     let ens ← need (req? en) .ruleShape
-     if let some d := ruleAttrFault? a.attributes then fail .ruleAttribute d
--    if let some d := ruleOwisePrioFault? a.attributes then fail .ruleAttribute d
-+    if let some d := ruleOwisePrioFault? [] then fail .ruleAttribute d
-     -- `\top` and `\exists` in the left side as variables of the rule (`lhsBound`)
-     let (lhs, vs) ← term N [] (lhsBound a.pattern l)
-     -- a variable the left side does not bind (in the `requires`, the `ensures` or the right side)
+@@ -5149,7 +5149,7 @@
+     -- the rule's number as `spec k` reads its marks (`Spec.numOf`), at the least stated one
+     -- (`rulePrio`); `envOf` refuses the text where that is not every uniform reading's order
+     -- (`priorityGuard`)
+-    let prio := rulePrio a.attributes
++    let prio := if Spec.hasAttr a.attributes "owise" then 200 else rulePrio a.attributes
+     pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
+           ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
+            plain.filter (· != "owise"), rulePrioWritten a.attributes,
 '''
 
 [mutant."held-rule-anywhere-inert"]
