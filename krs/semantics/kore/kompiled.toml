@@ -2803,3 +2803,15 @@ exit = 0
 definition_kore_sha256 = "8f4b9f8fe2f33381d5b5853fff5d72c6df96afd4b7a16c8cf22475fa75ab1ed8"
 wall_s = 2.0
 peak_kib = 459560
+
+[[entry]]
+id = "t440-hookless-token-dv"
+dir = "texts/t440-hookless-token-dv"
+key = "1e95e599b12be0bd62263c51280d81ebd56534bb0c31b90faa4146cd39c68d9a"
+command = "kompile --backend haskell t440-hookless-token-dv.k -o out"
+files = ["t440-hookless-token-dv.k"]
+file_sha256 = ["b31db0836f7d25e351beb274f913bbf0ee2fded340b574a9516a3f24bce045d9"]
+exit = 0
+definition_kore_sha256 = "361dadb1c03aebcda33027f84df40e2bf78466f4aa1bcf5c3e466ab0d227ed89"
+wall_s = 2.7
+peak_kib = 456004
