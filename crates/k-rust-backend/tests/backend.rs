@@ -61,6 +61,8 @@ mod properties;
 mod provided_hooks;
 #[path = "backend/rewrite.rs"]
 mod rewrite;
+#[path = "backend/rule_blocks.rs"]
+mod rule_blocks;
 #[path = "backend/rule_index.rs"]
 mod rule_index;
 #[path = "backend/rule_order.rs"]

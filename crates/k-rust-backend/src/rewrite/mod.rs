@@ -389,6 +389,16 @@ pub struct TrivialApplication {
     /// The complementary sub-case retained in the priority-group remainder: `not A` in either
     /// case, so an entry left by a carried result condition does not change the group remainder.
     pub(in crate::rewrite) remainder: Remainder,
+    /// Whether the instances of this entry may be ones where the rule's right-hand side, read
+    /// without its `ensures`, has no value: there kk:t03-applied-rule-blocks' readings part,
+    /// `applied-blocks` letting the application block the larger priority numbers and
+    /// `undefined-rhs-does-not-block` letting them be tried (`open_point`,
+    /// `rule-blocks-with-undefined-result`). `false` only where that right-hand side is shown
+    /// to have a value on the entry's instances and the result is emptied by the `ensures`
+    /// alone, which blocks under both readings (that entry's [ruling.kore], its last case), or
+    /// where what fails is the definedness of what the match binds or consumes of the subject,
+    /// whose instances there are no configuration under either reading.
+    pub(in crate::rewrite) right_side_may_be_undefined: bool,
     /// The instances of `before` whose step is undefined because of this entry: `applicability`
     /// conjoined with `not D_j` for every applied candidate `j` of the same priority group, so
     /// that an instance another rule (or another right-hand-side alternative) takes to a defined
@@ -502,6 +512,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
         if self.rule_id != other.rule_id
             || self.label != other.label
             || self.kind != other.kind
+            || self.right_side_may_be_undefined != other.right_side_may_be_undefined
             || self.effects != other.effects
         {
             return Err("non-predicate trivial-application fields differ".into());
@@ -520,6 +531,7 @@ impl crate::tests::alpha::AlphaComparable for TrivialApplication {
             obligation: rename_predicate(&self.obligation, context),
             applicability: self.applicability.rename_alpha(context)?,
             remainder: self.remainder.rename_alpha(context)?,
+            right_side_may_be_undefined: self.right_side_may_be_undefined,
             undefined: rename_predicate(&self.undefined, context),
             before: self.before.rename_alpha(context)?,
             effects: self.effects.clone(),
