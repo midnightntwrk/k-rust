@@ -60,3 +60,18 @@ def check (k : Kore.Definition) : Bool :=
      (premises r).all fun p => items.any fun it => decide (it.pat = p))
 
 end KCore.FreeSequenceConflict
+
+namespace KCore.NoModelCheck
+
+/-- The part of the chosen theory in which the checker found a contradiction. -/
+inductive ConflictScope where
+  | specFull
+  | reading (C : Spec.ConvReading)
+  deriving DecidableEq
+
+def conflictScope? (Cs : List Spec.ConvReading) (k : Kore.Definition) : Option ConflictScope :=
+  if contradiction k then some .specFull
+  else if Cs.contains .kFreeSequences && FreeSequenceConflict.check k then some (.reading .kFreeSequences)
+  else none
+
+end KCore.NoModelCheck

@@ -15,4 +15,12 @@ theorem predicateSequence_noModel {M : Type} [Inhabited M] (I : Interpretation K
     ¬ (I ⊧ᴵP theory Rs Cs Hs predicateSequence) :=
   FreeSequenceConflict.check_noModel hC (by decide +kernel)
 
+/- The same text has a reading-specific refusal only when free sequences is chosen. -/
+#eval show IO Unit from do
+  let k ← IO.ofExcept (Kore.parseDefinition (← IO.FS.readFile "test/fixtures/kk-t344-pred-user-equation-false/definition.kore"))
+  for Cs in ([[], [.appliedRuleBlocks], [.kFreeSequences], [.appliedRuleBlocks, .kFreeSequences]] : List (List Spec.ConvReading)) do
+    let expected : Option NoModelCheck.ConflictScope := if Cs.contains .kFreeSequences then some (.reading .kFreeSequences) else none
+    unless NoModelCheck.conflictScope? Cs k == expected do
+      throw (IO.userError "unexpected scope for the sequence predicate conflict")
+
 end KCore.NoModelTexts

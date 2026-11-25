@@ -1,5 +1,5 @@
 import KcoreSpec.FreeSequenceCheck
-import KcoreSpec.SchemaObligations
+import KcoreSpec.NoModel
 
 set_option autoImplicit false
 
@@ -142,3 +142,16 @@ theorem check_noModel {Rs Cs Hs k} (hC : Spec.ConvReading.kFreeSequences ∈ Cs)
 
 end
 end KCore.FreeSequenceConflict
+
+/-- Any reported contradiction rules out a model of the theory under its chosen readings. -/
+theorem KCore.NoModelCheck.conflictScope_noModel {M : Type} [Inhabited M] {I : ML.Interpretation KoreAML.Sym M}
+    {Rs Cs Hs k scope} (h : conflictScope? Cs k = some scope) : ¬ (I ⊧ᴵP TieCheck.theory Rs Cs Hs k) := by
+  unfold conflictScope? at h
+  split at h
+  next hc => exact fun hI => contradiction_noModel hc (fun p hp => hI p (.inl hp))
+  next =>
+    split at h
+    next hc =>
+      simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
+      exact FreeSequenceConflict.check_noModel hc.1 hc.2
+    next => contradiction
