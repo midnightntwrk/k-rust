@@ -129,6 +129,51 @@ source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/kast.md:79 (K 7.1.337)"
 quote = '''syntax KBott ::= "#token" "(" KString "," KString ")"  [symbol(#KToken)]'''
 
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:8-9 (K 7.1.337)"
+quote = "Defined below is a series of modules used to parse inner syntax in K (ie, the contents of rules, configuration declarations, and contexts)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:15-18 (K 7.1.337)"
+quote = "Users should only import a few modules from this file. In particular, this includes `SORT-K`, `BASIC-K`, `ML-SYNTAX`, `DEFAULT-LAYOUT`, `DEFAULT-CONFIGURATION`, and `K-AMBIGUITIES`. The remaining modules should not be imported by the user; they are used implicitly by the implementation of K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:41 (K 7.1.337)"
+quote = "syntax KItem ::= KConfigVar"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:208 (K 7.1.337)"
+quote = '''syntax KConfigVar ::= r"(\\$)([A-Z][A-Za-z0-9'_]*)" [token]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:209-210 (K 7.1.337)"
+quote = "syntax KBott ::= #KVariable syntax KBott ::= KConfigVar"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:362-369 (K 7.1.337)"
+quote = "syntax KItem ::= KBott syntax {Sort} KItem ::= Sort endmodule module K-BOTTOM-SORT imports SORT-KBOTT syntax KItem ::= KBott syntax {Sort} Sort ::= KBott"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:451-452 (K 7.1.337)"
+quote = "module K imports KSEQ-SYMBOLIC"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:484-485 (K 7.1.337)"
+quote = "module K-TERM imports KSEQ-SYMBOLIC"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:527 (K 7.1.337)"
+quote = "configuration <k> $PGM:K </k>"
+
 [ruling.kore]
 statement = '''Id is declared with domain values (kore.txt:2) and is a subsort of Exp and of KItem (kore.txt:16, 20). isId's equations are written isId(X0) = true where X0 is kseq(inj{Id,KItem}(VarId), dotk) (kore.txt:145-160), and false under the owise premise that X0 is no such sequence; isExp's alike with inj{Exp,KItem} (kore.txt:91-106). For a token x, isExp's premise holds with VarExp the element inj{Id,Exp}(x), by the prelude's composition of injections (as in kk:t16-match-inj). The text holds no axiom that kseq is injective or that the injection of n(t) into Exp differs from the injection of an Id: isId(n(x)) = false is the K text's (the manual's sentence), not a consequence of the kompiled sentences. What a \dv of a sort declared with hasDomainValues{}() and no hook{}() denotes in a written text, and whether two of different decoded strings are apart, is kk:t440-hookless-token-dv's open point.'''
 
