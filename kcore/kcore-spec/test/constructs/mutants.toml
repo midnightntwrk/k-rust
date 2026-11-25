@@ -1249,7 +1249,7 @@ row = 'C3 rule priority x rule owise'
 fixture = "c3-rule-prio-owise-one"
 theorems = "test/RuleOwisePrio.lean"
 expect = "killed"
-killed_by = "not yet run against this patch (recorded 2026-11-25; the account of c3-rule-prio-owise-one prints no rule number, so the theorems module, whose owise-beside-40 lines read prio [40], is the one expected to kill it)"
+killed_by = "theorems: test/RuleOwisePrio.lean fails at def verdictROP and def priosROP (run 2026-11-25 at 58e6ef119); the account of c3-rule-prio-owise-one is unchanged, since it prints no rule number"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
