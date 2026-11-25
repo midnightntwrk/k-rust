@@ -3199,9 +3199,12 @@ endmodule
             3,
             "{warnings:?}"
         );
-        // The lambda is never evaluated: no leaf holds `m2` of a Boolean value, and the run keeps
-        // the application (its definedness open where the step branches on it).
-        let leaves = text(&execute(&compiled, "MAIN", None));
+        // The lambda is never evaluated: no leaf holds `m2` of a Boolean value. Its equation's
+        // matching is undecided at the lambda's ground application, so the premise of the
+        // lambda's `owise` equation (`\bottom` elsewhere) is undecided there too: the run stops
+        // at that application (`undecided-premise`) instead of keeping it as a value.
+        let result = execute(&compiled, "MAIN", None);
+        let leaves = text(&result);
         assert!(
             leaves
                 .iter()
@@ -3209,8 +3212,12 @@ endmodule
             "{program}: {leaves:?}"
         );
         assert!(
-            leaves.iter().any(|leaf| leaf.contains("Lbl'Hash'lambda")),
-            "{program}: {leaves:?}"
+            !result.leaves.is_empty()
+                && result.leaves.iter().all(|leaf| matches!(
+                    leaf.cause,
+                    Some(k_rust::backend::SearchFailureOutput::UndecidedPremise { .. })
+                )),
+            "{program}: {result:?}"
         );
     }
 }

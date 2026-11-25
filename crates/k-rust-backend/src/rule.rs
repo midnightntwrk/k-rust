@@ -478,6 +478,55 @@ pub struct ComputedRuleAttributes {
     /// The variables the left-hand side names as a conjunct of an `And` (term aliases), once a
     /// step has read them (`rewrite::apply`): a function of `lhs` alone.
     pub lhs_alias_variables: LhsAliasCell,
+    /// For a function equation whose premise the load discharged by the function's order
+    /// ([`PremiseReading::Discharged`] with `after_siblings`), that it is tried after every group
+    /// of its function's other equations: its premise states that none of them applies,
+    /// including one whose number is no smaller than its own ([`RewriteRule::rank`]).
+    pub ranked_after_siblings: bool,
+    /// For an `owise` function equation, whether the load kept a written premise of it
+    /// ([`EquationPremise`], discharged or evaluated): where an equation it waits on, or the
+    /// premise itself, is undecided at a ground application, the premise is undecided there
+    /// (`simplify::scan`).
+    pub owise_premise: bool,
+    /// For an `owise` function equation, the non-executable equations of its function that its
+    /// premise does not exclude ([`NonexecutableSiblings`]); `None` for any other rule.
+    pub nonexecutable_siblings: Option<Arc<NonexecutableSiblings>>,
+}
+
+/// The non-executable equations of a function beside one of its `owise` equations that the
+/// `owise` equation's premise does not exclude (kk:t214-eq-nonexec-owise): whether such an
+/// equation takes part in the order of the function's equations is the open point
+/// equation-nonexecutable-beside-owise, so an application of the `owise` equation where one of
+/// them may match answers that point (`simplify::scan`). They are kept for their left-hand sides
+/// only and are never applied.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NonexecutableSiblings {
+    /// The rules of the siblings the load internalized.
+    pub rules: Vec<Arc<RewriteRule>>,
+    /// Whether some sibling could not be internalized: it may then match any application.
+    pub unread: bool,
+}
+
+impl NonexecutableSiblings {
+    /// Whether some sibling's left-hand side may match `term`: its matching is not refuted
+    /// (an undecided matching may match).
+    pub(crate) fn may_match(&self, definition: &BackendDefinition, term: &Term) -> bool {
+        self.unread
+            || self.rules.iter().any(|rule| {
+                rule.computed_attributes
+                    .left_side_key
+                    .refutes(definition, term)
+                    .is_none()
+                    && crate::matching::match_terms_in_definition(
+                        crate::matching::MatchMode::Evaluate,
+                        definition,
+                        &rule.lhs,
+                        term,
+                    )
+                    .refutation()
+                    .is_none()
+            })
+    }
 }
 
 /// The renaming of one sentence's variables to rule-side variables (`Variable::with_provenance`),
@@ -551,6 +600,28 @@ pub struct RewriteRule {
     pub attributes: RuleAttributes,
     pub computed_attributes: ComputedRuleAttributes,
     pub existentials: BTreeSet<Variable>,
+}
+
+/// The rank of an equation tried after every group of its function's other equations
+/// ([`ComputedRuleAttributes::ranked_after_siblings`]): an ordering key no stated number reaches
+/// (every number is at most `MAX_RULE_PRIORITY`), not a number of the text. It is below
+/// `u64::MAX`, the key the confluence check gives its witness equations, so the two never share
+/// a group.
+pub const AFTER_SIBLINGS_RANK: u64 = u64::MAX - 1;
+
+impl RewriteRule {
+    /// The key that orders the rule among the rules of its theory: its number
+    /// (`attributes.priority`), or [`AFTER_SIBLINGS_RANK`] for an equation tried after every
+    /// sibling group. A theory's groups are keyed by it ([`insert_theory`]); the rule's number
+    /// itself is unchanged.
+    #[must_use]
+    pub fn rank(&self) -> u64 {
+        if self.computed_attributes.ranked_after_siblings {
+            AFTER_SIBLINGS_RANK
+        } else {
+            self.attributes.priority
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1188,6 +1259,38 @@ pub struct ArgumentBinder {
     pub pattern: kore::Pattern,
 }
 
+/// The first conjunct `X` of a function equation's antecedent written
+/// `\and(X, \and(REQ, binders))`: a premise of the equation beside its `requires` REQ, which
+/// the equation states its value under like any other conjunct of its antecedent.
+///
+/// The load reads it one of two ways ([`PremiseReading`]): kept as a conjunct of the
+/// equation's `requires`, evaluated at each application like the rest of it, or discharged
+/// by the order in which the function's equations are tried, where the load shows that the
+/// order decides it (`owise_premise`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquationPremise {
+    /// The sort of the antecedent's `\and` that holds the premise.
+    pub sort: kore::Sort,
+    /// The premise as written.
+    pub pattern: kore::Pattern,
+    pub reading: PremiseReading,
+}
+
+/// How the load reads an [`EquationPremise`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PremiseReading {
+    /// A conjunct of the equation's `requires`, evaluated at each application.
+    #[default]
+    Evaluated,
+    /// The premise states that no executable sibling equation of the function applies
+    /// (`owise_premise`): the function's scan tries the equation only where every equation of
+    /// an earlier group was decided not to apply, so the premise holds wherever the equation is
+    /// tried and is not evaluated. `after_siblings` when a sibling the premise names has a
+    /// number no smaller than the equation's own: the equation is then tried after every
+    /// sibling group ([`ComputedRuleAttributes::ranked_after_siblings`]).
+    Discharged { after_siblings: bool },
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClassifiedAxiom {
     Rewrite {
@@ -1201,6 +1304,8 @@ pub enum ClassifiedAxiom {
     Function {
         module: Name,
         sort_parameters: Vec<Name>,
+        /// The premise written before the `requires`, where the antecedent has one.
+        premise: Option<EquationPremise>,
         requires: kore::Pattern,
         binders: Vec<ArgumentBinder>,
         lhs: kore::Pattern,
@@ -1466,10 +1571,11 @@ pub fn classify_axiom(
             {
                 return Err(AxiomError::MalformedEquation);
             }
-            let (requires, binders) = function_conditions(left, arguments.is_empty())?;
+            let (premise, requires, binders) = function_conditions(left, arguments.is_empty())?;
             Ok(Some(ClassifiedAxiom::Function {
                 module,
                 sort_parameters,
+                premise,
                 requires,
                 binders,
                 lhs: (**equation_left).clone(),
@@ -1506,6 +1612,7 @@ pub fn classify_axiom(
             Ok(Some(ClassifiedAxiom::Function {
                 module,
                 sort_parameters,
+                premise: None,
                 requires: kore::Pattern::Top {
                     sort: result_sort.clone(),
                 },
@@ -1655,6 +1762,7 @@ fn equal_axioms(left: &ClassifiedAxiom, right: &ClassifiedAxiom) -> bool {
             Function {
                 module: _,
                 sort_parameters: left_parameters,
+                premise: left_premise,
                 requires: left_requires,
                 binders: left_binders,
                 lhs: left_lhs,
@@ -1664,6 +1772,7 @@ fn equal_axioms(left: &ClassifiedAxiom, right: &ClassifiedAxiom) -> bool {
             Function {
                 module: _,
                 sort_parameters: right_parameters,
+                premise: right_premise,
                 requires: right_requires,
                 binders: right_binders,
                 lhs: right_lhs,
@@ -1672,6 +1781,15 @@ fn equal_axioms(left: &ClassifiedAxiom, right: &ClassifiedAxiom) -> bool {
             },
         ) => {
             left_parameters == right_parameters
+                && match (left_premise, right_premise) {
+                    (None, None) => true,
+                    (Some(left), Some(right)) => {
+                        left.sort == right.sort
+                            && left.reading == right.reading
+                            && renaming.pattern(&left.pattern, &right.pattern)
+                    }
+                    _ => false,
+                }
                 && left_binders.len() == right_binders.len()
                 && left_binders.iter().zip(right_binders).all(|(left, right)| {
                     renaming.variable(&left.variable, &right.variable)
@@ -1738,7 +1856,7 @@ pub(crate) struct VariableRenaming<'a> {
 }
 
 impl<'a> VariableRenaming<'a> {
-    fn variable(&mut self, left: &'a kore::Variable, right: &'a kore::Variable) -> bool {
+    pub(crate) fn variable(&mut self, left: &'a kore::Variable, right: &'a kore::Variable) -> bool {
         left.kind == right.kind && left.sort == right.sort && self.name(&left.name, &right.name)
     }
 
@@ -1984,6 +2102,7 @@ fn axiom_shape(axiom: &ClassifiedAxiom) -> u64 {
             patterns.extend([lhs, rhs]);
         }
         ClassifiedAxiom::Function {
+            premise,
             requires,
             binders,
             lhs,
@@ -1991,6 +2110,10 @@ fn axiom_shape(axiom: &ClassifiedAxiom) -> u64 {
             ..
         } => {
             binders.len().hash(&mut hasher);
+            // Whether a premise is written, then its pattern among the others: two equations
+            // that differ only in their premises state different equations.
+            premise.is_some().hash(&mut hasher);
+            patterns.extend(premise.iter().map(|premise| &premise.pattern));
             patterns.extend(binders.iter().map(|binder| &binder.pattern));
             patterns.extend([requires, lhs, rhs]);
         }
@@ -2247,6 +2370,7 @@ pub fn internalize_axiom(
         }
         ClassifiedAxiom::Function {
             sort_parameters,
+            premise,
             requires,
             binders,
             lhs,
@@ -2254,6 +2378,25 @@ pub fn internalize_axiom(
             attributes,
             ..
         } => {
+            // A premise the load did not show discharged by the function's order is a conjunct
+            // of the antecedent like the `requires`, and is evaluated with it at each application
+            // ([`PremiseReading`]).
+            let requires = match premise {
+                Some(EquationPremise {
+                    sort,
+                    pattern,
+                    reading: PremiseReading::Evaluated,
+                }) => Cow::Owned(kore::Pattern::And {
+                    sort: sort.clone(),
+                    arguments: vec![pattern.clone(), requires.clone()],
+                }),
+                Some(EquationPremise {
+                    reading: PremiseReading::Discharged { .. },
+                    ..
+                })
+                | None => Cow::Borrowed(requires),
+            };
+            let requires = requires.as_ref();
             if contains_term_or(lhs) {
                 return Err(DefinitionError::RulePattern(
                     RulePatternError::TermDisjunction,
@@ -2597,7 +2740,7 @@ pub fn insert_theory(theory: &mut Theory, rule: RewriteRule) {
     theory
         .entry(term_index(&rule.lhs))
         .or_default()
-        .entry(rule.attributes.priority)
+        .entry(rule.rank())
         .or_default()
         .push(Arc::new(rule));
 }
@@ -4842,6 +4985,9 @@ where
             // The key reads the left-hand side's symbols and sorts, none of its variables.
             left_side_key: computed.left_side_key.clone(),
             lhs_alias_variables: LhsAliasCell::default(),
+            ranked_after_siblings: computed.ranked_after_siblings,
+            owise_premise: computed.owise_premise,
+            nonexecutable_siblings: computed.nonexecutable_siblings.clone(),
         },
         existentials: rename_set(&rule.existentials),
     };
@@ -5367,30 +5513,40 @@ pub(crate) fn overload_pair(attributes: &kore::Attributes) -> Result<Option<(Nam
     }
 }
 
+/// The parts of a function equation's antecedent: its premise, where one is written before the
+/// `requires` (`\and(X, \and(REQ, binders))`), the `requires`, and the argument binders. Every
+/// part is a conjunct of the antecedent, so none is dropped: the premise is returned to be read
+/// with the rest ([`EquationPremise`]).
+#[allow(clippy::type_complexity)]
 fn function_conditions(
     condition: &kore::Pattern,
     nullary: bool,
-) -> Result<(kore::Pattern, Vec<ArgumentBinder>), AxiomError> {
-    let kore::Pattern::And { arguments, .. } = condition else {
+) -> Result<(Option<EquationPremise>, kore::Pattern, Vec<ArgumentBinder>), AxiomError> {
+    let kore::Pattern::And { sort, arguments } = condition else {
         return Err(AxiomError::MalformedEquation);
     };
     let [first, second] = arguments.as_slice() else {
         return Err(AxiomError::MalformedEquation);
     };
     if nullary && matches!(second, kore::Pattern::Top { .. }) {
-        return Ok((first.clone(), Vec::new()));
+        return Ok((None, first.clone(), Vec::new()));
     }
     if let kore::Pattern::And { arguments, .. } = second
         && arguments
             .first()
             .is_some_and(|pattern| matches!(pattern, kore::Pattern::In { .. }))
     {
-        return Ok((first.clone(), extract_binders(second)?));
+        return Ok((None, first.clone(), extract_binders(second)?));
     }
     if let kore::Pattern::And { arguments, .. } = second
         && let [requires, binders] = arguments.as_slice()
     {
-        return Ok((requires.clone(), extract_binders(binders)?));
+        let premise = EquationPremise {
+            sort: sort.clone(),
+            pattern: first.clone(),
+            reading: PremiseReading::Evaluated,
+        };
+        return Ok((Some(premise), requires.clone(), extract_binders(binders)?));
     }
     Err(AxiomError::MalformedEquation)
 }

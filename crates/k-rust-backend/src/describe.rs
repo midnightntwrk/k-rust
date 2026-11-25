@@ -385,6 +385,11 @@ impl Display for SimplificationError {
                     open_point_what(*point)
                 )
             }
+            Self::UndecidedPremise { .. } => formatter.write_str(
+                "stopped at a ground application whose owise equation's premise is undecided \
+                 there (an equation it waits on, or the premise itself, is neither shown to \
+                 apply nor refuted); krust takes no reading of it",
+            ),
         }
     }
 }
@@ -394,7 +399,8 @@ impl Display for AtSort<'_, SimplificationError> {
         let error = self.reason;
         match error {
             SimplificationError::UnsupportedHook { term, .. }
-            | SimplificationError::OpenPoint { term, .. } => {
+            | SimplificationError::OpenPoint { term, .. }
+            | SimplificationError::UndecidedPremise { term } => {
                 write!(formatter, "{error}\n{}", pretty_term(term))
             }
             SimplificationError::IterationLimit { limit, term } => write!(
@@ -494,6 +500,12 @@ fn open_point_what(point: crate::open_point::OpenPoint) -> &'static str {
         "hook-at-declared-sort" => "a set holding an element twice at a sort not its hook's own",
         "mint-literal-out-of-range" => {
             "an equation holding a machine-integer literal its width cannot hold may apply here"
+        }
+        "equation-nonexecutable-beside-owise" => {
+            "an owise equation applies here where a non-executable equation of its function may \
+             apply (its matching and its requires are not refuted), and whether that equation \
+             takes part in the order of the function's equations is kk:t214-eq-nonexec-owise's \
+             open point"
         }
         _ => "a step whose successors depend on the parameter",
     }

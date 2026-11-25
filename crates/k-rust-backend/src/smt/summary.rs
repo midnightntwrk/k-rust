@@ -662,7 +662,7 @@ impl<'d> Catalog<'d> {
             let own = Guard::junction(guards, true);
             let mut guard = own.clone();
             if equation {
-                let priority = rule.attributes.priority;
+                let priority = rule.rank();
                 if current.as_ref().is_some_and(|(rank, _)| *rank != priority) {
                     let (_, done) = current.take().expect("a current priority");
                     for applies in done {

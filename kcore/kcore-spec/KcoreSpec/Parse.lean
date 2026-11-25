@@ -8230,6 +8230,16 @@ def eventOf (E : Env) (symProds : List Prod) : Sum String (String × String) →
     | some f => if symProds.any (fun | .ctor c' _ => c'.name == f | _ => false) then some (Sum.inl f) else none
     | none => none
 
+/-- The sorts X of the module's written pairs `subsort{X, KItem}`, each once, in the module's order
+(`Semantics.writtenKItem`). `eventOf` gives no event for such a pair (KItem is no sort of the
+definition's own or of an imported module's list), so none is a production, and the pair reaches
+`Semantics.subsorts` through `sortsBelowKItem` alone; this list records which of those pairs the
+text writes. -/
+def writtenKItemOf (S : Scan) (E : Env) : List Srt :=
+  (S.events.filterMap fun
+    | .inr (x, y) => if y == "KItem" then E.N.srt? x else none
+    | .inl _ => none).eraseDups
+
 /-- The productions in the module's order: the user symbols' productions with the subsort
 declarations merged in where the module declares them. -/
 def prodsOf (S : Scan) (E : Env) (symProds : List Prod) : List Prod :=
@@ -8451,7 +8461,7 @@ def coreBase (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × Rul
          userSubsorts := Cell.topSubs E.config ++ prods.filterMap fun | .subsort a b => some (a, b) | _ => none
          pgmSort := pgm, rules := rules.map (·.1)
          params := usedLibParams E.imports (fns.map (·.1)) (rules.map (·.1)) ++ E.params.map (·.1)
-         colls := E.colls, ovls := E.ovls }
+         colls := E.colls, ovls := E.ovls, writtenKItem := writtenKItemOf S E }
   pure core
 
 /-- The character `c` as it is written inside a string literal: `\n`, `\t`, `\\` and `\"` escaped,

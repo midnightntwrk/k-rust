@@ -1540,10 +1540,9 @@ fn function_below_root(term: &Term) -> bool {
 /// - when a left-hand side it consults has a function symbol below its root, every argument of
 ///   `term` must be instance-normal, since a failed match against an unevaluated argument is a
 ///   refutation only of that argument's syntax;
-/// - an `owise` equation's competitor antecedent (its first `requires` conjunct, stating that
-///   no higher equation applies) is discharged by that refutation, and the rest of its
-///   `requires` must fold to `true` by hooks, as must the whole `requires` of any other
-///   equation;
+/// - an `owise` equation's premise that states that no executable sibling applies is discharged
+///   by that refutation and is not among its `requires` (`owise_premise`); the whole `requires`
+///   of every equation must fold to `true` by hooks;
 /// - no `ensures`, and no right-hand-side variable the left-hand side does not bind.
 ///
 /// Otherwise it decides nothing. It is one selection scan, so it terminates.
@@ -1653,6 +1652,17 @@ fn select_single_step(
     let Some((rule, substitution)) = selected else {
         return Ok(None);
     };
+    // An `owise` equation where a non-executable sibling its premise does not exclude may match:
+    // whether it states its value here rests on equation-nonexecutable-beside-owise
+    // (kk:t214-eq-nonexec-owise), so the selection decides nothing.
+    if rule
+        .computed_attributes
+        .nonexecutable_siblings
+        .as_ref()
+        .is_some_and(|siblings| siblings.may_match(definition, term))
+    {
+        return Ok(None);
+    }
     Ok(
         selected_instance_applies(definition, &rule, &substitution, arguments)?
             .then_some((rule, substitution)),
@@ -1660,8 +1670,9 @@ fn select_single_step(
 }
 
 /// Whether the selected instance of [`single_step`] applies: no `ensures`, no unbound result
-/// variable, and a `requires` folded to `true` by hooks (an `owise` equation's competitor
-/// antecedent discharged by the refutation of the higher groups).
+/// variable, and a `requires` folded to `true` by hooks. An `owise` equation's premise the load
+/// discharged by the function's order holds here: the selection reaches its group only after
+/// every earlier group's left-hand sides failed to match.
 fn selected_instance_applies(
     definition: &BackendDefinition,
     rule: &RewriteRule,
@@ -1703,29 +1714,18 @@ fn selected_instance_applies(
 }
 
 /// The selected instance's `requires` folded by hooks ([`selected_instance_applies`]): `true`
-/// when every conjunct folds to `true` (an `owise` equation's competitor antecedent is
-/// discharged by the refutation of the higher groups), `false` at the first that folds to
-/// `false`, and open at the first left open.
+/// when every conjunct folds to `true`, `false` at the first that folds to `false`, and open at
+/// the first left open.
 fn fold_selected_requires(
     definition: &BackendDefinition,
     rule: &RewriteRule,
     substitution: &Substitution,
     arguments: &[Term],
 ) -> Stoppable<Option<bool>> {
-    let mut requires = rule.requires.iter().peekable();
-    // An owise equation by its mark, not by its rank: an equation stated 200 shares owise's rank
-    // and keeps its leading `\not`. This skip assumes the leading `\not` is the competitor
-    // antecedent, but loading already drops that antecedent (`rule::function_conditions`), so
-    // here the skip can only drop the author's own leading `\not` conjunct; ticket
-    // krust-equation-premise-dropped removes it. Step 2 keeps the behaviour as it was.
-    if rule.attributes.numbers.owise
-        && requires
-            .peek()
-            .is_some_and(|first| matches!(first, Predicate::Not(_)))
-    {
-        requires.next();
-    }
-    for predicate in requires {
+    // Every conjunct is folded, an `owise` equation's included: a premise the load discharged by
+    // the function's order is not among them (`owise_premise`), and one it kept is a conjunct
+    // like any other.
+    for predicate in rule.requires.iter() {
         let instantiated = substitute_predicate(predicate, substitution);
         match fold_predicate(definition, &instantiated, arguments)? {
             Some(true) => {}
@@ -2090,11 +2090,11 @@ mod tests {
             .expect("the term internalizes")
     }
 
-    /// The skip reads the owise mark, not the rank: an equation stated 200 shares owise's rank
-    /// and keeps its leading `\not`. This pins the skip as step 2 left it; ticket
-    /// krust-equation-premise-dropped removes the skip, and this test with it.
+    /// Every conjunct of the `requires` is folded, whatever the equation's marks: a leading
+    /// `\not` of an `owise` equation is a conjunct the author wrote, folded like that of an
+    /// equation stated 200.
     #[test]
-    fn only_an_owise_equation_drops_its_leading_not() {
+    fn an_owise_equation_folds_its_leading_not() {
         use std::collections::BTreeSet;
 
         use crate::rule::{
@@ -2143,7 +2143,7 @@ mod tests {
             stated: BTreeSet::from([200]),
             owise: false,
         };
-        assert_eq!(folded(owise), Some(true));
+        assert_eq!(folded(owise), Some(false));
         assert_eq!(folded(stated), Some(false));
     }
 

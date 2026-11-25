@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "aac5722884cd7f2d217476cb489c5778ed5058c21103de79dffdb7de3521db3a",
+  "t440-hookless-token-dv.k": "b31db0836f7d25e351beb274f913bbf0ee2fded340b574a9516a3f24bce045d9"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t440-hookless-token-dv.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "6a13a5379a2ddf1dc05a2d85f5b2a832c25b82ac8a24029e1fbf77aaad1f9fc9",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -2,13 +2,13 @@ id = "t92-rule-ensures-axiom"
 kind = "text"
 subject = "A rewrite rule with a requires and an ensures clause: what the sentence the K text gives states, and where each of the two conditions stands in it."
 retro = ["R3"]
-rests_on = ["kk:t01-rule-applies", "kk:t05-rule-ensures-result"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t05-rule-ensures-result"]
 
 [text]
 files = ["t92-rule-ensures-axiom.k"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives a(0) ~> K no successor by the rule (user_manual.md:1159-1173); the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:96-98), and read as a rewrite axiom it is false in every model where a(0) ~> K in the k cell is an element: as written the text has no model holding it, rather than one where it has no successor."
+frontend_difference = "The manual gives a(0) ~> K no successor by the rule (user_manual.md:1159-1173); the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:96-98), and read as a rewrite axiom it is false in every model where a(0) ~> K in the k cell is an element: as written the text has no model holding it, rather than one where it has no successor. The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps it a configuration with no successor by the rule."
 
 [ruling]
 status = "settled"
@@ -46,7 +46,7 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1
 quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
 
 [ruling.kore]
-statement = '''The rule is one axiom \rewrites(\and(L, \equals(X >=Int 0, true)), \and(R, \equals(X >Int 0, true))) at the top cell sort (kore.txt:89-99): the requires is the conjunct \equals of the left side, at sort Bool (kore.txt:92-94), and the ensures the conjunct \equals of the right side (kore.txt:96-98). At X < 0 the left side denotes nothing and the axiom asks nothing; at X > 0 every instance of the left side has a successor among b(X -Int 1) ~> K; at X = 0 the right side denotes nothing, so the axiom holds only where that instance of its left side has no element: a is a constructor with a functional axiom (kore.txt:58), and the written sentence has no model in which a(0) ~> K in the k cell is an element.'''
+statement = '''The rule is one axiom \rewrites(\and(L, \equals(X >=Int 0, true)), \and(R, \equals(X >Int 0, true))) at the top cell sort (kore.txt:89-99): the requires is the conjunct \equals of the left side, at sort Bool (kore.txt:92-94), and the ensures the conjunct \equals of the right side (kore.txt:96-98). At X < 0 the left side denotes nothing and the axiom asks nothing; at X > 0 every instance of the left side has a successor among b(X -Int 1) ~> K; at X = 0 the right side denotes nothing, so the axiom holds only where that instance of its left side has no element: a is a constructor with a functional axiom (kore.txt:58), and the written sentence has no model in which a(0) ~> K in the k cell is an element. That is the axiom read alone. By the result restriction (kk:t02-step-successors [ruling.kore] (3)) it enters the theory with \ceil of its right side beside its left side, the guard of (1) being \bottom since the text has no other rule; at X = 0 that \ceil holds nothing, so the instance asks nothing: a(0) ~> K stays a configuration with no successor by the rule, as the ruling states. Without (3) no model would hold it: that is the frontend difference.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"

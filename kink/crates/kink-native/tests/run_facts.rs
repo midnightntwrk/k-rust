@@ -330,6 +330,25 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// run with a non-empty list now admits runs that read only such values, which agree in every
 /// such model. Whether kink adopts the amendments' models as its own is the premise this re-pin
 /// rests on (GAP Phase 2's design; the kink session's to confirm).
+///
+/// Contradicted ceil equations (k-rust `317798eb2`, `72a908b0b`): the record-rules passage now
+/// says the checks for ceil equations, like those for `total` and `preserves-definedness`,
+/// observe and decide nothing, and that the work done only to find a record also runs over a
+/// definition with an unconditional ceil equation. So a run's leaves, order, work and other
+/// lists are those they were, and its `contradictedClaims` list may gain `ceil-equation`
+/// records. A-1 excludes a run whose list is non-empty whatever the claim's kind, so the change
+/// only refuses more runs and never admits one. `61a132b0` is re-pinned.
+///
+/// Builtin-refuted ceil equations (k-rust `4bd9b03e3`): two sentences of the same passage
+/// changed. A definition that writes no claim attribute still does the same work either way,
+/// except where a hook gives no value to an application a ceil equation may state defined (the
+/// prelude's `#Ceil(I1 /Int I2)` among them): there the check evaluates that equation's instance
+/// once, which changes `measure` counters only. The passage still says every run gives the same
+/// leaves, states, order, `work` and other lists with the checks off, and kink reads no
+/// `measure` counter. A proof's rewrite steps now run the check too, on the work of each
+/// right-hand-side alternative; a proof adds records and changes no leaf either. A-1's
+/// exclusions read the same: a run's list may gain `ceil-equation` records that a builtin
+/// refutes, which only refuses more runs. `13efdf2a` is re-pinned.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -350,7 +369,7 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "A record is a path fact, as an",
         lines: 9,
-        digest: "61a132b02858ecd84dba10c1341bd64effab638b78bc5857102340a016d2edc0",
+        digest: "1aa9b56189cf4d2b3195bb6ccb6b17a0a2deccf858187c1e91ff3a5d14c95a62",
     },
     passage::Passage {
         file: "docs/compatibility.md",

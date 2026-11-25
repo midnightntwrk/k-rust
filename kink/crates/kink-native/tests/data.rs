@@ -586,6 +586,18 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// walk no longer has. So no route to `\top` is added and the walks stay one-sided; under the
 /// strict scope kink asks for, their answers are the ones they were. The four pins are
 /// re-pinned; the rest is byte-identical.
+///
+/// Contradicted ceil equations (k-rust `72a908b0b`, ticket `krust-ceil-claim-contradicted`):
+/// `ceil_theory_condition`'s body moved, unchanged but for two lines, into the new
+/// `ceil_theory_instance`, which also returns the ceil equation whose instance gave the condition
+/// (`let written = rule;` before the instances are taken, and `Arc::clone(written)` beside the
+/// same filtered predicates); `ceil_theory_condition` is now that function with the equation
+/// dropped. The clone observes and decides nothing, so the condition, and every route of the walk
+/// through it, is the one it was. The new consumers of `ceil_theory_instance`
+/// (`ceil_equations_stating_defined`, which simplify's lineage calls to record a contradicted
+/// ceil equation) are no part of the judgement and are not pinned: they find records, which the
+/// run-level exclusion reads. `ceil_theory_condition` is re-pinned and `ceil_theory_instance`
+/// pinned; the rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -684,6 +696,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
         (
             between(DEFINEDNESS, "\nfn ceil_theory_condition(", "\n}\n"),
             "ceil_theory_condition",
+        ),
+        (
+            between(DEFINEDNESS, "\nfn ceil_theory_instance(", "\n}\n"),
+            "ceil_theory_instance",
         ),
         (
             method(
@@ -847,7 +863,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_condition",
-                "0b5553a5064027846cdd17eceb06bb870e12139f8d3e94a2a31ff355865760e4"
+                "ebf90c0dcad6dcaafeb3dc360eb0c61e20fa1d3daffbde08aacf00ee19ac834d"
+            ),
+            (
+                "ceil_theory_instance",
+                "d068c38158083a1dcdfc341000ac9b8013483829a9a5fc857e27892ad4579a49"
             ),
             (
                 "irreducible_application_is_defined",
