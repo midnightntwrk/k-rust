@@ -80,7 +80,7 @@ entry = "kk:t410-two-priority-attributes"
 default = "priority-smaller"
 reason = "KCore's choice: the rule then runs at its least stated number everywhere, which is also the number it runs at where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter."
 status = "decided"
-lean = "clashKeys, whose names L18 brings up to date"
+lean = "Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff)."
 
 [[parameter]]
 name = "rule-owise-beside-priority"
@@ -89,7 +89,7 @@ policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246-owise-prio200-agree). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (kk:t424-rewrite-owise-beside-another-priority (6))."
 status = "decided"
-lean = "clashKeys' kk:t213-rule-owise-prio40 names (priority-40, owise-200), the N = 40 instance"
+lean = "Spec.numOf gives Num.clash [N] true; Spec.below holds a pair open where t424's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, min N 200 (Spec.settled_lt_iff); alone at its sort the rule is read (kk:t213-rule-owise-prio40, kk:c61-rule-owise-prio40-only)."
 
 [[parameter]]
 name = "equation-owise-beside-priority"

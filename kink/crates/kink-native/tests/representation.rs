@@ -811,6 +811,19 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// (5023b5e1 -> cdde9b19) and the literal line (f968e83f -> 05e20b79) of Backend scope, and the
 /// machine-integer (9fe522b3 -> dc33f295) and `Float` literal (bc95b385 -> 834f4616) paragraphs
 /// of Domain values. No word, class, mark or element moved, so admission reads the same.
+///
+/// mint-literal-out-of-range re-pin (k-rust a590b5213; re-pinned later, as its own checks did not
+/// run this test): the machine-integer literal paragraph (dc33f295 -> 0a2ae9a8) no longer calls
+/// the element of a literal its width cannot hold class `literal`: it is the parameter
+/// `mint-literal-out-of-range`, whose default reading `residue` is the truncation k-rust built
+/// before. A default-mode run takes it and records the reading, and a strict run stops at a step
+/// whose rule holds such a literal, taking no reading (the `open(mint-literal-out-of-range)`
+/// halt). The paragraph also says that a literal whose suffix names another width than its
+/// sort's, or that has no `p` suffix, names no element and is refused where it is read. Kink asks
+/// for strict runs, so a path that would read such a literal stops at an open point and gives
+/// no end, where a marked run used to be excluded. Either way no compared end rests on the
+/// element, and a refused literal gives no element at all. The in-range element is unchanged, so
+/// admission reads the same.
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {
@@ -873,7 +886,7 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
             passage(
                 "## Domain values",
                 "A machine-integer literal of `MInt{W}`",
-                "dc33f29524f87d87b61f6b948b3a0e2471cc59d2fed2cc8eb2d38a2cfae0446c",
+                "0a2ae9a8de2a720912ccfabb8e2be1e2f198177eb50f9db69e10a35c46ecfe36",
             ),
             passage(
                 "## Domain values",

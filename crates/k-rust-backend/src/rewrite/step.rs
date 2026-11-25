@@ -912,7 +912,11 @@ fn blocking_entry<'t>(
 ///   injection injectivity, one of the injection axioms the unifier reads, a structural default
 ///   the backend builds in and records nowhere, beside the two readings above;
 /// - two domain values of one closed sort with different texts, two distinct literals: a
-///   literal's element is fixed where its text is read (`crate::literal`);
+///   literal's element is fixed where its text is read (`crate::literal`), and every value is
+///   stored in its kind's canonical text (`term::domain`). At a hooked sort the hook makes
+///   distinct canonical texts distinct elements; at an unhooked sort, whose values KORE gives no
+///   domain and no axiom separates, that distinct token texts are distinct elements is a
+///   structural default the backend builds in (the matcher too) and records nowhere;
 /// - a conjunction on either side, which clashes where one of its conjuncts does.
 ///
 /// Anything else may match: a variable on either side, a function or partial application, an

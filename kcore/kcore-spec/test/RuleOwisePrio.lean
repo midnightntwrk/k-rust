@@ -1,22 +1,25 @@
 /-
-  A rewrite axiom carrying `owise{}()` beside `priority{}("n")` states two priorities: `owise` sets
-  the rule's priority to 200 and `priority` sets it to n, and no sentence of the text says which
-  holds when both are written. Where n is not 200 the two readings give different steps (a rule of
-  priority p between n and 200 that matches the same configuration is tried before the rule under
-  one and after it under the other), so the reader refuses the axiom by name (`ruleAttribute`, the
-  reason naming both keys); where n is 200 both marks state 200 and the rule is read with
-  priority 200. Run from the package root: `lake env lean test/RuleOwisePrio.lean`.
+  A rewrite axiom carrying `owise{}()` beside `priority{}("n")` states two numbers, 200 and n
+  (`Spec.numOf`). Alone at its sort no sentence's form depends on which holds
+  (kk:t213-rule-owise-prio40, kk:c61-rule-owise-prio40-only), and the reader reads it at the least
+  of the two (`Parse.rulePrio`); beside another rule of its sort that the two readings order
+  differently the text is refused `priorityConflict` (test/RulePriorityRead.lean).
+  Run from the package root: `lake env lean test/RuleOwisePrio.lean`.
 
   The text: `f2-examples/ens.kompile.kore` (K 7.1.337's), whose one rewrite axiom `ENS.go` carries
   no priority mark, given in memory:
-  - `owise{}()` and `priority{}("40")`: refused, `ruleAttribute`, naming both keys;
-  - `owise{}()` and `priority{}("200")`: read, priority 200;
+  - `owise{}()` and `priority{}("40")`, in either order: read, number 40;
+  - `owise{}()` and `priority{}("200")`: read, number 200;
   - controls: `priority{}("40")` alone (40), `owise{}()` alone (200), neither (50).
   For each text read, the emitted rewrite axiom's priority marks (`Definition.emit`): a rule read
-  from `priority{}` is written with `priority{}` alone, so `owise{}()` beside `priority{}("200")` is
-  emitted as `priority{}("200")` (the same priority, the `owise` mark not written).
+  from `priority{}` is written with `priority{}` alone, at the number read (the `owise` mark not
+  written).
+For each text read, the tie's attribute check of the rules' numbers (`AttrsAgree.prios`, through
+`AttrsAgree.rewritePrioOf`) holds: it reads the axiom's number as the reader does (`Spec.numOf`, at
+its least), so owise beside priority 40 agrees at 40.
 -/
 import KcoreSpec.Account
+import KcoreSpec.TieDefs
 
 open KCore
 
@@ -54,8 +57,8 @@ def verdictROP (extra : List Kore.AppPattern) : IO String := do
       s!"read, prio {d.sem.rules.map (·.prio)}, emitted [{"; ".intercalate rws}]"
 
 /--
-info: owise, priority 40: refused ruleAttribute: owise and priority{}("40") on a \rewrites axiom: owise sets the rule's priority to 200 and priority to 40, two priorities that order the rule differently against a rule of a priority between them matching the same configuration, and no sentence of the text chooses between them
-priority 40, owise: refused ruleAttribute: owise and priority{}("40") on a \rewrites axiom: owise sets the rule's priority to 200 and priority to 40, two priorities that order the rule differently against a rule of a priority between them matching the same configuration, and no sentence of the text chooses between them
+info: owise, priority 40: read, prio [40], emitted [priority 40]
+priority 40, owise: read, prio [40], emitted [priority 40]
 owise, priority 200: read, prio [200], emitted [priority 200]
 priority 40: read, prio [40], emitted [priority 40]
 owise: read, prio [200], emitted [owise]
@@ -69,3 +72,27 @@ neither: read, prio [50], emitted [none]
   IO.println s!"priority 40: {← verdictROP [KoreAML.attrStr "priority" "40"]}"
   IO.println s!"owise: {← verdictROP [KoreAML.attr "owise"]}"
   IO.println s!"neither: {← verdictROP []}"
+
+/-- The tie's attribute check of the rules' numbers on `ens.kompile.kore` with `extra` on its
+rewrite axiom, where the reader reads it. -/
+def priosROP (extra : List Kore.AppPattern) : IO String := do
+  match Kore.parseDefinition (← IO.FS.readFile "f2-examples/ens.kompile.kore") with
+  | .error e => return s!"KORE read error {e}"
+  | .ok k =>
+    let t := withRuleAttrsROP extra k
+    return match Parse.parse t with
+    | .error r => s!"refused {r.reason.name}"
+    | .ok d => s!"prio {d.sem.rules.map (·.prio)}, prios {AttrsAgree.prios t d}"
+
+/--
+info: owise, priority 40: prio [40], prios true
+priority 40, owise: prio [40], prios true
+owise, priority 200: prio [200], prios true
+owise: prio [200], prios true
+-/
+#guard_msgs in
+#eval show IO Unit from do
+  IO.println s!"owise, priority 40: {← priosROP [KoreAML.attr "owise", KoreAML.attrStr "priority" "40"]}"
+  IO.println s!"priority 40, owise: {← priosROP [KoreAML.attrStr "priority" "40", KoreAML.attr "owise"]}"
+  IO.println s!"owise, priority 200: {← priosROP [KoreAML.attr "owise", KoreAML.attrStr "priority" "200"]}"
+  IO.println s!"owise: {← priosROP [KoreAML.attr "owise"]}"

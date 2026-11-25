@@ -8,7 +8,8 @@
 //!   `builtin::chosen_value`): a leaf whose path read one is one model's answer;
 //! - an evaluation that found a claim of the definition contradicted by its own equations
 //!   ([`PathFact::ContradictedClaim`]): a `total` claim one of the symbol's equations refutes,
-//!   or a rule's `preserves-definedness` claim its result term's normalization refutes; a leaf
+//!   a rule's `preserves-definedness` claim its result term's normalization refutes, or a ceil
+//!   equation's `\top` that an equation applied to the application it states defined refutes; a leaf
 //!   whose path's decisions rest on one rests on an input where the definition has no model
 //!   with the claim;
 //! - a `Bytes` result the memory allowance refused ([`PathFact::AllowanceRefusal`]) and an
@@ -201,6 +202,15 @@ impl PathFact {
         )
     }
 
+    /// Whether the fact is a record of a ceil-equation claim contradicted at `application`.
+    pub(crate) fn is_ceil_equation_record_of(&self, application: &Term) -> bool {
+        matches!(
+            self,
+            Self::ContradictedClaim(claim)
+                if claim.ceil_equation().is_some_and(|ceil| ceil.application == *application)
+        )
+    }
+
     /// Whether the fact is a short-circuit reading left undecided ([`ReadingOutcome::Undecided`]).
     pub(crate) fn is_undecided_reading(&self) -> bool {
         matches!(self, Self::ShortCircuitReading(reading) if reading.outcome == ReadingOutcome::Undecided)
@@ -236,9 +246,10 @@ pub struct ContradictedClaim {
     pub rule: Option<ObservingRule>,
     /// Whether the record refutes the claim at a ground input (`ground`): the contradicted
     /// application is variable-free, the work that found it `\bottom` noted no path fact of any
-    /// kind but ground records, and it assumed nothing but `\top`. For a `total` claim that work
-    /// is the evaluation of the application from its equation's selection on, under no known
-    /// predicate and no path condition but `\top`. For a `preserves-definedness` claim it is the
+    /// kind but ground records, and it assumed nothing but `\top`. For a `total` claim, and for a
+    /// ceil-equation claim, that work is the evaluation of the application from its equation's
+    /// selection on, under no known predicate and no path condition but `\top`. For a
+    /// `preserves-definedness` claim it is the
     /// step's attempt (its match and `requires`) and the normalization of its result, with every
     /// constraint of the successor (the pre-step state's and what the step added: a carried
     /// `requires`, `ensures` or obligation) simplified to `\top`.
@@ -270,6 +281,53 @@ pub enum Claim {
     /// A rewrite rule declared `preserves-definedness` whose result term, as a step that applied
     /// it built it, the normalization found `\bottom`, or whose right-hand side is `#Bottom`.
     PreservesDefinedness(ContradictedPreservation),
+    /// An unconditional ceil equation that states an application defined which the definition
+    /// reduced to `\bottom`: an equation applied to it, or its own hook.
+    CeilEquation(ContradictedCeilEquation),
+}
+
+/// An unconditional ceil equation's claim refuted at one application. The equation
+/// `\ceil(l) = q` states `\ceil(lσ) = qσ` at every instance `σ` at elements; `application` is
+/// such an instance, with its arguments simplified and not `\bottom`, at which `qσ` is `\top`: as
+/// written (a `#Ceil(l) => #Top` lemma), or as the definedness analysis simplifies it, judged in
+/// `Proof` mode so that it holds in every model (`definedness::ceil_equations_stating_defined`).
+/// An equation of the definition (an equality, true in every model) rewrote `application`, and
+/// the simplification of that equation's result found `\bottom`, by any route (an undefined
+/// builtin application, an equation whose own result is `\bottom`); or no equation rewrote it and
+/// its own hook (a builtin's evaluation, whose semantics are axioms of the definition as its
+/// equations are) gave it no value. Either way the two axioms contradict each other there: no
+/// model of the definition holds both at `application`. A conditional ceil equation (one with a
+/// `requires`) is not checked.
+///
+/// A step that showed a right-hand side defined through such a lemma (at load, or by deciding its
+/// definedness obligations) rests on it, so where the lemma is false the step's commitment is the
+/// lemma's, and the record names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContradictedCeilEquation {
+    /// The ceil equation's `UNIQUE_ID`.
+    pub rule_id: String,
+    pub label: Option<String>,
+    /// Where the ceil equation is written (its first origin), when the KORE carries it.
+    pub origin: Option<RuleOrigin>,
+    /// The application the ceil equation states defined, with its arguments simplified.
+    pub application: Term,
+    /// The undefined term the simplification of the equation's result reached, or the term at
+    /// which it was found `\bottom` otherwise (`application` itself when the equation's own
+    /// result is `\bottom`; where a hook gave `application` no value, the term that hook's
+    /// evaluation reported undefined).
+    pub undefined_term: Term,
+}
+
+impl ContradictedCeilEquation {
+    pub(crate) fn new(rule: &RewriteRule, application: Term, undefined_term: Term) -> Self {
+        Self {
+            rule_id: rule.attributes.unique_id.clone(),
+            label: rule.attributes.label.clone(),
+            origin: rule.attributes.origins.first().cloned(),
+            application,
+            undefined_term,
+        }
+    }
 }
 
 /// A rewrite rule's `preserves-definedness` claim refuted at one instance: the attribute claims
@@ -477,7 +535,7 @@ impl ObservingRule {
 }
 
 /// What tells two claims apart: for a `total` claim everything but the equation's attributes,
-/// which its id and origin fix; for a `preserves-definedness` claim every field.
+/// which its id and origin fix; for a `preserves-definedness` or ceil-equation claim every field.
 #[derive(Eq, Hash, Ord, PartialEq, PartialOrd)]
 enum ClaimPart<'a> {
     Total(
@@ -488,6 +546,13 @@ enum ClaimPart<'a> {
         &'a Term,
     ),
     PreservesDefinedness(
+        &'a str,
+        Option<&'a str>,
+        Option<&'a RuleOrigin>,
+        &'a Term,
+        &'a Term,
+    ),
+    CeilEquation(
         &'a str,
         Option<&'a str>,
         Option<&'a RuleOrigin>,
@@ -516,6 +581,13 @@ impl ContradictedClaim {
                 &preservation.instance,
                 &preservation.undefined_term,
             ),
+            Claim::CeilEquation(ceil) => ClaimPart::CeilEquation(
+                &ceil.rule_id,
+                ceil.label.as_deref(),
+                ceil.origin.as_ref(),
+                &ceil.application,
+                &ceil.undefined_term,
+            ),
         };
         (claim, &self.rule, self.ground, self.observed_in)
     }
@@ -524,7 +596,7 @@ impl ContradictedClaim {
     pub fn total(&self) -> Option<&ContradictedTotal> {
         match &self.claim {
             Claim::Total(total) => Some(total),
-            Claim::PreservesDefinedness(_) => None,
+            Claim::PreservesDefinedness(_) | Claim::CeilEquation(_) => None,
         }
     }
 
@@ -532,7 +604,15 @@ impl ContradictedClaim {
     pub fn preservation(&self) -> Option<&ContradictedPreservation> {
         match &self.claim {
             Claim::PreservesDefinedness(preservation) => Some(preservation),
-            Claim::Total(_) => None,
+            Claim::Total(_) | Claim::CeilEquation(_) => None,
+        }
+    }
+
+    /// The contradicted ceil equation, when the claim is one.
+    pub fn ceil_equation(&self) -> Option<&ContradictedCeilEquation> {
+        match &self.claim {
+            Claim::CeilEquation(ceil) => Some(ceil),
+            Claim::Total(_) | Claim::PreservesDefinedness(_) => None,
         }
     }
 }
@@ -946,7 +1026,9 @@ thread_local! {
 
 /// Run `action` with the claim checks turned off on this thread: no contradicted claim is noted,
 /// and none of the work done only to find one runs (where a result term or an equation's result
-/// was found `\bottom`, the normalization of a disjunctive right-hand side's alternatives). A
+/// was found `\bottom`, the normalization of a disjunctive right-hand side's alternatives, the
+/// instance of a ceil equation, the prelude's included, at an application an equation or a hook
+/// found `\bottom`). A
 /// claim attribute's check observes and decides nothing, so every result must be the same apart
 /// from the records; tests compare the two. Only with the `test-switches` feature, which no
 /// normal build enables.
@@ -1028,6 +1110,29 @@ pub(crate) fn note_contradicted_total(
     note(PathFact::ContradictedClaim(Box::new(ContradictedClaim {
         ground: ground(&total.application, unconditional, depends),
         claim: Claim::Total(total.clone()),
+        rule,
+        observed_in: ObservedIn::Run,
+    })));
+}
+
+/// Note that an equation reduced `ceil.application`, an application an unconditional ceil
+/// equation states defined, to bottom: a contradicted claim, observed by the innermost rule whose
+/// work is under way ([`observed_by`]), and [`ground`] by the same test as a `total` record
+/// ([`note_contradicted_total`]): the work from `from`, just before the equation was selected for
+/// the application, and `unconditional`, whether it ran under no assumption other than `\top`.
+pub(crate) fn note_contradicted_ceil_equation(
+    ceil: ContradictedCeilEquation,
+    unconditional: bool,
+    from: Marker,
+) {
+    if !checking_claims() {
+        return;
+    }
+    let (rule, depends) =
+        STATE.with_borrow(|state| (state.innermost_rule(), state.depends_since(from)));
+    note(PathFact::ContradictedClaim(Box::new(ContradictedClaim {
+        ground: ground(&ceil.application, unconditional, depends),
+        claim: Claim::CeilEquation(ceil),
         rule,
         observed_in: ObservedIn::Run,
     })));

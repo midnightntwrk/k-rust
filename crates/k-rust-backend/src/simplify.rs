@@ -7281,6 +7281,7 @@ fn simplify_lineage(
         frames: Vec::new(),
         checks: claims_checked_in(definition),
         total_step: None,
+        ceil_steps: Vec::new(),
         accumulated: Accumulated::default(),
         recurrence: Recurrence::default(),
     };
@@ -7383,6 +7384,13 @@ struct Lineage {
     /// any undefined term appeared: an undefined term reached afterwards lies in that equation's
     /// result, whose arguments were defined when it fired (`ContradictedTotal`).
     total_step: Option<TotalStep>,
+    /// The applications this lineage applied an equation to that a ceil equation may state
+    /// defined (`BackendDefinition::may_state_defined`), before anything in the lineage was
+    /// `\bottom`, oldest first, kept only while claims are checked: a `\bottom` reached afterwards
+    /// lies in their equations' results (`crate::path_facts::ContradictedCeilEquation`). An
+    /// application a builtin's own evaluation finds `\bottom` is noted in its round and never
+    /// kept here (`Lineage::ceil_step`).
+    ceil_steps: Vec<CeilStep>,
     accumulated: Accumulated,
     /// The determined steps of this lineage, watched for a term they reach twice.
     recurrence: Recurrence,
@@ -7511,6 +7519,7 @@ impl Lineage {
             retried,
         );
         self.after_root(
+            definition,
             children,
             root,
             before_root,
@@ -7531,6 +7540,7 @@ impl Lineage {
     #[inline(never)]
     fn after_root(
         &mut self,
+        definition: &BackendDefinition,
         children: Simplification,
         root: SimplifyResult<RootResult>,
         before_root: crate::path_facts::Marker,
@@ -7541,7 +7551,12 @@ impl Lineage {
         execution: Option<&mut ExecutionEvaluationContext>,
     ) -> SimplifyResult<ControlFlow<Term, Term>> {
         let (root, root_step, root_equation, unspecified) = root?;
+        // Nothing in the lineage was `\bottom` before this round: the ceil equations of the
+        // applications it rewrote are refuted if this round finds it (`CeilStep`).
+        let defined_before =
+            self.accumulated.undefined_term.is_none() && self.accumulated.bottom.is_none();
         let children = self.accumulated.absorb(children);
+        let children_defined = children.undefined_term.is_none() && children.bottom.is_none();
         let opened = unspecified.is_some();
         let mut before_step = unspecified.as_ref().map(|_| self.accumulated.mark());
         // The root step's own result conjoins `\bottom` and nothing says where: an applied
@@ -7551,6 +7566,13 @@ impl Lineage {
             && root.bottom.is_none()
             && self.checks
             && root.conjoins_bottom();
+        // The root step itself reported its application undefined: with no equation applied,
+        // only a hook that gives it no value or a repeated collection reports one, and names the
+        // application itself (`ceil_step`). Neither `root.bottom`, which only an equation's
+        // result sets, nor `root_bottom` counts: without an equation the latter comes from the
+        // definedness of a hook's arguments (an undefined operand a short-circuiting hook
+        // discards), where an argument is `\bottom` and no ceil equation's instance is stated.
+        let root_undefined = root_equation.is_none() && root.undefined_term.is_some();
         let root = self.accumulated.absorb(root);
         if self.accumulated.undefined_term.is_none() {
             // A child's own report comes first: it names the innermost equation. Otherwise
@@ -7609,6 +7631,7 @@ impl Lineage {
                 before: LineageState {
                     accumulated: before,
                     total_step: self.total_step.clone(),
+                    ceil_steps: self.ceil_steps.len(),
                     remaining: *remaining,
                     io: execution
                         .as_deref()
@@ -7632,6 +7655,15 @@ impl Lineage {
                     assumptions,
                 ));
             }
+        }
+        if self.checks && defined_before {
+            self.ceil_step(
+                definition,
+                &children.term,
+                (root_equation.is_some() || root_undefined) && children_defined,
+                before_root,
+                assumptions,
+            );
         }
         if self.accumulated.undefined_term.is_none()
             && let Some(rule) = root_equation
@@ -7705,6 +7737,57 @@ impl Lineage {
         Ok(ControlFlow::Continue(root.term))
     }
 
+    /// What a round whose root step was taken on `application`, with nothing in the lineage
+    /// `\bottom` before it, keeps for the ceil-equation claims (`CeilStep`): when the round found
+    /// `\bottom`, it notes every ceil equation that states one of the lineage's rewritten
+    /// applications defined, and `application` too when the round's root step was taken on it
+    /// on arguments not `\bottom` and is where the round's result comes from (`rewritten_here`):
+    /// an equation applied to it, whose own result is then `\bottom`, or, with no equation
+    /// applied, the root step's own report of `application` as undefined (a hook that gives it
+    /// no value, or a repeated collection), which is then `\bottom` by the hook's semantics (an
+    /// axiom of the definition as its equations are); otherwise, when an equation was so
+    /// applied, it keeps `application` if a ceil equation may state it defined. Out of line, as
+    /// `after_root` is, and run only while claims are checked.
+    #[inline(never)]
+    fn ceil_step(
+        &mut self,
+        definition: &BackendDefinition,
+        application: &Term,
+        rewritten_here: bool,
+        before_root: crate::path_facts::Marker,
+        assumptions: &TermAssumptions<'_>,
+    ) {
+        let found = self.accumulated.undefined_term.clone().or_else(|| {
+            self.accumulated
+                .bottom
+                .as_ref()
+                .map(|found| found.term.clone())
+        });
+        let own = (rewritten_here && definition.may_state_defined(application)).then(|| CeilStep {
+            application: application.clone(),
+            from: before_root,
+        });
+        let Some(found) = found else {
+            self.ceil_steps.extend(own);
+            return;
+        };
+        for step in self.ceil_steps.iter().chain(own.as_ref()) {
+            for ceil in
+                crate::definedness::ceil_equations_stating_defined(definition, &step.application)
+            {
+                crate::path_facts::note_contradicted_ceil_equation(
+                    crate::path_facts::ContradictedCeilEquation::new(
+                        &ceil,
+                        step.application.clone(),
+                        found.clone(),
+                    ),
+                    assumptions.unconditional(),
+                    step.from,
+                );
+            }
+        }
+    }
+
     /// The end of the lineage, whose rounds ended on `end`: each of its `Unspecified` steps is
     /// decided on it, the latest first. A failed one is undone, and `Continue` holds its
     /// application, tried again without it; otherwise `Break` holds the lineage's result.
@@ -7726,6 +7809,7 @@ impl Lineage {
             {
                 values.record_in_enclosing(
                     first,
+                    &self.ceil_steps[..first.before.ceil_steps],
                     &end,
                     &self.accumulated,
                     execution.as_deref(),
@@ -7760,6 +7844,7 @@ impl Lineage {
         drop(evaluation);
         self.accumulated.rewind(&before.accumulated);
         self.total_step = before.total_step;
+        self.ceil_steps.truncate(before.ceil_steps);
         *remaining = before.remaining;
         if let (Some(execution), Some(io)) = (execution, before.io) {
             execution.restore(io);
@@ -7846,12 +7931,32 @@ struct TotalStep {
     from: crate::path_facts::Marker,
 }
 
+/// An application a lineage applied an equation to, before anything in the lineage was
+/// `\bottom`, that a ceil equation may state defined (`BackendDefinition::may_state_defined`),
+/// and the point at which that step's work began, just before the equation was selected. The
+/// equation is an equality of the definition, so the application equals its result and every
+/// later term of the lineage; a `\bottom` the lineage reaches afterwards shows the application
+/// `\bottom`, which contradicts a ceil equation that states it defined
+/// (`crate::path_facts::note_contradicted_ceil_equation`, whose ground test asks what the work
+/// from `from` on depended on). Unlike a `total` step, every such application is kept, not only
+/// the last: each is equal to the `\bottom` the lineage reaches. A round whose root step, with
+/// no equation applied, itself finds its application `\bottom` (a builtin's evaluation at
+/// arguments not `\bottom`) makes one too, only for that round's notes (`Lineage::ceil_step`):
+/// the hook's semantics, an axiom of the definition as an equation is, make it `\bottom`.
+struct CeilStep {
+    application: Term,
+    from: crate::path_facts::Marker,
+}
+
 /// Whether a contradicted claim a simplification over `definition` finds is noted
 /// (`crate::path_facts::checking_claims`), and the definition makes a claim one can refute
 /// (`BackendDefinition::declares_claims`): only then is the work done that serves the check
 /// alone (`FoundBottom`, and asking where a root step's result found `\bottom`). A claim-free
-/// definition, and every simplification outside a run's collection (a proof, a simplify,
-/// implies or get-model request), does none of it. Within one outermost simplification the
+/// definition, and every simplification outside a collection (a simplify, implies or get-model
+/// request, a proof's own), does none of it; a proof's rewrite step opens a candidate-owned
+/// collection for each right-hand-side alternative of a rule it applies
+/// (`crate::path_facts::owned` in `rewrite::apply`), and the work inside it does it as a run's
+/// does. Within one outermost simplification the
 /// answer does not change, so a reused `Unspecified` evaluation carries what one made now
 /// would.
 fn claims_checked_in(definition: &BackendDefinition) -> bool {
@@ -9616,6 +9721,8 @@ struct UnspecifiedFrame {
 struct LineageState {
     accumulated: AccumulatedMark,
     total_step: Option<TotalStep>,
+    /// How many of the lineage's ceil steps (`Lineage::ceil_steps`) were taken before.
+    ceil_steps: usize,
     remaining: usize,
     io: Option<ExecutionIoState>,
     diagnostics: diagnostic::EmissionMark,
@@ -10439,10 +10546,12 @@ impl UnspecifiedValues {
     }
 
     /// Record the value this lineage gave the application of its first `Unspecified` step
-    /// `first`: the outcome `end` with what was accumulated since that step.
+    /// `first`: the outcome `end` with what was accumulated since that step. `outside_ceil` are
+    /// the lineage's ceil steps taken before it (`CeilStep`).
     fn record_in_enclosing(
         &self,
         first: &UnspecifiedFrame,
+        outside_ceil: &[CeilStep],
         end: &Term,
         accumulated: &Accumulated,
         execution: Option<&ExecutionEvaluationContext>,
@@ -10490,6 +10599,15 @@ impl UnspecifiedValues {
                 .is_some_and(|found| found.named.contains(outside))
         {
             facts.retain(|fact| !fact.is_total_record_of(outside));
+        }
+        // Likewise a ceil equation's record of an application the lineage rewrote before the
+        // evaluation began belongs to that step, not to the evaluation.
+        if !outside_ceil.is_empty() && accumulated.bottom.is_some() {
+            facts.retain(|fact| {
+                !outside_ceil
+                    .iter()
+                    .any(|step| fact.is_ceil_equation_record_of(&step.application))
+            });
         }
         Self::record(
             &first.application,

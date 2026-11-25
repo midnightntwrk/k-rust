@@ -831,25 +831,30 @@ export interface ShortCircuitReading {
 
 /**
  * A claim of the definition an evaluation found contradicted by the definition's own equations,
- * one of two kinds told apart by `claim`:
+ * one of three kinds told apart by `claim`:
  * - `claim: 'total'`: a symbol declared total (or functional) whose equation reduced an
  *   application to defined arguments to bottom, with the fields of `ContradictedTotal`;
  * - `claim: 'preserves-definedness'`: a rule declared so (`ruleId`, `ruleLabel`, `origin`) whose
  *   result term as the step built it (`application`; for a disjunctive right-hand side, every
  *   alternative's, of which the first is named) its normalization found bottom (`undefined`:
- *   where, a subterm of it or of a callee's equation result), with no `symbol` or `kLabel`.
+ *   where, a subterm of it or of a callee's equation result), with no `symbol` or `kLabel`;
+ * - `claim: 'ceil-equation'`: an unconditional ceil equation `#Ceil(l) => #Top` (`ruleId`,
+ *   `ruleLabel`, `origin`) that states an application defined (`application`) which an equation
+ *   of the definition, applied to it, reduced to bottom (`undefined`: where), with no `symbol` or
+ *   `kLabel`.
  * The other fields are `ContradictedClaimFields`.
  */
 export type ContradictedClaim =
   | ({ claim: 'total'; symbol: string; kLabel?: string } & ContradictedClaimFields)
   | ({ claim: 'preserves-definedness' } & ContradictedClaimFields)
+  | ({ claim: 'ceil-equation' } & ContradictedClaimFields)
 
 /**
- * The fields of a `ContradictedClaim` of either kind. `rewriteRule*` name the rewrite rule whose
+ * The fields of a `ContradictedClaim` of any kind. `rewriteRule*` name the rewrite rule whose
  * attempt or successor's normalization observed it, absent when no rule's work did. `ground`: the
  * application is variable-free and the work that refuted the claim depended on nothing that may
  * differ between models (it read no value the definition leaves open, among the other path facts,
- * and assumed nothing but true: for `total`, no constraint of the state; for
+ * and assumed nothing but true: for `total` and `ceil-equation`, no constraint of the state; for
  * `preserves-definedness`, every constraint of the step simplified to true, so its `requires` was
  * decided), so the claim is false at that input in every model that agrees with the request's
  * inputs (on the I/O route, the console state too) and with k-rust's order of console effects; a
