@@ -10,7 +10,7 @@
   An interpretation enters evaluation in three places: a parameter symbol without a registry hook
   (`Semantics.paramVal`), an interpreted symbol at a silent point where the registry gives no value
   (`Semantics.hookRes`), and the sort of an open generator's application (`Semantics.sortOf`). The
-  text declares no function and no parameter symbol (`fns_nil`, `params_nil`), so every value has
+  text has no functions or open generators (`fns_nil`, `noRaw0`), so every value has
   the sort the parsed data gives it (`sortOf_eq`). The `ensures` applies two interpreted hooked
   symbols, `_*Int_` and `_==Int_`, at Int values only: `i * 2` and 1. There the registry gives a
   value, and a value of the registry is the result under every interpretation
@@ -99,9 +99,8 @@ theorem r0_vars : r0.vars = [Srt.counter, Srt.int] := by decide +kernel
 theorem r0_shape : r0.req = none ∧ r0.ens = some ensT ∧ r0.pre = .top ∧ r0.post = .top ∧ r0.exs = [1] :=
   ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-- The text declares no function and no parameter symbol. -/
+/-- The text declares no function. -/
 theorem fns_nil : (c0.withHooks H).fns = [] := by whd
-theorem params_nil : (c0.withHooks H).params = [] := by whd
 theorem shapesOK : (c0.withHooks H).shapesOK = true := by whd
 
 /-- `c() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1` is admitted under every interpretation:
@@ -119,13 +118,13 @@ theorem noWitness : ∀ r ∈ (c0.withHooks H).rules, r.needsWitness (c0.withHoo
   simp only [Rule.needsWitness, h, Bool.false_and]
 
 /-- The hypothesis on the functions holds: the text declares none, no rule needs a witness and it
-has no parameter symbol. -/
+has no open generator. -/
 theorem fnHyp : FnHyp (c0.withHooks H) :=
   have hn : ∀ fn, fn ∈ (c0.withHooks H).fns → False := fun fn hfn => by rw [fns_nil] at hfn; cases hfn
   ⟨fun fn hfn => (hn fn hfn).elim, fun fn hfn => (hn fn hfn).elim, fun fn hfn => (hn fn hfn).elim,
     fun fn hfn => (hn fn hfn).elim,
     openDecided_of_plain noWitness (fun fn hfn => (hn fn hfn).elim),
-    openLaws_of_plain (fun k hk => by rw [params_nil] at hk; cases hk)⟩
+    openLaws_of_plain noRaw0⟩
 
 /-- `<k> c() ~> . </k>` with the counter 0. -/
 def X (H : HookParams) : Config (c0.withHooks H) :=
@@ -199,7 +198,7 @@ theorem value_model (H : HookParams) :
   stdI_model_exCEx (c0.withHooks H) (hypModel_of_fnHyp coreOK fnHyp) (fnModel_of_fnHyp coreOK fnHyp).2
     (clausePreDecided_of_fnHyp coreOK fnHyp)
     (clausePostDecided_of_fnHypCEx (Semantics.coreOK_iff_ex.mp coreOK) fnHyp)
-    (openLaws_of_plain (fun k hk => by rw [params_nil] at hk; cases hk))
+    (openLaws_of_plain noRaw0)
     ruleFacts
 
 open Faithful.Model in

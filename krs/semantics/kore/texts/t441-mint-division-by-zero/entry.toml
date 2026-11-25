@@ -1,0 +1,121 @@
+id = "t441-mint-division-by-zero"
+kind = "text"
+subject = "/sMInt, %sMInt, /uMInt and %uMInt at a zero divisor, here 7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8: what the MINT module states. None of the four is total."
+rests_on = ["kk:t405-hook-attribute", "kk:t31-int-division", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3005-3008 (K 7.1.337)", quote = '| MInt{Width} "/sMInt" MInt{Width} [function, hook(MINT.sdiv), smt-hook(bvsdiv)] | MInt{Width} "%sMInt" MInt{Width} [function, hook(MINT.srem), smt-hook(bvsrem)] | MInt{Width} "/uMInt" MInt{Width} [function, hook(MINT.udiv), smt-hook(bvudiv)] | MInt{Width} "%uMInt" MInt{Width} [function, hook(MINT.urem), smt-hook(bvurem)]' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What every reading shares. A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The four compute the quotient /sMInt and the modulus %sMInt of two MInts interpreted as signed integers, and the quotient /uMInt and the modulus %uMInt of two MInts interpreted as unsigned integers (2982-2986). An MInt has no sign: an operator reads its value as a signed or as an unsigned integer (2911-2915). A divisor of N zero bits is 0 under both readings, so each of the four at such a divisor is a quotient or a modulus by 0, of the signed or of the unsigned reading of the dividend. 0p8 is that divisor at width 8 and 7p8 the machine integer of value 7 at width 8: a literal whose integer v has 0 <= v < 2^(N-1) is one machine integer under every reading of kk:t427-mint-literal-width (its (2); 2878-2882, 2890-2891).
+(2) The four are declared function and not total (3005-3008): at most one value at each pair of arguments (manual:540-544), and at least one is not stated. In the same production ~MInt, --MInt, ^MInt, *MInt, +MInt and -MInt are declared total (3000-3004, 3010-3011).
+What the text does not determine.
+(3) The four at a zero divisor. No integer is the quotient of an integer by 0: the sentences of /sMInt and /uMInt name no element of the sort there. The modulus is (6)'s point. The list of MInt operations (2975-2997) writes no #False, no #Bottom and no exception at any of its items, and no other sentence of the MINT section (2869-3072) speaks of a zero divisor.
+Why the text states no absence of a value there.
+(4) INT's list writes that division by zero is #False for /Int, %Int, divInt and modInt (1233-1237), and so states that those four have no value at a zero divisor (kk:t31-int-division (3)). That sentence is said of the INT operations it names, and of no MInt operation. K's text writes the absence of a value operation by operation, where it means it: at each argument INT's list excludes, and at log2Int's (kk:t202-int-pow-negative (4)). The MINT list writes it at none of its items. Not being total leaves room for an argument with no value and names none: t405 (5)'s "partial function whose excluded inputs the prose does not name" (kk:t405-hook-attribute). K's general sentence on functions that are not total (14-16) names no input, and t405 (5) rules that it states nothing at any. So the text states no absence of a value at a zero divisor, at any of the four.
+Why it states no value of a quotient there.
+(5) A value is stated by an operation's own sentence (kk:t140-float-ieee-references (7)). Read as holding of every value of the production, the quotient sentences would leave no value where no integer is the quotient: that is the ground of the candidate no-value, and K's text does not read its sentences so, since in INT's list it writes #False where it means no value ((4); kk:t202-int-pow-negative (5) weighs the same reading at ^Int). The smt-hook attributes of the four (bvsdiv, bvsrem, bvudiv, bvurem; 3005-3008) give the term a query encodes the production by (manual:2387-2389) and state nothing of the production's value (kk:t140-float-ieee-references (6)): what another document gives those terms at a zero divisor is not brought in.
+Where the moduli part.
+(6) The sentences of %sMInt and %uMInt say "the modulus" of two MInts and name no division, where INT's sentences name t-division and Euclidean division and tie each modulus to its quotient (1233-1237; kk:t31-int-division (1), (2)). Taken as the remainder of a division, smaller in magnitude than the divisor, there is none at 0. Taken as the residue of the dividend modulo the divisor, the one integer congruent to the dividend modulo 0 is the dividend itself, since 0 is the only multiple of 0, and it is the signed or the unsigned reading of the dividend's own N bits: 7p8 %sMInt 0p8 and 7p8 %uMInt 0p8 would be 7p8. Which sense "modulus" has here the text does not say. So at the moduli it is open between a stated value (modulus-dividend, t405 B's first kind) and nothing stated (rest, its third).
+(7) So at a zero divisor K's text says nothing of /sMInt and /uMInt, and at %sMInt and %uMInt is read either way. The readings are named: rest, the choice left to each interpretation; modulus-dividend, the dividend as the modulus; and no-value and some-value, candidates no sentence states.
+Not ruled here: the rounding of /sMInt and the sign of %sMInt at a negative operand; 2^(N-1) as the integer quotient of /sMInt at the least signed value and -1, which is the signed reading of no machine integer of N bits; the shifts <<MInt, >>aMInt and >>lMInt, which are not total either (3013-3015).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2982-2986 (K 7.1.337)"
+quote = '''* Compute the quotient `/sMInt` of two `MInt`s interpreted as signed integers.
+* Compute the modulus `%sMInt` of two `MInt`s interpreted as signed integers.
+* Compute the quotient `/uMInt` of two `MInt`s interpreted as unsigned
+  integers.
+* Compute the modulus `%uMInt` of two `MInt`s interpreted as unsigned integers.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3005-3008 (K 7.1.337)"
+quote = '| MInt{Width} "/sMInt" MInt{Width} [function, hook(MINT.sdiv), smt-hook(bvsdiv)] | MInt{Width} "%sMInt" MInt{Width} [function, hook(MINT.srem), smt-hook(bvsrem)] | MInt{Width} "/uMInt" MInt{Width} [function, hook(MINT.udiv), smt-hook(bvudiv)] | MInt{Width} "%uMInt" MInt{Width} [function, hook(MINT.urem), smt-hook(bvurem)]'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3000-3004 (K 7.1.337)"
+quote = 'syntax {Width} MInt{Width} ::= "~MInt" MInt{Width} [function, total, hook(MINT.not), smt-hook(bvnot)] | "--MInt" MInt{Width} [function, total, hook(MINT.neg), smt-hook(bvuminus)] > left: MInt{Width} "^MInt" MInt{Width} [function, total, hook(MINT.pow)] | MInt{Width} "*MInt" MInt{Width} [function, total, hook(MINT.mul), smt-hook(bvmul)]'
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3010-3011 (K 7.1.337)"
+quote = 'MInt{Width} "+MInt" MInt{Width} [function, total, hook(MINT.add), smt-hook(bvadd)] | MInt{Width} "-MInt" MInt{Width} [function, total, hook(MINT.sub), smt-hook(bvsub)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer. Thus, you can interpret a `MInt` as a signed integer witth
+`MInt2Signed`, or as an unsigned integer respectively using `MInt2Unsigned`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = '''The syntax of machine integers in K is the same as arbitrary-precision integers
+(i.e., an optional sign followed by a sequence of digits) except that machine
+integers always end in a suffix `pN` where `N` is an integer indicating the
+width in bits of the integer. The `MInt` sort is parametric, and this is
+reflected in the literals. For example, the sort of `0p8` is `MInt{8}`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''/*@ Machine integer of bit width and value. */
+  syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1237 (K 7.1.337)"
+quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
+  t-division, which rounds towards zero. Division by zero is `#False`.
+* Compute the quotient `divInt` or modulus `modInt` of two integers using
+  Euclidean division, in which the remainder is always non-negative. Division
+  by zero is `#False`.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[reading]]
+name = "no-value"
+statement = "None of the four has a value at a zero divisor. No sentence states it, the MINT list writing no #False; it is the candidate that reads each operation's sentence as holding of every value, so that none is left where no integer is the quotient, and reads the modulus as the remainder of a division, which has none at 0."
+answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 denote nothing."
+consequence = "A rule whose right side holds one of them has no successor there, and an equation whose requires holds one does not apply."
+
+[[reading]]
+name = "modulus-dividend"
+statement = "%sMInt and %uMInt at a zero divisor give the dividend, the one value congruent to it modulo 0; /sMInt and /uMInt there are as rest leaves them."
+answer = "7p8 %sMInt 0p8 and 7p8 %uMInt 0p8 are 7p8; 7p8 /sMInt 0p8 and 7p8 /uMInt 0p8 are what each interpretation gives: an element of MInt{8}, or none."
+consequence = "A consumer may compute a modulus at a zero divisor as the dividend; a quotient there is as under rest."
+
+[[reading]]
+name = "some-value"
+statement = "Each of the four has some value at a zero divisor, an element of the operands' sort that the text does not name."
+answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 are each some element of MInt{8}; which is not stated."
+consequence = "No sentence excludes a value; a consumer that gives one must name the value it chose."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation each of the four at a zero divisor takes some value of its sort or none (none of them is total), and the text holds of it only what holds under every choice."
+answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 are what each interpretation gives: an element of MInt{8}, or none."
+consequence = "A consumer may compute the four only at a divisor that is not zero; at a zero divisor a value it computes is one interpretation's, not the text's."

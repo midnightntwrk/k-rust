@@ -111,7 +111,9 @@ theorem i8_sort : c.sortOf i8 = some Srt.int := sortOf_dv.mpr ⟨by decide +kern
 
 /-! ## No value has sort Empty -/
 
-theorem facts : c.ovls = [] ∧ c.params = [] ∧ c.ctorSigs.all (·.name != EmptyInh.eSym c) = true ∧ c.gens 33 = [] := by
+private def iteK : ParamSig := { sig := RegistryIte.signature 392 Srt.k, impl := some kIte }
+
+theorem facts : c.ovls = [] ∧ c.params = [iteK] ∧ c.ctorSigs.all (·.name != EmptyInh.eSym c) = true ∧ c.gens 33 = [] := by
   decide +kernel
 
 theorem hooksNone : ∀ f vs, c.hooks.app f vs = none := fun _ _ => rfl
@@ -126,10 +128,9 @@ theorem empty : c.ctorSigs.all (·.result != 33) = true ∧ c.subsorts.all (fun 
 theorem fresh : ∀ k ∈ c.ctorSigs, k.name ≠ EmptyInh.eSym c := fun k hk => by
   simpa using List.all_eq_true.mp facts.2.2.1 k hk
 
-theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ EmptyInh.eSym c := fun k hk => by
-  rw [facts.2.1] at hk; cases hk
+theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ EmptyInh.eSym c := by decide +kernel
 
-theorem noRaw : ∀ k ∈ c.params, k.raw = false := fun k hk => by rw [facts.2.1] at hk; cases hk
+theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 
 theorem sortOf_e : cP.sortOf (EmptyInh.eVal c) = some 33 :=
   EmptyInh.sortOf_e facts.1 fresh freshP (EmptyInh.keepsRaw_of_none hooksNone)
@@ -419,10 +420,11 @@ theorem matchG (d : Semantics) : MatchIndependent d clG := by
   cases hi
 
 theorem openLawsP : OpenLaws cP := by
-  intro k hk _
-  have hk' : k ∈ c.params ++ [EmptyInh.eParam c 33] := hk
-  rw [facts.2.1, List.nil_append, List.mem_singleton] at hk'
-  subst hk'
+  intro k hk hraw
+  rcases List.mem_append.mp hk with h | h
+  · rw [noRaw k h] at hraw
+    cases hraw
+  obtain rfl := List.mem_singleton.mp h
   exact ⟨fun h => by simp [EmptyInh.eParam] at h, fun h => by simp [EmptyInh.eParam] at h⟩
 
 theorem openDecidedP : OpenDecided cP :=
@@ -504,10 +506,21 @@ theorem vac : ∀ fn ∈ c.allFns, ∀ vs, c.sortsOf vs = some fn.args → (∀ 
   · obtain ⟨cl, hcl, hnf⟩ := EmptyInh.sortPreds_noFail fn hs vs hvs
     exact absurd (hf cl hcl) hnf
 
+/-- The registry conditional selects the same branch after adding a value to Empty. -/
+private theorem paramVal_plus (k : ParamSig) (hk : k ∈ c.params) (vs : List GroundTerm)
+    (hvs : c.sortsOf vs = some k.sig.args) : cP.paramVal k.sig.name vs = c.paramVal k.sig.name vs := by
+  rw [facts.2.1, List.mem_singleton] at hk
+  subst k
+  obtain ⟨v, x, y, rfl, hv, hx, hy⟩ := sortsOf_three hvs
+  obtain ⟨b, rfl⟩ := shape_bool (by decide +kernel : c.shapesOK = true) hv
+  have hs : c.sortOf (if b then x else y) = some iteK.sig.result := by cases b <;> assumption
+  exact (paramVal_ite (c := cP) (k := iteK) (f := iteK.sig.name) rfl rfl b (EmptyInh.sortOf_plus hs)).trans
+    (paramVal_ite (c := c) (k := iteK) rfl rfl b hs).symm
+
 /-- **The value model of `cP` is a model of c's theory with the step's closure.** -/
 theorem modelC : J ⊧ᴵP (Γc c ∪ Γstep c) :=
   EmptyInh.model_of_plus_guarded
-    (EmptyInh.premises_split facts.1 fresh facts.2.2.2 (fun k hk => by rw [facts.2.1] at hk; cases hk)
+    (EmptyInh.premises_split facts.1 fresh facts.2.2.2 paramVal_plus
       (fun k _ vs _ _ _ => EmptyInh.fallback_plus_of_none hooksNone k.name vs)
       (fun fn _ vs _ _ => EmptyInh.fnRest_plus_of_none hooksNone fn vs) (fun _ => confP.1) (fun _ => confP.2))
     modelP vac

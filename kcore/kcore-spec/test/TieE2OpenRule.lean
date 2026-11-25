@@ -15,8 +15,7 @@
   - `attrs_agree`: the attributes the translation does not read agree with `defn`; the open
     generator `and` is a parameter declared without `hook` and without `function`, of which the
     text states no equation.
-  - `sig_origin`: each of the 210 items of `sigItems c` is a declaration's item of the text or a
-    surplus one; `decls_entailed`: Γ entails the item of each declaration without sort parameters
+  - `sig_origin`: each of the 210 items of `sigItems c` comes from a declaration, a surplus item, or a registry ite instance; `decls_entailed`: Γ entails the item of each declaration without sort parameters
     of a symbol Γ has (both by ranges of the lists).
   - The definition reads no confined sort (`readsConfined_c`); its one open generator is `and`
     (`params_raw`), of Exp. It owes no fact
@@ -71,7 +70,7 @@ noncomputable abbrev c : Semantics := defn.sem
 noncomputable abbrev cH (H : HookParams) : Semantics := c.withHooks H
 
 /-- `and`, the text's one open generator (`raw`), and Exp, its sort. -/
-def and : Sym := 389
+def and : Sym := 390
 def exp : Srt := 32
 
 theorem names : c.symName and = "Lbland" ∧ c.sortName exp = "Exp" := by decide +kernel
@@ -121,7 +120,7 @@ def classes : List (String × List Nat) :=
       62, 63, 64, 68, 85, 88, 89, 90, 91, 92, 93]),
    ("collection law", [43, 44, 45, 47, 48, 49, 50, 52, 53]),
    ("library", [109, 110, 111, 112, 117, 118, 121, 122, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135,
-      136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 188,
+      136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 186, 187, 188,
       189, 204]),
    ("set idempotence", [51]),
    ("set-variable lemma", [113, 114, 115, 116, 119, 120, 123, 124, 206]),
@@ -132,7 +131,7 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [36, 37, 67, 84, 94, 153, 154, 155, 156, 186, 187, 190, 191, 192, 193, 194, 195, 196, 197,
+   ("no direction", [36, 37, 67, 84, 94, 153, 154, 155, 156, 190, 191, 192, 193, 194, 195, 196, 197,
       198, 199, 200, 201, 202, 203])]
 
 /-- The indices of a class. -/
@@ -147,7 +146,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 30), ("rewrite rule", 1), ("priority equation", 0), ("constructor functional", 9), ("subsort", 15), ("injectivity", 4), ("distinctness", 1), ("no junk", 11), ("function functional", 15), ("hooked functional", 34), ("collection law", 9), ("library", 38), ("set idempotence", 1), ("set-variable lemma", 9), ("function law", 0), ("open generator law", 0), ("open generator functional", 1), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 25)] := by
+    [("function equation", 30), ("rewrite rule", 1), ("priority equation", 0), ("constructor functional", 9), ("subsort", 15), ("injectivity", 4), ("distinctness", 1), ("no junk", 11), ("function functional", 15), ("hooked functional", 34), ("collection law", 9), ("library", 40), ("set idempotence", 1), ("set-variable lemma", 9), ("function law", 0), ("open generator law", 0), ("open generator functional", 1), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 23)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -239,9 +238,13 @@ theorem tieAllE_range {α : Type} {l : List α} {p : α → Bool} {a n : Nat}
 theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0).all p = true) :
     l.all p = true := h
 
-/-- The item of Γ's signature is a declaration's item of the text, or a surplus one. -/
+/-- The arity of ite at K is an instance of its declaration in the text. -/
+noncomputable def iteKInstance (it : Item) : Bool :=
+  it.pat == (symArityItem c (RegistryIte.signature 389 Srt.k)).pat && KoreAML.instItem kore it
+
+/-- The signature item comes from a declaration, a surplus item, or the ite instance. -/
 noncomputable def sigFrom (it : Item) : Bool :=
-  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
+  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || iteKInstance it
 
 theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide +kernel
 theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide +kernel
@@ -263,9 +266,9 @@ theorem sig_sizes : (sigItems c).length = 210 := by decide +kernel
 
 /-- **Every item of Γ's signature has its origin**: the item of a declaration of the text, or the
 sort constant of a registry sort or the arity of an interpreted hooked symbol that the text does not
-declare at that shape. -/
+declare at that shape, or the arity of a registry ite instance. -/
 theorem sig_origin : (sigItems c).all (fun it =>
-    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it) = true :=
+    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || iteKInstance it) = true :=
   tieAllE_whole (p := sigFrom) <|
     tieAllE_range (a := 0) (n := 34) sigE_0 <|
     tieAllE_range (a := 34) (n := 13) sigE_34 <|

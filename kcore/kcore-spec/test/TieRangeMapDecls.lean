@@ -10,7 +10,7 @@
   - `rm_syms`: of RANGEMAP's 19 symbol declarations (the constructor `RangeMap:Range` and the 18
     hooked symbols), none has a sort parameter; 16 name a symbol of Γ and their items are the arity
     items `sigItems c` holds for it (G-arity, E); `choice`, `keys_list` and `values` name none: the
-    text applies none of the three and the reading has no parameter (`params_nil`), so their
+    text applies none of the three and the sole parameter is ite at K (`param_names`), so their
     declarations have no direction, as the sentences that would apply them.
   - `lib_decls_entailed`: the library's symbol declarations named in `libDeclNames` (RANGEMAP's
     `RangeMap:Range`, DEFAULT-CONFIGURATION's `<k>`, INT's `freshInt`) each name a symbol of Γ, and
@@ -48,8 +48,8 @@ theorem shapesOKH (H : HookParams) : (cH H).shapesOK = true := (by decide +kerne
 
 kernel_rfl sigItems_withHooks : ∀ (c : Semantics) (H : HookParams), sigItems (c.withHooks H) = sigItems c
 
-/-- The reading has no parameter symbol. -/
-theorem params_nil : c.params = [] := by decide +kernel
+/-- The sole parameter is the conditional at K. -/
+theorem param_names : (c.params.map fun k => c.symName k.sig.name) = ["Lblite{K}"] := by decide +kernel
 
 /-! ## The declarations (row 19, direction E) -/
 

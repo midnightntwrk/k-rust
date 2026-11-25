@@ -44,10 +44,22 @@ definition_of defn from "f2-examples/opencl.kompile.kore"
 
 noncomputable abbrev c : Semantics := defn.sem
 
+private def goRhs (f : Sym) : Term :=
+  .app topLabel [.app 384 [.app kseq [.inj Srt.int Srt.kitem (.app 389 [.app f []]), .app dotk []]], .var 0]
+
+example : c.rules.map Rule.rhs = [goRhs 392] := rfl
+
+/-- Moving `f` into the function table puts it before the registry parameter in `ownSyms`. -/
+private noncomputable def withF (fns : List Fn) : Semantics :=
+  { c with fns
+           symNames := (c.symNames.set (391 - nRegSyms) "Lblf").set (392 - nRegSyms) "Lblite{K}"
+           params := [{ sig := RegistryIte.signature 392 Srt.k, impl := some kIte }]
+           rules := c.rules.map fun r => { r with rhs := goRhs 391 } }
+
 def i (n : Int) : Term := .dv Srt.int (.int n)
 
 /-- The symbols and sorts the clauses name. -/
-example : c.symName 391 = "Lblf" ∧ c.symName 389 = "Lblg" ∧ c.symName 390 = "LblisC" ∧ c.symName 387 = "Lblc" ∧
+example : c.symName 392 = "Lblf" ∧ c.symName 389 = "Lblg" ∧ c.symName 390 = "LblisC" ∧ c.symName 387 = "Lblc" ∧
     c.sortName 32 = "S" ∧ c.sortName 33 = "Empty" ∧ c.symName intEq = "Lbl'UndsEqlsEqls'Int'Unds'" ∧
     c.symName intMul = "Lbl'UndsStar'Int'Unds'" := by
   decide +kernel
@@ -124,7 +136,7 @@ example {M : Type} [Inhabited M] {I : ML.Interpretation KoreAML.Sym M} (hI : I �
 
 /-- The text with `clB` among `g`'s clauses and `f` the function of the clause `clH`. -/
 noncomputable abbrev cBH : Semantics :=
-  { c with fns := gB :: c.fns.drop 1 ++ [fH], params := c.params.filter (·.sig.name != 391) }
+  withF (gB :: c.fns.drop 1 ++ [fH])
 
 /-- **`cBH` has `coreOK` and reads a confined sort**; `clB` and `clH` are clauses of it with the
 facts `exclEmptyCl_of` reads; `clH` needs a witness, `clB` does not. -/

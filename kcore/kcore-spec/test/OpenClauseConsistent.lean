@@ -31,13 +31,25 @@ definition_of defn from "f2-examples/opencl.kompile.kore"
 
 noncomputable abbrev c : Semantics := defn.sem
 
+private def goRhs (f : Sym) : Term :=
+  .app topLabel [.app 384 [.app kseq [.inj Srt.int Srt.kitem (.app 389 [.app f []]), .app dotk []]], .var 0]
+
+example : c.rules.map Rule.rhs = [goRhs 392] := rfl
+
+/-- Moving `f` into the function table puts it before the registry parameter in `ownSyms`. -/
+private noncomputable def withF (fns : List Fn) : Semantics :=
+  { c with fns
+           symNames := (c.symNames.set (391 - nRegSyms) "Lblf").set (392 - nRegSyms) "Lblite{K}"
+           params := [{ sig := RegistryIte.signature 392 Srt.k, impl := some kIte }]
+           rules := c.rules.map fun r => { r with rhs := goRhs 391 } }
+
 /-- The symbols and sorts the clauses name. -/
-example : c.symName 391 = "Lblf" ∧ c.symName 387 = "Lblc" ∧ c.symName 389 = "Lblg" ∧
+example : c.symName 392 = "Lblf" ∧ c.symName 387 = "Lblc" ∧ c.symName 389 = "Lblg" ∧
     c.sortName 32 = "S" ∧ c.sortName 33 = "Empty" := by
   decide +kernel
 
 /-- In the text `f` is a parameter. -/
-example : c.params.map (·.sig.name) = [391] ∧ c.fns.map (·.label) = [389, 390] := by decide +kernel
+example : c.params.map (·.sig.name) = [391, 392] ∧ c.fns.map (·.label) = [389, 390] := by decide +kernel
 
 /-- The text's functions (`g`, `isC`): each clause's patterns bind its variables, it has no
 `requires` and no `ensures`, and its right side is a literal. -/
@@ -65,7 +77,7 @@ def fE : Fn := { label := 391, args := [], result := 32, clauses := [clE], total
 
 /-- `c` with `f` a function of the clause `clE`, without the rule. -/
 noncomputable def cE : Semantics :=
-  { c with fns := c.fns ++ [fE], params := c.params.filter (·.sig.name != 391), rules := [] }
+  { withF (c.fns ++ [fE]) with rules := [] }
 
 /-- Empty is the result of no constructor and not `valued`; `clE`'s variable is outside its patterns
 and conditions, so `rightValued` fails; `sortedOK` and `coreOK` hold at `cE`. -/
@@ -290,7 +302,7 @@ def clI : Clause := { vars := [Srt.int], pats := [], req := none, rhs := .app 38
 def fI : Fn := { label := 391, args := [], result := Srt.int, clauses := [clI] }
 
 /-- `c` with `f` a function of the clause `clI`. -/
-noncomputable def cI : Semantics := { c with fns := c.fns ++ [fI], params := c.params.filter (·.sig.name != 391) }
+noncomputable def cI : Semantics := withF (c.fns ++ [fI])
 
 /-- `clI`'s variable is outside its patterns and conditions, of Int: `rightValued` holds and
 `sortedOK` and `coreOK` hold at `cI`. -/

@@ -8,7 +8,7 @@ rests_on = ["kk:t02-step-successors", "kk:t05-rule-ensures-result", "kk:t06-fina
 files = ["def.k", "pgm"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives a(0) no successor by the rule for a (user_manual.md:1159-1173); the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:102-104), and read as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), which go steps to, rather than one where a(0) has no successor."
+frontend_difference = "The manual gives a(0) no successor by the rule for a (user_manual.md:1159-1173); the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:102-104), and read alone as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), which go steps to, rather than one where a(0) has no successor. The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps a(0) a configuration with no successor by the rule for a ([ruling.kore])."
 
 [ruling]
 status = "settled"
@@ -36,7 +36,7 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1
 quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
 
 [ruling.kore]
-statement = "The rule for a is one rewrite axiom whose right side is the configuration pattern of b(I) and the conjunct \\equals(I >Int 0, true) at sort Bool (kore.txt:97-105). At I = 0 the equality denotes the empty set and so does the right side, so the axiom holds only where its left side has no element. a is a constructor with a functional axiom (kore.txt:60), and the rules for go state that go has a successor among the configurations of a(0) (kore.txt:108-114): the written sentences have no model in which go or a(0) in the k cell is an element, while the manual's transition gives go the final configuration b(1)."
+statement = "The rule for a is one rewrite axiom whose right side is the configuration pattern of b(I) and the conjunct \\equals(I >Int 0, true) at sort Bool (kore.txt:97-105). At I = 0 the equality denotes the empty set and so does the right side, so the axiom holds only where its left side has no element. a is a constructor with a functional axiom (kore.txt:60), and the rules for go state that go has a successor among the configurations of a(0) (kore.txt:108-114): the written sentences have no model in which go or a(0) in the k cell is an element, while the manual's transition gives go the final configuration b(1). That is the axioms read alone. The theory holds them under kk:t02-step-successors [ruling.kore] (3), the result restriction: the axiom for a enters as \\rewrites(\\and(L, \\ceil(R)), R), R its right side with the ensures conjunct, and at I = 0 \\ceil(R) holds no element, so the axiom asks nothing of a(0), which stays a configuration, with no successor from the rule for a. The no-model point is the unrestricted axiom's, recorded as frontend_difference."
 
 [[ruling.kore.basis]]
 source = "kompiled"

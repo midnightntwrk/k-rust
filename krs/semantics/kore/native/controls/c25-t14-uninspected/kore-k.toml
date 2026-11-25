@@ -18,9 +18,10 @@
 #   (kk:t06-final-configuration). No match, premise or requires reads which element f(c) is: f(c) only
 #   stands in the configuration reached.
 #   The end: the finals pattern holding the unnamed application, g(f(c)), which denotes the final
-#   configuration in every model (NORTH-STAR, the silent point; ../SCHEMA.md 2.3). Under each reading of
-#   kk:t14-total-no-equation (each value of f(c), and rest) the end is this one list, so it is no open
-#   end: every assignment gives the same set of ends (../SCHEMA.md 2.3, `open`).
+#   configuration in every model (NORTH-STAR, the silent point; ../SCHEMA.md 2.3).
+#   kk:t14-total-no-equation is settled: which element f(c) is, is a fact the theory does not decide,
+#   no open point. Under each value hypothesis (each value of f(c)) the end is this one list, the
+#   theory's own, so it is no open end (../SCHEMA.md 2.3, `open`).
 
 [inputs]
 DEF = { "$file" = "c25-t14-uninspected.kore" }

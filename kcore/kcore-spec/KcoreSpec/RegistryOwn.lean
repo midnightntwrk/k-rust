@@ -10,6 +10,7 @@
   Definitions and two immediate lemmas; the two statements are not proved here.
 -/
 import KcoreSpec.Sound
+import KcoreSpec.RegistryIte
 
 set_option autoImplicit false
 
@@ -51,6 +52,17 @@ def RegistryItem (c : Semantics) (D : KoreAML.Sym → Prop) (φ : KoreAML.P) : P
       c.sortOf v = some s ∧ c.sortOf w = some s ∧ GroundTerm.cmp v w ≠ .eq ∧
       φ = ∼(den c v ⋀ den c w)) ∨
   (∃ k ∈ builtinColls, Ds k.sort ∧ (φ = collNoJunk c k ∨ φ ∈ collAxioms c k))
+
+/-- Registry premises consist of the fixed items selected for detachment and the
+arity and graph of each used KEQUAL.ite instance. The latter retain their head and
+carrier under successful detachment (`DetachedB.registryIte_retained`). -/
+def RegistryPremise (c : Semantics) (D : KoreAML.Sym → Prop) (φ : KoreAML.P) : Prop :=
+  RegistryItem c D φ ∨ ∃ head s, RegistryIte.Item c head s φ
+
+/-- Both kinds of sorted conditional item belong to the registry family. -/
+theorem RegistryIte.Item.registry {c : Semantics} {head : String} {s : Srt} {φ : KoreAML.P}
+    (h : RegistryIte.Item c head s φ) (D : KoreAML.Sym → Prop) : RegistryPremise c D φ :=
+  .inr ⟨head, s, h⟩
 
 /-- The theory without the premises that name a symbol of `D`. -/
 def Γown (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>

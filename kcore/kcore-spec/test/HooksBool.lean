@@ -33,9 +33,9 @@
   Statements:
   - **(1) values.** `vals`: the whole truth table of the nine BOOL symbols (34 points), each value
     written from the equation or sentence named beside it. For every semantics and every
-    interpretation the result is that value and Γ states it (`vals_gamma`). `==K`, `=/=K` and `ite`
-    at points of a semantics with Bool below KItem (`kvals`, `kvals_gamma`), and at every argument
-    list for every interpretation (`kEq_all`, `kNe_all`, `kIte_all`). The two sorts: `bool_values`,
+    interpretation the result is that value and Γ states it (`vals_gamma`). `==K` and `=/=K` at points of a semantics with Bool below KItem
+    (`kvals`, `kvals_gamma`), and both equations of each sorted conditional instance (`ite_gamma`).
+    The three implementations compute at every argument list of these shapes (`kEq_all`, `kNe_all`, `kIte_all`). The two sorts: `bool_values`,
     `kvar_values`.
   - **(2) no excluded or unstated region**, so no undetermined point (table above).
   - **(3) every argument list.** `no_key`: none of the twelve symbols is a key of `silentTable` and
@@ -50,8 +50,8 @@
     (1115-1117) speaks of whether an argument is evaluated. An argument list here is of values, where
     the equations 1146, 1148, 1160, 1162 are `andBool`'s and `orBool`'s 1141, 1143, 1155, 1157. What
     an argument without a value gives is not a statement of this file.
-  - `ite` is declared at every sort (`{Sort}`, 2330); `hookSigs` holds its signature at KItem, and
-    `kIte_all` is stated at every pair of terms.
+  - `ite` is declared at every sort (`{Sort}`, 2330). Its two equations hold at values of every
+    sort at which the registry instance is applied (`ite_gamma`).
   - `KVAR.KVar`: substitution.md:38-40 gives the syntax of KVar tokens in a program
     (`[A-Za-z_][A-Za-z0-9_]*`, `#LowerId`, `#UpperId`), and 50 declares `String2KVar(String)` `total`.
     The carrier of a token sort is every string (`kvar_values` at `"1x"`), which is no region of a
@@ -63,7 +63,8 @@
     `kvar_at` are about a token sort of a semantics (`Lib.tokenSorts`), the carrier the row names;
     nothing here ties them to KVar as read from a kompiled text.
 -/
-import KcoreSpec
+import KcoreSpec.ParamsTotal
+import KcoreSpec.RegistryIte
 
 set_option autoImplicit false
 set_option maxRecDepth 1000000
@@ -76,7 +77,8 @@ open KCore ML Faithful
 abbrev appP (c : Semantics) (k : CtorSig) (vs : List GroundTerm) : KoreAML.P :=
   KoreAML.den (symApp c k.name (GroundTerm.koreList c vs))
 
-def sig (f : Sym) : CtorSig := (lookupSig hookSigs f).getD default
+def sig (f : Sym) : CtorSig :=
+  if f == kIte then RegistryIte.signature f Srt.kitem else (lookupSig hookSigs f).getD default
 
 /-- Where `hook` gives a value, Γ states it, in every semantics. -/
 theorem gamma_val (c : Semantics) {k : CtorSig} (hk : k ∈ hookSigs) {vs : List GroundTerm}
@@ -238,9 +240,9 @@ theorem vals_complete (c : Semantics) (H : HookParams) (hs : (c.withHooks H).sha
 /-! ## No silent key, and a value at every argument list -/
 
 /-- **(3) None of the twelve symbols is a key of `silentTable`**, none is among `partialHooks`, and
-each has its signature in `hookSigs`. -/
+each has a fixed signature or is the conditional family. -/
 theorem no_key : (unary ++ binary ++ kSyms).all (fun f => !silentKey f && !partialHooks.contains f &&
-    decide (sig f ∈ hookSigs) && (sig f).name == f) = true := by
+    (f == kIte || decide (sig f ∈ hookSigs)) && (sig f).name == f) = true := by
   decide +kernel
 
 /-- **(3) Each of the twelve has a value at every argument list of its sorts, whatever the
@@ -250,8 +252,15 @@ theorem covered (c : Semantics) (H : HookParams) (hs : (c.withHooks H).shapesOK 
     (hvs : (c.withHooks H).sortsOf vs = some (sig f).args) :
     ∃ v, (c.withHooks H).hookRes f vs = some (some v) := by
   have h := List.all_eq_true.mp no_key f hf
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.not_eq_true'] at h
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
   obtain ⟨⟨⟨-, hp⟩, hk⟩, hname⟩ := h
+  rcases Bool.or_eq_true_iff.mp hk with he | hk
+  · have heq := beq_iff_eq.mp he
+    subst f
+    obtain ⟨cnd, x, y, rfl, hb, _, _⟩ := sortsOf_three hvs
+    obtain ⟨b, rfl⟩ := shape_bool hs hb
+    cases b <;> exact ⟨_, Semantics.hookRes_of_value rfl⟩
+  have hk := of_decide_eq_true hk
   obtain ⟨v, hv⟩ := hook_total hs (sig f) hk (by rw [hname]; exact hp) vs hvs
   rw [hname] at hv
   exact ⟨v, Semantics.hookRes_of_value hv⟩
@@ -334,12 +343,10 @@ structure Pt where
   v : GroundTerm
   deriving DecidableEq
 
-/-- `true ==K true` and `true ==K false` (2312-2313), `=/=K` at the same (2355), `ite` at `true`
-(2357) and at `false` (2358). -/
+/-- `true ==K true` and `true ==K false` (2312-2313), `=/=K` at the same (2355). -/
 def kvals : List Pt :=
   [⟨kEq, [kk true, kk true], bool true⟩, ⟨kEq, [kk true, kk false], bool false⟩,
-   ⟨kNe, [kk true, kk true], bool false⟩, ⟨kNe, [kk true, kk false], bool true⟩,
-   ⟨kIte, [bool true, kb true, kb false], kb true⟩, ⟨kIte, [bool false, kb true, kb false], kb false⟩]
+   ⟨kNe, [kk true, kk true], bool false⟩, ⟨kNe, [kk true, kk false], bool true⟩]
 
 theorem kvals_ok : kvals.all (fun p => decide (sig p.f ∈ hookSigs) && (sig p.f).name == p.f &&
     sem.sortsOf p.vs == some (sig p.f).args && hook p.f p.vs == some (some p.v)) = true := by
@@ -356,6 +363,13 @@ theorem kvals_gamma : ∀ p ∈ kvals, ∀ H : HookParams,
   refine ⟨Semantics.hookRes_of_value hh, ?_⟩
   exact gamma_val (sem.withHooks H) hk (by rw [Semantics.sortsOf_withHooks _ _ sem_noRaw]; exact hvs)
     (by rw [hname]; exact hh)
+
+/-- The two branch graphs in Γ at every materialized sort instance. -/
+theorem ite_gamma {c : Semantics} {p : ParamSig} {head : String} {s : Srt}
+    (h : RegistryIte.Instance c p head s) (b : Bool) (x y : Value c s) :
+    ΓDomains c (KoreAML.den (.app ⟨⟨head⟩⟩ [KoreAML.srt (c.sortName s)]
+      (GroundTerm.koreList c [bool b, x.val, y.val])) ≡ den c (RegistryIte.select b x y).val) :=
+  h.graph b x y
 
 /-! ## The two sorts -/
 

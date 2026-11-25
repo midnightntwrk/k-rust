@@ -41,8 +41,20 @@ definition_of defn from "f2-examples/opencl.kompile.kore"
 
 noncomputable abbrev c : Semantics := defn.sem
 
+private def goRhs (f : Sym) : Term :=
+  .app topLabel [.app 384 [.app kseq [.inj Srt.int Srt.kitem (.app 389 [.app f []]), .app dotk []]], .var 0]
+
+example : c.rules.map Rule.rhs = [goRhs 392] := rfl
+
+/-- Moving `f` into the function table puts it before the registry parameter in `ownSyms`. -/
+private noncomputable def withF (fns : List Fn) : Semantics :=
+  { c with fns
+           symNames := (c.symNames.set (391 - nRegSyms) "Lblf").set (392 - nRegSyms) "Lblite{K}"
+           params := [{ sig := RegistryIte.signature 392 Srt.k, impl := some kIte }]
+           rules := c.rules.map fun r => { r with rhs := goRhs 391 } }
+
 /-- The symbols the clauses name. -/
-example : c.symName 391 = "Lblf" ∧ c.symName 389 = "Lblg" ∧ c.symName 390 = "LblisC" := by
+example : c.symName 392 = "Lblf" ∧ c.symName 389 = "Lblg" ∧ c.symName 390 = "LblisC" := by
   decide +kernel
 
 /-- `f() => 0 requires false ensures Y:Float ==Float Y` -/
@@ -56,7 +68,7 @@ def clOne : Clause := { vars := [], pats := [], req := none, rhs := .dv Srt.int 
 def fS : Fn := { label := 391, args := [], result := Srt.int, clauses := [clS, clOne] }
 
 /-- `c` with `f` a function of the clauses `clS` and `clOne`. -/
-noncomputable def cS : Semantics := { c with fns := c.fns ++ [fS], params := c.params.filter (·.sig.name != 391) }
+noncomputable def cS : Semantics := withF (c.fns ++ [fS])
 
 /-- Float is not `valued`; `clS`'s variable is outside its patterns and conditions, so
 `rightValued` fails and `f` is the one held-named function; `coreOK` holds at `cS`. -/

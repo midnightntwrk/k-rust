@@ -172,7 +172,7 @@ noncomputable abbrev c : Semantics := defn.sem
 theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 
 theorem randInt_param :
-    c.params.map (fun k => c.symName k.sig.name) = ["LblrandInt'LParUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int"] := by
+    (c.params.filter (·.impl.isNone)).map (fun k => c.symName k.sig.name) = ["LblrandInt'LParUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int"] := by
   decide +kernel
 
 theorem coreOK : c.coreOK = true := by decide_cheap

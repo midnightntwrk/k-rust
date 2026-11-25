@@ -7,7 +7,7 @@
   - `userAxioms_eq`, `ite_int_sentences`: the module's axioms applying `ite` at Int (the head
     `Lblite{SortInt{}}`) are two, 172 (the fixture's rule, whose right side kompile writes
     `Lblite{SortInt{}}(true, 3, 4)`) and 237 (`findChar`'s equation, domains.md 1891).
-  - `params_ite`: the reading's one parameter symbol is `ite{Int}` (`Parse.iteName "Int"`), of
+  - `params_ite`: the reading includes `ite{Int}` (`Parse.iteName "Int"`), of
     arguments Bool, Int, Int and result Int, implemented by the registry's `kIte`.
   - `ite_int_in_gamma`: it is one of Γ's symbols (`kernelSyms`) and Γ applies it at the head
     `Lblite{SortInt{}}` (`gammaHasHead`), for every H.
@@ -44,11 +44,11 @@ theorem userAxioms_eq : kore.axiomDecls.filter (·.module == "E6-ITE-INT") = U.a
 theorem ite_int_sentences : (U.all.filter appliesIteInt).map (·.index) = [172, 237] := by
   decide +kernel
 
-/-- **The reading's parameter symbols**: one, `ite{Int}`, `Bool × Int × Int → Int`, implemented by
-`kIte`. -/
+/-- The Int and K instances each take a Bool and two branches of their result sort. -/
 theorem params_ite :
     (c.params.map fun k => (c.symName k.sig.name, k.sig.args, k.sig.result, k.impl)) =
-      [(Parse.iteName "Int", [Srt.bool, Srt.int, Srt.int], Srt.int, some kIte)] := by
+      [(Parse.iteName "Int", [Srt.bool, Srt.int, Srt.int], Srt.int, some kIte),
+       (Parse.iteName "K", [Srt.bool, Srt.k, Srt.k], Srt.k, some kIte)] := by
   decide +kernel
 
 theorem ite_int_in_gamma_c :

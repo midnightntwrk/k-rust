@@ -18,7 +18,7 @@ def kS : Sym := 383
 def goS : Sym := 385
 def xS : Sym := 386
 def yS : Sym := 387
-def andS : Sym := 389
+def andS : Sym := 390
 
 theorem names_ok : c.sortName exp = "Exp" ∧ c.symName kS = "Lbl'-LT-'k'-GT-'" ∧ c.symName goS = "Lblgo" ∧
     c.symName xS = "Lblx" ∧ c.symName yS = "Lbly" ∧ c.symName andS = "Lbland" := by
@@ -26,7 +26,7 @@ theorem names_ok : c.sortName exp = "Exp" ∧ c.symName kS = "Lbl'-LT-'k'-GT-'" 
 
 def andP : ParamSig := { sig := ⟨andS, [exp, exp], exp⟩, raw := true }
 
-theorem params_eq : c.params = [andP] := by decide +kernel
+theorem raw_params : c.params.filter (·.raw) = [andP] := by decide +kernel
 
 /-- The one-item sequence `kseq(inj{Exp,KItem}(t), dotk)`. -/
 def item (t : Term) : Term := .app kseq [.inj exp Srt.kitem t, .app dotk []]
@@ -49,10 +49,10 @@ theorem hooksTotal (H : HookParams) : HooksTotal H := by
   unfold HooksTotal; rw [totalParams_nil]; exact ParamsTotal.nil
 
 /-- `and` has no law: `OpenLaws` holds under every interpretation. -/
-theorem openLaws_any (H : HookParams) : OpenLaws (c.withHooks H) := fun k hk _ => by
+theorem openLaws_any (H : HookParams) : OpenLaws (c.withHooks H) := fun k hk hr => by
   have hk' : k = andP := by
-    have : k ∈ c.params := hk
-    rw [params_eq] at this; exact List.mem_singleton.mp this
+    have h : k ∈ c.params.filter (·.raw) := List.mem_filter.mpr ⟨hk, hr⟩
+    simpa only [raw_params, List.mem_singleton] using h
   subst hk'
   exact ⟨fun h => (by cases h), fun h => (by cases h)⟩
 
@@ -76,7 +76,7 @@ def goCfg (H : HookParams) : Config (c.withHooks H) :=
   ⟨goV, (Semantics.sortOf_withHooks_rawFree c H go_rawFree.1).trans go_rawFree.2.1⟩
 
 theorem and_mem (H : HookParams) : andP ∈ (c.withHooks H).params := by
-  show andP ∈ c.params; rw [params_eq]; exact List.mem_singleton_self _
+  exact (by decide +kernel : andP ∈ c.params)
 
 theorem sorts_xy (H : HookParams) : (c.withHooks H).sortsOf [xV, yV] = some [exp, exp] :=
   OvlLaws.sortsOf_cons_iff.mpr

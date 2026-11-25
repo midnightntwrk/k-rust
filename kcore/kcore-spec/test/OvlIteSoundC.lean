@@ -27,7 +27,11 @@
   `⌈rhs⌉` is empty, and `famEx` is empty (`famEx_empty`), while `den y` denotes an element.
   `I` has no step (`c2` has no rule), so the closure holds in it (`step_sat`).
 -/
-import KcoreSpec
+import KcoreSpec.OpenConsistent
+import KcoreSpec.ModelFnsDecided
+import KcoreSpec.ModelStrict
+import KcoreSpec.SoundDefs
+import KcoreSpec.CoreDecide
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -346,7 +350,7 @@ theorem ρ_lblite : ρ (.symbol "Lblite") = .symbol "Lblite" := by
 theorem I_lblite (x : Elem) : I.evalSymb (.symbol "Lblite") x ↔ x = .app (.sym "Lblite") [] := by
   show evalSymb c2 (ρ (.symbol "Lblite")) x ↔ _
   rw [ρ_lblite]
-  exact evalSymb_lblite (namesApartK_spec names2) x
+  rw [evalSymb_symbol (n := "Lblite") (by decide), show resolve c2 "Lblite" [] = none by decide +kernel] <;> rfl
 
 theorem I_sortK (x : Elem) (h : I.evalSymb (.sort "SortKCell") x) : ∃ s, x = .srt s := by
   obtain ⟨s, -, hs⟩ := h

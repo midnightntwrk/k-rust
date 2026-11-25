@@ -278,7 +278,7 @@ def projectSym (X : Srt) : Sym := 152 + X
 
 /-- `ite`, K-EQUAL's `ite{S}(C, A, B)`: if C then A else B. The library's text declares it with a
 sort parameter S, so it has no number of its own there; the registry numbers it after the
-library's symbols, as a hook of signature `Bool, KItem, KItem → KItem`. A definition applies it
+library's symbols as the implementation of the family. A definition applies it
 at a sort S through an own parameter symbol `ite{S}` of signature `Bool, S, S → S` that this hook
 implements (Parse.lean, `iteName`). -/
 @[match_pattern, reducible] def kIte : Sym := 379
@@ -569,7 +569,14 @@ end Lib
 
 /-! ## The interpreted hooked symbols (their registry numbers; their KORE names are `regSymNames`) -/
 
-/-- The signatures of the interpreted hooked symbols (and `freshInt`). -/
+namespace RegistryIte
+
+/-- The argument and result sorts at an instance of KEQUAL.ite. -/
+def signature (f : Sym) (s : Srt) : CtorSig := ⟨f, [Srt.bool, s, s], s⟩
+
+end RegistryIte
+
+/-- The interpreted symbols with a fixed signature (and `freshInt`). -/
 def hookSigs : List CtorSig :=
   [⟨boolNot, [Srt.bool], Srt.bool⟩] ++
   ([boolAnd, boolAndThen, boolOr, boolOrElse, boolXor, boolImplies, boolEq, boolNe].map
@@ -625,8 +632,7 @@ def hookSigs : List CtorSig :=
    ⟨bytesPadRight, [Srt.bytes, Srt.int, Srt.int], Srt.bytes⟩, ⟨bytesPadLeft, [Srt.bytes, Srt.int, Srt.int], Srt.bytes⟩,
    ⟨bytesReverse, [Srt.bytes], Srt.bytes⟩, ⟨bytesLength, [Srt.bytes], Srt.int⟩,
    ⟨bytesConcat, [Srt.bytes, Srt.bytes], Srt.bytes⟩,
-   ⟨bytesEmpty, [], Srt.bytes⟩, ⟨int2Bytes, [Srt.int, Srt.int, Srt.endianness], Srt.bytes⟩,
-   ⟨kIte, [Srt.bool, Srt.kitem, Srt.kitem], Srt.kitem⟩] ++
+   ⟨bytesEmpty, [], Srt.bytes⟩, ⟨int2Bytes, [Srt.int, Srt.int, Srt.endianness], Srt.bytes⟩] ++
   [⟨rmUnit, [], Srt.rangeMap⟩, ⟨rmElem, [Srt.range, Srt.kitem], Srt.rangeMap⟩,
    ⟨rmConcat, [Srt.rangeMap, Srt.rangeMap], Srt.rangeMap⟩,
    ⟨rmLookup, [Srt.rangeMap, Srt.kitem], Srt.kitem⟩,

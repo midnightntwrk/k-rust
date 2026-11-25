@@ -51,8 +51,7 @@ where
 
 /-- The head at which Γ applies its symbol `f`, the one `symApp` writes: `h` at the sorts
 `Sortx₁`, …, `Sortxₙ` for a symbol whose name the decoder reads as the instance `h{x₁,…,xₙ}`
-(`instDecode?`), the symbol's name with no sort argument otherwise (the registry's
-`kIte`, named `Lblite`, among them: Γ applies it at no sort). -/
+(`instDecode?`), the symbol's name with no sort argument otherwise. Γ applies KEQUAL.ite through its sorted instances. -/
 def gammaHead (c : Semantics) (f : Sym) : String × List Kore.KSort :=
   match instDecode? (c.symName f) with
   | some (h, xs) => (h, xs.map KoreAML.srt)
