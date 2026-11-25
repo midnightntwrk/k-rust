@@ -30,7 +30,7 @@ Nested entries by status:
 | list | entries | supported | parameter | inert | erased | refused | pending-fixture | not-handled |
 |---|---|---|---|---|---|---|---|---|
 | E1 | 11 | 4 | 2 | 1 | 0 | 4 | 0 | 0 |
-| E2 | 70 | 11 | 0 | 2 | 0 | 57 | 0 | 0 |
+| E2 | 71 | 11 | 0 | 2 | 0 | 58 | 0 | 0 |
 | E3 | 96 | 72 | 0 | 2 | 0 | 22 | 0 | 0 |
 | E4 | 74 | 20 | 0 | 6 | 0 | 48 | 0 | 0 |
 | E5 | 82 | 42 | 1 | 2 | 0 | 37 | 0 | 0 |
@@ -38,7 +38,7 @@ Nested entries by status:
 | E7 | 10 | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | E8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | C3 | 37 | 18 | 0 | 2 | 1 | 16 | 0 | 0 |
-| all | 421 | 183 | 6 | 15 | 1 | 216 | 0 | 0 |
+| all | 422 | 183 | 6 | 15 | 1 | 217 | 0 | 0 |
 
 Refused rows by class:
 
@@ -60,7 +60,7 @@ Refused nested entries by class:
 | list | entries | R-a | R-b | R-c | scope |
 |---|---|---|---|---|---|
 | E1 | 4 | 0 | 0 | 1 | 3 |
-| E2 | 57 | 4 | 4 | 1 | 48 |
+| E2 | 58 | 5 | 4 | 1 | 48 |
 | E3 | 22 | 16 | 0 | 1 | 5 |
 | E4 | 48 | 14 | 26 | 0 | 8 |
 | E5 | 37 | 14 | 8 | 1 | 14 |
@@ -68,7 +68,7 @@ Refused nested entries by class:
 | E7 | 5 | 1 | 0 | 0 | 4 |
 | E8 | 0 | 0 | 0 | 0 | 0 |
 | C3 | 16 | 7 | 4 | 0 | 5 |
-| all | 216 | 64 | 44 | 4 | 104 |
+| all | 217 | 65 | 44 | 4 | 104 |
 
 Supported entries (rows and nested): 1023; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 997 have no owed fact.
 
@@ -569,6 +569,7 @@ The `cell` entries of `core-manifest.toml`: a row and a column of the release sc
 | `PRESERVES_DEFINEDNESS(preserves-definedness)@equation` | inert |  | The axiom \`preserves-definedness{}()\` is on is the same with or without it; whether the right side is defined is a fact of that sentence and Γ, which the mark neither states nor changes. In FX/c3-eq-pdef it is on f's only equation f(X) = X (kore.txt line 80). Class attribute: K gives the attribute n… |  |  | c3-eq-pdef | no | no | K-coverage.md A.3 preserves-definedness, cool, ... (axioms) |
 | `PRESERVES_DEFINEDNESS(preserves-definedness)@simplification` | inert |  |  |  |  | e2-simplification | no | no | K-coverage.md A.3 preserves-definedness, cool, ... (axioms); test/InertE2Simplification.lean: s169\_ev (axiom 169, f(X) -Int 0 => f(X) [preserves-definedness], entailed by Γ at values for every H: f(n) - 0 = f(n)), simp\_class, keys, text169 |
 | `PRIORITY(priority)@rule` | supported (owed fact proved) |  |  |  |  | e2-rule | no | no | K-coverage.md A.3 priority (axioms) |
+| cases[0]: a rewrite axiom whose marks state two or more numbers (two priority attributes, or owise beside a priority), or a priori… | refused | R-a | A rule's priority orders it against the other rules of its sort: a rule applies only where no rule of a smaller number applies. Marks that state two numbers (two priority attributes; owise, which states 200, beside a priority) or none that is read (a priority attribute that is no decimal numeral) le… |  | none (R-a): the readings of the marks order the two rules differently, so they give different steps, and no sentence of the text chooses between them; the catalogue entries hold the reading open |  |  |  | test/RulePriorityRead.lean (f2-examples/c3-rule-prio-owise.kompile.kore's two rewrite axioms given their marks in memory): \`40,60 \| 50: refused priorityConflict (unsupported, exec-open-answers): a \\rewrites axiom stating the numbers [40, 60] (kk:t410-two-priority-attributes) …\`, \`owise,40 \| none: re… |
 | `PRIORITY(priority)@symbol` | inert |  | The kompiled text differs from the text without the key in the attribute list of one sentence only; the sentence's pattern (for a declaration: its sorts and its constructor, function, total, hook attributes) is the same. An attribute list is not part of the pattern \`tr s\` translates, and K's text gi… | none (reader only) |  | e2-symbol | no | no | FX/e2-comm-rule kore.txt line 37 (\`[comm{}(), ]\` on the rewrite axiom of a symbol that is not comm); FX/e2-comm-eq line 84; FX/e2-sym-concrete lines 4, 6 (fc, fs; their equations at 82, 100 carry no key); FX/e2-symbol (klabel{}("k1"), label{}("flabel"), priority{}("30")). |
 | `PRIORITY(priority)@equation` | supported |  |  |  |  | e2-equation | no | no | K-coverage.md A.3 priority (axioms) |
 | `PRIORITY(priority)@simplification` | refused | R-b | k/docs/user\_manual.md:1414 excludes the priority attribute on a simplification rule in so many words. The KORE shape such a rule would be is an equation axiom carrying simplification, the row SIMPLIFICATION@simplification (a simplification's priority is simplification(n)). kompile refuses the text (… | none (reader only) | none (R-b): shape at E2 SIMPLIFICATION(simplification)@simplification | e2-simp-priority | no | no | fixtures/e2-simp-priority/kompile.txt: exit 113, "[Error] Compiler: priority attribute is not supported on simplification rules." (K 7.1.337, --backend haskell, default options) (k/k-frontend/src/main/java/org/kframework/compile/checks/CheckAtt.java:135-139); k/docs/user\_manual.md:1413-1414: "attrib… |
