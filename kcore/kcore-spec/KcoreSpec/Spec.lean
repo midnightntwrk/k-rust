@@ -449,7 +449,9 @@ def functionalAxiom (f : SymDecl) : Kore.Axiom :=
   ⟨R :: f.params, .exist (.var R) (evarK "Val" f.result)
     (.equals f.result (.var R) v (appD f (argVars "X" f.args))), []⟩
 
-/-- The one-step coverage sentence of SortK in t104 entry.toml:88. -/
+/-- The one-step coverage sentence of SortK: every element is dotk or a kseq of a KItem and a K
+(kk:t396-ctor-attribute-alone entry.toml:178-179, reading constructors-for-sort; t104 entry.toml:36).
+It is not t104 (c) at entry.toml:88, whose μ states finiteness. -/
 def seqNoJunkAx : Kore.Axiom :=
   let K := KoreAML.srt "K"
   let xs := numbered "X" 0 ["KItem", "K"]
