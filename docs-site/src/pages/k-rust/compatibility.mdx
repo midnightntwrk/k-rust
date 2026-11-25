@@ -2485,6 +2485,11 @@ A sort that mentions a sort variable is below another only if every instance is;
 A collection sort (one with `unit`, `element` and `concat` attributes) has no sort parameters, because those attributes name one symbol each and so describe one sort.
 Such a declaration with parameters is rejected at load.
 
+### Texts with no model
+
+Known defect: a text with no model (a settled ruling, e.g. t190/t191/t340/t344/t351) is run as if it had one: today krust gives ends, in both modes; target: unsupported (krust-no-model-unsupported).
+t344 gives a definite value, `false`, with no warning; t190's `\bottom` carries the warning that its `total` attribute is contradicted, but it is still an end.
+
 The [definition fixture index](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/fixtures/reference/definition/index.toml) records pinned verification outcomes and diagnostic fragments.
 
 ## KORE of a program and of a pattern
