@@ -355,6 +355,23 @@ impl Scanner {
         Ok(Some(index))
     }
 
+    /// Every regex lexeme, as a diagnostic spells it, with its precedence and the sorts of the
+    /// productions that registered it.
+    #[cfg(test)]
+    pub(super) fn regex_lexemes(&self) -> BTreeSet<(String, i32, Vec<String>)> {
+        self.lexemes
+            .iter()
+            .filter(|lexeme| matches!(lexeme.item, Item::Regex { .. }))
+            .map(|lexeme| {
+                (
+                    lexeme.item.description(),
+                    lexeme.precedence,
+                    lexeme.sorts.iter().map(|sort| sort.name.clone()).collect(),
+                )
+            })
+            .collect()
+    }
+
     /// Whether lexing with this scanner may halt ([`Self::halt_at`]): a literal that a token
     /// production writes its own precedence for, or that two productions give two precedences,
     /// is among its lexemes. A scanner without one never halts, so a parse need not walk its

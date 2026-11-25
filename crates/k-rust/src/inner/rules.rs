@@ -2421,6 +2421,44 @@ endmodule
         }
     }
 
+    /// The rule grammar of a module that imports nothing holds exactly K's lexemes of the rule
+    /// view (`kk:t437-lexemes-in-rule-view`, settled): `#LowerId` and `#UpperId` at 2, `KLabel`'s
+    /// regex and `#KVariable` at 1, `KConfigVar`, `KString` and the backquoted `KLabel` at 0 (the
+    /// layout is the scanner's own, not a lexeme), and no `#CellName`; the configuration grammar
+    /// adds `#CellName` at 1.
+    #[test]
+    fn the_rule_grammar_holds_exactly_the_rule_views_k_lexemes() {
+        let source = "module MAIN\n  syntax Pgm ::= \"go\"\nendmodule\n";
+        let parsed = crate::outer::parse("main.k", source).expect("MAIN parses");
+        let definition = crate::outer::lower(&parsed, "MAIN").expect("MAIN lowers");
+        let resolved = ResolvedDefinition::resolve(&definition).expect("MAIN resolves");
+        let main = resolved.main_module_id();
+        let lexemes = rule_grammar(&resolved, main)
+            .expect("the rule grammar builds")
+            .regex_lexemes()
+            .into_iter()
+            .map(|(_, precedence, sorts)| (sorts, precedence))
+            .collect::<BTreeSet<_>>();
+        let expected = [
+            (vec!["#LowerId"], 2),
+            (vec!["#UpperId"], 2),
+            (vec!["KLabel"], 1),
+            (vec!["#KVariable"], 1),
+            (vec!["KConfigVar"], 0),
+            (vec!["KString"], 0),
+            (vec!["KLabel"], 0),
+        ]
+        .into_iter()
+        .map(|(sorts, precedence)| {
+            (
+                sorts.into_iter().map(str::to_owned).collect::<Vec<_>>(),
+                precedence,
+            )
+        })
+        .collect::<BTreeSet<_>>();
+        assert_eq!(lexemes, expected);
+    }
+
     #[test]
     fn a_view_that_only_imports_kast_loads() {
         if let Err(error) = try_load_with_prelude("module MAIN\n  imports KAST\nendmodule\n") {

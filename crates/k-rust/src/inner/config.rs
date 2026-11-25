@@ -1119,6 +1119,36 @@ mod tests {
         format!("r{regex:?}")
     }
 
+    /// The configuration grammar of a module that imports nothing holds the rule view's K lexemes
+    /// and `#CellName` at 1, and no other regex (`kk:t437-lexemes-in-rule-view`, settled).
+    #[test]
+    fn the_configuration_grammar_holds_the_rule_views_k_lexemes_and_the_cell_name() {
+        let source = "module MAIN\n  syntax Pgm ::= \"go\"\nendmodule\n";
+        let parsed = crate::outer::parse("main.k", source).expect("MAIN parses");
+        let definition = crate::outer::lower(&parsed, "MAIN").expect("MAIN lowers");
+        let resolved = ResolvedDefinition::resolve(&definition).expect("MAIN resolves");
+        let lexemes = configuration_grammar(&resolved, resolved.main_module_id())
+            .expect("the configuration grammar builds")
+            .regex_lexemes()
+            .into_iter()
+            .map(|(_, precedence, sorts)| (sorts, precedence))
+            .collect::<std::collections::BTreeSet<_>>();
+        let expected = [
+            ("#LowerId", 2),
+            ("#UpperId", 2),
+            ("KLabel", 1),
+            ("#KVariable", 1),
+            ("#CellName", 1),
+            ("KConfigVar", 0),
+            ("KString", 0),
+            ("KLabel", 0),
+        ]
+        .into_iter()
+        .map(|(sort, precedence)| (vec![sort.to_owned()], precedence))
+        .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(lexemes, expected);
+    }
+
     fn load_with_prelude(
         source: &str,
     ) -> Result<crate::outer::LoadedDefinition, crate::outer::LoadError> {

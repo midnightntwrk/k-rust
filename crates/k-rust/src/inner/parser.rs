@@ -2503,6 +2503,13 @@ impl Grammar {
         None
     }
 
+    /// The regex lexemes of this grammar's scanner, each as a diagnostic spells it with its
+    /// precedence, and the sorts of the productions that registered it.
+    #[cfg(test)]
+    pub(in crate::inner) fn regex_lexemes(&self) -> BTreeSet<(String, i32, Vec<String>)> {
+        self.scanner.regex_lexemes()
+    }
+
     /// Judge this program grammar's halts in `view`, leaving the regex lexemes of the `unruled`
     /// sorts, which the view may not hold, out of the regexes a halt rests on: krust lexes with
     /// them as before and adds no halt that depends on them (`programs::program_lexeme_view`).
