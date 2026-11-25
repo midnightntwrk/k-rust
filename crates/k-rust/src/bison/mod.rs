@@ -115,7 +115,14 @@ pub fn generate_parser(
     let sentences =
         concrete_program_sentences(prepared_bison_program_sentences(definition, module_id));
     let grammar = grammar::prepare(&sentences)?;
-    let scanner = Scanner::new(&grammar.scanner_sentences())?;
+    // The generated scanner halts in the view the in-process program parser judges halts in, and
+    // rests no halt on a lexeme that view may not hold (`inner::program_lexeme_view`).
+    let (view, unruled) = crate::inner::program_lexeme_view(definition, module_id);
+    let unruled = unruled
+        .iter()
+        .map(|sort| sort.name.as_str())
+        .collect::<Vec<_>>();
+    let scanner = Scanner::new_in_view(&grammar.scanner_sentences(), view, &unruled)?;
     let scanner_source = scanner.render()?;
     let parser_source = grammar::render(
         &grammar,

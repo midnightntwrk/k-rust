@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c26-t14-inspected (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C26-T14-INSPECTED"
+argument = '''
+The text: c25-t14-uninspected's, with a constant m (one value, apart from a, b, c and d; nothing is
+written of g-terms and m) and two more rewrite axioms after d => g(f(c)), in this order: m => a,
+then g(b) => a. All three have no priority mark (50).
+From d. Only d => g(f(c)) has d in its left side (the constants are apart, and no g-term is d's
+element), so d steps to g(f(c))'s element, one element by the one-value axioms, f(c) unnamed:
+kk:t14-total-no-equation's shape, as in c25.
+At g(f(c))'s element. Whether a rule applies there is asked of each rule (kk:t02-step-successors
+[ruling.kore] (1) and (2)).
+  - d => g(f(c)): no g-term is d's, so it does not apply.
+  - m => a: whether the element is m's rests on whether g-terms and m share an element, which no
+    sentence states: a missing apart fact, kk:t423-unstated-fact-conditional-end's kind, whose
+    conditioned end no executor carries yet (../SCHEMA.md 2.3, "The patterns"):
+    unsupported("KK-WAVE0-L3-UNSTATED").
+  - g(b) => a: whether the element is g(b)'s rests on whether f(c)'s element is b's. That reads the
+    unnamed value: the match inspects it, so the end would be conditioned on it, as at
+    kk:t423-unstated-fact-conditional-end, and no executor carries that until the normal form of a
+    conditioned pattern is ruled: unsupported("KK-EQ-SILENT"), never open (NORTH-STAR, the silent
+    point).
+The end, an interim. Both verdicts are unsupported, and each ticket is true of the run. kore.k
+names one ticket, the lesser in String order, whatever the order of the rules (README.md,
+"Combining answers"): "KK-EQ-SILENT" before "KK-WAVE0-L3-UNSTATED". The rule whose verdict needs the
+missing fact comes first in the text, so a combination that kept the first verdict would answer
+the other ticket.
+'''
+
+[end]
+unsupported = "KK-EQ-SILENT"

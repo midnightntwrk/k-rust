@@ -21,7 +21,7 @@
 #   collections: a Map, Set or List value is canonical; _Map_ and _Set_ are defined on disjoint maps and sets only; _List_ is total, associative and not commutative; a lookup of a missing key is undefined; a collection is strict in its elements
 #   collection-patterns: a collection pattern of element patterns and at most one frame matches every split of its subject; a rule gives one result for each substitution whose requires holds, an equation the result of the first
 #   cells: a cell collection is a Map from its key cell to its instances
-#   refusal: a program is refused, with its reason, where its definition gives an [owise] axiom no single priority (two marks of two numbers, or an [owise] equation beside one of priority above 200) or where it is no encoding of a text (a Map or Set pattern with two frames, an operation code of no hook, an injection along no stated subsort)
+#   refusal: a program is refused, with its reason, where its definition has an [owise] equation beside one of priority above 200 (whose written premise the encoder does not carry) or where it is no encoding of a text (a Map or Set pattern with two frames, an operation code of no hook, an injection along no stated subsort); a run ends at refused(owisePriority), the open point, at the first initial term or configuration whose value or successors differ between the numbers of an axiom whose marks state two ([owise] and priority(N), N not 200), and reads on where every reading gives the same
 #
 # No mutation breaks `total`: it has no rule of its own in kore.k, where a total function is
 # evaluated by the rules of every function (`equation`).
@@ -266,9 +266,9 @@ misunderstanding = "applications are not evaluated innermost: an application's a
 id = "init-unevaluated"
 misunderstanding = "the initial term's function applications are not evaluated before the first step [premise: innermost]"
   [[mutation.edit]]
-  rule = "KORE.init"
-  find = "start(D, eval(D, T))"
-  replace = "start(D, T)"
+  rule = "KORE.one-initial"
+  find = "next(drop(bot, eval(D, T) ; .Ts))"
+  replace = "next(T ; .Ts)"
 
 [[mutation]]
 id = "rule-rhs-unevaluated"
@@ -383,9 +383,13 @@ misunderstanding = "an undefined result among the rules of the least priority th
 id = "undefined-init-is-final"
 misunderstanding = "an undefined initial term is itself a final configuration [premise: final]"
   [[mutation.edit]]
-  rule = "KORE.init-bot"
-  find = "done(.Ts)"
-  replace = "done(bot ; .Ts)"
+  rule = "KORE.one-initial"
+  find = "next(drop(bot, eval(D, T) ; .Ts))"
+  replace = "next(eval(D, T) ; .Ts)"
+  [[mutation.edit]]
+  rule = "KORE.visit-step"
+  find = "push(D, Ss, Fr, Seen, F)"
+  replace = "#if Ss ==K (bot ; .Ts) #then run(D, Fr, Seen, bot ; F) #else push(D, Ss, Fr, Seen, F) #fi"
 
 # --- equality, tokens and as-patterns ----------------------------------------------------
 
@@ -696,6 +700,22 @@ misunderstanding = "an [owise] equation beside an equation of priority above 200
   rule = "KORE.past-200"
   find = "=> P >Int 200"
   replace = "=> false"
+
+[[mutation]]
+id = "owise-two-marks-read-attribute"
+misunderstanding = "an [owise] axiom that also carries priority(N), N not 200, is read with the N of its priority attribute: the other reading of a point the text leaves open, taken without saying so [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.reads-two"
+  find = "ds(readAs(true, D), ds(readAs(false, D), .Ds))"
+  replace = "ds(readAs(true, D), .Ds)"
+
+[[mutation]]
+id = "owise-two-marks-refuse-text"
+misunderstanding = "a text with an axiom whose marks state two numbers is left open wherever it runs, even at a step whose result is the same under both numbers, so a text whose results never depend on the number is not read [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.across-same"
+  find = "=> across(S, M, Ds, T)"
+  replace = "=> split"
 
 [[mutation]]
 id = "col-frames-unchecked"

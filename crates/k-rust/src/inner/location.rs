@@ -68,6 +68,11 @@ pub(super) fn span_location(
     text_location(contents, start, end, line, column)
 }
 
+/// The location of bytes `start..end` of `text`, from line 1, column 1 at its first byte.
+pub(super) fn location_in_text(text: &str, start: usize, end: usize) -> Option<Location> {
+    text_location(text, start, end, 1, 1)
+}
+
 /// The location of bytes `start..end` of `contents`, whose first byte is at `line`:`column`.
 fn text_location(
     contents: &str,

@@ -3,11 +3,11 @@ source: crates/k-rust/tests/inner_parser.rs
 description: "Input parsed as Start:\n\nabc"
 ---
 Ok(
-    Apply {
-        label: Label {
-            name: "longer",
+    Token {
+        token: "abc",
+        sort: Sort {
+            name: "Longer",
             parameters: [],
         },
-        arguments: [],
     },
 )

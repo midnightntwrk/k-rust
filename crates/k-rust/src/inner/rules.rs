@@ -51,9 +51,7 @@ use super::config::{
     implicit_kseq_bracket, nonterminal, reject_kernel_position_contradiction, truth,
 };
 use super::location::{locate_ambiguity_places, span_location};
-use super::parser::{
-    Grammar, ParseError, TokenPrecedenceDeclaration, field_projection_productions,
-};
+use super::parser::{Grammar, ParseError, field_projection_productions};
 use super::sort_universe::{
     CastTarget, GrammarSort, RULE_BRACKET_SEED_ORDER, RULE_CAST_SEED_ORDER, RULE_GRAMMAR,
     SortUniverse, rule_kernel_seeds, rule_member_productions,
@@ -68,12 +66,10 @@ pub enum RuleError {
         module: String,
     },
     Parse(Box<RuleParseError>),
-    /// [`ParseError::LiteralPrecedenceOpen`] of a module's rule grammar: a refusal at an open
-    /// point, not a judgement that the text is invalid.
-    LiteralPrecedenceOpen {
-        token: String,
-        declarations: Vec<TokenPrecedenceDeclaration>,
-    },
+    /// [`ParseError::LexingHalt`] of a rule-like sentence: lexing it stopped at a token whose
+    /// lexing may depend on an open point, taking no reading; no failure to parse the sentence
+    /// and no judgement that the text is invalid.
+    LexingHalt(Box<RuleParseError>),
     IllegalEnsures {
         module: String,
         sentence_type: String,
@@ -114,14 +110,16 @@ impl fmt::Display for RuleError {
                     error.sentence_type, error.module, error.error
                 )
             }
-            Self::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } => ParseError::LiteralPrecedenceOpen {
-                token: token.clone(),
-                declarations: declarations.clone(),
+            Self::LexingHalt(halt) => {
+                if let Some(source) = &halt.source {
+                    write!(formatter, "{source}: ")?;
+                }
+                write!(
+                    formatter,
+                    "{} in module {:?}: {}",
+                    halt.sentence_type, halt.module, halt.error
+                )
             }
-            .fmt(formatter),
             Self::IllegalEnsures {
                 module,
                 sentence_type,
@@ -263,31 +261,20 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
 /// `module` does not import is no lexeme of this grammar: lexing it would split or swallow the
 /// characters that spell `module`'s own tokens, so the meaning of a module's rules would depend
 /// on which definition imports it.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "ParseError is not a sentence kind; only the listed variants are special here"
-)]
 fn module_rule_grammar(
     definition: &ResolvedDefinition,
     module: ModuleId,
     sentence_type: &str,
     attributes: &Attributes,
 ) -> Result<Grammar, RuleError> {
-    rule_grammar(definition, module).map_err(|error| match error {
-        ParseError::LiteralPrecedenceOpen {
-            token,
-            declarations,
-        } => RuleError::LiteralPrecedenceOpen {
-            token,
-            declarations,
-        },
-        error => RuleError::Parse(Box::new(RuleParseError {
+    rule_grammar(definition, module).map_err(|error| {
+        RuleError::Parse(Box::new(RuleParseError {
             module: definition.module(module).name.clone(),
             sentence_type: sentence_type.to_owned(),
             source: attributes.source().map(str::to_owned),
             location: attributes.location(),
             error,
-        })),
+        }))
     })
 }
 
@@ -306,6 +293,10 @@ fn parse_rule_like_sentence(
         AttributeKey::Alias,
         AttributeKey::AliasRec,
     ]);
+    // Rules, contexts and claims are parsed in the rule view (`kk:t437-lexemes-in-rule-view`),
+    // where lexing halts at a token whose lexing may depend on an open point; the parse of a
+    // context alias is not ruled, and keeps krust's lexing (a known gap).
+    let halts = sentence_type != "alias";
     let parsed = if let Some(source) = attributes.source_id() {
         grammar.parse_with_context(
             &Sort::new("#RuleContent"),
@@ -313,12 +304,14 @@ fn parse_rule_like_sentence(
             is_anywhere,
             source,
             content_start_offset(&attributes),
+            halts,
         )
     } else {
         grammar.parse_with_context_without_provenance(
             &Sort::new("#RuleContent"),
             contents,
             is_anywhere,
+            halts,
         )
     }
     .map_err(|error| bubble_error(module, sentence_type, &attributes, Some(contents), error))?;
@@ -353,6 +346,25 @@ fn bubble_error(
 ) -> RuleError {
     if let Some(contents) = contents {
         locate_ambiguity_places(&mut error, attributes, contents);
+    }
+    // A halt of lexing is no failure to parse the sentence: it is reported apart, at the token's
+    // place in the source.
+    if let ParseError::LexingHalt(halt) = &mut error {
+        if let Some(location) = halt
+            .span
+            .zip(contents)
+            .and_then(|(span, contents)| span_location(attributes, contents, span))
+        {
+            halt.location = Some(location);
+        }
+        let location = halt.location.or_else(|| attributes.location());
+        return RuleError::LexingHalt(Box::new(RuleParseError {
+            module: module.to_owned(),
+            sentence_type: sentence_type.to_owned(),
+            source: attributes.source().map(str::to_owned),
+            location,
+            error,
+        }));
     }
     #[expect(
         clippy::wildcard_enum_match_arm,
@@ -2407,6 +2419,44 @@ endmodule
             Err(error) => panic!("expected the kernel-position cycle, got {error}"),
             Ok(_) => panic!("the rule grammar of a contradicting view was built"),
         }
+    }
+
+    /// The rule grammar of a module that imports nothing holds exactly K's lexemes of the rule
+    /// view (`kk:t437-lexemes-in-rule-view`, settled): `#LowerId` and `#UpperId` at 2, `KLabel`'s
+    /// regex and `#KVariable` at 1, `KConfigVar`, `KString` and the backquoted `KLabel` at 0 (the
+    /// layout is the scanner's own, not a lexeme), and no `#CellName`; the configuration grammar
+    /// adds `#CellName` at 1.
+    #[test]
+    fn the_rule_grammar_holds_exactly_the_rule_views_k_lexemes() {
+        let source = "module MAIN\n  syntax Pgm ::= \"go\"\nendmodule\n";
+        let parsed = crate::outer::parse("main.k", source).expect("MAIN parses");
+        let definition = crate::outer::lower(&parsed, "MAIN").expect("MAIN lowers");
+        let resolved = ResolvedDefinition::resolve(&definition).expect("MAIN resolves");
+        let main = resolved.main_module_id();
+        let lexemes = rule_grammar(&resolved, main)
+            .expect("the rule grammar builds")
+            .regex_lexemes()
+            .into_iter()
+            .map(|(_, precedence, sorts)| (sorts, precedence))
+            .collect::<BTreeSet<_>>();
+        let expected = [
+            (vec!["#LowerId"], 2),
+            (vec!["#UpperId"], 2),
+            (vec!["KLabel"], 1),
+            (vec!["#KVariable"], 1),
+            (vec!["KConfigVar"], 0),
+            (vec!["KString"], 0),
+            (vec!["KLabel"], 0),
+        ]
+        .into_iter()
+        .map(|(sorts, precedence)| {
+            (
+                sorts.into_iter().map(str::to_owned).collect::<Vec<_>>(),
+                precedence,
+            )
+        })
+        .collect::<BTreeSet<_>>();
+        assert_eq!(lexemes, expected);
     }
 
     #[test]
