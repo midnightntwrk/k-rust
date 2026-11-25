@@ -457,7 +457,7 @@ theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAM
   have hcd : CollDistinct I (decide (d.at.dom = "LIST.List")) d.S (itemSorts d.at) d.u d.e d.cc :=
     (collDistinctImage I hD hc k.symbolDecls k.aliasNames "kk:t34-collection-values" d.at d.S rfl
       (named hS) (named hK) hu he hcc).mp fun n m =>
-        hI _ (.inr (.inl (.inr (.inr (.inr ⟨d.at, hmem, n, m, rfl⟩)))))
+        hI _ (.inr (.inl (.inr (.inr (.inr (.inl ⟨d.at, hmem, n, m, rfl⟩))))))
   unfold CollAxDatum.item
   unfold CollAxDatum.extra at hex
   cases hk : d.kind with

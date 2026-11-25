@@ -156,6 +156,7 @@ def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option 
     ("certified", toJson ok.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
+    ("iteArity", toJson (ok.filter (·.2 == .iteArity)).length),
     ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("closureEntailed", toJson (ok.filter (·.2 == .closureEntailed)).length),
     ("closureMatched", toJson (ok.filter (·.2 == .closureMatched)).length),

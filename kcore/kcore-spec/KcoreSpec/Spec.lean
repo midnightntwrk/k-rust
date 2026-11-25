@@ -866,13 +866,36 @@ def domainConditionSorts (k : Kore.Definition) : DomainCondition → List Kore.K
   | .stringCodePoints | .stringNoOther => hookedSorts k "STRING.String"
   | .bytesDomain => hookedSorts k "BYTES.Bytes"
 
+/-- The condition sort of a declaration of the KEQUAL.ite family.
+Its branches and result must be the same bound sort variable. -/
+def iteCondition? (k : Kore.Definition) (d : SymDecl) : Option Kore.KSort := do
+  guard (hookAttr? d.attrs == some "KEQUAL.ite")
+  let [v] := d.params | none
+  let [B, X, Y] := d.args | none
+  guard (X == .var v && Y == .var v && d.result == .var v && sortReach k Srt.bool B == some true)
+  pure B
+
+/-- The two equations of KEQUAL.ite at a carrier. The element variables range over
+single elements of that carrier, including elements of a user sort. -/
+def iteBranch (head : String) (B : Kore.KSort) (b : Bool) : P :=
+  let S : P := .evar ⟨1⟩
+  let x : P := .evar ⟨2⟩
+  let y : P := .evar ⟨3⟩
+  guarded [sortGuard ⟨1⟩, (⟨2⟩ : EVar) ∈∈ inhOf S, (⟨3⟩ : EVar) ∈∈ inhOf S]
+    (appList (sym (.symbol head)) [S, sym (.dv (toString b)) ⬝ trSort [] B, x, y] ≡
+      (if b then x else y))
+
+/-- t405's graph for a sort-parametric conditional (domains.md 2314–2316). -/
+def iteSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
+  ∃ d ∈ symDecls k, ∃ B, iteCondition? k d = some B ∧ ∃ b, φ = iteBranch d.name B b
+
 /-- The additions to `spec` that are schemas. t405's: A and B at the hooks in reach, SET.concat's
-nilpotence, and D's literal sentences at Int and String. t34 (2)(c)'s: different collections,
+nilpotence, the sorted conditional's branches, and D's literal sentences at Int and String. t34 (2)(c)'s: different collections,
 different elements, at every collection of the text (`collDistinctSentences`). The finite ones are
 `domainSentences`, in `SpecConv.lean`'s `convSentences`. -/
 def hookSpec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   hookSentences k .spec "kk:t405-hook-attribute" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ ∨
-    collDistinctSentences k φ
+    (collDistinctSentences k φ ∨ iteSentences k φ)
 
 /-- The text's kept written sentences alone, as premises. The text's theory is `SpecConv.specFull`:
 these, the conventions' sentences, and t405's additions (`hookSpec`, an infinite schema). -/
