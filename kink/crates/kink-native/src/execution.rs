@@ -1920,9 +1920,11 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
         match_states: matching.cloned(),
         collect_committed: true,
         collect_windows: depth,
-        // A verdict rests on what every reading of K's text gives: a step whose successors
-        // depend on a parameter stops there, taking no reading of it
-        // ([`EXECUTION_REQUEST_VERSION`] v10).
+        // A step whose successors depend on a parameter strict mode reads stops there, taking
+        // no reading of it ([`EXECUTION_REQUEST_VERSION`] v10), so a verdict holds under every
+        // reading of those parameters at the sites strict mode stops at, and under krust's
+        // built-in behaviour elsewhere (kink `trust.md`, "The readings of K's open points a
+        // verdict holds under").
         reading_mode: k_rust::backend::ReadingModeArg::Strict,
         schema_version: BACKEND_SCHEMA_VERSION,
     }

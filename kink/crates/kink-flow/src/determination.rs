@@ -11,6 +11,7 @@
 //! - an asked check, whose answer the command is run to give, exits [`EXIT_UNANSWERED`] where it
 //!   is inconclusive;
 //! - a measured check, which the command only reports, moves nothing.
+//!
 //! A check that holds, or does not hold under a waiver the author wrote, moves nothing. A check
 //! that did not run gives the table's status for its word under every stake: [`EXIT_UNASKED`]
 //! for the author's error, [`EXIT_YES`] where nothing was asked.
