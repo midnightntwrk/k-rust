@@ -477,6 +477,20 @@ impl Attributes {
         }
     }
 
+    /// The `prec` a production's attributes write where it has an effect: on a token production
+    /// only. `prec(_)` has the type `token`, and an attribute is ignored outside the categories
+    /// its type names (K user manual, attribute index), so a `prec` written on an ordinary
+    /// production gives its keywords no precedence and is `None` here: they are literals that
+    /// write no `prec`, which `kk:t432-literal-before-regex` takes ahead of every regex of their
+    /// length (`kk:t436-nontoken-prec`, settled).
+    pub fn token_precedence(&self) -> Option<&str> {
+        if self.has(AttributeKey::Token) {
+            self.string(AttributeKey::Prec)
+        } else {
+            None
+        }
+    }
+
     /// The string value of a well-known key; `None` when absent or not a string.
     pub fn string(&self, key: AttributeKey) -> Option<&str> {
         self.value(key).and_then(Value::as_str)

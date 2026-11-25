@@ -57,7 +57,7 @@ use super::disambiguation::parse_apply_priority;
 use super::parametric::concretize_parametric_productions;
 use super::scanner::{DeclarationSite, Item, Layout, Scanner, compile_item};
 use super::{
-    CyclicDerivation, Grammar, ParseError, ParseProvenance, ParserRole, Production,
+    CyclicDerivation, Grammar, LexingView, ParseError, ParseProvenance, ParserRole, Production,
     ProductionOptions,
 };
 use crate::kast::TermSpan;
@@ -310,6 +310,13 @@ impl Grammar {
             associativities,
             overloads: overload_order,
             role,
+            // A parse halts at a token whose lexing may depend on an open point
+            // (`Grammar::lexing_halt`), in the program view or in the rule and configuration
+            // views, which hold K's lexemes (`kk:t437-lexemes-in-rule-view`).
+            halt_view: Some(match role {
+                ParserRole::Program => LexingView::Program,
+                ParserRole::Rule => LexingView::RuleOrConfiguration,
+            }),
             ..Self::default()
         };
         // The placeholders come from the parametric plan and are registered before any
@@ -373,7 +380,8 @@ impl Grammar {
                     location: attributes.location(),
                     user_list: attributes.has(AttributeKey::UserList),
                     user_list_nonempty: attributes.string(AttributeKey::UserList) == Some("+"),
-                    precedence: attributes.string(AttributeKey::Prec),
+                    // `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`).
+                    precedence: attributes.token_precedence(),
                     shares_literals: false,
                     hook: attributes.string(AttributeKey::Hook),
                     program_text: is_program_syntax(sentence),
@@ -546,6 +554,7 @@ impl Grammar {
                         Some(precedence),
                     )),
                     token: true,
+                    sort: result.clone(),
                 },
             )?;
             // The production is already in the grammar only when one with its items reads its
@@ -1075,6 +1084,7 @@ impl Grammar {
                 ))
             }),
             token: options.token,
+            sort: result.clone(),
         };
         debug_assert!(
             !(options.shares_literals && options.precedence.is_some()),

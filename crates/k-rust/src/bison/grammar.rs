@@ -1140,7 +1140,8 @@ fn write_production(
     let mut nonterminals = Vec::new();
     let mut rhs_position = 0usize;
     // A regex is one scanner token per precedence, so a terminal's token is the one at this
-    // production's `prec` (`Scanner::kind`).
+    // production's `prec` (`Scanner::kind`), which an ordinary production's `prec` is not
+    // (`kk:t436-nontoken-prec`).
     let Sentence::Production {
         attributes: source_attributes,
         ..
@@ -1148,7 +1149,7 @@ fn write_production(
     else {
         unreachable!("grammar productions retain a production sentence")
     };
-    let precedence = source_attributes.string(AttributeKey::Prec);
+    let precedence = source_attributes.token_precedence();
     for item in &production.items {
         #[expect(
             clippy::wildcard_enum_match_arm,

@@ -1,11 +1,13 @@
 id = "c60-eq-owise-prio250"
 kind = "case"
 subject = "An equation of priority 250 beside an [owise] equation: which of the two gives f(3)."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t211-eq-owise-prio250"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t211-eq-owise-prio250", "kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute"]
 
 [text]
 files = ["def.k", "pgm"]
 kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual tries the [owise] equation, of priority 200, before the equation of priority 250 (user_manual.md:1739-1746), so f(3) = 0 and the final configuration is out(0). The [owise] axiom kompile writes has a premise that negates the equation of 250, whose argument pattern X every integer matches (kore.txt:120-135), so it holds at no integer and the axiom states nothing; the axiom of priority 250 states f(x) = x at every x (kore.txt:100-115). The written KORE, under the priority restriction keyed on the attributes with the written premises kept, gives f(3) = 3, so the one rule's successor holds out(3) in its k cell where K's text has out(0), and no state it denotes is a state of out(0) ([ruling.kore])."
 
 [ruling]
 status = "settled"
@@ -19,7 +21,84 @@ source = "manual"
 locator = "docs/user_manual.md:1739-1746 (K 7.1.337)"
 quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`. This has a couple of implications: 1. Multiple rules with the owise attribute all have the same priority and thus can apply in any order. 2. Rules with priority higher than `200` apply **after** all rules with the `owise` attribute have been tried."
 
+[ruling.kore]
+statement = '''The written axioms. The rule is one rewrite axiom at SortGeneratedTopCell{} with no priority mark: a configuration whose k cell holds go(X) steps to the one whose k cell holds out(f(X)), the counter cell _DotVar0 carried through (kore.txt:91-97). It is the text's only rewrite axiom. f has two equation axioms, each of the form \implies{R}(P, \equals{SortInt{},R}(f(X0), Q)) with no simplification attribute (kk:t12-eq-priority-owise [ruling.kore], the form as the key):
+- the first states f(X0) = X under the premise X0 \in X, with priority{}("250") (kore.txt:100-115);
+- the second states f(X0) = 0, with owise{}() (kore.txt:118-151). Its premise is the conjunction of \not(\or(\exists _Gen0:SortInt{}. X0 \in _Gen0, \bottom)) and X0 \in _Gen1 (kore.txt:119-145). At every integer X0, \exists _Gen0. X0 \in _Gen0 holds, with _Gen0 the integer X0 itself, so its negation holds at none. The premise holds nowhere, and as written the [owise] axiom states nothing.
+The theory under the conventions.
+- The priority restriction of equations (kk:t12-eq-priority-owise [ruling.kore]) is keyed on the marks, and the written premise is kept. The numbers are 250 for priority{}("250") (kore.txt:115) and 200 for owise{}() (kore.txt:151).
+- The [owise] axiom has no sibling of a smaller number, so its A_200 is \bottom and it enters as written: its premise holds nowhere.
+- The axiom of 250 enters with its premise conjoined with \not(A_250), where A_250 is the [owise] axiom's written premise, with its argument, under \exists. That premise holds nowhere, so A_250 is empty and the restricted premise holds wherever the written one does. So f(x) = x at every integer x, and f(3) = 3.
+- f as the identity on the integers satisfies both restricted axioms and the at-most-one-value bound of function{}() (kore.txt:4), so the sentences of f have a model, and in each of their models f(3) is 3.
+- The rewrite axiom has no competitor at its sort, so its guard (kk:t02-step-successors [ruling.kore] (1)) is \bottom. Its right side out(f(3)) denotes what out(3) denotes, so the result restriction (3) keeps the instance wherever that has a value, and the closure (2) gives the start no successor outside the pattern P of the configuration whose k cell holds out(3) and whose counter cell is the start's.
+- No state P denotes is in the rule's left side. The cell symbols' written no-confusion axioms make an element of both lie in <k>(s) for some s in both kseq(inj{SortS{}, SortKItem{}}(out(3)), dotk) and kseq(inj{SortS{}, SortKItem{}}(go(x)), dotk) at some x. These axioms are in the kompiled definition; an empty module's text holds them too, so kore.txt leaves them out and they are not quoted here. project:S's one equation then gives project:S(s) both out(3) and go(x) (kore.txt:226-241). go and out each have exactly one value (kore.txt:64, 80) and share none (kore.txt:68). So no rule applies at a state of P, and the closure gives it no successor (kk:t06-final-configuration).
+- The same route parts P from the states of out(0): out's no-confusion axiom (kore.txt:82) and the distinct integers 3 and 0 (kk:t405-hook-attribute (D)) give the two k cells no common sequence. So no state of P is a state of [ruling]'s out(0).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start. The run starts at kompile's initial configuration, the value of initGeneratedTopCell at the map from $PGM to the program go(3) (pgm.kore).
+- By the initializer equations kompile writes, its k cell holds go(3) (initKCell, kore.txt:154-169, with project:S, kore.txt:226-241) and its counter cell holds <generatedCounter>(0). initGeneratedCounterCell's equation writes that 0; an empty module's kompiled text holds the same equation, so kore.txt leaves it out.
+- The rewrite axiom carries the counter cell through unchanged, so the successor's counter cell is the start's, and its k cell depends only on the program. What follows holds under every reading of the start, the pending KK-START entry (WAVE0-PLAN Q6) among them, in which the start's k cell holds go(3) and its counter cell is initGeneratedCounterCell's written <generatedCounter>(0).
+What the end turns on, and why no [ruling.kore].end is written. P holds kseq{}(inj{SortS{}, SortKItem{}}(out(3)), dotk{}()), a sequence the start does not hold. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t104-kseq-attributes, its note; kk:t397-functional-attribute-alone (6)). append's two equations and the bound of function{}() (kk:t244-eq-many-valued-no-functional) give kseq(k, x) at most one element at every x, wherever kseq(k, d) has one for some d in dotk (kk:t397-functional-attribute-alone (6)). So P denotes at most as many states as dotk denotes elements. No sentence or convention read here says that kseq(inj{SortS{}, SortKItem{}}(out(3)), dotk) denotes exactly one element; that is kk:t397-functional-attribute-alone's open point for an attribute standing alone, whose reading stated-laws-only leaves kseq and dotk denoting no element or several. Two cases part the end from a list of patterns.
+- Where dotk denotes two elements, P may denote two states while the closure lets the start reach only one of them.
+- Where that sequence denotes nothing, P denotes nothing and the rule's right side has no value at the start. Whether the start is then final is kk:t03-applied-rule-blocks's open point: under its reading undefined-rhs-does-not-block the start is final.
+The text's theory then fixes no list of patterns as the end. A finals end would rule that these points do not bear, and open cannot stand at a settled case. So the end is left unwritten. kk:t397-functional-attribute-alone and kk:t03-applied-rule-blocks are cited here and not rested on: the ruling ([ruling]) and the frontend difference below hold under each of their readings.
+K's text and the written KORE disagree. K's text tries the [owise] equation, of 200, before the equation of 250 (user_manual.md:1739-1746). So f(3) = 0 and the final configuration is out(0) ([ruling]). The written KORE gives f(3) = 3, and the rule's successor is P, no state of which is a state of out(0). No convention restores K's order: the restriction is keyed on the priority attributes, the written premise is kept, and kompile's [owise] premise negates a sibling of a larger number, which K's text orders after it. That is a frontend difference ([text].frontend_difference). Under every reading of kk:t397-functional-attribute-alone and kk:t03-applied-rule-blocks, each final of the written KORE is a state of P or of the start, and none is [ruling]'s: no state of P is a state of out(0) (above), and none of the start is, go and out sharing no value (kore.txt:68) by the same route through the cells and project:S.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:93-96"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(VarX:SortInt{})),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}} ( Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(VarX:SortInt{}))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{})'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:110-115"
+quote = '''\equals{SortInt{},R} ( Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(X0:SortInt{}), \and{SortInt{}} ( VarX:SortInt{}, \top{SortInt{}}()))) [UNIQUE'Unds'ID{}("f21e662f779dbf02178df9f1439aeb5094325d42bad9393baa4395b07a9cc237"), priority{}("250")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:120-135"
+quote = '''\not{R} ( \or{R} ( \exists{R} (Var'Unds'Gen0:SortInt{}, \and{R} ( \top{R}(), \and{R} ( \in{SortInt{}, R} ( X0:SortInt{}, Var'Unds'Gen0:SortInt{} ), \top{R} () ) )), \bottom{R}() ) ),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:146-151"
+quote = '''\equals{SortInt{},R} ( Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(X0:SortInt{}), \and{SortInt{}} ( \dv{SortInt{}}("0"), \top{SortInt{}}()))) [UNIQUE'Unds'ID{}("02bd0ec4e122f51b6b17d0087f311d0482b76716e2daa752b26c3452ff62e976"), owise{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:68"
+quote = '''axiom{}\not{SortS{}} (\and{SortS{}} (Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(X0:SortInt{}), Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''symbol Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(SortInt{}) : SortInt{} [function{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:164-167"
+quote = '''\equals{SortKCell{},R} ( LblinitKCell{}(X0:SortMap{}), \and{SortKCell{}} ( Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblproject'Coln'S{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))),dotk{}()))),dotk{}())),'''
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1746 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`. ... 2. Rules with priority higher than `200` apply **after** all rules with the `owise` attribute have been tried."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:232-239"
+quote = '''kseq{}(inj{SortS{}, SortKItem{}}(VarK:SortS{}),dotk{}()) ), \top{R} () )), \equals{SortS{},R} ( Lblproject'Coln'S{}(X0:SortK{}), \and{SortS{}} ( VarK:SortS{},'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:82"
+quote = '''axiom{}\implies{SortS{}} (\and{SortS{}} (Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(X0:SortInt{}), Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(Y0:SortInt{})), Lblout'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor'''
+
 [[disposition]]
 implementation = "haskell"
 is = "difference"
 reason = "out(3): the [owise] equation's written premise negates the equation of priority 250 (kk:t211-eq-owise-prio250, [ruling.kore]), so the written sentences state f(3) = 3, against the priority order the ruling follows."
+
+[[disposition]]
+implementation = "kore.k"
+is = "difference"
+reason = "kore.k refuses the program with owisePriority, its refusal of an [owise] equation beside an equation of priority above 200. The encoder carries the [owise] equation's written premise only through its attribute (tools/korek.py, the equation's owise premise), so kore.k could compute only K's order, out(0), and not the written sentences' f(3) = 3 (kk:t211-eq-owise-prio250 [ruling.kore]), the end of a run of the written KORE that NORTH-STAR's D1 asks for. The refusal stands until the owner decides the K flow's level (README.md, kore.k's well-formedness)."

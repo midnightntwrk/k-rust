@@ -37,7 +37,7 @@ use crate::kast::sort_role::KernelSort;
 use crate::kast::{FrontendSort, InternalLabel, Label, Sort, Term, TermParts};
 
 use super::location::{locate_ambiguity_places, span_location};
-use super::parser::{Grammar, ParseError, TokenPrecedenceDeclaration};
+use super::parser::{Grammar, ParseError};
 use super::sort_universe::configuration::{
     CONFIGURATION_BRACKET_SEED_ORDER, CONFIGURATION_GRAMMAR, configuration_kernel_seeds,
     configuration_member_productions,
@@ -53,12 +53,14 @@ pub enum ConfigError {
         location: Option<Location>,
         error: Box<ParseError>,
     },
-    /// [`ParseError::LiteralPrecedenceOpen`] of a module's configuration grammar: a refusal at
-    /// an open point, not a judgement that the text is invalid, and no failure to parse the
-    /// configuration.
-    LiteralPrecedenceOpen {
-        token: String,
-        declarations: Vec<TokenPrecedenceDeclaration>,
+    /// [`ParseError::LexingHalt`] of a configuration: lexing it stopped at a token whose lexing
+    /// may depend on an open point, taking no reading; no failure to parse the configuration and
+    /// no judgement that the text is invalid.
+    LexingHalt {
+        module: String,
+        source: Option<String>,
+        location: Option<Location>,
+        error: Box<ParseError>,
     },
     IllegalRequires {
         module: String,
@@ -77,14 +79,17 @@ impl fmt::Display for ConfigError {
                     "could not parse configuration in module {module:?}: {error}"
                 )
             }
-            Self::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } => ParseError::LiteralPrecedenceOpen {
-                token: token.clone(),
-                declarations: declarations.clone(),
+            Self::LexingHalt {
+                module,
+                source,
+                error,
+                ..
+            } => {
+                if let Some(source) = source {
+                    write!(formatter, "{source}: ")?;
+                }
+                write!(formatter, "configuration in module {module:?}: {error}")
             }
-            .fmt(formatter),
             Self::IllegalRequires { module, .. } => write!(
                 formatter,
                 "configuration in module {module:?} cannot contain a requires clause"
@@ -123,26 +128,13 @@ pub fn resolve_configuration_bubbles(definition: &Definition) -> Result<Definiti
         let module_id = resolved
             .module_id(&module.name)
             .expect("every flat module was added to the resolved definition");
-        // A literal given two precedences stops the grammar at an open point, which is no
-        // failure to parse the configuration, so it is reported apart from one.
-        let grammar = configuration_grammar(&resolved, module_id).map_err(|error| {
-            if let ParseError::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } = error
-            {
-                return ConfigError::LiteralPrecedenceOpen {
-                    token,
-                    declarations,
-                };
-            }
-            ConfigError::Parse {
+        let grammar =
+            configuration_grammar(&resolved, module_id).map_err(|error| ConfigError::Parse {
                 module: module.name.clone(),
                 source: module.attributes.source().map(str::to_owned),
                 location: module.attributes.location(),
                 error: Box::new(error),
-            }
-        })?;
+            })?;
 
         for sentence in &mut module.local_sentences {
             let Sentence::Bubble {
@@ -203,6 +195,24 @@ fn bubble_error(
 ) -> ConfigError {
     if let Some(contents) = contents {
         locate_ambiguity_places(&mut error, attributes, contents);
+    }
+    // A halt of lexing is no failure to parse the configuration: it is reported apart, at the
+    // token's place in the source.
+    if let ParseError::LexingHalt(halt) = &mut error {
+        if let Some(location) = halt
+            .span
+            .zip(contents)
+            .and_then(|(span, contents)| span_location(attributes, contents, span))
+        {
+            halt.location = Some(location);
+        }
+        let location = halt.location.or_else(|| attributes.location());
+        return ConfigError::LexingHalt {
+            module: module.to_owned(),
+            source: attributes.source().map(str::to_owned),
+            location,
+            error: Box::new(error),
+        };
     }
     #[expect(
         clippy::wildcard_enum_match_arm,
@@ -1107,6 +1117,36 @@ mod tests {
 
     fn regex(regex: &str) -> String {
         format!("r{regex:?}")
+    }
+
+    /// The configuration grammar of a module that imports nothing holds the rule view's K lexemes
+    /// and `#CellName` at 1, and no other regex (`kk:t437-lexemes-in-rule-view`, settled).
+    #[test]
+    fn the_configuration_grammar_holds_the_rule_views_k_lexemes_and_the_cell_name() {
+        let source = "module MAIN\n  syntax Pgm ::= \"go\"\nendmodule\n";
+        let parsed = crate::outer::parse("main.k", source).expect("MAIN parses");
+        let definition = crate::outer::lower(&parsed, "MAIN").expect("MAIN lowers");
+        let resolved = ResolvedDefinition::resolve(&definition).expect("MAIN resolves");
+        let lexemes = configuration_grammar(&resolved, resolved.main_module_id())
+            .expect("the configuration grammar builds")
+            .regex_lexemes()
+            .into_iter()
+            .map(|(_, precedence, sorts)| (sorts, precedence))
+            .collect::<std::collections::BTreeSet<_>>();
+        let expected = [
+            ("#LowerId", 2),
+            ("#UpperId", 2),
+            ("KLabel", 1),
+            ("#KVariable", 1),
+            ("#CellName", 1),
+            ("KConfigVar", 0),
+            ("KString", 0),
+            ("KLabel", 0),
+        ]
+        .into_iter()
+        .map(|(sort, precedence)| (vec![sort.to_owned()], precedence))
+        .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(lexemes, expected);
     }
 
     fn load_with_prelude(

@@ -37,8 +37,3 @@ quote = "You can specify the priority of a rule with the `priority` attribute."
 source = "manual"
 locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
 quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
-
-[[disposition]]
-implementation = "kore.k"
-is = "difference"
-reason = "kore.k refuses the program with owisePriority, its refusal of an axiom whose marks state two numbers, the open point of kk:t213-rule-owise-prio40. Here that point decides nothing: every sentence of the theory has one form under both numbers ([ruling.kore]; kk:t02-step-successors [ruling.kore] (1)), so the text fixes the finals b(1) and the refusal is no answer of the text. Work for kore.k: refuse only where a sentence's form depends on which stated number holds."

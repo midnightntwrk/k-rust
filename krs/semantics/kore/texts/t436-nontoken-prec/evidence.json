@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t436-nontoken-prec.k": "d6f9c66560a3fd9ebc4bbc3e90511c2d0165bb608ee7367f4102180885fa4a51"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t436-nontoken-prec.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(t436-nontoken-prec.k)\n\tLocation(4,18,4,37)\n\t4 |\t  syntax Bar ::= \"ab\" \"!\" [prec(-1)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT436-NONTOKEN-PREC-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T436-NONTOKEN-PREC as default.",
+  "release": "K v7.1.337"
+ }
+}

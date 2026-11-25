@@ -728,13 +728,16 @@ mod kink_tier {
             // (^Int, ^%Int, log2Int), as kink-patch's literal_digests explains.
             // Re-pin GAP W8a: both moved with domains.md's five added rules moving to a module
             // after the file's last line, as kink-patch's literal_digests explains.
+            // Re-pin with kink-patch 60269af1f: both moved with k-rust 49b42e2ee, which gives
+            // DEFAULT-LAYOUT's layout productions no generated label, as kink-patch's
+            // literal_digests explains; its pins are these.
             assert_eq!(
                 original.value()["baseline"]["semantic_input_sha256"],
-                "32d348cc87eb71adac6198a1f598fdd20c6232b712a040570d59332960a9b5cc"
+                "8cbc192559f49784ccfad42bbb2cebc731d4dc01c5a9a224a97143781746ebb2"
             );
             assert_eq!(
                 original.value()["baseline"]["structure_sha256"],
-                "a2362c75a59d5846c0dec0f793d2de2f16fd4675a9419ab94e953ec8a49333ba"
+                "97d95281792b755107209b2308fe7f50a5350a7f9dc5619be10baacf85bd798c"
             );
             let mutants = original.value()["mutants"].as_array().unwrap();
             assert_eq!(mutants.len(), 4);
@@ -838,13 +841,16 @@ mod kink_tier {
             // (^Int, ^%Int, log2Int), as kink-patch's literal_digests explains.
             // Re-pin GAP W8a: both moved with domains.md's five added rules moving to a module
             // after the file's last line, as kink-patch's literal_digests explains.
+            // Re-pin with kink-patch 60269af1f: both moved with k-rust 49b42e2ee, which gives
+            // DEFAULT-LAYOUT's layout productions no generated label, as kink-patch's
+            // literal_digests explains; its pins are these.
             assert_eq!(
                 manifest.value()["baseline"]["semantic_input_sha256"],
-                "cadb09037a76948c11e8a1bee1b6a1e4073e0ee1da05d3cb6cb86b70cb3b8393"
+                "e5ce535428ccf02bd3c19acb6d9f2f3695b063f31d8ac1921bac276db4619064"
             );
             assert_eq!(
                 manifest.value()["baseline"]["structure_sha256"],
-                "4eb58cd93acecaa668038a7d515a0cdb2c95754a1641e27e6cee545559f27378"
+                "71ad24c98cc28e41ab0a6885d00bec053600e4375907aac3c8bbed15052543db"
             );
             assert_eq!(manifest.value()["mutants"].as_array().unwrap().len(), 1);
             let patch = &generation.candidates()[0].patch;

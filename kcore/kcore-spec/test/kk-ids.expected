@@ -1,8 +1,6 @@
 # test/kk-ids.sh's findings at L18a (2026-11-25): every id here names no entry, or a reading its entry
 # does not define, or (reg-unlisted) a reading of an entry with no registry parameter. Each is listed,
 # never renamed away; the list only shrinks (test/kkids.py fails on a listed finding that is gone).
-# - kk:t35-set-concat-overlap#silent-hook: ReadingId.setIdemAsWritten, retired (liveReadings) but still
-#   keyed; t35 is settled and has no readings.
 # - kk:t405-hook-attribute#{int,float}-no-other-hypothesis and kk:tPEND-t405d#...: DomainCondition.key;
 #   t405 is settled with no readings, and no entry is t405d. Nothing reads DomainCondition.key.
 # - Hooks.lean's kk:t207 and kk:t405 (setHooks' docstring): left short because setHooks is in the review
@@ -13,9 +11,6 @@ no-entry	kk:tPEND-t405d#string-code-points	KcoreSpec/Spec.lean
 no-entry	kk:tPEND-t405d#string-code-points	lean:DomainCondition.key
 no-entry	kk:tPEND-t405d#string-no-other	KcoreSpec/Spec.lean
 no-entry	kk:tPEND-t405d#string-no-other	lean:DomainCondition.key
-no-reading	kk:t35-set-concat-overlap#silent-hook	KcoreSpec/Spec.lean
-no-reading	kk:t35-set-concat-overlap#silent-hook	KcoreSpec/SpecConv.lean
-no-reading	kk:t35-set-concat-overlap#silent-hook	lean:ReadingId.key
 no-reading	kk:t405-hook-attribute#float-no-other-hypothesis	KcoreSpec/Spec.lean
 no-reading	kk:t405-hook-attribute#float-no-other-hypothesis	lean:DomainCondition.key
 no-reading	kk:t405-hook-attribute#int-no-other-hypothesis	KcoreSpec/Spec.lean

@@ -203,12 +203,13 @@ fn summary(item: &Value) -> Value {
 /// ends with `Hold(20)` left unevaluated (the backend detects the exact self-application), an open
 /// application of the edited function, which is no value kink compares. Both are answers no
 /// clock decides, so another `time_ms` changes neither, and both come from the cache. The command
-/// exits 3 (no answer), as for any `unknown` flip; under `--locked` the lock is current.
+/// exits 0: coverage measures a flip, so an `unknown` one moves no status (kink-flow's
+/// reference/checks.toml); under `--locked` the lock is current.
 #[test]
 fn a_flip_whose_recursion_grows_for_ever_is_unknown_by_the_poll_bound_whatever_the_clock() {
     let package = Package::new();
     let (status, first) = package.coverage(&[]);
-    assert_eq!(status, Some(3), "{:#}", first["lock"]);
+    assert_eq!(status, Some(0), "{:#}", first["lock"]);
     let climbing = flip(&first, "reach");
     assert_eq!(climbing["status"], "unknown", "{:#}", summary(climbing));
     // Every program the flip left undecided was cut by the work budget: the row's reason.
@@ -278,7 +279,7 @@ fn a_flip_whose_recursion_grows_for_ever_is_unknown_by_the_poll_bound_whatever_t
     }
     assert_eq!(package.lock(), lock);
     let (locked, document) = package.coverage(&["--locked"]);
-    assert_eq!(locked, Some(3), "{:#}", document["lock"]);
+    assert_eq!(locked, Some(0), "{:#}", document["lock"]);
     assert_eq!(
         document["lock"]["changes"],
         serde_json::json!([]),
