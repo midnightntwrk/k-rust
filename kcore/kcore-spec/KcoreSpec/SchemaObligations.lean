@@ -49,23 +49,29 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
-## Consistency of the accepted texts' theory (L29d census, owner, 2026-11-25)
+## Consistency under the census readings (L30b)
 
-Over the 88 texts tieCheck accepts (of 194, the same before and after the function bound), with
-the dv arity (L29b) and the function bound (`Spec.functionBoundItems`, L29d) in `Spec.specFull`:
+The reader accepts 163 of the 194 kompiled texts. The forward tie accepted 88 at `fba531dee` and 84 at `d64dfa389`.
+With free sequences among the default readings it now accepts 83.
+The table follows the original 88 and identifies the two texts checked separately.
 
-| Class | Count | Texts |
-| --- | ---: | --- |
-| (i) contradiction derived in Lean | 0 | none |
-| (ii) a model of `specFull` constructed | 0 | none; the model modules build models of Γ or Γc, not of `specFull` |
-| (iii) consistency not shown | 88 | all |
+| Class and theory | Among the original 88 | Outside the census |
+| --- | --- | --- |
+| (i) Contradiction derived in `Spec.specFull` | 4, unsupported: kk:t190-eq-ens-total, kk:t191-eq-rhs-unbound-var, kk:t340-hook-eq-values, kk:t351-unbound-empty-sort | kk:t398-hooked-algebraic-attribute, checked on a separate kompilation |
+| no model under kk:t104-kseq-attributes#free-sequences | 1, unsupported: kk:t344-pred-user-equation-false | |
+| (ii) Model of `Spec.specFull` constructed | 0 | The inline identity equation `f(X) = X`, by `SingletonFunctionModel.identity_model` |
+| (iii) Consistency not shown | 83, all still accepted | |
 
-Five of the 88 carry a settled catalogue ruling of form `no-model`: kk:t190-eq-ens-total,
-kk:t191-eq-rhs-unbound-var, kk:t340-hook-eq-values, kk:t344-pred-user-equation-false and
-kk:t351-unbound-empty-sort. No Lean derivation exists yet. t191, t340, t344 and t351 rest on the
-at-most-one bound this encoding now states. t190 rests on `total`'s at-least-one value
-(user_manual.md:546-551), a sentence the encoding does not state. The claim names the five.
-Whether a theory with the bound still has a model at any text is not shown either.
+`NoModelCheck.contradiction_noModel` proves the specFull rejections sound. For t190 the
+written functional axiom demands a value of f even at −1, where the ensures
+condition is false. For t191 the function bound conflicts with two distinct
+constructor images. For t340 the hook and the equation disagree at (0, 1).
+For t351 the universal equation identifies a constructor image with a disjoint
+constructor. In t398 idempotency gives 1 at (1, 1) and subtraction gives 0.
+
+For kk:t344-pred-user-equation-false, the free-sequences reading supplies the functionality of `dotk` and `kseq`.
+This gives an element of `kseq(inj(pair(x,y)), dotk())` at which the generated predicate equation requires true and the user equation requires false.
+`NoModelTexts.predicateSequence_noModel` proves the fixture contradiction for every theory choosing that reading.
 
 ## Positive hook graphs at literal tuples
 
