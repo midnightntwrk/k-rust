@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c10-t211-owise-premise.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with
+#   priority{}("250"); e', f(X0) = c with owise{}(), whose premise is the shape kompile writes for
+#   an owise equation (kk:t12-eq-priority-owise [ruling.kore], its kore.txt:103-152): the negation of
+#   the disjunction of e's applications, \not(\or(\exists Y. \and(X0 in Y, Y in a), \bottom)), beside
+#   X0 in Z; the rewrite axiom d => f(a). Each constant denotes one element, and no two share one.
+#   It is kk:t211-eq-owise-prio250's KORE premise shape beside a sibling of 250, written by hand.
+#   The numbers. e' has 200 and e 250 (kk:t12-eq-priority-owise [ruling.kore]: owise 200, priority N).
+#   e' has no sibling of a smaller number, so its A_200 is \bottom and it enters as written; e's A_250
+#   is e''s premise under \exists. The number orders the equations, and the written premise is kept
+#   (kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 "and nothing else").
+#   At a. e''s written premise holds nowhere at a: \exists Y. X0 in Y and Y in a holds with Y the
+#   element of a, so its negation fails. So e' states nothing at a, A_250 is empty there, and e
+#   enters unchanged: f(a) = b. As kk:t211-eq-owise-prio250 [ruling.kore] rules of this shape beside
+#   a sibling above 200, the theory gives the sibling's value; K's order, owise first, is unreachable
+#   from that premise, which is t211's recorded frontend difference and no text with no model
+#   (kk:t426-eq-owise-beside-numbered-sibling (6)).
+#   The end. d steps to the element f(a) denotes (kk:t02-step-successors [ruling.kore]), b, which
+#   has no successor: the end is {Lblb{}()}.
+
+[inputs]
+DEF = { "$file" = "c10-t211-owise-premise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C10-T211-OWISE-PREMISE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

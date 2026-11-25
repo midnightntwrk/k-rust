@@ -1,0 +1,177 @@
+id = "t428-token-two-prec"
+kind = "text"
+subject = '''A token production Foo ::= r"[0-9]+" [token] in a module that imports nothing, while Int's token production of the same regular expression at prec(2) stands in domains.md: whether the two precedences meet in any parser of the text, and what the text means.'''
+origin = "K's regression test k-distribution/tests/regression-new/checks/invalidPrec.k, module INVALIDPREC renamed"
+
+[text]
+files = ["t428-token-two-prec.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = '''No parser of the text has Int's r"[0-9]+" [prefer, token, prec(2)] (domains.md:1210) in view, so the text holds one production of r"[0-9]+", at one precedence, and is valid; kompile 7.1.337 refuses it with "Inconsistent token precedence detected", located at that production of UNSIGNED-INT-SYNTAX, a module the text does not import, and delivers no text.'''
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text declares the sort Foo, inhabited by domain values, whose one token production r"[0-9]+" has the default precedence 0. No parser of the text has a second production of that regular expression in view: Int's r"[0-9]+" [prefer, token, prec(2)] is a sentence of UNSIGNED-INT-SYNTAX, which neither the text's module nor any module K adds to it imports. So kk:t429-token-two-prec-int-syntax's case, where Int's production at 2 is tried before Foo's, does not arise; the text is valid, and a digit string is lexed as a token of sort Foo.'''
+reason = '''
+(1) What a module holds. An import makes a module contain all the sentences, recursively, of the module it imports (user_manual.md:272-273). The prelude requires kast.md and domains.md in every definition (prelude.md:8-9), and the modules of required files are the set to which imports can refer (05_modules/README.md:161-163): a sentence of a required file enters a module only through an import. Int's token production r"[0-9]+" [prefer, token, prec(2)] is a sentence of UNSIGNED-INT-SYNTAX (domains.md:1208-1211), which INT-SYNTAX imports (domains.md:1213-1216).
+(2) The program parser. Programs are parsed in the context of the main syntax module (03_parsing/README.md:20-23), and the main syntax module with the modules it imports recursively makes the parser for programs (05_modules/README.md:131-133). The text holds one module, T428-TOKEN-TWO-PREC, which imports nothing, and names no other module; by default its syntax module would be T428-TOKEN-TWO-PREC-SYNTAX (05_modules/README.md:142-144), which the text does not hold, and the tutorial shows the main module taken in its place (02_basics/README.md:53-55). Whichever of the text's modules is taken, the program parser has Foo's production and what K adds to the module:
+- DEFAULT-CONFIGURATION, imported where the text declares no configuration (kast.md:520-521; 15_configurations/README.md:17-21). It imports BASIC-K alone (kast.md:524-528); BASIC-K imports ML-SYNTAX and SORT-BOOL and declares sorts, KConfigVar with no token production of its own (kast.md:35-42); ML-SYNTAX imports SORT-K and declares the connectives of matching logic by terminals (kast.md:135-136); SORT-BOOL declares the sort Bool alone (domains.md:1087-1089).
+- DEFAULT-LAYOUT, imported where no production of sort #Layout is declared (kast.md:503-505); its productions are of sort #Layout (kast.md:510-514).
+- Nothing else. The stream modules are imported only where a configuration cell carries a stream attribute (domains.md:2710-2711); BOOL is included for the heating and cooling of strict productions, without affecting the syntax for parsing programs (user_manual.md:1817-1819); K-LOCATIONS, the one module of kast.md that imports INT-SYNTAX (kast.md:563-565), is used for a sort marked with the locations attribute (user_manual.md:2803-2804, 2811-2812). No cell of the text's configuration, DEFAULT-CONFIGURATION's <k>, carries a stream attribute, and the text has no strict production and no locations attribute.
+So the program parser has no production of Int's token.
+(3) The rule parser. Rules are parsed in the context of their module, with its syntax enriched with the basic syntax of K (03_parsing/README.md:20-23; 05_modules/README.md:105-107). kast.md defines the modules used to parse inner syntax, the contents of rules, configuration declarations and contexts, and those not imported by the user are used implicitly (kast.md:8-9, 15-18). Of its modules K-LOCATIONS alone imports INT-SYNTAX, under the condition of (2); RULE-CELLS declares the sort Int and a cell production over it, and no token production of Int (kast.md:269-280, 289). So no parse of a rule, configuration or context of this text has Int's token in view either. The text has no rule; its one configuration, DEFAULT-CONFIGURATION's, belongs to a module that imports BASIC-K alone.
+(4) So in every parser of the text, Foo's r"[0-9]+" is the one token production in view whose regular expression matches a digit string, and its precedence is the default zero (user_manual.md:681-686). No second production of the same regular expression is in view, as it is at kk:t429-token-two-prec-int-syntax, where Int's precedence 2 orders it before Foo's; here nothing competes with Foo's production. The token attribute makes Foo a sort inhabited by domain values (user_manual.md:610-612); a digit string is lexed as the token of sort Foo it spells.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:272-273 (K 7.1.337)"
+quote = "An import tells the compiler that this module should contain all the sentences (recursively) contained by the module being imported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/prelude.md:8-9 (K 7.1.337)"
+quote = "The following files, integral to defining semantics in K, are automatically required by every definition via this file."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:161-163 (K 7.1.337)"
+quote = "It then combines all the modules in all of those files together, and uses them collectively as the set of modules to which `imports` statements can refer."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1208-1211 (K 7.1.337)"
+quote = '''module UNSIGNED-INT-SYNTAX syntax Int [hook(INT.Int)] syntax Int ::= r"[0-9]+" [prefer, token, prec(2)] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1213-1216 (K 7.1.337)"
+quote = '''module INT-SYNTAX imports UNSIGNED-INT-SYNTAX syntax Int ::= r"[\\+\\-]?[0-9]+" [prefer, token, prec(2)] endmodule'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:20-23 (K 7.1.337)"
+quote = "When rules or programs are parsed, they are parsed within the context of a module. Rules are parsed in the context of the module in which they exist, whereas programs are parsed in the context of the **main syntax module** of a K definition."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:131-133 (K 7.1.337)"
+quote = "The main syntax module, as well as all the modules it imports recursively, are used to create the parser for programs that you use to parse programs that you execute with `krun`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:142-144 (K 7.1.337)"
+quote = "by default, if you type `kompile foo.k`, then the main semantics module will be `FOO` and the main syntax module will be `FOO-SYNTAX`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:53-55 (K 7.1.337)"
+quote = "[Warning] Compiler: Could not find main syntax module with name LESSON-02-A-SYNTAX in definition. Use --syntax-module to specify one. Using LESSON-02-A as default."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:520-521 (K 7.1.337)"
+quote = "If the user has no configuration declaration in their seamantics, the below configuration declaration will be implicitly imported."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:17-21 (K 7.1.337)"
+quote = "if the user does not explicitly specify a `configuration` sentence anywhere in the main module of their definition, the `configuration` sentence from the `DEFAULT-CONFIGURATION` module of [kast.md](../../../include/kframework/builtin/kast.md) is imported automatically."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:524-528 (K 7.1.337)"
+quote = "module DEFAULT-CONFIGURATION imports BASIC-K configuration <k> $PGM:K </k> endmodule"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:35-42 (K 7.1.337)"
+quote = "module BASIC-K imports ML-SYNTAX imports SORT-BOOL syntax KItem [hook(K.KItem)] syntax K ::= KItem syntax KConfigVar [token] syntax KItem ::= KConfigVar endmodule"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:135-136 (K 7.1.337)"
+quote = "module ML-SYNTAX [not-lr1] imports SORT-K"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1087-1089 (K 7.1.337)"
+quote = "module SORT-BOOL syntax Bool [hook(BOOL.Bool)] endmodule"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:503-505 (K 7.1.337)"
+quote = "However, this module will be implicitly imported if no productions are declared of sort `#Layout`. This module will also be used for the purposes of parsing K rules."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:510-514 (K 7.1.337)"
+quote = "module DEFAULT-LAYOUT syntax #Layout ::= ... endmodule"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2710-2711 (K 7.1.337)"
+quote = "// These stream modules will be automatically instantiated and implicitly imported // into the main module when `stream` attributes appear in configuration cells."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1817-1819 (K 7.1.337)"
+quote = "The module `BOOL` will also be automatically and privately included for semantic purposes. The syntax for parsing programs will not be affected."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:563-565 (K 7.1.337)"
+quote = "module K-LOCATIONS imports STRING-SYNTAX imports INT-SYNTAX"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2803-2804 (K 7.1.337)"
+quote = "To enable this, mark the sort with the `locations` attribute."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2811-2812 (K 7.1.337)"
+quote = "K implicitly wraps productions of these sorts in a `#location` term (see the `K-LOCATIONS` module in `kast.md`)."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:105-107 (K 7.1.337)"
+quote = "When parsing the sentences in a module, we use the syntax **of that module**, enriched with the basic syntax of K, in order to parse rules in that module."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:8-9 (K 7.1.337)"
+quote = "Defined below is a series of modules used to parse inner syntax in K (ie, the contents of rules, configuration declarations, and contexts)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:15-18 (K 7.1.337)"
+quote = "The remaining modules should not be imported by the user; they are used implicitly by the implementation of K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:269-280 (K 7.1.337)"
+quote = "module RULE-CELLS imports KCELLS imports RULE-LISTS ... syntax Int"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:289 (K 7.1.337)"
+quote = '''syntax GeneratedCounterCell ::= "<generatedCounter>" Int "</generatedCounter>" [cell, symbol(<generatedCounter>), internal]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Inconsistent token precedence detected"
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 refuses the text (kompile.txt): "Inconsistent token precedence detected", located at Int's r"[0-9]+" [prefer, token, prec(2)], domains.md:1210. K's regression test checks/invalidPrec.k, this text under the module name INVALIDPREC, expects that refusal (invalidPrec.k.out).'''

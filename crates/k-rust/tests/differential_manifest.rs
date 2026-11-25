@@ -101,7 +101,8 @@ fn every_gate_builds_krust_with_the_gate_cargo_arguments() {
 /// A gate compares krust against what every reading of K's text gives, so every krust run,
 /// search, proof, kore-exec and RPC server a gate starts reads K's open parameters strictly: it
 /// passes `reference-memory-guard.sh`'s `krust_gate_reading_args`, which is `--strict-readings`,
-/// and the conformance runner passes its `KRUST_READING_ARGS` to every krun and kprove.
+/// and the conformance runner's entry points export `KRUST_READING_MODE=strict` to every krust it
+/// spawns.
 #[test]
 fn every_gate_runs_krust_with_strict_readings() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -144,22 +145,47 @@ fn every_gate_runs_krust_with_strict_readings() {
         }
         assert!(executions > 0, "{script} no longer executes krust");
     }
-    let conformance = fs::read_to_string(workspace.join("scripts/conformance/run.py"))
+    // The conformance driver (run.py) is held as it is, so its two entry points set
+    // `KRUST_READING_MODE=strict` before starting it, and the driver passes its environment on to
+    // every krust it spawns: it builds each child's environment from `os.environ`, and replaces it
+    // nowhere.
+    for (script, start) in [
+        (
+            "scripts/conformance-ratchet.sh",
+            "driver_command=(\"$driver\")",
+        ),
+        ("scripts/conformance/run.sh", "exec python3 run.py"),
+    ] {
+        let text = fs::read_to_string(workspace.join(script)).expect("read conformance entry");
+        let export = text
+            .find("\nexport KRUST_READING_MODE=strict\n")
+            .unwrap_or_else(|| panic!("{script} does not export KRUST_READING_MODE=strict"));
+        let started = text
+            .find(start)
+            .unwrap_or_else(|| panic!("{script} no longer starts the driver with {start}"));
+        assert!(
+            export < started,
+            "{script} exports KRUST_READING_MODE after starting the driver"
+        );
+    }
+    let driver = fs::read_to_string(workspace.join("scripts/conformance/run.py"))
         .expect("read the conformance runner");
-    assert!(conformance.contains("\nKRUST_READING_ARGS = [\"--strict-readings\"]\n"));
-    let executing = ["[KRUST, \"krun\"", "[KRUST, \"kprove\""]
-        .iter()
-        .map(|form| conformance.matches(form).count())
-        .sum::<usize>();
-    assert_eq!(
-        executing, 2,
-        "the conformance runner builds krun and kprove once each"
+    assert!(
+        !driver.contains("KRUST_READING_MODE"),
+        "the conformance runner does not override the reading mode"
     );
-    assert_eq!(
-        conformance.matches("*KRUST_READING_ARGS]").count(),
-        executing,
-        "every krust krun and kprove of the conformance runner passes KRUST_READING_ARGS"
-    );
+    // Its process helpers start each child's environment from `os.environ` and only add to it.
+    for helper in ["def sh(", "def sh_bytes(", "def sh_to_file("] {
+        let at = driver
+            .find(helper)
+            .unwrap_or_else(|| panic!("the conformance runner no longer defines {helper}"));
+        let body = &driver[at..];
+        let body = &body[..body[1..].find("\ndef ").map_or(body.len(), |end| end + 1)];
+        assert!(
+            body.contains("e = dict(os.environ)"),
+            "{helper} does not start its child's environment from os.environ"
+        );
+    }
 }
 
 /// `KRUST_GATE_Z3` selects how Z3 is acquired for every Rust build a gate makes, so the

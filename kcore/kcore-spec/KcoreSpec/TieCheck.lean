@@ -52,6 +52,7 @@ import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.ConsEntail
 import KcoreSpec.ClosedEntail
+import KcoreSpec.CollEntail
 import Std.Data.HashMap
 
 set_option autoImplicit false
@@ -548,7 +549,8 @@ certification, never soundness. -/
 no-confusion image in either order (`swap`). `noJunkSeq` is K's no-junk item, read from the μ
 sentence of kk:t104-kseq-attributes's reading free-sequences, and `boolClosed` Bool's closure (`bool-closed`, at the
 sort named `N`), read from t405 D's sentence `\or{N}(\dv{N}("true"), \dv{N}("false"))`
-(ClosedEntail.lean). -/
+(ClosedEntail.lean). `collNoJunk` is a collection sort's no-junk item, read from the least fixed
+point kk:t34-collection-values `[ruling.kore]` (2)(a) states at it (CollEntail.lean). -/
 inductive ConsDatum where
   | fn (N : String) (g : KoreAML.Gen)
   | inj (N : String) (g : KoreAML.Gen)
@@ -556,6 +558,7 @@ inductive ConsDatum where
   | coh (A B C : String)
   | noJunkSeq
   | boolClosed (N : String)
+  | collNoJunk (map : Bool) (S K V u e cc : String)
 
 def ConsDatum.item : ConsDatum → KoreAML.Item
   | .fn N g => KoreAML.Cons.funItem N g
@@ -564,6 +567,8 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .coh A B C => KoreAML.Cons.cohItem A B C
   | .noJunkSeq => ClosedEntail.seqNoJunkItem
   | .boolClosed N => patItem "bool-closed" "Bool-Closed" (ClosedEntail.boolClosedPat N)
+  | .collNoJunk map S K V u e cc =>
+    patItem s!"no-junk {S}" "Coll-NoJunk" (CollEntail.noJunkPat map S K V u e cc)
 
 def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .fn N g => ConsEntail.funPremises N g
@@ -572,6 +577,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .coh A B C => ConsEntail.cohPremises A B C
   | .noJunkSeq => [ClosedEntail.seqMuPrem]
   | .boolClosed N => [ClosedEntail.boolOrPrem N]
+  | .collNoJunk map S K V u e cc => [CollEntail.muPrem map S K V u e cc]
 
 /-- **A datum's premises entail its item**, in every model of definedness. -/
 theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -582,10 +588,12 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
   | .noJunkSeq, h => ClosedEntail.seqNoJunk_entailed hD (h _ (List.mem_singleton_self _))
   | .boolClosed _, h => ClosedEntail.boolClosed_entailed hD (h _ (List.mem_singleton_self _))
+  | .collNoJunk .., h => CollEntail.noJunk_entailed hD (h _ (List.mem_singleton_self _))
 
 /-- The generator data of `c`, as `consItemsK` enumerates its constructor items: per constructor
 sort, Fun, Inj and Dist (both orders) of its generators that are no open generator, then the
-coherence triangles of every chain of `subsorts`, K's no-junk item and Bool's closure. -/
+coherence triangles of every chain of `subsorts`, K's no-junk item, Bool's closure, and the no-junk
+item of each collection sort (`collItems`' label and `CollEntail.collNoJunk_eq`'s names). -/
 def consData (c : Semantics) : List ConsDatum :=
   let n := c.sortName
   let perSort := (consSorts c).flatMap fun N =>
@@ -594,7 +602,9 @@ def consData (c : Semantics) : List ConsDatum :=
       (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
   let coh := c.subsorts.flatMap fun (a, b) =>
     (c.subsorts.filter (·.1 == b)).map fun (_, e) => ConsDatum.coh (n a) (n b) (n e)
-  perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)]
+  let colls := c.allColls.map fun k => ConsDatum.collNoJunk (CollEntail.kindHasVal k.kind) (n k.sort)
+    (n k.key) (n (valSort k)) (c.symName k.unit) (c.symName k.elem) (c.symName k.concat)
+  perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
@@ -680,7 +690,7 @@ theorem readingsFull_of_reading {k : Kore.Definition} {Rs : List Spec.ReadingId}
 theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
     {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {C : Spec.ConvReading} (hC : C ∈ Cs)
     {ψ : KoreAML.Item} (h : ψ ∈ Spec.convReadingItems k C) : Spec.readingsFull k Rs Cs Hs ψ.pat :=
-  Or.inr ⟨C, hC, Or.inl ⟨ψ, h, rfl⟩⟩
+  Or.inr (Or.inl ⟨C, hC, Or.inl ⟨ψ, h, rfl⟩⟩)
 
 /-- The finite sentences of the text's theory by source: `spec` (the kept written sentences),
 `conv` (the conventions in `specFull`), then each chosen finite reading by its key. -/

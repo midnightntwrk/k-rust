@@ -11,6 +11,9 @@
   - its axioms, translated by the same `trAxiom` at the same positions, minus
     - those whose attributes include `simplification`: claims, kk:t217-simp-ens;
     - the rewrite axioms as written: they enter restricted (kk:t02-step-successors (1), (3)), in `SpecConv.lean`;
+    - the equation axioms as written (`eqnHead?`, the key of kk:t12-eq-priority-owise
+      `[ruling.kore]`): they enter under the priority restriction of equations, in `SpecConv.lean`
+      (`eqSpec`), each the written axiom where no equation axiom of its function has a smaller number;
     - those of a ruled erratum form (`errata`): kk:t35-set-concat-overlap. The drop is by the
       sentence's form, whoever wrote the text: KCore reads any KORE text, and no theorem rests on
       provenance. The evidence that a compiler writes the form is a field no definition reads.
@@ -307,11 +310,35 @@ def isRewrite : Kore.Pattern → Bool
   | .rewrites .. => true
   | _ => false
 
+/-- The function an equation axiom is of, by the key of kk:t12-eq-priority-owise `[ruling.kore]`,
+"The priority restriction of equations": the axiom's pattern is
+`\implies{R}(P, \equals{S,R}(f(T̄), Q))`, `f` declared with `function{}()`, and the axiom has no
+`simplification` attribute. No other attribute is read. -/
+def eqnHead? (k : Kore.Definition) (ax : Kore.Axiom) : Option SymDecl :=
+  if hasAttr ax.attributes "simplification" then none else
+  match ax.pattern with
+  | .implies R _ (.equals _ R' (.app f _ _) _) =>
+    if R' = R then
+      (symDecls k).find? (fun d => d.name = f.ident.name && hasAttr d.attrs "function")
+    else none
+  | _ => none
+
+/-- A bare `\equals` is no equation axiom: the errata's and the held-open forms (`idemHead?`) are
+none, so `dropOf?`'s order between them and the equation axioms decides nothing. -/
+theorem eqnHead?_equals (k : Kore.Definition) (ax : Kore.Axiom) {a b : Kore.KSort}
+    {p q : Kore.Pattern} (h : ax.pattern = .equals a b p q) : eqnHead? k ax = none := by
+  unfold eqnHead?; rw [h]; split <;> rfl
+
 /-- Why `spec` leaves an axiom out: the id of the ruling, or `none` if it keeps it. A rewrite axiom
-that is no claim is left out as written and enters restricted (kk:t02-step-successors (1), (3): `SpecConv.lean`). -/
+that is no claim is left out as written and enters restricted (kk:t02-step-successors (1), (3): `SpecConv.lean`).
+So is an equation axiom (`eqnHead?`): it enters with its premise restricted to where no equation
+axiom of its function of a smaller number applies (kk:t12-eq-priority-owise `[ruling.kore]`;
+`SpecConv.lean`'s `eqSpec`), which is the written axiom where it has no such sibling
+(`eqAxiom?_alone`). -/
 def dropOf? (k : Kore.Definition) (ad : AxiomDecl) : Option String :=
   if hasAttr ad.ax.attributes "simplification" then some "kk:t217-simp-ens"
   else if isRewrite ad.ax.pattern then some "kk:t02-step-successors"
+  else if (eqnHead? k ad.ax).isSome then some "kk:t12-eq-priority-owise"
   else match (errata.find? (·.form.matches k ad.ax)).map (·.ruling) with
     | some r => some r
     | none => (heldOpen.find? (·.form.matches k ad.ax)).map (·.entry)

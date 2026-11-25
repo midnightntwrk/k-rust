@@ -15,7 +15,11 @@ use kink_flow::{
     search::{RunOptions, run},
 };
 use serde_json::Value;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 const FLOW: &str = "[spec]\nentry = \"deep.k\"\nmain_module = \"DEEP\"\nsyntax_module = \
                     \"DEEP-SYNTAX\"\n\n[[program]]\nid = \"add\"\nfile = \"programs/add.deep\"\n";
@@ -42,10 +46,14 @@ fn fixture(depth: usize) -> PathBuf {
     fixture_with(&depth.to_string(), depth, MUTATIONS)
 }
 
+/// A fresh flow directory of its own: tests run in parallel and several build the same depth's
+/// fixture, so each call's directory is numbered, never one another call removes.
 fn fixture_with(name: &str, depth: usize, mutations: &str) -> PathBuf {
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-deep-rules-{}", std::process::id()))
-        .join(name);
+        .join(format!("{name}-{call}"));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("programs")).unwrap();
     fs::write(dir.join("FLOW.toml"), FLOW).unwrap();

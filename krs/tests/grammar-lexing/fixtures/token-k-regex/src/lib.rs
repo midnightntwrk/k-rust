@@ -1,6 +1,7 @@
 //! `Name`'s regex is the text of K's own `#LowerId` token, which K declares
-//! at `prec(2)`. K keys a regex token by its text, so at the default `prec`
-//! Java K reports inconsistent token precedence and k-rust fails to load.
+//! at `prec(2)`. At the default `prec` the text is valid K and k-rust accepts
+//! it, but K 7.1.337's kompile keys a regex token by its text and reports
+//! inconsistent token precedence, so KRS refuses it.
 
 use k::KItem;
 use k::builtin::KSequence;

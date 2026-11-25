@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c21-t409-equation (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C21-T409-EQUATION"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with
+priority{}("-1"); e', f(X0) = c where X0 is a, with no priority mark; the rewrite axiom
+d => f(a). Each constant denotes one element, and no two share one.
+e's form. Its priority attribute's string is not one or more digits only:
+kk:t409-priority-not-numeral's form, which covers equation axioms of a function symbol since its
+widening (reason (6); [ruling.kore], "The exact form of the point"). e' has 50
+(kk:t12-eq-priority-owise [ruling.kore]: neither mark, 50), and its premise holds with e's at a:
+"Where it bears on an equation axiom r of f" is met.
+The readings ([ruling.kore], read of the equation):
+- unread-is-50: e has 50, a tie with e'; neither restricts the other, both hold at a and state
+  b and c, two elements, and f carries function{}(): the text has no model there
+  (kk:t248-owise-beside-prio200's and kk:t210-eq-several-owise's rule for a tie that disagrees);
+- as-integer: e has -1, below 50; e restricts e' at a: f(a) = b, and d steps to b;
+- unstated: e has a number no sentence names; below 50 the end is {b}, at 50 no model, above 50
+  e' restricts e and f(a) = c, so d steps to c.
+The readings give the ends {b}, {c} and no model, which differ, so the end is t409's open point,
+open("kk:t409-priority-not-numeral") (../SCHEMA.md 2.3, `open`).
+'''
+
+[end]
+open = "kk:t409-priority-not-numeral"

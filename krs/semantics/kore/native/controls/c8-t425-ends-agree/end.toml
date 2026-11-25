@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c8-t425-ends-agree (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C8-T425-ENDS-AGREE"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+owise{}() and priority{}("40"); e2, f(X0) = c where X0 is a, with priority{}("50"); the rewrite
+axioms d => f(a), b => e and c => e. Each constant denotes one element, and no two share one.
+It is kk:t425-eq-owise-beside-another-priority's text with two rewrite axioms added, b => e and
+c => e.
+The point bears at f(a). e1 is of t425's form ([ruling.kore], "The form"), its candidates 40 and
+200; e2's 50 lies in [40, 200], and both premises hold at a: "Where it bears" is met, and the
+value of f(a) differs between the candidates: with 40, e1 holds and restricts e2, f(a) = b; with
+200, e2 holds and restricts e1, f(a) = c (kk:t12-eq-priority-owise [ruling.kore]'s priority
+restriction, as t425's two readings state).
+The end. Under kk:t02-step-successors's conventions, d steps to the element f(a) denotes, so to
+b under priority-attribute and to c under priority-owise; b and c each step to e, and e has no
+successor, no rewrite axiom's left side holding it. Both readings give the end {e}. An open
+point stands only where its readings give different ends (../SCHEMA.md 2.3, `open`), so none
+stands here, and the end is {Lble{}()}.
+What this control tells. The readings part at the point, so a reading that opens wherever the
+value at the point differs, rather than the ends, answers open here.
+'''
+
+[end]
+finals = ["Lble{}()"]

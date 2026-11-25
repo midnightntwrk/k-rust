@@ -2067,6 +2067,53 @@ fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
     }
 }
 
+/// `FP-A2`'s "failed" rests on the default reading of mint-literal-out-of-range: the default-mode
+/// proof says it took the reading `residue`, and under `--strict-readings` the claim is
+/// indeterminate, not failed.
+#[test]
+fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
+    let claim = "claim <k> step(X) => done() ... </k> requires X ==K 511p8";
+    let source = format!("{MINT_SPELLINGS}module FP-A2\n  imports FP\n  {claim}\nendmodule\n");
+    let run = |extra: &[&str]| {
+        let (root, definition) = fixture();
+        fs::write(&definition, &source).unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kprove",
+                definition.to_str().unwrap(),
+                "--main-module",
+                "FP-A2",
+                "--definition-module",
+                "FP",
+            ])
+            .args(extra)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        let verdict = stdout
+            .lines()
+            .find_map(|line| line.strip_prefix("claim #1: "))
+            .unwrap_or_else(|| panic!("no verdict in {stdout}\n{stderr}"))
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .to_owned();
+        (verdict, format!("{stdout}\n{stderr}"))
+    };
+    let (verdict, output) = run(&[]);
+    assert_eq!(verdict, "failed", "{output}");
+    assert!(
+        output.contains("took the reading residue of the open parameter mint-literal-out-of-range"),
+        "{output}"
+    );
+    let (verdict, output) = run(&["--strict-readings"]);
+    assert_eq!(verdict, "indeterminate", "{output}");
+    assert!(!output.contains("took the reading"), "{output}");
+}
+
 /// The load-time literals of a sort hooked `INT.Int` under its own name are read by the hook:
 /// `#token("07", "MyInt")` and `#token("7", "MyInt")` are one term, so the claim that `07`
 /// reaches `done()` is disproved by the certified `bad()` state.
@@ -25087,38 +25134,84 @@ fn kcompile_claims_initializers_of_disjoint_literal_collections_total() {
     }
 }
 
-/// A token production conflicts with `Int`'s identical lexeme only in a view that contains
-/// both: the upstream `checks/invalidPrec.k` module, which imports nothing, compiles, and the
-/// same production beside `imports INT-SYNTAX` is rejected (docs/compatibility.md, "Grammar
-/// scope of token precedence").
+/// `syntax Foo ::= r"[0-9]+" [token]` compiles alone (the upstream `checks/invalidPrec.k`,
+/// kk:t428-token-two-prec) and beside `imports INT-SYNTAX` (kk:t429-token-two-prec-int-syntax,
+/// settled, per-production: each token production keeps its own precedence; the pinned kompile's
+/// "Inconsistent token precedence detected." is a frontend difference, and this was refused
+/// before). Alone, a digit string is a `Foo`; beside `Int`'s `r"[0-9]+" [prec(2)]`, which is
+/// tried first, it is an `Int` in programs and in rules, and `Foo`'s production yields no token
+/// (docs/compatibility.md, "Grammar scope of token precedence").
 #[test]
-fn kcompile_judges_token_precedence_in_the_module_s_own_view() {
-    for (imports, accepted) in [("", true), ("  imports INT-SYNTAX\n", false)] {
-        let (root, definition) = fixture();
-        fs::write(
-            &definition,
-            format!(
-                "module INVALIDPREC\n{imports}  syntax Foo ::= r\"[0-9]+\" [token]\nendmodule\n"
-            ),
+fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
+    let source = |imports: &str, rest: &str| {
+        format!(
+            "module INVALIDPREC\n{imports}  syntax Foo ::= r\"[0-9]+\" [token]\n{rest}endmodule\n"
         )
-        .unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-            .arg("kcompile")
-            .arg(&definition)
-            .args(["--main-module", "INVALIDPREC", "--output-directory"])
-            .arg(root.join("compiled"))
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
+    };
+    let run = |source: &str, sort: &str| {
+        krun_source(
+            source,
+            &[
+                "--main-module",
+                "INVALIDPREC",
+                "--sort",
+                sort,
+                "--expression",
+                "12",
+            ],
+        )
+    };
+    let int_syntax = "  imports INT-SYNTAX\n";
+    for (imports, sort) in [("", "Foo"), (int_syntax, "Int"), (int_syntax, "K")] {
+        let output = run(&source(imports, ""), sort);
+        let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.success(), accepted, "{imports:?}: {stderr}");
-        assert_eq!(
-            stderr.contains("Inconsistent token precedence detected."),
-            !accepted,
-            "{imports:?}: {stderr}"
+        assert!(output.status.success(), "{imports:?} {sort}: {stderr}");
+        assert!(
+            !stderr.contains("Inconsistent token precedence"),
+            "{stderr}"
         );
-        fs::remove_dir_all(root).unwrap();
+        let token = if imports.is_empty() {
+            r#"\dv{SortFoo{}}("12")"#
+        } else {
+            r#"\dv{SortInt{}}("12")"#
+        };
+        assert!(stdout.contains(token), "{imports:?} {sort}: {stdout}");
     }
+
+    // Foo's production yields no token where Int's is in view: a program of sort Foo does not
+    // parse.
+    let output = run(&source(int_syntax, ""), "Foo");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("could not parse program as Foo")
+            && stderr.contains("unexpected token '12'")
+            && stderr.contains("of sort Int, not as r\"[0-9]+\" (prec(0)) of sort Foo"),
+        "{stderr}"
+    );
+
+    // The rule parser reads the rule's `12` as an Int: it rewrites the program's Int `12`.
+    let stdout =
+        String::from_utf8_lossy(&run(&source(int_syntax, "  rule 12 => 13\n"), "K").stdout)
+            .into_owned();
+    assert!(stdout.contains(r#"\dv{SortInt{}}("13")"#), "{stdout}");
+
+    // A digit literal where only a Foo stands has no reading in a rule.
+    let output = run(
+        &source(
+            int_syntax,
+            "  syntax KItem ::= foo(Foo)\n  rule foo(12) => .K\n",
+        ),
+        "K",
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("could not parse rule")
+            && stderr.contains("of sort Int, not as r\"[0-9]+\" (prec(0)) of sort Foo"),
+        "{stderr}"
+    );
 }
 
 /// `kcompile` of `source` with the compile options `options` (modules, include directories) into

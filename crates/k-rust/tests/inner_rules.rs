@@ -3190,31 +3190,33 @@ endmodule
     assert!(!error.to_string().contains("write it `"), "{error}");
 }
 
+/// Two token productions of one regular expression at two precedences are valid, each at its own
+/// precedence (kk:t429-token-two-prec-int-syntax, settled, per-production; this was refused as
+/// "Inconsistent token precedence detected."). The higher precedence is tried first, so the rule
+/// grammar reads a digit string as an `Int`, and `Foo`'s production yields no token: a digit
+/// string where only a `Foo` stands does not parse, whatever the parse expects there.
 #[test]
-fn reference_invalid_prec_is_rejected_without_any_rule_bubble() {
+fn reference_invalid_prec_reads_a_digit_string_in_a_rule_as_the_higher_precedence_token() {
     let source = include_str!("fixtures/reference/inner/tokens/invalidPrec.k");
-    let error = resolve_rule_bubbles(&lowered(source)).unwrap_err();
-    assert!(matches!(
-        error,
-        RuleError::InconsistentTokenPrecedence {
-            ref declarations,
-            ..
-        } if declarations.len() == 2
-    ));
+    let body = only_rule_body(&resolve_rule_bubbles(&lowered(source)).unwrap());
+    assert!(body.contains("#token(\"12\",\"Int\")"), "{body}");
+    assert!(!body.contains("\"Foo\""), "{body}");
+
+    // The token `12` is an `Int` where the rule expects a `Foo`, so the rule has no reading.
+    let message = resolve_rule_bubbles(&lowered(
+        "module MAIN
+  syntax Foo ::= r\"[0-9]+\" [token]
+  syntax Int ::= r\"[0-9]+\" [prec(2), token]
+  syntax KItem ::= foo(Foo) [symbol(foo)]
+  rule foo(12) => .K
+endmodule
+",
+    ))
+    .unwrap_err()
+    .to_string();
     assert!(
-        error
-            .to_string()
-            .starts_with("Inconsistent token precedence detected.")
-    );
-    assert!(
-        error
-            .to_string()
-            .contains("syntax Foo ::= r\"[0-9]+\" [token]")
-    );
-    assert!(
-        error
-            .to_string()
-            .contains("syntax Int ::= r\"[0-9]+\" [prec(2), token]")
+        message.contains("unexpected sort Int; expected a subsort of Foo"),
+        "{message}"
     );
 }
 

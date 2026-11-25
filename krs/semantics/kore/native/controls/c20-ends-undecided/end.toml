@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c20-ends-undecided (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C20-ENDS-UNDECIDED"
+argument = '''
+The text: kk:t425-eq-owise-beside-another-priority's text, with the axioms stating that a is
+apart from the others and that b and c are apart left out: d is apart from b and from c, and no
+sentence states whether b and c share an element.
+The readings. As in t425 ([ruling.kore], its two readings): priority-attribute gives f(a) = b,
+priority-owise f(a) = c; d steps to b, or to c, and neither has a successor (d's left side holds
+neither, the text's \not(\and(b, d)) and \not(\and(c, d))). The ends are {b} and {c}.
+Whether they differ. In a model where b and c denote one element the two ends are one set, and in
+one where they denote two the ends differ: which holds is the fact the text leaves unstated.
+t425's point is open only where its readings give different ends (../SCHEMA.md 2.3, `open`), and
+here that rests on a missing apart fact, as kk:t423-unstated-fact-conditional-end's ends do; a
+conditioned end is due, which no executor carries before its normal form is ruled.
+The end, an interim. The shared rule of KCore and k-rust-a8 (NORTH-STAR): where whether the
+readings' end sets differ cannot be decided, the answer is unsupported, never open. kore.k's
+ticket for it is KK-EQ-ENDS-UNDECIDED, which retires with the conditioned ends.
+'''
+
+[end]
+unsupported = "KK-EQ-ENDS-UNDECIDED"

@@ -136,7 +136,10 @@ import KcoreSpec.Statements
 import KcoreSpec.SoundDefs
 import KcoreSpec.Sound
 import KcoreSpec.TieCheck
+import KcoreSpec.CollEntail
+import KcoreSpec.CollDistinct
 import KcoreSpec.SpecConv
+import KcoreSpec.SortedStep
 import KcoreSpec.Rename
 import KcoreSpec.Spec
 import KcoreSpec.Step

@@ -7,7 +7,9 @@
     listed whole (`*_complete` below);
   - the held-open forms' entries and the readings that hold them (`heldOpen`), the errata's rulings
     (`errata`);
-  - `clashKeys` over the clashes of SpecConv's examples, `unreadKeys` and `setVarKeys`.
+  - `clashKeys` and `eqClashKeys` over the clashes of SpecConv's examples (owise beside one number,
+    and two numbers with and without owise, where `eqClashKeys` cites its entry alone), `unreadKeys`,
+    `nonExecKeys` and `setVarKeys`.
   The ids a definition's items carry (`dropOf?`, `domainAxioms`, `paramOpen`, `convSentences`'
   labels) are literals in the sources, which test/kkids.py reads too.
   `--run` prints one line per id: the place it comes from, a tab, the id.
@@ -32,7 +34,8 @@ theorem hookReadingIds_complete (r : HookReadingId) : r ∈ hookReadingIds := by
 /-- Every conventions' reading. -/
 def convReadings : List ConvReading :=
   [.appliedRuleBlocks, .undefinedRhsDoesNotBlock, .kFreeSequences, .ctorOneValue, .ctorDefined,
-   .overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten]
+   .overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten,
+   .eqNonExecInOrder, .eqNonExecOutsideOrder]
 
 theorem convReadings_complete (r : ConvReading) : r ∈ convReadings := by cases r <;> decide
 
@@ -62,6 +65,8 @@ def emitted : List (String × String) :=
   heldOpen.flatMap (fun h => h.heldBy.map ("heldOpen.heldBy", ·)) ++
   errata.map (("errata.ruling", ·.ruling)) ++
   clashExamples.flatMap (fun (ns, ow) => (clashKeys ns ow).map ("clashKeys", ·)) ++
+  clashExamples.flatMap (fun (ns, ow) => (eqClashKeys ns ow).map ("eqClashKeys", ·)) ++
+  nonExecKeys.map ("nonExecKeys", ·) ++
   unreadKeys.map ("unreadKeys", ·) ++
   setVarKeys.map ("setVarKeys", ·)
 

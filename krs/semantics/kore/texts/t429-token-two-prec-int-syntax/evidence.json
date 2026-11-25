@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t429-token-two-prec-int-syntax.k": "26189c2eca4d05043128bb1e7ef72f5af0dbb3f7a480ad9a1cb0c81db0cc49c9"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t429-token-two-prec-int-syntax.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(NIXSTORE/include/kframework/builtin/domains.md)\n\tLocation(1210,18,1210,52)\n\t1210 |\t  syntax Int ::= r\"[0-9]+\" [prefer, token, prec(2)]\n\t     .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT429-TOKEN-TWO-PREC-INT-SYNTAX-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T429-TOKEN-TWO-PREC-INT-SYNTAX as default.",
+  "release": "K v7.1.337"
+ }
+}
