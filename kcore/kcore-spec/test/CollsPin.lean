@@ -8,8 +8,11 @@
   n = 0, m = 1 with (b)'s right unit (`CollAxEntail.CollAxDatum.entailed`, the checker
   `TieCheck.collAxEntailed`), and the three unit-split items from (a), (b)'s left unit and
   associativity, (c) at 0 and n + m and the unit's one-value sentence (`CollTerms.unitSplit_of`);
-  the other 7 (the atom and the decomposition items) wait on their lemmas from (a)-(c). When they are derived,
-  this pin becomes `0 uncertified`; it must never go back up.
+  List's two atom items and its decomposition item from (a), (b), (c) and, for the decomposition,
+  the one-value sentences of the element and the concatenation (`CollAxList.elemAtom_of`,
+  `elemAtomBack_of`, `decomp_of`). The other 4 (Set's and Map's atom and decomposition items) wait
+  on their lemmas from (a)-(c). When they are derived, this pin becomes `0 uncertified`; it must
+  never go back up.
 
   It reads the kompiled text outside the repository (the catalogue commits `empty-module`'s key and
   `.k` text, not its `definition.kore`), so it is a stage 2 check and fails where the artifact is
@@ -39,7 +42,7 @@ def collsUncertified (path : String) : IO (List String) := do
       let X := consIndex c
       pure (((collItems c).filter fun it => own k c it.pat && !(witnessItem G X k c it).isSome).map (·.rule))
 
-/-- info: uncertified 7: Coll-NoJunk 0, Coll-Axiom 7 -/
+/-- info: uncertified 4: Coll-NoJunk 0, Coll-Axiom 4 -/
 #guard_msgs in
 #eval do
   let u ← collsUncertified emptyModule
