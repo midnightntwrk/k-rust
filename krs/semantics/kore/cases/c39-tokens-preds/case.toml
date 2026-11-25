@@ -7,6 +7,7 @@ start_sort = "Pgm"
 [inputs]
 PGM = { "$file" = "kore.pgm" }
 
-# The ruling is settled: kore.k's end is done(Fs), Fs its finals.
-[expect]
-ends = ["<k> done(ij(10, 11, ap(7, bv(true) ; bv(false) ; bv(true) ; bv(false) ; bv(false) ; bv(false) ; .Ts)) ; ij(14, 11, tk(14, \"z\")) ; .Ts) </k>"]
+# The ruling is unsettled, and the answer of the reading rest is prose: no list of ends states every
+# end the ruling admits, so the case states no expectation. A pattern of PATTERNS.toml states each
+# of the readings element and no-value, which `kink-flow query` asks. No pattern states rest, whose
+# answer is no one end.
