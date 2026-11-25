@@ -98,7 +98,9 @@ endmodule
 /// AM-3 and AM-7 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the
 /// pick as a step's result (`ord`, `upd`, `dec`, `rpl`, `add`), as a condition whose rule then
 /// gives way to its `owise` rule (`cnd`), and as an operand a decided `#if` discards, whose
-/// definedness alone is read (`skip`, a `suspend`ed evaluation).
+/// definedness alone is read (`skip`, a `suspend`ed evaluation). `upd` and `skip` read
+/// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
+/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes.
 const GAP: &str = r#"
 module MAIN
   imports INT
@@ -135,11 +137,11 @@ module MAIN
   rule fnd(I) => done(findString("abc", "a", I))
   rule rpl(I) => done(replaceAtBytes(b"\x01\x02\x03", I, b"\x00\x00"))
   rule ord(S) => done(ordChar(S))
-  rule upd(I) => done(ListItem(1) [ I <- 0 ])
+  rule upd(I) => done(Base2String(1, I))
   rule dec(B) => done(decodeBytes("UTF-8", B))
   rule cnd(S) => done(1) requires ordChar(S) ==Int 0
   rule cnd(_) => done(2) [owise]
-  rule skip(I) => done(#if true #then 1 #else size(ListItem(1) [ I <- 0 ]) #fi)
+  rule skip(I) => done(#if true #then 1 #else lengthString(Base2String(1, I)) #fi)
   rule add(X, Y) => done(BN128Add(g1(0, 0), g1(X, Y)))
 endmodule
 "#;
@@ -230,10 +232,10 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, "rpl(-1)"),
     program("outside-domain", GAP, "add(1, 3)"),
     program("outside-domain", GAP, r#"ord("ab")"#),
-    program("outside-domain", GAP, "upd(5)"),
+    program("outside-domain", GAP, "upd(1)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
     program("outside-domain", GAP, r#"cnd("ab")"#),
-    program("outside-domain", GAP, "skip(5)"),
+    program("outside-domain", GAP, "skip(1)"),
 ];
 
 /// Programs beside each probe whose value of the class is determined, and programs whose value
@@ -279,9 +281,9 @@ const CONTROLS: &[Program] = &[
     program("outside-domain", GAP, "fnd(0)"),
     program("outside-domain", GAP, "rpl(0)"),
     program("outside-domain", GAP, r#"ord("a")"#),
-    program("outside-domain", GAP, "upd(0)"),
+    program("outside-domain", GAP, "upd(10)"),
     program("outside-domain", GAP, r#"cnd("a")"#),
-    program("outside-domain", GAP, "skip(0)"),
+    program("outside-domain", GAP, "skip(10)"),
 ];
 
 /// Programs whose run reads a value of a class, or a site, the chooser exempts ([`EXEMPT`]).

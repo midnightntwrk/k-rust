@@ -4178,6 +4178,40 @@ fn leaves_results_above_the_result_bound_unfolded() {
     );
 }
 
+/// `1 ^Int -3` is the open point int-pow-negative (kk:t202-int-pow-negative): its value `1` is
+/// the reading `integer-power`'s, a hypothesis no emitted definition may state, so the fold,
+/// which runs withholding every reading, leaves it as written, even where the compile itself
+/// runs in a default-mode scope; `1 ^Int 3` folds.
+#[test]
+fn leaves_a_power_at_a_negative_exponent_unfolded() {
+    let source = |exponent: &str| {
+        format!(
+            r#"
+            module MAIN
+              syntax Int [hook(INT.Int)]
+              syntax Int ::= r"[\\+\\-]?[0-9]+" [token]
+              syntax Int ::= "result" [function, symbol(result)]
+              syntax Int ::= Int "^Int" Int [function, hook(INT.pow), symbol(powInt)]
+              rule result => 1 ^Int {exponent}
+            endmodule
+            "#
+        )
+    };
+    for scope in [None, Some(k_rust_backend::open_point::ReadingMode::Default)] {
+        let _scope = scope.map(k_rust_backend::open_point::ReadingScope::enter);
+        assert_eq!(
+            Printer::new().print_term(&constant_folded_right_hand_side(&source("-3"))),
+            r#"powInt(#token("1","Int"),#token("-3","Int"))"#,
+            "{scope:?}"
+        );
+        assert_eq!(
+            Printer::new().print_term(&constant_folded_right_hand_side(&source("3"))),
+            r#"#token("1","Int")"#,
+            "{scope:?}"
+        );
+    }
+}
+
 /// `String2Id` (`STRING.string2token`) of a literal folds to the token of the result sort whose
 /// text is the string, and `Id2String` (`STRING.token2string`) of a token to its text. Both
 /// sorts have literals (`token`), so the emitted definition holds their domain values.

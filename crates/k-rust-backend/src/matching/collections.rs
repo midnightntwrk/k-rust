@@ -3240,11 +3240,12 @@ impl ClosedMapImplicationProblem<'_> {
 /// solve for the base list.
 ///
 /// It holds only where every `L` the pattern ranges over is updated at one of its indices:
-/// outside them the update is class `outside-domain` (`L[I <- V]` past the end is `\bottom` in
-/// some models and any list in others), so in a model where the update of a shorter `L` is the
-/// subject, the pattern matches it. Only an execution takes k-rust's `\bottom` there, so the
-/// refutation is made only in one, and it rests on that pick, which it marks; every other
-/// evaluation leaves the match undecided.
+/// outside them the update is the open point list-off-range (kk:t356-list-off-range: K's text
+/// states neither a value nor its absence there), so under a reading that gives the update of a
+/// shorter `L` a value, the pattern may match the subject, whatever the element at `I`. So the
+/// refutation is made only under the reading `no-value`, which a default-mode run takes and
+/// records (`open_point::decides_symbolically`); a strict run and work that holds in every
+/// reading leave the match undecided.
 pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     let TermKind::Application {
         symbol, arguments, ..
@@ -3264,13 +3265,12 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     };
     // At a `total` symbol the update outside the indices of `L` is some list, which no
     // evaluation takes, so the pattern may match any list.
-    if crate::evaluation::current() != crate::evaluation::EvaluationMode::Execution
-        || symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
-    {
+    if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total) {
         return false;
     }
-    // false only declines to refute the match; a stop is minted again by the caller's next poll.
-    let refuted = match evaluate_hook(
+    // false only declines to refute the match (an open point a strict run stops at included,
+    // which the scope records); a stop is minted again by the caller's next poll.
+    let conflicts = match evaluate_hook(
         "LIST.update",
         &[subject.clone(), index.clone(), value.clone()],
     ) {
@@ -3284,15 +3284,14 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
             false
         }
     };
-    if refuted {
-        crate::path_facts::note(crate::path_facts::PathFact::ChosenValue(
-            crate::builtin::ChosenValue::new(
-                "LIST.update".into(),
-                crate::builtin::ChosenClass::OutsideDomain,
-            ),
-        ));
-    }
-    refuted
+    // Every refutation rests on the update of a shorter `L` having no value: the reading
+    // `no-value`, which only a default-mode run takes, recording it. A subject that is its own
+    // update is matched by value and takes none.
+    let point = crate::open_point::OpenPoint::LIST_OFF_RANGE;
+    let reading = crate::open_point::chosen_reading(point, false);
+    conflicts
+        && reading == Some(crate::open_point::NO_VALUE)
+        && crate::open_point::decides_symbolically(point, &[reading])
 }
 
 pub(super) enum PairRemainder {

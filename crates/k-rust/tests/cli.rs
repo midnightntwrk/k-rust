@@ -9710,7 +9710,9 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "INT.pow",
         &["Int", "Int"],
         "Int",
-        &[&["-3", "41"], &["-1", "-5"], &["7", "0"]],
+        // A negative exponent is the open point int-pow-negative, which the fold never reads
+        // (`leaves_a_power_at_a_negative_exponent_unfolded` in `kompile_passes`).
+        &[&["-3", "41"], &["-1", "5"], &["7", "0"]],
     ),
     (
         "INT.powmod",
@@ -15064,14 +15066,16 @@ endmodule
 /// A partial hook whose description covers only some arguments says nothing of the others, so
 /// `\bottom` and every value of its sort are models there (class `outside-domain`): no claim is
 /// proven from k-rust's `\bottom`. Each `owise` claim holds only in the models that take the
-/// application as undefined, and stays undecided at every scoped site (`L[I <- V]` past the
-/// end, `range`, `updateList` past the end and at a negative index, `ordChar`, `String2Int` and
-/// `String2Base` off their syntax, either radix hook outside `2..36`, `decodeBytes` of an
+/// application as undefined, and stays undecided at every scoped site (`ordChar`, `String2Int`
+/// and `String2Base` off their syntax, either radix hook outside `2..36`, `decodeBytes` of an
 /// invalid sequence, a partial `String2Token` naming no element, `replaceAtBytes` at a negative
 /// index whose end is an index). So do the claims that hold only vacuously, from a `requires`
-/// that holds such an application, even under `--allow-vacuous`. The controls stay proven: an
-/// in-range update and replacement, and the sites whose description excludes every value
-/// (`L[I]` past the end, `makeList` of a negative length, `chrChar` of a non-code-point) or
+/// that holds such an application, even under `--allow-vacuous`. `L[I <- V]` past the end,
+/// `range`, `updateList` past the end and at a negative index, `L[I]` past the end and
+/// `makeList` of a negative length are the open point list-off-range (kk:t356-list-off-range):
+/// a default-mode proof takes its `no-value` and proves their claims, and a strict one proves
+/// none of the first three's. The controls stay proven: an in-range update and replacement,
+/// and the sites whose description excludes every value (`chrChar` of a non-code-point) or
 /// whose undefinedness the text states (`/Int` by zero, `replaceAtBytes` whose end is below 0 or
 /// past the length), where `\bottom` is determined. The claim that `gu(L, 5)`
 /// reaches some result (`upd-some`) holds in every model, the yes one where the update has a
@@ -15142,12 +15146,33 @@ endmodule
         include_str!("fixtures/outside-domain.k")
     );
     let (verdicts, output) = order_claim_verdicts(&source, "OUTSIDE", "OUTSIDE-SPEC");
-    for claim in [
+    // The `LIST` updates and ranges off the list are the open point list-off-range
+    // (kk:t356-list-off-range), no class: a default-mode proof takes its `no-value`, proves the
+    // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
+    let list_off_range = [
         "upd-owise",
         "upd-negative",
         "rng-owise",
         "ul-owise",
         "ul-negative",
+    ];
+    for claim in list_off_range {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+    }
+    assert!(
+        output.contains("took the reading no-value of the open parameter list-off-range"),
+        "{output}"
+    );
+    let (strict, strict_output) =
+        claim_verdicts_with(&source, "OUTSIDE", "OUTSIDE-SPEC", &["--strict-readings"]);
+    for claim in list_off_range {
+        assert_undecided(&strict, claim, &strict_output);
+    }
+    for claim in [
         "ord-owise",
         "s2i-owise",
         "s2base-owise",
@@ -15217,12 +15242,12 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in [
-        "vac-upd", "vac-rng", "vac-ord", "vac-rpl", "vac-ss", "vac-fnd", "vac-rfnd",
-    ] {
+    for claim in ["vac-ord", "vac-rpl", "vac-ss", "vac-fnd", "vac-rfnd"] {
         assert_undecided(&verdicts, claim, &output);
     }
-    for claim in ["vac-get", "vac-fnd-end"] {
+    // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
+    // false, as `L[5]`'s.
+    for claim in ["vac-upd", "vac-rng", "vac-get", "vac-fnd-end"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",

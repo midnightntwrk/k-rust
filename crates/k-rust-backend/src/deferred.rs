@@ -905,9 +905,15 @@ fn evaluate_pure_hook(
     #[cfg(test)]
     tests::HOOK_EVALUATIONS.with(|count| count.set(count.get() + 1));
     let marker = crate::path_facts::marker();
+    let answered = crate::open_point::answered();
     let (result, hooks) =
         crate::provided_hooks::capture(|| evaluate_in_definition(application, definition));
     let result = result?;
+    // An evaluation that answered an open point is not kept: its answer is the reading scope's,
+    // which a read it served in another scope would not take or stop at (`crate::open_point`).
+    if crate::open_point::answered() != answered {
+        return Ok(result);
+    }
     let facts = crate::path_facts::since(marker);
     // `SUBSTITUTION.substOne` is `impure` (substitution.md), so it is never kept here: each
     // application is evaluated, and noted, where it is read.
@@ -1342,6 +1348,11 @@ fn ceil_equation(
         _ => &[],
     };
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
+    // A ceil equation of a power at an exponent that may be negative states an open point's
+    // reading (`builtin::ceil_equations_may_state`).
+    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
+        return Ok(None);
+    }
     // A decision ends the selection: the unconditional ceil equations after the one that
     // decided are offered (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(

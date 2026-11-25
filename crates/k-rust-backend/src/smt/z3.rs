@@ -3216,8 +3216,13 @@ mod tests {
     /// over it is `\bottom = v`, false in every K valuation: `Refuted`, which the solver now
     /// answers through the domain, never through the fractional value of `^`. Before, it
     /// answered `Contingent`, which no K valuation supports: none satisfies the atom.
+    ///
+    /// Those domains read the open point int-pow-negative (int-powmod-negative): a default-mode
+    /// run takes the policy's readings there (kk:t202-int-pow-negative), and so does this test.
     #[test]
     fn decides_nothing_from_a_power_where_no_integer_is_its_value() {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let syntax = parse_definition(
             r#"[]
             module MAIN
@@ -3693,8 +3698,13 @@ mod tests {
     /// both are defined wherever their arguments are; on literal arguments the evaluator's value
     /// shows `2 ^Int 3` defined and its stated `\bottom` shows `2 ^Int -1` undefined. Before, each
     /// domain was its head's opaque domain function, and the solver decided none of them.
+    ///
+    /// `2 ^Int -1`'s `\bottom` is the policy's `no-value` of int-pow-negative, which a
+    /// default-mode run takes (kk:t202-int-pow-negative), and so does this test.
     #[test]
     fn a_domain_reads_the_definedness_its_hook_decides() {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let syntax = parse_definition(
             r#"[]
             module MAIN

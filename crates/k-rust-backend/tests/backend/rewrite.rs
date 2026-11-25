@@ -505,9 +505,10 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
 
     // The update is a pattern, not a mutation: the three agreeing values match. A different
     // value or an invalid index is the update of no base list at one of its indices, and an
-    // update outside the indices of its base list is class `outside-domain` (GAP K2): an
-    // execution takes k-rust's `\bottom` there and leaves the original state stuck, while
-    // every other evaluation does not refute the match, since in some model the update of a
+    // update outside the indices of its base list is the open point list-off-range
+    // (kk:t356-list-off-range): a default-mode run takes the default `no-value` there, in
+    // either evaluation mode, and leaves the original state stuck, while a strict run and work
+    // outside every run do not refute the match, since under another reading the update of a
     // shorter base list is the subject.
     for (index, value, applies) in [
         (0, 0, true),
@@ -539,25 +540,44 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
             assert_eq!(applied.pattern.term, internal_term(&definition, "done{}()"));
             assert!(applied.pattern.constraints.is_empty());
         } else {
-            assert_eq!(
-                result(k_rust_backend::evaluation::EvaluationMode::Execution),
-                RewriteResult::Stuck(subject.clone()),
-                "({index}, {value})"
-            );
-            // In a proof the match is neither refuted nor taken: the step is indeterminate on
-            // a match whose remainder (the base list's update against the subject's list) is
-            // undecided, with the subject unchanged.
-            let proof = result(k_rust_backend::evaluation::EvaluationMode::Proof);
-            assert!(
-                matches!(
-                    &proof,
-                    RewriteResult::Indeterminate {
-                        pattern,
-                        reason: IndeterminateReason::Match { remainder, .. },
-                    } if *pattern == subject && !remainder.is_empty()
-                ),
-                "({index}, {value}): {proof:?}"
-            );
+            use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+            for evaluation in [
+                k_rust_backend::evaluation::EvaluationMode::Execution,
+                k_rust_backend::evaluation::EvaluationMode::Proof,
+            ] {
+                let _scope = ReadingScope::enter(ReadingMode::Default);
+                assert_eq!(
+                    result(evaluation),
+                    RewriteResult::Stuck(subject.clone()),
+                    "({index}, {value}) {evaluation:?}"
+                );
+            }
+            // Elsewhere the match is neither refuted nor taken: the step is indeterminate on a
+            // match whose remainder (the base list's update against the subject's list) is
+            // undecided, with the subject unchanged. A strict run may instead stop at the point
+            // itself, where its work evaluated an update off the list.
+            for reading in [Some(ReadingMode::Strict), None] {
+                let _scope = reading.map(ReadingScope::enter);
+                let undecided = result(k_rust_backend::evaluation::EvaluationMode::Proof);
+                assert!(
+                    matches!(
+                        &undecided,
+                        RewriteResult::Indeterminate {
+                            pattern,
+                            reason: IndeterminateReason::Match { remainder, .. },
+                        } if *pattern == subject && !remainder.is_empty()
+                    ) || (reading.is_some()
+                        && matches!(
+                            &undecided,
+                            RewriteResult::Indeterminate {
+                                pattern,
+                                reason: IndeterminateReason::OpenPoint { point, .. },
+                            } if *pattern == subject
+                                && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
+                        )),
+                    "({index}, {value}) {reading:?}: {undecided:?}"
+                );
+            }
         }
     }
 }

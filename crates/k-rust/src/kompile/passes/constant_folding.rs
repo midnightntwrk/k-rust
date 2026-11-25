@@ -18,7 +18,12 @@
 //! the backend's evaluation entry ([`k_rust_backend::builtin::evaluate_declared`]): the fold
 //! writes the value the backend computes for an application outside an execution, at the
 //! application's declared sort, and computes nothing itself, in every build. A value the
-//! definition leaves open ([`k_rust_backend::builtin::chosen_value`]) is never written.
+//! definition leaves open ([`k_rust_backend::builtin::chosen_value`]) is never written. The
+//! whole pass runs in a withholding reading scope
+//! ([`k_rust_backend::open_point::ReadingScope::withholding`]): the emitted definition must hold
+//! in every reading of KCore's parameters, so an evaluation that meets an open point (a negative
+//! power, a list operation off its range, a machine-integer literal its width cannot hold)
+//! takes no reading and leaves the application unevaluated, and nothing is folded there.
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::{
@@ -81,6 +86,9 @@ pub(crate) fn constant_fold_pass(
     input: &super::super::pipeline::PassInput<'_>,
     _: &mut super::super::pipeline::PipelineState,
 ) -> Result<Definition, ConstantFoldingError> {
+    // No reading of an open point is folded into the emitted definition (module documentation),
+    // whatever scope the compile runs in.
+    let _withholding = k_rust_backend::open_point::ReadingScope::withholding();
     let resolved = input.resolved_raw().map_err(|error| ConstantFoldingError {
         diagnostics: vec![Diagnostic {
             severity: Severity::Error,

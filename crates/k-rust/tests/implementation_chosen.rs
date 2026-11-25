@@ -468,17 +468,20 @@ endmodule
 /// because k-rust's update outside the indices of a shorter base list is `\bottom`, a pick
 /// (`st(0, 2, ..)`, `st(5, 0, ..)`, marked): the update of no base list at one of its indices is
 /// that list.
+///
+/// The `LIST` operations off their range (`upd`, `rng`, `ul`, `skip`, `st` and `get` past the
+/// end, `make` of a negative length) and a negative power are no class: they are the open points
+/// list-off-range (kk:t356-list-off-range) and int-pow-negative (kk:t202-int-pow-negative),
+/// whose policy's `no-value` a default-mode run takes and records as a reading, never as a mark
+/// (`the_list_and_power_points_are_readings_not_marks`).
 #[test]
 fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     let outside = |hook: &str| [mark(hook, "outside-domain")];
-    assert_marked(OUTSIDE_BOTTOM, "upd(5)", &outside("LIST.update"));
-    assert_marked(OUTSIDE_BOTTOM, "upd(-1)", &outside("LIST.update"));
+    for read in ["upd(5)", "upd(-1)", "rng(2)", "rng(-1)", "ul(1)", "ul(-1)"] {
+        assert_marked(OUTSIDE_BOTTOM, read, &[]);
+    }
     assert_marked(OUTSIDE_BOTTOM, "upd(0)", &[]);
-    assert_marked(OUTSIDE_BOTTOM, "rng(2)", &outside("LIST.range"));
-    assert_marked(OUTSIDE_BOTTOM, "rng(-1)", &outside("LIST.range"));
     assert_marked(OUTSIDE_BOTTOM, "rng(1)", &[]);
-    assert_marked(OUTSIDE_BOTTOM, "ul(1)", &outside("LIST.updateAll"));
-    assert_marked(OUTSIDE_BOTTOM, "ul(-1)", &outside("LIST.updateAll"));
     assert_marked(OUTSIDE_BOTTOM, "ul(0)", &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"ord("ab")"#, &outside("STRING.ord"));
     assert_marked(OUTSIDE_BOTTOM, r#"ord("a")"#, &[]);
@@ -509,19 +512,11 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
         &outside("STRING.string2token"),
     );
     assert_marked(OUTSIDE_BOTTOM, r#"tok("7")"#, &[]);
-    assert_marked(OUTSIDE_BOTTOM, "skip(5)", &outside("LIST.update"));
+    assert_marked(OUTSIDE_BOTTOM, "skip(5)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "skip(0)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "st(0, 1, ListItem(1))", &[]);
-    assert_marked(
-        OUTSIDE_BOTTOM,
-        "st(0, 2, ListItem(1))",
-        &outside("LIST.update"),
-    );
-    assert_marked(
-        OUTSIDE_BOTTOM,
-        "st(5, 0, ListItem(1))",
-        &outside("LIST.update"),
-    );
+    assert_marked(OUTSIDE_BOTTOM, "st(0, 2, ListItem(1))", &[]);
+    assert_marked(OUTSIDE_BOTTOM, "st(5, 0, ListItem(1))", &[]);
     // `replaceAtBytes(B, I, S)` is `#False` where `I + lengthBytes(S)` "is not a valid index":
     // a negative `I` starts the replacement nowhere the text describes (`rpl(-1)`, `\bottom`
     // taken). Where `I + lengthBytes(S)` is the length of `B`, the condition is an end bound
@@ -1681,6 +1676,83 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
         "{strict:#}"
     );
     assert!(readings(leaf).is_empty(), "{strict:#}");
+}
+
+/// kk:t356-list-off-range and kk:t202-int-pow-negative: a `LIST` operation off its range and a
+/// negative power are open points, whose policy's reading a default-mode run takes and records on
+/// every leaf (no mark): `no-value` off the list (`upd(5)`, the from-end band `upd(-1)`, `rng`,
+/// `ul`, `get(5)`, `make(-1)`, `st(5, 0, ..)` whose match rests on it, and `skip(5)`, an operand
+/// the decided `#if` discards, whose definedness is its value's) and at `2 ^Int -1`;
+/// `integer-power` at `1 ^Int -3` (`one(-3)`). A strict run stops at each, `open(<parameter>)`,
+/// taking no reading.
+#[test]
+fn the_list_and_power_points_are_readings_not_marks() {
+    let source = OUTSIDE_BOTTOM
+        .replace("| done(KItem)", "| one(Int) | done(KItem)")
+        .replace(
+            "  rule upd(I)",
+            "  rule one(E) => done(1 ^Int E)\n  rule upd(I)",
+        );
+    let list = ("list-off-range", "no-value");
+    let power = ("int-pow-negative", "no-value");
+    for (program, (parameter, reading)) in [
+        ("upd(5)", list),
+        ("upd(-1)", list),
+        ("rng(2)", list),
+        ("rng(-1)", list),
+        ("ul(1)", list),
+        ("ul(-1)", list),
+        ("get(5)", list),
+        ("make(-1)", list),
+        ("skip(5)", list),
+        ("st(5, 0, ListItem(1))", list),
+        ("pow(-1)", power),
+        ("one(-3)", ("int-pow-negative", "integer-power")),
+    ] {
+        let (kore, initial) = compile(&source, program);
+        let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        for leaf in leaves(&default) {
+            assert_eq!(
+                readings(leaf),
+                [(parameter.to_owned(), reading.to_owned())],
+                "{program}: {default:#}"
+            );
+            assert!(marks(leaf).is_empty(), "{program}: {default:#}");
+        }
+        let strict = execute_edited(
+            &kore,
+            &initial,
+            ResultModalityOutput::PathSet,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = ReadingModeArg::Strict,
+        );
+        let [leaf] = leaves(&strict).as_slice() else {
+            panic!("{program}: one leaf: {strict:#}");
+        };
+        assert_eq!(leaf["reason"], "indeterminate", "{program}: {strict:#}");
+        assert_eq!(leaf["cause"]["kind"], "open-point", "{program}: {strict:#}");
+        assert_eq!(
+            leaf["cause"]["parameter"], parameter,
+            "{program}: {strict:#}"
+        );
+        assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
+    }
+    // Within range every operation is determined and takes no reading, a list that is its own
+    // update matched by value included.
+    for program in [
+        "upd(0)",
+        "rng(1)",
+        "ul(0)",
+        "get(0)",
+        "st(0, 1, ListItem(1))",
+        "one(3)",
+    ] {
+        let (kore, initial) = compile(&source, program);
+        let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        for leaf in leaves(&default) {
+            assert!(readings(leaf).is_empty(), "{program}: {default:#}");
+        }
+    }
 }
 
 /// One backend serves default, strict and default runs in turn, of a rule holding an open

@@ -80,6 +80,29 @@ impl OpenPoint {
         parameter: "equation-nonexecutable-beside-owise",
     };
 
+    /// kk:t202-int-pow-negative: `A ^Int B` at `B < 0`, for every base. The text states no value
+    /// there and no absence of one; at `|A| = 1` it is read either way (`builtin::int_pow`, and
+    /// the symbolic readers of the power's domain and value).
+    pub const INT_POW_NEGATIVE: Self = Self {
+        parameter: "int-pow-negative",
+    };
+
+    /// kk:t208-int-powmod-negative: `A ^%Int B C` at `B < 0` and `C` not 0, which is
+    /// `(A ^Int B) %Int C` and so carries [`Self::INT_POW_NEGATIVE`]'s question; its policy picks
+    /// as that parameter's does at the same `A` and `B` (`builtin::int_powmod`).
+    pub const INT_POWMOD_NEGATIVE: Self = Self {
+        parameter: "int-powmod-negative",
+    };
+
+    /// kk:t356-list-off-range: a `LIST` operation off the indices its prose describes:
+    /// `range` past the list or at a negative count, `L[i]` off the list, `L[i <- v]` and
+    /// `updateList` at an index off the list or at a negative one (counted from the end or
+    /// not, (4)), `makeList` at a negative length (`builtin::list`, and the symbolic reader of
+    /// `L[i]`'s domain).
+    pub const LIST_OFF_RANGE: Self = Self {
+        parameter: "list-off-range",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -152,6 +175,36 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 /// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
 /// modulo 2^N, whatever its magnitude or sign.
 pub(crate) const RESIDUE: &str = "residue";
+/// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
+/// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
+pub(crate) const INTEGER_POWER: &str = "integer-power";
+/// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative and
+/// kk:t356-list-off-range: the application has no value at the point.
+pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
+/// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
+/// replaced length) replaces from the end; of the other points the reading states nothing.
+pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
+/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative):
+/// the reading that states a value where one of its picks states one at the instance, and
+/// `no-value` elsewhere.
+const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
+
+/// The reading the choice of `point`'s parameter takes at an instance, where `stated` says
+/// whether a reading among its picks states a value there (read only by a policy that asks):
+/// its default; `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`,
+/// `no-value` elsewhere); `None` for an undecided parameter or a policy this build does not
+/// know, which no step reads.
+pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
+    match &point.parameter().choice {
+        Choice::Default(reading) => Some(reading),
+        Choice::Policy { name, picks } if *name == STATED_VALUE_ELSE_NONE => picks
+            .iter()
+            .copied()
+            .find(|pick| (*pick == NO_VALUE) != stated),
+        Choice::Policy { .. } | Choice::Undecided => None,
+    }
+}
 
 /// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
 /// `q-reg-open` at c4159639b).
@@ -555,6 +608,75 @@ pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer 
             Parameter::named(reading.parameter)
                 .is_some_and(|parameter| parameter.choice.admits(reading.reading))
         });
+    answer_decided(point, decided, readings)
+}
+
+/// How work answers `point` where the choice of its parameter takes the readings `readings`
+/// there, each a reading of `point`'s own parameter ([`chosen_reading`]); `None` among them, a
+/// reading no choice gives, makes the point undecided there, so that no step reads it.
+pub(crate) fn answer_readings(point: OpenPoint, readings: &[Option<&'static str>]) -> Answer {
+    match readings.iter().copied().collect::<Option<Vec<_>>>() {
+        Some(readings) => answer(
+            point,
+            &readings
+                .into_iter()
+                .map(|reading| ParameterReading::of(point, reading))
+                .collect::<Vec<_>>(),
+        ),
+        None => answer_decided(point, false, &[]),
+    }
+}
+
+thread_local! {
+    /// How many points work on this thread answered ([`answer`]), in any scope or none.
+    static ANSWERED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+thread_local! {
+    /// How many points a run's scope on this thread stopped at ([`Answer::Open`]), and the last.
+    static STOPPED: std::cell::Cell<(u64, Option<OpenPoint>)> =
+        const { std::cell::Cell::new((0, None)) };
+}
+
+/// A mark of the stops at open points on this thread so far ([`stopped_since`]).
+pub(crate) fn stops() -> u64 {
+    STOPPED.get().0
+}
+
+/// The last point a run's scope stopped at since `mark` ([`stops`]), `None` where it stopped at
+/// none: a rewrite attempt whose work stopped at one stops there too, even where the route that
+/// met it read the stop as an undecided outcome (a definedness fold, a solver's domain), since
+/// what the attempt decided may differ between the parameter's readings.
+pub(crate) fn stopped_since(mark: u64) -> Option<OpenPoint> {
+    let (count, point) = STOPPED.get();
+    (count != mark).then_some(point).flatten()
+}
+
+/// The number of points work on this thread answered so far: a cache of evaluations compares
+/// it before and after a piece of work and keeps none whose work answered a point, since a
+/// replay would neither take its readings in the serving scope nor stop where that scope stops
+/// (`simplify`'s condition memo, its normal forms, `deferred`'s hook values).
+pub(crate) fn answered() -> u64 {
+    ANSWERED.get()
+}
+
+/// Whether a symbolic decider of `point` takes `readings` there ([`answer_readings`]): a
+/// reading of the point stated as a condition or a value over terms that are not all values (a
+/// domain of a partial application, an SMT translation of it). In a default-mode scope it does,
+/// and the scope records them. Anywhere else it takes none and leaves the point undecided
+/// without stopping: the decider's weaker statement, which does not decide the point, holds in
+/// every reading, so no step depends on the parameter there.
+pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static str>]) -> bool {
+    if current() == Some(ReadingMode::Default) {
+        answer_readings(point, readings) == Answer::Read
+    } else {
+        ANSWERED.set(ANSWERED.get().wrapping_add(1));
+        false
+    }
+}
+
+fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {
+    ANSWERED.set(ANSWERED.get().wrapping_add(1));
     let answer = SCOPE.with_borrow_mut(|scope| match scope {
         Some(record) if decided && record.mode == ReadingMode::Default => {
             record.used.extend(readings.iter().copied());
@@ -562,6 +684,7 @@ pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer 
         }
         Some(record) if record.answers_open => {
             record.opened = record.opened.or(Some(point));
+            STOPPED.set((STOPPED.get().0.wrapping_add(1), Some(point)));
             Answer::Open
         }
         _ => Answer::Withhold,

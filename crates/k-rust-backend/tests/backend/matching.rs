@@ -128,12 +128,14 @@ fn list_update_pattern(index: Term, value: Term, hooked: bool) -> Term {
 
 /// Updating a list at one of its indices preserves its length and fixes the selected element,
 /// whatever the base list, so no such update is the subject. An update outside the indices of
-/// the base list is class `outside-domain` (GAP K2), `\bottom` in some models and any list in
-/// others, so in a model where the update of a shorter base list is the subject, the pattern
-/// matches it: only an execution, which takes k-rust's `\bottom` there, refutes the match (and
-/// marks the pick); every other evaluation leaves it undecided.
+/// the base list is the open point list-off-range (kk:t356-list-off-range), so under a reading
+/// where the update of a shorter base list is the subject, the pattern matches it: only a
+/// default-mode run, which takes the default `no-value` there and records it, refutes the
+/// match, in either evaluation mode; a strict run and work outside every run leave it
+/// undecided.
 #[test]
 fn list_update_matching_rejects_impossible_results() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let subject = Term::list(
         list_definition(),
         vec![domain_value(sort(), "a"), domain_value(sort(), "b")],
@@ -146,19 +148,27 @@ fn list_update_matching_rejects_impossible_results() {
             true,
         );
         for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
-            let result = |evaluation| {
+            let result = |evaluation, reading: Option<ReadingMode>| {
+                let _scope = reading.map(ReadingScope::enter);
                 with_evaluation(evaluation, || {
                     match_terms(mode, &SortGraph::default(), &pattern, &subject)
                 })
             };
-            assert!(
-                matches!(result(EvaluationMode::Execution), MatchResult::Failed(_)),
-                "{mode:?}, index {index}"
-            );
-            assert!(
-                !matches!(result(EvaluationMode::Proof), MatchResult::Failed(_)),
-                "{mode:?}, index {index}"
-            );
+            for evaluation in [EvaluationMode::Execution, EvaluationMode::Proof] {
+                assert!(
+                    matches!(
+                        result(evaluation, Some(ReadingMode::Default)),
+                        MatchResult::Failed(_)
+                    ),
+                    "{mode:?} {evaluation:?}, index {index}"
+                );
+                for reading in [Some(ReadingMode::Strict), None] {
+                    assert!(
+                        !matches!(result(evaluation, reading), MatchResult::Failed(_)),
+                        "{mode:?} {evaluation:?} {reading:?}, index {index}"
+                    );
+                }
+            }
         }
     }
 }

@@ -27,6 +27,8 @@ mod exploration_merge;
 mod finding_names;
 #[path = "backend/framed_collection_owise.rs"]
 mod framed_collection_owise;
+#[path = "backend/hook_open_points.rs"]
+mod hook_open_points;
 #[path = "backend/hook_result_sorts.rs"]
 mod hook_result_sorts;
 #[path = "backend/issue_4114_overload.rs"]

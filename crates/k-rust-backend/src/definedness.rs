@@ -1160,6 +1160,9 @@ pub(crate) fn apply_ceil_equation(
     if let Some(domain) = crate::observation::lists::domain(definition, term) {
         return Some(domain);
     }
+    if let Some(domain) = power_domain_in_every_reading(definition, term) {
+        return Some(domain);
+    }
     if let Some(condition) = ceil_theory_condition(definition, term) {
         return Some(condition);
     }
@@ -1167,6 +1170,67 @@ pub(crate) fn apply_ceil_equation(
         return None;
     }
     value_production_ceil_equations(definition, term)
+}
+
+/// The definedness of `term`, an application of `^Int` or `^%Int` with ceil equations at an
+/// exponent that may be negative, where the scope reads none of them
+/// (`builtin::ceil_equations_may_state`: anywhere but a default-mode run): what every reading of
+/// int-pow-negative (int-powmod-negative) gives. At `E >= 0` (and `C` not 0 for `^%Int`) the
+/// power is determined and defined; elsewhere its definedness is the open point's, the deferred
+/// atom `Predicate::Defined` of the application, which only an evaluation that takes a reading
+/// decides. So a strict run keeps what no reading disputes, `E >= 0` implies defined, without
+/// taking one. `None` for any other term, where the scope reads the equations, and where the
+/// definition declares no total `INT.ge` of `smt-hook` `>=` over the exponent's sort.
+fn power_domain_in_every_reading(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<Vec<Predicate>> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return None;
+    };
+    let (exponent, modulus) = match (symbol.attributes.hook.as_deref(), arguments.as_slice()) {
+        (Some("INT.pow"), [_, exponent]) => (exponent, None),
+        (Some("INT.powmod"), [_, exponent, modulus]) => (exponent, Some(modulus)),
+        _ => return None,
+    };
+    // Only whether the head has ceil equations is read here, no equation of them: the
+    // selection that offers them is `ceil_theory_instance`'s.
+    let has_ceil_equations = definition
+        .ceil_theory()
+        .get(&term_index(term))
+        .is_some_and(|groups| groups.values().any(|rules| !rules.is_empty()));
+    if !has_ceil_equations || crate::builtin::ceil_equations_may_state(term) {
+        return None;
+    }
+    let at_least = definition.symbols().values().find(|candidate| {
+        candidate.sort_variables.is_empty()
+            && candidate.attributes.hook.as_deref() == Some("INT.ge")
+            && candidate.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            && matches!(&candidate.attributes.smt,
+                Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
+            && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
+    })?;
+    let mut natural = vec![Predicate::Term(Term::application(
+        at_least.clone(),
+        Vec::new(),
+        vec![exponent.clone(), Term::int(0)],
+    ))];
+    if let Some(modulus) = modulus {
+        natural.push(Predicate::Not(Arc::new(Predicate::Equals(
+            modulus.clone(),
+            Term::int(0),
+        ))));
+    }
+    Some(vec![Predicate::Or(
+        vec![
+            Predicate::And(natural.into()),
+            Predicate::Defined(term.clone()),
+        ]
+        .into(),
+    )])
 }
 
 /// For an application `term` of a `value-production` symbol that no equation reduces and that no
@@ -1185,6 +1249,9 @@ fn value_production_ceil_equations(
     term: &Term,
 ) -> Option<Vec<Predicate>> {
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
+    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
+        return None;
+    }
     // An equation that decides ends the selection: the ceil equations after it are offered
     // (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(
@@ -1293,6 +1360,11 @@ fn ceil_theory_instance(
     term: &Term,
 ) -> Option<(Arc<RewriteRule>, Vec<Predicate>)> {
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
+    // A ceil equation of a power at an exponent that may be negative states an open point's
+    // reading (`builtin::ceil_equations_may_state`).
+    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
+        return None;
+    }
     // The first usable instance ends the selection: the unconditional ceil equations after its
     // equation are offered (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(

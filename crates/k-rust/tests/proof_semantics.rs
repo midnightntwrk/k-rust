@@ -3521,8 +3521,16 @@ endmodule
 /// with the evaluator wherever the operation is defined, `0 ^Int 0` at an exponent not written as
 /// the numeral 0 included (GAP K16). `log2Int` and `bitRangeInt` have no `smt-hook`. Every
 /// disagreement is collected before the assertion, so a failure lists them all.
+///
+/// At a negative exponent `^Int` and `^%Int` are the open points int-pow-negative and
+/// int-powmod-negative (kk:t202-int-pow-negative, kk:t208-int-powmod-negative): their ceil
+/// equations and evaluators both give the policy's readings only where a default-mode run takes
+/// them, so the grid is checked in one.
 #[test]
 fn power_log2_ediv_and_bit_range_domains_agree_with_the_evaluators_on_a_grid() {
+    let _readings = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     use k_rust::kore::parser::{parse_definition, parse_pattern};
     use k_rust_backend::{
         builtin::{BuiltinResult, evaluate_hook},

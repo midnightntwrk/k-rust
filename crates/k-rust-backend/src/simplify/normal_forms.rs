@@ -901,6 +901,10 @@ struct Watch {
     emitted: u64,
     collected: bool,
     facts: crate::path_facts::Marker,
+    /// [`crate::open_point::answered`] at the start: a simplification that answered an open
+    /// point is refused as one that noted a path fact is, since a reuse in another scope would
+    /// neither take its readings nor stop where a strict scope stops.
+    answered: u64,
     facts_open: bool,
     checked: bool,
     unknown: usize,
@@ -915,6 +919,7 @@ impl Watch {
             emitted: crate::diagnostic::emitted(),
             collected: crate::diagnostic::collecting(),
             facts: crate::path_facts::marker(),
+            answered: crate::open_point::answered(),
             facts_open: crate::path_facts::is_open(),
             checked: crate::path_facts::checking_claims(),
             unknown: crate::smt::undecided_on_thread(),
@@ -973,7 +978,9 @@ impl Watch {
         if self.collected && crate::diagnostic::emitted() != self.emitted {
             return Err(Refusal::Diagnostic);
         }
-        if crate::path_facts::noted_since(self.facts) {
+        if crate::path_facts::noted_since(self.facts)
+            || crate::open_point::answered() != self.answered
+        {
             return Err(Refusal::PathFact);
         }
         if crate::smt::undecided_on_thread() != self.unknown {

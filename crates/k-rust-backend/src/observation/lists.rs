@@ -568,31 +568,38 @@ impl BackendDefinition {
 /// Only the selected fixed nonnegative index and front-removal domains are exposed here.
 /// The canonical caller retains every original strict operand's domain.
 ///
-/// On a defined `L` and for `i >= 0`, `L[i]` is defined exactly when `i < size(L)`
-/// (a negative index counts from the end, so it is not admitted here): past the end the
-/// description excludes every value. For the nonnegative literals admitted here,
-/// `size(L) >=Int i + 1` is therefore exactly its definedness (kink27 R2-DOMAIN-ROUTES).
-/// `range(L, k, 0)` is defined where `0 <= k <= size(L)`, and past the end it is class
-/// `outside-domain` (GAP K2): `\bottom` in some models and a list in others, so its definedness
-/// there is unknown. Its domain is `size(L) >=Int k` or that unknown, the deferred atom
-/// `Predicate::Defined` of the application, which no evaluation outside an execution decides
-/// for a list past the end, and which, unlike its `\ceil`, the walk never expands again.
+/// On a defined `L` and for `i >= 0`, `L[i]` is defined where `i < size(L)` (a negative index
+/// counts from the end, so it is not admitted here), and `range(L, k, 0)` where
+/// `0 <= k <= size(L)`. Past the end each is the open point list-off-range
+/// (kk:t356-list-off-range): K's text states neither a value nor its absence there. Under the
+/// reading `no-value`, which a default-mode scope takes and records
+/// (`open_point::decides_symbolically`), the domain is exactly the length bound,
+/// `size(L) >=Int i + 1` or `size(L) >=Int k`. Anywhere else, and under a reading that states
+/// nothing past the end, it is the bound or the unknown definedness past it, the deferred atom
+/// `Predicate::Defined` of the application, which an evaluation of a list past the end decides
+/// only where it takes a reading, and which, unlike its `\ceil`, the walk never expands again.
 pub(crate) fn domain(definition: &BackendDefinition, term: &Term) -> Option<Vec<Predicate>> {
     let TermKind::Application { arguments, .. } = term.kind() else {
         return None;
     };
     let input = arguments.first()?;
     let ops = definition.list_operations(&input.sort())?;
-    if let Some((list, index)) = ops.get_parts(term) {
-        return Some(vec![ops.length_at_least(list.clone(), index + 1)?]);
+    let within = match ops.get_parts(term) {
+        Some((list, index)) => ops.length_at_least(list.clone(), index + 1)?,
+        None => {
+            let (list, count) = ops.tail_parts(term)?;
+            ops.length_at_least(list.clone(), count)?
+        }
+    };
+    let point = crate::open_point::OpenPoint::LIST_OFF_RANGE;
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading == Some(crate::open_point::NO_VALUE)
+        && crate::open_point::decides_symbolically(point, &[reading])
+    {
+        return Some(vec![within]);
     }
-    let (list, count) = ops.tail_parts(term)?;
     Some(vec![Predicate::Or(
-        vec![
-            ops.length_at_least(list.clone(), count)?,
-            Predicate::Defined(term.clone()),
-        ]
-        .into(),
+        vec![within, Predicate::Defined(term.clone())].into(),
     )])
 }
 
@@ -649,9 +656,13 @@ mod tests {
             endmodule"#)
     }
 
+    /// A defined `L[i]` puts `i` within the list only under list-off-range's `no-value`
+    /// (kk:t356-list-off-range), which a default-mode run takes, and so does this test.
     #[cfg(feature = "z3")]
     #[test]
     fn typed_head_values_transport_into_concrete_prefixes_without_explicit_inverse_syntax() {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         use crate::{
             smt::{SmtSolver, Validity, Z3Solver},
             substitution::Substitution,

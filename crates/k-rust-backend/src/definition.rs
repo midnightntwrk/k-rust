@@ -2529,12 +2529,18 @@ impl BackendDefinition {
                             // The equations the discharge applies or decides are what a run of
                             // the rule relies on in place of the obligations it removes
                             // (`crate::coverage`).
+                            let answered = crate::open_point::answered();
                             let ((is_defined, coverage), stops) =
                                 crate::confluence::budgeted(|| {
                                     crate::coverage::collect(|| {
                                         crate::definedness::rule_is_defined(definition, &rule.rule)
                                     })
                                 });
+                            // A discharge that met an open point withheld it (the load takes
+                            // no reading, `crate::open_point`): whether the rule's terms are
+                            // defined may rest on the point's reading, so it keeps its
+                            // obligation, as a rule holding an open literal does.
+                            let withheld = crate::open_point::answered() != answered;
                             counts.budget_stops += usize::from(stops.budget_exhausted);
                             counts.stack_stops += usize::from(stops.stack_exhausted);
                             // A rule declared `preserves-definedness` had its obligation cleared
@@ -2549,7 +2555,7 @@ impl BackendDefinition {
                                 index.clone(),
                                 *priority,
                                 position,
-                                is_defined && !stops.any() && !declared && !open,
+                                is_defined && !stops.any() && !declared && !open && !withheld,
                                 coverage,
                             ));
                         }

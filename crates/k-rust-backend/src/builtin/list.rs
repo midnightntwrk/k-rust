@@ -27,8 +27,57 @@ use super::{
 };
 use crate::{
     matching::SortGraph,
+    open_point::{self, OpenPoint},
     term::{Items, Sort, Term, TermKind},
 };
+
+/// An application of a `LIST` operation off the indices or counts its prose describes, the open
+/// point list-off-range (kk:t356-list-off-range): every such point is open in K's text, and a
+/// negative index of an index-taking update is also read either way ((4)). `at` is the argument
+/// holding the index or count. `answer` gives what a reading of the parameter answers there
+/// (`None` where the reading states nothing); the reading taken is the parameter's choice
+/// (`super::at_open_point`: a default-mode run takes and records it, a strict run stops, work
+/// that holds in every reading leaves the application unevaluated).
+fn off_range(
+    at: &Term,
+    answer: impl FnOnce(&'static str) -> Option<BuiltinResult>,
+) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::LIST_OFF_RANGE;
+    let reading = open_point::chosen_reading(point, false);
+    #[cfg(test)]
+    let answering = tests::ANSWERING.get().or(reading);
+    #[cfg(not(test))]
+    let answering = reading;
+    super::at_open_point(point, &[reading], at, || answer(answering?))
+}
+
+/// What `reading` answers at a list-off-range point where only the from-end count may state a
+/// value: `no-value` none (`\bottom`); `from-back-update` `from_end`, the update counted from the
+/// end, which it states in band (4) only ([`from_end_start`]; `None` elsewhere); any other
+/// reading nothing.
+fn read_off_range(
+    reading: &str,
+    from_end: impl FnOnce() -> Option<BuiltinResult>,
+) -> Option<BuiltinResult> {
+    match reading {
+        open_point::NO_VALUE => Some(BuiltinResult::Bottom(Undefinedness::Stated)),
+        open_point::FROM_BACK_UPDATE => from_end(),
+        _ => None,
+    }
+}
+
+/// kk:t356-list-off-range's band (4): where the `replaced` items an update writes from a
+/// negative `index` of a list of `size` items begin when the index counts from the end, as
+/// `L[i]`'s does: `-size <= index` and `index + replaced <= 0`, at `size + index`. `None` at
+/// every other index: a non-negative one, band (2) (`index + replaced > size`, `updateList`'s
+/// exception sentence) and band (3) (off the list under either count).
+fn from_end_start(size: usize, index: &BigInt, replaced: usize) -> Option<usize> {
+    if index.sign() != Sign::Minus {
+        return None;
+    }
+    let back = (-index).to_usize()?;
+    (back <= size && replaced <= back).then(|| size - back)
+}
 
 pub(super) fn evaluate(
     hook: &str,
@@ -168,52 +217,37 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let TermKind::List { heads, rest, .. } = list.kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Universal (GAP D1), every `\bottom` here: "an element of a list by its integer offset" is
-    // an element of the list at that offset, for every integer, and past either end the list has
-    // none.
+    // Off the list, at an offset that is no position of it from either end, the sentence names
+    // no element and K's text says nothing (kk:t356-list-off-range (1), (3)): list-off-range,
+    // where no reading but `no-value` answers. Every offset is off the empty list.
+    let off_the_list = || off_range(index, |reading| read_off_range(reading, || None));
     if heads.is_empty() && rest.is_none() {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+        return off_the_list();
     }
     let Some(index_value) = read_int(index) else {
         expect_sort("LIST.get", index, &Sort::builtin(BuiltinSort::Int))?;
         return Ok(BuiltinResult::NotApplicable);
     };
-    if index_value.sign() != Sign::Minus {
-        return Ok(index_value
+    let found = if index_value.sign() != Sign::Minus {
+        index_value
             .to_usize()
             .and_then(|index| heads.get(index).cloned())
-            .map(BuiltinResult::Value)
-            .unwrap_or_else(|| {
-                if rest.is_none() {
-                    BuiltinResult::Bottom(Undefinedness::Stated)
-                } else {
-                    BuiltinResult::NotApplicable
-                }
-            }));
+    } else {
+        let known_tail = match rest {
+            None => heads,
+            Some((_, tails)) => tails,
+        };
+        (-index_value)
+            .to_usize()
+            .and_then(|distance| distance.checked_sub(1))
+            .and_then(|offset| known_tail.len().checked_sub(offset + 1))
+            .and_then(|index| known_tail.get(index).cloned())
+    };
+    match found {
+        Some(element) => Ok(BuiltinResult::Value(element)),
+        None if rest.is_none() => off_the_list(),
+        None => Ok(BuiltinResult::NotApplicable),
     }
-    let Some(distance) = (-index_value).to_usize() else {
-        return Ok(if rest.is_none() {
-            BuiltinResult::Bottom(Undefinedness::Stated)
-        } else {
-            BuiltinResult::NotApplicable
-        });
-    };
-    let known_tail = match rest {
-        None => heads,
-        Some((_, tails)) => tails,
-    };
-    Ok(distance
-        .checked_sub(1)
-        .and_then(|offset| known_tail.len().checked_sub(offset + 1))
-        .and_then(|index| known_tail.get(index).cloned())
-        .map(BuiltinResult::Value)
-        .unwrap_or_else(|| {
-            if rest.is_none() {
-                BuiltinResult::Bottom(Undefinedness::Stated)
-            } else {
-                BuiltinResult::NotApplicable
-            }
-        }))
 }
 
 /// `E in L`: `true` when `E` is syntactically one of `L`'s known elements, which every instance
@@ -283,10 +317,11 @@ fn make(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<BuiltinR
     let Some(value) = into.element(value.clone()) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Universal (GAP D1): "a list with `length` elements" characterises the result on every
-    // length, and no list has a negative number of elements.
+    // No list has a negative number of elements, and K's text says nothing at such a length
+    // (kk:t356-list-off-range (1), (3)): list-off-range, where no reading but `no-value`
+    // answers.
     if length.sign() == Sign::Minus {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+        return off_range(&arguments[0], |reading| read_off_range(reading, || None));
     }
     let concrete_length = match bounded_list_length(&length) {
         Ok(length) => length,
@@ -344,16 +379,14 @@ fn range(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builtin
     let Some(into) = result.list(Some(definition)) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2), every `\bottom` below: "removing `fromFront` elements from the front of
-    // the list and `fromBack` elements from the back" describes removing counts the list holds;
-    // a negative count, or more elements than the list has, is not described. The text states no
-    // result length and says nothing there, so it excludes no value (removing every element
-    // there is, say, gives one). `L[I]` past the end is universal by contrast: "an element of a
-    // list by its integer offset" characterises the value on every offset, as an element at
-    // that offset, which no element satisfies past the end; `range` characterises its result
-    // only by the removal it describes, and past the end no removal is described.
+    // "removing `fromFront` elements from the front of the list and `fromBack` elements from
+    // the back" describes removing counts the list holds; at a negative count, or at more
+    // elements than the list has, it describes no list and K's text says nothing
+    // (kk:t356-list-off-range (1), (3)): list-off-range, where no reading but `no-value`
+    // answers.
+    let off_the_list = || off_range(from_front, |reading| read_off_range(reading, || None));
     if front.sign() == Sign::Minus || back.sign() == Sign::Minus {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+        return off_the_list();
     }
     let front = front.to_usize();
     let back = back.to_usize();
@@ -361,13 +394,13 @@ fn range(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builtin
     let range = match rest {
         None => {
             let (Some(front), Some(back)) = (front, back) else {
-                return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+                return off_the_list();
             };
             let Some(end) = heads.len().checked_sub(back) else {
-                return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+                return off_the_list();
             };
             if front > end {
-                return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+                return off_the_list();
             }
             let (range, _) = heads.split_at(front).1.split_at(end - front);
             into.items(&range, from)
@@ -433,46 +466,60 @@ fn update(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     let Some(into) = result.list(Some(definition)) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2): "a new `List` with a new value at a particular index" describes the
-    // update at an index of the list. An index at or past the end is no position of it, and
-    // the text says nothing there. A negative index is a position only under the convention
-    // "List indexing" states for `L[I]` ("negative indices are -1-indexed from the end"): if
-    // that convention extends to updates, `L[-k <- V]` for `1 <= k <= size(L)` names the update
-    // at `size(L) - k`; the update's section does not restate it and does not say whether it
-    // does, so k-rust leaves it open, which is sound under either reading (the leaf is marked,
-    // and a proof withholds). Neither case excludes a value: a list holding the new value at
-    // that index exists (the list extended to it, say), so `\bottom` is one model's.
+    let from = &definition.element_sort;
+    // The list with `value` at position `at` of its heads, or of its tails where `in_tails`.
+    let replaced = |at: usize, in_tails: bool| -> Option<Term> {
+        let value = into.element(value.clone())?;
+        let mut heads = into.items(heads, from)?;
+        let rest = match rest {
+            Some((middle, tails)) => {
+                let tails = into.items(tails, from)?;
+                if in_tails {
+                    Some((middle.clone(), tails.replace_at(at, value)))
+                } else {
+                    heads = heads.replace_at(at, value);
+                    Some((middle.clone(), tails))
+                }
+            }
+            None => {
+                heads = heads.replace_at(at, value);
+                None
+            }
+        };
+        into.build_items(heads, rest)
+    };
+    // "a new `List` with a new value at a particular index" describes the update at an index
+    // of the list. At or past the end K's text says nothing (kk:t356-list-off-range (1), (3)).
+    // Whether a negative index counts from the end, as `L[I]`'s does, it does not say: at
+    // `-size(L) <= I <= -1` it is read either way ((4), band (4)), and below `-size(L)` the index
+    // is off the list under either count (band (3)). Each is list-off-range; the from-end count
+    // (`from-back-update`) gives the update at `size(L) + I` in band (4), the position
+    // counted from the end of an open list's known tails where they hold it.
     if index.sign() == Sign::Minus {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
-    }
-    let Some(index) = index.to_usize() else {
-        return Ok(if rest.is_none() {
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
-        } else {
-            BuiltinResult::NotApplicable
+        return off_range(&arguments[1], |reading| {
+            read_off_range(reading, || {
+                let (at, in_tails) = match rest {
+                    None => (from_end_start(heads.len(), &index, 1)?, false),
+                    Some((_, tails)) => (tails.len().checked_sub((-&index).to_usize()?)?, true),
+                };
+                replaced(at, in_tails).map(BuiltinResult::Value)
+            })
         });
+    }
+    let off_the_end = || {
+        if rest.is_none() {
+            off_range(&arguments[1], |reading| read_off_range(reading, || None))
+        } else {
+            Ok(BuiltinResult::NotApplicable)
+        }
+    };
+    let Some(index) = index.to_usize() else {
+        return off_the_end();
     };
     if index >= heads.len() {
-        return Ok(if rest.is_none() {
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
-        } else {
-            BuiltinResult::NotApplicable
-        });
+        return off_the_end();
     }
-    let from = &definition.element_sort;
-    let rest = match rest {
-        Some((middle, tails)) => match into.items(tails, from) {
-            Some(tails) => Some((middle.clone(), tails)),
-            None => return Ok(BuiltinResult::NotApplicable),
-        },
-        None => None,
-    };
-    let (Some(heads), Some(value)) = (into.items(heads, from), into.element(value.clone())) else {
-        return Ok(BuiltinResult::NotApplicable);
-    };
-    Ok(into
-        .build_items(heads.replace_at(index, value), rest)
-        .into())
+    Ok(replaced(index, false).into())
 }
 
 /// `updateList(dest, index, src)`: `dest` cut before `index` and after the `m` items `src`
@@ -505,38 +552,42 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Bu
         expect_sort("LIST.updateAll", index, &Sort::builtin(BuiltinSort::Int))?;
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(into) = result.list(Some(definition)) else {
+    if result.list(Some(definition)).is_none() {
         return Ok(BuiltinResult::NotApplicable);
-    };
-    // Scoped (GAP K2), every `\bottom` here: past the end, "Having `index + N > K` yields an
-    // exception", which names no value (the text writes `#False` or `#Bottom` where it means
-    // undefinedness). At a negative index "the `N` elements starting at `index`" are elements of
-    // `dest` only under the negative-index convention of "List indexing", which this section,
-    // as `L[I <- V]`'s, does not restate; the text does not say whether it extends here, so
-    // k-rust leaves it open (sound under either reading: marked in an execution, withheld
-    // elsewhere). With an empty `src` the words even give `dest` itself.
-    if index.sign() == Sign::Minus {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
     }
-    let Some(index) = index.to_usize() else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
-    };
-    let Some(end) = index.checked_add(updates.len()) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
-    };
-    if end > original.len() {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
-    }
+    let (size, replaced) = (original.len(), updates.len());
     let from = &definition.element_sort;
-    let (Some(original), Some(updates)) = (into.items(original, from), into.items(updates, from))
-    else {
-        return Ok(BuiltinResult::NotApplicable);
+    // `dest` with the `replaced` items from position `start` replaced by `src`'s.
+    let spliced = |start: usize| -> Option<Term> {
+        let into = result.list(Some(definition))?;
+        let (original, updates) = (into.items(original, from)?, into.items(updates, from)?);
+        let (before, rest) = original.split_at(start);
+        let (_, after) = rest.split_at(replaced);
+        into.build_items(before.join(&updates).join(&after), None)
     };
-    let (before, replaced) = original.split_at(index);
-    let (_, after) = replaced.split_at(end - index);
-    Ok(into
-        .build_items(before.join(&updates).join(&after), None)
-        .into())
+    // Past the end, "Having `index + N > K` yields an exception", which states neither a value
+    // nor its absence (kk:t356-list-off-range (2), band (2)). At a negative index "the `N`
+    // elements starting at `index`" are elements of `dest` only under a from-end count, which
+    // the sentence does not state: at `-K <= index` with `index + N <= 0` it is read either way
+    // (band (4)), and elsewhere the index is off the list under either count (band (3)). Each is
+    // list-off-range; the from-end count (`from-back-update`) gives the update from
+    // `K + index` in band (4).
+    let off_the_list = || {
+        off_range(&arguments[1], |reading| {
+            read_off_range(reading, || {
+                from_end_start(size, &index, replaced)
+                    .and_then(spliced)
+                    .map(BuiltinResult::Value)
+            })
+        })
+    };
+    let Some(start) = index.to_usize() else {
+        return off_the_list();
+    };
+    match start.checked_add(replaced) {
+        Some(end) if end <= size => Ok(spliced(start).into()),
+        _ => off_the_list(),
+    }
 }
 
 #[cfg(test)]
@@ -917,31 +968,196 @@ mod tests {
     /// `L[I <- V]`, `updateList` and `range` out of range are outside the inputs their
     /// descriptions cover, where the evaluator's `\bottom` is one model's (GAP K2).
     #[test]
-    fn partial_list_hooks_return_bottom_for_undefined_inputs() {
+    fn partial_list_hooks_answer_list_off_range_off_their_range() {
         let definition = definition();
         let list = Term::list(definition.clone(), vec![item("a"), item("b")], None);
         let replacement = Term::list(definition, vec![item("x"), item("y")], None);
+        let off_range: [Box<dyn Fn() -> HookResult<BuiltinResult>>; 5] = [
+            Box::new(|| get(&[list.clone(), integer(2)])),
+            Box::new(|| update(&[list.clone(), integer(-1), item("x")], into(&items()))),
+            Box::new(|| {
+                update_all(
+                    &[list.clone(), integer(1), replacement.clone()],
+                    into(&items()),
+                )
+            }),
+            Box::new(|| range(&[list.clone(), integer(2), integer(1)], into(&items()))),
+            Box::new(|| make(&[integer(-1), item("x")], into(&items()))),
+        ];
+        for (index, evaluation) in off_range.iter().enumerate() {
+            assert_answers_off_range(index, evaluation);
+        }
+    }
 
+    /// `evaluation`, at a list-off-range point, in each scope: the registry's default, `no-value`,
+    /// in a default-mode run, which records it; a stop at the point in a strict one; the
+    /// application left unevaluated, its definedness unknown, outside every run.
+    fn assert_answers_off_range(index: usize, evaluation: &dyn Fn() -> HookResult<BuiltinResult>) {
+        use crate::open_point::{ParameterReading, ReadingMode, ReadingScope};
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                evaluation(),
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                "{index}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading {
+                    parameter: "list-off-range",
+                    reading: "no-value"
+                }],
+                "{index}"
+            );
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(
+                matches!(
+                    evaluation(),
+                    Err(crate::stop::Unwind::Fail(failure))
+                        if matches!(*failure, super::super::BuiltinError::OpenPoint { point, .. }
+                            if point == OpenPoint::LIST_OFF_RANGE)
+                ),
+                "{index}"
+            );
+            assert_eq!(scope.opened(), Some(OpenPoint::LIST_OFF_RANGE), "{index}");
+            assert_eq!(scope.readings(), [], "{index}");
+        }
+        assert!(
+            matches!(
+                evaluation(),
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: false, .. }
+                ))
+            ),
+            "{index}"
+        );
+    }
+
+    thread_local! {
+        /// The reading `off_range` answers with in place of the registry's (which it still
+        /// records): a test of what another reading than the default gives.
+        pub(super) static ANSWERING: std::cell::Cell<Option<&'static str>> =
+            const { std::cell::Cell::new(None) };
+    }
+
+    /// `evaluation` answering with `reading` at a list-off-range point, in a default-mode run.
+    fn answering(
+        reading: &'static str,
+        evaluation: impl FnOnce() -> HookResult<BuiltinResult>,
+    ) -> HookResult<BuiltinResult> {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        ANSWERING.set(Some(reading));
+        let result = evaluation();
+        ANSWERING.set(None);
+        result
+    }
+
+    /// kk:t356-list-off-range at `L = ListItem(1) ListItem(2)`: under `from-back-update` the
+    /// updates at a negative index in band (4) (`-size <= index`, `index + n <= 0`) count from
+    /// the end, `updateList(L, -1, ListItem(8)) = ListItem(1) ListItem(8)` and
+    /// `L[-1 <- 9] = ListItem(1) ListItem(9)`; band (3) (`updateList(L, -1, ListItem(8)
+    /// ListItem(9))`, `L[-3 <- 9]`), band (2) and the other operations off range state nothing,
+    /// so the application stays unevaluated; under `no-value` each has no value.
+    #[test]
+    fn each_reading_of_list_off_range_gives_its_own_answer() {
+        let definition = definition();
+        let list = |items: &[&str]| {
+            Term::list(
+                definition.clone(),
+                items.iter().map(|value| item(value)).collect(),
+                None,
+            )
+        };
+        let pair = list(&["1", "2"]);
+        let unevaluated = |result: HookResult<BuiltinResult>| {
+            matches!(
+                result,
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: false, .. }
+                ))
+            )
+        };
+        let from_back = open_point::FROM_BACK_UPDATE;
         assert_eq!(
-            get(&[list.clone(), integer(2)]),
-            Ok(BuiltinResult::Bottom(Undefinedness::Stated))
+            answering(from_back, || update_all(
+                &[pair.clone(), integer(-1), list(&["8"])],
+                into(&items())
+            )),
+            Ok(BuiltinResult::Value(list(&["1", "8"])))
         );
         assert_eq!(
-            update(&[list.clone(), integer(-1), item("x")], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
+            answering(from_back, || update_all(
+                &[pair.clone(), integer(-2), list(&["8", "9"])],
+                into(&items())
+            )),
+            Ok(BuiltinResult::Value(list(&["8", "9"])))
         );
         assert_eq!(
-            update_all(&[list.clone(), integer(1), replacement], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
+            answering(from_back, || update(
+                &[pair.clone(), integer(-1), item("9")],
+                into(&items())
+            )),
+            Ok(BuiltinResult::Value(list(&["1", "9"])))
         );
         assert_eq!(
-            range(&[list, integer(2), integer(1)], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
+            answering(from_back, || update(
+                &[pair.clone(), integer(-2), item("9")],
+                into(&items())
+            )),
+            Ok(BuiltinResult::Value(list(&["9", "2"])))
         );
+        // Band (3), band (2) and the points with no index-taking update.
+        for evaluation in [
+            Box::new(|| {
+                update_all(
+                    &[pair.clone(), integer(-1), list(&["8", "9"])],
+                    into(&items()),
+                )
+            }) as Box<dyn Fn() -> HookResult<BuiltinResult>>,
+            Box::new(|| update(&[pair.clone(), integer(-3), item("9")], into(&items()))),
+            Box::new(|| update(&[pair.clone(), integer(2), item("9")], into(&items()))),
+            Box::new(|| {
+                update_all(
+                    &[pair.clone(), integer(1), list(&["8", "9"])],
+                    into(&items()),
+                )
+            }),
+            Box::new(|| get(&[pair.clone(), integer(-3)])),
+            Box::new(|| range(&[pair.clone(), integer(1), integer(2)], into(&items()))),
+            Box::new(|| make(&[integer(-1), item("0")], into(&items()))),
+        ] {
+            assert!(unevaluated(answering(from_back, &evaluation)));
+            assert_eq!(
+                answering(open_point::NO_VALUE, &evaluation),
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated))
+            );
+        }
+        // An open list's known tails hold a from-end position of every instance.
+        let middle = Term::variable(Variable::new("REST", Sort::simple("SortItems")));
+        let open = |tails: &[&str]| {
+            Term::list(
+                definition.clone(),
+                vec![item("a")],
+                Some((
+                    middle.clone(),
+                    tails.iter().map(|value| item(value)).collect(),
+                )),
+            )
+        };
         assert_eq!(
-            make(&[integer(-1), item("x")], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Stated))
+            answering(from_back, || update(
+                &[open(&["1", "2"]), integer(-1), item("9")],
+                into(&items())
+            )),
+            Ok(BuiltinResult::Value(open(&["1", "9"])))
         );
+        assert!(unevaluated(answering(from_back, || update(
+            &[open(&["1", "2"]), integer(-3), item("9")],
+            into(&items())
+        ))));
     }
 
     /// A length the list's tree cannot count is refused, and the refusal names the length and
@@ -1027,22 +1243,19 @@ mod tests {
         let list = Term::list(definition.clone(), vec![item("a"), item("b")], None);
         let replacement = Term::list(definition, vec![item("x")], None);
         let index = int_term(BigInt::from(1_u8) << usize::BITS);
-
-        assert_eq!(
-            get(&[list.clone(), index.clone()]),
-            Ok(BuiltinResult::Bottom(Undefinedness::Stated))
-        );
-        assert_eq!(
-            range(&[list.clone(), index.clone(), integer(0)], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
-        );
-        assert_eq!(
-            update(&[list.clone(), index.clone(), item("x")], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
-        );
-        assert_eq!(
-            update_all(&[list, index, replacement], into(&items())),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
-        );
+        let off_range: [Box<dyn Fn() -> HookResult<BuiltinResult>>; 4] = [
+            Box::new(|| get(&[list.clone(), index.clone()])),
+            Box::new(|| range(&[list.clone(), index.clone(), integer(0)], into(&items()))),
+            Box::new(|| update(&[list.clone(), index.clone(), item("x")], into(&items()))),
+            Box::new(|| {
+                update_all(
+                    &[list.clone(), index.clone(), replacement.clone()],
+                    into(&items()),
+                )
+            }),
+        ];
+        for (position, evaluation) in off_range.iter().enumerate() {
+            assert_answers_off_range(position, evaluation);
+        }
     }
 }

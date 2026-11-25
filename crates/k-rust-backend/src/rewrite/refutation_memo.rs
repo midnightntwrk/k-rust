@@ -166,6 +166,7 @@ impl RefutationMemo {
         let site = Cell::new(RefutationSite::Other);
         let emitted = diagnostic::next_position();
         let noted = crate::path_facts::marker();
+        let answered = crate::open_point::answered();
         let attempt = apply_rule_reporting(
             definition,
             rule,
@@ -184,6 +185,8 @@ impl RefutationMemo {
             // A refutation that read a value the definition leaves open is one model's: a
             // later attempt decides it again, and its path is marked again.
             && !crate::path_facts::noted_since(noted)
+            // So is one that answered an open point: its answer is the reading scope's.
+            && crate::open_point::answered() == answered
         {
             memo.record(definition, rule, &pattern.term);
         }

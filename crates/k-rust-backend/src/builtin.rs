@@ -147,9 +147,11 @@ pub enum BuiltinResult {
 /// A partial hook's description fixes its value on the arguments it describes. Where the text
 /// states the undefinedness (`#False`, `#Bottom`, "not total" with the inputs named), or where
 /// the description characterises the value on every argument of its sorts and no element
-/// satisfies it there (a negative power of an integer other than 1 or -1, a key of the empty
-/// map), every model that gave a value would contradict the text, so `\bottom` is the
-/// application's value in every model ([`Stated`](Self::Stated)). Where the description covers
+/// satisfies it there (a key of the empty map), every model that gave a value would contradict
+/// the text, so `\bottom` is the application's value in every model ([`Stated`](Self::Stated)).
+/// A reading of an open point that states no value there (`no-value`, `at_open_point`) is also
+/// `Stated`: the application has no value in every model of that reading, which the run
+/// records it took (`crate::open_point`). Where the description covers
 /// only some arguments, it says nothing of the others (`domains.md`:14-17: some functions are
 /// "not defined on all possible input values", without naming them), so `\bottom` and every
 /// value of the result sort are models, and the evaluator's `\bottom` is one model's choice
@@ -658,9 +660,10 @@ impl<'a> HookOutcome<'a> {
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
 ///   not decode, `ordChar` of a string that is not one code point, `String2Int` and
 ///   `String2Base` of a text off the radix's syntax, `String2Base` and `Base2String` in a radix
-///   outside `2..36`, a partial `String2Token` of a text that names no element, `L[I <- V]` and
-///   `range` out of range, `updateList` at a negative index or past the end, and
-///   `replaceAtBytes` at a negative index whose end is an index; and the value the evaluator
+///   outside `2..36`, a partial `String2Token` of a text that names no element, and
+///   `replaceAtBytes` at a negative index whose end is an index (the `LIST` operations off their
+///   range are no class: they are the parameter list-off-range, `list::off_range`); and the
+///   value the evaluator
 ///   gives where the description gives none: `substrString` of an empty range strictly inside its
 ///   string, outside its valid indices (`startIndex < endIndex`) and reached by no
 ///   `domains.md` rule (`string::takes_an_empty_range`); and `findString` and
@@ -697,9 +700,6 @@ pub fn chosen_value(
         | "STRING.string2base"
         | "STRING.base2string"
         | "STRING.string2token"
-        | "LIST.update"
-        | "LIST.range"
-        | "LIST.updateAll"
         | "BYTES.replaceAt"
             if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
         {
@@ -1188,6 +1188,19 @@ fn evaluate_with_context(
         mode,
         provided,
     )
+    .map_err(|failure| match failure {
+        // A point the evaluator answers at the application names it (`at_open_point`).
+        Unwind::Fail(failure) => Unwind::Fail(match *failure {
+            BuiltinError::OpenPoint { point, .. } if answered_at_the_application(point) => {
+                Box::new(BuiltinError::OpenPoint {
+                    point,
+                    term: term.clone(),
+                })
+            }
+            failure => Box::new(failure),
+        }),
+        stop => stop,
+    })
 }
 
 /// The composition [`evaluate_declared`] describes. Without `facts` (the context-free
@@ -1407,7 +1420,7 @@ fn composed_outcome<'a>(
 /// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
 /// description says nothing there, so every value of the sort is a model's; the one built is
 /// the simplest the arguments give: `0` for an `Int`, `""` for a `String`, the destination
-/// list or `Bytes` unchanged for an update, a range or a replacement. `None` where none is built:
+/// `Bytes` unchanged for a replacement. `None` where none is built:
 /// `String2Token` of a text naming no element of its declared sort, whose values are tokens of
 /// that sort's lexical syntax, which the arguments do not give, and every hook a hook table
 /// serves, whose undescribed outcome states its own alternatives
@@ -1418,9 +1431,7 @@ fn undescribed_value(hook: &str, arguments: &[Term]) -> Option<Term> {
     match hook {
         "STRING.ord" | "STRING.string2int" | "STRING.string2base" => Some(int_term(BigInt::ZERO)),
         "STRING.base2string" | "BYTES.decodeBytes" => Some(Term::string(String::new())),
-        "LIST.update" | "LIST.range" | "LIST.updateAll" | "BYTES.replaceAt" => {
-            arguments.first().cloned()
-        }
+        "BYTES.replaceAt" => arguments.first().cloned(),
         _ => None,
     }
 }
@@ -2387,32 +2398,155 @@ fn int_pow(arguments: &[Term]) -> HookResult<BuiltinResult> {
     int_pow_within(arguments, bounded_floor(MAX_INT_RESULT_BITS))
 }
 
+/// How a hook's evaluator answers at `point`, an open point of the application whose argument
+/// `at` holds it, where the choice of the point's parameter takes `readings` there
+/// ([`crate::open_point::chosen_reading`]): a run in default mode takes them, records them, and
+/// gives what they answer (`outcome`; `None` where the reading taken states nothing there,
+/// which leaves the application unevaluated with its definedness unknown); work that must hold
+/// in every reading leaves the application unevaluated with its definedness unknown; a strict
+/// run stops there ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`).
+fn at_open_point(
+    point: crate::open_point::OpenPoint,
+    readings: &[Option<&'static str>],
+    at: &Term,
+    outcome: impl FnOnce() -> Option<BuiltinResult>,
+) -> HookResult<BuiltinResult> {
+    let unknown = || {
+        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+            detail: format!("the application is at the open point {point}, read by no reading"),
+            defined: false,
+        })
+    };
+    match crate::open_point::answer_readings(point, readings) {
+        crate::open_point::Answer::Read => Ok(outcome().unwrap_or_else(unknown)),
+        crate::open_point::Answer::Withhold => Ok(unknown()),
+        crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
+            point,
+            term: at.clone(),
+        }
+        .into()),
+    }
+}
+
+/// Whether an evaluator's open point is answered at the application itself (every point a
+/// hook's evaluator answers through [`at_open_point`]), so that its failure names the
+/// application rather than the argument holding it.
+fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
+    use crate::open_point::OpenPoint;
+    [
+        OpenPoint::INT_POW_NEGATIVE,
+        OpenPoint::INT_POWMOD_NEGATIVE,
+        OpenPoint::LIST_OFF_RANGE,
+    ]
+    .contains(&point)
+}
+
+/// `B ^Int E` (or the power inside `B ^%Int E C`) at a negative exponent, the open point
+/// `point` (int-pow-negative, int-powmod-negative): the reading the parameter's policy takes at
+/// `B`, and the integer power it states there, if any. Under `integer-power` the power at
+/// `|B| = 1` is `1 / B^n`, 1 or -1 by the parity of the exponent, and is stated nowhere else;
+/// under `no-value` it has no value. `stated-value-else-none` takes the reading that states a
+/// value, at `|B| = 1` (kk:t202-int-pow-negative (6)).
+fn negative_power(
+    point: crate::open_point::OpenPoint,
+    base: &BigInt,
+    exponent: &BigInt,
+) -> (Option<&'static str>, Option<Option<BigInt>>) {
+    let unit = base.magnitude().is_one();
+    let reading = crate::open_point::chosen_reading(point, unit);
+    let power = match reading {
+        Some(crate::open_point::INTEGER_POWER) => Some(unit.then(|| {
+            let odd = (exponent & BigInt::one()).is_one();
+            if base.sign() == Sign::Minus && odd {
+                -BigInt::one()
+            } else {
+                BigInt::one()
+            }
+        })),
+        Some(crate::open_point::NO_VALUE) => Some(None),
+        _ => None,
+    };
+    (reading, power)
+}
+
+/// Whether the ceil equations of `term` may state its definedness here. Of an application of
+/// `^Int` or `^%Int` whose exponent is not a non-negative integer, a ceil equation's condition
+/// decides the definedness at a negative exponent, the open point int-pow-negative (or
+/// int-powmod-negative), which K's text leaves open (kk:t202-int-pow-negative,
+/// kk:t208-int-powmod-negative): k-rust's own (`domains.md`, AM-12) states the policy's
+/// readings, defined at `|B| = 1` (`integer-power`) and not elsewhere (`no-value`). So it is
+/// read only where a symbolic decider takes the readings of the base
+/// (`open_point::decides_symbolically`: a default-mode scope, which records them), and every
+/// other ceil equation of such an application is read so too, its condition being a statement
+/// at the same point. Elsewhere the definedness stays the opaque `\ceil`. Every other term's
+/// ceil equations may be read.
+pub(crate) fn ceil_equations_may_state(term: &Term) -> bool {
+    use crate::open_point::{OpenPoint, chosen_reading, decides_symbolically};
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return true;
+    };
+    let point = match symbol.attributes.hook.as_deref() {
+        Some("INT.pow") if arguments.len() == 2 => OpenPoint::INT_POW_NEGATIVE,
+        Some("INT.powmod") if arguments.len() == 3 => OpenPoint::INT_POWMOD_NEGATIVE,
+        _ => return true,
+    };
+    if read_int(&arguments[1]).is_some_and(|exponent| exponent.sign() != Sign::Minus) {
+        return true;
+    }
+    let readings = match read_int(&arguments[0]) {
+        Some(base) => vec![chosen_reading(point, base.magnitude().is_one())],
+        None => {
+            let (unit, other) = (chosen_reading(point, true), chosen_reading(point, false));
+            if unit == other {
+                vec![unit]
+            } else {
+                vec![unit, other]
+            }
+        }
+    };
+    decides_symbolically(point, &readings)
+}
+
 /// `^Int` with `floor` as the floor of its result bound (`result_size_limit`).
 ///
 /// `domains.md` describes `^Int` as "the exponentiation of two integers", of sort `Int`, and does
-/// not declare it `total`. For a negative exponent `-n`, `b ^Int -n` is the integer `1 / b^n`
-/// exactly when `|b| = 1`: the powers of 1 and -1 have a value for every exponent, and those of
-/// any other base (0, or a magnitude of at least 2) have no integer value there, so the
-/// application is undefined.
+/// not declare it `total`. At a non-negative exponent it is the power. At a negative exponent K's
+/// text states neither a value nor its absence, for any base (kk:t202-int-pow-negative): the
+/// open point int-pow-negative ([`at_open_point`], [`negative_power`]). The integer power under
+/// `integer-power` (at `|B| = 1`) is a value; where the reading taken states none, the
+/// application has no value only under `no-value` and is left unevaluated otherwise.
 fn int_pow_within(arguments: &[Term], floor: u64) -> HookResult<BuiltinResult> {
     expect_arity("INT.pow", arguments, 2)?;
     let Some((mut base, exponent)) = read_int(&arguments[0]).zip(read_int(&arguments[1])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    if exponent.sign() == Sign::Minus {
+        let point = crate::open_point::OpenPoint::INT_POW_NEGATIVE;
+        let (reading, power) = negative_power(point, &base, &exponent);
+        return at_open_point(point, &[reading], &arguments[1], || {
+            Some(match power? {
+                Some(power) => BuiltinResult::Value(int_term(power)),
+                None if reading == Some(crate::open_point::NO_VALUE) => {
+                    BuiltinResult::Bottom(Undefinedness::Stated)
+                }
+                None => return None,
+            })
+        });
+    }
     if base.is_one() {
         return Ok(BuiltinResult::Value(int_term(BigInt::one())));
     }
     if base == -BigInt::one() {
-        // The parity of the two's complement, also for a negative exponent.
+        // The parity of the two's complement.
         let odd = (&exponent & BigInt::one()).is_one();
         return Ok(BuiltinResult::Value(int_term(if odd {
             -BigInt::one()
         } else {
             BigInt::one()
         })));
-    }
-    if exponent.sign() == Sign::Minus {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
     if exponent.is_zero() {
         return Ok(BuiltinResult::Value(int_term(BigInt::one())));
@@ -2474,21 +2608,26 @@ fn int_powmod(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
     let modulus = modulus.abs();
-    // `A ^%Int B C` is `(A ^Int B) mod C`. For a negative exponent the power is an integer only
-    // for a base of 1 or -1 (`int_pow_within`), and otherwise undefined, and so is the remainder.
+    // `A ^%Int B C` is `(A ^Int B) mod C`. At a negative exponent the power is
+    // kk:t202-int-pow-negative's open question, and with it the remainder
+    // (kk:t208-int-powmod-negative): the open point int-powmod-negative, whose policy picks as
+    // int-pow-negative's does at the same base and exponent ([`negative_power`]). Where the
+    // reading taken states the power, the remainder is its remainder; where it states none,
+    // the remainder has no value under `no-value` and is left unevaluated otherwise.
     if exponent.sign() == Sign::Minus {
-        if !base.magnitude().is_one() {
-            return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
-        }
-        let odd = (&exponent & BigInt::one()).is_one();
-        let power = if base.sign() == Sign::Minus && odd {
-            -BigInt::one()
-        } else {
-            BigInt::one()
-        };
-        return Ok(BuiltinResult::Value(int_term(
-            euclidean_modulus(power, modulus).expect("non-zero modulus"),
-        )));
+        let point = crate::open_point::OpenPoint::INT_POWMOD_NEGATIVE;
+        let (reading, power) = negative_power(point, &base, &exponent);
+        return at_open_point(point, &[reading], &arguments[1], || {
+            Some(match power? {
+                Some(power) => BuiltinResult::Value(int_term(
+                    euclidean_modulus(power, modulus).expect("non-zero modulus"),
+                )),
+                None if reading == Some(crate::open_point::NO_VALUE) => {
+                    BuiltinResult::Bottom(Undefinedness::Stated)
+                }
+                None => return None,
+            })
+        });
     }
     // A caller that bounds the results it uses (`result_bound`, the constant fold) also bounds
     // the work it pays for one. The square-and-multiply loop below takes, per bit of the exponent,
@@ -3475,6 +3614,10 @@ mod tests {
                 UnsupportedHookReason::ResultTooLarge { .. }
             )))
         ));
+        // A negative exponent is the open point int-pow-negative: the default's `no-value` at a
+        // base other than 1 and -1 in a default-mode run.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert_eq!(
             evaluate_hook(
                 "INT.pow",
@@ -3540,16 +3683,32 @@ mod tests {
             (2, 3, -5, 3),
             (-1, 1, 5, 4),
             (-3, 2, 5, 4),
-            // A negative exponent: the powers of 1 and -1, reduced likewise.
+            // A negative exponent: the open point int-powmod-negative, at which a default-mode
+            // run takes the policy's `integer-power` for the bases 1 and -1, reduced likewise.
             (-1, -1, 5, 4),
             (-1, -3, -7, 6),
             (-1, -2, 7, 1),
             (1, -5, 7, 1),
             (1, -1, 1, 0),
         ] {
+            let scope = (exponent < 0).then(|| {
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default)
+            });
             assert_eq!(
                 powmod(base, exponent, modulus),
                 Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(expected))))),
+                "{base} ^%Int {exponent} {modulus}"
+            );
+            assert_eq!(
+                scope.map(|scope| scope.readings()).unwrap_or_default(),
+                if exponent < 0 {
+                    vec![crate::open_point::ParameterReading {
+                        parameter: "int-powmod-negative",
+                        reading: "integer-power",
+                    }]
+                } else {
+                    Vec::new()
+                },
                 "{base} ^%Int {exponent} {modulus}"
             );
         }
@@ -4787,7 +4946,7 @@ mod tests {
             ("INT.ediv", &[-5, -3][..], 2),
             ("INT.emod", &[-5, -3][..], 1),
             ("INT.pow", &[2, 10][..], 1_024),
-            ("INT.powmod", &[-1, -1, 7][..], 6),
+            ("INT.powmod", &[-1, 3, 7][..], 6),
             ("INT.log2", &[1_024][..], 10),
             ("INT.and", &[6, 3][..], 2),
             ("INT.or", &[4, 3][..], 7),
@@ -4810,11 +4969,14 @@ mod tests {
         );
     }
 
-    /// `b ^Int -n` is the integer `1 / b^n` exactly when `|b| = 1`, so the powers of 1 and -1
-    /// have values for every exponent (and those of other bases are undefined, in
-    /// `undefined_integer_operations_are_bottom`).
+    /// `b ^Int -n` is the integer `1 / b^n` at `|b| = 1` under the reading `integer-power`, the
+    /// policy's pick there (kk:t202-int-pow-negative), which a default-mode run takes and
+    /// records; at a non-negative exponent the powers of 1 and -1 are determined. A strict run
+    /// stops at every negative exponent, taking no reading, and work outside every run leaves
+    /// the application unevaluated, its definedness unknown.
     #[test]
     fn unit_bases_have_a_power_for_every_exponent() {
+        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
         for (base, exponent, expected) in [
             (1, -1, 1),
             (1, -7, 1),
@@ -4824,13 +4986,50 @@ mod tests {
             (-1, 0, 1),
             (1, 0, 1),
         ] {
+            let scope = ReadingScope::enter(ReadingMode::Default);
             assert_eq!(
                 evaluate_int("INT.pow", &[base, exponent]),
                 Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(expected))))),
                 "{base} ^Int {exponent}"
             );
+            assert_eq!(
+                scope.readings(),
+                if exponent < 0 {
+                    vec![ParameterReading {
+                        parameter: "int-pow-negative",
+                        reading: "integer-power",
+                    }]
+                } else {
+                    Vec::new()
+                },
+                "{base} ^Int {exponent}"
+            );
+            drop(scope);
+            if exponent < 0 {
+                let strict = ReadingScope::enter(ReadingMode::Strict);
+                assert!(
+                    matches!(
+                        evaluate_int("INT.pow", &[base, exponent]),
+                        Ok(Err(BuiltinError::OpenPoint { point, .. }))
+                            if point == OpenPoint::INT_POW_NEGATIVE
+                    ),
+                    "{base} ^Int {exponent}"
+                );
+                assert_eq!(strict.opened(), Some(OpenPoint::INT_POW_NEGATIVE));
+                drop(strict);
+                assert!(
+                    matches!(
+                        evaluate_int("INT.pow", &[base, exponent]),
+                        Ok(Ok(BuiltinResult::Unsupported(
+                            UnsupportedHookReason::Unspecified { defined: false, .. }
+                        )))
+                    ),
+                    "{base} ^Int {exponent}"
+                );
+            }
         }
         let huge = -(BigInt::one() << 100u32) - 1u8;
+        let _scope = ReadingScope::enter(ReadingMode::Default);
         assert_eq!(
             evaluate_hook("INT.pow", &[int_term(-BigInt::one()), int_term(huge)]),
             Ok(Ok(BuiltinResult::Value(int_term(-BigInt::one()))))
@@ -4843,29 +5042,36 @@ mod tests {
             evaluate_int("INT.ediv", &[1, 0]),
             Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
         );
-        assert_eq!(
-            evaluate_int("INT.pow", &[2, -1]),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
-        );
-        assert_eq!(
-            evaluate_int("INT.pow", &[0, -1]),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
-        );
-        assert_eq!(
-            evaluate_int("INT.pow", &[-3, -2]),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
-        );
+        // A negative power of a base other than 1 and -1 is the policy's `no-value` in a
+        // default-mode run (kk:t202-int-pow-negative), which records it.
+        for (base, exponent) in [(2, -1), (0, -1), (-3, -2)] {
+            let scope =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert_eq!(
+                evaluate_int("INT.pow", &[base, exponent]),
+                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
+                "{base} ^Int {exponent}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [crate::open_point::ParameterReading {
+                    parameter: "int-pow-negative",
+                    reading: "no-value",
+                }]
+            );
+        }
         assert_eq!(
             evaluate_int("INT.log2", &[0]),
             Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
         );
-        assert_eq!(
-            evaluate_int("INT.powmod", &[2, -1, 4]),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated)))
-        );
-        // `(A ^Int B) mod C` has no value where `A ^Int B` has none, even where A is invertible
-        // modulo C.
-        for (base, exponent, modulus) in [(3, -1, 7), (2, -1, 7), (-2, -3, 7), (0, -1, 5)] {
+        // `(A ^Int B) mod C` has no value where the policy's reading of int-powmod-negative at a
+        // base other than 1 and -1, `no-value`, gives `A ^Int B` none, even where A is invertible
+        // modulo C (kk:t208-int-powmod-negative), in a default-mode run.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        for (base, exponent, modulus) in
+            [(2, -1, 4), (3, -1, 7), (2, -1, 7), (-2, -3, 7), (0, -1, 5)]
+        {
             assert_eq!(
                 evaluate_int("INT.powmod", &[base, exponent, modulus]),
                 Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
@@ -5812,9 +6018,6 @@ mod tests {
             "STRING.string2base",
             "STRING.base2string",
             "STRING.string2token",
-            "LIST.update",
-            "LIST.range",
-            "LIST.updateAll",
             "BYTES.replaceAt",
         ] {
             let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
@@ -5868,7 +6071,6 @@ mod tests {
         for (hook, arguments) in [
             ("STRING.chr", vec![Term::int(-1)]),
             ("INT.tdiv", vec![Term::int(1), Term::int(0)]),
-            ("INT.pow", vec![Term::int(2), Term::int(-1)]),
             ("BYTES.replaceAt", replace(2, b"xy").to_vec()),
         ] {
             assert_eq!(

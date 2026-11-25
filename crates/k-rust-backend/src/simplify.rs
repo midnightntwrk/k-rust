@@ -365,6 +365,18 @@ pub(crate) struct PatternSimplification {
 ///
 /// let _ = SimplificationError::DisjunctiveResult { rule_id: "rule".into(), alternatives: 2 };
 /// ```
+impl SimplificationError {
+    /// A hook evaluation's failure as the simplification's: a stop at an open point stays one
+    /// ([`Self::OpenPoint`]), which a step reports as its open-point cause and a condition never
+    /// reads as merely undecided; every other failure is [`Self::Builtin`].
+    pub(crate) fn of_builtin(failure: BuiltinError) -> Self {
+        match failure {
+            BuiltinError::OpenPoint { point, term } => Self::OpenPoint { point, term },
+            failure => Self::Builtin(failure),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum SimplificationError {
     /// The condition cannot be stated faithfully for simplification or solver decisions.
@@ -981,7 +993,7 @@ fn defined_where_its_arguments_are(
 ) -> SimplifyResult<bool> {
     Ok(matches!(
         crate::builtin::hook_definedness(definition, term)?
-            .map_err(SimplificationError::Builtin)?,
+            .map_err(SimplificationError::of_builtin)?,
         HookDefinedness::Defined
     ))
 }
@@ -2363,6 +2375,7 @@ fn evaluate_equation_condition(
     };
     let collected = diagnostic::collecting();
     let facts_from = crate::path_facts::marker();
+    let answered_from = crate::open_point::answered();
     let undecided_from = crate::smt::undecided_on_thread();
     // The count and the buffer are guards, not closures around the decision, which would each
     // take a frame of their own on every level of a recursion through `requires`.
@@ -2391,6 +2404,7 @@ fn evaluate_equation_condition(
         undecided_from,
         solver,
         facts_from,
+        answered_from,
         collected,
     );
     if guard.is_some() {
@@ -2507,18 +2521,22 @@ fn condition_decided(
     undecided_from: usize,
     solver: &dyn SmtSolver,
     facts_from: crate::path_facts::Marker,
+    answered_from: u64,
     collected: bool,
 ) -> SimplifyResult<EquationCondition> {
     emissions.commit_copy();
     // A refinement inside that ran out of native stack was dismissed, and its outcome kept
     // coarser than a decision with more stack left would reach; an undecided solver answer may
     // be a timeout, which another decision of the same query need not meet. Such a verdict is not
-    // kept, unless the solver's undecided answers are a function of the query.
+    // kept, unless the solver's undecided answers are a function of the query. Nor is one whose
+    // decision answered an open point: a replay would neither take its readings in the scope it
+    // serves nor stop where a strict one stops (`crate::open_point::answered`).
     let undecided = crate::smt::undecided_on_thread() != undecided_from
         && !solver.undecided_answers_reproducible();
     if let Some(pending) = pending
         && stack_stops == 0
         && !undecided
+        && crate::open_point::answered() == answered_from
         && let Ok(verdict) = &verdict
     {
         ConditionMemo::record(*pending, verdict, facts_from, emissions, collected);
@@ -4964,13 +4982,14 @@ fn uncomputed_refusal(
     {
         return Ok(None);
     }
-    let outcome = match evaluate_builtin(term, definition)?.map_err(SimplificationError::Builtin)? {
-        BuiltinResult::NotApplicable => None,
-        BuiltinResult::Unsupported(reason) => Some(reason),
-        BuiltinResult::Value(_) | BuiltinResult::Bottom(_) | BuiltinResult::Effect(_) => {
-            return Ok(None);
-        }
-    };
+    let outcome =
+        match evaluate_builtin(term, definition)?.map_err(SimplificationError::of_builtin)? {
+            BuiltinResult::NotApplicable => None,
+            BuiltinResult::Unsupported(reason) => Some(reason),
+            BuiltinResult::Value(_) | BuiltinResult::Bottom(_) | BuiltinResult::Effect(_) => {
+                return Ok(None);
+            }
+        };
     Ok(
         match uncomputed_reason(outcome, has_equations(definition, term)) {
             Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => Some(reason),
@@ -5062,7 +5081,7 @@ fn push_predicate_terms(
                 if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total));
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
-                    .map_err(SimplificationError::Builtin)?
+                    .map_err(SimplificationError::of_builtin)?
                     != HookDefinedness::Defined
             {
                 pending.push(term.clone());
@@ -5156,6 +5175,11 @@ fn apply_ceil_theory(
         return Ok(None);
     };
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
+    // A ceil equation of a power at an exponent that may be negative states an open point's
+    // reading (`builtin::ceil_equations_may_state`): elsewhere the `\ceil` stays as it is.
+    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
+        return Ok(None);
+    }
     // The scan stops at the group that applies or blocks: the ceil equations it never tries
     // are offered (`crate::coverage::Selection`).
     let selection = Selection::new(
@@ -9224,7 +9248,7 @@ fn root_builtin(
         Some(execution) => evaluate_builtin_in_execution(term, definition, execution),
         None => evaluate_builtin(term, definition),
     }?
-    .map_err(SimplificationError::Builtin)?;
+    .map_err(SimplificationError::of_builtin)?;
     // Concrete domain/resource decisions take precedence. These symbolic identities use the
     // same hook result path, including the definedness of every original strict argument.
     let builtin = if builtin == BuiltinResult::NotApplicable {
@@ -14010,6 +14034,10 @@ mod tests {
     /// solver leaves them open.
     #[test]
     fn the_simplifier_and_the_solver_read_one_hook_definedness() {
+        // `2 ^Int -1` stands for a `\bottom` the evaluator states: the policy's `no-value` of
+        // int-pow-negative, which a default-mode run takes (kk:t202-int-pow-negative).
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         use crate::{
             builtin::{HookDefinedness, Undefinedness},
             evaluation::{EvaluationMode, with_evaluation},

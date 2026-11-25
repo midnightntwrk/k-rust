@@ -443,6 +443,7 @@ pub(super) fn apply_rule_reporting(
     ground_halt: bool,
     site: Option<&Cell<RefutationSite>>,
 ) -> Stoppable<RuleAttempt> {
+    let stops = crate::open_point::stops();
     let attempt = apply_rule_with_match(
         definition,
         rule,
@@ -456,16 +457,25 @@ pub(super) fn apply_rule_reporting(
         ground_halt,
         site,
     )?;
-    // An open point the attempt reached is the rule's: the step stops there, naming both.
+    // An open point the attempt reached is the rule's: the step stops there, naming both. So is
+    // one its work stopped at on a route that read the stop as undecided (a definedness fold,
+    // a solver's domain): what the attempt decided may differ between the readings.
+    let open = |point| {
+        RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
+            rule_id: rule.attributes.unique_id.clone(),
+            point,
+        })
+    };
     Ok(
         match refuse_carried_uncomputed_applications(definition, attempt)? {
             RuleAttempt::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
-                    rule_id: rule.attributes.unique_id.clone(),
-                    point,
-                })
+                open(point)
             }
-            attempt => attempt,
+            attempt @ RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint { .. }) => attempt,
+            attempt => match crate::open_point::stopped_since(stops) {
+                Some(point) => open(point),
+                None => attempt,
+            },
         },
     )
 }

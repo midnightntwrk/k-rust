@@ -756,6 +756,10 @@ pub(super) fn run(
     );
     let result = runner.run(&vec(any::<u8>(), 0..192), |bytes: Vec<u8>| {
         let case = generate(&mut Draw::new(&bytes));
+        // The models give the registry's default reading at an open point (`crate::open_point`),
+        // which a default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         check(&case, model, &tallies)
     });
     if let Err(error) = result {
