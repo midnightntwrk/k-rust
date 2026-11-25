@@ -14,6 +14,10 @@
   `CONCAT(A, UNIT()) = A` at every element `A` of the sort, makes `x` an element of
   `CONCAT(ELEM(a), UNIT())`. So `x` is not the unit's (`elemNotUnit_entailed`).
 
+  **The unit is a concatenation of units only** (`CollTerms.unitSplitPat`; Γ's `listUnitSplitAx`,
+  `setUnitSplitAx` and `mapUnitSplitAx`): from (a), (b)'s left unit and associativity, (c) at 0 and
+  `n + m`, and the unit's one-value sentence (KcoreSpec/CollTerms.lean).
+
   The datum (`CollAxDatum`) names the item, the finite premises family 1 must certify, and the
   collection of the text whose schema (c) is read (`CollAxDatum.at`, with the gate
   `CollAxDatum.gate`: it is one of `Spec.collAts k`, and no alias has one of its three names). The
@@ -23,6 +27,7 @@
 import KcoreSpec.CollDistinctImage
 import KcoreSpec.ConsEntail
 import KcoreSpec.CollEntail
+import KcoreSpec.CollTerms
 
 set_option autoImplicit false
 
@@ -199,9 +204,21 @@ end Entail
 
 /-! ## The datum -/
 
-/-- A collection of the text by its names: the sort hook `dom`, the sort `Sort{S}{}`, and the unit,
-element and concatenation symbols. -/
+/-- The items a collection's datum is for. -/
+inductive CollAxKind where
+  /-- An element is not the unit (`elemNotUnitPat`). -/
+  | elemNotUnit
+  /-- The unit is a concatenation of units only (`CollTerms.unitSplitPat`). -/
+  | unitSplit
+  deriving Repr, DecidableEq
+
+/-- The kinds, for the checker's enumeration. -/
+def CollAxKind.all : List CollAxKind := [.elemNotUnit, .unitSplit]
+
+/-- An item of a collection of the text by its names: which item, the sort hook `dom`, the sort
+`Sort{S}{}`, and the unit, element and concatenation symbols. -/
 structure CollAxDatum where
+  kind : CollAxKind
   dom : String
   S : String
   u : String
@@ -212,15 +229,27 @@ structure CollAxDatum where
 def CollAxDatum.at (d : CollAxDatum) : Spec.CollAt :=
   ⟨d.dom, Spec.namedSort ("Sort" ++ d.S), d.u, d.e, d.cc⟩
 
-/-- The datum's item: an element is not the unit, at the ruled sentences' item sorts
-(`SortKItem{}`, twice for MAP.Map). -/
-def CollAxDatum.item (d : CollAxDatum) : KoreAML.P := elemNotUnitPat (itemSorts d.at) d.u d.e
+/-- The datum's item. An element is not the unit: at the ruled sentences' item sorts
+(`SortKItem{}`, twice for MAP.Map). The unit-split item has no item variable. -/
+def CollAxDatum.item (d : CollAxDatum) : KoreAML.P :=
+  match d.kind with
+  | .elemNotUnit => elemNotUnitPat (itemSorts d.at) d.u d.e
+  | .unitSplit => CollTerms.unitSplitPat d.S d.u d.cc
 
-/-- The finite sentences the item is read from, besides the schema (c): G-ceil-def, G-sort of the
-collection's sort and of KItem, the element symbol's arity, and (b)'s right unit. -/
-def CollAxDatum.premises (d : CollAxDatum) : List KoreAML.P :=
-  [KoreAML.ceilDefItem.pat, sortConstPat d.S, sortConstPat "KItem", elemArityPat d.S (itemSorts d.at) d.e,
-    unitRightPrem d.S d.u d.cc]
+/-- The finite sentences every item is read from, besides the schema (c): G-ceil-def, G-sort of
+the collection's sort and of KItem, and the element symbol's arity. -/
+def CollAxDatum.common (d : CollAxDatum) : List KoreAML.P :=
+  [KoreAML.ceilDefItem.pat, sortConstPat d.S, sortConstPat "KItem", elemArityPat d.S (itemSorts d.at) d.e]
+
+/-- The finite sentences the item's kind reads besides: (b)'s right unit; or, for the unit-split
+item, (a) and the sentences of `CollTerms.lawPremises`. -/
+def CollAxDatum.extra (d : CollAxDatum) : List KoreAML.P :=
+  match d.kind with
+  | .elemNotUnit => [unitRightPrem d.S d.u d.cc]
+  | .unitSplit => CollTerms.lawPremises (decide (d.dom = "MAP.Map")) d.S "KItem" "KItem" d.u d.e d.cc
+
+/-- The finite sentences the item is read from. -/
+def CollAxDatum.premises (d : CollAxDatum) : List KoreAML.P := d.common ++ d.extra
 
 /-- The schema (c) is stated at the datum's collection, and its image is read as written: the
 collection is one of the text's (`Spec.collAts`), and no alias has one of its three names. -/
@@ -228,16 +257,23 @@ def CollAxDatum.gate (k : Kore.Definition) (d : CollAxDatum) : Bool :=
   decide (d.at ∈ Spec.collAts k) && !k.aliasNames.contains d.u && !k.aliasNames.contains d.e &&
     !k.aliasNames.contains d.cc
 
+/-- The item sorts of the datum's collection, by whether it is a map. -/
+theorem CollAxDatum.itemSorts_eq (d : CollAxDatum) :
+    itemSorts d.at = cond (decide (d.dom = "MAP.Map")) ["KItem", "KItem"] ["KItem"] := by
+  unfold itemSorts CollAxDatum.at
+  by_cases h : d.dom = "MAP.Map" <;> simp [h]
+
 /-- **A datum's item entailed**, in every model of the text's theory `Spec.specFull k` (which holds
 (c) at each collection of the text) that satisfies the datum's finite premises. -/
 theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {d : CollAxDatum} (hg : d.gate k = true)
     (h : ∀ φ ∈ d.premises, I ⊧ᴵ φ) : I ⊧ᴵ d.item := by
-  have hc : I ⊧ᴵ KoreAML.ceilDefItem.pat := h _ (.head _)
-  have hS : I ⊧ᴵ sortConstPat d.S := h _ (.tail _ (.head _))
-  have hK : I ⊧ᴵ sortConstPat "KItem" := h _ (.tail _ (.tail _ (.head _)))
-  have har : I ⊧ᴵ elemArityPat d.S (itemSorts d.at) d.e := h _ (.tail _ (.tail _ (.tail _ (.head _))))
-  have hur : I ⊧ᴵ unitRightPrem d.S d.u d.cc := h _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+  have hcm : ∀ φ ∈ d.common, I ⊧ᴵ φ := fun φ hφ => h φ (List.mem_append_left _ hφ)
+  have hex : ∀ φ ∈ d.extra, I ⊧ᴵ φ := fun φ hφ => h φ (List.mem_append_right _ hφ)
+  have hc : I ⊧ᴵ KoreAML.ceilDefItem.pat := hcm _ (.head _)
+  have hS : I ⊧ᴵ sortConstPat d.S := hcm _ (.tail _ (.head _))
+  have hK : I ⊧ᴵ sortConstPat "KItem" := hcm _ (.tail _ (.tail _ (.head _)))
+  have har : I ⊧ᴵ elemArityPat d.S (itemSorts d.at) d.e := hcm _ (.tail _ (.tail _ (.tail _ (.head _))))
   simp only [CollAxDatum.gate, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hg
   obtain ⟨⟨⟨hmem, hu⟩, he⟩, hcc⟩ := hg
   have named : ∀ {s : String}, I ⊧ᴵ sortConstPat s → SortNamed I s := fun hs => by
@@ -247,15 +283,24 @@ theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAM
     (collDistinctImage I hD hc k.symbolDecls k.aliasNames "kk:t34-collection-values" d.at d.S rfl
       (named hS) (named hK) hu he hcc).mp fun n m =>
         hI _ (.inr (.inl (.inr (.inr (.inr ⟨d.at, hmem, n, m, rfl⟩)))))
-  have hno : ∀ {xs : List M} {x : M}, All2 (fun K a => InS I K a) (itemSorts d.at) xs →
-      I.evalSymb (.symbol d.u) x → SymE I d.e xs x → False :=
-    fun hxs hu he => elem_not_unit hD hc hS har hur hcd hxs hu he
   unfold CollAxDatum.item
-  revert hno
-  unfold itemSorts
-  split
-  · exact fun hno => elemNotUnit_two hD hno
-  · exact fun hno => elemNotUnit_one hD hno
+  unfold CollAxDatum.extra at hex
+  cases hk : d.kind with
+  | elemNotUnit =>
+    rw [hk] at hex
+    have hur : I ⊧ᴵ unitRightPrem d.S d.u d.cc := hex _ (.head _)
+    have hno : ∀ {xs : List M} {x : M}, All2 (fun K a => InS I K a) (itemSorts d.at) xs →
+        I.evalSymb (.symbol d.u) x → SymE I d.e xs x → False :=
+      fun hxs hu he => elem_not_unit hD hc hS har hur hcd hxs hu he
+    revert hno
+    unfold itemSorts
+    split
+    · exact fun hno => elemNotUnit_two hD hno
+    · exact fun hno => elemNotUnit_one hD hno
+  | unitSplit =>
+    rw [hk] at hex
+    rw [d.itemSorts_eq] at har hcd
+    exact CollTerms.unitSplit_of hD (CollTerms.laws_of hD hc hS har hex) hcd
 
 end CollAxEntail
 end KCore

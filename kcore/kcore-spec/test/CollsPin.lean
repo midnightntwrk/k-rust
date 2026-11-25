@@ -6,7 +6,9 @@
   no-junk items are certified from kk:t34-collection-values `[ruling.kore]` (2)(a)
   (`CollEntail.noJunk_entailed`), under no reading. Of the 13 axiom items, the three "an element is not the unit" are certified from t34 (2)(c) at
   n = 0, m = 1 with (b)'s right unit (`CollAxEntail.CollAxDatum.entailed`, the checker
-  `TieCheck.collAxEntailed`); the other 10 wait on their lemmas from (a)-(c). When they are derived,
+  `TieCheck.collAxEntailed`), and the three unit-split items from (a), (b)'s left unit and
+  associativity, (c) at 0 and n + m and the unit's one-value sentence (`CollTerms.unitSplit_of`);
+  the other 7 (the atom and the decomposition items) wait on their lemmas from (a)-(c). When they are derived,
   this pin becomes `0 uncertified`; it must never go back up.
 
   It reads the kompiled text outside the repository (the catalogue commits `empty-module`'s key and
@@ -37,7 +39,7 @@ def collsUncertified (path : String) : IO (List String) := do
       let X := consIndex c
       pure (((collItems c).filter fun it => own k c it.pat && !(witnessItem G X k c it).isSome).map (·.rule))
 
-/-- info: uncertified 10: Coll-NoJunk 0, Coll-Axiom 10 -/
+/-- info: uncertified 7: Coll-NoJunk 0, Coll-Axiom 7 -/
 #guard_msgs in
 #eval do
   let u ← collsUncertified emptyModule

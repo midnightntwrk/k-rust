@@ -665,16 +665,17 @@ finite premises. The checker certifies an item when it is the item of a collecti
 gate holds at the text (the collection is one of `Spec.collAts k`) and whose premises family 1
 certifies. Its soundness reads the pattern equality, the gate and the entailment only. -/
 
-/-- The data of `c`'s collections: one per list, set and map, at its names. -/
+/-- The data of `c`'s collections: one per item kind of each list, set and map, at its names. -/
 def collAxData (c : Semantics) : List CollAxEntail.CollAxDatum :=
-  c.allColls.filterMap fun k =>
-    let d (dom : String) : CollAxEntail.CollAxDatum :=
-      ⟨dom, c.sortName k.sort, c.symName k.unit, c.symName k.elem, c.symName k.concat⟩
+  c.allColls.flatMap fun k =>
+    let d (dom : String) : List CollAxEntail.CollAxDatum :=
+      CollAxEntail.CollAxKind.all.map fun kd =>
+        ⟨kd, dom, c.sortName k.sort, c.symName k.unit, c.symName k.elem, c.symName k.concat⟩
     match k.kind with
-    | .list => some (d "LIST.List")
-    | .set => some (d "SET.Set")
-    | .map => some (d "MAP.Map")
-    | .rangeMap => none
+    | .list => d "LIST.List"
+    | .set => d "SET.Set"
+    | .map => d "MAP.Map"
+    | .rangeMap => []
 
 /-- The sources a collection axiom item's datum reads, joined by `+`: its premises', and `spec`
 for the schema. Only an item of the rule `Coll-Axiom` is looked up. -/
