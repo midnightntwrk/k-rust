@@ -53,7 +53,7 @@ quote = '''Lblpick{SortFoo{}}(\dv{SortBool{}}("false"),VarX:SortFoo{},Lblb{}()),
 
 [[note]]
 implementation = "kcore"
-text = "KCore refuses the text where this entry reads it. Account of kcore-spec fixture rdr-ite-pick-hook (test/constructs/fixtures/rdr-ite-pick-hook/account.txt, at n3-corpus ca4b4d7b9): stage refusals 1, 'sentence 257 (Lblf): parametricSymbol (Lblpick)', f's equation. The records name two reasons, parametricSymbol and parametricSort (findings/work/k1b-decisions.md X108, citing tickets-POST.toml:10285 and :17243); the account prints parametricSymbol. By this entry the text has a value at every point it applies pick, f(x) = b."
+text = "KCore refuses the text where this entry reads it. Account of kcore-spec fixture rdr-ite-pick-hook (test/constructs/fixtures/rdr-ite-pick-hook/account.txt, at n3-corpus ca4b4d7b9): stage refusals 1, 'sentence 257 (Lblf): parametricSymbol (Lblpick)' (KCore's sentence 257, //@ 243), f's equation. The records name two reasons, parametricSymbol and parametricSort (findings/work/k1b-decisions.md X108, citing tickets-POST.toml:10285 and :17243); the account prints parametricSymbol. By this entry the text has a value at every point it applies pick, f(x) = b."
 
 [[note]]
 implementation = "kore.k"
