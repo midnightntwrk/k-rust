@@ -1,0 +1,157 @@
+/-
+  The collections' axiom items of Γ, entailed by the text's sentences (lane L23h).
+
+  Γ states of each collection sort the facts about finite sequences, sets and maps that matching
+  reads (`Faithful.collAxioms`). The text's theory states kk:t34-collection-values `[ruling.kore]`
+  (2)(a), (b) and (c) at every collection of the text (`Spec.collAts`): (a) and (b) are finite
+  sentences, (c) a schema over `n` and `m` (`Spec.collDistinctSentences`, in `Spec.hookSpec`), whose
+  image in an interpretation is `CollDistinctSem.CollDistinct` (`CollDistinctImage.collDistinctImage`).
+
+  **An element is not the unit** (`elemNotUnitPat`; Γ's `listElemNotUnitAx`, `setElemNotUnitAx` and
+  `mapElemNotUnitAx`): `∀ a : K. ¬⌈unit ∧ elem(a)⌉`. From (c) at `n = 0`, `m = 1`, whose `P` is
+  `\bottom`: no element is both `T0 = UNIT()` and `T1(F) = CONCAT(ELEM(F), UNIT())`. An element `x`
+  of `elem(a)` lies in the sort (the element symbol's declared arity), so (b)'s right unit,
+  `CONCAT(A, UNIT()) = A` at every element `A` of the sort, makes `x` an element of
+  `CONCAT(ELEM(a), UNIT())`. So `x` is not the unit's (`elemNotUnit_entailed`).
+
+  The datum (`CollAxDatum`) names the item, the finite premises family 1 must certify, and the
+  collection of the text whose schema (c) is read (`CollAxDatum.at`, with the gate
+  `CollAxDatum.gate`: it is one of `Spec.collAts k`, and no alias has one of its three names). The
+  ruled sentences are at items of `SortKItem{}`, so the datum is at that key (and value) sort only:
+  a collection of the semantics at another key sort gets no datum, and stays uncertified.
+-/
+import KcoreSpec.CollDistinctImage
+import KcoreSpec.ConsEntail
+import KcoreSpec.CollEntail
+
+set_option autoImplicit false
+
+namespace KCore
+namespace CollAxEntail
+
+open ML Faithful CollDistinctSem
+open KoreAML (DefOK Inh IsSort)
+open KoreAML.Cons (sortP)
+open CollEntail (symC)
+open ConsEntail (sortConstPat arityPat)
+
+/-! ## The premises and the items -/
+
+/-- The image of kk:t34-collection-values `[ruling.kore]` (2)(b)'s right unit,
+`axiom{R} \equals{S, R}(CONCAT{}(A:S, UNIT{}()), A:S)`: `R` at 1, `A` at 2. -/
+def unitRightPrem (S u cc : String) : KoreAML.P :=
+  KoreAML.conjList [KoreAML.sortGuard ⟨1⟩, (⟨2⟩ : EVar) ∈∈ KoreAML.inhOf (sortP S)] ⇒
+    (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (KoreAML.appList (symC cc) [.evar ⟨2⟩, symC u]) (.evar ⟨2⟩) ≡
+      KoreAML.inhOf (.evar ⟨1⟩))
+
+/-- The declared arity of the element symbol: `elem(⟦K̄⟧) ⊆ ⟦S⟧`. -/
+def elemArityPat (S : String) (Ks : List String) (e : String) : KoreAML.P :=
+  arityPat S (.ctor ⟨e, Ks, S⟩)
+
+/-- Γ's item "an element is not the unit" of a collection with unit `u` and element `e`, the
+element's arguments at the variables from 1, of the sorts `Ks` (`[K]`, for a map `[K, V]`):
+`∀ ā : K̄. ¬⌈u ∧ e(ā)⌉`. -/
+def elemNotUnitPat (Ks : List String) (u e : String) : KoreAML.P :=
+  let xs := (List.range Ks.length).map fun i => (⟨i + 1⟩ : EVar)
+  KoreAML.guarded ((xs.zip Ks).map fun p => p.1 ∈∈ KoreAML.inhOf (sortP p.2))
+    (∼⌈symC u ⋀ KoreAML.appList (symC e) (xs.map .evar)⌉)
+
+/-- Γ's items are `elemNotUnitPat` at the semantics' names. -/
+theorem listElemNotUnitAx_eq (c : Semantics) (k : CollSig) :
+    listElemNotUnitAx c k = elemNotUnitPat [c.sortName k.key] (c.symName k.unit) (c.symName k.elem) := rfl
+
+theorem setElemNotUnitAx_eq (c : Semantics) (k : CollSig) :
+    setElemNotUnitAx c k = elemNotUnitPat [c.sortName k.key] (c.symName k.unit) (c.symName k.elem) := rfl
+
+theorem mapElemNotUnitAx_eq (c : Semantics) (k : CollSig) :
+    mapElemNotUnitAx c k =
+      elemNotUnitPat [c.sortName k.key, c.sortName (valSort k)] (c.symName k.unit) (c.symName k.elem) := rfl
+
+/-! ## Shape tests: the premise is the image of the ruled sentence, at each domain -/
+
+section Tests
+
+private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
+private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
+
+example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"LIST.List", ks "List", "u", "e", "c"⟩).getD 1 default))
+    (unitRightPrem "List" "u" "c") = true := by decide
+example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"SET.Set", ks "Set", "u", "e", "c"⟩).getD 1 default))
+    (unitRightPrem "Set" "u" "c") = true := by decide
+example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩).getD 1 default))
+    (unitRightPrem "Map" "u" "c") = true := by decide
+
+end Tests
+
+/-! ## The entailment -/
+
+section Entail
+variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+
+theorem all2_inh : ∀ {Ks : List String} {xs : List M}, All2 (fun K a => InS I K a) Ks xs →
+    All2 (fun (φ : KoreAML.P) b => φ.interpret I KoreAML.val0 b) (Ks.map fun s => KoreAML.inhOf (sortP s)) xs
+  | _, _, .nil => .nil
+  | _, _, .cons h hs => .cons h (all2_inh hs)
+
+omit [Inhabited M] in
+/-- The unit's elements, as `SymE` reads an application to no argument. -/
+theorem symE_nil {u : String} {x : M} : SymE I u [] x ↔ I.evalSymb (.symbol u) x :=
+  ⟨fun ⟨_, ha, hx⟩ => by cases hx; exact ha, fun h => ⟨x, h, rfl⟩⟩
+
+/-- **An element's element is not the unit's**, in a model of definedness where (c) holds
+(`CollDistinct`), with (b)'s right unit and the element symbol's arity. -/
+theorem elem_not_unit (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {list : Bool} {S u e cc : String}
+    {Ks : List String} (hS : I ⊧ᴵ sortConstPat S) (har : I ⊧ᴵ elemArityPat S Ks e)
+    (hur : I ⊧ᴵ unitRightPrem S u cc) (hcd : CollDistinct I list S Ks u e cc)
+    {xs : List M} (hxs : All2 (fun K a => InS I K a) Ks xs) {x : M}
+    (hu : I.evalSymb (.symbol u) x) (he : SymE I e xs x) : False := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  -- `x` lies in the sort: the element symbol's arity
+  have hxS : InS I S x := by
+    have h1 := har KoreAML.val0 x
+    unfold elemArityPat arityPat at h1
+    rw [KoreAML.interp_included hD] at h1
+    refine h1 x ?_
+    rw [interp_appList]
+    obtain ⟨a, ha, hm⟩ := he
+    exact ⟨a, ha, xs, all2_inh hxs, hm⟩
+  -- `x` is an element of `cc(x, u)`: the right unit, read at the sort itself
+  obtain ⟨e', he'⟩ : ∃ e' : Valuation M, e' = listVal [σ, x] := ⟨_, rfl⟩
+  have h1e : ∀ a, (Pattern.evar ⟨1⟩ : KoreAML.P).interpret I e' a ↔ a = σ := fun a => by
+    rw [KoreAML.interp_evar, he']; simp [listVal]
+  have h2e : ∀ a, (Pattern.evar ⟨2⟩ : KoreAML.P).interpret I e' a ↔ a = x := fun a => by
+    rw [KoreAML.interp_evar, he']; simp [listVal]
+  have h1 := hur e' x
+  unfold unitRightPrem at h1
+  rw [interpret_impl] at h1
+  have h2 := h1 (KoreAML.interp_conjList fun w hw => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl
+    · unfold KoreAML.sortGuard
+      rw [KoreAML.interp_member hD, KoreAML.interp_sortsDomain, (h1e _).mp rfl]; exact hs
+    · rw [KoreAML.interp_member hD, (h2e _).mp rfl]; exact (inS_iff _).mpr hxS)
+  rw [KoreAML.interp_equal hD] at h2
+  have hxσ : Inh I σ x := (ConsEntail.inS_iff_inh hσ x).mp hxS
+  have h3 := (h2 x).mpr (by rw [KoreAML.interp_inhOf_of h1e]; exact hxσ)
+  rw [KoreAML.interp_sEquals hD hc (σ := σ) (σ' := σ) (hσ _) h1e hs hs] at h3
+  have h4 := (h3.2 x hxσ).mpr ((h2e x).mpr rfl)
+  rw [interp_appList] at h4
+  obtain ⟨f, hf, bs, hbs, happ⟩ := h4
+  match bs, hbs with
+  | [b0, b1], .cons k0 (.cons k1 .nil) =>
+    have e0 : b0 = x := (h2e b0).mp k0
+    rw [e0] at happ
+    -- so `x` is an element of `T0` and of `T1(xs)`, which (c) forbids
+    have hT1 : TermHolds I u e cc [xs] x := ⟨x, b1, he, symE_nil.mpr k1, f, hf, happ⟩
+    have hT0 : TermHolds I u e cc [] x := symE_nil.mpr hu
+    have hsame := hcd [] [xs] (fun _ h => absurd h List.not_mem_nil)
+      (fun y hy => by rw [List.mem_singleton.mp hy]; exact hxs) x hxS hT0 hT1
+    unfold SameItems at hsame
+    cases list with
+    | true => simp at hsame
+    | false => exact absurd (hsame.2 xs (List.mem_singleton_self _)) List.not_mem_nil
+
+end Entail
+
+end CollAxEntail
+end KCore
