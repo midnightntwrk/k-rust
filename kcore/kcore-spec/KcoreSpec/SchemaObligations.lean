@@ -49,6 +49,24 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
+## Consistency of the accepted texts' theory (L29d census, owner, 2026-11-25)
+
+Over the 88 texts tieCheck accepts (of 194, the same before and after the function bound), with
+the dv arity (L29b) and the function bound (`Spec.functionBoundItems`, L29d) in `Spec.specFull`:
+
+| Class | Count | Texts |
+| --- | ---: | --- |
+| (i) contradiction derived in Lean | 0 | none |
+| (ii) a model of `specFull` constructed | 0 | none; the model modules build models of Γ or Γc, not of `specFull` |
+| (iii) consistency not shown | 88 | all |
+
+Five of the 88 carry a settled catalogue ruling of form `no-model`: kk:t190-eq-ens-total,
+kk:t191-eq-rhs-unbound-var, kk:t340-hook-eq-values, kk:t344-pred-user-equation-false and
+kk:t351-unbound-empty-sort. No Lean derivation exists yet. t191, t340, t344 and t351 rest on the
+at-most-one bound this encoding now states. t190 rests on `total`'s at-least-one value
+(user_manual.md:546-551), a sentence the encoding does not state. The claim names the five.
+Whether a theory with the bound still has a model at any text is not shown either.
+
 ## Positive hook graphs at literal tuples
 
 For every row marked proved, `graph_of_scalarHook` applies at **every** correctly typed literal tuple where `hook` returns a value.
