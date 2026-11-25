@@ -7,6 +7,9 @@ RESULTS.tsv is the output of `generative-compile run`. Every row is one of:
   pass        compiled, and the emitted KORE loaded in the Rust backend
   expected    rejected with an ordinary error that a category of expected.toml (next to this
               script, or --expected FILE) explains as invalid input
+  open-point  refused with an ordinary error that a category with verdict "open-point" explains:
+              K's text leaves the input's validity or meaning open and the compiler takes no
+              reading of it; neither invalid input nor a defect
   unexpected  an oracle violation (panic, crash, timeout, KORE parse error, backend failure after
               a successful compilation), an error located in a builtin source, or an ordinary
               error that no category explains
@@ -25,6 +28,9 @@ ORDINARY_ERRORS = {"load_error", "parse_error", "compile_error"}
 # The prelude loads and compiles on its own, so an error that points into it does not blame the
 # case's text: the case changed how builtin text is read, or the error is misattributed.
 BUILTIN_SOURCE = "krust-builtin://"
+# A category's verdict: the input is invalid, or it sits at an open point the compiler takes no
+# reading of. The summary counts the two apart.
+VERDICTS = {"invalid", "open-point"}
 
 
 def usage():
@@ -40,7 +46,11 @@ def load_categories(path):
         missing = {"id", "outcome", "message", "reason"} - entry.keys()
         if missing:
             sys.exit(f"{path}: category {entry.get('id', '?')} lacks {sorted(missing)}")
+        verdict = entry.get("verdict", "invalid")
+        if verdict not in VERDICTS:
+            sys.exit(f"{path}: category {entry['id']} has verdict {verdict!r}, not one of {sorted(VERDICTS)}")
         categories.append({
+            "verdict": verdict,
             "id": entry["id"],
             "outcome": re.compile(entry["outcome"]),
             "message": re.compile(entry["message"]),
@@ -126,18 +136,24 @@ def main():
 
     outcomes = Counter(row["outcome"] for row in rows)
     print(f"{len(rows)} cases: " + ", ".join(f"{k} {v}" for k, v in outcomes.most_common()))
-    n_expected = sum(len(v) for v in by_category.values())
+    def count(verdict):
+        return sum(len(by_category.get(c["id"], [])) for c in categories if c["verdict"] == verdict)
+
+    n_expected, n_open = count("invalid"), count("open-point")
     n_unexpected = sum(len(v) for v in unexpected.values())
-    print(f"pass {outcomes.get('pass', 0)}, expected rejections {n_expected}, unexpected {n_unexpected}")
-    print()
-    print("Expected rejections (invalid input):")
-    for category in categories:
-        matched = by_category.get(category["id"])
-        if not matched:
-            continue
-        located = sum(r["location"] == "loc" for r in matched)
-        tag = " internal" if category["internal"] else ""
-        print(f"  {len(matched):5d}  {category['id']:<36} loc {located}/{len(matched)}{tag}  e.g. {matched[0]['file']}")
+    print(f"pass {outcomes.get('pass', 0)}, expected rejections {n_expected}, "
+          f"open-point refusals {n_open}, unexpected {n_unexpected}")
+    for verdict, title in (("invalid", "Expected rejections (invalid input):"),
+                           ("open-point", "Refusals at an open point (no reading taken):")):
+        print()
+        print(title)
+        for category in categories:
+            matched = by_category.get(category["id"])
+            if category["verdict"] != verdict or not matched:
+                continue
+            located = sum(r["location"] == "loc" for r in matched)
+            tag = " internal" if category["internal"] else ""
+            print(f"  {len(matched):5d}  {category['id']:<36} loc {located}/{len(matched)}{tag}  e.g. {matched[0]['file']}")
     unused = [c["id"] for c in categories if c["id"] not in by_category]
     if unused:
         print(f"  (no rows: {', '.join(unused)})")
