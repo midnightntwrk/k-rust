@@ -49,16 +49,20 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
-## Consistency under the census readings (L31)
+## Consistency under the census readings (L32)
 
 The L30b census read 163 of 194 files and accepted 83, down from 88 at `fba531dee` and 84 at `d64dfa389`.
 The L31 guarded census read 170 of 201 files and accepted 89 at both `13d9c2072` and L31.
-The only changed verdict is the reading named by t344’s refusal. The table follows the original 88.
+L31 changed the reading named by t344’s refusal.
+At L31's head `ce1a752ba` and at L32 the guarded census read 170 of the same 201 files and accepted 89.
+Every sound verdict and rejection also agreed.
+All 89 accepted texts now certify SortK's one-step no junk under `kk:t396-ctor-attribute-alone#constructors-for-sort`.
+The table follows the original 88.
 
 | Class and theory | Among the original 88 | Outside the original 194 files |
 | --- | --- | --- |
 | (i) Contradiction derived in `Spec.specFull` | 4, unsupported: kk:t190-eq-ens-total, kk:t191-eq-rhs-unbound-var, kk:t340-hook-eq-values, kk:t351-unbound-empty-sort | kk:t398-hooked-algebraic-attribute, checked on a separate kompilation |
-| no model under kk:t397-functional-attribute-alone#functional-axiom | 1, unsupported: kk:t344-pred-user-equation-false | |
+| no model under kk:t397-functional-attribute-alone#functional-axiom | 1, unsupported: kk:t344-pred-user-equation-false, with constructors-for-sort on or off | |
 | (ii) Model of `Spec.specFull` constructed | 0 | The inline identity equation `f(X) = X`, by `SingletonFunctionModel.identity_model` |
 | (iii) Consistency not shown | 83, all still accepted | |
 
