@@ -144,7 +144,7 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 pub(crate) const RESIDUE: &str = "residue";
 
 /// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-registry` at 39863774f).
+/// `q-reg-open` at c4159639b).
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -236,6 +236,42 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "start-counter",
         entry: "kk:t439-kompiled-start",
         choice: Choice::Default("initializer-value"),
+    },
+    Parameter {
+        name: "int-pow-negative",
+        entry: "kk:t202-int-pow-negative",
+        choice: Choice::Policy {
+            name: "stated-value-else-none",
+            picks: &["integer-power", "no-value"],
+        },
+    },
+    Parameter {
+        name: "int-powmod-negative",
+        entry: "kk:t208-int-powmod-negative",
+        choice: Choice::Policy {
+            name: "stated-value-else-none",
+            picks: &["integer-power", "no-value"],
+        },
+    },
+    Parameter {
+        name: "replace-negative-count",
+        entry: "kk:t175-replace-negative-count",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "memset-bounds",
+        entry: "kk:t179-memset-bounds",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "rangemap-off-domain",
+        entry: "kk:t355-rangemap-off-domain",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "list-off-range",
+        entry: "kk:t356-list-off-range",
+        choice: Choice::Default("no-value"),
     },
 ];
 
