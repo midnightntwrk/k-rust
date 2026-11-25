@@ -10,6 +10,7 @@ The expected result of each case is its ruling, derived from the K and KORE text
 > **Retired (2026-11-24).** This directory is being rebuilt as KORE in K, literally: `kore.k`'s syntax becomes KORE's own grammar, and a case's program becomes the real `.kore` text. There will be no encoder (NORTH-STAR, `draft-personal/k-semantics-core-2026-11/`).
 > - What is retired: the encoded `kore.k`, the Python tools (`tools/*.py`), the encoded programs and documents (`kore.pgm`, `symbols.json`, `case.toml`), and the verdict records over them (`kink.lock`, `kill-matrix.json`, `MUTATIONS.toml`, `FLOW.toml`, `COVERAGE.toml`). They stay until the native `kore.k` replaces them.
 > - No check runs them, and they are never extended. Entries added from the 2026-11-24 corpus landing on have no `kore.pgm`, `symbols.json` or `case.toml`.
+> - That includes `tools/expect.py --check` and `tools/test_expect.py`'s `test_documents_current`. Their `case.toml` documents are frozen, so a case whose ruling has moved since reads as not current (c60, whose `[ruling.kore]` and `frontend` changed after the freeze). That is expected, not a failure. A case's current expected end is its `[ruling.kore].end` (SCHEMA.md 2.3).
 > - Still current: the rulings (`entry.toml`), the K texts and programs, `pgm.kore`, and the recorded reference answers (`kompile.txt`, `kore.txt`, `evidence.json`).
 > - The counts in "Status" describe the retired encoded fragment.
 
