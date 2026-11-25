@@ -177,7 +177,7 @@ theorem dvArity_of_writtenLiteral {lit : String} (h : writtenLiteral k lit = tru
 /-- The encoding bounds every spelling in every model of the text. -/
 theorem schemaDvArity : SchemaDvArity Rs Cs Hs k c := by
   intro M _ I hI φ hφ _
-  exact hI φ (.inl (.inr (.inr (.inr hφ))))
+  exact hI φ (.inl (.inr (.inr (.inr (.inl hφ)))))
 
 /-- Every fixed hook capable of a silent point has a detached head in this text. -/
 def silentHooksDetached (k : Kore.Definition) : Bool :=
@@ -266,7 +266,7 @@ private theorem literal_in_sort {N : String} (l : String) (h : literalSortDeclar
   refine ⟨σ, hσ, hS, ⟨n, (interp_inhOf_of hS).mp hn⟩, ?_⟩
   intro e a ha
   let u : Valuation M := ⟨fun _ => σ, e.evalSvar⟩
-  have ar := hI _ (.inl (.inr (.inr (.inr ⟨l, rfl⟩)))) u a
+  have ar := hI _ (.inl (.inr (.inr (.inr (.inl ⟨l, rfl⟩))))) u a
   have inc := ar (show (sortGuard ⟨1⟩).interpret I u a from
     (interp_member hD).mpr (interp_sortsDomain.mpr hσ))
   obtain ⟨tag, s, ht, hs, happ⟩ := interp_app.mp ha

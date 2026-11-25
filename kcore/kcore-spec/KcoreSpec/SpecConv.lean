@@ -1646,6 +1646,27 @@ def convSentences (k : Kore.Definition) : List Item :=
   domainSentences k ++
   sortedStepItems
 
+/-- The declaration carries the nullary attribute `function{}()` of kk:t244 [ruling.kore] (5). -/
+def hasFunctionBound (d : SymDecl) : Bool :=
+  d.attrs.any fun a => a.head.ident.name == "function" && a.sorts.isEmpty && a.args.isEmpty
+
+/-- kk:t244 [ruling.kore] (5), quoting user_manual.md:540–544, bounds a function application
+at each tuple of elements by one result. The declaration's sort variables range over all instances.
+The predicate sort R is fresh even when the declaration itself binds a parameter named R. -/
+def functionBoundAxiom (d : SymDecl) : Kore.Axiom :=
+  let R := freshR d.params
+  let app := appD d (argVars "X" d.args)
+  let y₁ := evP "Y1" d.result
+  let y₂ := evP "Y2" d.result
+  ⟨R :: d.params, .implies (.var R)
+    (.and (.var R) [.in d.result (.var R) y₁ app, .in d.result (.var R) y₂ app])
+    (.equals d.result (.var R) y₁ y₂), []⟩
+
+/-- One universally guarded bound for each qualifying symbol or hooked-symbol declaration. -/
+def functionBoundItems (k : Kore.Definition) : List Item :=
+  ((symDecls k).filter hasFunctionBound).map fun d =>
+    readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)
+
 /-- The text's theory: its kept written sentences, the conventions, the schemas of t405's hooks
 and of t34 (2)(c)'s distinct collections (`hookSpec`, infinite), and the closure at every sort of the text that reads no App'
 (`closureSchema`).
@@ -1657,7 +1678,13 @@ written spellings admitted AML interpretations that encode no sorted model (L29'
 SchemaObligations.lean). Arity only; one element per literal is t405 (3)'s, where it rules. -/
 def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨
-    closureSchema k .appliedBlocks true φ ∨ KoreAML.dvArityAll φ
+    closureSchema k .appliedBlocks true φ ∨ KoreAML.dvArityAll φ ∨
+    ∃ it ∈ functionBoundItems k, it.pat = φ
+
+theorem specFull_functionBound {k : Kore.Definition} {d : SymDecl}
+    (hd : d ∈ symDecls k) (hf : hasFunctionBound d = true) :
+    specFull k (readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)).pat :=
+  .inr (.inr (.inr (.inr ⟨_, List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, hf⟩, rfl⟩, rfl⟩)))
 
 /-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four;
 kk:t214-eq-nonexec-owise's two. -/
