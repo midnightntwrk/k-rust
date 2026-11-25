@@ -10,9 +10,12 @@
   associativity, (c) at 0 and n + m and the unit's one-value sentence (`CollTerms.unitSplit_of`);
   List's two atom items and its decomposition item from (a), (b), (c) and, for the decomposition,
   the one-value sentences of the element and the concatenation (`CollAxList.elemAtom_of`,
-  `elemAtomBack_of`, `decomp_of`). The other 4 (Set's and Map's atom and decomposition items) wait
-  on their lemmas from (a)-(c). When they are derived, this pin becomes `0 uncertified`; it must
-  never go back up.
+  `elemAtomBack_of`, `decomp_of`); Set's atom and decomposition items from (a), (b), (c), the
+  element's one-value sentence and kk:t405-hook-attribute `[ruling.kore]` (4)'s two sentences, its
+  nilpotence found in the text's theory by the gate (`CollAxSetMap.setElemAtom_of`, `setDecomp_of`).
+  The other 2 (Map's atom and decomposition items) wait on their readings from (a)-(c) and
+  kk:t36-map-concat `[ruling.kore]` (2) and (3). When they are derived, this pin becomes
+  `0 uncertified`; it must never go back up.
 
   It reads the kompiled text outside the repository (the catalogue commits `empty-module`'s key and
   `.k` text, not its `definition.kore`), so it is a stage 2 check and fails where the artifact is
@@ -42,7 +45,7 @@ def collsUncertified (path : String) : IO (List String) := do
       let X := consIndex c
       pure (((collItems c).filter fun it => own k c it.pat && !(witnessItem G X k c it).isSome).map (·.rule))
 
-/-- info: uncertified 4: Coll-NoJunk 0, Coll-Axiom 4 -/
+/-- info: uncertified 2: Coll-NoJunk 0, Coll-Axiom 2 -/
 #guard_msgs in
 #eval do
   let u ← collsUncertified emptyModule
