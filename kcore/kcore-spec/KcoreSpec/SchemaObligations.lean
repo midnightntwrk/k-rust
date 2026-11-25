@@ -14,11 +14,26 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | --- | --- | --- |
 | Literal arity (Kore/Gamma.lean:176) | C | G-dv-arity occurs at each literal in an axiom of the text, even a dropped axiom (Kore/Translate.lean:452–461, Spec.lean:363). G-sorts (Kore/Translate.lean:352) entails the whole schema if every sort constructor takes a parameter. With a ground sort, a fresh literal can escape its carrier. |
 | Hook graph (Faithful.lean:353–359) | N | The literal equations and negative ceils in reach (Spec.lean:526–543,569–572), SET nilpotence and the sorted conditional branches (Spec.lean:894–903) cover particular operations and inputs. Even a successful literal equation compares its sides only inside its result sort (FaithfulTr.lean:279). |
-| Parameter graph (Faithful.lean:360–365) | N | The arity of the declaration (Kore/Translate.lean:358) bounds the result. At an unimplemented non-raw parameter, `paramVal` reads the supplied interpretation (Evaluation.lean:237). No theory member assigns that interpretation to the parameter. |
+| Parameter graph (Faithful.lean:360–365) | N | The arity of the declaration (Kore/Translate.lean:359) bounds the result. At an unimplemented non-raw parameter, `paramVal` reads the supplied interpretation (Evaluation.lean:237). No theory member assigns that interpretation to the parameter. |
 | Value item (Faithful.lean:366–367) | N | Int, Bool and String have sorted singleton sentences (Spec.lean:604,621,655,771). Neither those nor constructor functionality (Spec.lean:456, SpecConv.lean:1692) ensure that every ground value denotes a singleton in the AML universe. |
 | Distinctness (Faithful.lean:368–371) | N | Int, Bool, String and collection sentences (Spec.lean:610,621,655,771,832) assert apartness or a criterion for equality within the carrier. An overlap outside the carrier falsifies the AML negation. |
 | Silent hook (Faithful.lean:758–762) | C | If every registry head with a silent key is detached, no such graph is own. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
 | Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). Check that each user function also has an unconditional nullary or unary variable clause matching its argument sorts. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
+
+## Discharged obligations
+
+* `dvArity_of_writtenLiteral` puts each checked spelling directly in the theory.
+  `schemaDvArity_of_noGroundSorts` gives `SchemaDvArity` for **all** spellings under `noGroundSorts`.
+* `graph_of_literalGraphCheck` gives a positive hook or parameter graph at the checked tuple.
+  `literalGraphCheck` checks the applied head's arity, the sorted equation for the proposed result, and arity for every argument and result literal at its declared sort.
+  The equation may come from an in-reach hook declaration or a finite theory sentence. The theorem applies when the proposed result is the one returned by `hook` or `paramVal`.
+* `value_of_literalOneCheck` uses a sorted singleton sentence and the written spelling's arity.
+  `distinct_of_literalApartCheck` needs the sorted apartness sentence and arity for just one of the two spellings.
+  The checks `literalOneCheck` and `literalApartCheck` use the Int and String schemas or a finite sentence, including the Bool conventions.
+  These are C instances of the four general N domain obligations. The countermodel below still requires retaining `SchemaDomains`.
+* `silentHook_not_own` eliminates the silent disjunct under `silentHooksDetached`.
+  `exists_not_fails_of_functionsCovered` eliminates the equation disjunct under `functionsCovered`, using `EmptyInh.sortPreds_noFail` for generated predicates.
+  Together `schemaFallback_of_checks` gives the entire `SchemaFallback`. Both checks run beside the tie and inspect declarations and clause syntax.
 
 ## One text and model witnessing the gaps
 
