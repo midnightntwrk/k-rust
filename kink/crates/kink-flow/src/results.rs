@@ -110,7 +110,7 @@ use kink_native::{
         AdaptedExecution, AdaptedLeaf, ExecutionAdapter, ExecutionBudget, HaltClass, ResultRun,
         SolverProfile,
     },
-    feasibility::{LeafFeasibility, TestInitialState},
+    feasibility::TestInitialState,
     step_events::{EntryRole, NonValue, NonValueStep, ObservationDecider},
 };
 use kink_patch::{
@@ -1604,13 +1604,11 @@ impl<'a> BaselineRunner<'a> {
     }
 
     /// The hint for a baseline every path of which ended but which the runner refused: which
-    /// leaf is incomplete and why (fz26 KINK-CAUSE-SUBTERM). TV-01 is the end check of `stuck`
-    /// leaves: the first such leaf, in the run's order, whose state's term has no terminal value
-    /// is named with the first node of that term, in pre-order, that fails its own test
-    /// (kink-native `ObservationDecider::first_non_value`). A `trivial` leaf is an undefined step,
-    /// whose pre-step configuration needs only to exist (kink27 R3-UNDEF-BRIDGE): one the adapter
-    /// did not show feasible, whose ground term has no terminal value and that k-rust does not
-    /// show to exist (`ObservationDecider::configuration_exists`), is named in the same order.
+    /// leaf is incomplete and why (fz26 KINK-CAUSE-SUBTERM). TV-01 is the end check of every end,
+    /// a `stuck` leaf or a `trivial` one (an undefined step's pre-step configuration is final,
+    /// t02 [ruling.kore] (3)): the first such leaf, in the run's order, whose state's term has no
+    /// terminal value is named with the first node of that term, in pre-order, that fails its own
+    /// test (kink-native `ObservationDecider::first_non_value`).
     /// The decider is built as the campaign runner builds the baseline's (`Runtime::judge_with`):
     /// on the definition this backend selected, with its exclusions' collection trust and the
     /// data ends of the session's baseline facts. A leaf whose state is not one decided or
@@ -1657,29 +1655,7 @@ impl<'a> BaselineRunner<'a> {
                 let cause = decider.host_refusal_during(|| {
                     let mut undecided = None;
                     for (leaf, term) in leaves.iter().zip(&terms) {
-                        let trivial = leaf.halt == HaltClass::Trivial;
                         match term {
-                            Ok(LeafTerm::Term(term)) if trivial => {
-                                let feasible = matches!(
-                                    leaf.feasibility,
-                                    LeafFeasibility::Syntactic | LeafFeasibility::Solver
-                                );
-                                if !feasible
-                                    && decider.terminal_value(term).is_none()
-                                    && !decider.configuration_exists(term)
-                                {
-                                    return Some(format!(
-                                        "{UNDEFINED_STEP_LEAD}: in the {}, k-rust does not show it \
-                                     defined on this definition, or kink cannot read it back \
-                                     exactly (it may hold an application of a function not \
-                                     declared total that no equation reduced, map keys or set \
-                                     elements not shown apart, a collection term of a definition \
-                                     with an axiom rooted at a collection role symbol, or a \
-                                     domain value without an injective codec)",
-                                        leaf_name(leaf)
-                                    ));
-                                }
-                            }
                             Ok(LeafTerm::Term(term)) => {
                                 if let Some(failure) = decider.first_non_value(term) {
                                     return Some(format!(
@@ -1690,20 +1666,11 @@ impl<'a> BaselineRunner<'a> {
                                 }
                             }
                             Ok(LeafTerm::Undecided) if undecided.is_none() => {
-                                undecided = Some(if trivial {
-                                    format!(
-                                        "{UNDEFINED_STEP_LEAD}: the state of the {} is not one \
-                                     ground term without a path condition, and kink did not \
-                                     show it feasible",
-                                        leaf_name(leaf)
-                                    )
-                                } else {
-                                    format!(
-                                        "{NON_VALUE_LEAD}: the state of the {} is not one ground \
+                                undecided = Some(format!(
+                                    "{NON_VALUE_LEAD}: the state of the {} is not one ground \
                                      term without a path condition",
-                                        leaf_name(leaf)
-                                    )
-                                });
+                                    leaf_name(leaf)
+                                ));
                             }
                             _ => {}
                         }
@@ -1719,14 +1686,10 @@ impl<'a> BaselineRunner<'a> {
     }
 }
 
-/// The lead of a refused baseline's hint whose `stuck` leaf has no terminal value (TV-01).
+/// The lead of a refused baseline's hint whose end (a `stuck` or `trivial` leaf) has no terminal
+/// value (TV-01).
 const NON_VALUE_LEAD: &str =
     "every path ended, but a final configuration is not a value kink can compare";
-
-/// The lead of a refused baseline's hint whose undefined step's pre-step configuration is not
-/// shown to exist (kink27 R3-UNDEF-BRIDGE).
-const UNDEFINED_STEP_LEAD: &str =
-    "every path ended, but the configuration an undefined step is taken from is not shown to exist";
 
 /// A leaf, as the cause's `leaves:` list names it: its halt and depth.
 fn leaf_name(leaf: &AdaptedLeaf) -> String {

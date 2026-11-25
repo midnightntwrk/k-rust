@@ -1197,10 +1197,9 @@ pub fn native_cells(
 
 /// The baseline's acceptance of a program, from its program row (`row`, the results' row: its
 /// `class`, its `ends` summaries with `halt` under `[stop]` and `declared` where the definition
-/// declares ends, and `undefined_steps` where a path of the run takes one), as `compare` reads
-/// the definition's side (`crate::compare::row_acceptance`): only a `comparable` row has ends,
-/// and a run that takes an undefined step beside ends it accepts at is not known to accept the
-/// program, as on the mutant's side ([`mutant_acceptance`]). `finished`: whether the definition
+/// declares ends), as `compare` reads the definition's side (`crate::compare::row_acceptance`):
+/// only a `comparable` row has ends, an undefined step's pre-step configuration among them (t02
+/// [ruling.kore] (3)), as on the mutant's side ([`mutant_acceptance`]). `finished`: whether the definition
 /// declares a `finished` end (`crate::compare::ends_acceptance_of`).
 #[must_use]
 pub fn baseline_acceptance(row: &Value, finished: bool) -> Acceptance {
@@ -1313,14 +1312,6 @@ pub fn mutant_acceptance(
         finished,
     )
     .expect("a run with ends has summaries");
-    if ends.undefined_steps && acceptance == Acceptance::Accepted {
-        return Ok(Acceptance::NotCompared(NotCompared::Undecided(
-            "the mutant's run takes an undefined step beside ends it accepts the program at: an \
-             undefined step is no end in kink's record, and whether it rejects is not stated, so \
-             whether the run accepts the program is not known"
-                .to_owned(),
-        )));
-    }
     Ok(acceptance)
 }
 

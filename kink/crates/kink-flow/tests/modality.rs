@@ -73,7 +73,7 @@ use kink_flow::{
     mutation::{MutationList, resolve},
     results::{execution_budget, fixed_oracles},
 };
-use kink_native::bridge::{BridgeContext, paths_from_execution_existing};
+use kink_native::bridge::{BridgeContext, paths_from_execution_values};
 use kink_native::coverage::{RuleAuthors, TestCoverage};
 use kink_native::execution::{
     AdaptedExecution, AdaptedLeaf, ExecutionAdapter, ExecutionBudget, HaltClass, ResultModality,
@@ -392,7 +392,7 @@ fn compare_side(
                         TestInitialState::of_test(state),
                     );
                     Ok::<_, k_rust::backend::BackendError>(
-                        paths_from_execution_existing(
+                        paths_from_execution_values(
                             execution,
                             &BridgeContext {
                                 test_id: program,
@@ -400,7 +400,6 @@ fn compare_side(
                                 sorts: &sorts,
                             },
                             &|term| decider.terminal_value(term),
-                            &|term| decider.configuration_exists(term),
                         )
                         .map(|bridged| {
                             let paths = bridged

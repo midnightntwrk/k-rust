@@ -5526,7 +5526,7 @@ mod tests {
         assert_eq!(mark.execution.facts(), facts);
         assert_eq!(mark.execution.stack_stops(), *stack_stops);
         assert!(!mark.execution.timed_out());
-        let read = crate::bridge::mark_paths(mark, context, &|term| Some(term.clone()), &|_| false)
+        let read = crate::bridge::mark_paths(mark, context, &|term| Some(term.clone()))
             .expect("the mark is read");
         let (mut read_path, mut cut_path) = (read.paths[0].clone(), path.paths[0].clone());
         assert_eq!(read_path.path_key.as_deref(), Some("mark:0"));

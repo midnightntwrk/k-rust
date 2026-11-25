@@ -198,7 +198,7 @@ use k_rust::kore::{
 };
 use kink_native::bridge::{
     BridgeContext, BridgeFailure, BridgedPaths, OpenApplication, diagnosed, leaf_keys,
-    open_applications, open_symbols, paths_from_execution_existing, tree_from_steps,
+    open_applications, open_symbols, paths_from_execution_values, tree_from_steps,
     validate_test_initial_state, work_bound_stuck_terminals,
 };
 use kink_native::consistency::{CompiledEquations, MutantFailure, UnjoinedEquations};
@@ -1055,7 +1055,7 @@ impl Stop {
 /// every store that honours a verdict made without the rule, or under another version of it, misses
 /// or is refused, naming it (re-pin L1-2-land). Bump it whenever either function changes which
 /// slots distinguish. Its history is in git.
-pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v8";
+pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v9";
 
 /// The one-sided early kill (re-pin L1-2: decision 6, finding A-15). Off by default: a state slot
 /// distinguishes only two complete sides.
@@ -5694,10 +5694,10 @@ impl Runtime {
                     let (bridged, one_sided) = decider
                         .host_refusal_during(|| {
                             let bridged =
-                                paths_from_execution_existing(execution, &context, &value, &exists);
+                                paths_from_execution_values(execution, &context, &value);
                             // Re-pin L1-2: kept below only when the run is judged into sides.
                             let one_sided = if one_sided {
-                                work_bound_stuck_terminals(execution, &context, &value, &exists)
+                                work_bound_stuck_terminals(execution, &context, &value)
                             } else {
                                 Vec::new()
                             };
@@ -5805,16 +5805,15 @@ impl Runtime {
                                 let Some(terminal) = path.execution_terminal else {
                                     continue;
                                 };
-                                if terminal.kind == ExecutionTerminalKind::UndefinedStep {
-                                    undefined_steps = true;
-                                } else {
-                                    crashed |=
-                                        terminal.kind == ExecutionTerminalKind::SemanticCrash;
-                                    if path.path_key.is_some_and(|key| stopped.contains(&key)) {
-                                        stop_ends.insert(terminal.state.clone());
-                                    }
-                                    ends.insert(terminal.state);
+                                // An undefined step's pre-step configuration is an end as a
+                                // stuck one is (t02 [ruling.kore] (3)); `undefined_steps` only
+                                // reports that a path took one.
+                                undefined_steps |= path.stop == PathStop::UndefinedStep;
+                                crashed |= terminal.kind == ExecutionTerminalKind::SemanticCrash;
+                                if path.path_key.is_some_and(|key| stopped.contains(&key)) {
+                                    stop_ends.insert(terminal.state.clone());
                                 }
+                                ends.insert(terminal.state);
                             }
                             SideRun::Sides { sides }
                         }
@@ -6555,12 +6554,9 @@ pub fn state_side(projection: &StateProjection, bridged: &BridgedPaths) -> Oracl
     else {
         return OracleSide::Error;
     };
-    // An undefined step is no end (module documentation): every rule below reads the ends only,
-    // so a run whose every terminal is one is a value, the empty set in every state slot.
-    let ends = terminals
-        .into_iter()
-        .filter(|terminal| terminal.kind != ExecutionTerminalKind::UndefinedStep)
-        .collect::<Vec<_>>();
+    // Every complete terminal is an end, an undefined step's pre-step configuration included
+    // (module documentation).
+    let ends = terminals;
     if ends
         .iter()
         .any(|terminal| !terminal.state.free_variables().is_empty())
@@ -6606,8 +6602,7 @@ fn project(projection: &StateProjection, ends: &[&ExecutionTerminal]) -> Option<
                         class: match terminal.kind {
                             ExecutionTerminalKind::Normal => TerminalClass::Normal,
                             ExecutionTerminalKind::Stuck => TerminalClass::Stuck,
-                            ExecutionTerminalKind::UndefinedStep
-                            | ExecutionTerminalKind::SemanticCrash => return None,
+                            ExecutionTerminalKind::SemanticCrash => return None,
                         },
                         code: match exit_code_cell {
                             None => None,
@@ -6752,7 +6747,6 @@ impl From<&BridgeFailure> for ExecutionFailureKind {
             | BridgeFailure::UndecodableState(_)
             | BridgeFailure::UndecidedStateSort
             | BridgeFailure::DuplicatePathIdentity(_)
-            | BridgeFailure::ClassifiedUndefinedStep
             | BridgeFailure::HostStackRefused(_) => Self::Infrastructure,
         }
     }

@@ -375,7 +375,7 @@ use k_rust::definition::configuration::CellMultiplicity;
 /// programs, which mutants are admitted, and when the slot distinguishes. A component of kink's
 /// semantics identity ([`crate::identity::KINK_IDENTITY`], key `observation`). A campaign without a
 /// declaration is outside all of it. Bump it when what it names changes. Its history is in git.
-pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v7";
+pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v8";
 
 /// The domain of a prefix's chain ([`ChannelSets`]).
 const CHAIN_DOMAIN: &str = "kink-campaign/observation/chain/v1";
@@ -1199,7 +1199,9 @@ impl Resolution {
 pub enum Closure {
     /// The path ended at a determined end.
     End,
-    /// The path's last step was undefined.
+    /// The run has no start: its initial configuration has no instance, so it has no path and no
+    /// end ([`Comparison::without_start`]). An undefined step's path ends at a final
+    /// configuration, which is [`Self::End`] (t02 [ruling.kore] (3)).
     Undefined,
     /// The path returned to an earlier state of itself with nothing new observed between the two
     /// (module documentation, "Cycles"): it runs forever and adds no element, so the channel is
@@ -2232,7 +2234,8 @@ pub(crate) enum LeafEnd {
     /// A leaf that is an end of the system: its END is decided where the run's end is
     /// ([`determined`]).
     End,
-    /// An undefined step: its UNDEF is decided where the run's end is.
+    /// A run with no start ([`Comparison::without_start`]): its UNDEF at 0 is decided where the
+    /// run's end is. An undefined step's leaf is an [`Self::End`] (t02 [ruling.kore] (3)).
     Undefined,
     /// A leaf whose state has no instance: no path of the definition.
     Vacuous,
@@ -2247,10 +2250,12 @@ pub(crate) enum LeafEnd {
 impl LeafEnd {
     fn of(halt: &HaltReason) -> Self {
         match halt {
+            // An undefined step's pre-step configuration is final, as a stuck one is (t02
+            // [ruling.kore] (3)).
             HaltReason::Stuck
             | HaltReason::CutPointRule { .. }
-            | HaltReason::TerminalRule { .. } => Self::End,
-            HaltReason::Trivial { .. } => Self::Undefined,
+            | HaltReason::TerminalRule { .. }
+            | HaltReason::Trivial { .. } => Self::End,
             HaltReason::Vacuous { .. } => Self::Vacuous,
             HaltReason::DepthBound | HaltReason::WorkBound | HaltReason::BreadthBound => {
                 Self::Open(Opened::new(Opening::Bound, "the path was cut by a bound"))

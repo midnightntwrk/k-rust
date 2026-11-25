@@ -47,7 +47,6 @@ impl ReportError {
             BridgeFailure::UndecodableState(_) => "UndecodableState",
             BridgeFailure::UndecidedStateSort => "UndecidedStateSort",
             BridgeFailure::DuplicatePathIdentity(_) => "DuplicatePathIdentity",
-            BridgeFailure::ClassifiedUndefinedStep => "ClassifiedUndefinedStep",
             BridgeFailure::HostStackRefused(_) => "HostStackRefused",
         };
         Self {

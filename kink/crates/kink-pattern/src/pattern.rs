@@ -436,16 +436,16 @@ pub enum EventPresence {
 
 /// Closed execution terminal kinds carried by a trace.
 ///
-/// `Normal`, `Stuck` and `SemanticCrash` classify a configuration to which no rule applies.
-/// `UndefinedStep` is not a classification of the term: the backend showed that a rule applies
-/// to every instance of the path's last state and that no instance has a defined successor, so
-/// the path ends there after its last committed transition.
+/// `Normal`, `Stuck` and `SemanticCrash` classify a final configuration: one to which no rule
+/// applies, or an undefined step's pre-step configuration, where a rule applies to every
+/// instance and no instance has a defined successor. Both are final and ends alike (t02
+/// [ruling.kore] (3)), so the kind classifies the term the same way for both; the path's
+/// [`ExecutionStop`] still says which it was.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ExecutionTerminalKind {
     Normal,
     Stuck,
     SemanticCrash,
-    UndefinedStep,
 }
 
 /// A terminal and its configuration: a crash is its own terminal term.
@@ -1059,7 +1059,7 @@ fn validate_path(
             Some(ExecutionTerminalKind::Normal | ExecutionTerminalKind::SemanticCrash),
         )
         | (ExecutionStop::Stuck, Some(ExecutionTerminalKind::Stuck))
-        | (ExecutionStop::UndefinedStep, Some(ExecutionTerminalKind::UndefinedStep))
+        | (ExecutionStop::UndefinedStep, Some(_))
         | (
             ExecutionStop::QuerySatisfied
             | ExecutionStop::DepthLimit
