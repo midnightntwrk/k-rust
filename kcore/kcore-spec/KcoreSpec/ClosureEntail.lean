@@ -29,9 +29,10 @@
   `∃x̄. L ⋀ y ∈∈ R` over the reader's canonical variables), so the match is by disjunct, behind a
   lemma for the body, never of the two sentences whole.
 
-  `ParamsDistinct` is taken as a decidable check (`paramsDistinctB`); that the reader's acceptance
-  gives it (KORE's validity condition on a sort declaration's parameters) is `ParamsDistinctOfRead`,
-  a statement, not proved here.
+  `ParamsDistinct` is a gate (`paramsDistinctB`), since the tie is stated of any text and semantics;
+  it refuses no text the reader accepts (`paramsDistinctB_of_read`): KORE's validity, which the
+  reader checks, refuses a repeated sort variable at every sort declaration
+  (`paramsDistinct_of_valid`).
 -/
 import KcoreSpec.SortBridge
 import KcoreSpec.ModelStep
@@ -58,12 +59,72 @@ def paramsDistinctB (ds : List SortDecl) : Bool :=
 theorem paramsDistinct_of {ds : List SortDecl} (h : paramsDistinctB ds = true) : ParamsDistinct ds :=
   fun d hd => of_decide_eq_true (List.all_eq_true.mp h d hd)
 
-/-- A text the reader accepts has each declared sort's parameters distinct. A statement: KORE's
-validity (kore-syntax.md, the condition on a sort declaration's variables) refuses a repeated one
-(`repeatedSortVar`); that the reader's validity check reaches every declaration of `k.sortDecls`
-is not proved here. -/
-def ParamsDistinctOfRead : Prop :=
-  ∀ (k : Kore.Definition), (Parse.parse k).toOption.isSome = true → ParamsDistinct k.sortDecls
+/-! ## Distinct parameters, from KORE's validity -/
+
+theorem memD_iff {α : Type} [DecidableEq α] {x : α} : ∀ {l : List α}, Kore.memD x l = true ↔ x ∈ l
+  | [] => by simp [Kore.memD]
+  | y :: ys => by simp [Kore.memD, memD_iff (l := ys)]
+
+/-- A list with no repeat after `seen` has no duplicate and shares no element with `seen`. -/
+theorem nodup_of_repeats_nil {α : Type} [DecidableEq α] : ∀ {xs seen : List α},
+    Kore.repeats seen xs = [] → xs.Nodup ∧ ∀ x ∈ xs, x ∉ seen
+  | [], _, _ => by simp
+  | x :: xs, seen, h => by
+    unfold Kore.repeats at h
+    by_cases hm : Kore.memD x seen = true
+    · simp [hm] at h
+    · simp only [hm, Bool.false_eq_true, ite_false] at h
+      obtain ⟨hnd, hdis⟩ := nodup_of_repeats_nil h
+      refine ⟨List.nodup_cons.mpr ⟨fun hx => hdis x hx (List.mem_cons_self), hnd⟩, ?_⟩
+      intro z hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact fun hs => hm (memD_iff.mpr hs)
+      · exact fun hs => hdis z hz (List.mem_cons_of_mem _ hs)
+
+theorem sortVarKey_injective : Function.Injective sortVarKey := by
+  rintro ⟨⟨⟨a⟩⟩⟩ ⟨⟨⟨b⟩⟩⟩ h
+  simp only [sortVarKey, VarKey.sortVar.injEq] at h
+  rw [h]
+
+/-- **Validity reaches every sort declaration the bridge reads**: in a valid text, each declared
+sort's parameters are pairwise distinct. `Kore.valid` walks every sentence of every module
+(`Kore.violations`), `Kore.Definition.sortDecls` reads the sort and hooked-sort declarations among
+them, and at each of those validity refuses a repeated sort variable (kore-syntax.md's Validity,
+the condition on a sort declaration; `Kore.Condition.repeatedSortVar`). -/
+theorem paramsDistinct_of_valid {k : Kore.Definition} (h : Kore.valid k = .ok ()) :
+    ParamsDistinct k.sortDecls := by
+  intro sd hsd
+  simp only [Kore.Definition.sortDecls, List.mem_flatMap, List.mem_filterMap] at hsd
+  obtain ⟨m, hm, s, hs, hsd⟩ := hsd
+  have hv := Kore.valid_iff.mp h
+  unfold Kore.violations at hv
+  rw [List.flatMap_eq_nil_iff] at hv
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
+  have hmod := hv (m, i) (List.mem_zipIdx_iff_getElem?.mpr hi)
+  unfold Kore.moduleViolations at hmod
+  rw [List.append_eq_nil_iff, List.flatMap_eq_nil_iff] at hmod
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hs
+  have hsen := hmod.2 (s, j) (List.mem_zipIdx_iff_getElem?.mpr hj)
+  rw [List.map_eq_nil_iff] at hsen
+  unfold Kore.sentenceConds at hsen
+  rw [List.append_eq_nil_iff] at hsen
+  have hsen := hsen.2
+  cases s <;> simp only [Option.some.injEq, reduceCtorEq] at hsd
+  all_goals
+    subst hsd
+    exact List.Pairwise.map sortVarKey (fun _ _ hne heq => hne (sortVarKey_injective heq))
+      (nodup_of_repeats_nil (List.map_eq_nil_iff.mp hsen)).1
+
+/-- **A text the reader accepts has each declared sort's parameters distinct** (`Parse.parse_valid`,
+`paramsDistinct_of_valid`). -/
+theorem paramsDistinct_of_read {k : Kore.Definition} {d : Definition} (h : Parse.parse k = .ok d) :
+    ParamsDistinct k.sortDecls :=
+  paramsDistinct_of_valid (Parse.parse_valid h)
+
+/-- The gate `paramsDistinctB` refuses no text the reader accepts. -/
+theorem paramsDistinctB_of_read {k : Kore.Definition} {d : Definition}
+    (h : Parse.parse k = .ok d) : paramsDistinctB k.sortDecls = true :=
+  List.all_eq_true.mpr fun sd hsd => decide_eq_true (paramsDistinct_of_read h sd hsd)
 
 /-- The closure at the sort `C` is in the theory under the chosen readings: no rule at `C` has a
 competitor (the closure is `specFull`'s), or `kk:t03-applied-rule-blocks#applied-blocks` is chosen
