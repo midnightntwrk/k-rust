@@ -1646,11 +1646,11 @@ def convSentences (k : Kore.Definition) : List Item :=
   domainSentences k ++
   sortedStepItems
 
-/-- The declaration carries the nullary attribute `function{}()` of kk:t244 [ruling.kore] (5). -/
+/-- The declaration carries the nullary attribute `function{}()` of kk:t244-eq-many-valued-no-functional [ruling.kore] (5). -/
 def hasFunctionBound (d : SymDecl) : Bool :=
   d.attrs.any fun a => a.head.ident.name == "function" && a.sorts.isEmpty && a.args.isEmpty
 
-/-- kk:t244 [ruling.kore] (5), quoting user_manual.md:540–544, bounds a function application
+/-- kk:t244-eq-many-valued-no-functional [ruling.kore] (5), quoting user_manual.md:540–544, bounds a function application
 at each tuple of elements by one result. The declaration's sort variables range over all instances.
 The predicate sort R is fresh even when the declaration itself binds a parameter named R. -/
 def functionBoundAxiom (d : SymDecl) : Kore.Axiom :=
