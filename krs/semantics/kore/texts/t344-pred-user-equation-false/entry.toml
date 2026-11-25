@@ -1,7 +1,7 @@
 id = "t344-pred-user-equation-false"
 kind = "text"
 subject = "A rule of the text for the predicate K generates for its sort Foo, isFoo(pair(_, _)) => false, with Foo ::= \"a\" | pair(Foo, Foo): the twin of kk:t343-pred-user-equation with the other value. What it states beside the generated equations, and whether the text has a model."
-rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t343-pred-user-equation"]
+rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t343-pred-user-equation", "kk:t401-inj-ctor-distinct"]
 
 [text]
 files = ["t344-pred-user-equation-false.k"]
@@ -16,7 +16,8 @@ reason = '''
 (1) As in kk:t343-pred-user-equation (1) and (2): isFoo is the predicate K generates for the sort Foo, with isFoo(F:Foo) => true and isFoo(_) => false [owise] (user_manual.md:1359-1373), and the text's rule is an equation of isFoo of the default priority stating isFoo(pair(x, y)) = false at every x and y of sort Foo (kk:t11-eq-applies).
 (2) pair(x, y) is of sort Foo, so the generated equation states isFoo(pair(x, y)) = true. The two equations have the same priority, so neither is tried only after the other fails (kk:t12-eq-priority-owise): both state a value at pair(x, y).
 (3) A function application has at most one value (user_manual.md:540-544), and true and false are distinct values of Bool. So no interpretation satisfies both equations at pair(a, a): the text has no model. The manual's gloss that isFoo tells whether a term is a Foo (user_manual.md:1373-1374) gives true as well, so no reading of it saves the text.
-(4) No sentence of the manual says that a rule of the text for a generated predicate replaces the generated rules; the hybrid attribute, the one place the manual speaks of further equations of such a predicate, adds them (user_manual.md:1982).'''
+(4) No sentence of the manual says that a rule of the text for a generated predicate replaces the generated rules; the hybrid attribute, the one place the manual speaks of further equations of such a predicate, adds them (user_manual.md:1982).
+(5) The point has a value. isFoo's argument is of sort K, and pair(x, y) stands there as a K sequence of one item. A constructor term at arguments that have values has at least one, so pair(x, y) has one at every x and y of Foo, and a K sequence of one item has at least one value, K's ~> and .K being constructor productions (kk:t401-inj-ctor-distinct (2)). So in every interpretation the two equations of (2) state a value at an element, and (3) applies there: the text has no model. What the written text states of that sequence is [ruling.kore]'s matter.'''
 
 [[ruling.basis]]
 source = "manual"
@@ -39,12 +40,32 @@ locator = "docs/user_manual.md:1981-1982 (K 7.1.337)"
 quote = "This attribute is equivalent in this case to the following additional axiom being added to the definition of `isKResult`:"
 
 [ruling.kore]
-statement = "Among the sentences the text adds, kompile writes isFoo's three equations: isFoo(X0) = false with the attribute owise, whose premise negates the other two (sentence 248); isFoo(X0) = true at X0 = kseq(inj{Foo,KItem}(F), dotk), F of sort Foo (sentence 249); and the text's rule, isFoo(X0) = false at X0 = kseq(inj{Foo,KItem}(pair(_Gen0, _Gen1)), dotk) (sentence 250), with no attribute of priority. Where the last premise holds the second's holds too, and the two axioms state the one application equal to true and to false, so no model satisfies both at such an X0."
+statement = "Among the sentences the text adds, kompile writes isFoo's three equations: isFoo(X0) = false with the attribute owise, whose premise negates the other two (sentence 248); isFoo(X0) = true at X0 = kseq(inj{Foo,KItem}(F), dotk), F of sort Foo (sentence 249); and the text's rule, isFoo(X0) = false at X0 = kseq(inj{Foo,KItem}(pair(_Gen0, _Gen1)), dotk) (sentence 250), with no attribute of priority. Where the last premise holds the second's holds too, pair(_Gen0, _Gen1) being one element of Foo at every _Gen0 and _Gen1 by its functional sentence (sentence 190), and the two axioms state the one application equal to true and to false, so no model satisfies both at such an X0. Whether such an X0 exists, the written text leaves to other entries. a is one element of Foo by its functional sentence (sentence 167), inj{Foo,KItem} gives each element of Foo one element (the subsort axiom, sentence 113), while kseq and dotk are declared with the attribute functional and no sentence states their values (prelude.kore:8-10; kk:t104-kseq-attributes, [ruling.kore]). Under kk:t397-functional-attribute-alone's reading functional-axiom, and under kk:t104-kseq-attributes's reading free-sequences, whose sentence (a) states the same of kseq and dotk, kseq(inj{Foo,KItem}(pair(a, a)), dotk) is one element of SortK, at which the two axioms state isFoo true and false: the written text has no model, as the K text has none. Under the reading stated-laws-only of both entries, no sentence the text adds and none of the prelude gives a kseq of an item and dotk an element (the rest of the kompiled text was not read for it): the two axioms then conflict only in the models in which some kseq(inj{Foo,KItem}(pair(x, y)), dotk) has an element, and whether the written text has a model is those entries' open point, named here and not rested on. The ruling on the K text rests on kk:t401-inj-ctor-distinct (2), which gives that sequence a value at the K level (reason (5)), and not on that point."
 
 [[ruling.kore.basis]]
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:897-902 (K 7.1.337)"
 quote = '''Membership is also a predicate. Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:38"
+quote = '''axiom{R} \exists{R} (Val:SortFoo{}, \equals{SortFoo{}, R} (Val:SortFoo{}, Lblpair{}(K0:SortFoo{}, K1:SortFoo{}))) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:30"
+quote = '''axiom{R} \exists{R} (Val:SortFoo{}, \equals{SortFoo{}, R} (Val:SortFoo{}, Lbla{}())) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:12"
+quote = '''axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortFoo{}, SortKItem{}} (From:SortFoo{}))) [subsort{SortFoo{}, SortKItem{}}()] // subsort'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:8-10 (K 7.1.337)"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()] symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()] symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]'''
 
 [[observe]]
 file = "kore.txt"
