@@ -483,6 +483,11 @@ pub struct ComputedRuleAttributes {
     /// of its function's other equations: its premise states that none of them applies,
     /// including one whose number is no smaller than its own ([`RewriteRule::rank`]).
     pub ranked_after_siblings: bool,
+    /// For an `owise` function equation, whether the load kept a written premise of it
+    /// ([`EquationPremise`], discharged or evaluated): where an equation it waits on, or the
+    /// premise itself, is undecided at a ground application, the premise is undecided there
+    /// (`simplify::scan`).
+    pub owise_premise: bool,
     /// For an `owise` function equation, the non-executable equations of its function that its
     /// premise does not exclude ([`NonexecutableSiblings`]); `None` for any other rule.
     pub nonexecutable_siblings: Option<Arc<NonexecutableSiblings>>,
@@ -4981,6 +4986,7 @@ where
             left_side_key: computed.left_side_key.clone(),
             lhs_alias_variables: LhsAliasCell::default(),
             ranked_after_siblings: computed.ranked_after_siblings,
+            owise_premise: computed.owise_premise,
             nonexecutable_siblings: computed.nonexecutable_siblings.clone(),
         },
         existentials: rename_set(&rule.existentials),

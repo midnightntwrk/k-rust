@@ -1056,6 +1056,12 @@ pub enum SearchFailureOutput<K = Value> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         term: Option<K>,
     },
+    /// The run stopped at `term`, a ground application whose `owise` equation's written premise
+    /// is undecided there (an equation the premise waits on, or the premise itself, is neither
+    /// shown to apply nor refuted), taking no reading of it. Not a solver query.
+    UndecidedPremise {
+        term: K,
+    },
 }
 
 impl<K> SearchFailureOutput<K> {
@@ -2143,6 +2149,9 @@ fn simplification_failure_output<K: WireKore>(
             parameter: point.parameter.to_owned(),
             rule: None,
             term: Some(encode_term(&term)?),
+        },
+        SimplificationError::UndecidedPremise { term } => SearchFailureOutput::UndecidedPremise {
+            term: encode_term(&term)?,
         },
     })
 }

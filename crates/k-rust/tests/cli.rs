@@ -3782,7 +3782,8 @@ endmodule
 /// The requires-only `Z` of `pz` reaches the subject `q(Z)` of `qu` while the requires of `pz`
 /// is simplified. The warning for `qu` explains `qu`'s own `B` as the equation's variable, and
 /// `pz`'s `Z` as a variable of an equation without calling it a variable of `qu`, whether `qu`
-/// names its bound variable `A` or `Z`.
+/// names its bound variable `A` or `Z`. `p` has no `owise` equation: beside one, the run would
+/// stop at `p(5)`, whose `owise` premise the undecided `pz` leaves undecided, before the warning.
 #[test]
 fn krun_names_only_the_reported_equations_own_variables() {
     for bound in ["A", "Z"] {
@@ -3797,7 +3798,6 @@ module MAIN
   configuration <k> done(p(5)) </k>
   rule [qu]: q({bound}) => B requires B ==Int {bound} +Int 1
   rule [pz]: p(X) => true requires q(Z) ==Int X
-  rule [po]: p(_) => false [owise]
 endmodule
 "#
         ));
@@ -5462,7 +5462,8 @@ endmodule
 /// argument is the same term as the compiled pattern: `f(1 & 2)` is `5`, but `g(1 & 2) => 1`
 /// shares `1` and the pattern `k(I:Int & _)` holds variables below the symbol, so neither
 /// applies even to the term it spells. No argument of the sort is shown apart from the pattern,
-/// so each `owise` equation is blocked on every other argument, `nil` and `3` included.
+/// so each `owise` equation's premise is undecided on every other argument, `nil` and `3`
+/// included, and a run stops there.
 #[test]
 fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_to_its_compiled_pattern() {
     let (root, _) = fixture();
@@ -5479,19 +5480,32 @@ fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_to_its_c
         run("f(1 & 2)"),
         unconstrained_final(r#"inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("5"))"#)
     );
+    // The matching of each equation over the algebraic pattern is undecided at these
+    // applications, so the premise of the `owise` equation beside it is undecided too. Where the
+    // argument applies no function symbol (`3`, `nil`) no evaluation of it is to come: the run
+    // stops there, taking no reading of the premise, instead of reporting the unevaluated
+    // application as the function's value. An argument that applies the unhooked bag operation
+    // (`2 & 1`, `1 & 2`), which the backend reads as a function symbol, is not shown a value, and
+    // the application stays unevaluated as before.
     for (program, head) in [
         ("f(2 & 1)", "Lblf{}("),
-        ("f(3)", "Lblf{}("),
         ("g(1 & 2)", "Lblg{}("),
         ("k(1 & 2)", "Lblk{}("),
-        ("k(nil)", "Lblk{}("),
-        ("k(3)", "Lblk{}("),
     ] {
         let stdout = run(program);
         assert!(
             stdout.starts_with("Lbl'-LT-'generatedTop'-GT-'{}(")
                 && stdout.contains(&format!("kseq{{}}(inj{{SortInt{{}},SortKItem{{}}}}({head}")),
             "{program}: {stdout}"
+        );
+    }
+    for program in ["f(3)", "k(nil)", "k(3)"] {
+        let output = bounded_krun(&compiled, "Int", program, &[]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !output.status.success()
+                && stderr.contains("whose owise equation's premise is undecided there"),
+            "{program}: {output:?}"
         );
     }
     fs::remove_dir_all(root).unwrap();

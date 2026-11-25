@@ -3411,10 +3411,19 @@ impl BackendDefinition {
                         ..
                     }
                 );
+                let owise_premise = matches!(
+                    axiom,
+                    ClassifiedAxiom::Function {
+                        premise: Some(_),
+                        attributes,
+                        ..
+                    } if attributes.numbers.owise
+                );
                 let siblings = nonexecutable.get(&index);
                 for rule in &mut rules {
                     if let InternalizedRule::Term(RuleKind::Function, rule) = rule {
                         rule.computed_attributes.ranked_after_siblings = ranked_after_siblings;
+                        rule.computed_attributes.owise_premise = owise_premise;
                         rule.computed_attributes.nonexecutable_siblings = siblings.cloned();
                     }
                 }

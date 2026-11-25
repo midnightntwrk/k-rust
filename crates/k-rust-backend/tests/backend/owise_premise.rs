@@ -12,11 +12,15 @@ use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
-use k_rust_backend::rule::{ClassifiedAxiom, PremiseReading};
+use k_rust_backend::rule::{ClassifiedAxiom, Predicate, PremiseReading};
 use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
+use k_rust_backend::smt::NoSolver;
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::{internal_term, unstopped::simplify};
+use crate::support::{
+    internal_term,
+    unstopped::{simplify, simplify_predicate_with_solver},
+};
 
 const MODES: [ReadingMode; 2] = [ReadingMode::Default, ReadingMode::Strict];
 
@@ -383,8 +387,10 @@ fn an_undecided_sibling_requires_keeps_the_owise_equation_from_applying() {
 /// binds a set variable). The premise is kept and evaluated as written; it is never dropped: at
 /// f(a, a) it is false (a is one element equal to both arguments), and the owise equation does
 /// not apply there. The evaluator does not decide `\exists G. X0 ∈ G ∧ X1 ∈ G` at either
-/// argument tuple, so the owise equation applies at neither: no value is stated where the
-/// premise is not shown to hold.
+/// argument tuple, so the owise equation applies at neither. At the ground application f(a, b)
+/// the premise is undecided (t129's text: the set-variable equation's matching is undecided too),
+/// so a run stops there in both modes (`UndecidedPremise`), never reading the unevaluated
+/// application as the function's value; work no run answers with keeps it.
 #[test]
 fn a_premise_that_names_no_sibling_is_evaluated_as_written() {
     let premise = r"\not{R}(\or{R}(\exists{R}(VarG:SortS{}, \and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, VarG:SortS{}), \and{R}(\in{SortS{}, R}(X1:SortS{}, VarG:SortS{}), \top{R}())))), \bottom{R}()))";
@@ -421,23 +427,138 @@ fn a_premise_that_names_no_sibling_is_evaluated_as_written() {
         reading(&alone, "otherwise"),
         Some(PremiseReading::Evaluated)
     );
-    let applied = |definition: &BackendDefinition, source: &str, mode: ReadingMode| {
-        simplified(definition, source, mode)
-            .unwrap_or_else(|error| panic!("{mode:?} {source}: {error:?}"))
-            .1
+    let undecided = |definition: &BackendDefinition, source: &str, mode: ReadingMode| {
+        assert!(
+            matches!(
+                simplified(definition, source, mode),
+                Err(SimplificationError::UndecidedPremise { .. })
+            ),
+            "{mode:?} {source}"
+        );
     };
     for mode in MODES {
         // t129's text. At f(a, a) the first equation applies (@S = {a}), before the owise one.
         // At f(a, b) the text has no model (its ruling); the evaluator decides neither the set
-        // variable's matching nor the premise, and states no value.
-        assert_eq!(applied(&sets, "Lblf{}(Lbla{}(), Lbla{}())", mode), ["sets"]);
-        assert!(applied(&sets, "Lblf{}(Lbla{}(), Lblb{}())", mode).is_empty());
-        // The owise equation alone. At f(a, a) its premise is false and it does not apply,
-        // where the premise dropped would let it give two. At f(a, b) the premise holds, but
-        // the evaluator does not decide `\exists G. a ∈ G ∧ b ∈ G` (at f(a, a) neither), so
-        // the application stays, undecided, and no value is stated.
-        assert!(applied(&alone, "Lblf{}(Lbla{}(), Lbla{}())", mode).is_empty());
-        assert!(applied(&alone, "Lblf{}(Lbla{}(), Lblb{}())", mode).is_empty());
+        // variable's matching nor the premise: the run stops.
+        assert_eq!(
+            simplified(&sets, "Lblf{}(Lbla{}(), Lbla{}())", mode)
+                .expect("not stopped")
+                .1,
+            ["sets"]
+        );
+        undecided(&sets, "Lblf{}(Lbla{}(), Lblb{}())", mode);
+        // The owise equation alone. Its premise is never dropped (dropped, it would give two at
+        // both tuples); the evaluator does not decide `\exists G. a ∈ G ∧ b ∈ G`, nor at f(a, a),
+        // so the run stops at both.
+        undecided(&alone, "Lblf{}(Lbla{}(), Lbla{}())", mode);
+        undecided(&alone, "Lblf{}(Lbla{}(), Lblb{}())", mode);
+        // A run from d to f(a, b) ends there inconclusive: no leaf holds f(a, b) as a value.
+        for definition in [&sets, &alone] {
+            let leaves = run_from(definition, "Lbld{}()", mode);
+            assert!(
+                leaves
+                    .iter()
+                    .all(|(_, _, halt)| halt.starts_with("Simplification(UndecidedPremise")),
+                "{mode:?}: {leaves:?}"
+            );
+        }
+    }
+    // Outside a run the point is withheld: the application stays.
+    let kept = simplify(
+        &alone,
+        &internal_term(&alone, "Lblf{}(Lbla{}(), Lblb{}())"),
+        SimplificationOptions::default(),
+    )
+    .expect("work no run answers with keeps the application");
+    assert!(kept.applied_rules.is_empty(), "{:?}", kept.applied_rules);
+}
+
+/// The function g over Int with a non-executable g(1) = 5 beside the owise g(_) = 0 (premise
+/// `\not(\bottom)`), and the rewrite axiom c => b requires `\ceil(g(n))` for the literal
+/// `argument` n.
+fn deferred_definition(argument: &str) -> BackendDefinition {
+    let text = format!(
+        r#"[] module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  symbol Lblb{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortInt{{}}, R}}(X0:SortInt{{}}, \dv{{SortInt{{}}}}("1")), \top{{R}}())), \equals{{SortInt{{}}, R}}(Lblg{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}}(\dv{{SortInt{{}}}}("5"), \top{{SortInt{{}}}}()))) [label{{}}("hidden"), non-executable{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\not{{R}}(\bottom{{R}}()), \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortInt{{}}, R}}(X0:SortInt{{}}, VarO:SortInt{{}}), \top{{R}}()))), \equals{{SortInt{{}}, R}}(Lblg{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}}(\dv{{SortInt{{}}}}("0"), \top{{SortInt{{}}}}()))) [label{{}}("otherwise"), owise{{}}()]
+  axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(\ceil{{SortInt{{}}, SortS{{}}}}(Lblg{{}}(\dv{{SortInt{{}}}}("{argument}"))), Lblc{{}}()), \and{{SortS{{}}}}(\top{{SortS{{}}}}(), Lblb{{}}())) [label{{}}("guarded")]
+endmodule []"#
+    );
+    BackendDefinition::internalize(&parse_definition(&text).expect("the text parses"), "M")
+        .expect("the text loads")
+}
+
+/// The definedness of g(1) where the non-executable g(1) = 5 may apply beside the owise g(_) = 0.
+///
+/// A deferred atom `Defined(g(1))` (the operand an `#if` discards, which is never evaluated) is
+/// decided only by bounded steps; the one equation step there selects the owise equation and
+/// declines, so the atom stays open, in both modes: no reading is taken. Where the sibling cannot
+/// apply (g(2)) the step decides the atom. A rule condition `\ceil(g(1))` is an ordinary
+/// condition: its evaluation applies the owise equation in the scan, and the run stops at
+/// equation-nonexecutable-beside-owise in both modes; at g(2) the run steps to b.
+#[test]
+fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
+    let at_one = deferred_definition("1");
+    let at_two = deferred_definition("2");
+    let atom = |definition: &BackendDefinition, argument: &str| {
+        Predicate::Defined(internal_term(
+            definition,
+            &format!(r#"Lblg{{}}(\dv{{SortInt{{}}}}("{argument}"))"#),
+        ))
+    };
+    for mode in MODES {
+        let _scope = ReadingScope::enter(mode);
+        let open = atom(&at_one, "1");
+        assert_eq!(
+            simplify_predicate_with_solver(
+                &at_one,
+                &open,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver
+            )
+            .expect("not stopped"),
+            open,
+            "{mode:?}"
+        );
+        assert_eq!(
+            simplify_predicate_with_solver(
+                &at_two,
+                &atom(&at_two, "2"),
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver
+            )
+            .expect("not stopped"),
+            Predicate::True,
+            "{mode:?}"
+        );
+    }
+    for mode in MODES {
+        assert_eq!(
+            run_from(&at_one, "Lblc{}()", mode)
+                .into_iter()
+                .map(|(term, point, _)| (term, point))
+                .collect::<Vec<_>>(),
+            [(
+                printed(&at_one, "Lblc{}()"),
+                Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            )],
+            "{mode:?}"
+        );
+        assert_eq!(
+            run_from(&at_two, "Lblc{}()", mode)
+                .into_iter()
+                .map(|(term, point, _)| (term, point))
+                .collect::<Vec<_>>(),
+            [(printed(&at_two, "Lblb{}()"), None)],
+            "{mode:?}"
+        );
     }
 }
 
@@ -525,5 +646,62 @@ fn an_owise_equation_where_no_nonexecutable_sibling_can_match_runs_on() {
     let definition = beside_a_nonexecutable_sibling("Lblf{}(Lblb{}())");
     for mode in MODES {
         assert_eq!(run(&definition, mode), [(c.clone(), None)], "{mode:?}");
+    }
+}
+
+/// A non-executable sibling f(X) = b requires X = a, which matches every application, beside the
+/// owise equation f(_) = c. At f(b) the sibling matches and its `requires` is false, so it cannot
+/// apply, every reading agrees, and the owise equation applies in both modes. At f(a) its
+/// `requires` holds and at f(V) it is undecided: the sibling may apply, and the application stops
+/// at equation-nonexecutable-beside-owise in both modes.
+fn beside_a_conditional_nonexecutable_sibling(start: &str) -> BackendDefinition {
+    let sibling = r#"axiom{R} \implies{R}(\and{R}(\equals{SortS{}, R}(VarX:SortS{}, Lbla{}()), \and{R}(\in{SortS{}, R}(X0:SortS{}, VarX:SortS{}), \top{R}())), \equals{SortS{}, R}(Lblf{}(X0:SortS{}), \and{SortS{}}(Lblb{}(), \top{SortS{}}()))) [label{}("hidden"), non-executable{}()]"#;
+    definition(
+        1,
+        start,
+        &[
+            sibling.to_owned(),
+            equation(
+                Some(&negated_siblings(&[])),
+                &["VarO:SortS{}"],
+                "Lblc{}()",
+                r#"label{}("otherwise"), owise{}()"#,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equation() {
+    let definition = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lblb{}())");
+    let c = printed(&definition, "Lblc{}()");
+    for mode in MODES {
+        assert_eq!(
+            simplified(&definition, "Lblf{}(Lblb{}())", mode).expect("not stopped"),
+            (c.clone(), vec!["otherwise".to_owned()]),
+            "{mode:?}"
+        );
+        assert_eq!(run(&definition, mode), [(c.clone(), None)], "{mode:?}");
+        for source in ["Lblf{}(Lbla{}())", "Lblf{}(VarV:SortS{})"] {
+            match simplified(&definition, source, mode) {
+                Err(SimplificationError::OpenPoint { point, .. }) => assert_eq!(
+                    point,
+                    OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE,
+                    "{mode:?} {source}"
+                ),
+                other => panic!("{mode:?} {source}: {other:?}"),
+            }
+        }
+    }
+    let at_a = beside_a_conditional_nonexecutable_sibling("Lblf{}(Lbla{}())");
+    for mode in MODES {
+        assert_eq!(
+            run(&at_a, mode),
+            [(
+                printed(&at_a, "Lbld{}()"),
+                Some(OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE)
+            )],
+            "{mode:?}"
+        );
     }
 }

@@ -422,6 +422,15 @@ pub enum SimplificationError {
         point: crate::open_point::OpenPoint,
         term: Term,
     },
+    /// The evaluation stopped at `term`, a ground application whose `owise` equation's written
+    /// premise is undecided there: an equation the premise waits on, or the premise itself, is
+    /// neither shown to apply nor refuted at the application (`scan`). Whether the `owise`
+    /// equation states the application's value is then not decided, so a run stops there,
+    /// taking no reading of the premise, instead of reading the unevaluated application as the
+    /// function's value.
+    UndecidedPremise {
+        term: Term,
+    },
 }
 
 /// The result of a simplification inside this module: `?` propagates a stop and a failure alike.
@@ -2170,7 +2179,14 @@ fn simplify_rule_predicates_or_keep(
         // (`crate::open_point`): the condition's truth may differ between the readings, so the
         // attempt stops there too, never deciding on the unsimplified form as if the condition
         // were merely undecided.
-        Err(Unwind::Fail(failure)) if matches!(*failure, SimplificationError::OpenPoint { .. }) => {
+        // So does an application whose `owise` premise is undecided (`scan`).
+        Err(Unwind::Fail(failure))
+            if matches!(
+                *failure,
+                SimplificationError::OpenPoint { .. }
+                    | SimplificationError::UndecidedPremise { .. }
+            ) =>
+        {
             Err(Unwind::Fail(failure))
         }
         Err(Unwind::Fail(failure)) => {
@@ -2211,6 +2227,7 @@ fn record_rule_condition_failure(rule: &RuleAttributes, failure: SimplificationE
         }
         failure @ (SimplificationError::Smt { .. }
         | SimplificationError::OpenPoint { .. }
+        | SimplificationError::UndecidedPremise { .. }
         | SimplificationError::SmtPredicate { .. }
         | SimplificationError::Builtin(..)
         | SimplificationError::UnstatedDefinedness { .. }
@@ -5176,7 +5193,7 @@ fn apply_ceil_theory(
             )
         })? {
             GroupScan::Applied(result) => return Ok(Some(result)),
-            GroupScan::Blocked => return Ok(None),
+            GroupScan::Blocked { .. } => return Ok(None),
             GroupScan::NotCacheable | GroupScan::Unused | GroupScan::NotApplicable => {}
         }
     }
@@ -5657,7 +5674,7 @@ fn apply_predicate_theory(
             )
         })? {
             GroupScan::Applied(result) => return Ok(Some(result)),
-            GroupScan::Blocked => return Ok(None),
+            GroupScan::Blocked { .. } => return Ok(None),
             GroupScan::NotCacheable | GroupScan::Unused | GroupScan::NotApplicable => {}
         }
     }
