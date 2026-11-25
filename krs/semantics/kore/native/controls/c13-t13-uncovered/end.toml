@@ -24,8 +24,11 @@ such an element is carried.
 The end, an interim. The open set is known only from below, {t13} or more. Ruling (a) of
 k-rust-a8 with KCore on open-set completeness: where only a lower bound on the open set is known,
 the answer is unsupported("KK-EQ-OPEN-SET-PARTIAL"), and no id is added because a reading could
-not be run. It retires with the KK-EQ-SILENT work, ends that carry an unnamed application: then
-any-member is forked with real ends and this point comes back as an exact open set.
+not be run. An end that carries the unnamed application does not close it: under any-member d
+steps to f(c)'s element, and whether d => f(c) applies to it again asks whether that element is
+d's, which no sentence states (c14-t14-silent's step). That end is conditioned
+(kk:t423-unstated-fact-conditional-end's kind), whose normal form is not ruled (../SCHEMA.md 2.3,
+"The patterns"), so the set stays known from below until it is.
 '''
 
 [end]

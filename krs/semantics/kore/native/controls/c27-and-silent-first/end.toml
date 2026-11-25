@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c27-and-silent-first (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C27-AND-SILENT-FIRST"
+argument = '''
+The text: at the one sort SortS{}, constants a, b, c, d, each one element and no two sharing one; f
+a function symbol with its one-value axiom and no equation axiom; h a function symbol carrying
+function{}() and total{}() with no one-value axiom and no equation axiom; k a function symbol whose
+one equation axiom e states k(X0) = b where X0 is a, f(c) = b and h(c) = b, the conjunct of f
+written first (c28-and-total-first writes the two the other way round); the rewrite axiom d => k(a).
+At k(a). e's argument pattern matches a, and its premise is the conjunction of the two equalities
+(kk:t11-eq-applies: e states its value where its premise holds).
+  - f(c) = b. No equation of f applies at c, and f's one-value axiom states that f(c) denotes one
+    element, which no sentence names: kk:t14-total-no-equation's shape. The equality holds iff that
+    element is b's (introduction-to-matching-logic.tex:880-885), so the premise reads the unnamed
+    value: the end would be conditioned on it (kk:t423-unstated-fact-conditional-end's kind), and no
+    executor carries that until the normal form of a conditioned pattern is ruled (../SCHEMA.md 2.3,
+    "The patterns"): unsupported("KK-EQ-SILENT").
+  - h(c) = b. No equation of h applies at c; h carries total{}() and no one-value axiom is written,
+    which no entry rules: unsupported("KK-EQ-TOTAL-ATTR").
+Neither conjunct fails, so neither decides the conjunction, and whether e applies, so k(a)'s value
+and d's successor, is not known.
+The end, an interim. \and commutes (NORTH-STAR, canonical forms), so the end does not depend on the
+order of the conjuncts: this control and c28 have one end. Both verdicts are unsupported, each ticket
+true of the run, and kore.k names the lesser in String order (README.md, "Combining answers"):
+"KK-EQ-SILENT" before "KK-EQ-TOTAL-ATTR".
+'''
+
+[end]
+unsupported = "KK-EQ-SILENT"

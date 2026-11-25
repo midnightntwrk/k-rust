@@ -902,6 +902,9 @@ pub fn halt_cause<K: Serialize>(
                     Some(smt_cause(error, detail))
                 }
                 F::OpenPoint { .. } => Some(HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
+                F::UndecidedPremise { .. } => {
+                    Some(HaltCause::Unjudged(UnjudgedReason::HaltIndeterminate))
+                }
                 F::Builtin { error } => internal(builtin_site(error)),
                 F::InvalidBuiltinResultSymbol { hook, symbol } => internal(cause_site(
                     INVALID_BUILTIN_RESULT_SYMBOL_SITE,
@@ -930,6 +933,9 @@ pub fn halt_cause<K: Serialize>(
                 ..
             } => Some(smt_cause(error, detail)),
             F::OpenPoint { .. } => Some(HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
+            F::UndecidedPremise { .. } => {
+                Some(HaltCause::Unjudged(UnjudgedReason::HaltIndeterminate))
+            }
             F::StackExhausted
             | F::Builtin { .. }
             | F::ConflictingResults { .. }

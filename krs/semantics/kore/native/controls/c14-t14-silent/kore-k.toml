@@ -8,16 +8,20 @@
 #   (basis kore.txt:47): f has exactly one value at every argument
 #   (introduction-to-matching-logic.tex:960-964).
 #   At f(c). No equation applies there (a and c are apart), and the one-value axiom states that f(c)
-#   denotes exactly one element, which no sentence names: kk:t14-total-no-equation's shape, a settled
-#   silent point. The shared rule of KCore and k-rust-a8 (NORTH-STAR) gives its end as the finals
-#   holding the unnamed application itself, f(c), where nothing inspects its value. Here the step
+#   denotes exactly one element, which no sentence names: kk:t14-total-no-equation's shape
+#   ([ruling.kore], "a value the text names none of"; ../SCHEMA.md 2.3, "A value the text names none
+#   of"), whose end at the KORE level is the same under each of that entry's readings ([ruling.kore],
+#   "The end is the same under every reading"), so the point is no open one. The shared rule of KCore
+#   and k-rust-a8 (NORTH-STAR) gives its end as the finals holding the unnamed application itself,
+#   f(c), where nothing inspects its value. Here the step
 #   inspects it: d steps to f(c)'s element, and whether d => f(c) applies to that element again asks
 #   whether f(c)'s element is d's, which no sentence states.
 #   The end, an interim. Where a match or a premise inspects such a value the end is conditioned
 #   (kk:t423-unstated-fact-conditional-end's kind), and no executor carries one until its normal form
-#   is ruled (../SCHEMA.md 2.3, "The patterns"); kore.k carries no unnamed-application end in slice 1
-#   at all. Its answer there is the interim ticket unsupported("KK-EQ-SILENT"), never open(t14), which
-#   retires when the unnamed-application and conditioned ends land.
+#   is ruled (../SCHEMA.md 2.3, "The patterns"). kore.k carries the unnamed application f(c) as d's
+#   successor (c25-t14-uninspected ends with it where nothing inspects it), and answers the match of d
+#   against it with the interim ticket unsupported("KK-EQ-SILENT"), never open(t14), which retires when
+#   conditioned ends land.
 
 [inputs]
 DEF = { "$file" = "c14-t14-silent.kore" }

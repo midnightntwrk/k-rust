@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c28-and-total-first.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c27-and-silent-first's, with the two equalities of e's premise written the other way
+#   round: h(c) = b first, f(c) = b last. Nothing else differs.
+#   At k(a). As at c27: the conjunct f(c) = b reads f(c)'s unnamed value (kk:t14-total-no-equation's
+#   shape, inspected), unsupported("KK-EQ-SILENT"); the conjunct h(c) = b meets total{}() with no
+#   one-value axiom, unsupported("KK-EQ-TOTAL-ATTR"). Neither fails, so neither decides the premise.
+#   The end, an interim. \and commutes (NORTH-STAR, canonical forms): a conjunction denotes the
+#   intersection of its operands whatever their order (introduction-to-matching-logic.tex:732-736), so
+#   the end is c27's: kore.k names the lesser ticket in String order (README.md, "Combining answers"),
+#   "KK-EQ-SILENT", and a combination that kept the first operand would answer "KK-EQ-TOTAL-ATTR" here
+#   and the other ticket at c27.
+
+[inputs]
+DEF = { "$file" = "c28-and-total-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C28-AND-TOTAL-FIRST"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

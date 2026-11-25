@@ -46,6 +46,14 @@
 #     candidates, kk:t214-eq-nonexec-owise's in-order and outside-order,
 #     kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block,
 #     kk:t13-fn-no-equation's readings at an uncovered application
+#   silent: at an uncovered application whose one-value fact is written the end holds the
+#     application itself where nothing inspects its value, and is conditioned where a match reads
+#     which element it is; with no one-value fact it is kk:t13-fn-no-equation's point; never open
+#     (NORTH-STAR, the silent point; ../SCHEMA.md 2.3, "A value the text names none of";
+#     kk:t14-total-no-equation, kk:t423-unstated-fact-conditional-end)
+#   commute: the verdicts and answers kore.k combines come from commuting operands (the rules of
+#     the least number at a term, the arguments of a match, the operands of \and and \or), so the
+#     answer does not depend on the order the text writes them in (NORTH-STAR, canonical forms)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -351,11 +359,11 @@ misunderstanding = "an equation whose ensures empties its value has not applied,
 
 [[mutation]]
 id = "eq-closure-none-taken"
-misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open [premise: ends]. native/controls/c13-t13-uncovered kills it"
+misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open [premise: ends]. native/controls/c13-t13-uncovered kills it. Restated for KK-EQ-SILENT, the same misunderstanding: uncoveredBy carries the application and its arguments' values first"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule uncoveredBy(false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))"
-  replace = "rule uncoveredBy(false, false, false, false) => vals(.List)"
+  find = "rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))"
+  replace = "rule uncoveredBy(_, _, false, false, false, false) => vals(.List)"
 
 [[mutation]]
 id = "eq-simplification-read"
@@ -419,3 +427,37 @@ misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\
     requires symHasNamed(At, F, #token("function", "KoreId"))'''
   replace = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
     requires symHasNamed(At, F, #token("function", "KoreId")) andBool false'''
+
+# --- the silent point and commuting operands (KK-EQ-SILENT) --------------------------------------
+
+[[mutation]]
+id = "unnamed-value-uninspected"
+misunderstanding = "an unnamed value (an uncovered application whose one-value fact is written, kept as the application itself) is apart from every term no fact equates it with, so a match that reads which element it is gives apart and the end holds the application even where the run inspects it (against ../SCHEMA.md 2.3, 'A value the text names none of', and NORTH-STAR's silent point: where the run inspects the value the end is conditioned, kk:t423-unstated-fact-conditional-end) [premise: silent]. native/controls/c14-t14-silent (d matched against f(c)), c26-t14-inspected (g(b) against g(f(c))), c27-and-silent-first and c28-and-total-first (f(c) = b in a premise) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule unnamedApart(why(_)) => undecided(silentAnswer())"
+  replace = "rule unnamedApart(why(_)) => apart"
+
+[[mutation]]
+id = "unnamed-value-without-one-value-fact"
+misunderstanding = "an uncovered application is kept as an unnamed value whether or not a one-value fact is written for its function, so it stands for one element where the text states none (against NORTH-STAR's silent point and kk:t13-fn-no-equation: with no one-value fact the application may denote nothing, t13's point, not a silent point) [premise: silent]. native/controls/c13-t13-uncovered and c24-self-equation kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,"
+  replace = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), true,"
+
+[[mutation]]
+id = "match-keeps-first-ticket"
+misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches) [premise: commute]. native/controls/c26-t14-inspected (a rule whose verdict needs a missing apart fact written before one that inspects an unnamed value) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1"
+  replace = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires T2 <String T1"
+
+[[mutation]]
+id = "and-keeps-first-ticket"
+misunderstanding = "of two unsupported answers of commuting operands (the conjuncts of a premise, the disjuncts of a right side, the arguments of an application) the first is kept, so the answer depends on the order of the operands (against NORTH-STAR, canonical forms: \\and and \\or commute, introduction-to-matching-logic.tex:732-736) [premise: commute]. native/controls/c28-and-total-first (c27-and-silent-first's premise with its conjuncts swapped) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1"
+  replace = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires T2 <String T1"

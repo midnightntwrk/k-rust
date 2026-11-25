@@ -96,7 +96,7 @@ What makes a run `unknown` instead of a verdict, each cause with the premise it 
 - a work or depth bound stopped the run before every end was found (a one-sided kill is still possible; a time bound gives `timeout`, never cached): the one-sided bullet;
 - the edit leaves a trusted claim unbacked that no removal takes away (`unsupported-claims`): the claim-removal bullet;
 - the run's result can depend on the host, for example a stop for lack of native stack (`stack-stop`): the host bullet and ["Stack dependence"](trust.md#stack-dependence);
-- the run reached a step whose successors depend on how K's text is read (an open point, such as two `priority` attributes on one rule), and k-rust's strict mode stopped there; the cause names the parameter. See ["The readings of K's open points a verdict holds under"](trust.md#the-readings-of-ks-open-points-a-verdict-holds-under), which also names, as hypotheses, the built-in readings every verdict rests on where strict mode does not stop;
+- the run reached a step whose successors depend on how K's text is read (an open point, such as two `priority` attributes on one rule), and k-rust's strict mode stopped there; the cause names the parameter (an end another path settled can still kill one-sidedly). See ["The readings of K's open points a verdict holds under"](trust.md#the-readings-of-ks-open-points-a-verdict-holds-under), which also names, as hypotheses, the built-in readings every verdict rests on where strict mode does not stop;
 - under the Z3 profile, a solver query kink asks left undecided within its resource units, which can make a comparison unknown and never a kill: "Stack dependence", its last paragraph.
 
 The full record is [`trust.md`](trust.md).

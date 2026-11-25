@@ -566,6 +566,38 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// are the same in every build, and no function this test pins reads a `Field`'s column. So the
 /// product catalog admits the same rows and kink's reading is unchanged. `products_field` is
 /// re-pinned; the rest is byte-identical.
+///
+/// Open points as KCore's parameters (k-rust e0a8e72bb for the first two functions, a590b5213
+/// for the code of the other two, whose comments f25c44a5d then reworded, as `git log -L` of
+/// each function from f5738b8e2 shows; re-pinned later, as their own checks did not run this
+/// test):
+/// `ground_defined` and `application_owes_nothing` now run
+/// their walks inside `open_point::reading_free`, a withholding scope (strict, answering no
+/// `open`) whatever scope the caller is in, so every parameter the walk meets answers
+/// `Withhold`. `value_production_ceil_equations` and `ceil_theory_condition` now ask
+/// `literal::withheld(open_literals)`, true unless the scope reads the parameter
+/// `mint-literal-out-of-range` (a default-mode run), in place of the open-literal check by
+/// unique id; under the walk's own scope it is always true, so the first still returns `None`
+/// at such an equation and the second still passes over one. Every other route that meets a
+/// withheld answer inside the walk makes its attempt undecided, passes over the equation, or
+/// gives up the deferred step (`simplify`, `deferred`, `literal::answer_where`), and none
+/// discharges a `\ceil` there. Before, a strict run's scope answered such a point `open`, an
+/// error that the walk also answers false; a default-mode scope could read it, a `\top` the
+/// walk no longer has. So no route to `\top` is added and the walks stay one-sided; under the
+/// strict scope kink asks for, their answers are the ones they were. The four pins are
+/// re-pinned; the rest is byte-identical.
+///
+/// Contradicted ceil equations (k-rust `72a908b0b`, ticket `krust-ceil-claim-contradicted`):
+/// `ceil_theory_condition`'s body moved, unchanged but for two lines, into the new
+/// `ceil_theory_instance`, which also returns the ceil equation whose instance gave the condition
+/// (`let written = rule;` before the instances are taken, and `Arc::clone(written)` beside the
+/// same filtered predicates); `ceil_theory_condition` is now that function with the equation
+/// dropped. The clone observes and decides nothing, so the condition, and every route of the walk
+/// through it, is the one it was. The new consumers of `ceil_theory_instance`
+/// (`ceil_equations_stating_defined`, which simplify's lineage calls to record a contradicted
+/// ceil equation) are no part of the judgement and are not pinned: they find records, which the
+/// run-level exclusion reads. `ceil_theory_condition` is re-pinned and `ceil_theory_instance`
+/// pinned; the rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -664,6 +696,10 @@ fn the_data_judgement_kink_reads_is_pinned() {
         (
             between(DEFINEDNESS, "\nfn ceil_theory_condition(", "\n}\n"),
             "ceil_theory_condition",
+        ),
+        (
+            between(DEFINEDNESS, "\nfn ceil_theory_instance(", "\n}\n"),
+            "ceil_theory_instance",
         ),
         (
             method(
@@ -795,7 +831,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "ca422ee13ea2c5ef72c42fdcbb5c0cf32a2243b0fc4d0189e3f98f7a11760ca3"
+                "5295cb4b12c75239cd43496fd41a70aa3d17c5b6c6b7a369265b07152bc3ce60"
             ),
             (
                 "only_top",
@@ -803,7 +839,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "application_owes_nothing",
-                "0abb2008b60b7312b0fed32a7307813431de08642cd0d901e103abfc2ace8db6"
+                "bace1c55cf8c83dad8e15b612036157dffb41d6344169cc5abcb501d75ebb95c"
             ),
             (
                 "ceil_term",
@@ -823,11 +859,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "value_production_ceil_equations",
-                "53e203bd5de23f6317e7c93b32f9875a5eb7d53ab8524268b70128306ceb04d2"
+                "677b8f40bc092fdeed2b51916ac7ee28bafebc8bdf94933c77480e8576ebc661"
             ),
             (
                 "ceil_theory_condition",
-                "917875e100627969be09c80931a05c3ecd6e756262cb5fe4e2a69f9e686a3630"
+                "ebf90c0dcad6dcaafeb3dc360eb0c61e20fa1d3daffbde08aacf00ee19ac834d"
+            ),
+            (
+                "ceil_theory_instance",
+                "d068c38158083a1dcdfc341000ac9b8013483829a9a5fc857e27892ad4579a49"
             ),
             (
                 "irreducible_application_is_defined",

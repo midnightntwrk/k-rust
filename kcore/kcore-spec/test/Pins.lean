@@ -561,7 +561,7 @@ example (as : List Kore.AppPattern) : uidOf as = strArg as "UNIQUE'Unds'ID" := r
 
 example (k : Kore.Definition) (u : String) : rewritePrioOf k u =
     ((k.axiomDecls.map (·.ax)).find? fun a => isRewrite a.pattern && uidOf a.attributes == some u).map
-      (prioOf ·.attributes) := rfl
+      fun a => (Spec.numOf a.attributes).least := rfl
 
 example (k : Kore.Definition) (d : Definition) : prios k d =
     (let c := d.sem

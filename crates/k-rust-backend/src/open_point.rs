@@ -70,6 +70,16 @@ impl OpenPoint {
         parameter: "mint-literal-out-of-range",
     };
 
+    /// kk:t214-eq-nonexec-owise: whether a non-executable function equation takes part in the
+    /// order of its function's equations beside an `owise` one. Where an `owise` equation
+    /// applies to an application that a non-executable sibling its premise does not exclude
+    /// may match, whether the `owise` equation states its value there rests on this point, and
+    /// the evaluation stops there, taking no reading of it (`rule::NonexecutableSiblings`,
+    /// `simplify::scan`).
+    pub const EQUATION_NONEXECUTABLE_BESIDE_OWISE: Self = Self {
+        parameter: "equation-nonexecutable-beside-owise",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
