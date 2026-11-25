@@ -903,9 +903,9 @@ fn blocking_entry<'t>(
 ///   arguments: distinct symbols clash, and one symbol with equal sort arguments and arity
 ///   clashes where some argument pair does. This is no confusion between constructors, the
 ///   reading `constructors-for-sort` of `constructor-attribute-meaning`
-///   (kk:t396-ctor-attribute-alone), and for `kseq` and `dotk` also (b) of the reading
-///   `free-sequences` of `k-sequence-structure` (kk:t104-kseq-attributes), both of which the
-///   backend builds in at every site and records nowhere (as the matcher's constructor clashes);
+///   (kk:t396-ctor-attribute-alone), `kseq` and `dotk` included (kk:t104-kseq-attributes adds
+///   nothing to a written text's theory under any of its readings), which the backend builds in
+///   at every site and records nowhere (as the matcher's constructor clashes);
 /// - two injections with the same closed source and target sort, which clash where their
 ///   operands do: an injection is the embedding of its source sort in its target
 ///   (docs/compatibility.md, "Sorts of compiled terms"), so equal injections have equal operands:
