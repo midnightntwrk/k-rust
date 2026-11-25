@@ -78,27 +78,27 @@ statement = '''(1) A kompiled text holds the prelude's axiom as prelude.kore:51 
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/0029cc63049c0cbf5c393dd0d871e97f9662528df8e80cd12cb3d3562c291dbf/definition.kore:53 (cases/c41-total-requires, krs/semantics/kore/kompiled.toml; K 7.1.337)"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/0029cc63049c0cbf5c393dd0d871e97f9662528df8e80cd12cb3d3562c291dbf/definition.kore:53 (K 7.1.337)"
 quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t217-simp-ens/kore.txt:90 (K 7.1.337)"
+locator = "../t217-simp-ens/kore.txt:90 (K 7.1.337)"
 quote = '''[UNIQUE'Unds'ID{}("fdb8429005e181d688fb7d3d5c7731b8308545fe6bcc38752e101e84267b02e2"), simplification{}("")]'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t16-match-inj/kore.txt:34 (K 7.1.337)"
+locator = "../t16-match-inj/kore.txt:34 (K 7.1.337)"
 quote = '''axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()] // subsort'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t16-match-inj/kore.txt:36 (K 7.1.337)"
+locator = "../t16-match-inj/kore.txt:36 (K 7.1.337)"
 quote = '''axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, inj{SortB{}, SortC{}} (From:SortB{}))) [subsort{SortB{}, SortC{}}()] // subsort'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t16-match-inj/kore.txt:123-126 (K 7.1.337)"
+locator = "../t16-match-inj/kore.txt:123-126 (K 7.1.337)"
 quote = '''\in{SortC{}, R} ( X0:SortC{}, inj{SortA{}, SortC{}}(Var'Unds'Gen0:SortA{}) ),'''
 
 [[ruling.kore.basis]]
@@ -108,7 +108,7 @@ quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), 
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t396-ctor-attribute-alone/kore.txt:16 (K 7.1.337)"
+locator = "../t396-ctor-attribute-alone/kore.txt:16 (K 7.1.337)"
 quote = '''axiom{}\implies{SortT{}} (\and{SortT{}} (Lbla{}(X0:SortInt{}), Lbla{}(Y0:SortInt{})), Lbla{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor'''
 
 [[ruling.kore.basis]]
