@@ -48,12 +48,12 @@ def baseOf (path : String) : IO (Except String (Semantics × List (List String))
 
 open Lean Elab Command in
 /-- `core_base_of NAME from "file.kore"`: `def NAME : Semantics`, `baseOf`'s semantics of the file
-(a text without parameter symbols), checked by the kernel where it is used. -/
+(a text whose parameters all have registry implementations), checked by the kernel where it is used. -/
 elab "core_base_of " id:ident " from " path:str : command => do
   match ← baseOf path.getString with
   | .error e => throwError "core_base_of: {path.getString}: {e}"
   | .ok (c, _) =>
-    unless c.params.isEmpty do throwError "core_base_of: {path.getString}: the text has parameter symbols"
+    unless c.params.all (·.impl.isSome) do throwError "core_base_of: {path.getString}: the text has an unimplemented parameter symbol"
     let name := (← getCurrNamespace) ++ id.getId
     liftCoreM <| addDecl <| .defnDecl {
       name, levelParams := [], type := mkConst ``Semantics, value := semanticsExpr c,

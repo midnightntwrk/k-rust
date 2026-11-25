@@ -30,10 +30,11 @@ definition_of defn from "f2-examples/c3-hook-only-param-total.kompile.kore"
 noncomputable abbrev c : Semantics := defn.sem
 noncomputable abbrev cH (H : HookParams) : Semantics := c.withHooks H
 
-/-- `lg`, the one parameter symbol of the text. -/
+/-- `lg`, the one parameter with no registry implementation. -/
 noncomputable def lg : ParamSig := c.params.headD default
 
-theorem params_eq : c.params = [lg] := by decide +kernel
+theorem params_eq : c.params.filter (·.impl.isNone) = [lg] := by decide +kernel
+theorem lg_mem : lg ∈ c.params := by decide +kernel
 theorem lg_sig : c.symName lg.sig.name = "Lbllg" ∧ lg.sig.args = [Srt.int] ∧ lg.sig.result = Srt.int ∧
     lg.impl = none ∧ lg.raw = false := by decide +kernel
 
@@ -55,7 +56,7 @@ values, where the interpretation gives none. The functional sentence of `lg` say
 denotes an element, so it fails in every model of `Γ c`. -/
 theorem gamma_lg_bot :
     ΓDomains c (KoreAML.den (symApp c lg.sig.name (GroundTerm.koreList c [v0])) ≡ ⊥) := by
-  refine Or.inr (Or.inl ⟨lg, [v0], by rw [params_eq]; exact List.mem_singleton_self _, v0_sorts, ?_⟩)
+  refine Or.inr (Or.inl ⟨lg, [v0], lg_mem, v0_sorts, ?_⟩)
   rw [lg_value_none]
 
 /-- **Under `ParamsTotal`, `lg` has a value of sort Int at every Int value.** -/
@@ -64,7 +65,7 @@ theorem lg_value_of_paramsTotal (H : HookParams) (hH : ParamsTotal c defn.totalP
     ∃ w, (cH H).paramVal lg.sig.name [v] = some w ∧ c.sortOf w = some Srt.int := by
   have hs : c.sortsOf [v] = some lg.sig.args := by
     rw [lg_sig.2.1]; simp only [Semantics.sortsOf, hv]
-  obtain ⟨w, hw, hws⟩ := hH lg (by rw [params_eq]; exact List.mem_singleton_self _) lg_sig.2.2.2.1
+  obtain ⟨w, hw, hws⟩ := hH lg lg_mem lg_sig.2.2.2.1
     (by rw [total_params]; exact List.mem_singleton_self _) [v] hs
   rw [lg_sig.2.2.1] at hws
   refine ⟨w, ?_, hws⟩
@@ -88,8 +89,7 @@ theorem gamma_lg_value (H : HookParams) (hH : ParamsTotal c defn.totalParams H)
       ΓDomains (cH H) (KoreAML.den (symApp (cH H) lg.sig.name (GroundTerm.koreList (cH H) [v])) ≡ den (cH H) w) := by
   obtain ⟨w, hw, hws⟩ := lg_value_of_paramsTotal H hH v hv
   refine ⟨w, hws, Or.inr (Or.inl ⟨lg, [v], ?_, ?_, ?_⟩)⟩
-  · show lg ∈ c.params
-    rw [params_eq]; exact List.mem_singleton_self _
+  · exact lg_mem
   · rw [Semantics.sortsOf_withHooks _ _ noRaw, lg_sig.2.1]
     simp only [Semantics.sortsOf, hv]
   · rw [hw]
@@ -99,9 +99,10 @@ def H₀ : HookParams := ⟨fun _ _ => some v0⟩
 
 /-- **The hypothesis is satisfiable**: `H₀` gives `lg` a value of sort Int at every argument list. -/
 theorem paramsTotal_witness : ParamsTotal c defn.totalParams H₀ := by
-  intro k hk _ _ vs _
-  rw [params_eq, List.mem_singleton] at hk
-  subst hk
+  intro k hk hi _ vs _
+  have h : k ∈ c.params.filter (·.impl.isNone) := List.mem_filter.mpr ⟨hk, by simp [hi]⟩
+  rw [params_eq, List.mem_singleton] at h
+  subst k
   exact ⟨v0, rfl, by rw [lg_sig.2.2.1]; decide +kernel⟩
 
 end KCore.ParamFunctionalC3

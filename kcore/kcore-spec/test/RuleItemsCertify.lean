@@ -34,7 +34,7 @@ def rulesCount : IO (Nat × Nat) := do
   let G := kgroups (groups [.ctorNoConfusion, .functionalAttr] [.appliedRuleBlocks, .kFreeSequences] k)
   let X := consIndex c
   let own := ((parts c).filter (·.1 == "rules")).flatMap fun p => p.2.filter fun it => own k c it.pat
-  return (own.length, (own.filter fun it => (witnessItem G X it).isNone).length)
+  return (own.length, (own.filter fun it => (witnessItem G X k c it).isNone).length)
 
 /-- info: rules: 1 own, 0 uncertified -/
 #guard_msgs in

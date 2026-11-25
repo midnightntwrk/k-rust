@@ -175,6 +175,7 @@ def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option 
     ("certified", toJson ok.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
+    ("iteArity", toJson (ok.filter (·.2 == .iteArity)).length),
     ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("closureEntailed", toJson (ok.filter (·.2 == .closureEntailed)).length),
     ("closureMatched", toJson (ok.filter (·.2 == .closureMatched)).length),
@@ -259,7 +260,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let X := consIndex c
     let det := detachedB c (detSorts k) (detSyms k)
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
-    let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X) p)
+    let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X k c) p)
     -- the closure's one item, by `closureWitness`
     let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X Cs k c) p)
     let ps := psS ++ psC

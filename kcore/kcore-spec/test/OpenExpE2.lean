@@ -134,7 +134,7 @@ def goS : Sym := 385
 def xS : Sym := 386
 def yS : Sym := 387
 def sameS : Sym := 388
-def andS : Sym := 389
+def andS : Sym := 390
 
 def andP : ParamSig := { sig := ⟨andS, [exp, exp], exp⟩, raw := true }
 

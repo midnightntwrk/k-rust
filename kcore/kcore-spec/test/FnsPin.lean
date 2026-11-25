@@ -28,7 +28,7 @@ def fnsReport (path : String) : IO String := do
       let c := d.sem
       let G := kgroups (groups [] [] k)
       let X := consIndex c
-      let ws := ((fnItems c).filter fun (it : KoreAML.Item) => own k c it.pat).map fun it => witnessItem G X it
+      let ws := ((fnItems c).filter fun (it : KoreAML.Item) => own k c it.pat).map fun it => witnessItem G X k c it
       let le := ws.filter fun w => w.map (·.2) == some Checker.renLe
       pure s!"own {ws.length}, renLe {le.length}, uncertified {(ws.filter (·.isNone)).length}"
 

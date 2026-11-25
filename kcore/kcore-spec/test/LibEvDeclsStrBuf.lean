@@ -7,7 +7,7 @@
   - `sorts_in_sig`, `decls_entailed`: each sort declaration without sort parameters (all but
     `SortMInt{Width}`, `sort_params`) has its item among `sigItems c`, pattern for pattern, so Γ
     entails it for every H (StringBuffer among them).
-  - `params_sb`: the reading's parameter symbols are STRING-BUFFER-IN-K's three functions
+  - `params_sb`: the reading's unimplemented parameter symbols are STRING-BUFFER-IN-K's three functions
     (`.StringBuffer`, `_+String_` on StringBuffer, `StringBuffer2String`): each is one of its module's
     parameter symbols (no hook of the registry interprets it) and the rule applies each.
   - `lib_syms`, `lib_symOK`, `lib_decls_entailed`: the three declarations named in `libDeclNames`
@@ -78,9 +78,9 @@ interprets it. -/
 def libParamOf (m : String) (f : Sym) : Bool :=
   (library.find? (·.name == m)).any (·.params.any (·.name == f)) && hookSigs.all (·.name != f)
 
-/-- **The reading's parameter symbols** are the three, in the registry's numbering 294 to 296 under
+/-- **The reading's unimplemented parameter symbols** are the three, in the registry's numbering 294 to 296 under
 the names of `libDeclNames`, each a parameter symbol of STRING-BUFFER-IN-K. -/
-theorem params_sb : c.params.map (·.sig.name) = [294, 295, 296] ∧
+theorem params_sb : (c.params.filter (·.impl.isNone)).map (·.sig.name) = [294, 295, 296] ∧
     [294, 295, 296].map c.symName = libDeclNames ∧
     [294, 295, 296].all (libParamOf "STRING-BUFFER-IN-K") = true := by
   decide +kernel

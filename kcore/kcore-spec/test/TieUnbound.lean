@@ -39,7 +39,7 @@
   - Set idempotence (61): Γ with it has no model, for every H (`idem_refuted`).
   - The rule (154) is the subject of the tie of the rule with its open variable; here it is listed
     in its class only.
-  - Sentences applying a head Γ does not have: no direction (`absent_syms`, `ite_absent`, `account_absent`).
+  - Sentences applying a head Γ does not have: no direction (`absent_syms`, `ite_heads`, `account_absent`).
   - `absent_proj_below`: the 14 no-direction sentences that are equations of a projection
     `project:X` are of sorts X that are K, KItem or below KItem in Γ (`GenEqs.projBelowB`).
 -/
@@ -329,9 +329,8 @@ The cell initializers and the counter's getter (83, 209 to 212), the projections
 seven hooked symbols' `functional` sentences (36, 40, 42, 73, 75, 112, 113) and two library
 sentences (156, 188) apply a symbol that is not among
 Γ's symbols (`kernelSyms`): Γ states nothing of it, so no direction holds for these sentences.
-The same holds of 100 (`ite{Sort}`'s `functional` sentence, at the sort variable `Sort`) and 242,
-243 (`ite{K}`'s two equations): a symbol with sort parameters is one symbol at each instance, and
-Γ applies its `ite`, the registry's `kIte` at KItem, at no sort argument (`ite_absent`).
+The functional axiom 100 applies `Lblite` at its sort variable. The two branch equations
+(242, 243) apply the registry instance `Lblite{SortK{}}` (`ite_heads`).
 `<<Int` and `>>Int` are symbols of Γ (interpreted hooks), so the sentences over them alone are
 not of this kind (`shift_syms`, `account_absent`); nor are the equations of the two bit ranges
 (207, 263), also interpreted hooks. -/
@@ -340,9 +339,11 @@ theorem absent_syms : ["LblinitKCell", "LblgetGeneratedCounterCell", "Lblproject
     "Lbl'UndsAnd-'Int'Unds'"].all (fun n => (kernelSyms c).all (fun k => c.symName k.name != n)) = true := by
   decide +kernel
 
-theorem ite_absent : [U.ax100, U.ax242, U.ax243].all (fun ad =>
-      (appHeadsOf ad.ax.pattern).any (fun h => h.1 == "Lblite" && !gammaHasHead c h)) = true ∧
-    gammaHasHead c ("Lblite", []) = true := by
+theorem ite_heads :
+    (appHeadsOf U.ax100.ax.pattern).any (fun h => decide (h = ("Lblite", [.var ⟨⟨⟨"SortSort"⟩⟩⟩]))) = true ∧
+    [U.ax242, U.ax243].all (fun ad =>
+      (appHeadsOf ad.ax.pattern).any (fun h => decide (h = ("Lblite", [KoreAML.srt "K"])))) = true ∧
+    (gammaHeads c).filter (·.1 == "Lblite") = [("Lblite", [KoreAML.srt "K"])] := by
   decide +kernel
 
 theorem shift_syms : ["Lbl'Unds-LT--LT-'Int'Unds'", "Lbl'Unds-GT--GT-'Int'Unds'"].all
@@ -385,7 +386,7 @@ def classes : List (String × List Nat) :=
    ("library", [130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149,
       150, 151, 152, 153, 155, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171,
       172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 189, 190, 191, 192,
-      193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 244, 245, 246,
+      193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 242, 243, 244, 245, 246,
       247, 262, 263]),
    ("set idempotence", [61]),
    ("set-variable lemma", [125, 126, 127, 128, 129, 264]),
@@ -396,7 +397,7 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [36, 40, 42, 73, 75, 83, 100, 112, 113, 156, 188, 209, 210, 211, 212, 242, 243, 248, 249, 250,
+   ("no direction", [36, 40, 42, 73, 75, 83, 100, 112, 113, 156, 188, 209, 210, 211, 212, 248, 249, 250,
       251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261])]
 
 /-- The indices of a class. -/
@@ -413,8 +414,8 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
     [("function equation", 29), ("rewrite rule", 1), ("priority equation", 0), ("constructor functional", 8),
      ("subsort", 15), ("injectivity", 5), ("distinctness", 1), ("no junk", 11), ("function functional", 15),
-     ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1),
-     ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 31)] := by
+     ("hooked functional", 47), ("collection law", 9), ("library", 84), ("set idempotence", 1),
+     ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 29)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -597,7 +598,7 @@ open KCore.TieUnbound in
 #print axioms KCore.TieUnbound.idem_refuted
 #print axioms KCore.TieUnbound.readsConfined_c
 #print axioms KCore.TieUnbound.absent_syms
-#print axioms KCore.TieUnbound.ite_absent
+#print axioms KCore.TieUnbound.ite_heads
 #print axioms KCore.TieUnbound.attrs_agree
 #print axioms KCore.TieUnbound.fn_prios
 #print axioms KCore.TieUnbound.absent_closed

@@ -63,9 +63,9 @@ theorem r0_shape : r0.req = none ∧ r0.ens = some ensT ∧ r0.pre = .top ∧ r0
 
 /-- `c() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1` is admitted: Z (variable 1) is existential and
 held by the constructor d (arm A), `ruleSorted` and `rulePlainEx` hold; the text declares no
-function and no parameter symbol. -/
+function and has no open generator. -/
 theorem facts : c.ruleSorted r0 = true ∧ c.rulePlainEx r0 = true ∧ (ctorOccs c r0.rhs).contains 1 = true ∧
-    c.fns = [] ∧ c.params = [] := by
+    c.fns = [] ∧ ∀ k ∈ c.params, k.raw = false := by
   decide +kernel
 
 /-- `<k> c() ~> . </k>` with the counter 0. -/
@@ -132,14 +132,14 @@ theorem fnHyp : FnHyp c :=
       fun o ho => (by rw [show c.lazyObligations = [] by decide +kernel] at ho; cases ho),
       openDecided_of_plain (fun r hr => (by cases rules_one hr; decide +kernel))
         (fun fn hfn => (by rw [facts.2.2.2.1] at hfn; cases hfn)),
-      openLaws_of_plain (fun k hk => (by rw [facts.2.2.2.2] at hk; cases hk))⟩
+      openLaws_of_plain facts.2.2.2.2⟩
 
 /-- **The value model is a model of the theory** (`Γc` with the step's closure). -/
 theorem value_model : Faithful.Model.stdI c ⊧ᴵP (Γc c ∪ Γstep c) :=
   stdI_model_exCEx c (hypModel_of_fnHyp coreOK fnHyp) (fnModel_of_fnHyp coreOK fnHyp).2
     (clausePreDecided_of_fnHyp coreOK fnHyp)
     (clausePostDecided_of_fnHypCEx (Semantics.coreOK_iff_ex.mp coreOK) fnHyp)
-    (openLaws_of_plain (fun k hk => (by rw [facts.2.2.2.2] at hk; cases hk)))
+    (openLaws_of_plain facts.2.2.2.2)
     (Semantics.ruleFactsEx_of_coreAll coreOK (by decide +kernel))
 
 open Faithful.Model in

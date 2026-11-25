@@ -17,7 +17,7 @@
     `substrString`'s functional axiom (`substrString("abc", 2, 1)` has no value) and
     `countAllOccurrences`' recursive equation at the empty needle (whose premise holds at
     `("a", "")` and makes the count its own successor; `hook` gives no value there, a silent point).
-  - `f2-examples/strbytes.kompile.kore` (STRING and BYTES imported): the verdict, no parameter
+  - `f2-examples/strbytes.kompile.kore` (STRING and BYTES imported): the verdict, no uninterpreted parameter
     symbol, `shapesOK`, `coreOK`, and the step of `go("hello", b"ab")` to `done("el!", 4)`.
   - String and Bytes literals are values of their sorts in a definition importing neither module
     (`f2-examples/fltadd.kompile.kore`).
@@ -307,8 +307,8 @@ theorem names_ok : c.symName kCell = "Lbl'-LT-'k'-GT-'" ∧ c.symName goL = "Lbl
     c.sortName cmdS = "Cmd" ∧ c.sortName Srt.bytes = "Bytes" := by decide +kernel
 
 /-- The rule's operations (`substrString`, `+String`, `+Bytes`, `lengthBytes`) are all interpreted:
-the definition has no parameter symbol. -/
-theorem noParams : c.params = [] := by decide +kernel
+every parameter has a registry implementation. -/
+theorem params_interpreted : ∀ k ∈ c.params, k.impl.isSome = true := by decide +kernel
 
 theorem ok : c.ok = true := by decide +kernel
 theorem srReady : c.srReady = true := by decide +kernel

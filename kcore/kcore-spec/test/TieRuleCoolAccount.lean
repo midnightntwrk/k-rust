@@ -38,9 +38,8 @@ The cell initializers and the counter's getter (91, 227 to 230), the projections
 seven hooked symbols' `functional` sentences (39, 43, 45, 76, 78, 121, 122) and two library
 sentences (174, 206) apply a symbol that is not among
 Γ's symbols (`kernelSyms`): Γ states nothing of it, so no direction holds for these sentences.
-The same holds of 109 (`ite{Sort}`'s `functional` sentence, at the sort variable `Sort`) and 262,
-263 (`ite{K}`'s two equations): a symbol with sort parameters is one symbol at each instance, and
-Γ applies its `ite`, the registry's `kIte` at KItem, at no sort argument (`ite_absent`).
+The functional axiom 109 applies `Lblite` at its sort variable. The two branch equations
+(262, 263) apply the registry instance `Lblite{SortK{}}` (`ite_heads`).
 `<<Int` and `>>Int` are symbols of Γ (interpreted hooks), so the sentences over them alone are
 not of this kind (`shift_syms`, `account_absent`); nor are the equations of `bitRangeInt` and
 `signExtendBitRangeInt` (225, 284), which apply symbols Γ interprets and are of the class library. -/
@@ -49,9 +48,11 @@ theorem absent_syms : ["LblinitKCell", "LblgetGeneratedCounterCell", "Lblproject
     "Lbl'UndsAnd-'Int'Unds'"].all (fun n => (kernelSyms c).all (fun k => c.symName k.name != n)) = true := by
   decide +kernel
 
-theorem ite_absent : [U.ax109, U.ax262, U.ax263].all (fun ad =>
-      (appHeadsOf ad.ax.pattern).any (fun h => h.1 == "Lblite" && !gammaHasHead c h)) = true ∧
-    gammaHasHead c ("Lblite", []) = true := by
+theorem ite_heads :
+    (appHeadsOf U.ax109.ax.pattern).any (fun h => decide (h = ("Lblite", [.var ⟨⟨⟨"SortSort"⟩⟩⟩]))) = true ∧
+    [U.ax262, U.ax263].all (fun ad =>
+      (appHeadsOf ad.ax.pattern).any (fun h => decide (h = ("Lblite", [KoreAML.srt "K"])))) = true ∧
+    (gammaHeads c).filter (·.1 == "Lblite") = [("Lblite", [KoreAML.srt "K"])] := by
   decide +kernel
 
 theorem shift_syms : ["Lbl'Unds-LT--LT-'Int'Unds'", "Lbl'Unds-GT--GT-'Int'Unds'"].all
@@ -96,7 +97,7 @@ def classes : List (String × List Nat) :=
       159, 160, 161, 162, 163, 173, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187,
       188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 207,
       208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226,
-      264, 265, 266, 267, 283, 284]),
+      262, 263, 264, 265, 266, 267, 283, 284]),
    ("set idempotence", [64]),
    ("set-variable lemma", [135, 136, 137, 138, 139, 285]),
    ("function law", []),
@@ -106,7 +107,7 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [39, 43, 45, 76, 78, 91, 109, 121, 122, 174, 206, 227, 228, 229, 230, 262, 263, 268, 269, 270,
+   ("no direction", [39, 43, 45, 76, 78, 91, 109, 121, 122, 174, 206, 227, 228, 229, 230, 268, 269, 270,
       271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282])]
 
 /-- The indices of a class. -/
@@ -121,7 +122,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 31), ("rewrite rule", 9), ("priority equation", 0), ("constructor functional", 9), ("subsort", 18), ("injectivity", 7), ("distinctness", 3), ("no junk", 12), ("function functional", 16), ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 32)] := by
+    [("function equation", 31), ("rewrite rule", 9), ("priority equation", 0), ("constructor functional", 9), ("subsort", 18), ("injectivity", 7), ("distinctness", 3), ("no junk", 12), ("function functional", 16), ("hooked functional", 47), ("collection law", 9), ("library", 84), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 30)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -184,7 +185,7 @@ theorem absent_proj_below (H : HookParams) :
 end KCore.TieRuleCoolAccount
 
 #print axioms KCore.TieRuleCoolAccount.absent_syms
-#print axioms KCore.TieRuleCoolAccount.ite_absent
+#print axioms KCore.TieRuleCoolAccount.ite_heads
 #print axioms KCore.TieRuleCoolAccount.account
 #print axioms KCore.TieRuleCoolAccount.account_sizes
 #print axioms KCore.TieRuleCoolAccount.account_classes

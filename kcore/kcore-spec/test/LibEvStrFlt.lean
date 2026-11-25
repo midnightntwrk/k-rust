@@ -26,15 +26,9 @@
     needle under an interpretation giving the count no value there. With the text's `functional`
     sentence of the count (113), which asks a value there, it has no model for any H:
     test/LibEvCountAllEmptyFlt.lean (`s294_113_refuted`).
-  - 296 (`findChar`, 1891): its right side applies `#if` at Int, `ite{SortInt}`, a symbol Γ does
-    not have here: the reader numbers an instance of `ite` from its use in a sentence it reads, a
-    parameter symbol of the text (`Parse.iteName`, implemented by `kIte`), and no such sentence of
-    this text applies it; Γ's one `ite` is `kIte`, at KItem (LibProbe's run prints 296 as not
-    probed, applying `ite{Int}`). A symbol with sort parameters is one symbol at each instance, and
-    Γ applies `kIte` at no sort argument, so 296 applies a head Γ lacks (`ite296_absent`), though its
-    names are all names of Γ's symbols. Where an instance is Γ's, it is a parameter symbol,
-    which `LibEv`'s terms do not apply either (they apply interpreted symbols: `val` reads
-    `Semantics.hv`, `srt?` reads `hookSigs`). Its condition on the interpretation is `findCharEq`.
+  - 296 (`findChar`, 1891) applies `ite{SortInt}` in its right side. The reader gives that
+    instance the registry implementation at Int (`ite296_present`). The condition on the
+    interpretation used in the string probe is `findCharEq`.
   - 228 to 232 (`Int2Bytes` at three arguments, 2250 to 2258): each applies `Int2BytesNoLen`, a
     symbol Γ does not have, and 229 `~Int` too, their only such symbols (`int2BytesNoLen_absent`);
     this is the tie's account of them, no direction, and LibProbe's run prints each as not probed,
@@ -42,7 +36,10 @@
     reader's classification (consumed as the library's text), which agrees with it: Γ has no
     symbol `Int2BytesNoLen`.
 -/
-import KcoreSpec
+import KcoreSpec.LibEvStr
+import KcoreSpec.FnObligations
+import KcoreSpec.TieCmd
+import KcoreSpec.TieHeads
 
 set_option autoImplicit false
 set_option maxRecDepth 1000000
@@ -311,14 +308,12 @@ theorem int2BytesNoLen_absent :
       [["LblInt2BytesNoLen"], ["LblInt2BytesNoLen", "Lbl'Tild'Int'Unds'"], ["LblInt2BytesNoLen"],
        ["LblInt2BytesNoLen"], ["LblInt2BytesNoLen"]] := by decide +kernel
 
-/-- 296 (domains.md 1891) applies `ite{SortInt}` twice, the one head of it Γ lacks: Γ's `ite`, the
-registry's `kIte` at KItem, is applied at no sort argument. By the names alone (`symbolsOf`, `inj`
-aside) it applies none Γ lacks: `Lblite` is the name of `kIte`. -/
-theorem ite296_absent :
+/-- The conditional occurrences in 296 (domains.md 1891) have a registry instance at Int. -/
+theorem ite296_present :
     (appHeadsOf U.ax296.ax.pattern).any (fun h => decide (h = ("Lblite", [KoreAML.srt "Int"]))) = true ∧
-    absentOf U.ax296 = ["Lblite", "Lblite"] ∧
-    (symbolsOf U.ax296.ax.pattern).all
-      (fun n => n == "inj" || (kernelSyms c).any (fun k => c.symName k.name == n)) = true := by
+    absentOf U.ax296 = [] ∧
+    c.params.any (fun p => c.symName p.sig.name == "Lblite{Int}" && p.impl == some kIte &&
+      p.sig == RegistryIte.signature p.sig.name Srt.int) = true := by
   decide +kernel
 
 end KCore.LibEvStrFlt
@@ -369,5 +364,5 @@ end KCore.LibEvStrFlt
 #guard_msgs in #print axioms KCore.LibEvStrFlt.cr0_iff
 /-- info: 'KCore.LibEvStrFlt.int2BytesNoLen_absent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KCore.LibEvStrFlt.int2BytesNoLen_absent
-/-- info: 'KCore.LibEvStrFlt.ite296_absent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.LibEvStrFlt.ite296_absent
+/-- info: 'KCore.LibEvStrFlt.ite296_present' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.LibEvStrFlt.ite296_present

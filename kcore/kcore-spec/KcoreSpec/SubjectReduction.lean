@@ -350,7 +350,7 @@ theorem intArgs3_some {vs : List GroundTerm} {g : Int → Int → Int → Option
 /-- The hooked symbols are those with a signature, and conversely (decided on the tables). -/
 theorem hookSigs_hooked : ∀ k ∈ hookSigs, isHook k.name = true := by decide +kernel
 
-theorem hookTable_sig : ∀ e ∈ hookTable, (lookupSig hookSigs e.1).isSome = true := by decide +kernel
+theorem hookTable_sig : ∀ e ∈ hookTable, e.1 ≠ kIte → (lookupSig hookSigs e.1).isSome = true := by decide +kernel
 
 theorem lookupSig_spec {heads : List CtorSig} {g : Sym} {sig : CtorSig}
     (h : lookupSig heads g = some sig) : sig ∈ heads ∧ sig.name = g := by
@@ -375,25 +375,6 @@ theorem listRangeOf_mem {es : List GroundTerm} {a b : Int} {r : List GroundTerm}
     intro e he
     exact List.mem_of_mem_drop (List.mem_of_mem_take he)
   · cases h
-
-/-- `ite` returns one of its last two arguments, of sort KItem. -/
-theorem iteHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} {k : CtorSig}
-    {ws : List GroundTerm} {v : GroundTerm} (hmem : (f, g) ∈ iteHooks)
-    (hk : lookupSig hookSigs f = some k) (hws : c.sortsOf ws = some k.args)
-    (hev : g ws = some v) : c.sortOf v = some k.result := by
-  simp only [iteHooks, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  obtain ⟨rfl, rfl⟩ := hmem
-  rw [show lookupSig hookSigs kIte = some ⟨kIte, [Srt.bool, Srt.kitem, Srt.kitem], Srt.kitem⟩ by
-    decide] at hk
-  cases hk
-  dsimp only at hws hev ⊢
-  split at hev
-  · obtain ⟨b, -, rfl⟩ := Option.map_eq_some_iff.mp hev
-    simp only [sortsOf_eq_cons] at hws
-    cases b
-    · exact hws.2.2.1
-    · exact hws.2.1
-  · cases hev
 
 /-- The interpreted List symbols return values of their declared result sort. -/
 theorem listHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} {k : CtorSig}
@@ -1390,7 +1371,10 @@ theorem hook_sorted {f : Sym} {k : CtorSig} {ws : List GroundTerm} {v : GroundTe
     cases hk
     exact rmK_keys_sorted collOf_rangeMap (hr rfl) hws hev
   refine (List.mem_append.mp hmem).elim (fun hmem => ?_) (fun hmem => rangeMapHook_sorted hmem hk hws hev)
-  refine (List.mem_append.mp hmem).elim (fun hmem => ?_) (fun hmem => iteHook_sorted hmem hk hws hev)
+  refine (List.mem_append.mp hmem).elim (fun hmem => ?_) (fun hmem => by
+    obtain ⟨rfl, -⟩ := List.mem_singleton.mp hmem |> Prod.mk.inj
+    rw [show lookupSig hookSigs kIte = none by decide] at hk
+    cases hk)
   refine (List.mem_append.mp hmem).elim (fun hmem => ?_) (fun hmem => bytesHook_sorted hmem hk hws hev)
   refine (List.mem_append.mp hmem).elim (fun hmem => ?_) (fun hmem => stringHook_sorted hmem hk hws hev)
   refine (List.mem_append.mp hmem).elim (fun hmem => ?_) (fun hmem => floatHook_sorted hmem hk hev)
@@ -1776,9 +1760,11 @@ theorem lookupSig_append_of_some {l l' : List CtorSig} {f : Sym} {k : CtorSig}
 
 theorem lookupSig_hookSigs_of_isHook {f : Sym} (h : isHook f = true) :
     ∃ k, lookupSig hookSigs f = some k := by
-  have h' : ∃ g, (f, g) ∈ hookTable := by simpa [isHook, hook_eq] using h
+  simp only [isHook, Bool.and_eq_true, bne_iff_ne] at h
+  obtain ⟨hne, hval⟩ := h
+  have h' : ∃ g, (f, g) ∈ hookTable := by simpa [hook_eq] using hval
   obtain ⟨g, hg⟩ := h'
-  exact Option.isSome_iff_exists.mp (hookTable_sig (f, g) hg)
+  exact Option.isSome_iff_exists.mp (hookTable_sig (f, g) hg (by simpa using hne))
 
 theorem lookupSig_hookSigs_of_not_isHook {f : Sym} (h : isHook f = false) :
     lookupSig hookSigs f = none := by

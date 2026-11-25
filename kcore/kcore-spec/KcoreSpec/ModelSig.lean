@@ -381,15 +381,6 @@ theorem kIte_name : c.symName kIte = "Lblite" := by
   rw [if_pos (by decide)]
   decide
 
-theorem evalSymb_lblite (hn : NamesApartK c) (x : Elem) :
-    evalSymb c (.symbol "Lblite") x ↔ x = .app (.sym "Lblite") [] := by
-  have hkI : (⟨kIte, [Srt.bool, Srt.kitem, Srt.kitem], Srt.kitem⟩ : CtorSig) ∈ kernelSyms c :=
-    kernel_hook (by decide)
-  have := evalSymb_sym hn hkI x
-  simp only [kIte_name] at this
-  rw [this]
-  simp
-
 /-- Where no symbol of `kernelSyms` is an instance at the head `n`, `n` applied to a sort resolves
 to none. -/
 theorem resolve_head_noInst {n : String}
