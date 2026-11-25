@@ -1,6 +1,7 @@
 /-
   The forward tie's framework (lanes L3a, L3b): a checker `tieCheck` over a KORE text `k` and a
-  semantics `c`, generic over every text, and `tieForwardOwn_of`: where it accepts, every model of
+  semantics `c`, generic over every text, and `tieForwardOwn_of` (ClosureEntail.lean, with the
+  closure family's soundness): where it accepts, every model of
   the text's full theory under the chosen readings (`theory Rs Cs Hs k`,
   `specFull k ∪ readingsFull k Rs Cs Hs`) is a model of `Γown c` at the detached names, under one
   named hypothesis per schema part of `Γ`.
@@ -21,8 +22,10 @@
 
   **The tie per part** (lane L3c, `own_split`). `Γown` is its sound part `ΓownSound` (the own
   premises of `Γc` but the fallback), its own fallback premises and its own closure.
-  `tieCheckSound` checks the sound part's items only (`partsSound`), `closureOK` the closure's item,
-  and `tieCheckComplete`, both, is `tieCheck` (`tieCheckComplete_eq`). `tieForwardSound_of`: under
+  `tieCheckSound` checks the sound part's items only (`partsSound`), `closurePass` the closure's
+  item (family 1's `closureOK`, or the closure family's `closureEntailed`, whose soundness is
+  ClosureEntail.lean's), and `tieCheckComplete`, both, is `tieCheck` (`tieCheckComplete_eq`).
+  `tieForwardSound_of`: under
   `SchemaDvArity` and `SchemaDomains`, a model of the text's theory is one of `ΓownSound`; with
   `SchemaFallback`, of `ΓownC`, `Γown` without the closure (`ownC_of_tieCheckSound`).
 
@@ -126,7 +129,7 @@ theorem mem_items_of {c : Semantics} {p : String × List KoreAML.Item} (hp : p �
 (`own_split`): `ΓownSound`, the own premises of the six parts of `Γc` other than the fallback
 (`ΓsndC`); the own fallback premises; and the own closure. The checker is split the same way:
 `tieCheckSound` checks the finite items of `ΓownSound` (`itemsSound`, the parts `partsSound`),
-`closureOK` the closure's item, and `tieCheckComplete`, their conjunction, is `tieCheck`
+`closurePass` the closure's item, and `tieCheckComplete`, their conjunction, is `tieCheck`
 (`tieCheckComplete_eq`). `ΓsndC`, `ΓownSound` and `sndC_Γc` are in RegistryOwn.lean, below the
 Cons* modules, whose extension lemma (`ext_model_sound`) reads only `ΓownSound`. -/
 
@@ -502,12 +505,14 @@ inductive Checker where
   | renEq
   | renLe
   | consEntailed
+  | closureEntailed
   deriving Repr, DecidableEq
 
 def Checker.name : Checker → String
   | .renEq => "renEq"
   | .renLe => "renLe"
   | .consEntailed => "consEntailed"
+  | .closureEntailed => "closureEntailed"
 
 /-- The first source, in order, with a sentence that certifies `q`, and the checker (`renEq`
 preferred within a source). With the written sentences first, a reading is named only where no
@@ -753,23 +758,49 @@ def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) 
     (it : KoreAML.Item) : Bool :=
   !own k c it.pat || (certifyG G (kp it.pat) || consEntailed G X it)
 
+/-! ### The closure family's checker
+
+Its soundness (`ClosureEntail.closureEntailed_sound`) is in ClosureEntail.lean, above the modules
+of the sorted step and of the sort bridge; only what `tieCheck` computes is here. -/
+
+/-- Each declared sort's parameters are pairwise distinct (`SortBridge.ParamsDistinct`, decided). A
+text the reader accepts passes (`ClosureEntail.paramsDistinctB_of_read`). -/
+def paramsDistinctB (ds : List KoreAML.SortDecl) : Bool :=
+  ds.all fun d => decide (d.params.map KoreAML.sortVarKey).Nodup
+
+/-- **The closure's checker, at a text with no rule**: each declared sort's parameters distinct and
+no rule in the text. No step then lies in any sort of the text, so the closure holds whatever its
+disjuncts (`ClosureEntail.closureEntailed_sound`). -/
+def closureEntailed (k : Kore.Definition) : Bool :=
+  paramsDistinctB k.sortDecls && (Spec.rules k).isEmpty
+
+/-- The closure's item passes by family 1. -/
+def closureOK (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) : Bool :=
+  itemOK (kgroups (groups Rs Cs k)) (consIndex c) k c (stepClosureItem c)
+
+/-- **The closure's item passes**: by family 1 (`closureOK`) or by the closure family
+(`closureEntailed`). -/
+def closurePass (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) : Bool :=
+  closureOK Rs Cs k c || closureEntailed k
+
+/-- The closure item's witness: family 1's, else the closure family's, from spec. -/
+def closureWitness (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
+    (c : Semantics) : Option (String × Checker) :=
+  match witnessItem G X (stepClosureItem c) with
+  | some w => some w
+  | none => if closureEntailed k then some ("spec", .closureEntailed) else none
+
 /-- **The forward tie's checker**, under the chosen finite readings `Rs` and `Cs`: the detached
-names are detached (`detachedB`), and every own item of the finite part is certified by family 1
-from the text's finite sentences, keyed once, or, a constructor item, entailed by premises family 1
-certifies (`consEntailed`). -/
+names are detached (`detachedB`), every own item of the finite part but the closure is certified by
+family 1 from the text's finite sentences, keyed once, or, a constructor item, entailed by premises
+family 1 certifies (`consEntailed`), and the closure's item passes (`closurePass`). -/
 def tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
   let G := kgroups (groups Rs Cs k)
-  detachedB c (detSorts k) (detSyms k) && (items c).all (itemOK G (consIndex c) k c)
-
-/-- `tieCheck` part by part, through the witnesses `tiecount` reports. -/
-theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (k : Kore.Definition) (c : Semantics) :
-    tieCheck Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && (parts c).all fun p =>
-      p.2.all fun it => !own k c it.pat ||
-        (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) it).isSome) := by
-  simp only [tieCheck, items, List.all_flatMap, witnessItem_isSome]
-  rfl
+  detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c) &&
+    closurePass Rs Cs k c
 
 /-! ### The sound check, the closure's check and the complete check -/
 
@@ -781,21 +812,15 @@ def tieCheckSound (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : K
   let G := kgroups (groups Rs Cs k)
   detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c)
 
-/-- The closure's item passes. -/
-def closureOK (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
-    (c : Semantics) : Bool :=
-  itemOK (kgroups (groups Rs Cs k)) (consIndex c) k c (stepClosureItem c)
-
 /-- **The complete checker**: the sound part and the closure. It is `tieCheck`
 (`tieCheckComplete_eq`). -/
 def tieCheckComplete (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
-  tieCheckSound Rs Cs k c && closureOK Rs Cs k c
+  tieCheckSound Rs Cs k c && closurePass Rs Cs k c
 
 theorem tieCheckComplete_eq (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) : tieCheckComplete Rs Cs k c = tieCheck Rs Cs k c := by
-  simp only [tieCheckComplete, tieCheckSound, closureOK, tieCheck, items_eq, List.all_append,
-    List.all_cons, List.all_nil, Bool.and_true, Bool.and_assoc]
+  rfl
 
 /-- `tieCheckSound` part by part, through the witnesses `tiecount` reports. -/
 theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
@@ -806,12 +831,26 @@ theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.Conv
   simp only [tieCheckSound, itemsSound, List.all_flatMap, witnessItem_isSome]
   rfl
 
-/-- `closureOK` through the closure item's witness. -/
-theorem closureOK_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+/-- `closurePass` through the closure item's witness. -/
+theorem closurePass_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
-    closureOK Rs Cs k c = (!own k c (stepClosureItem c).pat ||
-      (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) (stepClosureItem c)).isSome) := by
-  simp only [closureOK, itemOK, witnessItem_isSome]
+    closurePass Rs Cs k c = (!own k c (stepClosureItem c).pat ||
+      (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) k c).isSome) := by
+  simp only [closurePass, closureOK, itemOK, ← witnessItem_isSome, closureWitness]
+  cases witnessItem (kgroups (groups Rs Cs k)) (consIndex c) (stepClosureItem c) <;>
+    cases closureEntailed k <;> simp
+
+/-- `tieCheck` part by part, through the witnesses `tiecount` reports: the sound parts' items by
+`witnessItem`, the closure's by `closureWitness`. -/
+theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) :
+    tieCheck Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && ((partsSound c).all fun p =>
+      p.2.all fun it => !own k c it.pat ||
+        (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) it).isSome) &&
+      (!own k c (stepClosureItem c).pat ||
+        (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) k c).isSome)) := by
+  rw [← closurePass_eq_witness, ← tieCheckSound_eq_witness]
+  rfl
 
 theorem detachedB_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     {k : Kore.Definition} {c : Semantics} (ht : tieCheckSound Rs Cs k c = true) :
@@ -865,19 +904,6 @@ theorem ownC_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvRea
     I ⊧ᴵP ΓownC c (detNames k c) :=
   ownC_of_sound (ownSound_of_tieCheckSound ht hdv hdom M I hI) (hfb M hM I hI)
 
-/-- **The forward tie at one accepted pair**: under the three schema hypotheses, every model of the
-text's theory is a model of `Γown` at the detached names: `ΓownC` (`ownC_of_tieCheckSound`) and the
-closure's item (`closureOK`), `tieCheck` being `tieCheckComplete`. -/
-theorem own_of_tieCheck {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
-    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} (ht : tieCheck Rs Cs k c = true)
-    (hdv : SchemaDvArity Rs Cs Hs k c) (hdom : SchemaDomains Rs Cs Hs k c)
-    (hfb : SchemaFallback Rs Cs Hs k c)
-    (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
-    I ⊧ᴵP Γown c (detNames k c) := by
-  have hc : tieCheckComplete Rs Cs k c = true := (tieCheckComplete_eq Rs Cs k c).trans ht
-  simp only [tieCheckComplete, Bool.and_eq_true] at hc
-  exact own_of_ownC (ownC_of_tieCheckSound hc.1 hdv hdom hfb M I hI) (sat_itemOK hI hc.2)
-
 /-- **The forward tie at the sound part**: for every text and semantics `check` accepts, there are
 registry sorts and hooked symbols, detached as decided, such that every model of the text's theory
 is a model of `ΓownSound` at their names. -/
@@ -897,45 +923,6 @@ theorem tieForwardSound_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadin
     TieForwardSound (theory Rs Cs Hs) (tieCheckSound Rs Cs) := fun k c ht =>
   ⟨detSorts k, detSyms k, detachedB_of_tieCheckSound ht, fun M _ I hI =>
     ownSound_of_tieCheckSound ht (hdv k c ht) (hdom k c ht) M I hI⟩
-
-/-- **The forward tie, generic** (`TieForwardOwn`), for the text's full theory under the chosen
-readings, from one hypothesis per schema part at every accepted pair. -/
-theorem tieForwardOwn_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
-    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
-    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c) :
-    M1.TieForwardOwn (theory Rs Cs Hs) (tieCheck Rs Cs) := by
-  intro k c ht
-  have hd : detachedB c (detSorts k) (detSyms k) = true := by
-    simp only [tieCheck, Bool.and_eq_true] at ht
-    exact ht.1
-  exact ⟨detSorts k, detSyms k, hd, fun M _ I hI =>
-    own_of_tieCheck ht (hdv k c ht) (hdom k c ht) (hfb k c ht) M I hI⟩
-
-/-- **`tieCheckComplete`'s tie** is `tieForwardOwn_of`'s: the checker is `tieCheck`. -/
-theorem tieForwardOwn_complete (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
-    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
-    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c) :
-    M1.TieForwardOwn (theory Rs Cs Hs) (tieCheckComplete Rs Cs) := fun k c ht =>
-  tieForwardOwn_of Rs Cs Hs hdv hdom hfb k c ((tieCheckComplete_eq Rs Cs k c).symm.trans ht)
-
-/-- **Soundness over the text's full theory** at an accepted pair, for a semantics `coreOK` accepts
-whose functions meet `FnHyp`, under the three schema hypotheses
-(`specSound_of_tieForwardOwn'`). -/
-theorem specSound_of_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
-    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
-    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c)
-    {k : Kore.Definition} {c : Semantics} (ht : tieCheck Rs Cs k c = true)
-    (h : c.coreOK = true) (hf : FnHyp c) :
-    ∀ (x y : Config c) (r : Rule) (σ : Subst), StepBy c r σ x y →
-      (theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-      (theory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) :=
-  M1.specSound_of_tieForwardOwn' (theory Rs Cs Hs) (tieForwardOwn_of Rs Cs Hs hdv hdom hfb) ht h hf
 
 /-! ## Tests -/
 
