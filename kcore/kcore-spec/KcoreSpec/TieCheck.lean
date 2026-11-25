@@ -666,7 +666,7 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (it : 
 
 /-- The text's full theory under the chosen readings: `specFull k ∪ readingsFull k Rs Cs Hs`.
 `specFull` holds t405's hook models (`Spec.hookSpec`, a schema: the equations at literal tuples and
-`\not(\ceil(f(..)))` at stated-none points); `certify1` reads the finite sentences only, so an item
+`\not(\ceil(f(..)))` at stated-none points; t34 (2)(c) at each collection); `certify1` reads the finite sentences only, so an item
 the schema alone gives is not certified yet. -/
 def theory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
     (k : Kore.Definition) : Premises KoreAML.Sym :=
