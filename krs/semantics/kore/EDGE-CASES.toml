@@ -43,7 +43,7 @@ note = "c130 is t217's text, f(f(X)) => f(X) ensures X >=Int 0 [simplification] 
 
 [[edge]]
 id = "k1b-floor-forall-in-rules"
-subject = "#Floor and #Forall at a term position of a rewrite rule's side: of a variable of Int or Bool and #Forall over Int or Exp, which denote nothing, so the rule's right side is empty (its left side stated to have no element) or its left side is empty (the rule states nothing); and #Floor(true #Or false) on a left side, which denotes the whole of Bool, so the rule applies at both Booleans."
+subject = "#Floor and #Forall at a term position of a rewrite rule's side: of a variable of Int or Bool and #Forall over Int or Exp, which denote nothing, so the rule's right side is empty (the rule gives no successor, the configuration still existing) or its left side is empty (the rule states nothing); and #Floor(true #Or false) on a left side, which denotes the whole of Bool, so the rule applies at both Booleans."
 found = "K1b triage, items D1, F1, F2, A9 and X42 (k-semantics-core findings/work/k1b-triage.md, section 6)"
 ruling = "kk:t305-floor-forall-in-rules"
 reason = "kompile delivers the text, and the encoder refuses it at its first matching-logic connective in a term (tools/korek.py: connective \\forall in a term), so there is no kore.pgm; kore.k's fragment has no #Floor or #Forall."
@@ -67,7 +67,7 @@ trigger = "an encoding of a requires that is a matching-logic predicate, so that
 
 [[edge]]
 id = "k1b-rule-rhs-bottom-inside"
-subject = "#Bottom inside a rule's right side (go(X) => pair(f(X), #Bottom), c() => d(?Z:Int) #And #Bottom) and an ensures no value of ?Z satisfies (e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1): each right side is empty, so the rule gives no successor and its sentence holds only where its left side has no element; recorded as no step, not as a text without a model."
+subject = "#Bottom inside a rule's right side (go(X) => pair(f(X), #Bottom), c() => d(?Z:Int) #And #Bottom) and an ensures no value of ?Z satisfies (e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1): each right side is empty, so the rule gives no successor; its axiom read alone would hold only where its left side has no element, and restricted to the instances whose result has a value it asks nothing, so the configuration exists; recorded as no step, not as a text without a model."
 found = "K1b triage, items X22 and X112 (k-semantics-core findings/work/k1b-triage.md, section 6)"
 ruling = "kk:t308-rule-rhs-bottom-inside"
 reason = "kompile delivers the text, and the encoder refuses it at its first existential right side (tools/korek.py: right side of a rule under \\exists), and would refuse the rule of go at \\bottom (connective in a term), so there is no kore.pgm."
