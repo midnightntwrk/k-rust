@@ -18,7 +18,8 @@ This script writes neither. An entry fails for one of four causes, and for nothi
   registry its [default] disagrees with KCore's open-point registry (SCHEMA.md, section 2.4): the
            registry's parameter for the entry names another parameter, reading, policy or picks,
            the registry decides a default for the entry and the entry has no [default], or the
-           entry has a [default] and the registry decides none for it. Checked after schema.
+           entry has a [default] and the registry decides none for it; or a reading of its
+           [ruling.kore.default_end] is not the default of a decided parameter. Checked after schema.
 
 The registry is $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml at the root of the checkout
 that holds the package. Where that file is absent the registry rule is skipped, and one line says
@@ -97,9 +98,12 @@ TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
-KORE_KEYS = {'statement', 'basis', 'end'}
+KORE_KEYS = {'statement', 'basis', 'end', 'default_end'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
+# [ruling.kore.default_end], the end under the registry's default readings, beside an open end: one
+# of END_KEYS and this table of parameter = reading (SCHEMA.md, section 2.3, "The default-mode end")
+READINGS = 'readings'
 # the start of the run an end is of, beside a hand-written KORE text
 START = 'start.kore'
 # [default], KCore's default for an unsettled entry's open point (SCHEMA.md, section 2.4): execution's
@@ -281,11 +285,16 @@ def schema_faults(entry, directory, index, parameters=None):
     if not is_texts(rests):
         out.append('rests_on is not a list of entries')
         rests = []
+    kore = ruling.get('kore')
+    # a settled case whose written KORE's end turns on an unsettled entry's point rests on that entry
+    # at the KORE level only: its open end names it (SCHEMA.md, sections 2.2 and 2.3)
+    kore_only = open_ids_of(kore) if kind == 'case' else set()
     for r in rests:
         if not r.startswith('kk:') or r[3:] not in index:
             out.append(f'rests_on: {r} names no entry')
-        elif status == 'settled' and index[r[3:]] != 'settled':
-            out.append(f'a settled entry rests on {r}, which is {index[r[3:]]}')
+        elif status == 'settled' and index[r[3:]] != 'settled' and r not in kore_only:
+            out.append(f'a settled entry rests on {r}, which is {index[r[3:]]}'
+                       + (', and its ruling.kore.end is not open on it' if kind == 'case' else ''))
 
     if not is_text(ruling.get('reason')):
         out.append('ruling: no reason')
@@ -294,7 +303,6 @@ def schema_faults(entry, directory, index, parameters=None):
         if m:
             out.append(f'ruling.reason names an implementation ({m.group(0)})')
     out += basis_faults(ruling.get('basis'), 'ruling')
-    kore = ruling.get('kore')
     if kore is not None and not isinstance(kore, dict):
         out.append('ruling.kore: no statement')
     elif kore is not None:
@@ -309,6 +317,8 @@ def schema_faults(entry, directory, index, parameters=None):
             out.append('ruling.kore holds end alone only at a hand-written KORE text, with no basis')
         if 'end' in kore:
             out += end_faults(entry, directory, index)
+        if 'default_end' in kore:
+            out += default_end_faults(entry, directory, index)
     if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
         out.append(f'{START} stands beside a hand-written KORE text only')
 
@@ -531,6 +541,29 @@ def open_point_faults(entry, rows):
     return out
 
 
+def default_end_registry_faults(entry, rows):
+    """The disagreements of [ruling.kore.default_end]'s readings with KCore's registry rows: each
+    parameter is a decided row's name, and its reading the row's default or a pick of its policy."""
+    kore = (entry.get('ruling') or {}).get('kore')
+    value = kore.get('default_end') if isinstance(kore, dict) else None
+    readings = value.get(READINGS) if isinstance(value, dict) else None
+    if not isinstance(readings, dict):
+        return []
+    named = {r.get('name'): r for r in rows}
+    out = []
+    for parameter, reading in sorted(readings.items()):
+        row = named.get(parameter)
+        if row is None or row.get('status') != 'decided':
+            out.append(f'default_end.{READINGS}: the registry decides no parameter {parameter}')
+            continue
+        theirs = open_point_text(row, 'default')
+        allowed = [theirs] if theirs is not None else (row.get('picks') if is_texts(row.get('picks')) else [])
+        if reading not in allowed:
+            out.append(f'default_end.{READINGS}: {parameter} = {reading!r}, where the registry\'s '
+                       + (f'default is {theirs!r}' if theirs is not None else f'picks are {allowed!r}'))
+    return out
+
+
 def as_set(picks):
     """A list of picks in an order of its own, the order of picks meaning nothing; else as given."""
     return sorted(picks) if is_texts(picks) else picks
@@ -555,56 +588,75 @@ def hand_written_kore(entry):
             and len(files) == 1 and files[0].endswith('.kore'))
 
 
+def open_ids_of(kore):
+    """The ids an open [ruling.kore].end names, as a set; empty where [ruling.kore] has no end, an
+    end of another key, or an open end that is no id or list of ids."""
+    end = kore.get('end') if isinstance(kore, dict) else None
+    if not isinstance(end, dict) or set(end) != {'open'}:
+        return set()
+    ids = [end['open']] if is_text(end['open']) else end['open']
+    return set(ids) if is_texts(ids) else set()
+
+
 def end_faults(entry, directory, index):
     """The faults of [ruling.kore].end (SCHEMA.md, section 2.3): its one key, the entry an open or
     refused end names, and the start beside a text. A pattern of finals is checked to be a string
     and is not parsed."""
+    return end_form_faults(entry, directory, index, entry['ruling']['kore']['end'], 'ruling.kore.end')
+
+
+def end_form_faults(entry, directory, index, end, where, open_at=None):
+    """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
+    the strict end. For the default-mode end it is the set of ids an open default end may name: the
+    strict end's ids whose entry decides no default; and there finals and nomodel are answers under
+    the end's readings, so they stand at an unsettled entry too."""
     ruling = entry['ruling']
-    end = ruling['kore']['end']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
-        return [f'ruling.kore.end has exactly one of {", ".join(END_KEYS)}']
+        return [f'{where} has exactly one of {", ".join(END_KEYS)}']
     (key, value), = end.items()
     out = []
-    status = ruling.get('status')
+    status = ruling.get('status') if open_at is None else 'settled'
     rests = entry.get('rests_on', [])
     rests = rests if is_texts(rests) else []
     own = f'kk:{entry.get("id")}'
     if key == 'finals':
         if not isinstance(value, list) or not all(is_text(p) for p in value):
-            out.append('ruling.kore.end.finals is not a list of patterns, each a string')
+            out.append(f'{where}.finals is not a list of patterns, each a string')
         if status != 'settled':
-            out.append('ruling.kore.end.finals is an answer, which an unsettled entry has not')
+            out.append(f'{where}.finals is an answer, which an unsettled entry has not')
     elif key == 'open':
         # one id, or the set of the ids whose readings part the ends (a list, each once)
         ids = [value] if is_text(value) else value
         if not is_texts(ids) or not ids or len(set(ids)) != len(ids):
-            out.append('ruling.kore.end.open is an id, or a non-empty list of ids, each once')
+            out.append(f'{where}.open is an id, or a non-empty list of ids, each once')
             ids = []
         for one in ids:
             if not one.startswith('kk:') or one[3:] not in index:
-                out.append(f'ruling.kore.end.open: {one!r} names no entry by its full id')
+                out.append(f'{where}.open: {one!r} names no entry by its full id')
             elif index[one[3:]] != 'unsettled':
-                out.append(f'ruling.kore.end.open: {one} is settled and has no open point')
+                out.append(f'{where}.open: {one} is settled and has no open point')
+            elif open_at is not None and one not in open_at:
+                out.append(f'{where}.open: {one} is not an id of ruling.kore.end whose entry decides no default')
             elif one != own and one not in rests:
-                out.append(f'ruling.kore.end.open: {one} is neither this entry nor one of rests_on')
+                out.append(f'{where}.open: {one} is neither this entry nor one of rests_on')
     elif key == 'nomodel':
         if status != 'settled':
-            out.append('ruling.kore.end.nomodel is an answer, which an unsettled entry has not')
+            out.append(f'{where}.nomodel is an answer, which an unsettled entry has not')
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
-            out.append(f'ruling.kore.end.nomodel: {value!r} names no entry by its full id')
+            out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
         elif index[value[3:]] != 'settled':
-            out.append(f'ruling.kore.end.nomodel: {value} is not settled')
+            out.append(f'{where}.nomodel: {value} is not settled')
         elif value != own and value not in rests:
-            out.append(f'ruling.kore.end.nomodel: {value} is neither this entry nor one of rests_on')
+            out.append(f'{where}.nomodel: {value} is neither this entry nor one of rests_on')
     elif key == 'refused':
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
-            out.append(f'ruling.kore.end.{key}: {value!r} names no entry by its full id')
+            out.append(f'{where}.{key}: {value!r} names no entry by its full id')
         elif index[value[3:]] != 'settled':
-            out.append(f'ruling.kore.end.refused: {value} is not settled')
+            out.append(f'{where}.refused: {value} is not settled')
         elif value == own and ruling.get('form') != 'invalid':
-            out.append('ruling.kore.end.refused names this entry, whose form is not invalid')
+            out.append(f'{where}.refused names this entry, whose form is not invalid')
     elif not is_text(value) or value.startswith('kk:'):
-        out.append('ruling.kore.end.unsupported is not the name of a ticket')
+        out.append(f'{where}.unsupported is not the name of a ticket')
     if ruling.get('form') == 'invalid' and key != 'refused':
         out.append('the end of a text of form invalid is refused')
     if entry.get('kind') == 'text':
@@ -613,6 +665,65 @@ def end_faults(entry, directory, index):
         elif key in ('finals', 'open', 'nomodel') and not os.path.isfile(os.path.join(directory, START)):
             out.append(f'an end of {key} needs its start, {START}, in the entry')
     return out
+
+
+def default_of(entry, directory, index, eid):
+    """The [default] table of the entry kk:<eid> (this entry's own, or read from the package), or None."""
+    if eid == f'kk:{entry.get("id")}':
+        other = entry
+    elif not eid.startswith('kk:') or eid[3:] not in index:
+        return None
+    else:
+        kind = 'case' if eid[3:].startswith('c') else 'text'
+        other, _ = load(os.path.join(os.path.dirname(os.path.dirname(directory)), KIND_DIR[kind], eid[3:]))
+    default = (other or {}).get('default')
+    return default if isinstance(default, dict) and is_text(default.get('parameter')) else None
+
+
+def default_end_faults(entry, directory, index):
+    """The faults of [ruling.kore.default_end] (SCHEMA.md, section 2.3, "The default-mode end"): it
+    stands beside an open end only; its readings name, by parameter, the [default] of an entry the
+    open end names or the entry rests on, each with that default's reading (or a pick of its
+    policy), and every id of the open end whose entry has a [default]; its one end key has the forms
+    of ruling.kore.end. That each [default] is the registry's is checked at its own entry."""
+    kore = entry['ruling']['kore']
+    value, where = kore['default_end'], 'ruling.kore.default_end'
+    if not isinstance(value, dict):
+        return [f'{where} is not a table']
+    strict = open_ids_of(kore)
+    if not strict:
+        return [f'{where} stands beside an open ruling.kore.end only: where the end is exact, '
+                'the default-mode end is that end and is not repeated']
+    rests = entry.get('rests_on', [])
+    rests = set(rests) if is_texts(rests) else set()
+    # parameter -> (the entry, its [default]), over the entries the end may be read under
+    defaults = {}
+    for one in sorted(strict | rests | {f'kk:{entry.get("id")}'}):
+        default = default_of(entry, directory, index, one)
+        if default is not None:
+            defaults[default['parameter']] = (one, default)
+    out = []
+    readings = value.get(READINGS)
+    if not isinstance(readings, dict) or not readings or not all(is_text(r) for r in readings.values()):
+        out.append(f'{where}.{READINGS} is a non-empty table of parameter = reading')
+        readings = {}
+    for parameter, reading in sorted(readings.items()):
+        if parameter not in defaults:
+            out.append(f'{where}.{READINGS}: {parameter} is the [default] parameter of no entry the end '
+                       'names or the entry rests on')
+            continue
+        one, default = defaults[parameter]
+        allowed = [default['reading']] if 'reading' in default else default.get('picks') or []
+        if reading not in allowed:
+            out.append(f'{where}.{READINGS}: {parameter} = {reading!r}, where the default of {one} is '
+                       + (repr(allowed[0]) if 'reading' in default else f'a pick of {allowed!r}'))
+    read = {defaults[p][0] for p in readings if p in defaults}
+    with_default = {one for one, _ in defaults.values()}
+    for one in sorted((strict & with_default) - read):
+        out.append(f'{where}.{READINGS} names no reading for {one}, which ruling.kore.end names and '
+                   'whose [default] decides one')
+    end = {k: v for k, v in value.items() if k != READINGS}
+    return out + end_form_faults(entry, directory, index, end, where, open_at=strict - with_default)
 
 
 def mutation_ids(package):
@@ -800,7 +911,7 @@ def check_entry(directory, index, live=None, open_points=None, parameters=None):
         return False, f'{cid}: FAIL schema: ' + '; '.join(faults), None, []
     status = entry['ruling']['status']
     if open_points is not None:
-        disagreements = open_point_faults(entry, open_points)
+        disagreements = open_point_faults(entry, open_points) + default_end_registry_faults(entry, open_points)
         if disagreements:
             return False, f'{cid}: FAIL registry: ' + '; '.join(disagreements), status, []
     ev = evidence_of(directory)
