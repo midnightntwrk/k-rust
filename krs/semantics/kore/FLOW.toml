@@ -20,7 +20,7 @@ function = "finished"   # finished(KCell): the search is done
 
 [[end]]
 class = "refused"
-function = "refusedOwisePriority"   # the definition gives an [owise] axiom no single priority
+function = "refusedOwisePriority"   # a step's result depends on which of an axiom's two stated numbers holds
 
 [[end]]
 class = "refused"
