@@ -392,6 +392,13 @@ impl Grammar {
         for production in 0..original_productions {
             grammar.add_record_productions(production)?;
         }
+        // A program grammar's lexemes are now exactly those of the sentences in its view: what a
+        // caller adds afterwards (`add_ground_k_sequence_syntax`) is krust's own syntax, and the
+        // rule and configuration grammars' K lexemes are not in this view. The check reads the
+        // complete set, so it does not depend on the order the productions were registered in.
+        if role == ParserRole::Program {
+            grammar.scanner.check_literals_beside_regexes()?;
+        }
         grammar.identify_productive_unary_cycles();
         measure::bump(Counter::ParserGrammarBuilds);
         Ok(grammar)

@@ -1338,6 +1338,156 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
     assert!(Grammar::from_sentences(&[defaulted.clone(), defaulted]).is_ok());
 }
 
+/// The program parser of `MAIN` in `source`, or the error that stops its grammar.
+fn main_program_parser(
+    source: &str,
+) -> Result<k_rust::inner::ProgramParser, k_rust::inner::ProgramError> {
+    let parsed = k_rust::outer::parse("main.k", source).expect("the definition parses");
+    let definition = k_rust::outer::lower(&parsed, "MAIN").expect("the definition lowers");
+    let resolved =
+        k_rust::definition::ResolvedDefinition::resolve(&definition).expect("it resolves");
+    k_rust::inner::ProgramParser::from_resolved(&resolved, "MAIN")
+}
+
+/// `MAIN` with the literal token `Kw ::= "abc" [literal]` and the regex token
+/// `Name ::= r"regex" [regex_attributes]`, the regex's production written first when
+/// `regex_first`, and a program sort `Pgm ::= kw(Kw) | name(Name)` that observes how `abc` lexes.
+fn literal_beside_regex(
+    literal: &str,
+    regex: &str,
+    regex_attributes: &str,
+    regex_first: bool,
+) -> String {
+    let literal = format!("  syntax Kw ::= \"abc\" [{literal}]\n");
+    let regex = format!("  syntax Name ::= r\"{regex}\" [{regex_attributes}]\n");
+    let (first, second) = if regex_first {
+        (regex, literal)
+    } else {
+        (literal, regex)
+    };
+    format!("module MAIN\n{first}{second}  syntax Pgm ::= kw(Kw) | name(Name)\nendmodule\n")
+}
+
+/// A literal token production that writes its own precedence beside a regex that matches the
+/// literal at its whole length, at a higher precedence (`kk:t433-literal-own-prec-before-regex`)
+/// or the same one (`kk:t434-literal-equal-prec-regex`), both unsettled, stops the program
+/// grammar at that open point, whichever of the two productions is registered first, with one
+/// headline that names the literal and the regex with their precedences, cites the entry, takes
+/// no reading and does not call the text invalid; each production's site follows it.
+#[test]
+fn stops_a_program_grammar_at_a_literal_token_with_its_own_prec_beside_a_regex_in_either_order() {
+    for (literal_prec, regex_prec, relation, open_point) in [
+        (
+            1,
+            2,
+            "a higher precedence",
+            "kk:t433-literal-own-prec-before-regex, unsettled",
+        ),
+        (
+            2,
+            2,
+            "the same precedence",
+            "kk:t434-literal-equal-prec-regex, unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex",
+        ),
+    ] {
+        let headline = format!(
+            "the literal \"abc\" of a token production that writes prec({literal_prec}) is \
+             matched at its whole length by the regex r\"[a-c]+\" at prec({regex_prec}), \
+             {relation}; K's text does not settle which of the two tokens the lexer takes there \
+             ({open_point}), and krust takes no reading of this open point, so it does not \
+             compile the text"
+        );
+        for regex_first in [false, true] {
+            let source = literal_beside_regex(
+                &format!("token, prec({literal_prec})"),
+                "[a-c]+",
+                &format!("token, prec({regex_prec})"),
+                regex_first,
+            );
+            let Err(k_rust::inner::ProgramError::Grammar { error, .. }) =
+                main_program_parser(&source)
+            else {
+                panic!("{source}: the program grammar builds");
+            };
+            let ParseError::LiteralBesideRegexOpen {
+                ref literal,
+                ref literal_declaration,
+                ref regex,
+                ref regex_declaration,
+            } = *error
+            else {
+                panic!("expected the literal-beside-regex open point, got {error:?}");
+            };
+            assert_eq!(literal, "\"abc\"");
+            assert_eq!(regex, "r\"[a-c]+\"");
+            assert_eq!(literal_declaration.precedence, Some(literal_prec));
+            assert!(literal_declaration.token);
+            assert_eq!(regex_declaration.precedence, Some(regex_prec));
+            let message = error.to_string();
+            let mut lines = message.lines();
+            assert_eq!(lines.next(), Some(headline.as_str()), "{message}");
+            assert!(
+                lines
+                    .next()
+                    .is_some_and(|line| line.starts_with("main.k:") && line.ends_with("(\"abc\")")),
+                "{message}"
+            );
+            assert!(
+                lines.next().is_some_and(
+                    |line| line.starts_with("main.k:") && line.ends_with("(r\"[a-c]+\")")
+                ),
+                "{message}"
+            );
+            assert!(!message.to_lowercase().contains("invalid"), "{message}");
+        }
+    }
+}
+
+/// Where both readings of `kk:t433-literal-own-prec-before-regex` agree, or the point does not
+/// arise, the program grammar builds and lexes `abc` as the literal: a literal token with its own
+/// precedence and no regex beside it, a regex at a strictly lower precedence (in either order), a
+/// regex that matches only longer texts, and a literal token without `prec` beside a regex of a
+/// higher one (`kk:t432-literal-before-regex`, settled). A keyword of an ordinary production that
+/// writes `prec` is not a literal token production, and the check does not stop at it: krust
+/// orders it at its `prec` as before, so there the regex at the higher precedence reads `abc`.
+#[test]
+fn a_program_grammar_builds_where_a_literal_token_with_its_own_prec_meets_no_higher_regex() {
+    let no_regex = "module MAIN\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax Pgm ::= kw(Kw)\nendmodule\n";
+    for (source, name_refused) in [
+        (no_regex.to_owned(), false),
+        (
+            literal_beside_regex("token, prec(2)", "[a-c]+", "token, prec(1)", false),
+            true,
+        ),
+        (
+            literal_beside_regex("token, prec(2)", "[a-c]+", "token, prec(1)", true),
+            true,
+        ),
+        (
+            literal_beside_regex("token, prec(1)", "abc[a-c]+", "token, prec(2)", false),
+            true,
+        ),
+        (
+            literal_beside_regex("token", "[a-c]+", "token, prec(2)", false),
+            true,
+        ),
+    ] {
+        let parser =
+            main_program_parser(&source).unwrap_or_else(|error| panic!("{source}: {error}"));
+        let pgm = Sort::new("Pgm");
+        assert!(parser.parse(&pgm, "kw(abc)").is_ok(), "{source}");
+        if name_refused {
+            assert!(parser.parse(&pgm, "name(abc)").is_err(), "{source}");
+        }
+    }
+
+    let keyword = "module MAIN\n  syntax Name ::= r\"[a-c]+\" [token, prec(2)]\n  syntax Pgm ::= \
+                   \"abc\" \"!\" [prec(1)] | name(Name)\nendmodule\n";
+    let parser = main_program_parser(keyword).unwrap_or_else(|error| panic!("{error}"));
+    assert!(parser.parse(&Sort::new("Pgm"), "name(abc)").is_ok());
+}
+
 /// The record productions krust adds for a prefix production are written over its terminals and
 /// declare no precedence of their own, so they share the lexemes of the source production's
 /// literals: a prefix production with `prec(1)` gives its literals that one precedence, and

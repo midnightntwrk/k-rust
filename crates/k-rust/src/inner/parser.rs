@@ -1021,6 +1021,46 @@ pub(crate) fn literal_precedence_open_message(
     )
 }
 
+/// The headline of [`ParseError::LiteralBesideRegexOpen`], shared with the Bison exporter's
+/// refusal of the same text: the literal `literal` (as `Item::description` spells it) of a token
+/// production that writes `prec(literal_precedence)` is matched at its whole length by the regex
+/// `regex` at `regex_precedence` (`None` when its production writes no `prec`, and the regex is at
+/// the default zero), which is at least the literal's.
+///
+/// The open point is named by the catalogue entry that holds it, both unsettled: a regex at a
+/// higher precedence is `kk:t433-literal-own-prec-before-regex`, one at the same precedence
+/// `kk:t434-literal-equal-prec-regex`.
+pub(crate) fn literal_beside_regex_open_message(
+    literal: &str,
+    literal_precedence: i32,
+    regex: &str,
+    regex_precedence: Option<i32>,
+) -> String {
+    let effective = regex_precedence.unwrap_or(0);
+    let regex_at = match regex_precedence {
+        Some(precedence) => format!("prec({precedence})"),
+        None => "precedence 0 (its production writes no prec)".to_owned(),
+    };
+    let (relation, open_point) = if effective > literal_precedence {
+        (
+            "a higher precedence",
+            "kk:t433-literal-own-prec-before-regex, unsettled",
+        )
+    } else {
+        (
+            "the same precedence",
+            "kk:t434-literal-equal-prec-regex, unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex",
+        )
+    };
+    format!(
+        "the literal {literal} of a token production that writes prec({literal_precedence}) is \
+         matched at its whole length by the regex {regex} at {regex_at}, {relation}; K's text does \
+         not settle which of the two tokens the lexer takes there ({open_point}), and krust takes \
+         no reading of this open point, so it does not compile the text"
+    )
+}
+
 /// One of the two productions [`ParseError::LiteralPrecedenceOpen`] reports: where it is, its
 /// text, the precedence it declares for the literal (`None` when it writes no `prec`) and whether
 /// it is a token production.
@@ -1038,6 +1078,31 @@ impl TokenPrecedenceDeclaration {
         LiteralMention {
             precedence: self.precedence,
             token: self.token,
+        }
+    }
+
+    /// The declaration as a refusal lists it, on a line of its own: its source location when
+    /// known, the production, the precedence it writes (or that it writes none), and `token`.
+    fn write_line(&self, formatter: &mut fmt::Formatter<'_>, token: &str) -> fmt::Result {
+        formatter.write_str("\n")?;
+        if let Some(source) = &self.source {
+            write!(formatter, "{source}")?;
+            if let Some(location) = self.location {
+                write!(
+                    formatter,
+                    ":{}:{}",
+                    location.start_line, location.start_column
+                )?;
+            }
+            formatter.write_str(": ")?;
+        }
+        match self.precedence {
+            Some(precedence) => write!(
+                formatter,
+                "{} [prec({precedence})] ({token})",
+                self.production
+            ),
+            None => write!(formatter, "{} (no prec) ({token})", self.production),
         }
     }
 }
@@ -1078,6 +1143,20 @@ pub enum ParseError {
     LiteralPrecedenceOpen {
         token: String,
         declarations: Vec<TokenPrecedenceDeclaration>,
+    },
+    /// A literal token production writes its own precedence, and a regex at that precedence or a
+    /// higher one matches the literal at its whole length, in a program grammar (the module's own
+    /// sentences and its imports'). K's text does not settle which of the two tokens the lexer
+    /// takes (`kk:t433-literal-own-prec-before-regex` for a regex at a higher precedence,
+    /// `kk:t434-literal-equal-prec-regex` for one at the same precedence, both unsettled); krust
+    /// takes no reading of this open point and stops. This is a refusal at an open point, not a
+    /// judgement that the text is invalid (docs/compatibility.md, "Grammar scope of token
+    /// precedence").
+    LiteralBesideRegexOpen {
+        literal: String,
+        literal_declaration: Box<TokenPrecedenceDeclaration>,
+        regex: String,
+        regex_declaration: Box<TokenPrecedenceDeclaration>,
     },
     InvalidLayoutProduction,
     EmptyLayout,
@@ -1252,30 +1331,24 @@ impl fmt::Display for ParseError {
                     ))?;
                 }
                 for declaration in declarations {
-                    formatter.write_str("\n")?;
-                    if let Some(source) = &declaration.source {
-                        write!(formatter, "{source}")?;
-                        if let Some(location) = declaration.location {
-                            write!(
-                                formatter,
-                                ":{}:{}",
-                                location.start_line, location.start_column
-                            )?;
-                        }
-                        formatter.write_str(": ")?;
-                    }
-                    match declaration.precedence {
-                        Some(precedence) => write!(
-                            formatter,
-                            "{} [prec({precedence})] ({token})",
-                            declaration.production
-                        )?,
-                        None => {
-                            write!(formatter, "{} (no prec) ({token})", declaration.production)?
-                        }
-                    }
+                    declaration.write_line(formatter, token)?;
                 }
                 Ok(())
+            }
+            Self::LiteralBesideRegexOpen {
+                literal,
+                literal_declaration,
+                regex,
+                regex_declaration,
+            } => {
+                formatter.write_str(&literal_beside_regex_open_message(
+                    literal,
+                    literal_declaration.precedence.unwrap_or_default(),
+                    regex,
+                    regex_declaration.precedence,
+                ))?;
+                literal_declaration.write_line(formatter, literal)?;
+                regex_declaration.write_line(formatter, regex)
             }
             Self::InvalidLayoutProduction => formatter
                 .write_str("productions of sort `#Layout` must contain exactly one regex terminal"),

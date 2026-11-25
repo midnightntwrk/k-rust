@@ -19790,13 +19790,17 @@ fn generate_parser(
     (root, parser)
 }
 
-/// A literal token production's `prec` orders it against regex tokens in both scanners: with
-/// `prec(-1)` the regex `[a-z]+` wins `ab`, and without `prec` the literal does.
+/// A literal token production beside the regex `[a-z]+` at the default precedence 0, in both
+/// scanners: without `prec` the literal wins `ab` (`kk:t432-literal-before-regex`, settled), and
+/// with `prec(1)`, above the regex's, it wins under both readings of
+/// `kk:t433-literal-own-prec-before-regex`. With `prec(-1)`, below the regex's, that entry leaves
+/// open which token `ab` is, and both the parser generator and `kcompile` stop at the open point
+/// with its headline instead of taking the precedence order.
 #[cfg(unix)]
 #[test]
 fn kast_gen_parser_scanner_gives_a_literal_token_its_declared_precedence() {
-    for (precedence, regex_wins) in [(", prec(-1)", true), ("", false)] {
-        let definition = format!(
+    let definition = |precedence: &str| {
+        format!(
             r#"
 module PREC-SYNTAX
   syntax Foo ::= "ab" [token{precedence}]
@@ -19804,14 +19808,52 @@ module PREC-SYNTAX
   syntax Pgm ::= Foo "!" | Bar "?"
 endmodule
 "#
-        );
-        let programs = [("ab?", regex_wins), ("ab!", !regex_wins), ("abc?", true)];
+        )
+    };
+    for precedence in [", prec(1)", ""] {
+        let programs = [("ab?", false), ("ab!", true), ("abc?", true)];
         assert_parsers_give_each_program_one_term(
-            &definition,
+            &definition(precedence),
             "PREC-SYNTAX",
             "PREC-SYNTAX",
             &owned_programs(&programs),
         );
+    }
+
+    let headline = "the literal \"ab\" of a token production that writes prec(-1) is matched at \
+                    its whole length by the regex r\"[a-z]+\" at precedence 0 (its production \
+                    writes no prec), a higher precedence; K's text does not settle which of the \
+                    two tokens the lexer takes there (kk:t433-literal-own-prec-before-regex, \
+                    unsettled), and krust takes no reading of this open point, so it does not \
+                    compile the text";
+    let (root, definition_file) = fixture();
+    fs::write(&definition_file, definition(", prec(-1)")).unwrap();
+    let generated = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args([
+            "kast",
+            definition_file.to_str().unwrap(),
+            "--module",
+            "PREC-SYNTAX",
+            "--sort",
+            "Pgm",
+            "--gen-parser",
+        ])
+        .arg(root.join("generated-parser"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let compiled = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["kcompile", definition_file.to_str().unwrap()])
+        .args(["--main-module", "PREC-SYNTAX", "--output-directory"])
+        .arg(root.join("kompiled"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
+    for output in [generated, compiled] {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{stderr}");
+        assert!(stderr.contains(headline), "{stderr}");
     }
 }
 
@@ -25336,6 +25378,109 @@ fn kcompile_refuses_the_catalogue_texts_of_a_literal_at_two_precedences() {
             stderr.starts_with(&format!("error: {headline}\n")),
             "{directory}: {stderr}"
         );
+    }
+}
+
+/// The catalogue's texts of a literal token production that writes its own precedence beside a
+/// regex matching it at its whole length are refused at their open point by `kcompile`, which
+/// reads the syntax module's program grammar: `kk:t433-literal-own-prec-before-regex`, the
+/// literal at `prec(1)` and the regex at `prec(2)`, and `kk:t434-literal-equal-prec-regex`, both
+/// at `prec(2)`. Both entries are unsettled; the refusal is the error itself, takes no reading
+/// and does not call the text invalid.
+#[test]
+fn kcompile_refuses_the_catalogue_texts_of_a_literal_token_with_its_own_prec_beside_a_regex() {
+    let texts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
+    for (directory, module, literal_prec, relation, open_point) in [
+        (
+            "t433-literal-own-prec-before-regex",
+            "T433-LITERAL-OWN-PREC-BEFORE-REGEX",
+            1,
+            "a higher precedence",
+            "kk:t433-literal-own-prec-before-regex, unsettled",
+        ),
+        (
+            "t434-literal-equal-prec-regex",
+            "T434-LITERAL-EQUAL-PREC-REGEX",
+            2,
+            "the same precedence",
+            "kk:t434-literal-equal-prec-regex, unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex",
+        ),
+    ] {
+        let (root, _) = fixture();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("kcompile")
+            .arg(texts.join(directory).join(format!("{directory}.k")))
+            .args(["--main-module", module, "--output-directory"])
+            .arg(&root)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{directory}: {stderr}");
+        let headline = format!(
+            "the literal \"abc\" of a token production that writes prec({literal_prec}) is \
+             matched at its whole length by the regex r\"[a-c]+\" at prec(2), {relation}; K's \
+             text does not settle which of the two tokens the lexer takes there ({open_point}), \
+             and krust takes no reading of this open point, so it does not compile the text"
+        );
+        assert!(
+            stderr.starts_with(&format!("error: {headline}\n")),
+            "{directory}: {stderr}"
+        );
+        assert!(
+            !stderr.to_lowercase().contains("invalid") && !stderr.contains("Inconsistent"),
+            "{directory}: {stderr}"
+        );
+    }
+}
+
+/// A literal token production that writes its own precedence meets the open point of
+/// `kk:t433-literal-own-prec-before-regex` only beside a regex at that precedence or a higher one
+/// in the program grammar's view. With no regex in the module's view (`abc` at `prec(1)`, in a
+/// module that imports nothing), or beside a regex at a strictly lower precedence, where both
+/// readings give the literal, the module compiles and programs read `abc` as the literal token.
+#[test]
+fn a_literal_token_with_its_own_prec_and_no_higher_regex_in_view_compiles_and_lexes_as_itself() {
+    for (regex, programs) in [
+        ("", &[("k(abc)", r#"\dv{SortKw{}}("abc")"#)][..]),
+        (
+            "  syntax Name ::= r\"[a-c]+\" [token, prec(0)]\n",
+            &[
+                ("k(abc)", r#"\dv{SortKw{}}("abc")"#),
+                ("n(cab)", r#"\dv{SortName{}}("cab")"#),
+            ][..],
+        ),
+    ] {
+        let names = if regex.is_empty() { "" } else { " | n(Name)" };
+        let source = format!(
+            "module MAIN\n  syntax Kw ::= \"abc\" [token, prec(1)]\n{regex}  syntax Pgm ::= \
+             k(Kw){names}\n  configuration <k> $PGM:Pgm </k>\nendmodule\n"
+        );
+        let compiled = kcompile_source(&source);
+        assert!(
+            compiled.status.success(),
+            "{source}: {}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        for (program, token) in programs {
+            let output = krun_source(
+                &source,
+                &[
+                    "--main-module",
+                    "MAIN",
+                    "--sort",
+                    "Pgm",
+                    "--expression",
+                    program,
+                ],
+            );
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{source}{program}: {stderr}");
+            assert!(stdout.contains(token), "{source}{program}: {stdout}");
+        }
     }
 }
 

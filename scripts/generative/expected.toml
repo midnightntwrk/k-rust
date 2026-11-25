@@ -119,6 +119,13 @@ verdict = "open-point"
 reason = "two productions give one literal two precedences, one of them possibly by writing no prec (a random prec attribute on a production that shares a literal with another); K's text does not settle whether a literal may have two or how it then lexes (kk:t430-literal-two-prec, two token productions, and kk:t431-literal-keyword-and-token, a keyword beside one, both unsettled), so krust takes no reading and stops (docs/compatibility.md, Grammar scope of token precedence)"
 
 [[category]]
+id = "literal-token-prec-beside-regex"
+outcome = "load_error"
+message = "the literal .* of a token production that writes prec\\(-?[0-9]+\\) is matched at its whole length by the regex .* at (prec\\(-?[0-9]+\\)|precedence 0 \\(its production writes no prec\\)), (a higher|the same) precedence; K's text does not settle"
+verdict = "open-point"
+reason = "a literal token production writes its own prec (a random prec attribute on a literal token production), and a regex of the program grammar's view at that precedence or a higher one matches the literal at its whole length; K's text does not settle which of the two tokens the lexer takes (kk:t433-literal-own-prec-before-regex, a regex at a higher precedence, and kk:t434-literal-equal-prec-regex, one at the same precedence, both unsettled), so krust takes no reading and stops (docs/compatibility.md, Grammar scope of token precedence)"
+
+[[category]]
 id = "rule-construct-in-token-phrase"
 outcome = "load_error"
 message = "The parse reads the phrase of a token production of sort .* there, which holds program text only|The phrase of a token production of sort [^ ]+( or [^ ]+)* would go on with '"

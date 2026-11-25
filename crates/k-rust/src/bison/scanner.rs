@@ -82,6 +82,13 @@ pub(super) struct FlexRule {
 impl Scanner {
     pub fn new(sentences: &[Sentence]) -> Result<Self, Error> {
         let mut precedences = BTreeMap::<TokenIdentity, (i32, LiteralMention)>::new();
+        // For the check of a literal token production's own precedence beside a regex, as the
+        // in-process scanner makes it (`Scanner::check_literals_beside_regexes`): each literal a
+        // token production writes `prec` for, and each regex token's source as first mentioned
+        // and whether a production of it writes `prec`.
+        let mut literal_token_precedences = BTreeMap::<String, i32>::new();
+        let mut regex_sources = BTreeMap::<TokenIdentity, (String, bool)>::new();
+        let mut lexical_regexes = BTreeMap::<String, crate::definition::Regex>::new();
         let mut lexical = BTreeMap::<String, String>::new();
         let mut layout = Vec::new();
         let mut layout_declared = false;
@@ -89,9 +96,11 @@ impl Scanner {
         for sentence in sentences {
             match sentence {
                 Sentence::SyntaxLexical { name, regex, .. } => {
-                    let rendered = parse_regex(regex)
-                        .map_err(|error| Error::render(format!("invalid lexical {name}: {error}")))?
-                        .to_flex_string();
+                    let parsed = parse_regex(regex).map_err(|error| {
+                        Error::render(format!("invalid lexical {name}: {error}"))
+                    })?;
+                    let rendered = parsed.to_flex_string();
+                    lexical_regexes.entry(name.clone()).or_insert(parsed);
                     if let Some(existing) = lexical.get(name) {
                         if existing != &rendered {
                             return Err(Error::render(format!(
@@ -137,6 +146,24 @@ impl Scanner {
                         // which krust takes no reading, not a judgement that the text is
                         // invalid.
                         let precedence = token_precedence(&key, declared);
+                        // The in-process program grammar reads no `#Layout` production as a
+                        // token, so the check does not count one either.
+                        let layout_production = sort.is_frontend(FrontendSort::Layout);
+                        match (&key, item) {
+                            _ if layout_production => {}
+                            (TokenKey::Literal(text), _) if mention.token && declared.is_some() => {
+                                literal_token_precedences
+                                    .entry(text.clone())
+                                    .or_insert(precedence);
+                            }
+                            (TokenKey::Regex(_), ProductionItem::RegexTerminal { regex, .. }) => {
+                                let (_, written) = regex_sources
+                                    .entry(TokenIdentity::new(key.clone(), precedence))
+                                    .or_insert_with(|| (regex.clone(), false));
+                                *written |= declared.is_some();
+                            }
+                            _ => {}
+                        }
                         let key = TokenIdentity::new(key, precedence);
                         match precedences.get(&key) {
                             Some((existing, first)) if *existing != precedence => {
@@ -169,6 +196,12 @@ impl Scanner {
                 | Sentence::Bubble { .. } => {}
             }
         }
+
+        check_literals_beside_regexes(
+            &literal_token_precedences,
+            &regex_sources,
+            &lexical_regexes,
+        )?;
 
         if !layout_declared {
             layout.extend(
@@ -544,6 +577,57 @@ impl FlexRule {
 }
 
 /// A production's `prec` attribute, parsed.
+/// Stop the export at a literal token production that writes its own precedence `N` beside a
+/// regex token at a precedence of at least `N` that matches the literal at its whole length, as
+/// the in-process program grammar stops (`ParseError::LiteralBesideRegexOpen`): K's text does not
+/// settle which of the two the lexer takes (`kk:t433-literal-own-prec-before-regex`, a regex at a
+/// higher precedence, and `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled),
+/// so the Flex rule order would take a reading krust does not. `literals` maps each literal a
+/// token production writes `prec` for to its precedence, `regexes` each regex token to its
+/// source and whether a production of it writes `prec`, and `lexical` the named lexical
+/// declarations the regexes refer to. The check reads the final token map, so it does not
+/// depend on the order of the sentences; the literal first in text order and its regex at the
+/// highest precedence (then the first canonical form) are reported.
+fn check_literals_beside_regexes(
+    literals: &BTreeMap<String, i32>,
+    regexes: &BTreeMap<TokenIdentity, (String, bool)>,
+    lexical: &BTreeMap<String, crate::definition::Regex>,
+) -> Result<(), Error> {
+    let compiled = regexes
+        .iter()
+        .filter_map(|(identity, (source, written))| {
+            let precedence = identity.regex_precedence?;
+            let regex = crate::inner::TokenRegex::compile(source, lexical)?;
+            Some((identity, precedence, *written, regex))
+        })
+        .collect::<Vec<_>>();
+    for (literal, &literal_precedence) in literals {
+        let competing = compiled
+            .iter()
+            .filter(|(_, precedence, _, regex)| {
+                *precedence >= literal_precedence && regex.matches_literal(literal)
+            })
+            .max_by(
+                |(left, left_precedence, ..), (right, right_precedence, ..)| {
+                    left_precedence
+                        .cmp(right_precedence)
+                        .then_with(|| right.key.cmp(&left.key))
+                },
+            );
+        if let Some((identity, precedence, written, _)) = competing {
+            return Err(Error::render(
+                crate::inner::literal_beside_regex_open_message(
+                    &TokenKey::Literal(literal.clone()).description(),
+                    literal_precedence,
+                    &identity.key.description(),
+                    written.then_some(*precedence),
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn declared_precedence(value: Option<&str>) -> Result<Option<i32>, Error> {
     value
         .map(|value| {
@@ -850,6 +934,95 @@ mod tests {
         }
         let shared = Scanner::new(&[digits("Foo", None), digits("Bar", None)]).unwrap();
         assert_eq!(shared.tokens_by_kind().len(), 1);
+    }
+
+    /// The export stops, in either order of the sentences, at a literal token production that
+    /// writes its own precedence beside a regex at a higher (`kk:t433-literal-own-prec-before-regex`)
+    /// or the same (`kk:t434-literal-equal-prec-regex`) precedence that matches the literal at its
+    /// whole length, as the in-process program grammar does, with the same headline. A regex at a
+    /// lower precedence, one that matches only longer texts, a literal token production without
+    /// `prec` (`kk:t432-literal-before-regex`, settled) and a keyword of an ordinary production
+    /// that writes `prec` all export.
+    #[test]
+    fn a_literal_token_with_its_own_precedence_beside_a_regex_stops_at_an_open_point() {
+        let production = |sort: &str, item: ProductionItem, token: bool, prec: Option<&str>| {
+            let mut attributes = Attributes::default();
+            if token {
+                attributes.insert("token", serde_json::json!(""));
+            }
+            if let Some(prec) = prec {
+                attributes.insert("prec", serde_json::json!(prec));
+            }
+            Sentence::Production {
+                label: None,
+                parameters: Vec::new(),
+                sort: Sort::new(sort),
+                items: vec![item],
+                attributes,
+            }
+        };
+        let literal = |token: bool, prec: Option<&str>| {
+            production("Kw", ProductionItem::Terminal("abc".into()), token, prec)
+        };
+        let regex = |source: &str, prec: Option<&str>| {
+            production("Name", ProductionItem::regex(source), true, prec)
+        };
+        let message = |sentences: &[Sentence]| {
+            Scanner::new(sentences)
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        };
+
+        for (literal_prec, regex_prec, expected) in [
+            (
+                "1",
+                "2",
+                crate::inner::literal_beside_regex_open_message(
+                    "\"abc\"",
+                    1,
+                    "r\"[a-c]+\"",
+                    Some(2),
+                ),
+            ),
+            (
+                "2",
+                "2",
+                crate::inner::literal_beside_regex_open_message(
+                    "\"abc\"",
+                    2,
+                    "r\"[a-c]+\"",
+                    Some(2),
+                ),
+            ),
+        ] {
+            let first = literal(true, Some(literal_prec));
+            let second = regex("[a-c]+", Some(regex_prec));
+            for sentences in [
+                [first.clone(), second.clone()],
+                [second.clone(), first.clone()],
+            ] {
+                let refused = message(&sentences).unwrap_err();
+                assert_eq!(refused, expected);
+                assert!(!refused.to_lowercase().contains("invalid"), "{refused}");
+            }
+        }
+        assert!(
+            crate::inner::literal_beside_regex_open_message("\"abc\"", 1, "r\"[a-c]+\"", Some(2))
+                .contains("(kk:t433-literal-own-prec-before-regex, unsettled)")
+        );
+        assert!(
+            crate::inner::literal_beside_regex_open_message("\"abc\"", 2, "r\"[a-c]+\"", Some(2))
+                .contains("(kk:t434-literal-equal-prec-regex, unsettled")
+        );
+
+        for sentences in [
+            [literal(true, Some("2")), regex("[a-c]+", Some("1"))],
+            [literal(true, Some("1")), regex("abc[a-c]+", Some("2"))],
+            [literal(true, None), regex("[a-c]+", Some("2"))],
+            [literal(false, Some("1")), regex("[a-c]+", Some("2"))],
+        ] {
+            assert_eq!(message(&sentences), Ok(()), "{sentences:?}");
+        }
     }
 
     #[test]

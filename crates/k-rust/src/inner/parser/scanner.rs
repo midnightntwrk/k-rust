@@ -190,6 +190,11 @@ struct Lexeme {
     /// Whether the lexeme is one of K's own rule syntax ([`Scanner::mark_kernel`]).
     kernel: bool,
     declaration: DeclarationSite,
+    /// For a literal, the first token production that registered it writing `prec` (the literal
+    /// is then a literal token production's own precedence, which
+    /// [`Scanner::check_literals_beside_regexes`] reads); `None` when no token production writes
+    /// one, and for a regex.
+    token_precedence_site: Option<DeclarationSite>,
 }
 
 impl Lexeme {
@@ -213,9 +218,10 @@ impl Lexeme {
     }
 }
 
-/// Where a lexeme was declared, for the refusal of a literal given two precedences
-/// ([`ParseError::LiteralPrecedenceOpen`]); the production's text is rendered only when that
-/// refusal reports it.
+/// Where a lexeme was declared, for the refusals of a literal given two precedences
+/// ([`ParseError::LiteralPrecedenceOpen`]) and of a literal token production's own precedence
+/// beside a regex ([`ParseError::LiteralBesideRegexOpen`]); the production's text is rendered
+/// only when a refusal reports it.
 #[derive(Clone, Debug)]
 pub(super) struct DeclarationSite {
     pub(super) source: Option<String>,
@@ -274,6 +280,10 @@ impl Scanner {
         let declared = precedence.is_some();
         let precedence = token_precedence(item, precedence)?;
         let identity = LexemeIdentity::new(&key, precedence);
+        let token_precedence_site = (declared
+            && declaration.token
+            && matches!(item, Item::Terminal(terminal) if !terminal.is_empty()))
+        .then(|| declaration.clone());
         if let Some(existing) = self.ids.get(&identity).copied() {
             let lexeme = &self.lexemes[existing];
             if lexeme.precedence != precedence {
@@ -292,6 +302,9 @@ impl Scanner {
             // A literal some production writes `prec(N)` for has a written precedence, even where
             // another, without `prec`, gives it the same one by default.
             self.lexemes[existing].declared |= declared;
+            if self.lexemes[existing].token_precedence_site.is_none() {
+                self.lexemes[existing].token_precedence_site = token_precedence_site;
+            }
             return Ok(Some(existing));
         }
 
@@ -312,8 +325,74 @@ impl Scanner {
             declared,
             kernel: false,
             declaration: declaration.clone(),
+            token_precedence_site,
         });
         Ok(Some(index))
+    }
+
+    /// Stop at a literal token production that writes its own precedence `N` beside a regex
+    /// lexeme at a precedence of at least `N` that matches the literal's whole text: an open
+    /// point of which krust takes no reading ([`ParseError::LiteralBesideRegexOpen`]).
+    ///
+    /// A literal whose productions write no `prec` is taken ahead of every regex that matches it
+    /// at equal length (`kk:t432-literal-before-regex`, settled), and krust's default precedence
+    /// for it is that reading ([`token_precedence`]). A literal token production that writes
+    /// `prec(N)` is another case: K's text does not settle whether such a literal is still taken
+    /// ahead of a regex of equal length or is ordered by `N` as a token production
+    /// (`kk:t433-literal-own-prec-before-regex`, a regex at a higher precedence, and
+    /// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled). Under both readings
+    /// a regex at a lower precedence than `N` gives the literal, and a regex that matches only
+    /// longer texts never meets it at equal length, so neither stops the scanner. A `prec`
+    /// written on an ordinary production, whose literals are its keywords, is not this question
+    /// and is left as the production orders it.
+    ///
+    /// The check reads the lexemes the scanner holds once every production is registered, so
+    /// it does not depend on the order in which the productions were added. Literals are taken
+    /// in the order of their text and, for each, the competing regex at the highest precedence
+    /// (then the smallest canonical form) is reported, so a regex at a higher precedence is
+    /// reported before one at the same precedence.
+    pub(super) fn check_literals_beside_regexes(&self) -> Result<(), ParseError> {
+        for (identity, index) in &self.ids {
+            let LexemeIdentity::Terminal(text) = identity else {
+                continue;
+            };
+            let literal = &self.lexemes[*index];
+            let Some(literal_site) = &literal.token_precedence_site else {
+                continue;
+            };
+            let competing = self
+                .ids
+                .iter()
+                .filter_map(|(identity, index)| match identity {
+                    LexemeIdentity::Regex(canonical, _) => Some((canonical, &self.lexemes[*index])),
+                    LexemeIdentity::Terminal(_) => None,
+                })
+                .filter(|(_, regex)| regex.precedence >= literal.precedence)
+                .filter(|(_, regex)| match &regex.item {
+                    Item::Regex { regex, .. } => regex_matches_literal(regex, text),
+                    Item::Terminal(_) | Item::NonTerminal(_) => false,
+                })
+                .max_by(|(left_key, left), (right_key, right)| {
+                    left.precedence
+                        .cmp(&right.precedence)
+                        .then_with(|| right_key.cmp(left_key))
+                });
+            if let Some((_, regex)) = competing {
+                return Err(ParseError::LiteralBesideRegexOpen {
+                    literal: literal.item.description(),
+                    literal_declaration: Box::new(
+                        literal_site.declaration(Some(literal.precedence)),
+                    ),
+                    regex: regex.item.description(),
+                    regex_declaration: Box::new(
+                        regex
+                            .declaration
+                            .declaration(regex.declared.then_some(regex.precedence)),
+                    ),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// The lexeme of `item` for a production that krust adds to a grammar and that declares no
@@ -507,6 +586,15 @@ impl TokenRegex {
     pub(crate) fn matches_whole(&self, text: &str) -> bool {
         match_k_regex(&self.0, text, 0) == Some(text.len())
     }
+
+    /// Whether this regex matches the literal `literal` at its whole length where the literal
+    /// can stand in a text, as the in-process scanner's check of a literal token production
+    /// beside a regex decides it (`Scanner::check_literals_beside_regexes`): unlike
+    /// [`Self::matches_whole`], a `$`-anchored regex counts when it reads the literal at a line
+    /// end.
+    pub(crate) fn matches_literal(&self, literal: &str) -> bool {
+        regex_matches_literal(&self.0, literal)
+    }
 }
 
 impl CompiledKRegex {
@@ -616,8 +704,23 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// (`kk:t432-literal-before-regex`, settled: the manual's keyword `underbar` beside `#LowerId` at
 /// `prec(2)`, and `domains.md`'s rule `notBool true => false` with `Bool ::= "true" [token]`
 /// beside `#LowerId`). A literal whose production writes `prec(N)` is ordered at `N`, exactly as
-/// a regex is; whether that is how such a literal stands against a regex of equal or higher
-/// precedence is `kk:t433-literal-own-prec-before-regex`, unsettled. Every production of the text that
+/// a regex is. Whether that is how a literal token production that writes `prec(N)` stands
+/// against a regex of a higher or the same precedence that matches it at equal length is open
+/// (`kk:t433-literal-own-prec-before-regex` and `kk:t434-literal-equal-prec-regex`, both
+/// unsettled): a program grammar stops there ([`Scanner::check_literals_beside_regexes`],
+/// [`ParseError::LiteralBesideRegexOpen`]), and against a regex at a lower precedence both
+/// readings give the literal, as the order at `N` does. A `prec` written on an ordinary
+/// production orders its keywords at `N` the same way; whether a keyword has a precedence of its
+/// own at all is a separate question, which this order does not settle.
+///
+/// Known gap, not a reading krust endorses: the rule and configuration grammars add K's builtin
+/// lexemes (`#LowerId` and `#UpperId` at `prec(2)`, the `KLabel` and `#KVariable` spellings at
+/// `prec(1)`; `add_builtin_tokens`), and there a literal token production that writes `prec(N)`
+/// is ordered by `N` against such a lexeme silently, without the program grammar's stop. Whether
+/// K's text puts those lexemes in a rule grammar's view of such a literal is a question pending
+/// for the catalogue; until it is ruled, the rule and configuration grammars lex as before.
+///
+/// Every production of the text that
 /// mentions a lexeme declares its precedence this way, explicitly or by default; a production
 /// krust adds that only reads a literal of the text declares none and shares its lexeme
 /// ([`Scanner::register_shared`]). A regex at two precedences is two lexemes
@@ -648,6 +751,20 @@ fn match_lexeme(item: &Item, input: &str, position: usize) -> Option<usize> {
         Item::Regex { regex, .. } => match_k_regex(regex, input, position),
         Item::NonTerminal(_) => None,
     }
+}
+
+/// Whether `regex` matches `literal` at the literal's whole length where the literal stands in a
+/// text: matched by the scanner's own matcher from the start of `literal`, which starts a line,
+/// and, for a `$`-anchored regex, followed by a line end, so that an anchored regex that can read
+/// the literal at the start or the end of a line counts. A match that ends before the literal's
+/// end, or one that only a longer text gives, is no match of the literal.
+fn regex_matches_literal(regex: &CompiledKRegex, literal: &str) -> bool {
+    let input = if regex.end_line {
+        format!("{literal}\n")
+    } else {
+        literal.to_owned()
+    };
+    match_k_regex(regex, &input, 0) == Some(literal.len())
 }
 
 fn match_k_regex(regex: &CompiledKRegex, input: &str, position: usize) -> Option<usize> {

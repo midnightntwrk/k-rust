@@ -22,9 +22,11 @@ pub use parser::{
 #[cfg(feature = "cli")]
 pub(crate) use parser::{
     DEFAULT_LAYOUT, LiteralMention, concretize_parametric_productions,
-    literal_precedence_open_message, parse_apply_priority,
+    literal_beside_regex_open_message, literal_precedence_open_message, parse_apply_priority,
 };
-pub(crate) use programs::LOCATION_LABEL;
+pub(crate) use programs::{
+    LOCATION_LABEL, is_literal_token_with_precedence, literal_beside_regex_refusal,
+};
 pub use programs::{
     ParsedProgram, PresentedProgram, ProgramError, ProgramParseError, ProgramParser,
     UNNAMED_PROGRAM, definition_with_named_projections, parse_program, program_file_name,

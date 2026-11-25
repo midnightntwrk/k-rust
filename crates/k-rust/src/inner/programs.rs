@@ -720,6 +720,49 @@ pub(crate) fn program_start_sort(
         .clone()
 }
 
+/// Whether a production is a token production that writes `prec` and mentions a literal: the
+/// only production whose literal [`ParseError::LiteralBesideRegexOpen`] can name.
+pub(crate) fn is_literal_token_with_precedence(sentence: &Sentence) -> bool {
+    matches!(
+        sentence,
+        Sentence::Production { items, attributes, .. }
+            if attributes.has(AttributeKey::Token)
+                && attributes.has(AttributeKey::Prec)
+                && items
+                    .iter()
+                    .any(|item| matches!(item, ProductionItem::Terminal(text) if !text.is_empty()))
+    )
+}
+
+/// The refusal [`ParseError::LiteralBesideRegexOpen`] of `module`'s program grammar, the grammar
+/// [`ProgramParser::from_resolved`] builds, when it stops there; `None` when it does not.
+///
+/// `kcompile` calls this for the syntax and the main module, so a text whose program grammar
+/// stops at that open point is not compiled into a definition no program can be read with. The
+/// grammar is built only when the module's program view holds a literal token production that
+/// writes `prec`, the only one the refusal names. Any other error of the grammar is left to the
+/// program parser that is built when a program is read, as before.
+pub(crate) fn literal_beside_regex_refusal(
+    definition: &ResolvedDefinition,
+    module: ModuleId,
+) -> Option<ParseError> {
+    let sentences = prepared_program_sentences(definition, module);
+    if !sentences.iter().any(is_literal_token_with_precedence) {
+        return None;
+    }
+    let source_catalog = definition.production_catalog(module);
+    match Grammar::from_program_sentences(
+        &sentences,
+        &source_catalog,
+        SortSynonyms::of_module(definition, module)
+            .denotations()
+            .clone(),
+    ) {
+        Err(error @ ParseError::LiteralBesideRegexOpen { .. }) => Some(error),
+        Ok(_) | Err(_) => None,
+    }
+}
+
 /// Build the program grammar sentence set shared by the in-process parser and generated parsers.
 ///
 /// Keeping this boundary in one place prevents standalone parser generation from drifting from
