@@ -26,7 +26,7 @@ reason = '''
   - (b) one element: at every string literal L, axiom{R} \exists{R}(X:S, \equals{S, R}(X:S, \dv{S}(L))).
   unconstrained adds neither, distinct-texts (a) alone, every-string-one-element (b) alone, and distinct-elements both. A reading's range is read from the written text alone, which carries no regular expression ((2)): (b) ranges over every string literal or over none, and so every reading that gives the parsed tokens one element each gives every string one, the point K's text leaves open ((1)). (a) states nothing at a \dv that denotes no element: there the conjunction is empty whatever (a) says, so distinct-texts parts from unconstrained only in the models where both \dv have elements.
 (5) Where the readings part in the text ([ruling.kore] (2)): atK2() is false, true or has no value under unconstrained; false or has no value under distinct-texts; false or true under every-string-one-element; false under distinct-elements.
-(6) Sentences checked beyond those cited (2026-11-25), each leaving (2) open: kore-syntax.md and kore-implicits.md, all; introduction-to-matching-logic.tex:700-770 (models and the semantics of patterns); user_manual.md:600-649 (the token attribute and the conversions between token sorts), 688-700 and 2918-2931; kast.md:20-180, where #token(KString, KString), a production of KAST's abstract syntax that a user should not import directly (kast.md:53-55, 79), writes a token by its text and its sort's name; 03_parsing/README.md:355-394; 18_equality_and_conditionals/README.md:10-29; domains.md:2268-2302. No sentence among them names hasDomainValues, or states what a domain value of a sort with no hook denotes. Not read: the rest of user_manual.md (among it the other passages that write #token) and of the tutorial, the rest of introduction-to-matching-logic.tex, and domains.md outside those lines. One sort of K's builtin modules meets this entry's point with a K-level fact behind it: KConfigVar, declared syntax KConfigVar [token] with no hook (kast.md:40) and written sort SortKConfigVar{} with hasDomainValues{}() and no hook{}() (the kompiled text kk:t439-kompiled-start [ruling.kore] (1) reads, its index 5), whose texts $PGM and $MODE are at the K level two different elements (kk:t19-token-sort-pred (6), last bullet, by kast.md:8-9, 40-41 and 208); the written text carries that, if at all, by the attribute alone, so what \dv{SortKConfigVar{}}("$PGM") and \dv{SortKConfigVar{}}("$MODE") denote in the theory is this entry's open point as at Key, attributes being hints (kore-syntax.md:223-228), and the K-level fact decides none of the readings.'''
+(6) Sentences checked beyond those cited (2026-11-25), each leaving (2) open: kore-syntax.md and kore-implicits.md, all; introduction-to-matching-logic.tex:700-770 (models and the semantics of patterns); user_manual.md:600-649 (the token attribute and the conversions between token sorts), 688-700 and 2918-2931; kast.md:20-180, where #token(KString, KString), a production of KAST's abstract syntax that a user should not import directly (kast.md:53-55, 79), writes a token by its text and its sort's name; 03_parsing/README.md:355-394; 18_equality_and_conditionals/README.md:10-29; domains.md:2268-2302. No sentence among them names hasDomainValues, or states what a domain value of a sort with no hook denotes. Not read: the rest of user_manual.md (among it the other passages that write #token) and of the tutorial, the rest of introduction-to-matching-logic.tex, and domains.md outside those lines. One sort of K's builtin modules meets this entry's point with a K-level fact behind it: KConfigVar, declared syntax KConfigVar [token] with no hook (kast.md:40), whose texts $PGM and $MODE are at the K level two different elements (kk:t19-token-sort-pred (6), last bullet, by kast.md:8-9, 40-41 and 208); what the written KORE carries of that is [ruling.kore] (4).'''
 
 [[ruling.basis]]
 source = "kore-syntax"
@@ -103,7 +103,8 @@ statement = '''(1) The written text. Key is declared sort SortKey{} [hasDomainVa
   - distinct-texts: the two \dv share no element, so atK2() is false, or has no value where \dv{SortKey{}}("k2") denotes none;
   - every-string-one-element: each \dv is one element, so atK2() is true where the two are one element and false where they are two;
   - distinct-elements: the two are two different elements, and atK2() is false.
-(3) The scope, read from the written text alone. The sentences of [ruling] (4) are keyed on a sort declaration that carries hasDomainValues{}() and no hook{}(), whether its keyword is sort or hooked-sort (kore-syntax.md gives neither keyword a meaning), with no sort parameter, as SortKey{} here; (a) is at every two string literals of different decoded strings, (b) at every string literal, whether or not the text writes it. A sort that carries hook{}() is outside them under every reading (kk:t405-hook-attribute [ruling.kore] (3)). The key is an attribute the written text carries, and no reading needs the K source: a regular expression or a token production, which the written text does not hold ((1)), selects no sentence.'''
+(3) The scope, read from the written text alone. The sentences of [ruling] (4) are keyed on a sort declaration that carries hasDomainValues{}() and no hook{}(), whether its keyword is sort or hooked-sort (kore-syntax.md gives neither keyword a meaning), with no sort parameter, as SortKey{} here; (a) is at every two string literals of different decoded strings, (b) at every string literal, whether or not the text writes it. A sort that carries hook{}() is outside them under every reading (kk:t405-hook-attribute [ruling.kore] (3)). The key is an attribute the written text carries, and no reading needs the K source: a regular expression or a token production, which the written text does not hold ((1)), selects no sentence.
+(4) KConfigVar. A kompiled text writes K's KConfigVar as sort SortKConfigVar{} with hasDomainValues{}() and token{}() and no hook{}(), and $PGM as \dv{SortKConfigVar{}}("$PGM") in initKCell's equation (the kompiled text of cases/c16-bool-pattern that kk:t439-kompiled-start [ruling.kore] (1) reads, definition.kore:75 and 852-855). The sort is in the scope of (3), so what its domain values denote is this entry's open point, as at SortKey: the written text carries the K-level fact of [ruling] (6), $PGM and $MODE two different elements, if at all, by the attribute alone, attributes being hints (kore-syntax.md:223-228), and that fact decides none of the readings.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -149,6 +150,21 @@ quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarro
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
 quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/a4fffc0555bbc9c3b41c028724b47b9653ddc11387648f3814a795a84e2d602b/definition.kore:75 (K 7.1.337)"
+quote = '''sort SortKConfigVar{} [hasDomainValues{}(), ... token{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/a4fffc0555bbc9c3b41c028724b47b9653ddc11387648f3814a795a84e2d602b/definition.kore:852-855 (K 7.1.337)"
+quote = '''\equals{SortKCell{},R} ( LblinitKCell{}(X0:SortMap{}), \and{SortKCell{}} ( Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblproject'Coln'S{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))),dotk{}()))),dotk{}())),'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
 
 [[reading]]
 name = "unconstrained"
