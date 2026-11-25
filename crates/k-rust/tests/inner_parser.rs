@@ -45,6 +45,14 @@ fn precedence(value: &str) -> Attributes {
     attributes
 }
 
+/// The attributes of a token production that writes `prec(value)`: `prec` orders token
+/// productions only, and is ignored on an ordinary one (`kk:t436-nontoken-prec`).
+fn token_precedence(value: &str) -> Attributes {
+    let mut attributes = precedence(value);
+    attributes.insert("token", serde_json::json!(""));
+    attributes
+}
+
 fn syntax_sort(sort: &str) -> Sentence {
     Sentence::SyntaxSort {
         parameters: vec![],
@@ -1044,43 +1052,54 @@ fn scanner_prefers_a_literal_on_an_equal_length_match() {
     assert_inner_parse_snapshot!(grammar, Sort::new("Start"), "if");
 }
 
-#[test]
-fn scanner_uses_precedence_to_break_equal_length_regex_ties() {
-    let grammar = Grammar::from_sentences(&[
+/// Two token productions of `Start`'s subsorts, `first` over the regex `first_regex` at
+/// `prec(first_prec)` and `second` over `second_regex` at `prec(second_prec)`: `prec` orders
+/// token productions only (`kk:t436-nontoken-prec`), and the token's sort names the winner.
+fn two_regex_tokens(
+    (first, first_regex, first_prec): (&str, &str, &str),
+    (second, second_regex, second_prec): (&str, &str, &str),
+) -> Grammar {
+    Grammar::from_sentences(&[
         production(
             "Start",
-            vec![ProductionItem::regex("[a-z]+")],
-            Some("word"),
-            precedence("1"),
+            vec![nonterminal(first)],
+            None,
+            Attributes::default(),
         ),
         production(
             "Start",
-            vec![ProductionItem::regex("[a-z]{2}")],
-            Some("pair"),
-            precedence("2"),
+            vec![nonterminal(second)],
+            None,
+            Attributes::default(),
+        ),
+        production(
+            first,
+            vec![ProductionItem::regex(first_regex)],
+            None,
+            token_precedence(first_prec),
+        ),
+        production(
+            second,
+            vec![ProductionItem::regex(second_regex)],
+            None,
+            token_precedence(second_prec),
         ),
     ])
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn scanner_uses_precedence_to_break_equal_length_regex_ties() {
+    let grammar = two_regex_tokens(("Word", "[a-z]+", "1"), ("Pair", "[a-z]{2}", "2"));
     assert_inner_parse_snapshot!(grammar, Sort::new("Start"), "ab");
 }
 
 #[test]
 fn scanner_prefers_match_length_over_precedence() {
-    let grammar = Grammar::from_sentences(&[
-        production(
-            "Start",
-            vec![ProductionItem::regex("[a-z]{2}")],
-            Some("highPrecedence"),
-            precedence("99"),
-        ),
-        production(
-            "Start",
-            vec![ProductionItem::regex("[a-z]{3}")],
-            Some("longer"),
-            precedence("0"),
-        ),
-    ])
-    .unwrap();
+    let grammar = two_regex_tokens(
+        ("HighPrecedence", "[a-z]{2}", "99"),
+        ("Longer", "[a-z]{3}", "0"),
+    );
     assert_inner_parse_snapshot!(grammar, Sort::new("Start"), "abc");
 }
 
@@ -1224,13 +1243,13 @@ fn a_regex_at_two_precedences_is_read_by_the_higher_one_only() {
             "First",
             vec![ProductionItem::regex("[a-z]+")],
             Some("first"),
-            precedence("1"),
+            token_precedence("1"),
         ),
         production(
             "Second",
             vec![ProductionItem::regex("[a-z]+")],
             Some("second"),
-            precedence("2"),
+            token_precedence("2"),
         ),
     ];
 
@@ -1250,13 +1269,13 @@ fn equivalent_k_regex_asts_share_a_scanner_lexeme() {
                 "First",
                 vec![ProductionItem::regex("(a)b")],
                 Some("first"),
-                precedence("1"),
+                token_precedence("1"),
             ),
             production(
                 "Second",
                 vec![ProductionItem::regex("ab")],
                 Some("second"),
-                precedence(second),
+                token_precedence(second),
             ),
         ]
     };
@@ -1270,20 +1289,24 @@ fn equivalent_k_regex_asts_share_a_scanner_lexeme() {
     assert!(ordered.parse(&Sort::new("Second"), "ab").is_ok());
 }
 
-/// A literal's precedence is its production's `prec`, or the largest precedence when the
-/// production declares none. K's text does not settle whether a literal may have two
-/// precedences, or how it then lexes (`kk:t430-literal-two-prec`, unsettled), so two productions
-/// that give one literal different precedences stop the scanner at that open point, whichever
+/// A literal's precedence is its token production's `prec`, or the largest precedence when the
+/// production declares none or is an ordinary production, whose `prec` is ignored
+/// (`kk:t436-nontoken-prec`, settled). K's text does not settle how a keyword lexes beside a
+/// token production of the same literal (`kk:t431-literal-keyword-and-token`, unsettled), so a
+/// keyword and a token production at `prec(-1)` stop the scanner at that open point, whichever
 /// comes first, with one refusal that takes no reading and does not call the text invalid; it
 /// says the production without `prec` gives none, not krust's default. One literal at one
-/// precedence everywhere builds.
+/// precedence everywhere builds, as do two keywords one of which writes an ignored `prec`.
 #[test]
 fn stops_at_a_literal_given_two_precedences_in_either_order() {
+    // A token production of the literal at `prec(-1)` beside a keyword: a `prec` on an ordinary
+    // production would be ignored (`kk:t436-nontoken-prec`), so the precedence is the token
+    // production's.
     let declared = production(
         "Foo",
         vec![ProductionItem::Terminal("ab".into())],
-        Some("declared"),
-        precedence("-1"),
+        None,
+        token_precedence("-1"),
     );
     let defaulted = production(
         "Bar",
@@ -1291,14 +1314,20 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
         Some("defaulted"),
         Attributes::default(),
     );
+    let ignored = production(
+        "Baz",
+        vec![ProductionItem::Terminal("ab".into())],
+        Some("ignored"),
+        precedence("-1"),
+    );
 
-    // Neither production is a token production: both literals are keywords.
     let headline = format!(
         "the literal \"ab\" is given precedence -1 by one production and none by another (krust \
          reads a literal without prec at the largest precedence, {}); K's text does not settle \
-         whether a literal may have two precedences or how it then lexes \
-         (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both unsettled), and \
-         krust takes no reading of this open point, so it does not compile the text",
+         whether a keyword has a precedence or how it lexes beside a token production of the same \
+         literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
+         kk:t430-literal-two-prec), and krust takes no reading of this open point, so it does not \
+         compile the text",
         i32::MAX
     );
     let mut messages = Vec::new();
@@ -1323,7 +1352,13 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
             .collect::<Vec<_>>();
         precedences.sort_unstable();
         assert_eq!(precedences, [None, Some(-1)]);
-        assert!(declarations.iter().all(|declaration| !declaration.token));
+        assert_eq!(
+            declarations
+                .iter()
+                .filter(|declaration| declaration.token)
+                .count(),
+            1
+        );
         let message = error.to_string();
         assert!(message.starts_with(&headline), "{message}");
         assert!(!message.to_lowercase().contains("invalid"), "{message}");
@@ -1335,7 +1370,10 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
     }
     assert_eq!(messages[0], messages[1]);
     assert!(Grammar::from_sentences(&[declared.clone(), declared]).is_ok());
-    assert!(Grammar::from_sentences(&[defaulted.clone(), defaulted]).is_ok());
+    assert!(Grammar::from_sentences(&[defaulted.clone(), defaulted.clone()]).is_ok());
+    // The ordinary production's `prec(-1)` is ignored, so its keyword and the other one both
+    // write no prec and share one precedence.
+    assert!(Grammar::from_sentences(&[ignored, defaulted]).is_ok());
 }
 
 /// The program parser of `MAIN` in `source`, or the error that stops its grammar.
@@ -1449,8 +1487,9 @@ fn stops_a_program_grammar_at_a_literal_token_with_its_own_prec_beside_a_regex_i
 /// precedence and no regex beside it, a regex at a strictly lower precedence (in either order), a
 /// regex that matches only longer texts, and a literal token without `prec` beside a regex of a
 /// higher one (`kk:t432-literal-before-regex`, settled). A keyword of an ordinary production that
-/// writes `prec` is not a literal token production, and the check does not stop at it: krust
-/// orders it at its `prec` as before, so there the regex at the higher precedence reads `abc`.
+/// writes `prec` is not a literal token production, and the check does not stop at it: the
+/// `prec` is ignored (`kk:t436-nontoken-prec`, settled), so the keyword is a literal without
+/// `prec` and is taken ahead of the regex, which does not read `abc`.
 #[test]
 fn a_program_grammar_builds_where_a_literal_token_with_its_own_prec_meets_no_higher_regex() {
     let no_regex = "module MAIN\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax Pgm ::= kw(Kw)\nendmodule\n";
@@ -1485,14 +1524,16 @@ fn a_program_grammar_builds_where_a_literal_token_with_its_own_prec_meets_no_hig
     let keyword = "module MAIN\n  syntax Name ::= r\"[a-c]+\" [token, prec(2)]\n  syntax Pgm ::= \
                    \"abc\" \"!\" [prec(1)] | name(Name)\nendmodule\n";
     let parser = main_program_parser(keyword).unwrap_or_else(|error| panic!("{error}"));
-    assert!(parser.parse(&Sort::new("Pgm"), "name(abc)").is_ok());
+    assert!(parser.parse(&Sort::new("Pgm"), "abc !").is_ok());
+    assert!(parser.parse(&Sort::new("Pgm"), "name(abc)").is_err());
+    assert!(parser.parse(&Sort::new("Pgm"), "name(cab)").is_ok());
 }
 
 /// The record productions krust adds for a prefix production are written over its terminals and
 /// declare no precedence of their own, so they share the lexemes of the source production's
-/// literals: a prefix production with `prec(1)` gives its literals that one precedence, and
-/// builds and parses, where its record form at krust's default would have given `"foo"` a
-/// second.
+/// literals. A prefix production is an ordinary production, whose `prec(1)` is ignored
+/// (`kk:t436-nontoken-prec`), so its literals and the record form's are all literals without
+/// `prec`, and the grammar builds and parses.
 #[test]
 fn record_productions_share_the_precedence_of_their_source_literals() {
     let sentences = [

@@ -128,7 +128,9 @@ impl Scanner {
                         layout.push(render_rule(regex)?);
                     }
 
-                    let declared = declared_precedence(attributes.string(AttributeKey::Prec))?;
+                    // `prec` on an ordinary production is ignored, so its keywords are literals
+                    // that write none (`kk:t436-nontoken-prec`, settled).
+                    let declared = declared_precedence(attributes.token_precedence())?;
                     let mention = LiteralMention {
                         precedence: declared,
                         token: attributes.has(AttributeKey::Token),
@@ -793,14 +795,16 @@ mod tests {
         }
     }
 
-    /// The export gives a literal the in-process scanner's precedence: its production's `prec`,
-    /// or the largest precedence. A literal two productions order differently is an open point
-    /// of K's text, of which the export takes no reading: it stops with the in-process scanner's
-    /// refusal (`ParseError::LiteralPrecedenceOpen`), the same text in either order, which does
-    /// not call the text invalid. The refusal says when a production writes no `prec` rather
-    /// than reporting krust's default as declared, and names the catalogue entry of the pairing:
-    /// two token productions (`kk:t430-literal-two-prec`), a keyword beside a token production
-    /// (`kk:t431-literal-keyword-and-token`), or two keywords (both).
+    /// The export gives a literal the in-process scanner's precedence: its token production's
+    /// `prec`, or the largest precedence, also for an ordinary production that writes `prec`,
+    /// which is ignored there (`kk:t436-nontoken-prec`, settled). A literal two productions order
+    /// differently is an open point of K's text, of which the export takes no reading: it stops
+    /// with the in-process scanner's refusal (`ParseError::LiteralPrecedenceOpen`), the same text
+    /// in either order, which does not call the text invalid. The refusal says when a production
+    /// writes no `prec` rather than reporting krust's default as declared, and names the
+    /// catalogue entry of the pairing: two token productions (`kk:t430-literal-two-prec`) or a
+    /// keyword beside a token production (`kk:t431-literal-keyword-and-token`); two keywords
+    /// write no `prec` and never meet here.
     #[test]
     fn literal_precedence_is_declared_or_largest_and_two_stop_at_an_open_point() {
         let literal = |token: bool, prec: Option<&str>| {
@@ -825,14 +829,20 @@ mod tests {
                 .map_err(|error| error.to_string())
         };
 
-        for token in [false, true] {
-            assert_eq!(precedence(&[literal(token, Some("-1"))]), Ok(-1));
+        // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`, settled): its
+        // keyword is a literal without prec, at the largest precedence.
+        for (token, declared) in [(false, i32::MAX), (true, -1)] {
+            assert_eq!(precedence(&[literal(token, Some("-1"))]), Ok(declared));
             assert_eq!(precedence(&[literal(token, None)]), Ok(i32::MAX));
             assert_eq!(
                 precedence(&[literal(token, Some("-1")), literal(token, Some("-1"))]),
-                Ok(-1)
+                Ok(declared)
             );
         }
+        assert_eq!(
+            precedence(&[literal(false, Some("-1")), literal(false, None)]),
+            Ok(i32::MAX)
+        );
 
         let two_tokens = "whether a literal may have two precedences or how it then lexes \
                           (kk:t430-literal-two-prec, unsettled)";
@@ -840,9 +850,6 @@ mod tests {
                                  token production of the same literal \
                                  (kk:t431-literal-keyword-and-token, unsettled, which rests on \
                                  kk:t430-literal-two-prec)";
-        let two_keywords = "whether a literal may have two precedences or how it then lexes \
-                            (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, \
-                            both unsettled)";
         let one_undeclared = format!(
             "is given precedence -1 by one production and none by another (krust reads a literal \
              without prec at the largest precedence, {})",
@@ -868,11 +875,12 @@ mod tests {
                 one_undeclared.as_str(),
                 keyword_and_token,
             ),
+            // The keyword's `prec(2)` is ignored (`kk:t436-nontoken-prec`).
             (
-                literal(false, Some("-1")),
-                literal(false, None),
+                literal(true, Some("-1")),
+                literal(false, Some("2")),
                 one_undeclared.as_str(),
-                two_keywords,
+                keyword_and_token,
             ),
         ] {
             let expected = format!(

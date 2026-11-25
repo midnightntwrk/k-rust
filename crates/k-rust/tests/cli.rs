@@ -25283,8 +25283,9 @@ const KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT: &str = "whether a keyword has a prec
 /// (`kk:t430-literal-two-prec` for two token productions, `kk:t431-literal-keyword-and-token` for
 /// a keyword beside one, both unsettled), so `kcompile` stops at that open point: it compiles
 /// nothing, says that the production without `prec` gives none, names the catalogue entry, says
-/// that it takes no reading of the point, and does not call the text invalid. The literal at one
-/// precedence everywhere compiles.
+/// that it takes no reading of the point, and does not call the text invalid. A keyword whose
+/// ordinary production writes `prec(-1)` is a keyword without `prec`, the `prec` being ignored
+/// (`kk:t436-nontoken-prec`). The literal at one precedence in two token productions compiles.
 #[test]
 fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
     let source = |second: &str, rest: &str| {
@@ -25300,9 +25301,17 @@ fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
     );
     let token = "syntax Baz ::= \"ab\" [token]";
     let keyword = "syntax Bar ::= \"ab\" \"!\"";
+    // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`), so this keyword
+    // writes no prec either.
+    let keyword_with_ignored_prec = "syntax Bar ::= \"ab\" \"!\" [prec(-1)]";
     for (second, rest, open_point) in [
         (token, "", TWO_LITERAL_TOKENS_OPEN_POINT),
         (keyword, "", KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT),
+        (
+            keyword_with_ignored_prec,
+            "",
+            KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT,
+        ),
         (token, configuration, TWO_LITERAL_TOKENS_OPEN_POINT),
         (keyword, configuration, KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT),
     ] {
@@ -25322,17 +25331,48 @@ fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
         );
     }
 
-    for second in [
-        "syntax Baz ::= \"ab\" [token, prec(-1)]",
-        "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
-    ] {
-        let output = kcompile_source(&source(second, ""));
-        assert!(
+    let output = kcompile_source(&source("syntax Baz ::= \"ab\" [token, prec(-1)]", ""));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The catalogue's text of a `prec` on an ordinary production compiles
+/// (`kk:t436-nontoken-prec`, settled): `Bar ::= "ab" "!" [prec(-1)]` beside
+/// `Name ::= r"[ab]+" [token, prec(1)]`. The `prec` is ignored there, so `ab` is a keyword that
+/// writes no prec, taken ahead of the regex (`kk:t432-literal-before-regex`): the program
+/// `key(ab !)` reads `ab` as the keyword, `name(ba)` is a `Name`, and `name(ab)` does not parse.
+/// The pinned K frontend refuses the text ("Inconsistent token precedence detected"), a frontend
+/// difference.
+#[test]
+fn kcompile_accepts_the_catalogue_text_of_a_prec_on_an_ordinary_production_and_ignores_it() {
+    let directory = "t436-nontoken-prec";
+    let text = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/texts")
+        .join(directory)
+        .join(format!("{directory}.k"));
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    kcompile_for_krun(&text, &["--main-module", "T436-NONTOKEN-PREC"], &compiled);
+    for (program, accepted) in [("key(ab !)", true), ("name(ba)", true), ("name(ab)", false)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("krun")
+            .arg("--definition")
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", program])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(
             output.status.success(),
-            "{second:?}: {}",
+            accepted,
+            "{program}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
     }
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// The catalogue's texts of a literal at two precedences are refused at their open point, with

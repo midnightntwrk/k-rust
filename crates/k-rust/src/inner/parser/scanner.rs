@@ -343,8 +343,8 @@ impl Scanner {
     /// `kk:t434-literal-equal-prec-regex`, at the same one, both unsettled). Under both readings
     /// a regex at a lower precedence than `N` gives the literal, and a regex that matches only
     /// longer texts never meets it at equal length, so neither stops the scanner. A `prec`
-    /// written on an ordinary production, whose literals are its keywords, is not this question
-    /// and is left as the production orders it.
+    /// written on an ordinary production is ignored (`kk:t436-nontoken-prec`, settled), so its
+    /// keywords write none and are `kk:t432-literal-before-regex`'s case.
     ///
     /// The check reads the lexemes the scanner holds once every production is registered, so
     /// it does not depend on the order in which the productions were added. Literals are taken
@@ -710,8 +710,9 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// unsettled): a program grammar stops there ([`Scanner::check_literals_beside_regexes`],
 /// [`ParseError::LiteralBesideRegexOpen`]), and against a regex at a lower precedence both
 /// readings give the literal, as the order at `N` does. A `prec` written on an ordinary
-/// production orders its keywords at `N` the same way; whether a keyword has a precedence of its
-/// own at all is a separate question, which this order does not settle.
+/// production is ignored, `prec(_)` having the type `token` (`kk:t436-nontoken-prec`, settled):
+/// the grammar passes such a production no precedence ([`crate::definition::Attributes::token_precedence`]),
+/// so its keywords are literals that write none, at the default above.
 ///
 /// Known gap, not a reading krust endorses: the rule and configuration grammars add K's builtin
 /// lexemes (`#LowerId` and `#UpperId` at `prec(2)`, the `KLabel` and `#KVariable` spellings at

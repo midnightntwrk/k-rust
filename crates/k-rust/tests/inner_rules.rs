@@ -3227,7 +3227,9 @@ endmodule
 /// keyword beside one, both unsettled), so the main module's rule grammar stops at that open
 /// point: the refusal names both declaration sites, says which writes no `prec` rather than
 /// reporting krust's default as written, and takes no reading, and it does not call the text
-/// invalid. The same literal at one precedence in both productions compiles.
+/// invalid. A `prec` on the ordinary production is ignored (`kk:t436-nontoken-prec`), so a
+/// keyword that writes `prec(-1)` beside the token production is still a keyword without `prec`.
+/// The same literal at one precedence in two token productions compiles.
 #[test]
 fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
     let source = |second: &str| {
@@ -3247,6 +3249,14 @@ fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
         ),
         (
             "syntax Bar ::= \"ab\" \"!\"",
+            "whether a keyword has a precedence or how it lexes beside a token production of the \
+             same literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
+             kk:t430-literal-two-prec)",
+        ),
+        // The ordinary production's `prec(-1)` is ignored (`kk:t436-nontoken-prec`, settled), so
+        // its keyword writes no prec, and this is the case above.
+        (
+            "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
             "whether a keyword has a precedence or how it lexes beside a token production of the \
              same literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
              kk:t430-literal-two-prec)",
@@ -3278,13 +3288,8 @@ fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
         );
     }
 
-    for second in [
-        "syntax Baz ::= \"ab\" [token, prec(-1)]",
-        "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
-    ] {
-        resolve_rule_bubbles(&lowered(&source(second)))
-            .expect("a literal at one precedence in every production compiles");
-    }
+    resolve_rule_bubbles(&lowered(&source("syntax Baz ::= \"ab\" [token, prec(-1)]")))
+        .expect("a literal at one precedence in every production compiles");
 }
 
 #[test]

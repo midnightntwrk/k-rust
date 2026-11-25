@@ -513,7 +513,8 @@ fn production_options(attributes: &Attributes) -> ProductionOptions<'_> {
         location: attributes.location(),
         user_list: attributes.has(AttributeKey::UserList),
         user_list_nonempty: attributes.string(AttributeKey::UserList) == Some("+"),
-        precedence: attributes.string(AttributeKey::Prec),
+        // `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`).
+        precedence: attributes.token_precedence(),
         shares_literals: false,
         hook: attributes.string(AttributeKey::Hook),
         program_text: false,
