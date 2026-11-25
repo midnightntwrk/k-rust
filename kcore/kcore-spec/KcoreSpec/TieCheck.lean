@@ -73,9 +73,14 @@ open ML Faithful
 def detSorts (k : Kore.Definition) : List Srt := (List.range nRegSorts).filter fun s =>
   !(k.sortDecls.any fun sd => sd.name == "Sort" ++ regSortNames.getD s "" && sd.params.isEmpty)
 
-/-- The interpreted hooked symbols the text does not declare without sort parameters. -/
-def detSyms (k : Kore.Definition) : List Sym := (hookSigs.map (·.name)).filter fun f =>
-  !(k.symbolDecls.any fun sd => sd.name == regSymNames.getD f "" && sd.params.isEmpty)
+/-- A fixed registry symbol may be detached if its name is absent or declared only at
+other arities of the same hook. A text declaration with a different or absent hook
+owns its name, including when it takes sort parameters. -/
+def detSyms (k : Kore.Definition) : List Sym :=
+  let decls := Spec.symDecls k
+  (hookSigs.map (·.name)).filter fun f =>
+    decls.all fun d => d.name != regSymNames.getD f "" ||
+      (!d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f)
 
 /-- The detached names of the text `k` under the semantics `c`. -/
 abbrev detNames (k : Kore.Definition) (c : Semantics) : KoreAML.Sym → Prop :=
