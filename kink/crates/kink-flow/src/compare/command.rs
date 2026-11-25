@@ -1,0 +1,1423 @@
+//! The `compare` command and its run over the corpus.
+
+use super::*;
+
+/// The refusal of a flow a front end binds whose front end gives no [`Vocabulary`]; a K flow's
+/// refusal names what needs the cell vocabulary (`crate::own_vocabulary::refusal`).
+pub const UNSUPPORTED_FRONT_END: &str = "an implementation states its end in the definition's \
+     cell vocabulary, values a front end that reads the definition's values reads (the krs front \
+     end, `krs kink compare`); kink-flow's own front end reads K terms and has no such \
+     vocabulary";
+
+/// Why a front end cannot compare an implementation: the refusal's reason and detail, at stage
+/// `implementation` ([`front_end_compares`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FrontEndRefusal {
+    pub reason: &'static str,
+    pub detail: String,
+}
+
+/// Whether the front end whose cell vocabulary is `vocabulary` (`None`: it has none) can compare
+/// `implementation` of `manifest` with the definition: the one rule `compare` (and so `accept`,
+/// which runs compare's comparison) and `check` both apply, so `check` reports refused exactly
+/// the declarations `compare` refuses. An end view compares cells in the vocabulary, a trace view
+/// asks channels in it and `start` is a document in it, so a front end with none compares only
+/// what kink-flow's own front end states in K text: on a K flow, an implementation given
+/// `inputs` that omits no cell and has acceptance and metric views and, under
+/// [`Protocol::V5`], end views of K cells (`crate::own_vocabulary::refusal`, which kink-flow's
+/// own front end then compares); anything else is `unsupported-front-end`.
+///
+/// # Errors
+///
+/// The refusal, naming the implementation.
+pub fn front_end_compares(
+    manifest: &FlowManifest,
+    implementation: &ImplementationSection,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Result<(), FrontEndRefusal> {
+    match vocabulary {
+        // A pair's end view needs a comparison of two answers' cells (`claims`).
+        Some(vocabulary) => {
+            match claims::pair_refusal(manifest, implementation, vocabulary.compares_answer_cells())
+            {
+                None => Ok(()),
+                Some(detail) => Err(FrontEndRefusal {
+                    reason: "unsupported-front-end",
+                    detail,
+                }),
+            }
+        }
+        // kink-flow's own front end compares two answers' K cells.
+        None => match crate::own_vocabulary::refusal(manifest, [implementation]) {
+            None => Ok(()),
+            Some(detail) => Err(FrontEndRefusal {
+                reason: "unsupported-front-end",
+                detail,
+            }),
+        },
+    }
+}
+
+/// `compare` on `manifest` with the front end's `vocabulary` (module documentation): the
+/// document, whose status is [`compare_status`]. A result record that could not be written sets
+/// its `cache_error`, which fails the command as it fails `coverage`. With `options.lock` the
+/// record's `[compare]` section is read before anything runs (a record that does not decode, or
+/// under `--locked` one of another version, refuses the command; `verb` is the front end's
+/// spelling of the command, which the refusal names) and settled after ([`Lock::settle`]): the
+/// document's `lock`.
+pub fn command(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+    vocabulary: Option<&dyn Vocabulary>,
+    verb: &str,
+) -> Value {
+    let lock = match options.lock.as_deref() {
+        None => None,
+        Some(path) => match Lock::read_for(
+            path,
+            LockKind::Compare,
+            None,
+            options.locked,
+            verb,
+            manifest.definition.as_deref(),
+        ) {
+            Ok(lock) => Some(
+                lock.with_assumed_totals(&manifest.assumed_totals)
+                    .with_hook_modules(&manifest.hook_modules),
+            ),
+            Err(detail) => return named(manifest, lock_refused(manifest, path, &detail)),
+        },
+    };
+    let records = if options.locked {
+        RecordMode::Locked
+    } else {
+        RecordMode::Write
+    };
+    let mut document = named(
+        manifest,
+        compared(
+            manifest,
+            options,
+            vocabulary,
+            Subjects::Corpus(records),
+            &mut Vec::new(),
+        ),
+    );
+    if let Some(lock) = &lock {
+        document["lock"] = if document["refusal"].is_object() || document["spec"].is_null() {
+            lock.not_written("refused")
+        } else {
+            let store = Store::new(cache_directory(manifest, options.cache.as_deref()));
+            let settle = Settle {
+                locked: options.locked,
+                verify: false,
+                only: &options.only,
+                stopped: false,
+            };
+            lock.settle(&store, &document, settle).0
+        };
+    }
+    document
+}
+
+/// [`command`] without its lock, with the value each snapshot view judged
+/// ([`SnapshotObserved`]), in the order compare judged them: the run `accept` writes the values
+/// of ([`crate::accept`]). The run is compare's own (requests, the answer records, the answer
+/// cache, the result cache), so the values are those a `compare` of the same flow, cache and
+/// build judges; it reads the answer records and writes none, since `accept` writes nothing
+/// under the flow but snapshots.
+pub(crate) fn observed_snapshots(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> (Value, Vec<SnapshotObserved>) {
+    let mut observed = Vec::new();
+    let document = named(
+        manifest,
+        compared(
+            manifest,
+            options,
+            vocabulary,
+            Subjects::Corpus(RecordMode::Read),
+            &mut observed,
+        ),
+    );
+    (document, observed)
+}
+
+/// `document` naming the projections the flow declares (`projections`,
+/// [`FlowManifest::projections_value`]), a refused document's too; absent without
+/// `[[projection]]`. A view that names a projection names it in `implementations` (`projection`),
+/// so a reader finds there the observation each such view measured under.
+fn named(manifest: &FlowManifest, mut document: Value) -> Value {
+    if let Some(projections) = manifest.projections_value() {
+        document["projections"] = projections;
+    }
+    document
+}
+
+/// The document of a command whose lock at `path` does not decode: it names the refused lock
+/// (`lock: {path, outcome: "refused", detail}`), and has no specification and no row, since the
+/// lock is read before anything runs.
+fn lock_refused(manifest: &FlowManifest, path: &Path, detail: &str) -> Value {
+    let mut document = head(&AdmissionRecord::new(&manifest.spec.entry), None);
+    document["spec"] = Value::Null;
+    document["lock"] = crate::lock::refused_value(path, detail);
+    document
+}
+
+/// Whose programs a run of compare asks about, which decides what it reads and writes beside the
+/// result cache.
+#[derive(Clone, Copy)]
+enum Subjects<'a> {
+    /// The flow's corpus: the committed answer records are read and written as the mode says
+    /// ([`crate::answer_records`]), and each expected difference is read against its verdict
+    /// ([`claims`]).
+    Corpus(RecordMode),
+    /// Candidates `admit --compare` asks about ([`crate::candidates`]), no corpus cases: no
+    /// answer record is read or written and no expected difference applies, since both name
+    /// corpus cases. The answers are cached in `answers`, the flow's cache, while the baselines'
+    /// records and the definition traces stay in the run's cache (`--cache`, admit's scratch).
+    Candidates { answers: &'a Path },
+}
+
+/// [`command`] without its lock. The document of a flow some selected implementation of which
+/// declares another protocol than [`PROTOCOL`] names the protocols of the selected
+/// implementations (`protocols`, in place of `protocol`) and says what its verdicts are
+/// (`evidence`, [`EVIDENCE`]); every other document is as it was before a second protocol
+/// existed.
+fn compared(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+    vocabulary: Option<&dyn Vocabulary>,
+    subjects: Subjects<'_>,
+    observed: &mut Vec<SnapshotObserved>,
+) -> Value {
+    // A behavioral domain the command line's dispatch did not resolve (a caller of this module's
+    // functions) is resolved here, with no front end's pattern list (`crate::domain`).
+    let resolved = match crate::domain::resolve(
+        manifest,
+        crate::domain::PatternSources::default(),
+        options.cache.as_deref(),
+    ) {
+        Ok(resolved) => resolved,
+        Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
+    };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
+    let mut document = compared_selected(manifest, options, vocabulary, subjects, observed);
+    let protocols = manifest
+        .implementations
+        .iter()
+        .filter(|i| options.only.is_empty() || options.only.contains(&i.name))
+        .map(|implementation| implementation.protocol.as_str())
+        .collect::<BTreeSet<_>>();
+    if protocols.iter().any(|protocol| *protocol != PROTOCOL)
+        && let Some(members) = document.as_object_mut()
+    {
+        members.remove("protocol");
+        members.insert("protocols".into(), json!(protocols));
+        members.insert("evidence".into(), json!(EVIDENCE));
+    }
+    document
+}
+
+/// Why a trace view of a program whose baseline has several paths is not compared.
+pub(super) const SEVERAL_PATHS: &str = "the definition's run of the program has several paths: its record \
+     holds the paths' prefix sets and no one sequence of elements, and one answer against several \
+     paths is a question of inclusion, which compare does not decide";
+
+/// The values of the channels `channels` of `program`'s baseline run
+/// (`BaselineRunner::observed_values`), whose observation record is `observed`: the entry the
+/// definition trace cache holds under `key` for that record ([`TraceKey`]), else a value run,
+/// whose values are then stored under it.
+#[allow(clippy::too_many_arguments)]
+fn value_run(
+    runner: &BaselineRunner<'_>,
+    inputs: &mut crate::admit::InputSession<'_>,
+    program: &Program,
+    row: &ProgramRow,
+    observed: Option<&Observed>,
+    channels: &[String],
+    key: Option<&TraceKey>,
+    store: &Store,
+) -> Result<Vec<ChannelValues>, ValuesRefusal> {
+    let Some(Observed::Record(record)) = observed else {
+        return Err(ValuesRefusal::Capture(
+            "the baseline's observation record was not read".to_owned(),
+        ));
+    };
+    cached_values(key, store, record, || {
+        let test = match (&row.test, &row.inputs) {
+            (Some(test), _) => test.clone(),
+            (None, Some(case)) => inputs
+                .test_case(program, case)
+                .map_err(|refusal| ValuesRefusal::Capture(refusal.detail))?,
+            (None, None) => {
+                return Err(ValuesRefusal::Capture(
+                    "the program's inputs cannot be read".to_owned(),
+                ));
+            }
+        };
+        runner.observed_values(test, record, channels)
+    })
+}
+
+/// The values of the channels of a baseline run whose observation record is `recorded`: the
+/// entry stored under `key` for that record, else what `run`, the value run, gives, which is
+/// then stored under `key`. Only values are stored: a value run that gave none (it was refused,
+/// stopped, or is not the recorded run) leaves no entry, and is made again by the next command.
+/// Without a key every call runs.
+pub(super) fn cached_values(
+    key: Option<&TraceKey>,
+    store: &Store,
+    recorded: &Value,
+    run: impl FnOnce() -> Result<Vec<ChannelValues>, ValuesRefusal>,
+) -> Result<Vec<ChannelValues>, ValuesRefusal> {
+    if let Some(values) = key.and_then(|key| key.read(recorded)) {
+        return Ok(values);
+    }
+    let values = run()?;
+    if let Some(key) = key {
+        key.write(store, recorded, &values);
+    }
+    Ok(values)
+}
+
+/// The views of `implementation` whose domain holds `program` (`domains`: per view, the
+/// projection it names where that projection has a `domain`; [`ProjectionSection::holds`]):
+/// `None` where every view's holds it, so the implementation is asked and judged as declared;
+/// otherwise the declaration with only those views, its trace views' channels and shapes (from
+/// `shapes`, `None` where none of its trace views holds the program), and per declared view its
+/// `outside-domain` row where its domain does not hold the program.
+type Applying = (
+    Option<ImplementationSection>,
+    Option<Option<(Vec<String>, Vec<Value>)>>,
+    Option<Vec<Option<Value>>>,
+);
+
+fn applying_views(
+    implementation: &ImplementationSection,
+    domains: &[Option<ProjectionSection>],
+    shapes: &Option<(Vec<String>, Vec<Value>)>,
+    program: &Program,
+    manifest: &FlowManifest,
+) -> Applying {
+    let outside = implementation
+        .views
+        .iter()
+        .zip(domains)
+        .map(|(view, projection)| {
+            let projection = projection.as_ref()?;
+            let reason = match projection.membership(program) {
+                Membership::Held => return None,
+                Membership::Outside => NotCompared::OutsideDomain {
+                    projection: projection.name.clone(),
+                    domain: projection
+                        .domain
+                        .as_ref()
+                        .map(ProjectionDomain::describe)
+                        .unwrap_or_default(),
+                },
+                Membership::Undecided { detail, .. } => NotCompared::DomainUndecided {
+                    projection: projection.name.clone(),
+                    detail,
+                },
+            };
+            let mut row = view_row(view);
+            not_compared_row(&mut row, &reason);
+            Some(row)
+        })
+        .collect::<Vec<_>>();
+    if outside.iter().all(Option::is_none) {
+        return (None, None, None);
+    }
+    let applying = ImplementationSection {
+        views: implementation
+            .views
+            .iter()
+            .zip(&outside)
+            .filter(|(_, outside)| outside.is_none())
+            .map(|(view, _)| view.clone())
+            .collect(),
+        ..implementation.clone()
+    };
+    let kept = traced_channels(&applying, manifest.observe.as_ref());
+    let shapes = shapes
+        .as_ref()
+        .filter(|_| !kept.is_empty())
+        .map(|(channels, shapes)| {
+            channels
+                .iter()
+                .zip(shapes)
+                .filter(|(channel, _)| kept.contains(channel))
+                .map(|(channel, shape)| (channel.clone(), shape.clone()))
+                .unzip()
+        });
+    (Some(applying), Some(shapes), Some(outside))
+}
+
+/// The run the clock stopped that one of an implementation's views' domain memberships of
+/// `program` rests on (`domains`: per view, the projection it names where that projection has a
+/// `domain`): `baseline` where it is the program's baseline, `domain` where it is a pattern's
+/// search (`crate::domain`); `None` where no membership the clock left undecided.
+fn domain_clock(domains: &[Option<ProjectionSection>], program: &Program) -> Option<&'static str> {
+    let clocks = domains
+        .iter()
+        .flatten()
+        .filter_map(|projection| match projection.membership(program) {
+            Membership::Undecided {
+                clock_stopped: Some(clock),
+                ..
+            } => Some(clock),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    if clocks.iter().any(|clock| clock == "baseline") {
+        Some("baseline")
+    } else if clocks.is_empty() {
+        None
+    } else {
+        Some("domain")
+    }
+}
+
+/// `row`, an (implementation, program) row judged under the views that apply to the program,
+/// with every declared view of `implementation` in the declaration's order: its
+/// `outside-domain` row where `outside` has one, else its judged row where it has one.
+fn with_outside_rows(
+    row: &mut Value,
+    implementation: &ImplementationSection,
+    outside: &[Option<Value>],
+) {
+    let judged = row["views"].take();
+    let judged = judged.as_array().map_or(&[][..], Vec::as_slice);
+    let views = implementation
+        .views
+        .iter()
+        .zip(outside)
+        .filter_map(|(view, outside)| {
+            outside.clone().or_else(|| {
+                judged
+                    .iter()
+                    .find(|judged| judged["view"] == view.name.as_str())
+                    .cloned()
+            })
+        })
+        .collect::<Vec<_>>();
+    row["views"] = json!(views);
+}
+
+/// What stops the trace views of an answer from being compared.
+enum Trouble {
+    /// The answer's `observations` is malformed: the run failed.
+    Malformed(String),
+    /// The command fails: the refusal's reason and detail.
+    Command(&'static str, String),
+}
+
+/// [`compared`]'s document before its protocols are named; each value a snapshot view judged is
+/// pushed on `observed_values`.
+fn compared_selected(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+    vocabulary: Option<&dyn Vocabulary>,
+    subjects: Subjects<'_>,
+    observed_values: &mut Vec<SnapshotObserved>,
+) -> Value {
+    // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations in K
+    // text (`crate::own_vocabulary`); `front_end_compares` refuses the rest.
+    let own = OwnVocabulary::new(manifest);
+    if manifest.implementations.is_empty() {
+        return refused(
+            manifest,
+            "no-implementation",
+            "the manifest declares no [[implementation]]: nothing to compare".to_owned(),
+        );
+    }
+    if let Some(name) = options
+        .only
+        .iter()
+        .find(|name| !manifest.implementations.iter().any(|i| &i.name == *name))
+    {
+        return refused(
+            manifest,
+            "unknown-implementation",
+            format!(
+                "--only {name}: the manifest declares no implementation of this name (it \
+                 declares {})",
+                manifest
+                    .implementations
+                    .iter()
+                    .map(|i| format!("`{}`", i.name))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
+    }
+    let selected = manifest
+        .implementations
+        .iter()
+        .filter(|i| options.only.is_empty() || options.only.contains(&i.name))
+        .collect::<Vec<_>>();
+    if let Some(refusal) = selected
+        .iter()
+        .find_map(|implementation| front_end_compares(manifest, implementation, vocabulary).err())
+    {
+        return refused(manifest, refusal.reason, refusal.detail);
+    }
+    // `front_end_compares` admits an implementation without a vocabulary only on a K flow, where
+    // kink-flow's own front end compares it.
+    let front_end_given = vocabulary.is_some();
+    let vocabulary = vocabulary.unwrap_or(&own);
+    let Ok(root) = std::fs::canonicalize(&manifest.directory) else {
+        return refused(
+            manifest,
+            "manifest-directory",
+            "the manifest's directory is unavailable".to_owned(),
+        );
+    };
+    // An implementation's command and identity are a function of one build, beside the flow;
+    // the cases its requests state are read from the case root.
+    let cases = match case_root(manifest) {
+        Ok(cases) => cases,
+        Err(refusal) => return refused(manifest, "manifest-directory", refusal.detail),
+    };
+    // The pairs `agrees_with` declares whose two implementations are selected (`claims`).
+    let pairs = claims::selected_pairs(manifest, &selected);
+    let mut pair_verdicts = Vec::new();
+    let mut declared = Vec::new();
+    // Per selected implementation with a trace view: the channels its requests ask for and
+    // their shapes, which no program changes.
+    let mut traced = Vec::new();
+    // Per selected implementation, per view: the projection it names where that projection has
+    // a `domain`, which decides the programs the view applies to.
+    let mut domains = Vec::new();
+    for implementation in &selected {
+        domains.push(
+            implementation
+                .views
+                .iter()
+                .map(|view| {
+                    view.projection
+                        .as_deref()
+                        .and_then(|name| manifest.projection(name))
+                        .filter(|projection| projection.domain.is_some())
+                })
+                .collect::<Vec<_>>(),
+        );
+        // What of the declaration depends on the flow, before what depends on the definition.
+        if let Err(detail) = implementation.declaration(manifest.observe.as_ref()) {
+            return refused(
+                manifest,
+                "declaration",
+                format!("implementation `{}`: {detail}", implementation.name),
+            );
+        }
+        // A metric is stated in `metrics`, which only a protocol with metrics has.
+        if let Some((index, view)) = implementation
+            .views
+            .iter()
+            .enumerate()
+            .find(|(_, view)| metric_of(manifest, view).is_some())
+            && !implementation.protocol().is_some_and(Protocol::has_metrics)
+        {
+            return refused(
+                manifest,
+                "declaration",
+                format!(
+                    "implementation `{}`: views[{index}]: the view `{}` measures a metric, which \
+                     an answer of `{}` cannot state: declare `protocol = \"{}\"`",
+                    implementation.name,
+                    view.name,
+                    implementation.protocol,
+                    Protocol::V3.as_str()
+                ),
+            );
+        }
+        let front = without_metric_views(manifest, implementation);
+        if let Err(detail) = vocabulary.check(front.as_ref().unwrap_or(implementation)) {
+            return refused(
+                manifest,
+                "declaration",
+                format!("implementation `{}`: {detail}", implementation.name),
+            );
+        }
+        let channels = traced_channels(implementation, manifest.observe.as_ref());
+        traced.push(if channels.is_empty() {
+            None
+        } else {
+            match channel_shapes(vocabulary, &channels) {
+                Ok(shapes) => Some((channels, shapes)),
+                Err(detail) => {
+                    return refused(
+                        manifest,
+                        "declaration",
+                        format!("implementation `{}`: {detail}", implementation.name),
+                    );
+                }
+            }
+        });
+        let mut value = implementation.value();
+        match identity_of(&root, implementation) {
+            Ok(Some(sha256)) => value["identity"]["sha256"] = json!(sha256),
+            Ok(None) => {}
+            Err(detail) => return refused(manifest, "identity", detail),
+        }
+        declared.push(value);
+    }
+    // The committed answer records of the implementations that declare `answers`, read before
+    // the cache (`crate::answer_records`); a candidate's are none.
+    let (record_mode, corpus) = match subjects {
+        Subjects::Corpus(mode) => (mode, true),
+        Subjects::Candidates { .. } => (RecordMode::Read, false),
+    };
+    let mut records = Records::new(
+        record_mode,
+        &root,
+        manifest
+            .programs
+            .iter()
+            .map(|program| program.id.clone())
+            .collect(),
+        selected
+            .iter()
+            .zip(&declared)
+            .filter(|_| corpus)
+            .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
+    );
+    let (mut record, admitted) = admit_spec(manifest);
+    let Some((spec, mut inputs)) = admitted else {
+        return head(&record, None);
+    };
+    own.admitted(&spec);
+    // An end view's cells are named against the configuration once it is admitted.
+    if !front_end_given && let Some(detail) = own.undeclared_cell(selected.iter().copied()) {
+        return refused(manifest, "declaration", detail);
+    }
+    let mut inputs = inputs.session(&spec);
+    let cache = cache_directory(manifest, options.cache.as_deref());
+    let runner = match BaselineRunner::new(&spec, manifest) {
+        Ok(runner) => runner,
+        Err(error) => {
+            record.refusal = Some(runner_refusal(error));
+            return head(&record, None);
+        }
+    };
+    let update = update_results(&spec, manifest, &mut inputs, &runner, &cache, false, None);
+    let not_compared = spec.result.not_compared.clone();
+    // The result cache, which holds the definition traces, and the cache of the implementations'
+    // answers: one directory but for candidates ([`Subjects::Candidates`]).
+    let store = Store::new(&cache);
+    let answers = match subjects {
+        Subjects::Corpus(_) => Store::new(&cache),
+        Subjects::Candidates { answers } => Store::new(answers),
+    };
+    // kink's build where a baseline's result is a function of its key: the definition trace
+    // cache is on exactly where the result cache is.
+    let build = result_store(manifest.budget.backend_options()).ok();
+    // Every channel some selected implementation's trace view names, in `[observe]`'s order: a
+    // program's one value run reads them all.
+    let observed_channels = manifest
+        .observe
+        .iter()
+        .flat_map(ObserveSection::channel_names)
+        .filter(|name| {
+            traced
+                .iter()
+                .flatten()
+                .any(|(channels, _)| channels.iter().any(|channel| channel == name))
+        })
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let several_paths = NotCompared::SeveralPaths(SEVERAL_PATHS.to_owned());
+    // Whether the definition declares a `finished` end, without which an end off the stop of no
+    // declared `refused` class decides no acceptance ([`ends_acceptance_of`]).
+    let finished = vocabulary.declares_finished_end();
+    let second_protocol = selected
+        .iter()
+        .any(|implementation| implementation.protocol != PROTOCOL);
+    let mut document = head(&record, Some(update.spec_digest.to_string()));
+    let mut rows = Vec::new();
+    let mut programs = Vec::new();
+    for (program, row) in manifest.programs.iter().zip(&update.rows) {
+        programs.push(json!({
+            "id": program.id,
+            "class": row.row["class"],
+            "cause": row.row["cause"],
+            "cached": row.row["cached"],
+            "not_cached": row.row.get("not_cached"),
+            "cache_error": row.row.get("cache_error"),
+        }));
+        // The clock stopped the program's baseline run: it has no end on this host.
+        let baseline_stopped = crate::clock::baseline_stopped(&row.row);
+        let definition = definition_side(manifest, &runner, update.execution, program, row, &cache);
+        // Whether the definition accepts the program, which its acceptance views (and, where it
+        // refuses the program at every end, its end views) compare.
+        let acceptance = definition_acceptance(&definition, &row.row, finished);
+        // A program rejected before it runs states no end either: its end views ask whether the
+        // answer rejects it too.
+        let rejected_before_run = definition.rejected_before_run();
+        let refused_everywhere = rejected_before_run.is_some()
+            || matches!(definition, Definition::Ends { refused: true, .. });
+        // The request's parts every implementation shares: its inputs and the start, each
+        // read once.
+        let mut shared: Option<RequestParts> = None;
+        // The definition's observation record and the values of its channels, each read once,
+        // and only where an implementation with a trace view needs it.
+        let mut observed: Option<Observed> = None;
+        let mut values: Option<Result<Vec<ChannelValues>, ValuesRefusal>> = None;
+        // The rows of this program's (implementation, program) pairs start here, one per
+        // selected implementation; per pair, the rows of its views outside their domain.
+        let first = rows.len();
+        let mut outside = Vec::new();
+        // Each selected implementation's answer on the program, where a pair compares it.
+        let mut sides: Vec<claims::Side> = vec![None; selected.len()];
+        for (((implementation, declaration), shapes), domains) in
+            selected.iter().zip(&declared).zip(&traced).zip(&domains)
+        {
+            let declared_implementation: &ImplementationSection = implementation;
+            // The implementation is asked, and judged, under the views whose domain holds the
+            // program: the declaration itself where every view's does.
+            let (applying, applying_shapes, outside_rows) =
+                applying_views(implementation, domains, shapes, program, manifest);
+            let implementation = applying.as_ref().unwrap_or(*implementation);
+            // What the front end sees of it: its views but the metric views, which compare no
+            // cell.
+            let front = without_metric_views(manifest, implementation);
+            let front = front.as_ref().unwrap_or(implementation);
+            let shapes = applying_shapes.as_ref().unwrap_or(shapes);
+            outside.push(outside_rows);
+            let mut out = json!({
+                "implementation": implementation.name,
+                "program": program.id,
+                "required": implementation.has_required_view(),
+                "request_sha256": null,
+                "answer": null,
+                "cached": false,
+                "answer_source": null,
+                "failure": null,
+                "wall_ms": null,
+                "clock_stopped": null,
+                "views": [],
+            });
+            // No view applies to the program: nothing is asked.
+            if implementation.views.is_empty() {
+                rows.push(out);
+                continue;
+            }
+            let ends = match &definition {
+                Definition::None { class, cause } => {
+                    out["views"] = json!(definition_rows(implementation, class, cause.as_deref()));
+                    if baseline_stopped {
+                        out["clock_stopped"] = json!("baseline");
+                    }
+                    rows.push(out);
+                    continue;
+                }
+                // No trace view: nothing of the program is compared, and nothing is asked. An
+                // implementation of the first protocol is told so as it was before the second
+                // existed.
+                Definition::Prefix { cause } if shapes.is_none() => {
+                    out["views"] = if implementation.protocol().is_some_and(Protocol::has_traces) {
+                        json!(not_compared_rows(implementation, &no_end(implementation)))
+                    } else {
+                        json!(definition_rows(
+                            implementation,
+                            ResultClass::ComparablePrefix.as_str(),
+                            cause.as_deref()
+                        ))
+                    };
+                    if baseline_stopped {
+                        out["clock_stopped"] = json!("baseline");
+                    }
+                    rows.push(out);
+                    continue;
+                }
+                Definition::Prefix { .. } | Definition::Rejected { .. } => None,
+                Definition::Ends { ends, words, .. } => Some((ends, words)),
+            };
+            // The channels to ask for with their positions, or why the trace views are not
+            // compared on this program; `None` for an implementation without a trace view.
+            let trace = shapes.as_ref().map(|(channels, _)| {
+                if let Some(stage) = rejected_before_run {
+                    return Err(NotCompared::RejectedBeforeRun(format!(
+                        "the definition rejects the program before it runs (at `{}`): it has no \
+                         run, so no channel of it has an element to compare",
+                        stage.as_str()
+                    )));
+                }
+                let observed = observed.get_or_insert_with(|| {
+                    observed_record(manifest, &runner, update.execution, program, row, &cache)
+                });
+                match observed {
+                    Observed::Record(record) => {
+                        asked_channels(record, channels).map_err(NotCompared::Unreadable)
+                    }
+                    Observed::SeveralPaths => Err(several_paths.clone()),
+                    Observed::Unreadable(detail) => Err(NotCompared::Unreadable(detail.clone())),
+                }
+            });
+            let asked = trace.as_ref().and_then(|trace| trace.as_ref().ok());
+            let unasked = trace.as_ref().and_then(|trace| trace.as_ref().err());
+            let end_views = front.has_end_view();
+            // Some view asks for an answer whatever its trace: an end view or an acceptance
+            // view.
+            let answered_views = implementation.views.iter().any(|view| !view.is_trace());
+            // A program rejected before it runs has no end, and its end views are judged by
+            // acceptance.
+            if let Some(reason) = unasked
+                && ((ends.is_none() && rejected_before_run.is_none()) || !answered_views)
+            {
+                // No view can be compared, so nothing is asked: the trace views for their
+                // reason, an end view because the definition has no end.
+                let views = implementation.views.iter().map(|view| {
+                    let mut row = view_row(view);
+                    if view.is_trace() {
+                        not_compared_row(&mut row, reason);
+                    } else {
+                        not_compared_row(&mut row, &no_end(implementation));
+                    }
+                    row
+                });
+                out["views"] = json!(views.collect::<Vec<_>>());
+                rows.push(out);
+                continue;
+            }
+            let parts = shared.get_or_insert_with(|| {
+                request_parts(
+                    vocabulary,
+                    &mut inputs,
+                    &cases,
+                    program,
+                    row,
+                    rejected_before_run,
+                    selected.iter().any(|i| i.given == Given::Start),
+                )
+            });
+            let observe = asked
+                .zip(shapes.as_ref())
+                .map(|(asked, (_, shapes))| observe_value(shapes, asked));
+            let request = match parts {
+                Err(reason) => Err(reason.clone()),
+                Ok((typed, start)) => request(
+                    manifest,
+                    program,
+                    implementation,
+                    typed,
+                    start.as_ref(),
+                    observe,
+                ),
+            };
+            let request = match request {
+                Ok(request) => request,
+                Err(reason) => {
+                    if matches!(reason, NotCompared::ClockStopped(_)) {
+                        out["clock_stopped"] = json!("start");
+                    }
+                    out["views"] = json!(not_compared_rows(implementation, &reason));
+                    rows.push(out);
+                    continue;
+                }
+            };
+            let bytes = canonical_json(&request).into_bytes();
+            let request_sha256 = digest(&bytes);
+            out["request_sha256"] = json!(request_sha256);
+            let limit =
+                Duration::from_millis(implementation.time_ms.unwrap_or(manifest.budget.time_ms));
+            // Where the implementation names its build, the answer of an earlier run of the same
+            // build on the same request (module documentation); never for an implementation
+            // measured under a host-dependent metric, whose value is each run's alone.
+            let key = declaration["identity"]["sha256"]
+                .as_str()
+                .filter(|_| !measures_host(manifest, declared_implementation))
+                .map(|identity| AnswerKey::new(implementation, identity, &request_sha256));
+            // Its committed record first, then the cache, then a run.
+            let stored = key.as_ref().and_then(|key| {
+                records
+                    .read(&implementation.name, &program.id, key)
+                    .map(|stdout| (AnswerSource::Record, stdout))
+                    .or_else(|| {
+                        key.read(&answers)
+                            .map(|stdout| (AnswerSource::Cache, stdout))
+                    })
+            });
+            let source = stored
+                .as_ref()
+                .map_or(AnswerSource::Run, |(source, _)| *source);
+            out["answer_source"] = json!(source.as_str());
+            out["cached"] = json!(source != AnswerSource::Run);
+            let stdout = match stored {
+                Some((_, stdout)) => Ok(stdout),
+                None => run_process(&implementation.command, &root, bytes, limit).map(|ran| {
+                    out["wall_ms"] = json!(ran.wall_ms);
+                    ran.stdout
+                }),
+            };
+            let fresh = source == AnswerSource::Run;
+            // The answer a record may hold: one the protocol reads, or an `exhausted` one.
+            let mut readable = None;
+            let asks = Asked {
+                observe: asked.is_some(),
+                end_view: end_views,
+            };
+            let answer = stdout.and_then(|stdout| {
+                // Each answer is read by its implementation's protocol, so an answer of the
+                // second is never read as one of the first, nor the reverse.
+                // An `unavailable` answer is a failure here, before the cache is written: it is a
+                // fact of this host, which a host where the implementation is set up must not read.
+                let malformed = |detail| Failure::new("malformed", detail);
+                let read = match implementation.protocol() {
+                    Some(Protocol::V5) => read_answer_5(&stdout, asks),
+                    Some(Protocol::V4) => read_answer_4(&stdout, asks),
+                    Some(Protocol::V3) => read_answer_3(&stdout, asks).map_err(malformed),
+                    Some(Protocol::V2) => read_answer_2(&stdout, asks).map_err(malformed),
+                    _ => read_answer(&stdout).map(Stated::from).map_err(malformed),
+                };
+                // An `exhausted` answer is the build's answer to the request, its budget being
+                // the implementation's own: it is cached as every answer is, and gives no verdict.
+                if read
+                    .as_ref()
+                    .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
+                {
+                    if fresh && let Some(key) = &key {
+                        // A cache that cannot be written costs the next run a start, nothing else.
+                        key.write(&answers, &stdout);
+                    }
+                    readable = Some(stdout.clone());
+                }
+                let stated = read?;
+                if let Some(cells) = &stated.cells {
+                    vocabulary.read_answer(front, cells).map_err(|detail| {
+                        Failure::new("malformed", format!("`cells`: {detail}"))
+                    })?;
+                }
+                if let (Some(asked), Some(observations)) = (asked, &stated.observations) {
+                    stated_channels(observations, asked).map_err(|detail| {
+                        Failure::new("malformed", format!("`observations`: {detail}"))
+                    })?;
+                }
+                // A rejection's `refused` names a refusal of the definition, read in its
+                // vocabulary: its canonical document, which a lock row holds.
+                let refused =
+                    match &stated.end {
+                        StatedEnd::Rejected {
+                            refused: Some(refused),
+                            ..
+                        } => Some(vocabulary.read_refusal_of(front, refused).map_err(
+                            |detail| Failure::new("malformed", format!("`refused`: {detail}")),
+                        )?),
+                        _ => None,
+                    };
+                Ok((stated, refused))
+            });
+            match answer {
+                Err(failure) => {
+                    if failure.kind == "timeout" {
+                        out["clock_stopped"] = json!("implementation");
+                    }
+                    out["failure"] = failure.value();
+                    // A crash (a failure of kind `exit`: a failure status or a signal) on a
+                    // program whose acceptance the definition states disagrees on it (README
+                    // D1): the acceptance views judge it, the row keeps its failure.
+                    if failure.kind == "exit" {
+                        // A snapshot view of an `accepts` projection judges the crash as a
+                        // value of its own ([`snapshot::crashed`]).
+                        let snapshots = snapshot_rows(
+                            manifest,
+                            implementation,
+                            program,
+                            &Observation::Crash(&failure),
+                            observed_values,
+                        );
+                        let crashed = implementation
+                            .views
+                            .iter()
+                            .zip(snapshots)
+                            .filter_map(|(view, snapshot)| {
+                                snapshot.or_else(|| {
+                                    if view.accepts && snapshot_kind(manifest, view).is_none() {
+                                        crashed_row(view, &acceptance)
+                                    } else {
+                                        None
+                                    }
+                                })
+                            })
+                            .collect::<Vec<_>>();
+                        if !crashed.is_empty() {
+                            let decided = implementation.views.iter().all(|view| {
+                                !view.required
+                                    || crashed.iter().any(|row| row["view"] == view.name.as_str())
+                            });
+                            out["failure"]["decided"] = json!(decided);
+                            out["views"] = json!(crashed);
+                        }
+                    }
+                }
+                Ok((stated, refused)) => {
+                    if !pairs.is_empty() {
+                        sides[rows.len() - first] = Some((stated.clone(), refused.clone()));
+                    }
+                    // The trace views' side: the front end's comparison of the answer's
+                    // observations with the values of the definition's channels, which one
+                    // more run of the program's baseline reads, once per program.
+                    let side = match (unasked, asked, &stated.observations) {
+                        (Some(reason), ..) => Ok(Some(TraceSide::Not(reason))),
+                        (None, Some(asked), Some(observations)) => {
+                            let definition = values.get_or_insert_with(|| {
+                                let key = trace_key(
+                                    manifest,
+                                    build,
+                                    update.execution,
+                                    program,
+                                    row,
+                                    &cache,
+                                    &observed_channels,
+                                );
+                                value_run(
+                                    &runner,
+                                    &mut inputs,
+                                    program,
+                                    row,
+                                    observed.as_ref(),
+                                    &observed_channels,
+                                    key.as_ref(),
+                                    &store,
+                                )
+                            });
+                            match definition {
+                                Err(ValuesRefusal::SeveralPaths) => {
+                                    Ok(Some(TraceSide::Not(&several_paths)))
+                                }
+                                Err(ValuesRefusal::Capture(why)) => Err(Trouble::Command(
+                                    "trace-capture",
+                                    format!("trace-capture:{}: {why}", program.id),
+                                )),
+                                Ok(definition) => {
+                                    let question = TraceQuestion {
+                                        implementation,
+                                        channels: asked,
+                                        observations,
+                                        definition,
+                                    };
+                                    match judge_trace(vocabulary, &question) {
+                                        Err(detail) => Err(Trouble::Command(
+                                            "front-end",
+                                            format!(
+                                                "implementation `{}`, program `{}`: {detail}",
+                                                implementation.name, program.id
+                                            ),
+                                        )),
+                                        Ok(Err(detail)) => Err(Trouble::Malformed(detail)),
+                                        Ok(Ok(judged)) => Ok(Some(TraceSide::Judged {
+                                            judged,
+                                            asked,
+                                            definition,
+                                        })),
+                                    }
+                                }
+                            }
+                        }
+                        // An answer of `could-not-apply`, or an implementation with no trace
+                        // view.
+                        _ => Ok(None),
+                    };
+                    match side {
+                        Err(Trouble::Malformed(detail)) => {
+                            out["failure"] =
+                                Failure::new("malformed", format!("`observations`: {detail}"))
+                                    .value();
+                        }
+                        Err(Trouble::Command(reason, detail)) => {
+                            out["answer"] = stated.value();
+                            document["refusal"] = json!({
+                                "stage": "compare",
+                                "reason": reason,
+                                "detail": detail,
+                            });
+                        }
+                        Ok(side) => {
+                            out["answer"] = stated.value();
+                            // The refusal's comparison, where the answer names one and the
+                            // definition rejects the program.
+                            // What a snapshot stores of the answer: under `/5` on a K flow, its
+                            // refusal as kink read it, so that no spelling of one reason is
+                            // another value; every other answer as written.
+                            let observed_answer = match (&stated.end, &refused) {
+                                (StatedEnd::Rejected { message, .. }, Some(canonical))
+                                    if manifest.definition.is_none()
+                                        && implementation
+                                            .protocol()
+                                            .is_some_and(Protocol::has_k_text) =>
+                                {
+                                    Stated {
+                                        end: StatedEnd::Rejected {
+                                            message: message.clone(),
+                                            refused: Some(canonical.clone()),
+                                        },
+                                        ..stated.clone()
+                                    }
+                                }
+                                _ => stated.clone(),
+                            };
+                            let refusal = match (&stated.end, refused, ends) {
+                                (
+                                    StatedEnd::Rejected {
+                                        refused: Some(written),
+                                        ..
+                                    },
+                                    Some(canonical),
+                                    Some((ends, _)),
+                                ) if acceptance == Acceptance::Rejected => vocabulary
+                                    .judge_refusal(&RefusalQuestion {
+                                        refused: written,
+                                        ends,
+                                        not_compared: &not_compared,
+                                    })
+                                    .map(|judged| Some((canonical, judged))),
+                                // A program the definition rejects before it runs has no end,
+                                // so its rejection states no part of a declared class: an
+                                // answer's `refused` is compared with nothing (README D2).
+                                _ => Ok(None),
+                            };
+                            // Snapshot views judge the answer alone; the other views are judged
+                            // against the definition's side.
+                            let snapshots = snapshot_rows(
+                                manifest,
+                                implementation,
+                                program,
+                                &Observation::Answer(&observed_answer),
+                                observed_values,
+                            );
+                            let judged = without_snapshot_views(implementation, &snapshots);
+                            let rows = refusal.and_then(|refusal| {
+                                answered_rows(
+                                    vocabulary,
+                                    judged.as_ref().unwrap_or(implementation),
+                                    &stated,
+                                    ends,
+                                    &not_compared,
+                                    side,
+                                    Some(&AcceptanceSide {
+                                        definition: &acceptance,
+                                        refused_everywhere,
+                                        refusal: refusal.as_ref(),
+                                    }),
+                                )
+                                .map(|views| with_snapshot_rows(snapshots, views))
+                            });
+                            match rows {
+                                Ok(views) => {
+                                    out["views"] = json!(views);
+                                }
+                                Err(detail) => {
+                                    document["refusal"] = json!({
+                                        "stage": "compare",
+                                        "reason": "front-end",
+                                        "detail": format!("implementation `{}`, program `{}`: {detail}", implementation.name, program.id),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Its record, once the row has read the whole answer: a failure is never written.
+            if let (Some(key), Some(stdout)) = (&key, &readable) {
+                records.settle(&implementation.name, &program.id, key, source, stdout, &out);
+            }
+            rows.push(out);
+        }
+        debug_assert_eq!(rows.len(), first + selected.len());
+        for (((row, implementation), outside), domains) in rows[first..]
+            .iter_mut()
+            .zip(&selected)
+            .zip(outside)
+            .zip(&domains)
+        {
+            if let Some(outside) = outside {
+                with_outside_rows(row, implementation, &outside);
+            }
+            // A view whose domain membership the clock left undecided rests on a run the clock
+            // stopped: the pair's rows are not decided on this host (`keep`).
+            if row["clock_stopped"].is_null()
+                && let Some(clock) = domain_clock(domains, program)
+            {
+                row["clock_stopped"] = json!(clock);
+            }
+        }
+        if !pairs.is_empty() {
+            match claims::program_pairs(
+                manifest,
+                vocabulary,
+                &pairs,
+                &selected,
+                &program.id,
+                &rows[first..],
+                &sides,
+                &not_compared,
+            ) {
+                Ok(verdicts) => pair_verdicts.extend(verdicts),
+                Err(detail) => {
+                    document["refusal"] = json!({
+                        "stage": "compare",
+                        "reason": "front-end",
+                        "detail": format!("program `{}`: {detail}", program.id),
+                    });
+                }
+            }
+        }
+    }
+    // Each expected difference read against its verdict (`claims`); none names a candidate.
+    let differences = if corpus {
+        claims::with_differences(&selected, &mut rows)
+    } else {
+        Vec::new()
+    };
+    document["implementations"] = json!(declared);
+    document["programs"] = json!(programs);
+    if let Some(stop) = manifest.stop_value() {
+        document["stop"] = stop;
+    }
+    document["result"] = json!({"not_compared": not_compared});
+    // A flow without a selected pair or an expected difference has neither member.
+    let declares_pairs = !pairs.is_empty();
+    document["summary"] = summarized(
+        manifest,
+        &document["implementations"],
+        second_protocol,
+        &rows,
+        declares_pairs.then_some(pair_verdicts.as_slice()),
+        (!differences.is_empty()).then_some(differences.as_slice()),
+    );
+    if declares_pairs {
+        document[claims::PAIRS] = json!(pair_verdicts);
+    }
+    if !differences.is_empty() {
+        document["differences"] = json!(differences);
+    }
+    document["rows"] = json!(rows);
+    if let Some(records) = records.value() {
+        document["records"] = records;
+    }
+    if programs_failed(&update) && document["refusal"].is_null() {
+        document["cache_error"] = json!(true);
+    }
+    document
+}
+
+/// A compare document's `summary` over `rows`, the rows of the implementations `declared`
+/// (`implementations`, their declarations as the document states them), with the counts of
+/// `pairs` and `differences` where the document has those members (`None`: it has not).
+fn summarized(
+    manifest: &FlowManifest,
+    declared: &Value,
+    second_protocol: bool,
+    rows: &[Value],
+    pairs: Option<&[Value]>,
+    differences: Option<&[Value]>,
+) -> Value {
+    let declarations = json!({
+        "implementations": declared,
+        "projections": manifest.projections_value(),
+    });
+    let snapshots = snapshot_views(&declarations);
+    let metrics = metric_views(&declarations);
+    let mut summary = summary(rows, second_protocol, &snapshots, &metrics);
+    let [pair_counts, difference_counts] = claims::counts(pairs, differences);
+    if let Some(counts) = pair_counts {
+        summary[claims::PAIRS] = counts;
+    }
+    if let Some(counts) = difference_counts {
+        summary["differences"] = counts;
+    }
+    summary
+}
+
+/// `compare` of `manifest`'s programs, candidates `admit --compare` asks about, no corpus cases
+/// ([`crate::candidates`]): compare's own run with `cache` as its result cache (admit's scratch,
+/// whose records of the candidates' baselines admit's coverage wrote), caching the answers in
+/// `answers` (the flow's cache, read and written as `compare` reads and writes it), and reading
+/// and writing no committed answer record and no expected difference ([`Subjects::Candidates`]).
+/// [`program_part`] gives what it says of each candidate.
+pub(crate) fn candidates(
+    manifest: &FlowManifest,
+    cache: &Path,
+    answers: &Path,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Value {
+    let options = CompareOptions {
+        cache: Some(cache.to_path_buf()),
+        ..CompareOptions::default()
+    };
+    compared(
+        manifest,
+        &options,
+        vocabulary,
+        Subjects::Candidates { answers },
+        &mut Vec::new(),
+    )
+}
+
+/// What `document`, a compare document of `manifest`, says of `program`: `{rows, pairs,
+/// summary}`, its rows and its pair verdicts as the document states them (`pairs` empty where
+/// the document has none), and the document's `summary` counted over them alone. No verdict of
+/// a program depends on another's, so the part is what a compare of `program` alone gives.
+pub(crate) fn program_part(manifest: &FlowManifest, document: &Value, program: &str) -> Value {
+    let of = |member: &str| {
+        document[member]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|entry| entry["program"] == program)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let rows = of("rows");
+    let pairs = of(claims::PAIRS);
+    let differences = of("differences");
+    let summary = summarized(
+        manifest,
+        &document["implementations"],
+        document.get("protocols").is_some(),
+        &rows,
+        document.get(claims::PAIRS).map(|_| pairs.as_slice()),
+        document.get("differences").map(|_| differences.as_slice()),
+    );
+    json!({"rows": rows, "pairs": pairs, "summary": summary})
+}
+
+/// Whether a program's record could not be written (its row's `cache_error`), which fails the
+/// command as it fails `coverage`.
+pub(crate) fn programs_failed(update: &crate::results::ResultsUpdate) -> bool {
+    update.rows.iter().any(|row| {
+        row.row["cache_error"]
+            .as_str()
+            .is_some_and(|error| error != crate::results::RESULT_CACHE_NO_BUILD)
+    })
+}
+
+/// A program's typed inputs and, where some implementation is given it, its start or why it has
+/// none ([`request_parts`]); `Err` when its inputs have no document: why no view is compared.
+type RequestParts = Result<(Value, Option<Result<Value, NotCompared>>), NotCompared>;
+
+/// The request's typed inputs and, where some selected implementation is given it, the start
+/// (or why it has none), for `program`; `Err` when its inputs have no document. `rejected` is
+/// the stage at which the definition rejects the program before it runs, if it does: it then
+/// has no start, and, rejected at `input`, its inputs no document where the front end writes
+/// none, which no view needs to fail on.
+fn request_parts(
+    vocabulary: &dyn Vocabulary,
+    inputs: &mut crate::admit::InputSession<'_>,
+    cases: &crate::manifest::CaseRoot,
+    program: &Program,
+    row: &ProgramRow,
+    rejected: Option<RejectedStage>,
+    start: bool,
+) -> RequestParts {
+    let mut files = cases.case_files(program);
+    let typed = vocabulary
+        .inputs(program, &mut files)
+        .map_err(|detail| no_inputs(rejected, &detail))?;
+    if !start {
+        return Ok((typed, None));
+    }
+    if let Some(stage) = rejected {
+        return Ok((typed, Some(Err(no_start(stage)))));
+    }
+    let test = match (&row.test, &row.inputs) {
+        (Some(test), _) => Ok(test.clone()),
+        (None, Some(case)) => inputs
+            .test_case(program, case)
+            .map_err(|refusal: AdmissionRefusal| refusal.detail),
+        (None, None) => Err("the program's inputs cannot be read".to_owned()),
+    };
+    let unreadable = |detail| {
+        NotCompared::Unreadable(format!("the definition's start has no document: {detail}"))
+    };
+    let start = match test.and_then(|test| inputs.start(&test)) {
+        Ok(Some(state)) => vocabulary.start(&state).map_err(unreadable),
+        // The clock only cancels: a start it stopped is no answer on this host.
+        Ok(None) => Err(NotCompared::ClockStopped(
+            "the clock (budget.time_ms) stopped the definition's depth-0 run: its start is not \
+             known on this host"
+                .to_owned(),
+        )),
+        Err(detail) => Err(unreadable(detail)),
+    };
+    Ok((typed, Some(start)))
+}
+
+/// Why no view of a program whose inputs the front end writes no document of (`detail`) is
+/// compared: the definition rejects a program rejected at `input` (`rejected`) for the value the
+/// request would carry, which no view needs to fail on (`rejected-before-run`); any other
+/// program's inputs decoded at admission, so their having no document is the front end's fault
+/// (`unreadable`).
+pub(super) fn no_inputs(rejected: Option<RejectedStage>, detail: &str) -> NotCompared {
+    match rejected {
+        Some(RejectedStage::Input) => NotCompared::RejectedBeforeRun(format!(
+            "the definition rejects the program's input before it runs (at `input`), so the \
+             request has no document of it: {detail}"
+        )),
+        _ => NotCompared::Unreadable(format!("the program's inputs have no document: {detail}")),
+    }
+}
+
+/// Why an implementation given `start` is not asked about a program the definition rejects
+/// before it runs (at `stage`): it has no start.
+pub(super) fn no_start(stage: RejectedStage) -> NotCompared {
+    NotCompared::RejectedBeforeRun(format!(
+        "the definition rejects the program before it runs (at `{}`): it has no start to give an \
+         implementation given `start`",
+        stage.as_str()
+    ))
+}
+
+/// The request to `implementation` for `program`: `{protocol, program, inputs, stop, start,
+/// observe}`, `protocol` the implementation's, `program` the program's id but in a request of
+/// [`Protocol::V5`], which names no program, `stop` the corpus's count for the program where
+/// it has a `[stop]`, `start` where the implementation is given it, and `observe`
+/// ([`observe_value`]) where a trace is asked of it, which only a request of [`Protocol::V2`]
+/// is. A request of [`PROTOCOL`] is what it was before a second protocol existed.
+pub(super) fn request(
+    manifest: &FlowManifest,
+    program: &Program,
+    implementation: &ImplementationSection,
+    typed: &Value,
+    start: Option<&Result<Value, NotCompared>>,
+    observe: Option<Value>,
+) -> Result<Value, NotCompared> {
+    let mut request = Map::new();
+    request.insert("protocol".into(), json!(implementation.protocol));
+    // A request of `/5` names no program: an answer is a function of what the request states,
+    // and the id is the corpus's name for the program, which no answer may depend on.
+    if implementation
+        .protocol()
+        .is_none_or(Protocol::names_program)
+    {
+        request.insert("program".into(), json!(program.id));
+    }
+    request.insert("inputs".into(), typed.clone());
+    if let Some(stop) = &manifest.stop {
+        request.insert(
+            "stop".into(),
+            json!({"count": program.stop_count.unwrap_or(stop.count).get()}),
+        );
+    }
+    if implementation.given == Given::Start {
+        match start {
+            Some(Ok(start)) => {
+                request.insert("start".into(), start.clone());
+            }
+            Some(Err(reason)) => return Err(reason.clone()),
+            None => {
+                return Err(NotCompared::Unreadable(
+                    "the definition's start was not read".to_owned(),
+                ));
+            }
+        }
+    }
+    if let Some(observe) = observe {
+        request.insert("observe".into(), observe);
+    }
+    Ok(Value::Object(request))
+}
