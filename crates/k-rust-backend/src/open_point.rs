@@ -232,6 +232,11 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t13-fn-no-equation",
         choice: Choice::Undecided,
     },
+    Parameter {
+        name: "start-counter",
+        entry: "kk:t439-kompiled-start",
+        choice: Choice::Default("initializer-value"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
