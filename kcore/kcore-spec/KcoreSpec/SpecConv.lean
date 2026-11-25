@@ -1227,12 +1227,45 @@ def convSentences (k : Kore.Definition) : List Item :=
   domainSentences k ++
   sortedStepItems
 
+/-- The declaration carries the nullary attribute `function{}()` of kk:t244-eq-many-valued-no-functional [ruling.kore] (5). -/
+def hasFunctionBound (d : SymDecl) : Bool :=
+  d.attrs.any fun a => a.head.ident.name == "function" && a.sorts.isEmpty && a.args.isEmpty
+
+/-- kk:t244-eq-many-valued-no-functional [ruling.kore] (5), quoting user_manual.md:540–544, bounds a function application
+at each tuple of elements by one result. The declaration's sort variables range over all instances.
+The predicate sort R is fresh even when the declaration itself binds a parameter named R. -/
+def functionBoundAxiom (d : SymDecl) : Kore.Axiom :=
+  let R := freshR d.params
+  let app := appD d (argVars "X" d.args)
+  let y₁ := evP "Y1" d.result
+  let y₂ := evP "Y2" d.result
+  ⟨R :: d.params, .implies (.var R)
+    (.and (.var R) [.in d.result (.var R) y₁ app, .in d.result (.var R) y₂ app])
+    (.equals d.result (.var R) y₁ y₂), []⟩
+
+/-- One universally guarded bound for each qualifying symbol or hooked-symbol declaration. -/
+def functionBoundItems (k : Kore.Definition) : List Item :=
+  ((symDecls k).filter hasFunctionBound).map fun d =>
+    readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)
+
 /-- The text's theory: its kept written sentences, the conventions, the schemas of t405's hooks
 and of t34 (2)(c)'s distinct collections (`hookSpec`, infinite), and the closure at every sort of the text that reads no App'
-(`closureSchema`). -/
+(`closureSchema`).
+The encoding includes `dvArityAll` because KORE assigns `\dv{S}(L)` sort S: "`\dv{S}(#String) : S`"
+(haskell-backend/docs/kore-implicits.md:59-63, the KORE text the catalogue reads), and a pattern of
+sort S denotes a subset of S's carrier (introduction-to-matching-logic.tex:707-710). Every spelling
+must therefore denote inside S, including spellings absent from the text: the finite listing of
+written spellings admitted AML interpretations that encode no sorted model (L29's countermodel,
+SchemaObligations.lean). Arity only; one element per literal is t405 (3)'s, where it rules. -/
 def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨
-    closureSchema k .appliedBlocks true φ
+    closureSchema k .appliedBlocks true φ ∨ KoreAML.dvArityAll φ ∨
+    ∃ it ∈ functionBoundItems k, it.pat = φ
+
+theorem specFull_functionBound {k : Kore.Definition} {d : SymDecl}
+    (hd : d ∈ symDecls k) (hf : hasFunctionBound d = true) :
+    specFull k (readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)).pat :=
+  .inr (.inr (.inr (.inr ⟨_, List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, hf⟩, rfl⟩, rfl⟩)))
 
 /-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four;
 kk:t214-eq-nonexec-owise's two. -/
@@ -1384,7 +1417,7 @@ theorem closureSchema_noRule (k : Kore.Definition) (S : Kore.KSort)
     specFull k (axiomItem k ⟨0, "kk:t02-step-successors",
       ⟨[], .implies S (.next S (ev "Y" S)) (.bottom S), []⟩⟩).pat := by
   have hfree : closureFree (rules k) S = true := by simp [closureFree, h]
-  exact Or.inr (Or.inr ⟨S, hS, Or.inr ⟨_, hfree, closureAxiom_of_noRules _ .appliedBlocks _ h, rfl⟩⟩)
+  exact Or.inr (Or.inr (Or.inl ⟨S, hS, Or.inr ⟨_, hfree, closureAxiom_of_noRules _ .appliedBlocks _ h, rfl⟩⟩))
 
 /-- The closure at a sort of the text, where it is formed and reads no App', is in the text's
 theory: at the sorts with rules too. -/
@@ -1392,7 +1425,7 @@ theorem closureSchema_specFull (k : Kore.Definition) (S : Kore.KSort)
     (hS : groundSort k.sortDecls S = true) (hfree : closureFree (rules k) S = true)
     {ax : Kore.Axiom} (h : closureAxiom? (rules k) .appliedBlocks S = some ax) :
     specFull k (axiomItem k ⟨0, "kk:t02-step-successors", ax⟩).pat :=
-  Or.inr (Or.inr ⟨S, hS, Or.inr ⟨ax, hfree, h, rfl⟩⟩)
+  Or.inr (Or.inr (Or.inl ⟨S, hS, Or.inr ⟨ax, hfree, h, rfl⟩⟩))
 
 /-- `stepOpen` and `stepUnformed` part the pending rule and closure sentences. -/
 theorem stepOpen_no_unformed (k : Kore.Definition) :
