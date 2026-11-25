@@ -7,6 +7,7 @@ mod instance_normal;
 mod ite;
 pub mod nesting;
 mod observation;
+mod owise_premise;
 mod priority_conjunct;
 mod verify;
 

@@ -415,8 +415,9 @@ pub enum SimplificationError {
     /// with an element in common depends on hook-at-declared-sort
     /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice, or an
     /// application an equation holding an out-of-range machine-integer literal may rewrite
-    /// (mint-literal-out-of-range). It names the parameter instead of answering `\bottom` or a
-    /// value, which may differ between the readings.
+    /// (mint-literal-out-of-range), or an application an `owise` equation applies to where a
+    /// non-executable equation of its function may match (equation-nonexecutable-beside-owise,
+    /// `scan`). It names the parameter instead of answering `\bottom` or a value.
     OpenPoint {
         point: crate::open_point::OpenPoint,
         term: Term,

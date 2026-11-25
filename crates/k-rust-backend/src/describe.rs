@@ -495,6 +495,11 @@ fn open_point_what(point: crate::open_point::OpenPoint) -> &'static str {
         "mint-literal-out-of-range" => {
             "an equation holding a machine-integer literal its width cannot hold may apply here"
         }
+        "equation-nonexecutable-beside-owise" => {
+            "an owise equation applies here where a non-executable equation of its function may \
+             match, and whether that equation takes part in the order of the function's equations \
+             is kk:t214-eq-nonexec-owise's open point"
+        }
         _ => "a step whose successors depend on the parameter",
     }
 }

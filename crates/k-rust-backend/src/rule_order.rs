@@ -22,9 +22,12 @@
 //! two meeting axioms takes its own parameter's choice, the readings combine as the two choices
 //! do, and nothing further is chosen.
 //!
-//! An owise function equation ranks owise's 200 beside its function's other equations, as K's
-//! text gives it (kk:t211, kk:t248): after every sibling below 200, unordered against a sibling of
-//! 200, before a sibling above 200.
+//! An owise function equation has owise's number 200 beside its function's other equations
+//! (kk:t12-eq-priority-owise): after every sibling below 200. Its written premise is kept
+//! (kk:t426-eq-owise-beside-numbered-sibling (6)): one that states exactly that no executable
+//! sibling applies is discharged by trying the equation after every sibling group, a sibling of
+//! 200 or above included (kk:t211, kk:t248), and any other is evaluated as written
+//! (`owise_premise`).
 //!
 //! The rewrite axioms of a sort with sort parameters stand for their instances, which this check
 //! does not form; they are left out of it.

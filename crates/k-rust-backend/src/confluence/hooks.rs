@@ -841,8 +841,8 @@ pub(crate) fn replace_symbols(definition: &BackendDefinition) -> Vec<Arc<Symbol>
             } else {
                 return None;
             };
-            // A lower number is tried first: row A strictly before row B.
-            (a.attributes.priority < b.attributes.priority).then(|| Arc::clone(symbol))
+            // A lower rank is tried first: row A strictly before row B.
+            (a.rank() < b.rank()).then(|| Arc::clone(symbol))
         })
         .collect()
 }

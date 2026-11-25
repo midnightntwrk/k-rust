@@ -378,7 +378,7 @@ impl<'d> Search<'d> {
             return false;
         };
         groups
-            .range(..rule.attributes.priority)
+            .range(..rule.rank())
             .flat_map(|(_, rules)| rules)
             .filter(|other| other.attributes.executable && !symbolic(other))
             .all(|other| self.matches(other, redex) == Some(false))

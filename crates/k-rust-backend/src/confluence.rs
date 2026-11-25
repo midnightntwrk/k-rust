@@ -3226,9 +3226,7 @@ fn check_pass(
         for (position, subterm) in inner_positions(&equation.rule.lhs) {
             let index = term_index(&subterm);
             for second in context.candidates(&index) {
-                if switches.separate_inner_by_priority
-                    && second.attributes.priority != equation.rule.attributes.priority
-                {
+                if switches.separate_inner_by_priority && second.rank() != equation.rule.rank() {
                     continue;
                 }
                 // A pair at an argument whose second equation is rooted at a symbol a gate site

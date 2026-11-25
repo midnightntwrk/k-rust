@@ -3249,7 +3249,7 @@ impl BackendDefinition {
             }
         }
 
-        let (classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
+        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
             axioms
                 .iter()
                 .zip(axiom_sentences)
@@ -3306,6 +3306,11 @@ impl BackendDefinition {
         // law of its function (`injective`, an overload): the provider does not state it.
         let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
         let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts);
+        // The premises of the `owise` function equations, read against their functions' other
+        // equations (`owise_premise`): discharged by the function's order, or evaluated as
+        // written. Each `owise` equation beside a non-executable sibling its premise does not
+        // name keeps that sibling's left-hand side (`rule::NonexecutableSiblings`).
+        let nonexecutable_marks = crate::owise_premise::read_premises(&mut classified_axioms);
         let mut result = Self {
             main_module: main_module.into(),
             modules: ordered
@@ -3351,18 +3356,71 @@ impl BackendDefinition {
             normal_form_catalog: OnceLock::new(),
             hooks,
         };
+        // A non-executable sibling an `owise` equation's premise does not name is internalized
+        // for its left-hand side alone, and kept beside that equation; it is never applied.
+        let nonexecutable = nonexecutable_marks
+            .iter()
+            .map(|(&owise, siblings)| {
+                let mut kept = crate::rule::NonexecutableSiblings {
+                    rules: Vec::new(),
+                    unread: false,
+                };
+                for &sibling in siblings {
+                    match internalize_axiom(
+                        &result,
+                        &result.classified_axioms[sibling],
+                        &axiom_sentences[sibling],
+                    ) {
+                        Ok(rules) => {
+                            for rule in rules {
+                                if let InternalizedRule::Term(RuleKind::Function, mut rule) = rule {
+                                    rule.computed_attributes.left_side_key =
+                                        crate::matching::LeftSideKey::of(&result, &rule.lhs);
+                                    kept.rules.push(Arc::new(rule));
+                                }
+                            }
+                        }
+                        Err(_) => kept.unread = true,
+                    }
+                }
+                (owise, Arc::new(kept))
+            })
+            .collect::<BTreeMap<_, _>>();
         let rules = result
             .classified_axioms
             .iter()
             .zip(axiom_sentences)
-            .filter(|(axiom, _)| match axiom {
+            .enumerate()
+            .filter(|(_, (axiom, _))| match axiom {
                 ClassifiedAxiom::Rewrite { attributes, .. }
                 | ClassifiedAxiom::Function { attributes, .. }
                 | ClassifiedAxiom::Simplification { attributes, .. }
                 | ClassifiedAxiom::Ceil { attributes, .. } => attributes.executable,
             })
-            .map(|(axiom, sentence)| internalize_axiom(&result, axiom, &sentence))
-            .collect::<Result<Vec<_>, _>>()?
+            .map(|(index, (axiom, sentence))| {
+                let mut rules = internalize_axiom(&result, axiom, &sentence)?;
+                let ranked_after_siblings = matches!(
+                    axiom,
+                    ClassifiedAxiom::Function {
+                        premise: Some(crate::rule::EquationPremise {
+                            reading: crate::rule::PremiseReading::Discharged {
+                                after_siblings: true
+                            },
+                            ..
+                        }),
+                        ..
+                    }
+                );
+                let siblings = nonexecutable.get(&index);
+                for rule in &mut rules {
+                    if let InternalizedRule::Term(RuleKind::Function, rule) = rule {
+                        rule.computed_attributes.ranked_after_siblings = ranked_after_siblings;
+                        rule.computed_attributes.nonexecutable_siblings = siblings.cloned();
+                    }
+                }
+                Ok(rules)
+            })
+            .collect::<Result<Vec<_>, DefinitionError>>()?
             .into_iter()
             .flatten();
         let mut predicate_rules = Vec::new();

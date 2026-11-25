@@ -237,6 +237,29 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             })
         })? {
             GroupScan::Applied((result, rule)) => {
+                // An `owise` equation beside a non-executable sibling its premise does not
+                // exclude (kk:t214-eq-nonexec-owise): where that sibling may match the
+                // application, whether the `owise` equation states its value there rests on
+                // equation-nonexecutable-beside-owise, an undecided point, and the evaluation
+                // stops there in both modes; work no run answers with leaves the application
+                // undecided. Where no such sibling may match, the equation applies.
+                if let Some(siblings) = &rule.computed_attributes.nonexecutable_siblings
+                    && siblings.may_match(definition, term)
+                {
+                    let point = crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
+                    match crate::open_point::answer(point, &[]) {
+                        crate::open_point::Answer::Open => {
+                            return Err(super::SimplificationError::OpenPoint {
+                                point,
+                                term: term.clone(),
+                            }
+                            .into());
+                        }
+                        crate::open_point::Answer::Read | crate::open_point::Answer::Withhold => {
+                            return Ok(TheoryScan::Blocked);
+                        }
+                    }
+                }
                 // A function application is decided by the first group that applies or blocks;
                 // a lemma states nothing about the lemmas after it.
                 if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
