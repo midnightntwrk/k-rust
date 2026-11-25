@@ -71,7 +71,7 @@ subject = "#Bottom inside a rule's right side (go(X) => pair(f(X), #Bottom), c()
 found = "K1b triage, items X22 and X112 (k-semantics-core findings/work/k1b-triage.md, section 6)"
 ruling = "kk:t308-rule-rhs-bottom-inside"
 reason = "kompile delivers the text, and the encoder refuses it at its first existential right side (tools/korek.py: right side of a rule under \\exists), and would refuse the rule of go at \\bottom (connective in a term), so there is no kore.pgm."
-trigger = "an encoding of an empty right side (\\bottom under applications, and an existential right side with its ensures), so that a case can put go(n) and e() having no successor to an implementation; kk:t127-rule-rhs-bottom's go(_) => #Bottom is the same point at the top of the right side."
+trigger = "an encoding of an empty right side (\\bottom under applications, and an existential right side with its ensures), so that a case can put go(n) and e() having no successor to an implementation; kk:t127-rule-rhs-bottom's go(_) => #Bottom is the same point at the top of the right side: the rule gives go(n) ~> K no successor, and the configuration still exists, the rule's axiom entering the theory restricted to the instances whose result has a value (kk:t02-step-successors [ruling.kore] (3))."
 
 [[edge]]
 id = "k1b-rhs-open-under-fn"
