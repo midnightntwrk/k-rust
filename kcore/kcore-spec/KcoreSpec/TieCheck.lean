@@ -23,8 +23,8 @@
   **The tie per part** (lane L3c, `own_split`). `Γown` is its sound part `ΓownSound` (the own
   premises of `Γc` but the fallback), its own fallback premises and its own closure.
   `tieCheckSound` checks the sound part's items only (`partsSound`), `closurePass` the closure's
-  item (family 1's `closureOK`, or the closure family's `closureEntailed`, whose soundness is
-  ClosureEntail.lean's), and `tieCheckComplete`, both, is `tieCheck` (`tieCheckComplete_eq`).
+  item (family 1's `closureOK`, or the closure family's `closureEntailed` and `closureMatched`,
+  whose soundness is ClosureEntail.lean's and ClosureMatch.lean's), and `tieCheckComplete`, both, is `tieCheck` (`tieCheckComplete_eq`).
   `tieForwardSound_of`: under
   `SchemaDvArity` and `SchemaDomains`, a model of the text's theory is one of `ΓownSound`; with
   `SchemaFallback`, of `ΓownC`, `Γown` without the closure (`ownC_of_tieCheckSound`).
@@ -56,6 +56,7 @@ import KcoreSpec.Rename
 import KcoreSpec.ConsEntail
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
+import KcoreSpec.ClosureCheck
 import Std.Data.HashMap
 
 set_option autoImplicit false
@@ -506,6 +507,7 @@ inductive Checker where
   | renLe
   | consEntailed
   | closureEntailed
+  | closureMatched
   deriving Repr, DecidableEq
 
 def Checker.name : Checker → String
@@ -513,6 +515,7 @@ def Checker.name : Checker → String
   | .renLe => "renLe"
   | .consEntailed => "consEntailed"
   | .closureEntailed => "closureEntailed"
+  | .closureMatched => "closureMatched"
 
 /-- The first source, in order, with a sentence that certifies `q`, and the checker (`renEq`
 preferred within a source). With the written sentences first, a reading is named only where no
@@ -761,12 +764,8 @@ def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) 
 /-! ### The closure family's checker
 
 Its soundness (`ClosureEntail.closureEntailed_sound`) is in ClosureEntail.lean, above the modules
-of the sorted step and of the sort bridge; only what `tieCheck` computes is here. -/
-
-/-- Each declared sort's parameters are pairwise distinct (`SortBridge.ParamsDistinct`, decided). A
-text the reader accepts passes (`ClosureEntail.paramsDistinctB_of_read`). -/
-def paramsDistinctB (ds : List KoreAML.SortDecl) : Bool :=
-  ds.all fun d => decide (d.params.map KoreAML.sortVarKey).Nodup
+of the sorted step and of the sort bridge; only what `tieCheck` computes is here and in
+ClosureCheck.lean (the gates, `paramsDistinctB` among them, and the match). -/
 
 /-- **The closure's checker, at a text with no rule**: each declared sort's parameters distinct and
 no rule in the text. No step then lies in any sort of the text, so the closure holds whatever its
@@ -779,18 +778,34 @@ def closureOK (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.
     (c : Semantics) : Bool :=
   itemOK (kgroups (groups Rs Cs k)) (consIndex c) k c (stepClosureItem c)
 
-/-- **The closure's item passes**: by family 1 (`closureOK`) or by the closure family
-(`closureEntailed`). -/
+/-- **The closure's checker, at a text with rules**: inside the family's gates
+(`ClosureEntail.gates`: distinct parameters, every rule at the top cell's sort with no sort
+variable, spec's closure at that sort in the theory under the chosen readings), each disjunct of
+spec's closure at the top cell's sort is inside one of Γ's (`ClosureEntail.topMatch`). Sound by
+`ClosureEntail.sat_stepClosure` and `ClosureEntail.topMatch_sound`. -/
+def closureMatched (Cs : List Spec.ConvReading) (k : Kore.Definition) (c : Semantics) : Bool :=
+  ClosureEntail.gates Cs k c && ClosureEntail.topMatch k c
+
+/-- **The closure's item passes**: by family 1 (`closureOK`) or by the closure family, at a text
+with no rule (`closureEntailed`) or by the match at the top cell's sort (`closureMatched`). -/
 def closurePass (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
-  closureOK Rs Cs k c || closureEntailed k
+  closureOK Rs Cs k c || closureEntailed k || closureMatched Cs k c
 
-/-- The closure item's witness: family 1's, else the closure family's, from spec. -/
-def closureWitness (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
-    (c : Semantics) : Option (String × Checker) :=
+/-- The source of spec's closure at the top cell's sort: `spec` where no rule there has a
+competitor (`Spec.closureFree`), else the reading that states it. -/
+def closureSource (k : Kore.Definition) (c : Semantics) : String :=
+  if Spec.closureFree (Spec.rules k) (srtOf c topCellSort) then "spec"
+  else Spec.ConvReading.appliedRuleBlocks.key
+
+/-- The closure item's witness: family 1's, else the closure family's, from spec's closures. -/
+def closureWitness (G : List (String × List KP)) (X : ConsIndex) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) : Option (String × Checker) :=
   match witnessItem G X (stepClosureItem c) with
   | some w => some w
-  | none => if closureEntailed k then some ("spec", .closureEntailed) else none
+  | none =>
+    if closureEntailed k then some ("spec", .closureEntailed)
+    else if closureMatched Cs k c then some (closureSource k c, .closureMatched) else none
 
 /-- **The forward tie's checker**, under the chosen finite readings `Rs` and `Cs`: the detached
 names are detached (`detachedB`), every own item of the finite part but the closure is certified by
@@ -835,10 +850,10 @@ theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.Conv
 theorem closurePass_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
     closurePass Rs Cs k c = (!own k c (stepClosureItem c).pat ||
-      (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) k c).isSome) := by
+      (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) Cs k c).isSome) := by
   simp only [closurePass, closureOK, itemOK, ← witnessItem_isSome, closureWitness]
   cases witnessItem (kgroups (groups Rs Cs k)) (consIndex c) (stepClosureItem c) <;>
-    cases closureEntailed k <;> simp
+    cases closureEntailed k <;> cases closureMatched Cs k c <;> simp
 
 /-- `tieCheck` part by part, through the witnesses `tiecount` reports: the sound parts' items by
 `witnessItem`, the closure's by `closureWitness`. -/
@@ -848,7 +863,7 @@ theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadi
       p.2.all fun it => !own k c it.pat ||
         (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) it).isSome) &&
       (!own k c (stepClosureItem c).pat ||
-        (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) k c).isSome)) := by
+        (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) Cs k c).isSome)) := by
   rw [← closurePass_eq_witness, ← tieCheckSound_eq_witness]
   rfl
 

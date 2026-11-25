@@ -249,32 +249,4 @@ theorem sorted_of_specFull {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k
     (sat_domain hD).mp (hI _ (specFull_sortedStep k (by simp))),
     (sat_carried hD).mp (hI _ (specFull_sortedStep k (by simp)))⟩
 
-/-! ## The gate of a closure family -/
-
-/-- **Every rule of the text is written at the sort `C`, with no sort variable.** The gate of a
-certifier of Γ's closure (`Faithful.stepClosureItem`), `C` the top cell's sort as the reader names
-it (`srtOf c topCellSort`).
-
-Why a gate (lane L24b, the (G) check; `test/StepSortG.lean` exhibits it). The reader takes a
-`\rewrites{S}` axiom as a rule at any sort `S`: it checks the right side's operands against `S`
-(`rhsOperandSort`) and never compares `S` with the top cell's sort. `Faithful.prioRuleK` then
-writes every rule at the top cell's sort, in Γ's rule item and in the closure's disjunct. On the
-catalogue's `empty-module` with the one rule `\rewrites{SortBool}(true, false)` added, as
-`KoreAML.Print.item` prints the sentences:
-- spec states the rule and the closure at `SortBool`: `true ∧ ⊤[Bool] … → •(false ∧ ⊤[Bool])`;
-- Γ states `∀y. •y ⊆ (true ∧ ⊤[SortGeneratedTopCell] ∧ … ∧ y ∈ (false ∧ ⊤[SortGeneratedTopCell]))`.
-Read off those sentences, not proved in Lean: spec's rule sentence makes `true` step to `false`,
-so Γ's closure fails in every model of spec where `true` is outside the top cell's carrier. No
-sentence of spec puts it inside; no such model is constructed here (main has no model of
-`specFull`), and spec does not state the carriers of two sorts disjoint. On that condition Γ's item
-is not entailed, the reader's Γ is wrong on such a text ((G)), and a closure family must not
-certify it. Inside the gate no rule's sort differs from the sort Γ writes it at; that each disjunct
-of Γ's closure is one of spec's closure at that sort is still to be shown (one axiom may be read
-as several rules).
-
-Of the 194 texts of L19's census (2026-11-25) none is outside the gate: 131 have every rule at
-`SortGeneratedTopCell`, 63 have no rule, none has a rule with sort variables. -/
-def rulesAtSort (k : Kore.Definition) (C : Kore.KSort) : Bool :=
-  (Spec.rules k).all fun r => r.ad.ax.sortVars.isEmpty && decide (r.sort = C)
-
 end KCore.SortedStep

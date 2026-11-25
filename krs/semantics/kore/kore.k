@@ -59,11 +59,20 @@
 //     the frame the rest. Matching therefore gives a set of substitutions; a rewrite rule gives
 //     one result per substitution whose requires holds, and an equation the result of one such
 //     substitution (on a consistent definition they agree);
-//   - a program is refused before it runs where its definition gives an [owise] axiom no single
-//     priority (two marks of two numbers on one axiom, or an [owise] equation beside an equation
-//     of priority above 200: the text leaves the order open), or where it is no encoding of a text
-//     (a Map or Set pattern with two frames, an operation code of no hook, an injection along no
-//     stated subsort).
+//   - an axiom whose marks state two numbers, [owise] (200) and priority(N) with N other than 200,
+//     has one of them, and no sentence says which (the unsettled entries kk:t212-eq-owise-prio40
+//     and kk:t213-rule-owise-prio40 of the K text, kk:t424-rewrite-owise-beside-another-priority
+//     and kk:t425-eq-owise-beside-another-priority of its KORE): the text is read under each of
+//     the two readings, priority-attribute (every such axiom has its N) and priority-owise (every
+//     one has 200), and where the initial term's value or a
+//     configuration's successors differ between them the run ends there, at refused(owisePriority),
+//     the text's open point; where they are the same it goes on, so a text whose results never
+//     depend on the number is read (kk:c61-rule-owise-prio40-only);
+//   - a program is refused before it runs where its definition has an [owise] equation beside an
+//     equation of priority above 200, whose written [owise] premise the encoder does not carry
+//     (refused(owisePriority), "well-formedness"), or where it is no encoding of a text (a Map or
+//     Set pattern with two frames, an operation code of no hook, an injection along no stated
+//     subsort).
 
 module KORE-SYNTAX
   imports INT-SYNTAX
@@ -112,21 +121,26 @@ module KORE
   configuration <k> $PGM:Pgm </k>
 
   // ---------------------------------------------------------------- search
-  syntax State ::= start(Def, Term)
-                 | run(Def, Ts, Ts, Ts)              // frontier, seen, finals
-                 | visit(Def, Term, Step, Ts, Ts, Ts)  // configuration, its step, frontier, seen, finals
-                 | push(Def, Ts, Ts, Ts, Ts)         // successors to push, frontier, seen, finals
+  // The search carries the definitions of the readings of the marks (`reads`, below), one where no
+  // axiom's marks state two numbers. The initial term is visited as the one result of a first step,
+  // its value, or none where it has none (an undefined term is no configuration), so that it and
+  // each configuration's successors are compared between the readings in one place (`all`).
+  syntax State ::= run(Ds, Ts, Ts, Ts)               // frontier, seen, finals
+                 | visit(Ds, Term, Step, Ts, Ts, Ts) // configuration, its step, frontier, seen, finals
+                 | push(Ds, Ts, Ts, Ts, Ts)          // successors to push, frontier, seen, finals
                  | done(Ts)
                  | refused(Why)                      // the program is refused, for the reason
 
-  rule [init]: pgm(D, T) => start(D, eval(D, T)) requires fault(D, T) ==K fine
+  rule [init]: pgm(D, T) => visit(reads(D), T, all(initial, reads(D), T), .Ts, .Ts, .Ts)
+    requires fault(D, T) ==K fine
   rule [refuse]: pgm(D, T) => refused(fault(D, T)) requires fault(D, T) =/=K fine
-  rule [init-bot]: start(_, bot) => done(.Ts)
-  rule [init-ok]: start(D, T) => run(D, T ; .Ts, T ; .Ts, .Ts) requires T =/=K bot
   rule [run-done]: run(_, .Ts, _, F) => done(F)
-  rule [run-next]: run(D, T ; Fr, Seen, F) => visit(D, T, succs(D, T), Fr, Seen, F)
+  rule [run-next]: run(D, T ; Fr, Seen, F) => visit(D, T, all(later, D, T), Fr, Seen, F)
   rule [visit-final]: visit(D, T, stuck, Fr, Seen, F) => run(D, Fr, Seen, insert(T, F))
   rule [visit-step]: visit(D, _, next(Ss), Fr, Seen, F) => push(D, Ss, Fr, Seen, F)
+  // the readings of the marks give the step two results: the text leaves open the point that
+  // decides the run from here
+  rule [visit-open]: visit(_, _, split, _, _, _) => refused(owisePriority)
   rule [push-done]: push(D, .Ts, Fr, Seen, F) => run(D, Fr, Seen, F)
   rule [push-new]: push(D, S ; Ss, Fr, Seen, F) => push(D, Ss, S ; Fr, insert(S, Seen), F)
     requires notBool member(S, Seen)
@@ -135,30 +149,29 @@ module KORE
 
   // ---------------------------------------------------------------- well-formedness
   // A program is refused, before its search, for the first fault fault(D, T) finds:
-  //   owisePriority  the definition gives an [owise] axiom no single priority, so the text leaves
-  //                  open the order that decides the result: an axiom, an equation or a rewrite
-  //                  rule, that carries both [owise] (priority 200) and priority(N) with N other than
-  //                  200, two marks of two numbers of which no sentence says which holds (the
-  //                  unsettled entries kk:t112-prio-owise-written-rejected, kk:t212-eq-owise-prio40,
-  //                  kk:t213-rule-owise-prio40; with N = 200 the marks agree, kk:t246-owise-prio200-
-  //                  agree); or an [owise] equation beside an equation of the same function of
-  //                  priority above 200, tried after the [owise] one by the order of priorities and
-  //                  before it by the [owise] premise (the unsettled entry kk:t211-eq-owise-prio250).
-  //                  A rewrite rule of priority above 200 beside an [owise] one is tried after it
-  //                  (the settled entry kk:t04-rule-priority-owise), and an equation of priority 200
-  //                  beside an [owise] one is a point no entry rules, so neither is refused;
+  //   owisePriority  an [owise] equation beside an equation of the same function of priority
+  //                  above 200. K's text tries the [owise] one first (the settled entry
+  //                  kk:t211-eq-owise-prio250), but its written [owise] premise negates the other
+  //                  equation whatever its number, so the written KORE states the other order
+  //                  (kk:t211-eq-owise-prio250 [ruling.kore]), and a case's end is the meaning of
+  //                  the written KORE. The encoder carries an [owise] equation's premise only
+  //                  through its attribute, so this interpreter can compute K's order alone: the
+  //                  text is refused until the owner decides between the encoder and that rule.
+  //                  The refusal comes before any reading of two marks (below), which such a text
+  //                  may also hold;
   //   colFrames      a Map or Set pattern (a rule's left side, an equation's argument patterns)
   //                  that is not element patterns followed by at most one frame: two frames match
   //                  a union of two maps (sets), which this interpreter does not represent;
   //   hookCode       a hooked symbol whose operation code is the code of no hook (`hookOp`);
   //   injSubsort     an injection inj{A,B} where A < B is not a stated subsort (in the closure of
   //                  the subsorts D states, those into KItem and K included).
-  // The last three are texts the encoder never writes; the first is one the K text writes and
-  // whose meaning it leaves open, so that no reading of it is the text's.
+  // The last three are texts the encoder never writes. owisePriority also ends a run, with no fault
+  // of the text, at the step where the readings of an axiom whose marks state two numbers give two
+  // results (`all`, below), the open point of the entries that rule those marks.
   syntax Why ::= "fine" | "owisePriority" | "colFrames" | "hookCode" | "injSubsort"
   syntax Why ::= fault(Def, Term) [function]
   rule [fault]: fault(def(S, Fs, Rs, U), T)
-    => pick(owiseRl(Rs) orBool owiseFn(Fs), owisePriority,
+    => pick(owiseFn(Fs), owisePriority,
             orW(wfRl(appS(S, U), Rs), orW(wfFn(appS(S, U), Fs), tf(appS(S, U), false, T))))
   syntax Why ::= pick(Bool, Why, Why) [function]
   rule [pick-yes]: pick(true, W, _) => W
@@ -167,25 +180,101 @@ module KORE
   rule [orw-fine]: orW(fine, W) => W
   rule [orw-first]: orW(W, _) => W [owise]
 
-  // the priority marks: priority(N) with [owise], N not 200; an equation of priority above 200
-  syntax Bool ::= twoMarks(Pr, Bool) [function]
-  rule [marks-two]: twoMarks(P:Int, true) => P =/=Int 200
-  rule [marks-one]: twoMarks(_, _) => false [owise]
+  // an equation of priority above 200, without [owise]
   syntax Bool ::= past200(Pr, Bool) [function]
   rule [past-200]: past200(P:Int, false) => P >Int 200
   rule [past-not]: past200(_, _) => false [owise]
-  syntax Bool ::= owiseRl(Rules) [function]
-  rule [owr-nil]: owiseRl(.Rules) => false
-  rule [owr-cons]: owiseRl(rl(P, O, _, _, _, Rs)) => twoMarks(P, O) orBool owiseRl(Rs)
   syntax Bool ::= owiseFn(Fns) [function]
   rule [owf-nil]: owiseFn(.Fns) => false
   rule [owf-cons]: owiseFn(fn(_, Cs, Fs)) => owiseCl(Cs, false, false) orBool owiseFn(Fs)
-  // the equations of one function: one whose marks state two numbers, or an [owise] one (W)
-  // beside one of priority above 200 (A)
+  // the equations of one function: an [owise] one (W) beside one of priority above 200 (A)
   syntax Bool ::= owiseCl(Clauses, Bool, Bool) [function]
   rule [owc-nil]: owiseCl(.Cls, W, A) => W andBool A
-  rule [owc-cons]: owiseCl(cl(P, O, _, _, _, Cs), W, A)
-    => twoMarks(P, O) orBool owiseCl(Cs, W orBool O, A orBool past200(P, O))
+  rule [owc-cons]: owiseCl(cl(P, O, _, _, _, Cs), W, A) => owiseCl(Cs, W orBool O, A orBool past200(P, O))
+
+  // ---------------------------------------------------------------- the readings of the marks
+  // An axiom's marks state its number: N for priority(N), 200 for [owise], 50 for neither, and one
+  // number where [owise] stands with priority(200) (kk:t246-owise-prio200-agree). Where [owise]
+  // stands with priority(N), N other than 200, they state two, and no sentence says which holds
+  // (kk:t212-eq-owise-prio40, kk:t213-rule-owise-prio40; at the KORE level
+  // kk:t424-rewrite-owise-beside-another-priority, kk:t425-eq-owise-beside-another-priority). Each
+  // reading gives such an axiom one of the two: priority-attribute, N (the axiom read without
+  // [owise]), or priority-owise, 200 (the axiom read as [owise] alone, whose 200 `prio` gives).
+  // A rewrite rule above 200 beside an [owise] one is tried after it (kk:t04-rule-priority-owise);
+  // an [owise] equation beside one above 200 is refused before the search ("well-formedness").
+  // A reading gives every axiom of the form the number of its mark
+  // (kk:t424-rewrite-owise-beside-another-priority [ruling.kore]; kk:t425 for equations): one
+  // assignment of numbers for the whole text, not one per axiom. `reads` gives the definition
+  // under priority-attribute and under priority-owise where some axiom's marks state two numbers,
+  // and the definition itself, alone, where none does.
+  syntax Bool ::= twoMarks(Pr, Bool) [function]   // priority(N) with [owise], N not 200
+  rule [marks-two]: twoMarks(P:Int, true) => P =/=Int 200
+  rule [marks-one]: twoMarks(_, _) => false [owise]
+
+  syntax Ds ::= ".Ds" | ds(Def, Ds)            // the definitions of the readings
+  syntax Ds ::= reads(Def) [function]
+  rule [reads]: reads(def(S, Fs, Rs, U)) => readsIf(twoRl(Rs) +Int twoFn(Fs) >Int 0, def(S, Fs, Rs, U))
+  syntax Ds ::= readsIf(Bool, Def) [function]
+  rule [reads-one]: readsIf(false, D) => ds(D, .Ds)
+  rule [reads-two]: readsIf(true, D) => ds(readAs(true, D), ds(readAs(false, D), .Ds))
+  syntax Int ::= twoRl(Rules) [function]
+  rule [two-rl-nil]: twoRl(.Rules) => 0
+  rule [two-rl-cons]: twoRl(rl(Q, O, _, _, _, Rs)) => b2i(twoMarks(Q, O)) +Int twoRl(Rs)
+  syntax Int ::= twoFn(Fns) [function]
+  rule [two-fn-nil]: twoFn(.Fns) => 0
+  rule [two-fn-cons]: twoFn(fn(_, Cs, Fs)) => twoCl(Cs) +Int twoFn(Fs)
+  syntax Int ::= twoCl(Clauses) [function]
+  rule [two-cl-nil]: twoCl(.Cls) => 0
+  rule [two-cl-cons]: twoCl(cl(Q, O, _, _, _, Cs)) => b2i(twoMarks(Q, O)) +Int twoCl(Cs)
+  // the definition under one reading, A: true for priority-attribute, false for priority-owise.
+  // An axiom whose marks state two numbers keeps [owise] under priority-owise and drops it under
+  // priority-attribute; every other axiom is as written.
+  syntax Def ::= readAs(Bool, Def) [function]
+  rule [read-as]: readAs(A, def(S, Fs, Rs, U)) => def(S, readFn(A, Fs), readRl(A, Rs), U)
+  syntax Bool ::= markOw(Bool, Bool, Bool) [function]
+  rule [mark-one]: markOw(false, O, _) => O
+  rule [mark-two]: markOw(true, _, A) => notBool A
+  syntax Rules ::= readRl(Bool, Rules) [function]
+  rule [read-rl-nil]: readRl(_, .Rules) => .Rules
+  rule [read-rl-cons]: readRl(A, rl(Q, O, L, R, X, Rs)) => rl(Q, markOw(twoMarks(Q, O), O, A), L, R, X, readRl(A, Rs))
+  syntax Fns ::= readFn(Bool, Fns) [function]
+  rule [read-fn-nil]: readFn(_, .Fns) => .Fns
+  rule [read-fn-cons]: readFn(A, fn(F, Cs, Fs)) => fn(F, readCl(A, Cs), readFn(A, Fs))
+  syntax Clauses ::= readCl(Bool, Clauses) [function]
+  rule [read-cl-nil]: readCl(_, .Cls) => .Cls
+  rule [read-cl-cons]: readCl(A, cl(Q, O, Ps, R, X, Cs)) => cl(Q, markOw(twoMarks(Q, O), O, A), Ps, R, X, readCl(A, Cs))
+
+  // The initial term's value (initial) or a configuration's successors (later) under every
+  // reading: the one result where they all give it, else split. Results are compared as what a
+  // step gives: whether no rule applies, and the set of successors, so that two readings whose
+  // rules give one successor in two orders or twice agree.
+  syntax Mode ::= "initial" | "later"
+  syntax Step ::= "split"   // the readings of the marks give two results
+  syntax Step ::= all(Mode, Ds, Term) [function]
+  rule [all]: all(M, ds(D, Ds), T) => across(one(M, D, T), M, Ds, T)
+  syntax Step ::= one(Mode, Def, Term) [function]
+  rule [one-initial]: one(initial, D, T) => next(drop(bot, eval(D, T) ; .Ts))
+  rule [one-later]: one(later, D, T) => succs(D, T)
+  // the first reading's result S against each other reading's
+  syntax Step ::= across(Step, Mode, Ds, Term) [function]
+  rule [across-nil]: across(S, _, .Ds, _) => S
+  rule [across-cons]: across(S, M, ds(D, Ds), T) => acrossIf(sameStep(S, one(M, D, T)), S, M, Ds, T)
+  syntax Step ::= acrossIf(Bool, Step, Mode, Ds, Term) [function]
+  rule [across-same]: acrossIf(true, S, M, Ds, T) => across(S, M, Ds, T)
+  rule [across-split]: acrossIf(false, _, _, _, _) => split
+  syntax Bool ::= sameStep(Step, Step) [function]
+  rule [same-step]: sameStep(S, S2) => (isStuck(S) ==Bool isStuck(S2)) andBool sameSet(succsOf(S), succsOf(S2))
+  syntax Bool ::= isStuck(Step) [function]
+  rule [stuck-yes]: isStuck(stuck) => true
+  rule [stuck-no]: isStuck(next(_)) => false
+  syntax Ts ::= succsOf(Step) [function]
+  rule [succs-stuck]: succsOf(stuck) => .Ts
+  rule [succs-next]: succsOf(next(Ss)) => Ss
+  syntax Bool ::= sameSet(Ts, Ts) [function]
+  rule [same-set]: sameSet(A, B) => subset(A, B) andBool subset(B, A)
+  syntax Bool ::= subset(Ts, Ts) [function]
+  rule [subset-nil]: subset(.Ts, _) => true
+  rule [subset-cons]: subset(T ; Ts, B) => member(T, B) andBool subset(Ts, B)
 
   // the terms of the rules and equations: left sides and argument patterns are patterns
   syntax Why ::= wfRl(Subs, Rules) [function]
@@ -285,9 +374,10 @@ module KORE
   rule [least-left]: least(at(P), at(Q)) => at(P) requires P <=Int Q
   rule [least-right]: least(at(P), at(Q)) => at(Q) requires P >Int Q
 
-  // [owise] states priority 200, priority(N) states N, and an axiom with neither has 50. An [owise]
-  // axiom that also states N other than 200 is refused before the search (owisePriority), so here
-  // an [owise] axiom states 200 alone or with priority(200), whose two marks agree (kk:t246).
+  // [owise] states priority 200, priority(N) states N, and an axiom with neither has 50. Here the
+  // definition is one reading's (`reads`): an [owise] axiom states 200 alone or with priority(200),
+  // whose two marks agree (kk:t246-owise-prio200-agree), or it is one whose marks state two
+  // numbers, read as priority-owise; priority-attribute has read it without [owise].
   syntax Int ::= prio(Pr, Bool) [function]
   rule [prio-owise]: prio(_, true) => 200
   rule [prio-given]: prio(P:Int, false) => P

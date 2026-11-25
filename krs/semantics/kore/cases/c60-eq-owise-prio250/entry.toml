@@ -23,3 +23,8 @@ quote = "In fact, when you use the `owise` attribute, what you are doing is impl
 implementation = "haskell"
 is = "difference"
 reason = "out(3): the [owise] equation's written premise negates the equation of priority 250 (kk:t211-eq-owise-prio250, [ruling.kore]), so the written sentences state f(3) = 3, against the priority order the ruling follows."
+
+[[disposition]]
+implementation = "kore.k"
+is = "difference"
+reason = "kore.k refuses the program with owisePriority, its refusal of an [owise] equation beside an equation of priority above 200. The encoder carries the [owise] equation's written premise only through its attribute (tools/korek.py, the equation's owise premise), so kore.k could compute only K's order, out(0), and not the written sentences' f(3) = 3 (kk:t211-eq-owise-prio250 [ruling.kore]), the end of a run of the written KORE that NORTH-STAR's D1 asks for. The refusal stands until the owner decides the K flow's level (README.md, kore.k's well-formedness)."
