@@ -7,6 +7,15 @@ The two sequence constructors' functional sentences come from the free-sequences
 #eval show IO Unit from do
   let path := "test/fixtures/kk-t344-pred-user-equation-false/definition.kore"
   let k ← IO.ofExcept (Kore.parseDefinition (← IO.FS.readFile path))
+  let functionalItems := Spec.readings k .functionalAttr
+  for (name, gen) in [("dotk", FreeSequenceConflict.nilGen), ("kseq", FreeSequenceConflict.seqGen)] do
+    let some d := (Spec.symDecls k).find? (·.name == name) | throw (IO.userError s!"missing {name}")
+    unless d.attrs.any (fun a => a.head.ident.name == "functional" && a.sorts.isEmpty && a.args.isEmpty) do
+      throw (IO.userError s!"{name} lacks the functional attribute")
+    let pat := (Spec.readingItem k Spec.ReadingId.functionalAttr.key (Spec.functionalAxiom d)).pat
+    unless functionalItems.any (fun it => decide (it.pat = pat)) &&
+        decide (pat = ConsEntail.funPrem "K" gen) do
+      throw (IO.userError s!"{name}: functional reading and Cons-Fun patterns differ")
   let names := [Sym.symbol "kseq", .symbol "dotk"]
   let rows := (Spec.eqSpec k).filterMap fun (_, ax) => do
     let .implies _ pre (.equals _ _ (.app f _ _) (.and _ [.dv _ value, .top _])) := ax.pattern | none
