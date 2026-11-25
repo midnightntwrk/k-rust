@@ -25,8 +25,8 @@
 
   A set's two items are read from those facts in "A set's items entailed": Γ's `setElemAtomAx` is
   `CollAxList.elemAtomPat` (`setElemAtom_of`), and `setDecompAx` is `setDecompPat`
-  (`setDecomp_of`). A map's two items are not read as patterns yet; its `UnionLaws` is
-  `unionLaws_map_of`.
+  (`setDecomp_of`). A map's two items are `mapElemAtomPat` and `mapDecompPat`, read from the same
+  facts at an entry (`mapElemAtom_of`, `mapDecomp_of`); its `UnionLaws` is `unionLaws_map_of`.
 -/
 import KcoreSpec.CollTerms
 import KcoreSpec.CollAxList
@@ -954,6 +954,169 @@ theorem setDecomp_of (hD : DefOK I) (L : Laws I S [K] u e cc) (U : UnionLaws I S
         equal_cat hD (concat_one L U h1 hyS) (hv 3 (by decide)) h5 (by rw [he 2 (by decide)]; exact hy2) _⟩
 
 end Items
+
+/-! ## A map's items entailed
+
+Γ's two items of a map are a set's with an entry `e(a, b)` for the element `e(a)`: read from the
+same facts (`atom`, `decomp`, `concat_one`, at whatever clash), the entry's value besides its key
+from "the same items" (`atom`'s `za = za'` is `[a, b] = [a', b']`). -/
+
+/-- Γ's item "an entry is atomic" of a map sort `S` of keys of `K` and values of `V`, with unit
+`u`, element `e` and concatenation `cc`: `∀ a a' : K, b b' : V, r : S.
+⌈e(a', b') ∧ cc(e(a, b), r)⌉ → a = a' ∧ b = b' ∧ r = u`, `a`, `b`, `a'`, `b'` and `r` at 1 to 5. -/
+def mapElemAtomPat (K V S u e cc : String) : KoreAML.P :=
+  KoreAML.guarded [mem 1 K, mem 2 V, mem 3 K, mem 4 V, mem 5 S]
+    (⌈KoreAML.appList (symC e) [.evar ⟨3⟩, .evar ⟨4⟩] ⋀
+        cat cc (KoreAML.appList (symC e) [.evar ⟨1⟩, .evar ⟨2⟩]) (.evar ⟨5⟩)⌉ ⇒
+      ((.evar ⟨1⟩ ≡ .evar ⟨3⟩) ⋀ (.evar ⟨2⟩ ≡ .evar ⟨4⟩) ⋀ (.evar ⟨5⟩ ≡ symC u)))
+
+/-- Γ's item "an entry of a union is an entry of one part" of a map sort `S` of keys of `K` and
+values of `V`, with element `e` and concatenation `cc`: `∀ a : K, b : V, r m₁ m₂ : S.
+⌈cc(e(a, b), r) ∧ cc(m₁, m₂)⌉ → (∃y:S. m₁ = cc(e(a, b), y) ∧ r = cc(y, m₂)) ∨
+(∃y:S. m₂ = cc(e(a, b), y) ∧ r = cc(m₁, y))`, `a`, `b`, `r`, `m₁`, `m₂` and `y` at 1 to 6. -/
+def mapDecompPat (K V S e cc : String) : KoreAML.P :=
+  let ab : KoreAML.P := KoreAML.appList (symC e) [.evar ⟨1⟩, .evar ⟨2⟩]
+  KoreAML.guarded [mem 1 K, mem 2 V, mem 3 S, mem 4 S, mem 5 S]
+    (⌈cat cc ab (.evar ⟨3⟩) ⋀ cat cc (.evar ⟨4⟩) (.evar ⟨5⟩)⌉ ⇒
+      (KoreAML.sExists ⟨6⟩ (sortP S)
+          ((.evar ⟨4⟩ ≡ cat cc ab (.evar ⟨6⟩)) ⋀ (.evar ⟨3⟩ ≡ cat cc (.evar ⟨6⟩) (.evar ⟨5⟩))) ⋁
+        KoreAML.sExists ⟨6⟩ (sortP S)
+          ((.evar ⟨5⟩ ≡ cat cc ab (.evar ⟨6⟩)) ⋀ (.evar ⟨3⟩ ≡ cat cc (.evar ⟨4⟩) (.evar ⟨6⟩)))))
+
+/-- Γ's items of a map are these patterns at the semantics' names. -/
+theorem mapElemAtomAx_eq (c : Semantics) (k : CollSig) :
+    mapElemAtomAx c k = mapElemAtomPat (c.sortName k.key) (c.sortName (valSort k)) (c.sortName k.sort)
+      (c.symName k.unit) (c.symName k.elem) (c.symName k.concat) := rfl
+
+theorem mapDecompAx_eq (c : Semantics) (k : CollSig) :
+    mapDecompAx c k = mapDecompPat (c.sortName k.key) (c.sortName (valSort k)) (c.sortName k.sort)
+      (c.symName k.elem) (c.symName k.concat) := rfl
+
+section MapItems
+variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {S K V u e cc : String}
+  {clash : List M → List M → Prop}
+
+omit [Inhabited M] in
+/-- The element symbol at two variables. -/
+theorem interp_elem2 {ev : Valuation M} {e : String} {v w : EVar} {x : M} :
+    (KoreAML.appList (symC e) [.evar v, .evar w]).interpret I ev x ↔
+      SymE I e [ev.evalEvar v, ev.evalEvar w] x :=
+  interp_symList _ _ [ev.evalEvar v, ev.evalEvar w]
+    (.cons (fun _ => KoreAML.interp_evar) (.cons (fun _ => KoreAML.interp_evar) .nil)) x
+
+/-- **Γ's item "a map's entry is atomic"**, from the laws, the union's laws at whatever clash, and
+(c): the entries are one item, so one key and one value. -/
+theorem mapElemAtom_of (hD : DefOK I) (L : Laws I S [K, V] u e cc) (U : UnionLaws I S [K, V] u e cc clash)
+    (hcd : CollDistinct I false S [K, V] u e cc) : I ⊧ᴵ mapElemAtomPat K V S u e cc := by
+  intro ev m
+  unfold mapElemAtomPat
+  apply ConsEntail.guarded_intro
+  intro hg
+  have ha : InS I K (ev.evalEvar ⟨1⟩) := CollAxList.guard_inS hD (hg _ (.head _))
+  have hb : InS I V (ev.evalEvar ⟨2⟩) := CollAxList.guard_inS hD (hg _ (.tail _ (.head _)))
+  have ha' : InS I K (ev.evalEvar ⟨3⟩) := CollAxList.guard_inS hD (hg _ (.tail _ (.tail _ (.head _))))
+  have hb' : InS I V (ev.evalEvar ⟨4⟩) :=
+    CollAxList.guard_inS hD (hg _ (.tail _ (.tail _ (.tail _ (.head _)))))
+  have hr : InS I S (ev.evalEvar ⟨5⟩) :=
+    CollAxList.guard_inS hD (hg _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+  rw [interpret_impl]
+  intro hdef
+  rw [KoreAML.interp_defined hD] at hdef
+  obtain ⟨x, hx⟩ := hdef
+  rw [interpret_conj] at hx
+  obtain ⟨el, r, hel, hr', hcat⟩ := interp_cc.mp hx.2
+  rw [KoreAML.interp_evar] at hr'
+  subst hr'
+  obtain ⟨hk, hu⟩ := atom L U hcd (.cons ha (.cons hb .nil)) (.cons ha' (.cons hb' .nil))
+    (interp_elem2.mp hx.1) (interp_elem2.mp hel) hr hcat
+  have hkk : ev.evalEvar ⟨1⟩ = ev.evalEvar ⟨3⟩ := (List.cons.inj hk).1
+  have hvv : ev.evalEvar ⟨2⟩ = ev.evalEvar ⟨4⟩ := (List.cons.inj (List.cons.inj hk).2).1
+  simp only [interpret_conj, and_assoc]
+  refine ⟨?_, ?_, ?_⟩ <;> rw [KoreAML.interp_equal hD] <;> intro y <;> rw [KoreAML.interp_evar]
+  · rw [KoreAML.interp_evar, hkk]
+  · rw [KoreAML.interp_evar, hvv]
+  · exact ⟨fun h => by rw [h]; exact symE_nil.mp hu, fun h => L.unitOne (symE_nil.mpr h) hu⟩
+
+/-- **Γ's item "an entry of a union is an entry of one part"**, from the laws, the union's laws
+at whatever clash, and (c). The item's equations are between patterns: the element has one value
+at its arguments (`UnionLaws.elemOne`) and the concatenation at most one (`concat_one`). -/
+theorem mapDecomp_of (hD : DefOK I) (L : Laws I S [K, V] u e cc) (U : UnionLaws I S [K, V] u e cc clash)
+    (hcd : CollDistinct I false S [K, V] u e cc) : I ⊧ᴵ mapDecompPat K V S e cc := by
+  intro ev m
+  unfold mapDecompPat
+  apply ConsEntail.guarded_intro
+  intro hg
+  have ha : InS I K (ev.evalEvar ⟨1⟩) := CollAxList.guard_inS hD (hg _ (.head _))
+  have hb : InS I V (ev.evalEvar ⟨2⟩) := CollAxList.guard_inS hD (hg _ (.tail _ (.head _)))
+  have hr : InS I S (ev.evalEvar ⟨3⟩) := CollAxList.guard_inS hD (hg _ (.tail _ (.tail _ (.head _))))
+  have h1 : InS I S (ev.evalEvar ⟨4⟩) :=
+    CollAxList.guard_inS hD (hg _ (.tail _ (.tail _ (.tail _ (.head _)))))
+  have h2 : InS I S (ev.evalEvar ⟨5⟩) :=
+    CollAxList.guard_inS hD (hg _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+  have hk : All2 (fun K a => InS I K a) [K, V] [ev.evalEvar ⟨1⟩, ev.evalEvar ⟨2⟩] :=
+    .cons ha (.cons hb .nil)
+  rw [interpret_impl]
+  intro hdef
+  rw [KoreAML.interp_defined hD] at hdef
+  obtain ⟨x, hx⟩ := hdef
+  rw [interpret_conj] at hx
+  obtain ⟨el, r, hel, hr', hcat⟩ := interp_cc.mp hx.1
+  obtain ⟨s₁, s₂, hs₁, hs₂, hcat'⟩ := interp_cc.mp hx.2
+  rw [KoreAML.interp_evar] at hr' hs₁ hs₂
+  subst hr' hs₁ hs₂
+  have hel' : SymE I e [ev.evalEvar ⟨1⟩, ev.evalEvar ⟨2⟩] el := interp_elem2.mp hel
+  have helS : InS I S el := L.elemS hk hel'
+  -- under the valuation with `y` at 6: the variables, and the entry's one value
+  have at6 : ∀ y : M, ∃ ev' : Valuation M, ev' = ⟨Function.update ev.evalEvar ⟨6⟩ y, ev.evalSvar⟩ ∧
+      (∀ n : Nat, n ≠ 6 → ∀ m, (Pattern.evar ⟨n⟩ : KoreAML.P).interpret I ev' m ↔ m = ev.evalEvar ⟨n⟩) ∧
+      (∀ m, (Pattern.evar ⟨6⟩ : KoreAML.P).interpret I ev' m ↔ m = y) ∧
+      (∀ n : Nat, n ≠ 6 → ev'.evalEvar ⟨n⟩ = ev.evalEvar ⟨n⟩) ∧ ev'.evalEvar ⟨6⟩ = y ∧
+      (∀ m, (KoreAML.appList (symC e) [.evar ⟨1⟩, .evar ⟨2⟩]).interpret I ev' m ↔ m = el) := by
+    intro y
+    refine ⟨_, rfl, ?_, ?_, ?_, ?_, ?_⟩
+    · intro n hn m
+      rw [KoreAML.interp_evar]
+      simp [Function.update, hn]
+    · intro m
+      rw [KoreAML.interp_evar]
+      simp [Function.update]
+    · intro n hn
+      simp [Function.update, hn]
+    · simp [Function.update]
+    · intro m
+      rw [interp_elem2]
+      have e1 : Function.update ev.evalEvar ⟨6⟩ y ⟨1⟩ = ev.evalEvar ⟨1⟩ := by simp [Function.update]
+      have e2 : Function.update ev.evalEvar ⟨6⟩ y ⟨2⟩ = ev.evalEvar ⟨2⟩ := by simp [Function.update]
+      change SymE I e [Function.update ev.evalEvar ⟨6⟩ y ⟨1⟩, Function.update ev.evalEvar ⟨6⟩ y ⟨2⟩] m ↔
+        m = el
+      rw [e1, e2]
+      exact ⟨fun h => U.elemOne hk h hel', fun h => by rw [h]; exact hel'⟩
+  rw [interpret_disj]
+  rcases decomp L U hcd hk hel' hr h1 h2 hcat hcat' with ⟨y, hyS, hy1, hy2⟩ | ⟨y, hyS, hy1, hy2⟩
+  · left
+    rw [KoreAML.interp_sExists]
+    obtain ⟨ev', hev', hv, h6, he, he6, hia⟩ := at6 y
+    refine ⟨y, ?_⟩
+    rw [← hev']
+    refine ⟨?_, ?_⟩
+    · rw [KoreAML.interp_member hD, he6]
+      exact (inS_iff _).mpr hyS
+    · rw [interpret_conj]
+      exact ⟨equal_cat hD (concat_one L U helS hyS) hia h6 (by rw [he 4 (by decide)]; exact hy1) _,
+        equal_cat hD (concat_one L U hyS h2) h6 (hv 5 (by decide)) (by rw [he 3 (by decide)]; exact hy2) _⟩
+  · right
+    rw [KoreAML.interp_sExists]
+    obtain ⟨ev', hev', hv, h6, he, he6, hia⟩ := at6 y
+    refine ⟨y, ?_⟩
+    rw [← hev']
+    refine ⟨?_, ?_⟩
+    · rw [KoreAML.interp_member hD, he6]
+      exact (inS_iff _).mpr hyS
+    · rw [interpret_conj]
+      exact ⟨equal_cat hD (concat_one L U helS hyS) hia h6 (by rw [he 5 (by decide)]; exact hy1) _,
+        equal_cat hD (concat_one L U h1 hyS) (hv 4 (by decide)) h6 (by rw [he 3 (by decide)]; exact hy2) _⟩
+
+end MapItems
 
 end CollAxSetMap
 end KCore
