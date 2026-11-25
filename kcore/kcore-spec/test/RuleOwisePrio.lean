@@ -14,8 +14,12 @@
   For each text read, the emitted rewrite axiom's priority marks (`Definition.emit`): a rule read
   from `priority{}` is written with `priority{}` alone, at the number read (the `owise` mark not
   written).
+For each text read, the tie's attribute check of the rules' numbers (`AttrsAgree.prios`, through
+`AttrsAgree.rewritePrioOf`) holds: it reads the axiom's number as the reader does (`Spec.numOf`, at
+its least), so owise beside priority 40 agrees at 40.
 -/
 import KcoreSpec.Account
+import KcoreSpec.TieDefs
 
 open KCore
 
@@ -68,3 +72,27 @@ neither: read, prio [50], emitted [none]
   IO.println s!"priority 40: {← verdictROP [KoreAML.attrStr "priority" "40"]}"
   IO.println s!"owise: {← verdictROP [KoreAML.attr "owise"]}"
   IO.println s!"neither: {← verdictROP []}"
+
+/-- The tie's attribute check of the rules' numbers on `ens.kompile.kore` with `extra` on its
+rewrite axiom, where the reader reads it. -/
+def priosROP (extra : List Kore.AppPattern) : IO String := do
+  match Kore.parseDefinition (← IO.FS.readFile "f2-examples/ens.kompile.kore") with
+  | .error e => return s!"KORE read error {e}"
+  | .ok k =>
+    let t := withRuleAttrsROP extra k
+    return match Parse.parse t with
+    | .error r => s!"refused {r.reason.name}"
+    | .ok d => s!"prio {d.sem.rules.map (·.prio)}, prios {AttrsAgree.prios t d}"
+
+/--
+info: owise, priority 40: prio [40], prios true
+priority 40, owise: prio [40], prios true
+owise, priority 200: prio [200], prios true
+owise: prio [200], prios true
+-/
+#guard_msgs in
+#eval show IO Unit from do
+  IO.println s!"owise, priority 40: {← priosROP [KoreAML.attr "owise", KoreAML.attrStr "priority" "40"]}"
+  IO.println s!"priority 40, owise: {← priosROP [KoreAML.attrStr "priority" "40", KoreAML.attr "owise"]}"
+  IO.println s!"owise, priority 200: {← priosROP [KoreAML.attr "owise", KoreAML.attrStr "priority" "200"]}"
+  IO.println s!"owise: {← priosROP [KoreAML.attr "owise"]}"
