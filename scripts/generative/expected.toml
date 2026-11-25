@@ -113,10 +113,10 @@ reason = "a user token or terminal takes precedence over a token of the same mod
 
 [[category]]
 id = "literal-two-precedences"
-outcome = "load_error"
-message = "is given (two precedences, -?[0-9]+ and -?[0-9]+, by two productions|precedence -?[0-9]+ by one production and none by another [^;]*); K's text does not settle"
+outcome = "load_error|parse_error"
+message = "stopped at the token .*, whose lexing may depend on kk:t43[01]-[a-z-]+ \\(unsettled[^)]*\\): (two productions give the literal .* two precedences, -?[0-9]+ and -?[0-9]+|one production gives the literal .* precedence -?[0-9]+ and another none [^;]*); krust takes no reading of it"
 verdict = "open-point"
-reason = "two productions give one literal two precedences, one of them possibly by writing no prec (a random prec attribute on a production that shares a literal with another); K's text does not settle whether a literal may have two or how it then lexes (kk:t430-literal-two-prec, two token productions, and kk:t431-literal-keyword-and-token, a keyword beside one, both unsettled), so krust takes no reading and stops (docs/compatibility.md, Grammar scope of token precedence)"
+reason = "two productions give one literal two precedences, one of them possibly by writing no prec (a random prec attribute on a token production that shares a literal with another), and a parse meets a token the literal spells; the text is valid under each reading of kk:t430-literal-two-prec (two token productions) and kk:t431-literal-keyword-and-token (a keyword beside one), both unsettled, which differ in how that token lexes, so krust takes no reading and stops at the token (docs/compatibility.md, Grammar scope of token precedence)"
 
 [[category]]
 id = "literal-token-prec-beside-regex"

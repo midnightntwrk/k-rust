@@ -1294,11 +1294,13 @@ fn equivalent_k_regex_asts_share_a_scanner_lexeme() {
 /// A literal's precedence is its token production's `prec`, or the largest precedence when the
 /// production declares none or is an ordinary production, whose `prec` is ignored
 /// (`kk:t436-nontoken-prec`, settled). K's text does not settle how a keyword lexes beside a
-/// token production of the same literal (`kk:t431-literal-keyword-and-token`, unsettled), so a
-/// keyword and a token production at `prec(-1)` stop the scanner at that open point, whichever
-/// comes first, with one refusal that takes no reading and does not call the text invalid; it
-/// says the production without `prec` gives none, not krust's default. One literal at one
-/// precedence everywhere builds, as do two keywords one of which writes an ignored `prec`.
+/// token production of the same literal (`kk:t431-literal-keyword-and-token`, unsettled), and
+/// the text is valid under each reading, so the grammar of a keyword and a token production at
+/// `prec(-1)` builds, whichever comes first, and a parse that meets the token `ab` stops there
+/// (open only at the step that depends on it), with one headline that takes no reading, does
+/// not call the text invalid and says the production without `prec` gives none, not krust's
+/// default. One literal at one precedence everywhere does not stop, nor do two keywords one of
+/// which writes an ignored `prec`.
 #[test]
 fn stops_at_a_literal_given_two_precedences_in_either_order() {
     // A token production of the literal at `prec(-1)` beside a keyword: a `prec` on an ordinary
@@ -1324,12 +1326,10 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
     );
 
     let headline = format!(
-        "the literal \"ab\" is given precedence -1 by one production and none by another (krust \
-         reads a literal without prec at the largest precedence, {}); K's text does not settle \
-         whether a keyword has a precedence or how it lexes beside a token production of the same \
-         literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
-         kk:t430-literal-two-prec), and krust takes no reading of this open point, so it does not \
-         compile the text",
+        "stopped at the token \"ab\" (1:1), whose lexing may depend on \
+         kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec): \
+         one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
+         literal without prec at the largest precedence, {}); krust takes no reading of it",
         i32::MAX
     );
     let mut messages = Vec::new();
@@ -1337,17 +1337,21 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
         vec![declared.clone(), defaulted.clone()],
         vec![defaulted.clone(), declared.clone()],
     ] {
-        let Err(error) = Grammar::from_sentences(&sentences) else {
-            panic!("a literal given two precedences builds no grammar");
+        let grammar = Grammar::from_sentences(&sentences)
+            .unwrap_or_else(|error| panic!("a literal given two precedences builds: {error}"));
+        let error = grammar.parse(&Sort::new("Bar"), "ab").unwrap_err();
+        let ParseError::LexingHalt(ref halt) = error else {
+            panic!("expected a lexing halt, got {error:?}");
         };
-        let ParseError::LiteralPrecedenceOpen {
-            ref token,
+        let HaltReason::TwoPrecedences {
+            ref literal,
             ref declarations,
-        } = error
+        } = halt.reason
         else {
-            panic!("expected the literal-precedence open point, got {error:?}");
+            panic!("expected two precedences, got {halt:?}");
         };
-        assert_eq!(token, "\"ab\"");
+        assert_eq!(literal, "\"ab\"");
+        assert_eq!(halt.token, "ab");
         let mut precedences = declarations
             .iter()
             .map(|declaration| declaration.precedence)
@@ -1371,11 +1375,17 @@ fn stops_at_a_literal_given_two_precedences_in_either_order() {
         messages.push(message);
     }
     assert_eq!(messages[0], messages[1]);
-    assert!(Grammar::from_sentences(&[declared.clone(), declared]).is_ok());
-    assert!(Grammar::from_sentences(&[defaulted.clone(), defaulted.clone()]).is_ok());
+    let parses = |sentences: &[Sentence], sort: &str| {
+        Grammar::from_sentences(sentences)
+            .unwrap()
+            .parse(&Sort::new(sort), "ab")
+            .is_ok()
+    };
+    assert!(parses(&[declared.clone(), declared], "Foo"));
+    assert!(parses(&[defaulted.clone(), defaulted.clone()], "Bar"));
     // The ordinary production's `prec(-1)` is ignored, so its keyword and the other one both
     // write no prec and share one precedence.
-    assert!(Grammar::from_sentences(&[ignored, defaulted]).is_ok());
+    assert!(parses(&[ignored, defaulted], "Bar"));
 }
 
 /// The program parser of `MAIN` in `source`, or the error that stops its grammar.
@@ -1454,7 +1464,10 @@ fn stops_a_program_parse_at_a_literal_token_with_its_own_prec_beside_a_regex_in_
                     ref literal_declaration,
                     ref regex,
                     ref regex_declaration,
-                } = halt.reason;
+                } = halt.reason
+                else {
+                    panic!("{program}: expected a literal beside a regex, got {halt:?}");
+                };
                 assert_eq!(view, LexingView::Program);
                 assert_eq!(halt.token, "abc");
                 assert_eq!(regex, "r\"[a-c]+\"");

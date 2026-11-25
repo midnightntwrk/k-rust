@@ -194,11 +194,21 @@ struct Lexeme {
     /// is then a literal token production's own precedence, at which lexing may halt,
     /// [`Scanner::halt_at`]); `None` when no token production writes one, and for a regex.
     token_precedence_site: Option<DeclarationSite>,
+    /// For a literal two productions give two precedences, the first two such declarations, in
+    /// their order ([`Scanner::register`]); lexing halts at every token it spells
+    /// ([`Scanner::halt_at`]). `None` while every production gives it one precedence.
+    precedence_conflict: Option<Vec<TokenPrecedenceDeclaration>>,
     /// The sorts of the productions that registered the lexeme.
     sorts: BTreeSet<Sort>,
 }
 
 impl Lexeme {
+    /// Whether lexing may halt at a token this literal spells ([`Scanner::halt_at`]): a token
+    /// production writes its own precedence for it, or two productions give it two.
+    fn may_halt(&self) -> bool {
+        self.token_precedence_site.is_some() || self.precedence_conflict.is_some()
+    }
+
     /// The order in which lexemes matching from one position win: the longer match, then the
     /// higher precedence, then a lexeme of K's own rule syntax over one the definition declares,
     /// then the lexeme whose key is smaller.
@@ -219,10 +229,9 @@ impl Lexeme {
     }
 }
 
-/// Where a lexeme was declared, for the refusals of a literal given two precedences
-/// ([`ParseError::LiteralPrecedenceOpen`]) and of the halt of lexing at a literal token
-/// production's own precedence beside a regex ([`ParseError::LexingHalt`]); the production's text
-/// is rendered only when a refusal reports it.
+/// Where a lexeme was declared, for the halts of lexing at a literal given two precedences and
+/// at a literal token production's own precedence beside a regex ([`ParseError::LexingHalt`]);
+/// the production's text is rendered only when a halt reports it.
 #[derive(Clone, Debug)]
 pub(super) struct DeclarationSite {
     pub(super) source: Option<String>,
@@ -257,8 +266,8 @@ pub(in crate::inner) struct Scanner {
     // byte, any other lexeme (a regex, or an empty terminal) in `unindexed`.
     terminals_by_first_byte: BTreeMap<u8, Vec<usize>>,
     unindexed: Vec<usize>,
-    /// The number of literal lexemes with a `token_precedence_site` ([`Self::may_halt`]).
-    token_precedence_literals: usize,
+    /// The number of literal lexemes at which lexing may halt ([`Lexeme::may_halt`]).
+    halting_literals: usize,
 }
 
 impl Scanner {
@@ -269,10 +278,12 @@ impl Scanner {
     /// its text alone. K's text does not settle whether a literal may have two precedences, or
     /// how it then lexes (`kk:t430-literal-two-prec`, two literal token productions, and
     /// `kk:t431-literal-keyword-and-token`, a keyword beside one, are both unsettled; the ruling
-    /// on regular expressions, `kk:t429-token-two-prec-int-syntax`, does not carry over), so two
-    /// productions that give one literal two precedences stop the scanner with
-    /// [`ParseError::LiteralPrecedenceOpen`]: krust takes no reading of that open point, which is
-    /// no judgement that the text is invalid.
+    /// on regular expressions, `kk:t429-token-two-prec-int-syntax`, does not carry over). The
+    /// text is valid under each reading, which differ only in how the literal lexes, so the
+    /// grammar builds: two productions that give one literal two precedences record the
+    /// conflict on its lexeme, which keeps the first precedence, and lexing halts at every token
+    /// the literal spells ([`Self::halt_at`], [`HaltReason::TwoPrecedences`]), taking no
+    /// reading.
     pub(super) fn register(
         &mut self,
         item: &Item,
@@ -290,8 +301,9 @@ impl Scanner {
             && matches!(item, Item::Terminal(terminal) if !terminal.is_empty()))
         .then(|| declaration.clone());
         if let Some(existing) = self.ids.get(&identity).copied() {
-            let lexeme = &self.lexemes[existing];
-            if lexeme.precedence != precedence {
+            let halted = self.lexemes[existing].may_halt();
+            let lexeme = &mut self.lexemes[existing];
+            if lexeme.precedence != precedence && lexeme.precedence_conflict.is_none() {
                 let mut declarations = vec![
                     lexeme
                         .declaration
@@ -299,27 +311,24 @@ impl Scanner {
                     declaration.declaration(declared.then_some(precedence)),
                 ];
                 declarations.sort();
-                return Err(ParseError::LiteralPrecedenceOpen {
-                    token: item.description(),
-                    declarations,
-                });
+                lexeme.precedence_conflict = Some(declarations);
             }
             // A literal some production writes `prec(N)` for has a written precedence, even where
             // another, without `prec`, gives it the same one by default.
-            self.lexemes[existing].declared |= declared;
-            self.lexemes[existing]
-                .sorts
-                .insert(declaration.sort.clone());
-            if self.lexemes[existing].token_precedence_site.is_none()
-                && token_precedence_site.is_some()
-            {
-                self.lexemes[existing].token_precedence_site = token_precedence_site;
-                self.token_precedence_literals += 1;
+            if lexeme.precedence == precedence {
+                lexeme.declared |= declared;
+            }
+            lexeme.sorts.insert(declaration.sort.clone());
+            if lexeme.token_precedence_site.is_none() {
+                lexeme.token_precedence_site = token_precedence_site;
+            }
+            if !halted && lexeme.may_halt() {
+                self.halting_literals += 1;
             }
             return Ok(Some(existing));
         }
         if token_precedence_site.is_some() {
-            self.token_precedence_literals += 1;
+            self.halting_literals += 1;
         }
 
         let index = self.lexemes.len();
@@ -340,16 +349,18 @@ impl Scanner {
             kernel: false,
             declaration: declaration.clone(),
             token_precedence_site,
+            precedence_conflict: None,
             sorts: BTreeSet::from([declaration.sort.clone()]),
         });
         Ok(Some(index))
     }
 
-    /// Whether lexing with this scanner may halt ([`Self::halt_at`]): a literal token production
-    /// that writes its own precedence is among its lexemes. A scanner without one never halts, so
-    /// a parse need not walk its token stream for a halt.
+    /// Whether lexing with this scanner may halt ([`Self::halt_at`]): a literal that a token
+    /// production writes its own precedence for, or that two productions give two precedences,
+    /// is among its lexemes. A scanner without one never halts, so a parse need not walk its
+    /// token stream for a halt.
     pub(super) fn may_halt(&self) -> bool {
-        self.token_precedence_literals > 0
+        self.halting_literals > 0
     }
 
     /// Why lexing stops at the token `position..end` of `input`, the scanner's winner at
@@ -377,6 +388,11 @@ impl Scanner {
     ///
     /// The regex reported is the competing one at the highest precedence, then of the smallest
     /// canonical form, so a regex at a higher precedence is reported before one at the same.
+    ///
+    /// A literal two productions give two precedences stops lexing at every token it spells,
+    /// whatever else matches there (`kk:t430-literal-two-prec`, two token productions, and
+    /// `kk:t431-literal-keyword-and-token`, a keyword beside one, both unsettled): which of its
+    /// precedences, if either, orders it is the open point itself.
     pub(super) fn halt_at(
         &self,
         input: &str,
@@ -385,7 +401,14 @@ impl Scanner {
         view: LexingView,
         unruled: &BTreeSet<Sort>,
     ) -> Option<HaltReason> {
-        let (literal, literal_site) = self.precedence_literal_at(input, position, end)?;
+        let literal = self.literal_at(input, position, end)?;
+        if let Some(declarations) = &literal.precedence_conflict {
+            return Some(HaltReason::TwoPrecedences {
+                literal: literal.item.description(),
+                declarations: declarations.clone(),
+            });
+        }
+        let literal_site = literal.token_precedence_site.as_ref()?;
         let regex = self
             .unindexed
             .iter()
@@ -411,23 +434,18 @@ impl Scanner {
         })
     }
 
-    /// The literal lexeme that spells `input[position..end]`, when a token production writes its
-    /// own precedence for it, with that production's site.
-    fn precedence_literal_at(
-        &self,
-        input: &str,
-        position: usize,
-        end: usize,
-    ) -> Option<(&Lexeme, &DeclarationSite)> {
-        let literal = input
+    /// The literal lexeme that spells `input[position..end]`, when lexing may halt at it.
+    fn literal_at(&self, input: &str, position: usize, end: usize) -> Option<&Lexeme> {
+        input
             .as_bytes()
             .get(position)
             .and_then(|byte| self.terminals_by_first_byte.get(byte))
             .into_iter()
             .flatten()
             .map(|index| &self.lexemes[*index])
-            .find(|lexeme| match_lexeme(&lexeme.item, input, position) == Some(end))?;
-        Some((literal, literal.token_precedence_site.as_ref()?))
+            .find(|lexeme| {
+                lexeme.may_halt() && match_lexeme(&lexeme.item, input, position) == Some(end)
+            })
     }
 
     /// Why lexing stops where the layout `layout` wins at `position`, ending at `end`: a literal
@@ -436,7 +454,7 @@ impl Scanner {
     /// whole length (`kk:t433-literal-own-prec-before-regex` where `p` is below zero,
     /// `kk:t434-literal-equal-prec-regex` where it is zero). The scanner gives layout every text a
     /// token does not outmatch; for such a literal that is a reading of the open point, so it
-    /// takes none and stops.
+    /// takes none and stops. A literal two productions give two precedences stops there too.
     pub(super) fn halt_at_layout(
         &self,
         layout: &Layout,
@@ -445,7 +463,14 @@ impl Scanner {
         end: usize,
         view: LexingView,
     ) -> Option<HaltReason> {
-        let (literal, literal_site) = self.precedence_literal_at(input, position, end)?;
+        let literal = self.literal_at(input, position, end)?;
+        if let Some(declarations) = &literal.precedence_conflict {
+            return Some(HaltReason::TwoPrecedences {
+                literal: literal.item.description(),
+                declarations: declarations.clone(),
+            });
+        }
+        let literal_site = literal.token_precedence_site.as_ref()?;
         if literal.precedence > 0 {
             return None;
         }
@@ -478,9 +503,9 @@ impl Scanner {
     /// Such a production (a `#CellName` reading of a terminal, a record production over its
     /// source production's terminals) is krust's construction and states nothing about how its
     /// literal lexes. Registering its literal at the default precedence would give the literal a
-    /// precedence no text wrote, and, where the text gave it another, stop at
-    /// [`ParseError::LiteralPrecedenceOpen`] over a mention the text does not hold; sharing the
-    /// lexeme leaves the literal exactly as the text orders it.
+    /// precedence no text wrote, and, where the text gave it another, halt lexing at it
+    /// ([`HaltReason::TwoPrecedences`]) over a mention the text does not hold; sharing the lexeme
+    /// leaves the literal exactly as the text orders it.
     pub(super) fn register_shared(
         &mut self,
         item: &Item,
@@ -810,10 +835,11 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// mentions a lexeme declares its precedence this way, explicitly or by default; a production
 /// krust adds that only reads a literal of the text declares none and shares its lexeme
 /// ([`Scanner::register_shared`]). A regex at two precedences is two lexemes
-/// ([`LexemeIdentity`]); [`Scanner::register`] stops at a literal two productions order
-/// differently, whatever their order in the grammar, an open point of which krust takes no
-/// reading ([`ParseError::LiteralPrecedenceOpen`]; `kk:t430-literal-two-prec` and
-/// `kk:t431-literal-keyword-and-token`, both unsettled).
+/// ([`LexemeIdentity`]); a literal two productions order differently, whatever their order in
+/// the grammar, is an open point of which krust takes no reading (`kk:t430-literal-two-prec` and
+/// `kk:t431-literal-keyword-and-token`, both unsettled): [`Scanner::register`] records it, and
+/// lexing halts at every token the literal spells, in every view (a context alias aside, whose
+/// parse keeps krust's lexing), with [`HaltReason::TwoPrecedences`].
 fn token_precedence(item: &Item, precedence: Option<&str>) -> Result<i32, ParseError> {
     let Some(value) = precedence else {
         return Ok(if matches!(item, Item::Terminal(_)) {

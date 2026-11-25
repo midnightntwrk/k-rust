@@ -51,9 +51,7 @@ use super::config::{
     implicit_kseq_bracket, nonterminal, reject_kernel_position_contradiction, truth,
 };
 use super::location::{locate_ambiguity_places, span_location};
-use super::parser::{
-    Grammar, ParseError, TokenPrecedenceDeclaration, field_projection_productions,
-};
+use super::parser::{Grammar, ParseError, field_projection_productions};
 use super::sort_universe::{
     CastTarget, GrammarSort, RULE_BRACKET_SEED_ORDER, RULE_CAST_SEED_ORDER, RULE_GRAMMAR,
     SortUniverse, rule_kernel_seeds, rule_member_productions,
@@ -72,12 +70,6 @@ pub enum RuleError {
     /// lexing may depend on an open point, taking no reading; no failure to parse the sentence
     /// and no judgement that the text is invalid.
     LexingHalt(Box<RuleParseError>),
-    /// [`ParseError::LiteralPrecedenceOpen`] of a module's rule grammar: a refusal at an open
-    /// point, not a judgement that the text is invalid.
-    LiteralPrecedenceOpen {
-        token: String,
-        declarations: Vec<TokenPrecedenceDeclaration>,
-    },
     IllegalEnsures {
         module: String,
         sentence_type: String,
@@ -128,14 +120,6 @@ impl fmt::Display for RuleError {
                     halt.sentence_type, halt.module, halt.error
                 )
             }
-            Self::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } => ParseError::LiteralPrecedenceOpen {
-                token: token.clone(),
-                declarations: declarations.clone(),
-            }
-            .fmt(formatter),
             Self::IllegalEnsures {
                 module,
                 sentence_type,
@@ -277,31 +261,20 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
 /// `module` does not import is no lexeme of this grammar: lexing it would split or swallow the
 /// characters that spell `module`'s own tokens, so the meaning of a module's rules would depend
 /// on which definition imports it.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "ParseError is not a sentence kind; only the listed variants are special here"
-)]
 fn module_rule_grammar(
     definition: &ResolvedDefinition,
     module: ModuleId,
     sentence_type: &str,
     attributes: &Attributes,
 ) -> Result<Grammar, RuleError> {
-    rule_grammar(definition, module).map_err(|error| match error {
-        ParseError::LiteralPrecedenceOpen {
-            token,
-            declarations,
-        } => RuleError::LiteralPrecedenceOpen {
-            token,
-            declarations,
-        },
-        error => RuleError::Parse(Box::new(RuleParseError {
+    rule_grammar(definition, module).map_err(|error| {
+        RuleError::Parse(Box::new(RuleParseError {
             module: definition.module(module).name.clone(),
             sentence_type: sentence_type.to_owned(),
             source: attributes.source().map(str::to_owned),
             location: attributes.location(),
             error,
-        })),
+        }))
     })
 }
 

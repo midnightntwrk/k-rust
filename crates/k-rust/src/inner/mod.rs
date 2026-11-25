@@ -22,7 +22,7 @@ pub use parser::{
 #[cfg(feature = "cli")]
 pub(crate) use parser::{
     DEFAULT_LAYOUT, LiteralMention, beside_regex_halt_message, concretize_parametric_productions,
-    literal_precedence_open_message, parse_apply_priority,
+    parse_apply_priority, two_precedences_halt_message,
 };
 pub(crate) use programs::LOCATION_LABEL;
 pub use programs::{

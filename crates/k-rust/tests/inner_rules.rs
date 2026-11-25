@@ -7,7 +7,7 @@
 use indoc::indoc;
 use k_rust::definition::{Attributes, Sentence, StructuralCheckOptions, check_rhs_variables};
 use k_rust::inner::{
-    NoParseNotes, ParseError, ProgramTextConstruct, ProgramTextPhrase, RuleError,
+    HaltReason, NoParseNotes, ParseError, ProgramTextConstruct, ProgramTextPhrase, RuleError,
     parse_rule_content, resolve_rule_bubbles,
 };
 use k_rust::kast::{Sort, Term, TermSpan};
@@ -3224,57 +3224,72 @@ endmodule
 /// two precedences, whether the other is a token production or an ordinary production. K's text
 /// does not settle whether a literal may have two precedences or how it then lexes
 /// (`kk:t430-literal-two-prec`, two token productions, and `kk:t431-literal-keyword-and-token`, a
-/// keyword beside one, both unsettled), so the main module's rule grammar stops at that open
-/// point: the refusal names both declaration sites, says which writes no `prec` rather than
-/// reporting krust's default as written, and takes no reading, and it does not call the text
-/// invalid. A `prec` on the ordinary production is ignored (`kk:t436-nontoken-prec`), so a
-/// keyword that writes `prec(-1)` beside the token production is still a keyword without `prec`.
-/// The same literal at one precedence in two token productions compiles.
+/// keyword beside one, both unsettled); the text is valid under each reading, so the module
+/// compiles while no rule writes the literal, and a rule that writes `ab` stops there (open only
+/// at the step that depends on it): the halt names the rule, both declaration sites, says which
+/// writes no `prec` rather than reporting krust's default as written, takes no reading, and does
+/// not call the text invalid. A `prec` on the ordinary production is ignored
+/// (`kk:t436-nontoken-prec`), so a keyword that writes `prec(-1)` beside the token production is
+/// still a keyword without `prec`. The same literal at one precedence in two token productions
+/// compiles; a rule that writes it stops beside K's `#LowerId` instead.
 #[test]
-fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
-    let source = |second: &str| {
-        format!("module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\nendmodule\n")
+fn a_literal_given_two_precedences_stops_a_rule_that_writes_it() {
+    let source = |second: &str, rule: &str| {
+        format!(
+            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\n  syntax KItem ::= \
+             f(Foo)\n{rule}endmodule\n"
+        )
     };
+    let rule = "  rule f(ab) => .K\n";
     let given = format!(
-        "the literal \"ab\" is given precedence -1 by one production and none by another (krust \
-         reads a literal without prec at the largest precedence, {}); K's text does not settle ",
+        "one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
+         literal without prec at the largest precedence, {})",
         i32::MAX
     );
-    let tail = ", and krust takes no reading of this open point, so it does not compile the text\n";
-    for (second, open_point) in [
+    for (second, entry) in [
         (
             "syntax Baz ::= \"ab\" [token]",
-            "whether a literal may have two precedences or how it then lexes \
-             (kk:t430-literal-two-prec, unsettled)",
+            "kk:t430-literal-two-prec (unsettled)",
         ),
         (
             "syntax Bar ::= \"ab\" \"!\"",
-            "whether a keyword has a precedence or how it lexes beside a token production of the \
-             same literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
-             kk:t430-literal-two-prec)",
+            "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)",
         ),
         // The ordinary production's `prec(-1)` is ignored (`kk:t436-nontoken-prec`, settled), so
         // its keyword writes no prec, and this is the case above.
         (
             "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
-            "whether a keyword has a precedence or how it lexes beside a token production of the \
-             same literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
-             kk:t430-literal-two-prec)",
+            "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)",
         ),
     ] {
-        let headline = format!("{given}{open_point}{tail}");
-        let error = resolve_rule_bubbles(&lowered(&source(second))).unwrap_err();
-        let RuleError::LiteralPrecedenceOpen {
-            ref token,
-            ref declarations,
-        } = error
-        else {
-            panic!("expected the literal-precedence open point, got {error:?}");
+        resolve_rule_bubbles(&lowered(&source(second, "")))
+            .expect("a module that writes the literal in no rule compiles");
+        let error = resolve_rule_bubbles(&lowered(&source(second, rule))).unwrap_err();
+        let RuleError::LexingHalt(ref halt) = error else {
+            panic!("expected a lexing halt, got {error:?}");
         };
-        assert_eq!(token, "\"ab\"");
+        let ParseError::LexingHalt(ref lexing) = halt.error else {
+            panic!("expected a lexing halt, got {error:?}");
+        };
+        let HaltReason::TwoPrecedences {
+            ref literal,
+            ref declarations,
+        } = lexing.reason
+        else {
+            panic!("expected two precedences, got {lexing:?}");
+        };
+        assert_eq!(literal, "\"ab\"");
         assert_eq!(declarations.len(), 2, "{declarations:?}");
+        assert_eq!(halt.sentence_type, "rule");
+        let headline = format!(
+            "), whose lexing may depend on {entry}: {given}; krust takes no reading of it\n"
+        );
         let message = error.to_string();
-        assert!(message.starts_with(&headline), "{message}");
+        assert!(
+            message.contains("rule in module \"MAIN\": stopped at the token \"ab\" ("),
+            "{message}"
+        );
+        assert!(message.contains(&headline), "{message}");
         assert!(message.contains("[prec(-1)]"), "{message}");
         assert!(message.contains("(no prec) (\"ab\")"), "{message}");
         assert!(
@@ -3288,8 +3303,19 @@ fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
         );
     }
 
-    resolve_rule_bubbles(&lowered(&source("syntax Baz ::= \"ab\" [token, prec(-1)]")))
+    // At one precedence in both token productions the literal is a token production's own
+    // `prec(-1)`, below K's `#LowerId`: the rule stops at it beside that regex instead
+    // (`kk:t435-literal-rule-view`).
+    let one_precedence = "syntax Baz ::= \"ab\" [token, prec(-1)]";
+    resolve_rule_bubbles(&lowered(&source(one_precedence, "")))
         .expect("a literal at one precedence in every production compiles");
+    let error = resolve_rule_bubbles(&lowered(&source(one_precedence, rule))).unwrap_err();
+    assert!(
+        matches!(&error, RuleError::LexingHalt(halt)
+            if matches!(&halt.error, ParseError::LexingHalt(lexing)
+                if matches!(lexing.reason, HaltReason::BesideRegex { .. }))),
+        "{error:?}"
+    );
 }
 
 #[test]

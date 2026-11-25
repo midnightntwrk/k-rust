@@ -960,8 +960,8 @@ pub enum ProgramTextConstruct {
     Before { text: String },
 }
 
-/// One production's mention of a literal, as [`literal_precedence_open_message`] reports it:
-/// the precedence the production declares (`None` when it writes no `prec`, and krust reads the
+/// One production's mention of a literal, as [`two_precedences_halt_message`] reports it: the
+/// precedence the production declares (`None` when it writes no `prec`, and krust reads the
 /// literal at its default, the largest precedence) and whether it is a token production (a
 /// literal token production) or an ordinary one (the literal is its keyword).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -970,54 +970,55 @@ pub(crate) struct LiteralMention {
     pub(crate) token: bool,
 }
 
-/// The headline of [`ParseError::LiteralPrecedenceOpen`], shared with the Bison exporter's
-/// refusal of the same text: `token` (a literal as `Item::description` spells it) is mentioned
-/// by two productions, `mentions`, that order it differently. The headline does not depend on
-/// the order of the two mentions.
+/// The headline of a [`HaltReason::TwoPrecedences`] halt, shared with the Bison exporter's
+/// halting rule: lexing stopped at `token` (at `location`, a line and a column, when known),
+/// which the literal `literal` (as `Item::description` spells it) spells, and two productions,
+/// `mentions`, give it two precedences. The headline does not depend on the order of the two
+/// mentions.
 ///
 /// A production that writes no `prec` is not reported as if it declared krust's default: the
-/// headline says it gives none and how krust would read the literal then. The open point is
-/// named by the catalogue entries that hold it, both unsettled: two literal token productions
-/// at two precedences (`kk:t430-literal-two-prec`), and a keyword beside a literal token
-/// production (`kk:t431-literal-keyword-and-token`, which rests on the first).
-pub(crate) fn literal_precedence_open_message(
+/// headline says it gives none and how krust would read the literal then. The halt is krust's
+/// strict one: it does not say that the readings differ at this token, only that its lexing may
+/// depend on the open point, which the catalogue entry names, both unsettled: two literal token
+/// productions at two precedences (`kk:t430-literal-two-prec`), and a keyword beside a literal
+/// token production (`kk:t431-literal-keyword-and-token`, which rests on the first).
+pub(crate) fn two_precedences_halt_message(
     token: &str,
+    location: Option<(u32, u32)>,
+    literal: &str,
     mentions: [LiteralMention; 2],
 ) -> String {
     let [first, second] = mentions;
     let given = match (first.precedence, second.precedence) {
         (Some(left), Some(right)) => format!(
-            "is given two precedences, {} and {}, by two productions",
+            "two productions give the literal {literal} two precedences, {} and {}",
             left.min(right),
             left.max(right)
         ),
         (Some(declared), None) | (None, Some(declared)) => format!(
-            "is given precedence {declared} by one production and none by another (krust reads a \
-             literal without prec at the largest precedence, {})",
+            "one production gives the literal {literal} precedence {declared} and another none \
+             (krust reads a literal without prec at the largest precedence, {})",
             i32::MAX
         ),
         // Two productions without `prec` give a literal one precedence, krust's default, so they
         // never meet here.
-        (None, None) => "is given no precedence by two productions".to_owned(),
+        (None, None) => format!("two productions give the literal {literal} no precedence"),
     };
-    let open_point = match (first.token, second.token) {
-        (true, true) => {
-            "whether a literal may have two precedences or how it then lexes \
-             (kk:t430-literal-two-prec, unsettled)"
-        }
+    let entry = match (first.token, second.token) {
+        (true, true) => "kk:t430-literal-two-prec (unsettled)",
         (true, false) | (false, true) => {
-            "whether a keyword has a precedence or how it lexes beside a token production of the \
-             same literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
-             kk:t430-literal-two-prec)"
+            "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)"
         }
+        // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`), so two
+        // keywords give a literal one precedence and never meet here.
         (false, false) => {
-            "whether a literal may have two precedences or how it then lexes \
-             (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both unsettled)"
+            "kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token (both unsettled)"
         }
     };
+    let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
-        "the literal {token} {given}; K's text does not settle {open_point}, and krust takes no \
-         reading of this open point, so it does not compile the text"
+        "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: {given}; krust \
+         takes no reading of it"
     )
 }
 
@@ -1060,6 +1061,12 @@ pub enum HaltReason {
         literal_declaration: TokenPrecedenceDeclaration,
         regex: String,
         regex_declaration: TokenPrecedenceDeclaration,
+    },
+    /// Two productions give the literal that spells the token two precedences (one of them,
+    /// possibly, by writing no `prec`): `declarations`, sorted.
+    TwoPrecedences {
+        literal: String,
+        declarations: Vec<TokenPrecedenceDeclaration>,
     },
 }
 
@@ -1144,11 +1151,28 @@ impl fmt::Display for LexingHalt {
                 literal_declaration.write_line(formatter, &format!("{:?}", self.token))?;
                 regex_declaration.write_line(formatter, regex)
             }
+            HaltReason::TwoPrecedences {
+                literal,
+                declarations,
+            } => {
+                if let [first, second] = declarations.as_slice() {
+                    formatter.write_str(&two_precedences_halt_message(
+                        &self.token,
+                        location,
+                        literal,
+                        [first.mention(), second.mention()],
+                    ))?;
+                }
+                for declaration in declarations {
+                    declaration.write_line(formatter, literal)?;
+                }
+                Ok(())
+            }
         }
     }
 }
 
-/// One of the two productions [`ParseError::LiteralPrecedenceOpen`] reports: where it is, its
+/// One of the two productions a [`HaltReason`] reports: where it is, its
 /// text, the precedence it declares for the literal (`None` when it writes no `prec`) and whether
 /// it is a token production.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -1219,17 +1243,6 @@ pub enum ParseError {
     },
     InvalidTokenPrecedence {
         value: String,
-    },
-    /// Two productions give one literal terminal two precedences (one of them, possibly, by
-    /// writing no `prec`). K's text does not settle whether a literal may have two precedences,
-    /// or how it then lexes (`kk:t430-literal-two-prec` for two literal token productions,
-    /// `kk:t431-literal-keyword-and-token` for a keyword beside one, both unsettled); krust takes
-    /// no reading of this open point and stops. This is a refusal at an open point, not a
-    /// judgement that the text is invalid (docs/compatibility.md, "Grammar scope of token
-    /// precedence").
-    LiteralPrecedenceOpen {
-        token: String,
-        declarations: Vec<TokenPrecedenceDeclaration>,
     },
     /// Lexing the parsed text met a token whose lexing may depend on an open point of K's text,
     /// and stopped there, taking no reading ([`LexingHalt`], [`HaltReason`]). The text is valid
@@ -1398,21 +1411,6 @@ impl fmt::Display for ParseError {
             }
             Self::InvalidTokenPrecedence { value } => {
                 write!(formatter, "invalid token precedence {value:?}")
-            }
-            Self::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } => {
-                if let [first, second] = declarations.as_slice() {
-                    formatter.write_str(&literal_precedence_open_message(
-                        token,
-                        [first.mention(), second.mention()],
-                    ))?;
-                }
-                for declaration in declarations {
-                    declaration.write_line(formatter, token)?;
-                }
-                Ok(())
             }
             Self::LexingHalt(halt) => halt.fmt(formatter),
             Self::InvalidLayoutProduction => formatter
@@ -2457,7 +2455,8 @@ impl Grammar {
     ///
     /// The halt is strict: it stops at every token of the stream whose lexing may depend on the
     /// point, even where the sort the parse expects there would make each reading lex it alike
-    /// (refusing only where the expected sorts distinguish the readings is a later refinement).
+    /// (refusing only where the expected sorts distinguish the readings is a later refinement,
+    /// follow-up ticket `krust-literal-open-precise`).
     fn lexing_halt(&self, input: &str, context: ParseContext) -> Option<LexingHalt> {
         let view = self.halt_view?;
         if !self.scanner.may_halt() {

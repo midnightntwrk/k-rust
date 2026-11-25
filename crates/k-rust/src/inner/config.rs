@@ -37,7 +37,7 @@ use crate::kast::sort_role::KernelSort;
 use crate::kast::{FrontendSort, InternalLabel, Label, Sort, Term, TermParts};
 
 use super::location::{locate_ambiguity_places, span_location};
-use super::parser::{Grammar, ParseError, TokenPrecedenceDeclaration};
+use super::parser::{Grammar, ParseError};
 use super::sort_universe::configuration::{
     CONFIGURATION_BRACKET_SEED_ORDER, CONFIGURATION_GRAMMAR, configuration_kernel_seeds,
     configuration_member_productions,
@@ -61,13 +61,6 @@ pub enum ConfigError {
         source: Option<String>,
         location: Option<Location>,
         error: Box<ParseError>,
-    },
-    /// [`ParseError::LiteralPrecedenceOpen`] of a module's configuration grammar: a refusal at
-    /// an open point, not a judgement that the text is invalid, and no failure to parse the
-    /// configuration.
-    LiteralPrecedenceOpen {
-        token: String,
-        declarations: Vec<TokenPrecedenceDeclaration>,
     },
     IllegalRequires {
         module: String,
@@ -97,14 +90,6 @@ impl fmt::Display for ConfigError {
                 }
                 write!(formatter, "configuration in module {module:?}: {error}")
             }
-            Self::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } => ParseError::LiteralPrecedenceOpen {
-                token: token.clone(),
-                declarations: declarations.clone(),
-            }
-            .fmt(formatter),
             Self::IllegalRequires { module, .. } => write!(
                 formatter,
                 "configuration in module {module:?} cannot contain a requires clause"
@@ -143,26 +128,13 @@ pub fn resolve_configuration_bubbles(definition: &Definition) -> Result<Definiti
         let module_id = resolved
             .module_id(&module.name)
             .expect("every flat module was added to the resolved definition");
-        // A literal given two precedences stops the grammar at an open point, which is no
-        // failure to parse the configuration, so it is reported apart from one.
-        let grammar = configuration_grammar(&resolved, module_id).map_err(|error| {
-            if let ParseError::LiteralPrecedenceOpen {
-                token,
-                declarations,
-            } = error
-            {
-                return ConfigError::LiteralPrecedenceOpen {
-                    token,
-                    declarations,
-                };
-            }
-            ConfigError::Parse {
+        let grammar =
+            configuration_grammar(&resolved, module_id).map_err(|error| ConfigError::Parse {
                 module: module.name.clone(),
                 source: module.attributes.source().map(str::to_owned),
                 location: module.attributes.location(),
                 error: Box::new(error),
-            }
-        })?;
+            })?;
 
         for sentence in &mut module.local_sentences {
             let Sentence::Bubble {
