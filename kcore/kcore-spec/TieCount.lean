@@ -251,12 +251,13 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let unc : List (String × Json × Nat × Option (String × KoreAML.Item)) → Nat := fun qs =>
       qs.foldl (fun n q => n + q.2.2.1) 0
     -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
-    let scope := NoModelCheck.conflictScope? Cs k
+    let scope := NoModelCheck.conflictScope? Rs Cs k
     let conflict := scope.isSome
     let conflictJ := scope.elim Json.null fun source =>
       let (part, what) := match source with
         | .specFull => ("specFull", "contradiction derived")
         | .reading C => ("reading", "no model under " ++ C.key)
+        | .specReading R => ("reading", "no model under " ++ R.key)
       Json.mkObj [("part", toJson part), ("kind", toJson Parse.RefusalKind.unsupported.name), ("what", toJson what)]
     let accS := !conflict && det && firstS.isNone
     -- `tieCheckComplete`, by `closurePass_eq_witness`: and the closure's item, if own, has one
