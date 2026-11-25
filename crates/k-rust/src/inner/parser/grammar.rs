@@ -374,6 +374,7 @@ impl Grammar {
                     user_list: attributes.has(AttributeKey::UserList),
                     user_list_nonempty: attributes.string(AttributeKey::UserList) == Some("+"),
                     precedence: attributes.string(AttributeKey::Prec),
+                    shares_literals: false,
                     hook: attributes.string(AttributeKey::Hook),
                     program_text: is_program_syntax(sentence),
                 },
@@ -544,6 +545,7 @@ impl Grammar {
                         true,
                         Some(precedence),
                     )),
+                    token: true,
                 },
             )?;
             // The production is already in the grammar only when one with its items reads its
@@ -757,6 +759,15 @@ impl Grammar {
         self.relation_index = std::sync::OnceLock::new();
     }
 
+    /// Add the token production `result ::= "t" [token]` for every terminal `t` of the grammar's
+    /// productions that satisfies `predicate` (the configuration grammar's `#CellName` reading of
+    /// a terminal, so that a cell whose name is also a keyword of the module can be written).
+    ///
+    /// These productions are krust's construction, not the text's, and declare nothing about
+    /// precedence: each reads its terminal through the lexeme the productions that write it
+    /// registered ([`Scanner::register_shared`]), at whatever precedence they gave it. A literal
+    /// the text gives one precedence (`syntax Kw ::= "abc" [token, prec(1)]`) keeps that one
+    /// precedence, and is not met by a second, krust's default, that no text wrote.
     pub(in crate::inner) fn add_matching_terminal_tokens(
         &mut self,
         result: Sort,
@@ -776,12 +787,16 @@ impl Grammar {
             })
             .collect::<BTreeSet<_>>();
         for terminal in terminals {
-            self.add(
+            self.add_production_with_lexical(
                 result.clone(),
-                vec![ProductionItem::Terminal(terminal)],
+                &[ProductionItem::Terminal(terminal)],
                 None,
-                true,
-                false,
+                ProductionOptions {
+                    token: true,
+                    shares_literals: true,
+                    ..ProductionOptions::default()
+                },
+                &BTreeMap::new(),
             )?;
         }
         Ok(())
@@ -1059,7 +1074,12 @@ impl Grammar {
                     options.precedence,
                 ))
             }),
+            token: options.token,
         };
+        debug_assert!(
+            !(options.shares_literals && options.precedence.is_some()),
+            "a production that shares its literals' lexemes declares no precedence"
+        );
         let mut compiled_items = Vec::new();
         let mut item_lexeme_ids = Vec::new();
         for item in items
@@ -1067,10 +1087,12 @@ impl Grammar {
             .filter(|item| !matches!(item, ProductionItem::Terminal(value) if value.is_empty()))
         {
             let item = compile_item(item, lexical)?;
-            item_lexeme_ids.push(
+            item_lexeme_ids.push(if options.shares_literals {
+                self.scanner.register_shared(&item, &declaration)?
+            } else {
                 self.scanner
-                    .register(&item, options.precedence, &declaration)?,
-            );
+                    .register(&item, options.precedence, &declaration)?
+            });
             compiled_items.push(item);
         }
         let items = compiled_items;

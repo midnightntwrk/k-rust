@@ -960,24 +960,86 @@ pub enum ProgramTextConstruct {
     Before { text: String },
 }
 
+/// One production's mention of a literal, as [`literal_precedence_open_message`] reports it:
+/// the precedence the production declares (`None` when it writes no `prec`, and krust reads the
+/// literal at its default, the largest precedence) and whether it is a token production (a
+/// literal token production) or an ordinary one (the literal is its keyword).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct LiteralMention {
+    pub(crate) precedence: Option<i32>,
+    pub(crate) token: bool,
+}
+
 /// The headline of [`ParseError::LiteralPrecedenceOpen`], shared with the Bison exporter's
-/// refusal of the same text: `token` (a literal as `Item::description` spells it) is given the
-/// two precedences `lower` and `higher`, in numeric order.
-pub(crate) fn literal_precedence_open_message(token: &str, lower: i32, higher: i32) -> String {
+/// refusal of the same text: `token` (a literal as `Item::description` spells it) is mentioned
+/// by two productions, `mentions`, that order it differently. The headline does not depend on
+/// the order of the two mentions.
+///
+/// A production that writes no `prec` is not reported as if it declared krust's default: the
+/// headline says it gives none and how krust would read the literal then. The open point is
+/// named by the catalogue entries that hold it, both unsettled: two literal token productions
+/// at two precedences (`kk:t430-literal-two-prec`), and a keyword beside a literal token
+/// production (`kk:t431-literal-keyword-and-token`, which rests on the first).
+pub(crate) fn literal_precedence_open_message(
+    token: &str,
+    mentions: [LiteralMention; 2],
+) -> String {
+    let [first, second] = mentions;
+    let given = match (first.precedence, second.precedence) {
+        (Some(left), Some(right)) => format!(
+            "is given two precedences, {} and {}, by two productions",
+            left.min(right),
+            left.max(right)
+        ),
+        (Some(declared), None) | (None, Some(declared)) => format!(
+            "is given precedence {declared} by one production and none by another (krust reads a \
+             literal without prec at the largest precedence, {})",
+            i32::MAX
+        ),
+        // Two productions without `prec` give a literal one precedence, krust's default, so they
+        // never meet here.
+        (None, None) => "is given no precedence by two productions".to_owned(),
+    };
+    let open_point = match (first.token, second.token) {
+        (true, true) => {
+            "whether a literal may have two precedences or how it then lexes \
+             (kk:t430-literal-two-prec, unsettled)"
+        }
+        (true, false) | (false, true) => {
+            "whether a keyword has a precedence or how it lexes beside a token production of the \
+             same literal (kk:t431-literal-keyword-and-token, unsettled, which rests on \
+             kk:t430-literal-two-prec)"
+        }
+        (false, false) => {
+            "whether a literal may have two precedences or how it then lexes \
+             (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both unsettled)"
+        }
+    };
     format!(
-        "the literal {token} is given two precedences, {lower} and {higher}, by two \
-         productions; K's text does not settle whether a literal may have two precedences or \
-         how it then lexes, and krust takes no reading of this open point, so it does not \
-         compile the text"
+        "the literal {token} {given}; K's text does not settle {open_point}, and krust takes no \
+         reading of this open point, so it does not compile the text"
     )
 }
 
+/// One of the two productions [`ParseError::LiteralPrecedenceOpen`] reports: where it is, its
+/// text, the precedence it declares for the literal (`None` when it writes no `prec`) and whether
+/// it is a token production.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct TokenPrecedenceDeclaration {
     pub source: Option<String>,
     pub location: Option<crate::definition::Location>,
     pub production: String,
-    pub precedence: i32,
+    pub precedence: Option<i32>,
+    pub token: bool,
+}
+
+impl TokenPrecedenceDeclaration {
+    fn mention(&self) -> LiteralMention {
+        LiteralMention {
+            precedence: self.precedence,
+            token: self.token,
+        }
+    }
 }
 
 /// A sort that derives itself over `text` without consuming input, so the text has infinitely
@@ -1006,10 +1068,13 @@ pub enum ParseError {
     InvalidTokenPrecedence {
         value: String,
     },
-    /// Two productions give one literal terminal two precedences. K's text does not settle
-    /// whether a literal may have two precedences, or how it then lexes; krust takes no reading
-    /// of this open point and stops. This is a refusal at an open point, not a judgement that
-    /// the text is invalid (docs/compatibility.md, "Grammar scope of token precedence").
+    /// Two productions give one literal terminal two precedences (one of them, possibly, by
+    /// writing no `prec`). K's text does not settle whether a literal may have two precedences,
+    /// or how it then lexes (`kk:t430-literal-two-prec` for two literal token productions,
+    /// `kk:t431-literal-keyword-and-token` for a keyword beside one, both unsettled); krust takes
+    /// no reading of this open point and stops. This is a refusal at an open point, not a
+    /// judgement that the text is invalid (docs/compatibility.md, "Grammar scope of token
+    /// precedence").
     LiteralPrecedenceOpen {
         token: String,
         declarations: Vec<TokenPrecedenceDeclaration>,
@@ -1180,14 +1245,12 @@ impl fmt::Display for ParseError {
                 token,
                 declarations,
             } => {
-                let precedences = declarations
-                    .iter()
-                    .map(|declaration| declaration.precedence);
-                formatter.write_str(&literal_precedence_open_message(
-                    token,
-                    precedences.clone().min().unwrap_or_default(),
-                    precedences.max().unwrap_or_default(),
-                ))?;
+                if let [first, second] = declarations.as_slice() {
+                    formatter.write_str(&literal_precedence_open_message(
+                        token,
+                        [first.mention(), second.mention()],
+                    ))?;
+                }
                 for declaration in declarations {
                     formatter.write_str("\n")?;
                     if let Some(source) = &declaration.source {
@@ -1201,11 +1264,16 @@ impl fmt::Display for ParseError {
                         }
                         formatter.write_str(": ")?;
                     }
-                    write!(
-                        formatter,
-                        "{} [prec({})] ({token})",
-                        declaration.production, declaration.precedence
-                    )?;
+                    match declaration.precedence {
+                        Some(precedence) => write!(
+                            formatter,
+                            "{} [prec({precedence})] ({token})",
+                            declaration.production
+                        )?,
+                        None => {
+                            write!(formatter, "{} (no prec) ({token})", declaration.production)?
+                        }
+                    }
                 }
                 Ok(())
             }
@@ -1628,6 +1696,10 @@ struct ProductionOptions<'a> {
     user_list: bool,
     user_list_nonempty: bool,
     precedence: Option<&'a str>,
+    /// The production is one krust adds that only reads literals the grammar's other
+    /// productions write, and declares no precedence: each literal shares the lexeme already
+    /// registered for it (`Scanner::register_shared`). `precedence` is then `None`.
+    shares_literals: bool,
     hook: Option<&'a str>,
     program_text: bool,
 }

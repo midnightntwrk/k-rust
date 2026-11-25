@@ -6,6 +6,7 @@ use crate::definition::{ProductionItem, Sentence, parse_regex};
 use crate::kast::FrontendSort;
 
 use super::{Error, quote_c_string};
+use crate::inner::LiteralMention;
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum TokenKey {
@@ -80,7 +81,7 @@ pub(super) struct FlexRule {
 
 impl Scanner {
     pub fn new(sentences: &[Sentence]) -> Result<Self, Error> {
-        let mut precedences = BTreeMap::<TokenIdentity, i32>::new();
+        let mut precedences = BTreeMap::<TokenIdentity, (i32, LiteralMention)>::new();
         let mut lexical = BTreeMap::<String, String>::new();
         let mut layout = Vec::new();
         let mut layout_declared = false;
@@ -119,31 +120,36 @@ impl Scanner {
                     }
 
                     let declared = declared_precedence(attributes.string(AttributeKey::Prec))?;
+                    let mention = LiteralMention {
+                        precedence: declared,
+                        token: attributes.has(AttributeKey::Token),
+                    };
                     for item in items {
                         let Some(key) = TokenKey::from_item(item)? else {
                             continue;
                         };
                         // A regex at another precedence is another token (`TokenIdentity`). A
                         // literal is keyed by its text alone, and K's text does not settle
-                        // whether a literal may have two precedences or how it then lexes, so
-                        // the export stops at one given two, as the in-process scanner does
-                        // (`ParseError::LiteralPrecedenceOpen`): an open point of which krust
-                        // takes no reading, not a judgement that the text is invalid.
+                        // whether a literal may have two precedences or how it then lexes
+                        // (`kk:t430-literal-two-prec`, `kk:t431-literal-keyword-and-token`, both
+                        // unsettled), so the export stops at one given two, as the in-process
+                        // scanner does (`ParseError::LiteralPrecedenceOpen`): an open point of
+                        // which krust takes no reading, not a judgement that the text is
+                        // invalid.
                         let precedence = token_precedence(&key, declared);
                         let key = TokenIdentity::new(key, precedence);
                         match precedences.get(&key) {
-                            Some(existing) if *existing != precedence => {
+                            Some((existing, first)) if *existing != precedence => {
                                 return Err(Error::render(
                                     crate::inner::literal_precedence_open_message(
                                         &key.key.description(),
-                                        (*existing).min(precedence),
-                                        (*existing).max(precedence),
+                                        [*first, mention],
                                     ),
                                 ));
                             }
                             Some(_) => {}
                             None => {
-                                precedences.insert(key, precedence);
+                                precedences.insert(key, (precedence, mention));
                             }
                         }
                     }
@@ -181,7 +187,7 @@ impl Scanner {
             .collect::<BTreeMap<_, _>>();
         let mut tokens = precedences
             .into_iter()
-            .map(|(identity, precedence)| Token {
+            .map(|(identity, (precedence, _))| Token {
                 kind: kinds[&identity],
                 key: identity.key,
                 precedence,
@@ -549,7 +555,9 @@ fn declared_precedence(value: Option<&str>) -> Result<Option<i32>, Error> {
 }
 
 /// The in-process scanner's rule (`inner::parser::scanner::token_precedence`): the production's
-/// `prec`, else the largest precedence for a literal and 0 for a regex.
+/// `prec`, else the largest precedence for a literal and 0 for a regex. A literal whose
+/// production writes no `prec` is so taken ahead of every regex that matches it at equal length,
+/// whatever the regex's precedence (`kk:t432-literal-before-regex`, settled).
 fn token_precedence(key: &TokenKey, declared: Option<i32>) -> i32 {
     declared.unwrap_or(match key {
         TokenKey::Literal(_) => i32::MAX,
@@ -704,17 +712,14 @@ mod tests {
     /// The export gives a literal the in-process scanner's precedence: its production's `prec`,
     /// or the largest precedence. A literal two productions order differently is an open point
     /// of K's text, of which the export takes no reading: it stops with the in-process scanner's
-    /// refusal (`ParseError::LiteralPrecedenceOpen`), the same text in either order and whether
-    /// the productions are token productions or not, which does not call the text invalid.
+    /// refusal (`ParseError::LiteralPrecedenceOpen`), the same text in either order, which does
+    /// not call the text invalid. The refusal says when a production writes no `prec` rather
+    /// than reporting krust's default as declared, and names the catalogue entry of the pairing:
+    /// two token productions (`kk:t430-literal-two-prec`), a keyword beside a token production
+    /// (`kk:t431-literal-keyword-and-token`), or two keywords (both).
     #[test]
     fn literal_precedence_is_declared_or_largest_and_two_stop_at_an_open_point() {
-        for token in [false, true] {
-            literal_precedences(token);
-        }
-    }
-
-    fn literal_precedences(token: bool) {
-        let literal = |prec: Option<&str>| {
+        let literal = |token: bool, prec: Option<&str>| {
             let mut attributes = Attributes::default();
             if token {
                 attributes.insert("token", serde_json::json!(""));
@@ -736,29 +741,73 @@ mod tests {
                 .map_err(|error| error.to_string())
         };
 
-        assert_eq!(precedence(&[literal(Some("-1"))]), Ok(-1));
-        assert_eq!(precedence(&[literal(None)]), Ok(i32::MAX));
-        assert_eq!(
-            precedence(&[literal(Some("-1")), literal(Some("-1"))]),
-            Ok(-1)
-        );
-        let expected = format!(
-            "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text \
-             does not settle whether a literal may have two precedences or how it then lexes, \
-             and krust takes no reading of this open point, so it does not compile the text",
+        for token in [false, true] {
+            assert_eq!(precedence(&[literal(token, Some("-1"))]), Ok(-1));
+            assert_eq!(precedence(&[literal(token, None)]), Ok(i32::MAX));
+            assert_eq!(
+                precedence(&[literal(token, Some("-1")), literal(token, Some("-1"))]),
+                Ok(-1)
+            );
+        }
+
+        let two_tokens = "whether a literal may have two precedences or how it then lexes \
+                          (kk:t430-literal-two-prec, unsettled)";
+        let keyword_and_token = "whether a keyword has a precedence or how it lexes beside a \
+                                 token production of the same literal \
+                                 (kk:t431-literal-keyword-and-token, unsettled, which rests on \
+                                 kk:t430-literal-two-prec)";
+        let two_keywords = "whether a literal may have two precedences or how it then lexes \
+                            (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, \
+                            both unsettled)";
+        let one_undeclared = format!(
+            "is given precedence -1 by one production and none by another (krust reads a literal \
+             without prec at the largest precedence, {})",
             i32::MAX
         );
-        for sentences in [
-            [literal(Some("-1")), literal(None)],
-            [literal(None), literal(Some("-1"))],
+        let two_declared = "is given two precedences, -1 and 2, by two productions";
+        for (first, second, given, open_point) in [
+            (
+                literal(true, Some("-1")),
+                literal(true, None),
+                one_undeclared.as_str(),
+                two_tokens,
+            ),
+            (
+                literal(true, Some("-1")),
+                literal(true, Some("2")),
+                two_declared,
+                two_tokens,
+            ),
+            (
+                literal(true, Some("-1")),
+                literal(false, None),
+                one_undeclared.as_str(),
+                keyword_and_token,
+            ),
+            (
+                literal(false, Some("-1")),
+                literal(false, None),
+                one_undeclared.as_str(),
+                two_keywords,
+            ),
         ] {
-            let message = precedence(&sentences).unwrap_err();
-            assert_eq!(message, expected);
-            assert!(!message.to_lowercase().contains("invalid"), "{message}");
-            assert!(
-                !message.to_lowercase().contains("inconsistent"),
-                "{message}"
+            let expected = format!(
+                "the literal \"ab\" {given}; K's text does not settle {open_point}, and krust \
+                 takes no reading of this open point, so it does not compile the text"
             );
+            for sentences in [
+                [first.clone(), second.clone()],
+                [second.clone(), first.clone()],
+            ] {
+                let message = precedence(&sentences).unwrap_err();
+                assert_eq!(message, expected);
+                assert!(!message.to_lowercase().contains("invalid"), "{message}");
+                assert!(
+                    !message.to_lowercase().contains("inconsistent"),
+                    "{message}"
+                );
+                assert!(!message.contains("2147483647 by"), "{message}");
+            }
         }
     }
 
