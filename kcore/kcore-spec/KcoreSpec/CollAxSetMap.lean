@@ -1,0 +1,268 @@
+/-
+  The Set and Map atom and decomposition facts, over elements (lane L23k).
+
+  Γ's `setElemAtomAx`, `setDecompAx`, `mapElemAtomAx` and `mapDecompAx` (`Faithful.collAxioms`) do
+  not follow from kk:t34-collection-values `[ruling.kore]` (2)(a)-(c) alone: an idempotent union on
+  finite sets satisfies the three and fails the atom item at `r = elem(a)`. They follow with the
+  sentences that rule where the concatenation has a value:
+
+  - SET.Set: kk:t405-hook-attribute `[ruling.kore]` (4)'s two sentences, nilpotence
+    (`Spec.nilpotentAxiom?`, in `Spec.hookSpec`) and the value at no common element
+    (`Spec.setDisjointAx`);
+  - MAP.Map: kk:t36-map-concat `[ruling.kore]` (2) and (3) (`Spec.mapSharedKeyAx`,
+    `Spec.mapDisjointAx`).
+
+  `UnionLaws` is what those sentences, (b)'s commutativity, right unit and associativity, and the
+  element's one-value sentence say of an interpretation, over elements; `clash` is "the same item"
+  at a set and "the same key" at a map, so one proof serves both. Each field is the reading of one
+  ruled sentence (the field's docstring names it). From `CollTerms.Laws`, `UnionLaws` and (c):
+
+  - `cons_one`: an item in front of an element has at most one value;
+  - `pull`: an item of a term is moved to its front;
+  - `same_items`: two terms with the same items hold the same element ((c)'s converse);
+  - `concat_one`: the concatenation has at most one value at every two elements;
+  - `atom`, `decomp`: the atom and the decomposition items, over elements.
+
+  The patterns' readings (the items' images and the premises') are not here.
+-/
+import KcoreSpec.CollTerms
+
+set_option autoImplicit false
+
+namespace KCore
+namespace CollAxSetMap
+
+open ML Faithful CollDistinctSem CollTerms
+
+section Sem
+variable {M : Type} [Inhabited M]
+
+/-- What the sentences ruling a set's or a map's concatenation say of an interpretation, over
+elements, besides `CollTerms.Laws`. `clash` relates two items the concatenation has no value at:
+the same item of a set, the same key of a map. -/
+structure UnionLaws (I : Interpretation KoreAML.Sym M) (S : String) (Ks : List String) (u e cc : String)
+    (clash : List M → List M → Prop) : Prop where
+  /-- An item clashes with itself. -/
+  clashRefl : ∀ z, clash z z
+  /-- kk:t34-collection-values `[ruling.kore]` (2)(b), commutativity (SET.Set and MAP.Map). -/
+  comm : ∀ {a b x}, InS I S a → InS I S b → SymE I cc [a, b] x → SymE I cc [b, a] x
+  /-- (2)(b)'s right unit, read from right to left: an element is its concatenation with a unit. -/
+  unitR : ∀ {a}, InS I S a → ∃ w, SymE I u [] w ∧ SymE I cc [a, w] a
+  /-- (2)(b)'s associativity, read from right to left. -/
+  assocR : ∀ {a b c z x}, InS I S a → InS I S b → InS I S c → SymE I cc [b, c] z → SymE I cc [a, z] x →
+    ∃ y, SymE I cc [a, b] y ∧ SymE I cc [y, c] x
+  /-- The element symbol's one-value sentence (the text's, from `functional{}()`): at most one. -/
+  elemOne : ∀ {xs i j}, All2 (fun K a => InS I K a) Ks xs → SymE I e xs i → SymE I e xs j → i = j
+  /-- No value at a clash: kk:t405-hook-attribute `[ruling.kore]` (4)'s nilpotence at a set,
+  kk:t36-map-concat `[ruling.kore]` (2) at a map. -/
+  noValue : ∀ {zi zj i j A B p q x}, All2 (fun K a => InS I K a) Ks zi → All2 (fun K a => InS I K a) Ks zj →
+    clash zi zj → SymE I e zi i → SymE I e zj j → InS I S A → InS I S B →
+    SymE I cc [i, A] p → SymE I cc [j, B] q → SymE I cc [p, q] x → False
+  /-- One value at no clash, its at-most-one half: kk:t405-hook-attribute `[ruling.kore]` (4)'s
+  sentence at no common element, kk:t36-map-concat `[ruling.kore]` (3) at a map. The ruled premise
+  is "`A` is no `CONCAT(ELEM(..), B)`", an equation, which this membership's negation implies. -/
+  disjOne : ∀ {zi i A x x'}, All2 (fun K a => InS I K a) Ks zi → SymE I e zi i → InS I S A →
+    (¬ ∃ zj j B, All2 (fun K a => InS I K a) Ks zj ∧ clash zi zj ∧ SymE I e zj j ∧ InS I S B ∧
+      SymE I cc [j, B] A) →
+    SymE I cc [i, A] x → SymE I cc [i, A] x' → x = x'
+
+variable {I : Interpretation KoreAML.Sym M} {S u e cc : String} {Ks : List String}
+  {clash : List M → List M → Prop}
+
+/-- **An item in front of an element has at most one value.** Where the element holds a clashing
+item, none (no value at a clash, the item written as its concatenation with a unit); elsewhere the
+disjoint sentence's one. -/
+theorem cons_one (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash) {zi : List M} {i t x x' : M}
+    (hz : All2 (fun K a => InS I K a) Ks zi) (hi : SymE I e zi i) (ht : InS I S t)
+    (hx : SymE I cc [i, t] x) (hx' : SymE I cc [i, t] x') : x = x' := by
+  by_cases h : ∃ zj j B, All2 (fun K a => InS I K a) Ks zj ∧ clash zi zj ∧ SymE I e zj j ∧ InS I S B ∧
+      SymE I cc [j, B] t
+  · obtain ⟨zj, j, B, hzj, hcl, hj, hB, ht'⟩ := h
+    obtain ⟨w, hw, hiw⟩ := U.unitR (L.elemS hz hi)
+    exact (U.noValue hz hzj hcl hi hj (L.unitS hw) hB hiw ht' hx).elim
+  · exact U.disjOne hz hi ht h hx hx'
+
+/-- **An item of a term is moved to its front**, by (b)'s associativity and commutativity. -/
+theorem pull (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash) {z : List M} {l2 : List (List M)} :
+    ∀ {l1 : List (List M)} {s : M}, ItemsOf I Ks (l1 ++ z :: l2) → TermHolds I u e cc (l1 ++ z :: l2) s →
+      ∃ i y, SymE I e z i ∧ TermHolds I u e cc (l1 ++ l2) y ∧ SymE I cc [i, y] s
+  | [], _, _, ⟨i, y, hi, hy, hc⟩ => ⟨i, y, hi, hy, hc⟩
+  | w :: l1, s, hit, ⟨j, t, hj, ht, hc⟩ => by
+    have hit' : ItemsOf I Ks (l1 ++ z :: l2) := fun y hy => hit y (.tail _ hy)
+    obtain ⟨i, y, hi, hy, hiy⟩ := pull L U hit' ht
+    have hzK : All2 (fun K a => InS I K a) Ks z := hit' z (List.mem_append_right _ (.head _))
+    have hrest : ItemsOf I Ks (l1 ++ l2) := fun v hv => hit' v (by
+      rcases List.mem_append.mp hv with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (.tail _ h))
+    have hiS := L.elemS hzK hi
+    have hjS := L.elemS (hit w (.head _)) hj
+    have hyS := L.termS hrest hy
+    obtain ⟨p, hp, hps⟩ := U.assocR hjS hiS hyS hiy hc
+    obtain ⟨z', hz', hs⟩ := L.assocL hiS hjS hyS (U.comm hjS hiS hp) hps
+    exact ⟨i, z', hi, ⟨j, y, hj, hy, hz'⟩, hs⟩
+
+/-- **An item in front of a term that holds a clashing item has no value.** -/
+theorem no_clash (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash) {z z' : List M}
+    {rs : List (List M)} {i r x : M} (hz : All2 (fun K a => InS I K a) Ks z) (hrs : ItemsOf I Ks rs)
+    (hcl : clash z z') (hmem : z' ∈ rs) (hi : SymE I e z i) (hr : TermHolds I u e cc rs r)
+    (hx : SymE I cc [i, r] x) : False := by
+  obtain ⟨l1, l2, rfl⟩ := List.append_of_mem hmem
+  obtain ⟨j, y, hj, hy, hjy⟩ := pull L U hrs hr
+  have hrest : ItemsOf I Ks (l1 ++ l2) := fun v hv => hrs v (by
+    rcases List.mem_append.mp hv with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (.tail _ h))
+  obtain ⟨w, hw, hiw⟩ := U.unitR (L.elemS hz hi)
+  exact U.noValue hz (hrs z' (List.mem_append_right _ (.head _))) hcl hi hj (L.unitS hw) (L.termS hrest hy)
+    hiw hjy hx
+
+/-- **Two terms with the same items hold the same element**, whatever the order: (c)'s converse. -/
+theorem same_items (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash) :
+    ∀ {rs zs : List (List M)} {r z : M}, ItemsOf I Ks rs → ItemsOf I Ks zs → TermHolds I u e cc rs r →
+      TermHolds I u e cc zs z → (∀ y ∈ rs, y ∈ zs) → (∀ y ∈ zs, y ∈ rs) → r = z
+  | [], zs, r, z, _, _, hr, hz, _, h2 => by
+    cases zs with
+    | nil => exact L.unitOne hr hz
+    | cons y _ => exact absurd (h2 y (.head _)) List.not_mem_nil
+  | a0 :: rs, zs, r, z, hrs, hzs, ⟨i, r', hi, hr', hc⟩, hz, h1, h2 => by
+    obtain ⟨l1, l2, rfl⟩ := List.append_of_mem (h1 a0 (.head _))
+    obtain ⟨i2, z', hi2, hz', hc2⟩ := pull L U hzs hz
+    have ha0 : All2 (fun K a => InS I K a) Ks a0 := hrs a0 (.head _)
+    have hrs' : ItemsOf I Ks rs := fun y hy => hrs y (.tail _ hy)
+    have hrest : ItemsOf I Ks (l1 ++ l2) := fun v hv => hzs v (by
+      rcases List.mem_append.mp hv with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (.tail _ h))
+    rw [U.elemOne ha0 hi2 hi] at hc2
+    have hn1 : a0 ∉ rs := fun h => no_clash L U ha0 hrs' (U.clashRefl a0) h hi hr' hc
+    have hn2 : a0 ∉ l1 ++ l2 := fun h => no_clash L U ha0 hrest (U.clashRefl a0) h hi hz' hc2
+    have e1 : r' = z' := same_items L U hrs' hrest hr' hz'
+      (fun y hy => by
+        rcases List.mem_append.mp (h1 y (.tail _ hy)) with h | h
+        · exact List.mem_append_left _ h
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact absurd hy hn1
+          · exact List.mem_append_right _ h)
+      (fun y hy => by
+        have hy' : y ∈ l1 ++ a0 :: l2 := by
+          rcases List.mem_append.mp hy with h | h
+          · exact List.mem_append_left _ h
+          · exact List.mem_append_right _ (.tail _ h)
+        rcases List.mem_cons.mp (h2 y hy') with rfl | h
+        · exact absurd hy hn2
+        · exact h)
+    subst e1
+    exact cons_one L U ha0 hi (L.termS hrs' hr') hc hc2
+
+/-- **The concatenation has at most one value** at every two elements of the sort. -/
+theorem concat_one (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash) {a b x x' : M}
+    (ha : InS I S a) (hb : InS I S b) (hx : SymE I cc [a, b] x) (hx' : SymE I cc [a, b] x') : x = x' := by
+  obtain ⟨xs, hxs, hta⟩ := L.noJunk ha
+  obtain ⟨ys, hys, htb⟩ := L.noJunk hb
+  have hit : ItemsOf I Ks (xs ++ ys) := fun y hy => (List.mem_append.mp hy).elim (hxs y) (hys y)
+  exact same_items L U hit hit (L.append hb htb hxs hta hx) (L.append hb htb hxs hta hx')
+    (fun _ h => h) (fun _ h => h)
+
+/-- **An element is atomic**, over elements: where an element of `e(za')` is one of
+`cc(e(za), r)`, the items are one and `r` is the unit's. Γ's `setElemAtomAx` and `mapElemAtomAx`. -/
+theorem atom (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash)
+    (hcd : CollDistinct I false S Ks u e cc) {za za' : List M} {i r x : M}
+    (hza : All2 (fun K a => InS I K a) Ks za) (hza' : All2 (fun K a => InS I K a) Ks za')
+    (hx' : SymE I e za' x) (hi : SymE I e za i) (hr : InS I S r) (hx : SymE I cc [i, r] x) :
+    za = za' ∧ SymE I u [] r := by
+  obtain ⟨ys, hys, htr⟩ := L.noJunk hr
+  have hxS := L.elemS hza' hx'
+  obtain ⟨w, hw, hxw⟩ := U.unitR hxS
+  have hsame := hcd [za'] (za :: ys) (fun y hy => by rw [List.mem_singleton.mp hy]; exact hza')
+    (fun y hy => by
+      rcases List.mem_cons.mp hy with rfl | h
+      · exact hza
+      · exact hys y h)
+    x hxS ⟨x, w, hx', hw, hxw⟩ ⟨i, r, hi, htr, hx⟩
+  simp only [SameItems, Bool.false_eq_true, ↓reduceIte] at hsame
+  have e1 : za = za' := List.mem_singleton.mp (hsame.2 za (.head _))
+  refine ⟨e1, ?_⟩
+  cases ys with
+  | nil => exact htr
+  | cons y0 ys =>
+    have e2 : y0 = za' := List.mem_singleton.mp (hsame.2 y0 (.tail _ (.head _)))
+    exact (no_clash L U hza hys (by rw [e2, e1]; exact U.clashRefl _) (.head _) hi htr hx).elim
+
+/-- **An item in front is cancelled**: two elements with one concatenation behind one item are one. -/
+theorem cancel (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash)
+    (hcd : CollDistinct I false S Ks u e cc) {za : List M} {i r z x : M}
+    (hza : All2 (fun K a => InS I K a) Ks za) (hi : SymE I e za i) (hr : InS I S r) (hz : InS I S z)
+    (hxr : SymE I cc [i, r] x) (hxz : SymE I cc [i, z] x) : r = z := by
+  obtain ⟨rs, hrs, htr⟩ := L.noJunk hr
+  obtain ⟨zs, hzs, htz⟩ := L.noJunk hz
+  have hir : ItemsOf I Ks (za :: rs) := fun y hy => by
+    rcases List.mem_cons.mp hy with rfl | h
+    · exact hza
+    · exact hrs y h
+  have hiz : ItemsOf I Ks (za :: zs) := fun y hy => by
+    rcases List.mem_cons.mp hy with rfl | h
+    · exact hza
+    · exact hzs y h
+  have hsame := hcd (za :: rs) (za :: zs) hir hiz x (L.catS (L.elemS hza hi) hr hxr)
+    ⟨i, r, hi, htr, hxr⟩ ⟨i, z, hi, htz, hxz⟩
+  simp only [SameItems, Bool.false_eq_true, ↓reduceIte] at hsame
+  have hn1 : za ∉ rs := fun h => no_clash L U hza hrs (U.clashRefl za) h hi htr hxr
+  have hn2 : za ∉ zs := fun h => no_clash L U hza hzs (U.clashRefl za) h hi htz hxz
+  exact same_items L U hrs hzs htr htz
+    (fun y hy => by
+      rcases List.mem_cons.mp (hsame.1 y (.tail _ hy)) with rfl | h
+      · exact absurd hy hn1
+      · exact h)
+    (fun y hy => by
+      rcases List.mem_cons.mp (hsame.2 y (.tail _ hy)) with rfl | h
+      · exact absurd hy hn2
+      · exact h)
+
+/-- **An item of a concatenation is an item of one part**, over elements: where an element of
+`cc(e(za), r)` is one of `cc(s₁, s₂)`, some `y` has `s₁` in `cc(e(za), y)` and `r` in `cc(y, s₂)`,
+or `s₂` in `cc(e(za), y)` and `r` in `cc(s₁, y)`. Γ's `setDecompAx` and `mapDecompAx`; that each
+concatenation named is the one element is `concat_one`. -/
+theorem decomp (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash)
+    (hcd : CollDistinct I false S Ks u e cc) {za : List M} {i r s₁ s₂ x : M}
+    (hza : All2 (fun K a => InS I K a) Ks za) (hi : SymE I e za i) (hr : InS I S r)
+    (h1 : InS I S s₁) (h2 : InS I S s₂) (hxr : SymE I cc [i, r] x) (hxs : SymE I cc [s₁, s₂] x) :
+    (∃ y, InS I S y ∧ SymE I cc [i, y] s₁ ∧ SymE I cc [y, s₂] r) ∨
+      (∃ y, InS I S y ∧ SymE I cc [i, y] s₂ ∧ SymE I cc [s₁, y] r) := by
+  obtain ⟨rs, hrs, htr⟩ := L.noJunk hr
+  obtain ⟨xs, hxsI, ht1⟩ := L.noJunk h1
+  obtain ⟨ys, hysI, ht2⟩ := L.noJunk h2
+  have hir : ItemsOf I Ks (za :: rs) := fun y hy => by
+    rcases List.mem_cons.mp hy with rfl | h
+    · exact hza
+    · exact hrs y h
+  have hit : ItemsOf I Ks (xs ++ ys) := fun y hy => (List.mem_append.mp hy).elim (hxsI y) (hysI y)
+  have hsame := hcd (za :: rs) (xs ++ ys) hir hit x (L.catS h1 h2 hxs) ⟨i, r, hi, htr, hxr⟩
+    (L.append h2 ht2 hxsI ht1 hxs)
+  simp only [SameItems, Bool.false_eq_true, ↓reduceIte] at hsame
+  have hiS := L.elemS hza hi
+  have rest : ∀ {l1 l2 : List (List M)}, ItemsOf I Ks (l1 ++ za :: l2) → ItemsOf I Ks (l1 ++ l2) :=
+    fun h v hv => h v (by
+      rcases List.mem_append.mp hv with h | h
+      · exact List.mem_append_left _ h
+      · exact List.mem_append_right _ (.tail _ h))
+  rcases List.mem_append.mp (hsame.1 za (.head _)) with hm | hm
+  · obtain ⟨l1, l2, rfl⟩ := List.append_of_mem hm
+    obtain ⟨i', y, hi', hy, hiy⟩ := pull L U hxsI ht1
+    rw [U.elemOne hza hi' hi] at hiy
+    have hyS := L.termS (rest hxsI) hy
+    obtain ⟨z, hz, hxz⟩ := L.assocL hiS hyS h2 hiy hxs
+    have e1 : r = z := cancel L U hcd hza hi hr (L.catS hyS h2 hz) hxr hxz
+    exact .inl ⟨y, hyS, hiy, e1 ▸ hz⟩
+  · obtain ⟨l1, l2, rfl⟩ := List.append_of_mem hm
+    obtain ⟨i', y, hi', hy, hiy⟩ := pull L U hysI ht2
+    rw [U.elemOne hza hi' hi] at hiy
+    have hyS := L.termS (rest hysI) hy
+    obtain ⟨z, hz, hxz⟩ := L.assocL hiS hyS h1 hiy (U.comm h1 h2 hxs)
+    have e1 : r = z := cancel L U hcd hza hi hr (L.catS hyS h1 hz) hxr hxz
+    exact .inr ⟨y, hyS, hiy, U.comm hyS h1 (e1 ▸ hz)⟩
+
+end Sem
+
+end CollAxSetMap
+end KCore
