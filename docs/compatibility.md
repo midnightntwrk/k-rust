@@ -2490,7 +2490,7 @@ Such a declaration with parameters is rejected at load.
 ### Texts with no model
 
 Known defect: a text with no model (a settled ruling, e.g. t190/t191/t340/t351) is run as if it had one: today krust gives ends, in both modes; target: unsupported (krust-no-model-unsupported).
-`kk:t344-pred-user-equation-false` is unsettled: its text has no model under `free-sequences` of `k-sequence-structure` (`kk:t104-kseq-attributes`) or under `functional-axiom` (`kk:t397-functional-attribute-alone`), while under `stated-laws-only` at both its equations conflict only where `kseq(inj(pair(x,y)), dotk)` has an element, which no sentence states; krust, running it under those defaults, gives a definite value, `false`, with no warning; t190's `\bottom` carries the warning that its `total` attribute is contradicted, but it is still an end.
+`kk:t344-pred-user-equation-false` is unsettled: its text has no model under `functional-axiom` (`kk:t397-functional-attribute-alone`), while under `stated-laws-only` its equations conflict only where `kseq(inj(pair(x,y)), dotk)` has an element, which no sentence states; krust, running it under that default, gives a definite value, `false`, with no warning; t190's `\bottom` carries the warning that its `total` attribute is contradicted, but it is still an end.
 
 The [definition fixture index](../crates/k-rust/tests/fixtures/reference/definition/index.toml) records pinned verification outcomes and diagnostic fragments.
 
