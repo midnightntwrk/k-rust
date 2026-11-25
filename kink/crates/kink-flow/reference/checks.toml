@@ -1,0 +1,186 @@
+# Every check kink-flow's documents answer, the words each answer takes, and the determination
+# each word carries (kink/terminology.toml: "determination"). A check states a proposition that
+# relates its subject to its oracle. A word's determination is one of:
+#
+#   holds          the proposition holds
+#   does-not-hold  it does not
+#   inconclusive   whether it holds is not decided (a clock, a bound, an undecided step)
+#   waived         it does not hold, and a waiver the author wrote covers it ([[spec.gap]], an
+#                  argued item, an expected difference)
+#
+# A word under `not_run` is no determination: the check did not run, and the word's number is
+# the exit status it gives under every stake.
+#
+# A command's exit status joins its checks' statuses, each by the check's stake in that command
+# (`stake`):
+#
+#   asserted  the command asserts the proposition: does-not-hold exits 1, inconclusive 3
+#   asked     the command asks for the check's answer without asserting it: inconclusive
+#             exits 3 (the question is unanswered), does-not-hold moves nothing
+#   measured  the command reports the check: no determination moves its status
+#
+# holds and waived never move a status. A command not named in `stake` does not answer the check.
+# src/determination.rs reads this file, and every status that cli.rs derives from a check's word
+# goes through it. tests/reference.rs checks that every word the code emits for the member is
+# here.
+#
+# `rename = true` marks a check whose words are exactly the three determinations: landing 6
+# replaces those words by the determination on the wire. The other checks keep their words,
+# which carry more (a strength, a direction, a horizon), and gain `determination` beside them.
+
+[[check]]
+name = "expectation"
+proposition = "every end of the case's baseline run matches the ruling's expected ends"
+oracle = "the ruling (the case document's [expect], or [expect_for.<definition>])"
+member = "programs[].expectation.verdict"
+stake = { coverage = "asserted", run = "measured", query = "measured", check = "measured" }
+rename = true
+words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
+note = "A waiver whose check holds has lapsed: `expectation.gap.finding` `gap-closed` exits 1."
+
+[[check]]
+name = "rejection-statement"
+proposition = "the program is rejected before it runs, at the stated stage"
+oracle = "the case's `expect = { rejected = STAGE }`"
+member = "programs[].expectation.verdict (with programs[].class)"
+stake = { coverage = "asserted" }
+rename = true
+words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+note = "The class says what admission did (`rejected`, `accepted`); the expectation's verdict decides the check."
+
+[[check]]
+name = "baseline"
+proposition = "the case's baseline run gives a result kink compares"
+oracle = "none: comparability is the precondition of every other check on the case"
+member = "programs[].class"
+stake = { coverage = "asserted", run = "measured", query = "measured" }
+rename = false
+words = { comparable = "holds", comparable-prefix = "holds", timeout = "inconclusive", unknown = "inconclusive" }
+not_run = { rejected = 0, accepted = 0, refused = 2, error = 2 }
+note = "comparable-prefix: compared by channels up to their horizons. A program whose entry states that it is rejected before it runs asks nothing of its baseline: its rejection statement is checked instead."
+
+[[check]]
+name = "declared-end"
+proposition = "every end of the baseline is of exactly one declared class, or the case expects it"
+oracle = "the flow's [[end]] declarations"
+member = "programs[].declared_end.finding"
+stake = { coverage = "asserted" }
+rename = false
+words = { undeclared-end = "does-not-hold", end-undecided = "inconclusive" }
+not_run = { end-classes-overlap = 2 }
+note = "end-classes-overlap: the definition contradicts itself, which is its author's error."
+
+[[check]]
+name = "kill"
+proposition = "the mutant's projected value equals the specification's, on every case that counts"
+oracle = "the specification's baseline run"
+member = "mutations[].status"
+stake = { run = "asked" }
+rename = false
+words = { killed = "does-not-hold", survived = "holds", equivalent = "holds", unkillable = "holds", timeout = "inconclusive", unknown = "inconclusive" }
+not_run = { not-admitted = 2, invalid-mutation = 2, error = 2 }
+note = "survived holds on the corpus, equivalent for every input (the mutant's theory is the specification's), unkillable because the edit only weakens. An error that reports a stored record --verify found different (`outcome-mismatch:`, `resolution-mismatch`) exits 1: it is the verify check's finding."
+
+[[check]]
+name = "mutation-expectation"
+proposition = "the mutation's kill check gives what its `expect` says (kill or survive)"
+oracle = "the mutation's `expect`"
+member = "mutations[].expectation.verdict"
+stake = { run = "asserted" }
+rename = true
+words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+
+[[check]]
+name = "obligation"
+proposition = "some case that counts discharges the coverage obligation"
+oracle = "the definition's obligations (rules, requirements, syntax, paths, windows)"
+member = "families.<family>.items[].status"
+stake = { coverage = "measured" }
+rename = false
+words = { fired = "holds", matched = "holds", covered = "holds", reached = "holds", unmatched = "does-not-hold", open = "does-not-hold", unreached = "does-not-hold", undecided = "inconclusive", argued = "waived" }
+not_run = { out-of-scope = 0, claim-helper = 0, invariant = 0, declared-end = 0, no-coverage-signal = 0 }
+note = "matched: matched, not fired. argued: waived by [[coverage.argued]], whose argument is its own check. A not-run word here is no obligation."
+
+[[check]]
+name = "flip"
+proposition = "the condition's flipped mutant is told apart from the specification (the kill check of a derived mutant)"
+oracle = "the specification's baseline run"
+member = "families.flips.items[].status"
+stake = { coverage = "measured" }
+rename = false
+words = { distinguished = "does-not-hold", undistinguished = "holds", equivalent = "holds", unreached = "holds", unknown = "inconclusive" }
+not_run = { refused = 0 }
+note = "A flip whose search ended in an error (`kink_status` `error`: a corpus error, a failed run, an unwritten record) exits 2. A refused flip is a disagreement between the flips' generator and an admission, not a fault of the corpus."
+
+[[check]]
+name = "argument"
+proposition = "an argued obligation's argument holds on the runs (connection and evidence)"
+oracle = "the argument's invariant"
+member = "argument_check.standing"
+stake = { coverage = "asserted" }
+rename = false
+words = { checked-on-runs = "holds", connected = "holds", unchecked = "inconclusive" }
+not_run = { text = 0 }
+note = "connected: holds with vacuous evidence. text: the argument rests on its text, and nothing checks it. A refuted argument (summary.failed_arguments) does not hold, and a needless one (summary.needless_arguments) is a lapsed waiver: each exits 1."
+
+[[check]]
+name = "pattern"
+proposition = "the case reaches a state the pattern matches"
+oracle = "the pattern"
+member = "rows[].answer"
+stake = { query = "asked" }
+rename = false
+words = { hit = "holds", no = "does-not-hold", unknown = "inconclusive" }
+not_run = { invalid-pattern = 2, error = 2 }
+note = "An obligation (obligations[].status, some case that counts reaches the pattern) is measured: hit, open, undecided."
+
+[[check]]
+name = "pattern-expectation"
+proposition = "the pattern is never reached, as `expect = \"no\"` says"
+oracle = "the pattern's `expect`"
+member = "obligations[].expectation.verdict"
+stake = { query = "asserted" }
+rename = true
+words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+
+[[check]]
+name = "claim"
+proposition = "the claimed case reaches the pattern"
+oracle = "the pattern's `programs`"
+member = "rows[].claim"
+stake = { query = "asserted" }
+rename = true
+words = { confirmed = "holds", refuted = "does-not-hold", unconfirmed = "inconclusive" }
+note = "Today only `refuted` moves the status (1): an unconfirmed claim's row is the pattern check's, whose `unknown` exits 3."
+
+[[check]]
+name = "view"
+proposition = "the implementation's projected value relates to the specification's (or to an accepted snapshot) under the view's relation"
+oracle = "the specification's run, or the accepted snapshot"
+member = "rows[].views[].verdict"
+stake = { compare = "asserted" }
+rename = false
+words = { equal = "holds", different = "does-not-hold", could-not-apply = "does-not-hold", pending = "inconclusive", improved = "holds", stayed = "holds", regressed = "does-not-hold" }
+not_run = { measured = 0 }
+note = "Statuses are compare's own (compare/rows.rs `row_statuses`), not yet derived from this table. could-not-apply: the implementation declines the case. agree-up-to holds up to the horizon: status 0 where the definition bounds it, 3 where the implementation does. pending: no oracle yet, required views exit 0. regressed does not hold beyond max_regression, else holds. measured: a host-dependent metric, reported. not-compared exits by its reason: outside-domain and rejected-before-run 0; omitted, left-out, compared-nothing, unreadable, snapshot-unreadable, metric-unstated, no-finished-end 2; several-ends, several-paths, observed-nothing, domain-undecided, undecided, no-end 3. An expected difference ([[implementation.difference]]) waives a different verdict; difference-gone is a lapsed waiver (1)."
+
+[[check]]
+name = "pair"
+proposition = "two implementations' projected values agree (agrees_with)"
+oracle = "none: the relation is symmetric"
+member = "rows[].pairs[].verdict"
+stake = { compare = "asserted" }
+rename = true
+words = { agree = "holds", disagree = "does-not-hold" }
+note = "Statuses are compare's own (compare/rows.rs). both-differ-from-definition holds between the two, and both do not hold against the specification. Landing 7 replaces pairs by a relation across subjects."
+
+[[check]]
+name = "lock"
+proposition = "the recorded verdicts are the ones this run decides"
+oracle = "the lock's section"
+member = "lock.status"
+stake = { run = "asserted", coverage = "asserted", query = "asserted", compare = "asserted" }
+rename = false
+words = { unchanged = "holds", written = "holds", stale = "does-not-hold", undecided = "inconclusive" }
+not_run = { not-written = 0 }
+note = "Asserted under --locked; without it the lock is written. not-written whose reason is write-failed exits 2."
