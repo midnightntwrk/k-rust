@@ -1,12 +1,15 @@
 //! Token regexes that collide with K's own tokens.
 //!
 //! A user regex spelled like one of K's own token regexes at another `prec` is
-//! valid K: each token production keeps its own `prec`
-//! (kk:t429-token-two-prec-int-syntax, settled per-production), and k-rust
-//! accepts it. K 7.1.337's kompile, which compiles the K that KRS emits, keys
-//! a regex token by its text and refuses the definition ("Inconsistent token
-//! precedence detected."), a frontend difference. KRS refuses it up front, so
-//! that what it emits is a definition the pinned kompile accepts.
+//! valid K: each token production keeps its own `prec`, and where both are in
+//! view the one at the higher `prec` takes every text both match
+//! (kk:t429-token-two-prec-int-syntax, settled per-production). The definition
+//! means what it says, and the k-rust route runs it. It is not an analysis
+//! error: [`k_token_at_other_precedence`] derives the capability requirement
+//! `KTokenRegexOtherPrecedence` (`crate::capability`), and the Java K routes,
+//! whose K 7.1.337 kompile keys a regex token by its text and refuses the
+//! definition ("Inconsistent token precedence detected."), refuse it as a limit
+//! of those routes (`krs::capability::unavailable`).
 //!
 //! K also lexes the emitted configuration declaration, where `<k>` is `<`, a
 //! cell name, and `>`, and a cell property is a name, `=`, and a string. The
@@ -16,10 +19,10 @@
 //! it takes the lexeme from K, and Java K cannot parse the configuration.
 //!
 //! upstream k/token-regex-collisions (reviewed, not a request): KRS checks
-//! both collisions up front.
+//! the configuration collision up front.
 
 use krs_ir::{CellAttribute, FixedCell, FixedCellContent, GrammarProductionItemKind};
-use krs_ir::{ConfigurationRoot, ProductionAttribute};
+use krs_ir::{ConfigurationRoot, GrammarProductionItem, ProductionAttribute};
 use krs_ir_levels::{SemanticModule, SemanticProduction};
 
 use super::error::DescriptorLoweringError;
@@ -53,30 +56,49 @@ struct RegexToken<'a> {
     precedence: u32,
 }
 
-/// Rejects, in stable module and production order, a token regex that is one
-/// of K's own at another `prec`, then one that takes a configuration name
-/// from K.
+/// K's own token whose regex text is `regex`, when K declares it at a `prec`
+/// other than `precedence`: its sort and K's `prec`.
+pub(crate) fn k_token_at_other_precedence(
+    regex: &str,
+    precedence: u32,
+) -> Option<(&'static str, u32)> {
+    K_TOKENS
+        .iter()
+        .find(|(_, k_regex, _)| *k_regex == regex)
+        .filter(|(_, _, k_precedence)| *k_precedence != precedence)
+        .map(|(sort, _, k_precedence)| (*sort, *k_precedence))
+}
+
+/// The regex text and `prec` of a production that is one regex token, at any
+/// IR level.
+pub(crate) fn regex_token_of<'a, S, I>(
+    items: &'a [GrammarProductionItem<S>],
+    attributes: &[ProductionAttribute<S, I>],
+) -> Option<(&'a str, u32)> {
+    let precedence = attributes.iter().find_map(|attribute| match attribute {
+        ProductionAttribute::Token {
+            lexical_precedence, ..
+        } => Some(lexical_precedence.unwrap_or(0)),
+        _ => None,
+    })?;
+    match items {
+        [item] => match item.kind() {
+            GrammarProductionItemKind::RegexTerminal {
+                precede_regex: None,
+                regex,
+                follow_regex: None,
+            } => Some((regex.as_str(), precedence)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Rejects, in stable module and production order, a token regex that takes
+/// a configuration name from K.
 pub(super) fn check_token_collisions(
     modules: &[SemanticModule],
 ) -> Result<(), DescriptorLoweringError> {
-    for token in modules
-        .iter()
-        .flat_map(SemanticModule::productions)
-        .filter_map(regex_token)
-    {
-        if let Some((sort, _, precedence)) =
-            K_TOKENS.iter().find(|(_, regex, _)| *regex == token.regex)
-            && *precedence != token.precedence
-        {
-            return Err(fail(
-                token.production,
-                format!(
-                    "the token regex r\"{}\" at `prec({})` is the regex of K's own `{sort}` token, which K declares at `prec({precedence})`; the text is valid K and k-rust accepts it, but K 7.1.337's kompile keys a regex token by its text and refuses the definition. Use a different regex, or `prec = {precedence}`",
-                    token.regex, token.precedence
-                ),
-            ));
-        }
-    }
     for module in modules.iter().filter(|module| !module.is_spec()) {
         let Some(configuration) = module.configuration() else {
             continue;
@@ -193,30 +215,13 @@ fn strongest_k_token(text: &str) -> Option<(&'static str, &'static str, u32)> {
 }
 
 fn regex_token(production: &SemanticProduction) -> Option<RegexToken<'_>> {
-    let precedence = production
-        .attributes()
-        .iter()
-        .find_map(|attribute| match attribute {
-            ProductionAttribute::Token {
-                lexical_precedence, ..
-            } => Some(lexical_precedence.unwrap_or(0)),
-            _ => None,
-        })?;
-    match production.items() {
-        [item] => match item.kind() {
-            GrammarProductionItemKind::RegexTerminal {
-                precede_regex: None,
-                regex,
-                follow_regex: None,
-            } => Some(RegexToken {
-                production,
-                regex,
-                precedence,
-            }),
-            _ => None,
-        },
-        _ => None,
-    }
+    regex_token_of(production.items(), production.attributes()).map(|(regex, precedence)| {
+        RegexToken {
+            production,
+            regex,
+            precedence,
+        }
+    })
 }
 
 fn fail(production: &SemanticProduction, reason: String) -> DescriptorLoweringError {
@@ -236,7 +241,23 @@ fn fail(production: &SemanticProduction, reason: String) -> DescriptorLoweringEr
 
 #[cfg(test)]
 mod tests {
-    use super::{K_TOKENS, strongest_k_token};
+    use super::{K_TOKENS, k_token_at_other_precedence, strongest_k_token};
+
+    #[test]
+    fn a_k_token_regex_at_another_precedence_is_found_by_its_text() {
+        assert_eq!(
+            k_token_at_other_precedence(r"[a-z][a-zA-Z0-9]*", 0),
+            Some(("#LowerId", 2))
+        );
+        assert_eq!(
+            k_token_at_other_precedence(r"[a-zA-Z][a-zA-Z0-9\-]*", 2),
+            Some(("#CellName", 1))
+        );
+        // At K's own `prec`, the two productions are one lexeme.
+        assert_eq!(k_token_at_other_precedence(r"[a-z][a-zA-Z0-9]*", 2), None);
+        // Another spelling of a regex that matches the same texts is another regex.
+        assert_eq!(k_token_at_other_precedence(r"[a-z][a-z0-9A-Z]*", 0), None);
+    }
 
     #[test]
     fn every_k_token_regex_is_readable() {

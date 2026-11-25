@@ -344,6 +344,25 @@ fn the_route_table_refuses_partial_equation_restrictions_only_on_the_java_fronte
 }
 
 #[test]
+fn the_route_table_refuses_k_token_regexes_at_another_precedence_only_on_the_java_frontend_routes()
+{
+    for route in crate::Route::ALL {
+        assert_eq!(
+            matches!(
+                crate::route_capability("KTokenRegexOtherPrecedence", route),
+                CapabilityAvailability::Unavailable(_)
+            ),
+            matches!(
+                route,
+                crate::Route::JavaLlvmReference | crate::Route::JavaHaskellReference
+            ),
+            "KTokenRegexOtherPrecedence on {}",
+            route.name()
+        );
+    }
+}
+
+#[test]
 fn the_registry_plugin_hooks_are_the_namespaces_each_backend_admits() {
     let plugin: std::collections::BTreeSet<_> = krs_ir::hook_registry::HOOK_REGISTRY
         .iter()

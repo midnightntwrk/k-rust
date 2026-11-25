@@ -2604,21 +2604,26 @@ impl<'a> ObservationProbe<'a> {
             .map(|path| {
                 let symbol = path.last().map(String::as_str);
                 let path = path.iter().map(String::as_str).collect::<Vec<_>>();
-                // The cell's content: a handle holds the cell itself.
+                // The value of the cell as the handle holds it, the cell itself: the term whose
+                // value's text the element's digest is made of ([`Self::content`]), so the value
+                // a reader is shown is the one compared. The cell's contents alone need not be a
+                // value kink decides where the cell is (a list's `ListItem(5)` is not, `<out>`
+                // holding it is).
                 let cell = state.cell_handle(&path)?.kore();
-                let term = match &cell {
+                if !cell.free_variables().is_empty() {
+                    return None;
+                }
+                // The reader is shown the cell's content: the value without its cell.
+                let value = self.decider.terminal_value(&cell)?;
+                Some(match &value {
                     Pattern::Application {
                         symbol: head,
                         arguments,
                     } if Some(head.name.as_str()) == symbol && arguments.len() == 1 => {
                         arguments[0].clone()
                     }
-                    _ => cell.clone(),
-                };
-                term.free_variables()
-                    .is_empty()
-                    .then(|| self.decider.terminal_value(&term))
-                    .flatten()
+                    _ => value,
+                })
             })
             .collect::<Option<Vec<_>>>()
             .map_or(Element::Undecided, Element::Content)
