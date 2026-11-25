@@ -280,6 +280,15 @@ pub const ROUTE_CAPABILITIES: &[RouteCapability] = &[
         reason: "the function is computed by the package's hook module, which only the in-process k-rust backend loads; run this with `krs run`, `krs search` or `krs prove` on the k-rust route",
         evidence: "a project hook names a hook in the package's own namespace (`[package.metadata.krs] hooks = { crate, namespace }`), which neither Java K's LLVM and Haskell backends nor llvm-kompile implement; its implementation is the package's hooks crate built as a wasm module for k-rust's hook interface (k-rust-hooks), which only k-rust's backend loads",
     },
+    // A frontend limit, not a meaning: each token production keeps its own `prec`
+    // (kk:t429-token-two-prec-int-syntax), and the Java K routes compile the emitted K with a
+    // kompile that keys a regex token by its text.
+    RouteCapability {
+        feature: "KTokenRegexOtherPrecedence",
+        unavailable_on: &[Route::JavaLlvmReference, Route::JavaHaskellReference],
+        reason: "K 7.1.337's kompile keys a regex token by its text and refuses the emitted definition (\"Inconsistent token precedence detected\"), though the text is valid K and each token production keeps its own `prec` (kk:t429-token-two-prec-int-syntax); run this on the k-rust or native LLVM route, or give the regex K's own `prec` for it or another spelling",
+        evidence: "kompile 7.1.337 refuses kk:t429-token-two-prec-int-syntax, whose ruling (settled, per-production) is that the text is valid, with \"Inconsistent token precedence detected\" (krs/semantics/kore/texts/t429-token-two-prec-int-syntax/kompile.txt); k-rust gives each token production its own `prec` (crates/k-rust/src/inner/parser/scanner.rs, LexemeIdentity), and the grammar-lexing gate runs the token-k-regex fixture through `krs run`",
+    },
 ];
 
 /// Whether `route` can run `feature`; a feature without a row is available everywhere.

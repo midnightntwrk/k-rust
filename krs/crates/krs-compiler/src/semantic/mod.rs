@@ -53,7 +53,7 @@ mod spec_modules;
 mod statics;
 mod subject_roots;
 mod subjects;
-mod token_collisions;
+pub(crate) mod token_collisions;
 mod tokens;
 mod total_values;
 mod visibility;

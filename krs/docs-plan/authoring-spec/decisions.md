@@ -235,14 +235,19 @@ bug — report it, don't guess.
   rejected (`krs::analysis::invalid-token-sort`), since no program could
   spell that field. Generated bracket productions still follow their sort
   and are never private.
-  *Note (2026-10 follow-up, token collisions):* `krs check` rejects a token
-  regex that collides with K's own tokens (`krs::analysis::token-collision`):
-  one spelled exactly like a K 7.1.337 `kast.md` token regex (`#LowerId`,
-  `#UpperId`, `#CellName`, ...) at another `prec`, which the pinned kompile
-  refuses (valid K by kk:t429-token-two-prec-int-syntax, and accepted by
-  k-rust since 2026-11-25), and one that matches a whole configuration cell name or cell
-  property name at a `prec` at least as high as K's strongest token for it,
-  which Java K's configuration parser then cannot read.
+  *Note (2026-10 follow-up, token collisions; revised 2026-11-25):* a token
+  regex spelled exactly like a K 7.1.337 `kast.md` token regex (`#LowerId`,
+  `#UpperId`, `#CellName`, ...) at another `prec` is valid K: each token
+  production keeps its own `prec`, and where both are in view the higher one
+  takes every text both match (kk:t429-token-two-prec-int-syntax). It is a
+  route capability, not an analysis error: the k-rust and native LLVM routes
+  run it, and the Java K routes refuse it before kompile
+  (`krs::capability::unavailable`, `KTokenRegexOtherPrecedence`), because the
+  pinned kompile keys a regex token by its text. `krs check` still rejects
+  (`krs::analysis::token-collision`) a regex that matches a whole
+  configuration cell name or cell property name at a `prec` at least as high
+  as K's strongest token for it, which Java K's configuration parser then
+  cannot read.
   *Note (2026-10 follow-up, symbol collisions; superseded 2026-10-21):* a
   production's emitted symbol depends only on its own declaration. A struct's
   is its name with a lowercase first letter; an enum variant's is always its

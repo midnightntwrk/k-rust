@@ -57,6 +57,12 @@ pub enum CapabilityFeature {
     /// A function a package's hooks crate computes (`hook = my_hooks::f`), which only a route
     /// that loads the package's hook module runs.
     ProjectHook,
+    /// A token regex spelled like one of K's own token regexes (`kast.md`'s
+    /// `#LowerId`, `#UpperId`, `#CellName`, ...) at another `prec`. Each token
+    /// production keeps its own `prec` (kk:t429-token-two-prec-int-syntax), so
+    /// the text is valid K; a frontend that keys a regex token by its text
+    /// refuses it.
+    KTokenRegexOtherPrecedence,
 }
 
 impl CapabilityFeature {
@@ -73,6 +79,7 @@ impl CapabilityFeature {
         Self::ConsoleWriteHook,
         Self::PartialEquationRestriction,
         Self::ProjectHook,
+        Self::KTokenRegexOtherPrecedence,
     ];
 
     /// The stable feature name used in sidecars, comments, and route tables.
@@ -90,6 +97,7 @@ impl CapabilityFeature {
             Self::ConsoleWriteHook => "ConsoleWriteHook",
             Self::PartialEquationRestriction => "PartialEquationRestriction",
             Self::ProjectHook => "ProjectHook",
+            Self::KTokenRegexOtherPrecedence => "KTokenRegexOtherPrecedence",
         }
     }
 
@@ -110,6 +118,9 @@ impl CapabilityFeature {
                 "equations restricted by `concrete` or `symbolic` on some binders only, or beside equations of their function the bare key does not restrict"
             }
             Self::ProjectHook => "functions a package's hooks crate computes (`hook = path`)",
+            Self::KTokenRegexOtherPrecedence => {
+                "token regexes spelled like one of K's own token regexes at another `prec`"
+            }
         }
     }
 }
@@ -119,7 +130,8 @@ impl CapabilityFeature {
 #[serde(deny_unknown_fields)]
 pub struct CapabilityRequirement {
     feature: CapabilityFeature,
-    /// Emitted name of the sentence (its K label).
+    /// Emitted name of the sentence (its K label); for a token production, whose
+    /// own name is generated, the emitted name of its token sort.
     symbol: String,
     origin: SourceMapKey,
 }
@@ -429,8 +441,67 @@ pub fn capability_requirements(definition: &DefinitionIr) -> Vec<CapabilityRequi
         }
     }
     requirements.extend(partial_restrictions(definition, &production_names));
+    requirements.extend(k_token_regexes(definition));
     requirements.sort();
     requirements
+}
+
+/// The [`CapabilityFeature::KTokenRegexOtherPrecedence`] requirements of a
+/// definition, one per such token production. A token production's own name
+/// is generated, so a requirement names its token sort.
+fn k_token_regexes(definition: &DefinitionIr) -> Vec<CapabilityRequirement> {
+    let sentences = || {
+        definition
+            .modules()
+            .iter()
+            .flat_map(krs_ir_levels::DefinitionModule::sentences)
+    };
+    let sort_names = sentences()
+        .filter_map(|sentence| match sentence {
+            DefinitionSentence::SyntaxSort(sort) => {
+                Some((sort.symbol().id(), sort.symbol().emitted_name()))
+            }
+            _ => None,
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    sentences()
+        .filter_map(|sentence| match sentence {
+            DefinitionSentence::Production(production)
+                if is_k_token_regex_at_other_precedence(
+                    production.items(),
+                    production.attributes(),
+                ) =>
+            {
+                let sort = match production.result_sort() {
+                    DefinitionSortRef::Declared(id) => sort_names.get(id).copied(),
+                    DefinitionSortRef::Builtin(sort) => Some(sort.k_name()),
+                    _ => None,
+                };
+                Some(CapabilityRequirement {
+                    feature: CapabilityFeature::KTokenRegexOtherPrecedence,
+                    symbol: sort
+                        .unwrap_or_else(|| production.symbol().emitted_name())
+                        .to_owned(),
+                    origin: production.origin().key().clone(),
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether a production is a regex token spelled like one of K's own token
+/// regexes at another `prec` ([`CapabilityFeature::KTokenRegexOtherPrecedence`]).
+fn is_k_token_regex_at_other_precedence<S, I>(
+    items: &[krs_ir::GrammarProductionItem<S>],
+    attributes: &[krs_ir::ProductionAttribute<S, I>],
+) -> bool {
+    crate::semantic::token_collisions::regex_token_of(items, attributes).is_some_and(
+        |(regex, precedence)| {
+            crate::semantic::token_collisions::k_token_at_other_precedence(regex, precedence)
+                .is_some()
+        },
+    )
 }
 
 /// The [`CapabilityFeature::PartialEquationRestriction`] requirements of a
@@ -682,6 +753,41 @@ mod tests {
         pure.term(&variable(BuiltinSort::Int));
         assert!(!pure.console);
         assert!(!pure.console_write);
+    }
+
+    #[test]
+    fn a_k_token_regex_at_another_precedence_needs_its_own_capability() {
+        use krs_ir_levels::{DefinitionProductionAttribute, ProductionItem};
+
+        let regex = |text: &str| {
+            vec![ProductionItem::regex_terminal(node("regex"), None, text, None).unwrap()]
+        };
+        let token = |lexical_precedence| {
+            vec![DefinitionProductionAttribute::Token {
+                origin: node("token"),
+                lexical_precedence,
+            }]
+        };
+        let needs = |items: &[ProductionItem], attributes: &[DefinitionProductionAttribute]| {
+            super::is_k_token_regex_at_other_precedence(items, attributes)
+        };
+        // `#LowerId`'s regex at the default `prec`, and at K's own `prec(2)`.
+        assert!(needs(&regex(r"[a-z][a-zA-Z0-9]*"), &token(None)));
+        assert!(!needs(&regex(r"[a-z][a-zA-Z0-9]*"), &token(Some(2))));
+        // Another regex, and the same regex on a production that is no token.
+        assert!(!needs(&regex(r"[a-z][a-z0-9_]*"), &token(None)));
+        assert!(!needs(&regex(r"[a-z][a-zA-Z0-9]*"), &[]));
+        // A guarded regex is not K's own regex.
+        let guarded = vec![
+            ProductionItem::regex_terminal(
+                node("regex"),
+                Some("[a-z]".to_owned()),
+                r"[a-z][a-zA-Z0-9]*",
+                None,
+            )
+            .unwrap(),
+        ];
+        assert!(!needs(&guarded, &token(None)));
     }
 
     #[test]
