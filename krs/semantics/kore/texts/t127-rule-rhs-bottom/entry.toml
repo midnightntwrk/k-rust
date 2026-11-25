@@ -12,15 +12,15 @@ kompile = "accepts"
 [ruling]
 status = "settled"
 form = "means"
-statement = "The first rule states that its left side has no element: in every model, at every valuation, the configuration holding go(n) ~> K denotes nothing. That is stronger than 'go(n) has no successor': in a model where that configuration denotes an element, as where the sequence and the cell symbols each denote one element, the axiom is false, so the text has a model only where no such configuration exists. Its priority, and the rule of priority 60 beside it, do not change what the axiom states."
+statement = "The first rule gives the configuration holding go(n) ~> K no successor, for every n and K: its right side denotes nothing at every valuation, and the transition a rule represents ends in the state RHS #And ENS, which has no value here. The configuration still exists; the rule does not state that its left side has no element. Whether the rule of priority 60 then gives go(n) ~> K the successor done ~> K is the open point of kk:t03-applied-rule-blocks, which this entry does not rule. The first rule's priority does not change what it states."
 reason = '''
 (1) #Bottom is the bottom pattern of ML-SYNTAX (kast.md:139), the negation of top, which denotes nothing (introduction-to-matching-logic.tex:679-681, 732-733). The right side is #Bottom at the front of the <k> cell, before the rest of the cell, which the rule's ... leaves. An application to a union of arguments is the union of the applications, and an application to an argument that denotes nothing denotes nothing (kk:t10-fn-innermost, point (2)). So the right side denotes nothing at every valuation.
-(2) A rewrite axiom states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)). With an empty right side, no element of the left side has a successor in it, so the axiom holds at a valuation exactly where its left side is empty.
-(3) The left side is the configuration holding go(n) ~> K at every valuation of the variables. So the axiom states that this configuration denotes nothing, for every n and K. Where the symbols that build it denote an element, that statement is false.
-(4) A priority orders the rules for evaluation (user_manual.md:1739-1746); it is an attribute of the axiom and no part of its pattern, so it does not weaken (2).'''
+(2) The transition a rule represents ends in the state RHS #And ENS, which is built and checked for satisfiability (user_manual.md:1166-1173). Here that pattern denotes nothing at every valuation, by (1), so there is no such state, and the rule gives the configuration holding go(n) ~> K no successor, for every n and K. The configuration still exists, its left side matching it (kk:t02-step-successors [ruling.kore] (3)). Of the sentences read here none tells a right side that is #Bottom from one that has no value otherwise, so this is what K's text gives any rule whose right side has no value under its match (kk:t03-applied-rule-blocks, reason (5)).
+(3) Read as the rewrite axiom of its sentence alone, the rule would state more. Such an axiom states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)); with an empty right side it would hold only where its left side has no element, and would exclude the configuration. That is the axiom as written, before the result restriction keeps exactly the instances whose result has a value (kk:t02-step-successors [ruling.kore] (3)); [ruling.kore] gives the form the theory holds.
+(4) A priority orders the rules for evaluation (user_manual.md:1739-1746); it is an attribute of the axiom and no part of its pattern, so it changes none of (1) to (3). Whether the first rule, which gives go(n) ~> K no successor, keeps the rule of priority 60 from being tried there is the question of kk:t03-applied-rule-blocks on this same pair of rules (its note), and this entry leaves it there: under its reading applied-blocks go(n) ~> K has no successor, under undefined-rhs-does-not-block it steps to done ~> K alone.'''
 
 [ruling.kore]
-statement = 'The rule is written \rewrites(L, <generatedTop>(<k>(append(\bottom{SortK{}}(), _DotVar1)), _DotVar0)) (kore.txt:95-101); it states what the ruling states.'
+statement = 'The rule is written \rewrites(L, R) with R the pattern \and(<generatedTop>(<k>(append(\bottom{SortK{}}(), _DotVar1)), _DotVar0), \top) (kore.txt:95-101), which denotes nothing at every valuation. Read alone, that axiom holds only where L has no element, so the written sentences alone have no model in which go(n) ~> K in the k cell is an element: that is why the result restriction is needed. By it (kk:t02-step-successors [ruling.kore] (3)) the axiom enters the theory as \rewrites(\and(L, \ceil(R)), R), the guard of (1) being \bottom since no rule of the sort has a number below 50. \ceil(R) holds nothing at any valuation, so the axiom asks nothing: the configuration is kept, with no successor by this rule, as the ruling states. The rule of priority 60 enters guarded by App of the first rule, whose form is the open point of kk:t03-applied-rule-blocks [ruling.kore]: under applied-blocks the guard holds no go(n) ~> K and the closure gives it no successor; under undefined-rhs-does-not-block it holds every one, and the closure gives done ~> K alone.'
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -41,6 +41,11 @@ quote = '\top_{\!\!s} & \equiv & \exists x\!:\!s \,.\, x & \varphi_1 \ra \varphi
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
 quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1166-1173 (K 7.1.337)"
+quote = "Overall, the transition represented by such a rule is from a state `LHS #And REQ` ending in a state `RHS #And ENS`. When backends apply this rule as a transition/rewrite, they should: - Check if pattern `LHS` matches (or unifies) with the current term, giving substitution `alpha`. - Check if the instantiation `alpha(REQ)` is valid (or satisfiable). - Build the new term `alpha(RHS #And ENS)`, and check if it's satisfiable."
 
 [[observe]]
 file = "kore.txt"
