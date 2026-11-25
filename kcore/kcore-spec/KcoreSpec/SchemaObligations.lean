@@ -33,6 +33,22 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   `exists_not_fails_of_functionsCovered` eliminates the equation disjunct under `functionsCovered`, using `EmptyInh.sortPreds_noFail` for generated predicates.
   Together `schemaFallback_of_checks` gives the entire `SchemaFallback`. Both checks run beside the tie and inspect declarations and clause syntax.
 
+## Not entailed, and why (the claim lists these; owner, 2026-11-25)
+
+* Value items and distinctness at a token sort with no hook attribute (`c.lib.tokenSorts`, among
+  `distinctSorts`, FaithOK.lean:100): t405 (3) is keyed on a sort's hook attribute, so no sentence
+  of the theory states them. Not entailed; a hypothesis pending the catalogue entry KRS is opening
+  for token sorts. Nothing here proves them through Spec.
+* Value items and distinctness at Float and Bytes literals where the text writes no literal
+  sentence (t405 (3) gives Float's only at literals whose values K's text states, Bytes' none).
+* The parameter graph of a symbol whose hook no registry interprets (`impl = none`): no catalogue
+  entry rules it yet.
+* `SchemaFallback` is named per source in the claim, not by the checks above: the readings the
+  executor takes at silent points (kk:t13-fn-no-equation#closure-none, the registry rows at t202,
+  t208, t175, t179, t355, t356) and the gaps at total points (t14, t296, t170), as KCore's
+  per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
+  never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
+
 ## Positive hook graphs at literal tuples
 
 For every row marked proved, `graph_of_scalarHook` applies at **every** correctly typed literal tuple where `hook` returns a value.
