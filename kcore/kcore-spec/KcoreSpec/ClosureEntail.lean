@@ -18,10 +18,10 @@
 
   What is proved here beyond that: `TopClosed` where the text has no rule, so the checker
   `TieCheck.closureEntailed` (distinct parameters, no rule in the text) is sound
-  (`closureEntailed_sound`). `TieCheck.tieCheck` passes the closure's item by family 1 or by it, and
-  the tie at an accepted pair is proved here (`TieCheck.own_of_tieCheck`, `tieForwardOwn_of`).
+  (`closureEntailed_sound`).
 
-  What is owed (`TopMatchSound`, a statement): `TopClosed` at a text with rules, from spec's closure
+  What ClosureMatch.lean proves (`TopMatchSound`, a statement here; `topMatch_sound` there, with
+  the tie at an accepted pair, `TieCheck.own_of_tieCheck`): `TopClosed` at a text with rules, from spec's closure
   at `C` (`Spec.closureAxiom?`, in `specFull` where no rule at `C` has a competitor, in
   `readingsFull` under `kk:t03-applied-rule-blocks#applied-blocks` otherwise: `topReadingOK`), each
   of its disjuncts matched to one of Γ's. The disjuncts differ in form (spec: `∃x̄. G ∧_C Y ∈_C R`
@@ -142,7 +142,8 @@ def TopClosed (I : Interpretation KoreAML.Sym M) (c : Semantics) : Prop :=
 /-- **The family's soundness, as a statement** for a matcher `topMatch` of spec's closure at the
 top cell's sort against Γ's disjuncts: inside the gates, where it accepts, every model of the
 text's theory under the chosen readings is `TopClosed`. With `sat_stepClosure` that is Γ's item.
-`topClosed_of_noRules` is the case of a text with no rule; the case with rules is owed. -/
+`topClosed_of_noRules` is the case of a text with no rule; `topMatch_sound` (ClosureMatch.lean)
+proves it of `topMatch`. -/
 def TopMatchSound (topMatch : Kore.Definition → Semantics → Bool) : Prop :=
   ∀ (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
     (k : Kore.Definition) (c : Semantics), gates Cs k c = true → topMatch k c = true →
@@ -258,70 +259,3 @@ theorem topClosed_of_noRules {k : Kore.Definition} {c : Semantics} (hI : I ⊧�
     (noStep_of_noRule hI hC (by rw [hk]; rfl) hden hs ha hb).elim
 
 end KCore.ClosureEntail
-
-/-! ## The tie, with the closure family
-
-`tieCheck` passes the closure's item by family 1 or by `closureEntailed` (`closurePass`); the tie
-at an accepted pair is proved here, above the closure family's soundness. -/
-
-namespace KCore.TieCheck
-
-open ML KoreAML Faithful
-
-/-- **The forward tie at one accepted pair**: under the three schema hypotheses, every model of the
-text's theory is a model of `Γown` at the detached names: `ΓownC` (`ownC_of_tieCheckSound`) and the
-closure's item, by family 1 (`closureOK`) or by the closure family
-(`ClosureEntail.closureEntailed_sound`). -/
-theorem own_of_tieCheck {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
-    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} (ht : tieCheck Rs Cs k c = true)
-    (hdv : SchemaDvArity Rs Cs Hs k c) (hdom : SchemaDomains Rs Cs Hs k c)
-    (hfb : SchemaFallback Rs Cs Hs k c)
-    (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
-    I ⊧ᴵP Γown c (detNames k c) := by
-  simp only [tieCheck, closurePass, Bool.and_eq_true, Bool.or_eq_true] at ht
-  have hs : tieCheckSound Rs Cs k c = true := by
-    simp only [tieCheckSound, Bool.and_eq_true]; exact ht.1
-  exact own_of_ownC (ownC_of_tieCheckSound hs hdv hdom hfb M I hI) fun hcl =>
-    ht.2.elim (fun h => sat_itemOK hI h hcl)
-      (fun h => ClosureEntail.closureEntailed_sound h fun φ hφ => hI φ (Or.inl hφ))
-
-/-- **The forward tie, generic** (`TieForwardOwn`), for the text's full theory under the chosen
-readings, from one hypothesis per schema part at every accepted pair. -/
-theorem tieForwardOwn_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
-    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
-    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c) :
-    M1.TieForwardOwn (theory Rs Cs Hs) (tieCheck Rs Cs) := by
-  intro k c ht
-  have hd : detachedB c (detSorts k) (detSyms k) = true := by
-    simp only [tieCheck, Bool.and_eq_true] at ht
-    exact ht.1.1
-  exact ⟨detSorts k, detSyms k, hd, fun M _ I hI =>
-    own_of_tieCheck ht (hdv k c ht) (hdom k c ht) (hfb k c ht) M I hI⟩
-
-/-- **`tieCheckComplete`'s tie** is `tieForwardOwn_of`'s: the checker is `tieCheck`. -/
-theorem tieForwardOwn_complete (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
-    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
-    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c) :
-    M1.TieForwardOwn (theory Rs Cs Hs) (tieCheckComplete Rs Cs) := fun k c ht =>
-  tieForwardOwn_of Rs Cs Hs hdv hdom hfb k c ((tieCheckComplete_eq Rs Cs k c).symm.trans ht)
-
-/-- **Soundness over the text's full theory** at an accepted pair, for a semantics `coreOK` accepts
-whose functions meet `FnHyp`, under the three schema hypotheses
-(`specSound_of_tieForwardOwn'`). -/
-theorem specSound_of_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
-    (Hs : List Spec.HookReadingId)
-    (hdv : ∀ k c, tieCheck Rs Cs k c = true → SchemaDvArity Rs Cs Hs k c)
-    (hdom : ∀ k c, tieCheck Rs Cs k c = true → SchemaDomains Rs Cs Hs k c)
-    (hfb : ∀ k c, tieCheck Rs Cs k c = true → SchemaFallback Rs Cs Hs k c)
-    {k : Kore.Definition} {c : Semantics} (ht : tieCheck Rs Cs k c = true)
-    (h : c.coreOK = true) (hf : FnHyp c) :
-    ∀ (x y : Config c) (r : Rule) (σ : Subst), StepBy c r σ x y →
-      (theory Rs Cs Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
-      (theory Rs Cs Hs k ⊧ (den c y.val ⇒ famEx c r σ)) :=
-  M1.specSound_of_tieForwardOwn' (theory Rs Cs Hs) (tieForwardOwn_of Rs Cs Hs hdv hdom hfb) ht h hf
-
-end KCore.TieCheck
