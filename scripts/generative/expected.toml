@@ -1,9 +1,12 @@
 # Expected outcomes of the generative compile test (scripts/generative-compile.sh).
 #
-# Each [[category]] names a class of invalid generated input and the ordinary error with which the
-# compiler correctly rejects it. scripts/generative/triage.py assigns a load, parse, or compile
-# error to the first category whose `outcome` and `message` regexes match the result row (and whose
-# optional `source` regex matches the case's text); a row that no category matches is unexpected.
+# Each [[category]] names a class of generated input and the ordinary error with which the compiler
+# correctly refuses it: invalid input it rejects (verdict "invalid", the default), or input at an
+# open point, where K's text does not settle whether the input is valid or what it means and the
+# compiler takes no reading of it (verdict "open-point"). scripts/generative/triage.py assigns a
+# load, parse, or compile error to the first category whose `outcome` and `message` regexes match
+# the result row (and whose optional `source` regex matches the case's text); a row that no category
+# matches is unexpected. Open-point rows are counted apart from both.
 # Panics, crashes, timeouts, KORE parse errors, backend failures after a successful compilation,
 # and errors located in a builtin source are always unexpected and are never matched here.
 #
@@ -15,10 +18,11 @@
 #   internal  true when the rejection comes from an internal invariant or the KORE emission stage
 #             rather than a designed diagnostic: the input is invalid and is rejected, but the
 #             message usually lacks a location and does not name the user's mistake
-#   reason    why the input is invalid
+#   verdict   optional: "invalid" (default) or "open-point"
+#   reason    why the input is invalid, or which question K's text leaves open
 #
-# A category describes invalid input, never a compiler defect. When a defect is found, it stays
-# unexpected until it is fixed.
+# A category describes invalid input or an open point, never a compiler defect. When a defect is
+# found, it stays unexpected until it is fixed.
 
 [[category]]
 id = "hooked-constructor"
@@ -104,8 +108,15 @@ reason = "bracket on a production that is not a parenthesis around a single argu
 [[category]]
 id = "lexer-precedence"
 outcome = "load_error"
-message = "unexpected token '(k|top|T|generatedTop0)' following token '<'|Inconsistent token precedence|unexpected token '-[0-9]+' following token"
+message = "unexpected token '(k|top|T|generatedTop0)' following token '<'|unexpected token '-[0-9]+' following token"
 reason = "a user token or terminal takes precedence over a token of the same module (a cell name or an Int literal), so the text lexes differently"
+
+[[category]]
+id = "literal-two-precedences"
+outcome = "load_error"
+message = "is given two precedences, -?[0-9]+ and -?[0-9]+, by two productions; K's text does not settle"
+verdict = "open-point"
+reason = "two productions give one literal two precedences (a random prec attribute on a production that shares a literal with another); no ruling covers a literal at two precedences and K's text does not settle whether it may have two or how it then lexes, so krust takes no reading and stops (docs/compatibility.md, Grammar scope of token precedence)"
 
 [[category]]
 id = "rule-construct-in-token-phrase"

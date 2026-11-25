@@ -20,7 +20,10 @@ pub use parser::{
     TokenPrecedenceDeclaration,
 };
 #[cfg(feature = "cli")]
-pub(crate) use parser::{DEFAULT_LAYOUT, concretize_parametric_productions, parse_apply_priority};
+pub(crate) use parser::{
+    DEFAULT_LAYOUT, concretize_parametric_productions, literal_precedence_open_message,
+    parse_apply_priority,
+};
 pub(crate) use programs::LOCATION_LABEL;
 pub use programs::{
     ParsedProgram, PresentedProgram, ProgramError, ProgramParseError, ProgramParser,

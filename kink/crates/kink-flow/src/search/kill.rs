@@ -1,0 +1,1225 @@
+//! The kill search of a mutation, `--full` and `--verify`.
+
+use super::*;
+
+impl Search<'_, '_> {
+    /// The facts of `resolved` that a row reads before any call ([`Facts`]; re-pin L1-4): what
+    /// the resolution memo stores.
+    pub(super) fn facts(
+        &self,
+        resolved: &ResolvedMutation,
+        generation: &CandidateGeneration<'_>,
+    ) -> Facts {
+        let baseline = self.spec.validator.baseline();
+        Facts {
+            digest: resolved.digest,
+            rules: resolved.rules.clone(),
+            identity: crate::digest::resolved_identity(&self.spec.loaded.baseline, resolved),
+            // Re-pin L2-2-fix-1: the edited rules' typing errors in compilation's view,
+            // diagnostics only (compilation decides whether the mutant is valid).
+            typing_diagnostics: typing_diagnostics_value(
+                baseline,
+                &generation.candidates()[0].typing_diagnostics,
+            ),
+            removed_claims: self
+                .support
+                .withdraw(baseline, &resolved.patch)
+                .map_or(Value::Null, |withdrawal| {
+                    claims_value(baseline, &withdrawal)
+                }),
+            weakening: weakening_value(
+                baseline,
+                self.support.weakening(baseline, &resolved.patch).as_ref(),
+            ),
+        }
+    }
+
+    /// Whether tier 1 decides the mutation of `facts` with no call given the stores and the lock
+    /// now ([`tier1_decision`], [`Search::search_facts`] step 3). Only in search mode. The
+    /// resolution memo is used only then (re-pin L1-4).
+    pub(super) fn decided(&self, mutation: &Mutation, facts: &Facts) -> bool {
+        if self.mode != RunMode::Search {
+            return false;
+        }
+        // An unkillable mutation is decided by its edit alone (kink27 R5-WEAKENING).
+        if !facts.weakening.is_null() {
+            return true;
+        }
+        let order = self.program_order();
+        if !order.is_empty() && self.gated() {
+            return true;
+        }
+        let (records, stored) = self.valid_records(facts.identity, &order, &mut Map::new());
+        self.tier1(&mutation.id, &order, &records, stored.as_ref())
+            .decides()
+    }
+
+    /// The row of a mutation whose facts the resolution memo holds, when tier 1 decides it with
+    /// no call ([`Search::decided`]): the row [`Search::search_one`] gives the live resolution
+    /// of the same inputs, built from the same facts by the same code. `None` when tier 1 does
+    /// not decide it; the caller then resolves the mutation live.
+    pub(super) fn search_memo(
+        &mut self,
+        mutation: &Mutation,
+        facts: &Facts,
+    ) -> Option<(Value, bool)> {
+        if !self.decided(mutation, facts) {
+            return None;
+        }
+        let mut row = Map::new();
+        row.insert("id".into(), json!(mutation.id));
+        // The row's `note` is the mutation's misunderstanding (its key keeps the run schema).
+        row.insert("note".into(), json!(mutation.misunderstanding));
+        row.insert(
+            "expect".into(),
+            mutation
+                .expect
+                .as_ref()
+                .map_or(Value::Null, Expected::value),
+        );
+        row.insert("digest".into(), json!(facts.digest.to_string()));
+        row.insert("rules".into(), rules_value(&facts.rules));
+        self.search_facts(mutation, row, facts, None)
+    }
+
+    /// The kill search for one mutation from the facts of its resolution: steps 2 to 7 of the
+    /// module docs. `generation` is the live resolution's, or `None` for the facts of the
+    /// resolution memo; then the search stops with `None`, before it counts or writes anything,
+    /// if tier 1 does not decide after all (another command wrote the tier-1 store since
+    /// [`Search::decided`] read it), and the caller resolves the mutation live.
+    pub(super) fn search_facts(
+        &mut self,
+        mutation: &Mutation,
+        mut row: Map<String, Value>,
+        facts: &Facts,
+        generation: Option<&CandidateGeneration<'_>>,
+    ) -> Option<(Value, bool)> {
+        row.insert(
+            "typing_diagnostics".into(),
+            facts.typing_diagnostics.clone(),
+        );
+        let order = self.program_order();
+        // Null until the outcome file's compiled edit ([`Search::valid_records`]) or a live call's
+        // ([`Search::set_witnesses`]) gives it, or an empty O makes it empty.
+        row.insert("witnesses".into(), Value::Null);
+        row.insert("witnesses_global".into(), Value::Null);
+        let identity = facts.identity;
+        row.insert(
+            "identity".into(),
+            json!(identity.map(|identity| identity.to_string())),
+        );
+        row.insert("removed_claims".into(), facts.removed_claims.clone());
+        // Filled from the verdict's plan (re-pin R0c-fix-3): the pairs of equations that refuse
+        // an inconsistent mutant; empty otherwise.
+        row.insert("inconsistent_pairs".into(), json!([]));
+        row.insert("weakening".into(), facts.weakening.clone());
+        // fz26 KINK-BASELINE-FINDINGS: on a baseline with a finding no `[spec] assume_joined`
+        // name assumes, no end is data, so no program can kill: the mutation is unknown before
+        // any store is read or any call made (no cached outcome decides it, whatever it says).
+        if !order.is_empty() && self.gated() {
+            return Some((self.baseline_findings_row(row, &order), false));
+        }
+        // kink27 R5-WEAKENING: a mutation whose edit only weakens the specification has every
+        // model of the specification among its models, so no program can kill it. The verdict
+        // depends on the mutation alone: no store is read, no call made, nothing re-run. It is
+        // decided after the baseline-findings check (fix round 1): the argument reads the
+        // baseline's normal forms as a model, which an unassumed finding puts in doubt, and the
+        // specification's own findings are what the author has to fix first.
+        if !facts.weakening.is_null() {
+            let (status, reason) = weakening_status(&facts.weakening);
+            row.insert("status".into(), json!(status));
+            row.insert("reason".into(), json!(reason));
+            return Some((
+                finish(row, None, None, RowCalls::default(), Vec::new()),
+                false,
+            ));
+        }
+        let (records, stored) = self.valid_records(identity, &order, &mut row);
+        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
+        // A memo's facts carry no generation (re-pin L1-4): they are used only when tier 1
+        // decides with no call. Otherwise the search stops here, on the records it decides from,
+        // before anything is counted or written (re-pin L1-4 fix 1, review D6), and the caller
+        // resolves the mutation live.
+        if generation.is_none() && !decision.decides() {
+            return None;
+        }
+        if order.is_empty() {
+            row.insert("status".into(), json!("error"));
+            row.insert("reason".into(), json!("no-comparable-program"));
+            // No program of an empty O witnesses any edit, so `witnesses` is exactly empty,
+            // whatever the edit, with no compile.
+            row.insert("witnesses".into(), json!([]));
+            row.insert(
+                "detail".into(),
+                json!("no program of the corpus has a comparable result, so nothing can kill"),
+            );
+            return Some((
+                finish(row, None, None, RowCalls::default(), Vec::new()),
+                false,
+            ));
+        }
+        if self.mode == RunMode::Verify {
+            let generation = generation.expect("run --verify resolves every mutation live");
+            return Some(self.verify_one(
+                row,
+                mutation,
+                generation,
+                &order,
+                &records,
+                stored.as_ref(),
+                identity,
+            ));
+        }
+        // A memo's facts carry no generation: where tier 1 decides the row but the search under
+        // the listed projections still needs a call, the caller resolves the mutation live
+        // ([`Search::project_row`]), before anything is counted or written.
+        if generation.is_none()
+            && self.projected.is_some()
+            && self.projections_need_a_call(
+                mutation,
+                &order,
+                stored
+                    .as_ref()
+                    .map(|w| self.search_order(&order, w))
+                    .as_deref(),
+                identity,
+                &records,
+            )
+        {
+            return None;
+        }
+        if self.schedule == ScheduleMode::Full {
+            let cached = match decision {
+                Tier1::Call { records: false } => Vec::new(),
+                _ => records,
+            };
+            return Some(self.search_full(
+                mutation,
+                row,
+                facts,
+                generation,
+                &order,
+                cached,
+                stored.as_ref(),
+            ));
+        }
+
+        // The search order C from the outcome file's compiled edit, until a live call gives its
+        // own; every call of one mutation compiles the same mutant. The cached entries are listed
+        // in it, the order a live call would run them in.
+        let mut search_order = stored.as_ref().map(|w| self.search_order(&order, w));
+        let in_search_order = |records: &mut Vec<(usize, OutcomeRecord)>| {
+            if let Some(search) = &search_order {
+                records.sort_by_key(|(c, _)| search.iter().position(|p| p == c));
+            }
+        };
+        let keep = match decision {
+            // Tier 1, step 3: the recorded killer's cached kill, or the first cached kill in C
+            // with every program before it in C cached, or every program of O cached.
+            Tier1::Decided { killer, read } => {
+                let mut read = read
+                    .iter()
+                    .filter_map(|c| records.iter().find(|(r, _)| r == c).cloned())
+                    .collect::<Vec<_>>();
+                in_search_order(&mut read);
+                let report = self
+                    .assemble(&read, None)
+                    .expect("cached outcomes of executed tests form a valid plan");
+                debug_assert_eq!(report.status == MutantStatus::Killed, killer.is_some());
+                self.stats.mutations_from_cache += 1;
+                self.stats.programs_from_cache += read.len();
+                let executed = read
+                    .iter()
+                    .map(|(c, record)| self.cached_entry(*c, record))
+                    .collect::<Vec<_>>();
+                let reason = open_reason(&report, &cached_opens(&read, |c| self.candidates[c].id));
+                let killer = killer.map(|c| self.candidates[c].id.to_owned());
+                let source = killer.as_ref().map(|_| SOURCE_OUTCOME_CACHE);
+                let mut value = verdict_row(
+                    row,
+                    &report,
+                    None,
+                    killer,
+                    reason,
+                    source,
+                    RowCalls::default(),
+                    executed,
+                );
+                let judged = read
+                    .iter()
+                    .map(|(c, record)| (*c, Executed::Cached(record)))
+                    .collect::<Vec<_>>();
+                let error = self.project_row(
+                    &mut value,
+                    mutation,
+                    generation,
+                    &ProjectionInput {
+                        order: &order,
+                        search: search_order.clone(),
+                        identity,
+                        records: &records,
+                        executed: &judged,
+                        scope_failure: None,
+                    },
+                );
+                return Some((value, error));
+            }
+            Tier1::Empty => unreachable!("an empty O returned above"),
+            Tier1::Call { records } => records,
+        };
+        // Step 4: the valid records the plan reads (none when the no-witness fallback ignores
+        // them) and the live calls.
+        let mut agree = if keep { records } else { Vec::new() };
+        in_search_order(&mut agree);
+        let known = |c: usize| agree.iter().any(|(a, _)| *a == c);
+        let mut executed = agree
+            .iter()
+            .map(|(c, record)| self.cached_entry(*c, record))
+            .collect::<Vec<_>>();
+        self.stats.programs_from_cache += agree.len();
+        // Each undecided program's [`report::open_application_cause`], by program: a cached
+        // unknown's from its record, a live one's from its call's census, a later call's
+        // replacing an earlier's, as its record does (step 7).
+        let mut opens = cached_opens(&agree, |c| self.candidates[c].id);
+        let generation =
+            generation.expect("a memo's facts are searched only when tier 1 decides, in step 3");
+        let cached_kills = agree
+            .iter()
+            .filter(|(_, record)| record.outcome == CachedOutcome::Killed)
+            .map(|(c, _)| *c)
+            .collect::<Vec<_>>();
+        let mut calls = Calls::new();
+        // Each live call's order, run, and its entries' causes and open applications (CF-33d): a
+        // record keeps those of its own call's run.
+        let mut runs = Vec::<(
+            Vec<usize>,
+            MutantRun,
+            BTreeMap<String, String>,
+            BTreeMap<String, Undecided>,
+        )>::new();
+        // The kill evidence of the live calls, by program; a later call's replaces an earlier's,
+        // as its record does (step 7).
+        let mut differences = BTreeMap::<String, Value>::new();
+        let mut witness = None;
+        let mut source = SOURCE_SEARCH;
+        // The killer the row names, once a call or the records give it (its status decides
+        // whether it is one).
+        let mut killer = None;
+        // Tier 2: the recorded killer, when it is a program of O with no valid record, alone.
+        if let Some(k) = self.recorded_candidate(&mutation.id).filter(|k| !known(*k)) {
+            match self.call(generation, &[k]) {
+                (wall_ms, Err(error)) => {
+                    calls.push((vec![k], json!("error"), wall_ms));
+                    return Some(self.corpus_error(row, error, &calls, executed));
+                }
+                (wall_ms, Ok(live)) => {
+                    let status = live.mutant.report.status;
+                    calls.push((vec![k], json!(status_name(status)), wall_ms));
+                    self.set_witnesses(&mut row, &order, &live, &mut witness);
+                    if search_order.is_none() {
+                        search_order = live.witness.as_ref().map(|w| self.search_order(&order, w));
+                    }
+                    executed.extend(executed_entries(
+                        &live,
+                        self.runner.end_reader(),
+                        self.spec.result.slots(),
+                        self.manifest.budget,
+                        first_killer(&live),
+                    ));
+                    if status == MutantStatus::Killed {
+                        source = SOURCE_RECORD;
+                        killer = Some(k);
+                    }
+                    let causes = entry_causes(
+                        &live,
+                        self.runner.end_reader(),
+                        self.spec.result.slots(),
+                        self.manifest.budget,
+                    );
+                    let open = entry_opens(&live);
+                    opens.extend(open.clone());
+                    differences.extend(live.differences);
+                    runs.push((vec![k], live.mutant, causes, open));
+                }
+            }
+        }
+        if source != SOURCE_RECORD {
+            // The canonical call: every program of O with no valid record (the recorded killer
+            // included), cut before the first cached kill in C when C is known (a saving only:
+            // the killer is the earlier in C of the call's first kill and that cached kill).
+            let first_cached = search_order
+                .as_ref()
+                .and_then(|c| c.iter().position(|p| cached_kills.contains(p)));
+            let live_order = order
+                .iter()
+                .copied()
+                .filter(|c| !known(*c))
+                .filter(|c| match (&search_order, first_cached) {
+                    (Some(search), Some(cut)) => search[..cut].contains(c),
+                    _ => true,
+                })
+                .collect::<Vec<_>>();
+            if live_order.is_empty() {
+                // Every program before the first cached kill in C is cached: it is the killer.
+                killer = search_order
+                    .as_ref()
+                    .zip(first_cached)
+                    .map(|(search, cut)| search[cut]);
+            } else {
+                match self.call(generation, &live_order) {
+                    (wall_ms, Err(error)) => {
+                        calls.push((live_order.clone(), json!("error"), wall_ms));
+                        return Some(self.corpus_error(row, error, &calls, executed));
+                    }
+                    (wall_ms, Ok(live)) => {
+                        calls.push((
+                            live.order.clone(),
+                            json!(status_name(live.mutant.report.status)),
+                            wall_ms,
+                        ));
+                        self.set_witnesses(&mut row, &order, &live, &mut witness);
+                        if search_order.is_none() {
+                            search_order =
+                                live.witness.as_ref().map(|w| self.search_order(&order, w));
+                        }
+                        let call_kill = first_killer(&live).and_then(|id| self.position(id));
+                        killer = self.first_in(
+                            search_order.as_deref(),
+                            &order,
+                            cached_kills.iter().copied().chain(call_kill),
+                        );
+                        let live_killer = killer
+                            .filter(|k| Some(*k) == call_kill)
+                            .map(|k| self.candidates[k].id);
+                        // Each program is listed once (F-14 review 1 m3, flow F-16): a recorded
+                        // killer this call ran again is listed with this call's run, the one
+                        // the status is folded from.
+                        let entries = executed_entries(
+                            &live,
+                            self.runner.end_reader(),
+                            self.spec.result.slots(),
+                            self.manifest.budget,
+                            live_killer,
+                        );
+                        executed.retain(|entry| {
+                            entry["cached"] == true
+                                || !entries
+                                    .iter()
+                                    .any(|again| again["program"] == entry["program"])
+                        });
+                        executed.extend(entries);
+                        let causes = entry_causes(
+                            &live,
+                            self.runner.end_reader(),
+                            self.spec.result.slots(),
+                            self.manifest.budget,
+                        );
+                        let open = entry_opens(&live);
+                        opens.extend(open.clone());
+                        differences.extend(live.differences);
+                        runs.push((live.order, live.mutant, causes, open));
+                    }
+                }
+            }
+        }
+        // Step 5: the status of the assembled plan.
+        let (last_order, last, ..) = runs.last().expect("a live call");
+        let report = match self.assemble(&agree, Some((last_order, &last.plan))) {
+            Ok(report) => report,
+            Err(failure) => {
+                let error = CorpusError {
+                    reason: "outcome-conflict".into(),
+                    detail: format!(
+                        "the cached outcomes of {:?} and the live call over {:?} do not form \
+                         one plan ({failure}): a cached outcome says the mutant ran, the live \
+                         call says it did not; run `{} --verify`",
+                        agree
+                            .iter()
+                            .map(|(c, _)| self.candidates[*c].id)
+                            .collect::<Vec<_>>(),
+                        self.ids(last_order),
+                        self.spelling.command(Verb::Run)
+                    ),
+                };
+                return Some(self.corpus_error(row, error, &calls, executed));
+            }
+        };
+        if last.plan.mutant_failure == Some(MutantScopeFailure::Infrastructure) && !agree.is_empty()
+        {
+            // `assemble` left the cached records out of the plan (flow F-16): they leave the
+            // row and the counts too, so the row is the cold call's.
+            self.stats.programs_from_cache -= agree.len();
+            executed.retain(|entry| entry["cached"] != true);
+        }
+        let reason = last
+            .plan
+            .mutant_failure
+            .map(|failure| kebab(&format!("{failure:?}")))
+            .or_else(|| exclusion_reason(&report, runs.iter().map(|(_, run, ..)| run)))
+            .or_else(|| open_reason(&report, &opens));
+        verdict_claims(&mut row, &last.plan.claims, |claims| {
+            claims_value(self.spec.validator.baseline(), claims)
+        });
+        // Step 7: the records of the live calls. A program both calls ran has one record, the
+        // second call's (the store keeps the last of equal program digests and counts each
+        // program once).
+        let records = runs
+            .iter()
+            .flat_map(|(_, run, causes, opens)| self.live_records(run, &differences, causes, opens))
+            .collect::<Vec<_>>();
+        // A program both calls ran has one ends record, the second call's.
+        let ends = runs
+            .iter()
+            .flat_map(|(_, run, ..)| self.live_ends(run))
+            .collect::<BTreeMap<_, _>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        self.write_records(
+            identity,
+            mutation,
+            &mut row,
+            &records,
+            &ends,
+            witness.as_ref(),
+        );
+        let killer = killer.filter(|_| report.status == MutantStatus::Killed);
+        let source = killer.map(|k| {
+            if cached_kills.contains(&k) {
+                SOURCE_OUTCOME_CACHE
+            } else {
+                source
+            }
+        });
+        let killer = killer.map(|k| self.candidates[k].id.to_owned());
+        let calls = self.calls(&calls);
+        let mut value = verdict_row(row, &report, None, killer, reason, source, calls, executed);
+        // The programs the status read: the valid records (unless the live call's
+        // infrastructure failure left them out of the plan), then each call's tests, a later
+        // call's replacing an earlier's.
+        let last_failure = runs.last().and_then(|(_, run, ..)| run.plan.mutant_failure);
+        let mut judged = if last_failure == Some(MutantScopeFailure::Infrastructure) {
+            Vec::new()
+        } else {
+            agree
+                .iter()
+                .map(|(c, record)| (*c, Executed::Cached(record)))
+                .collect::<Vec<_>>()
+        };
+        for (_, run, ..) in &runs {
+            judged.extend(self.live_executed(run));
+        }
+        let error = self.project_row(
+            &mut value,
+            mutation,
+            Some(generation),
+            &ProjectionInput {
+                order: &order,
+                search: search_order,
+                identity,
+                records: &[],
+                executed: &judged,
+                scope_failure: last_failure,
+            },
+        );
+        Some((value, error))
+    }
+
+    /// A full row (`run --full`, module documentation): every program of O, in corpus order, is a
+    /// cell, cached (every valid record, killed, agreement or unknown) or live (the rest, one
+    /// call under [`ScheduleMode::Full`]). Tier 1 decides with no call only when every cell is
+    /// cached; no one-program call is made for the recorded killer. The status is the fold over
+    /// the cached cells then the call's tests, under `Full`; `killed_by` lists every killing
+    /// program in corpus order, `killer` is the recorded killer when it is among them, else the
+    /// first of them in the search order C ([`Search::full_killer`]), from the outcome cache when
+    /// its cell is cached; `executed` lists every cell in corpus order. Records follow the
+    /// first-kill rules (step 7).
+    #[allow(clippy::too_many_arguments)]
+    fn search_full(
+        &mut self,
+        mutation: &Mutation,
+        mut row: Map<String, Value>,
+        facts: &Facts,
+        generation: Option<&CandidateGeneration<'_>>,
+        order: &[usize],
+        cached: Vec<(usize, OutcomeRecord)>,
+        stored: Option<&EditWitness>,
+    ) -> (Value, bool) {
+        let live_order = order
+            .iter()
+            .copied()
+            .filter(|c| !cached.iter().any(|(a, _)| a == c))
+            .collect::<Vec<_>>();
+        // Each cell's entry with its candidate index, so that the row lists them in corpus order.
+        let mut executed = cached
+            .iter()
+            .map(|(c, record)| (*c, self.cached_entry(*c, record)))
+            .collect::<Vec<_>>();
+        let entries = |mut executed: Vec<(usize, Value)>| {
+            executed.sort_by_key(|(c, _)| *c);
+            executed
+                .into_iter()
+                .map(|(_, entry)| entry)
+                .collect::<Vec<_>>()
+        };
+        self.stats.programs_from_cache += cached.len();
+        let mut calls = Calls::new();
+        let mut witness = None;
+        let live = if live_order.is_empty() {
+            self.stats.mutations_from_cache += 1;
+            None
+        } else {
+            // A memo's facts never reach here: tier 1 decides them ([`Search::search_facts`]).
+            let generation = generation
+                .expect("a memo's facts are searched only when tier 1 decides, with L empty");
+            match self.call(generation, &live_order) {
+                (wall_ms, Err(error)) => {
+                    calls.push((live_order.clone(), json!("error"), wall_ms));
+                    return self.corpus_error(row, error, &calls, entries(executed));
+                }
+                (wall_ms, Ok(live)) => {
+                    calls.push((
+                        live.order.clone(),
+                        json!(status_name(live.mutant.report.status)),
+                        wall_ms,
+                    ));
+                    self.set_witnesses(&mut row, order, &live, &mut witness);
+                    Some(live)
+                }
+            }
+        };
+        let report = match &live {
+            None => self
+                .assemble(&cached, None)
+                .expect("cached outcomes of executed tests form a valid plan"),
+            Some(live) => match self.assemble(&cached, Some((&live.order, &live.mutant.plan))) {
+                Ok(report) => report,
+                Err(failure) => {
+                    let error = CorpusError {
+                        reason: "outcome-conflict".into(),
+                        detail: format!(
+                            "the cached outcomes of {:?} and the live call over {:?} do not form \
+                             one plan ({failure}): a cached outcome says the mutant ran, the live \
+                             call says it did not; run `{} --full --verify`",
+                            cached
+                                .iter()
+                                .map(|(c, _)| self.candidates[*c].id)
+                                .collect::<Vec<_>>(),
+                            self.ids(&live_order),
+                            self.spelling.command(Verb::Run)
+                        ),
+                    };
+                    executed.extend(self.indexed(executed_entries(
+                        live,
+                        self.runner.end_reader(),
+                        self.spec.result.slots(),
+                        self.manifest.budget,
+                        None,
+                    )));
+                    return self.corpus_error(row, error, &calls, entries(executed));
+                }
+            },
+        };
+        let mut opens = cached_opens(&cached, |c| self.candidates[c].id);
+        let mut reason = open_reason(&report, &opens);
+        if let Some(live) = &live {
+            let open = entry_opens(live);
+            opens.extend(open.clone());
+            if live.mutant.plan.mutant_failure == Some(MutantScopeFailure::Infrastructure) {
+                // `assemble` left the cached cells out of the plan (flow F-16): they leave the
+                // row and the counts too, so the row is the cold call's.
+                self.stats.programs_from_cache -= cached.len();
+                executed.clear();
+            }
+            reason = live
+                .mutant
+                .plan
+                .mutant_failure
+                .map(|failure| kebab(&format!("{failure:?}")))
+                .or_else(|| exclusion_reason(&report, std::iter::once(&live.mutant)))
+                .or_else(|| open_reason(&report, &opens));
+            verdict_claims(&mut row, &live.mutant.plan.claims, |claims| {
+                claims_value(self.spec.validator.baseline(), claims)
+            });
+            let causes = entry_causes(
+                live,
+                self.runner.end_reader(),
+                self.spec.result.slots(),
+                self.manifest.budget,
+            );
+            let records = self.live_records(&live.mutant, &live.differences, &causes, &open);
+            let ends = self.live_ends(&live.mutant);
+            self.write_records(
+                facts.identity,
+                mutation,
+                &mut row,
+                &records,
+                &ends,
+                witness.as_ref(),
+            );
+        }
+        let killed_by = self.killed_by(&report);
+        let witness = live
+            .as_ref()
+            .and_then(|live| live.witness.as_ref())
+            .or(stored);
+        let killer = self.full_killer(
+            killed_by.as_deref(),
+            &mutation.id,
+            witness.map(|w| self.search_order(order, w)).as_deref(),
+            order,
+        );
+        let source = killer.map(|killer| {
+            if cached.iter().any(|(c, _)| *c == killer) {
+                SOURCE_OUTCOME_CACHE
+            } else {
+                SOURCE_SEARCH
+            }
+        });
+        if let Some(live) = &live {
+            // The row's killer shows the mutant's KORE when its cell is live.
+            let live_killer = killer
+                .filter(|killer| live_order.contains(killer))
+                .map(|killer| self.candidates[killer].id);
+            executed.extend(self.indexed(executed_entries(
+                live,
+                self.runner.end_reader(),
+                self.spec.result.slots(),
+                self.manifest.budget,
+                live_killer,
+            )));
+        }
+        let calls = self.calls(&calls);
+        let killer = killer.map(|killer| self.candidates[killer].id.to_owned());
+        let mut value = verdict_row(
+            row,
+            &report,
+            killed_by,
+            killer,
+            reason,
+            source,
+            calls,
+            entries(executed),
+        );
+        // The cells the status read: the cached ones (unless the live call's infrastructure
+        // failure left them out of the plan), then the call's.
+        let mut judged = match &live {
+            Some(live)
+                if live.mutant.plan.mutant_failure == Some(MutantScopeFailure::Infrastructure) =>
+            {
+                Vec::new()
+            }
+            _ => cached
+                .iter()
+                .map(|(c, record)| (*c, Executed::Cached(record)))
+                .collect::<Vec<_>>(),
+        };
+        if let Some(live) = &live {
+            judged.extend(self.live_executed(&live.mutant));
+        }
+        let search = witness.map(|w| self.search_order(order, w));
+        let error = self.project_row(
+            &mut value,
+            mutation,
+            generation,
+            &ProjectionInput {
+                order,
+                search,
+                identity: facts.identity,
+                records: &[],
+                executed: &judged,
+                scope_failure: live
+                    .as_ref()
+                    .and_then(|live| live.mutant.plan.mutant_failure),
+            },
+        );
+        (value, error)
+    }
+
+    /// Live executed entries with the candidate index of their program.
+    fn indexed(&self, entries: Vec<Value>) -> Vec<(usize, Value)> {
+        entries
+            .into_iter()
+            .map(|entry| {
+                let c = entry["program"]
+                    .as_str()
+                    .and_then(|id| self.position(id))
+                    .unwrap_or(usize::MAX);
+                (c, entry)
+            })
+            .collect()
+    }
+
+    /// `run --verify` for one resolved mutation (README 7.5.3): the search of step 4 with tier 1
+    /// off (under first-kill the recorded killer alone, when it is a program of O, then, unless it
+    /// killed, the cold call over O), a one-program call per valid record those calls did not
+    /// execute, and the comparison of every valid record and of the cached path's status with the
+    /// live ones. In a flow that declares `[[projection]]`, whose run reads the mutant ends store
+    /// (`identity` is the mutation's directory in it), each valid record's ends record is
+    /// re-derived too ([`Search::ends_mismatch`]).
+    ///
+    /// Each valid `complete` record is re-proved by a request with the empty stop set, which goes
+    /// on past every difference as the request the record holds did (R2-1: a complete request is
+    /// the same whatever set it ran under), and each `cut` one by a request with every channel,
+    /// whatever the program's stop set is ([`Search::stop_override`]).
+    #[allow(clippy::too_many_arguments)]
+    fn verify_one(
+        &mut self,
+        row: Map<String, Value>,
+        mutation: &Mutation,
+        generation: &CandidateGeneration<'_>,
+        order: &[usize],
+        records: &[(usize, OutcomeRecord)],
+        stored: Option<&EditWitness>,
+        identity: Option<Sha256Digest>,
+    ) -> (Value, bool) {
+        self.stop_override = records
+            .iter()
+            .map(|(c, record)| {
+                (
+                    *c,
+                    if record.extent == kink_campaign::Extent::Complete {
+                        Some(BTreeSet::new())
+                    } else {
+                        record.stops.clone()
+                    },
+                )
+            })
+            .collect();
+        let verified =
+            self.verify_records(row, mutation, generation, order, records, stored, identity);
+        self.stop_override.clear();
+        verified
+    }
+
+    /// [`Search::verify_one`] under its stop sets.
+    #[allow(clippy::too_many_arguments)]
+    fn verify_records(
+        &mut self,
+        mut row: Map<String, Value>,
+        mutation: &Mutation,
+        generation: &CandidateGeneration<'_>,
+        order: &[usize],
+        records: &[(usize, OutcomeRecord)],
+        stored: Option<&EditWitness>,
+        identity: Option<Sha256Digest>,
+    ) -> (Value, bool) {
+        let mut calls = Calls::new();
+        let mut executed = Vec::<Value>::new();
+        let mut witness = None;
+        let mut live = BTreeMap::new();
+        // Each live test's mutant ends record, by candidate, a later call's replacing an
+        // earlier's, as `live` does.
+        let mut live_ends = BTreeMap::new();
+        let mut source = SOURCE_SEARCH;
+        let mut cold = None;
+        // Under first-kill the recorded killer runs alone first, as the search runs it; under
+        // `Full` every program runs in the one call anyway.
+        let recorded = self
+            .recorded_candidate(&mutation.id)
+            .filter(|_| self.schedule == ScheduleMode::FirstKill);
+        let mut steps = recorded.map(|k| vec![k]).into_iter().collect::<Vec<_>>();
+        steps.push(order.to_vec());
+        for (step, programs) in steps.into_iter().enumerate() {
+            let alone = recorded.is_some() && step == 0;
+            let one = match self.call(generation, &programs) {
+                (wall_ms, Err(error)) => {
+                    calls.push((programs, json!("error"), wall_ms));
+                    return self.corpus_error(row, error, &calls, executed);
+                }
+                (wall_ms, Ok(one)) => {
+                    calls.push((
+                        one.order.clone(),
+                        json!(status_name(one.mutant.report.status)),
+                        wall_ms,
+                    ));
+                    one
+                }
+            };
+            self.set_witnesses(&mut row, order, &one, &mut witness);
+            let entries = executed_entries(
+                &one,
+                self.runner.end_reader(),
+                self.spec.result.slots(),
+                self.manifest.budget,
+                first_killer(&one),
+            );
+            // Each program is listed once, with its last live run.
+            executed.retain(|entry| {
+                !entries
+                    .iter()
+                    .any(|again| again["program"] == entry["program"])
+            });
+            executed.extend(entries);
+            let causes = entry_causes(
+                &one,
+                self.runner.end_reader(),
+                self.spec.result.slots(),
+                self.manifest.budget,
+            );
+            let opens = entry_opens(&one);
+            self.collect_live(&one.mutant, &causes, &opens, &mut live);
+            self.collect_ends(&one.mutant, &mut live_ends);
+            let killed = one.mutant.report.status == MutantStatus::Killed;
+            cold = Some((one.mutant, opens));
+            if alone && killed {
+                source = SOURCE_RECORD;
+                break;
+            }
+        }
+        let (cold, cold_opens) = cold.expect("the cold call ran");
+        for (c, _) in records {
+            if live.contains_key(c) {
+                continue;
+            }
+            match self.call(generation, &[*c]) {
+                (wall_ms, Err(error)) => {
+                    calls.push((vec![*c], json!("error"), wall_ms));
+                    return self.corpus_error(row, error, &calls, executed);
+                }
+                (wall_ms, Ok(one)) => {
+                    let status = status_name(one.mutant.report.status);
+                    calls.push((vec![*c], json!(status), wall_ms));
+                    // An audit call: its kill is not the row's killer, so it shows no KORE.
+                    executed.extend(executed_entries(
+                        &one,
+                        self.runner.end_reader(),
+                        self.spec.result.slots(),
+                        self.manifest.budget,
+                        None,
+                    ));
+                    let causes = entry_causes(
+                        &one,
+                        self.runner.end_reader(),
+                        self.spec.result.slots(),
+                        self.manifest.budget,
+                    );
+                    let opens = entry_opens(&one);
+                    self.collect_live(&one.mutant, &causes, &opens, &mut live);
+                    self.collect_ends(&one.mutant, &mut live_ends);
+                    live.entry(*c).or_insert(Live::NotRun(status));
+                }
+            }
+        }
+        // Every valid record against its program's live outcome.
+        let mut mismatches = Vec::new();
+        // The record's report (an unknown's cause, the undecided-answer counts) is compared too:
+        // it is a function of the key, as the outcome is (CF-33d).
+        for (c, record) in records {
+            let (outcome, mutant, report) = match &live[c] {
+                Live::Ran(outcome, mutant, report) => {
+                    (outcome.clone(), mutant.clone(), report.clone())
+                }
+                Live::NotRun(status) => ((*status).to_owned(), None, OutcomeRecord::no_report()),
+            };
+            let cached = record.report();
+            if outcome != record.outcome.as_str()
+                || mutant.as_deref() != Some(record.mutant_run_sha256.as_str())
+                || report != cached
+            {
+                let side = |outcome: &str, mutant: Value, report: Value| {
+                    let mut side = json!({"outcome": outcome, "mutant_run_sha256": mutant});
+                    for field in [
+                        "cause",
+                        "open_application",
+                        "smt_unknowns",
+                        "decider_smt_unknowns",
+                    ] {
+                        side[field] = report[field].clone();
+                    }
+                    if let Some(observation) = report.get("observation") {
+                        side["observation"] = observation.clone();
+                    }
+                    side
+                };
+                mismatches.push(json!({
+                    "mutation": mutation.id,
+                    "program": self.candidates[*c].id,
+                    "cached": side(
+                        record.outcome.as_str(),
+                        json!(record.mutant_run_sha256),
+                        cached,
+                    ),
+                    "live": side(&outcome, json!(mutant), report),
+                }));
+            }
+            if let Some(mismatch) = self.ends_mismatch(
+                mutation,
+                identity,
+                *c,
+                live_ends.get(c).and_then(Option::as_ref),
+            ) {
+                mismatches.push(mismatch);
+            }
+        }
+        // The compiled edit the outcome file keeps, against the cold call's. It decides no status
+        // (it gives a row decided with no compile only its `witnesses` and which cached killer it
+        // names), so the row keeps its status; the difference is reported and the run exits 1.
+        if let Some(stored) = stored
+            && Some(stored) != witness.as_ref()
+        {
+            self.mismatches.push(json!({
+                "mutation": mutation.id,
+                "program": null,
+                "cached": {"witness": stored.value()},
+                "live": {"witness": witness.as_ref().map(EditWitness::value)},
+            }));
+        }
+        // The status the cached path would have given, against the cold call's.
+        let cached_status = self.cached_path_status(order, records, &cold);
+        if cached_status != Some(cold.report.status) {
+            mismatches.push(json!({
+                "mutation": mutation.id,
+                "program": null,
+                "cached": {"status": cached_status.map(status_name)},
+                "live": {"status": status_name(cold.report.status)},
+            }));
+        }
+        let calls = self.calls(&calls);
+        if let Some(first) = mismatches.first() {
+            let program = first["program"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| {
+                    records
+                        .first()
+                        .map(|(c, _)| self.candidates[*c].id.to_owned())
+                })
+                .unwrap_or_else(|| "status".to_owned());
+            row.insert("status".into(), json!("error"));
+            row.insert(
+                "reason".into(),
+                json!(format!("outcome-mismatch:{program}")),
+            );
+            row.insert(
+                "detail".into(),
+                json!(format!(
+                    "{} cached outcome(s) differ from the live runs (top-level mismatches); \
+                     delete the cache's outcomes/ directory and report it",
+                    mismatches.len()
+                )),
+            );
+            self.mismatches.extend(mismatches);
+            return (finish(row, None, None, calls, executed), false);
+        }
+        // The cold call's reason, as `run` gives it for the same call.
+        let reason = cold
+            .plan
+            .mutant_failure
+            .map(|failure| kebab(&format!("{failure:?}")))
+            .or_else(|| exclusion_reason(&cold.report, std::iter::once(&cold)))
+            .or_else(|| open_reason(&cold.report, &cold_opens));
+        verdict_claims(&mut row, &cold.plan.claims, |claims| {
+            claims_value(self.spec.validator.baseline(), claims)
+        });
+        // Under `Full` the cold call ran every program of O in corpus order, so its killers are
+        // the row's `killed_by`; under first-kill the call ran in C, so its first killer is the
+        // first in C, unless the recorded killer killed alone.
+        let killed_by = self.killed_by(&cold.report);
+        let killer = match &killed_by {
+            Some(killers) => self.full_killer(
+                Some(killers),
+                &mutation.id,
+                witness
+                    .as_ref()
+                    .map(|w| self.search_order(order, w))
+                    .as_deref(),
+                order,
+            ),
+            None => cold
+                .report
+                .killing_test_ids
+                .first()
+                .and_then(|id| self.position(id)),
+        };
+        let killer = killer
+            .filter(|_| cold.report.status == MutantStatus::Killed)
+            .map(|k| self.candidates[k].id.to_owned());
+        let source = killer.as_ref().map(|_| source);
+        (
+            verdict_row(
+                row,
+                &cold.report,
+                killed_by,
+                killer,
+                reason,
+                source,
+                calls,
+                executed,
+            ),
+            false,
+        )
+    }
+
+    /// Each executed test of a live run, by candidate, with the outcome and report a record of it
+    /// holds ([`Search::live_records`]; the label of an outcome that is not cacheable, with no
+    /// cause).
+    fn collect_live(
+        &self,
+        run: &MutantRun,
+        causes: &BTreeMap<String, String>,
+        opens: &BTreeMap<String, Undecided>,
+        live: &mut BTreeMap<usize, Live>,
+    ) {
+        for test in &run.plan.tests {
+            if test.run == TestRun::SkippedAfterKill {
+                continue;
+            }
+            let Some(c) = self.position(&test.test_id) else {
+                continue;
+            };
+            let notes = run
+                .evidence
+                .iter()
+                .find(|evidence| evidence.test_id == test.test_id)
+                .map(|evidence| &evidence.notes);
+            let outcome = cacheable(&test.run, notes);
+            let unknown = outcome.is_some_and(|(outcome, _)| outcome == CachedOutcome::Unknown);
+            let mut report = OutcomeRecord::report_of(
+                causes.get(&test.test_id).filter(|_| unknown),
+                unknown && opens.get(&test.test_id) == Some(&Undecided::Open),
+                notes.map_or(0, |notes| count(notes.smt_unknowns)),
+                notes.map_or(0, |notes| count(notes.decider_smt_unknowns)),
+            );
+            // Under `[observe]`, what the observation slot reported, as a record keeps it
+            // ([`OutcomeRecord::report`]), so `--verify` re-derives it too.
+            if let Some(verdict) = notes.and_then(observation_verdict) {
+                let observation = observation_slot(verdict);
+                if !observation.is_null() {
+                    report["observation"] = observation;
+                }
+            }
+            // The extent and the request a record of it keeps (R2-1), so `--verify` re-derives
+            // them too.
+            if let Some(extent) = notes.and_then(|notes| record_extent(notes, self.stops_of(c))) {
+                crate::outcomes::with_extent(&mut report, &extent);
+            }
+            live.insert(
+                c,
+                Live::Ran(
+                    outcome.map_or_else(
+                        || run_label(&test.run).to_owned(),
+                        |(outcome, _)| outcome.as_str().to_owned(),
+                    ),
+                    mutant_run_sha256(run, &test.test_id),
+                    report,
+                ),
+            );
+        }
+    }
+
+    /// Each executed test of a live run's mutant ends record ([`MutantEnds::of`], `None` where
+    /// the run gives none), by candidate, in a flow that declares `[[projection]]`
+    /// ([`Search::ends_mismatch`]).
+    fn collect_ends(&self, run: &MutantRun, ends: &mut BTreeMap<usize, Option<MutantEnds>>) {
+        if self.manifest.projections.is_empty() {
+            return;
+        }
+        for test in &run.plan.tests {
+            if test.run == TestRun::SkippedAfterKill {
+                continue;
+            }
+            let Some(c) = self.position(&test.test_id) else {
+                continue;
+            };
+            let record = run
+                .evidence
+                .iter()
+                .find(|evidence| evidence.test_id == test.test_id)
+                .and_then(|evidence| MutantEnds::of_request(&test.test_id, &test.run, evidence));
+            ends.insert(c, record);
+        }
+    }
+
+    /// `run --verify`'s re-derivation of candidate `c`'s mutant ends record, in a flow that
+    /// declares `[[projection]]` (the only run that reads the store): the record a run would read
+    /// (the store's checks and `polls.serves`, as [`Search::judge`] reads it) against the live
+    /// run's (`live`, `None` where it gives none); a mismatch `{mutation, program, cached:
+    /// {ends_sha256}, live: {ends_sha256}}` where they do not record the same run
+    /// ([`MutantEnds::same_run`]). Nothing where no record would be read.
+    fn ends_mismatch(
+        &self,
+        mutation: &Mutation,
+        identity: Option<Sha256Digest>,
+        c: usize,
+        live: Option<&MutantEnds>,
+    ) -> Option<Value> {
+        if self.manifest.projections.is_empty() {
+            return None;
+        }
+        let (store, identity) = self.ends.as_ref().zip(identity)?;
+        let candidate = &self.candidates[c];
+        let program = candidate.digest.to_string();
+        let stored = store
+            .read(identity, &program)
+            .filter(|ends| ends.polls.serves(self.poll_bound(candidate)))?;
+        if live.is_some_and(|live| live.same_run(&stored)) {
+            return None;
+        }
+        let digest = |ends: &MutantEnds| {
+            ends.digest(store.context_sha256(), &identity.to_string(), &program)
+                .to_string()
+        };
+        Some(json!({
+            "mutation": mutation.id,
+            "program": candidate.id,
+            "cached": {"ends_sha256": digest(&stored)},
+            "live": {"ends_sha256": live.map(digest)},
+        }))
+    }
+
+    /// The status the cached path gives for the records (README 7.5.3 steps 2-5), with the
+    /// cold call's tests of L standing in for the live call over L; `None` when that plan is
+    /// refused (the cached path's `outcome-conflict`). Under [`ScheduleMode::Full`] a killed
+    /// record does not decide alone: the cached path folds every record with L's live tests.
+    fn cached_path_status(
+        &self,
+        order: &[usize],
+        records: &[(usize, OutcomeRecord)],
+        cold: &MutantRun,
+    ) -> Option<MutantStatus> {
+        if self.schedule == ScheduleMode::FirstKill
+            && records
+                .iter()
+                .any(|(_, record)| record.outcome == CachedOutcome::Killed)
+        {
+            return Some(MutantStatus::Killed);
+        }
+        let live_order = order
+            .iter()
+            .copied()
+            .filter(|c| !records.iter().any(|(a, _)| a == c))
+            .collect::<Vec<_>>();
+        if live_order.is_empty() {
+            return self.assemble(records, None).ok().map(|r| r.status);
+        }
+        let ids = self.ids(&live_order);
+        let mut plan = cold.plan.clone();
+        plan.tests
+            .retain(|test| ids.contains(&test.test_id.as_str()));
+        // The cold call ran L in its own order (the witnessing programs first): the plan's.
+        let live_order = if plan.tests.is_empty() {
+            live_order
+        } else {
+            plan.tests
+                .iter()
+                .filter_map(|test| self.position(&test.test_id))
+                .collect()
+        };
+        self.assemble(records, Some((&live_order, &plan)))
+            .ok()
+            .map(|r| r.status)
+    }
+
+    pub(super) fn corpus_error(
+        &self,
+        mut row: Map<String, Value>,
+        error: CorpusError,
+        calls: &Calls,
+        executed: Vec<Value>,
+    ) -> (Value, bool) {
+        row.insert("status".into(), json!("error"));
+        row.insert("reason".into(), json!(error.reason));
+        row.insert("detail".into(), json!(error.detail));
+        (finish(row, None, None, self.calls(calls), executed), true)
+    }
+}

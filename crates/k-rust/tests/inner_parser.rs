@@ -1171,8 +1171,12 @@ fn scanner_uses_the_longest_regex_alternative() {
     assert_inner_parse_snapshot!(grammar, Sort::new("Start"), "ab");
 }
 
+/// Two token productions of one regex at two precedences are valid, each at its own precedence
+/// (kk:t429-token-two-prec-int-syntax, settled, per-production; this grammar was refused as
+/// "Inconsistent token precedence detected."): the higher precedence is tried first, so it takes
+/// every text both match, and the other production yields no token, whatever the parse expects.
 #[test]
-fn rejects_inconsistent_scanner_precedence() {
+fn a_regex_at_two_precedences_is_read_by_the_higher_one_only() {
     let sentences = vec![
         production(
             "First",
@@ -1188,40 +1192,50 @@ fn rejects_inconsistent_scanner_precedence() {
         ),
     ];
 
-    assert!(matches!(
-        Grammar::from_sentences(&sentences),
-        Err(ParseError::InconsistentTokenPrecedence { .. })
-    ));
+    let grammar = Grammar::from_sentences(&sentences).unwrap();
+    assert!(grammar.parse(&Sort::new("Second"), "abc").is_ok());
+    assert!(grammar.parse(&Sort::new("First"), "abc").is_err());
 }
 
+/// Regexes with one canonical form are one regex: at one precedence they share a lexeme, which
+/// both productions accept, and at two precedences they are two lexemes, of which the higher
+/// reads every text (kk:t429-token-two-prec-int-syntax).
 #[test]
 fn equivalent_k_regex_asts_share_a_scanner_lexeme() {
-    let sentences = vec![
-        production(
-            "First",
-            vec![ProductionItem::regex("(a)b")],
-            Some("first"),
-            precedence("1"),
-        ),
-        production(
-            "Second",
-            vec![ProductionItem::regex("ab")],
-            Some("second"),
-            precedence("2"),
-        ),
-    ];
+    let sentences = |second: &str| {
+        vec![
+            production(
+                "First",
+                vec![ProductionItem::regex("(a)b")],
+                Some("first"),
+                precedence("1"),
+            ),
+            production(
+                "Second",
+                vec![ProductionItem::regex("ab")],
+                Some("second"),
+                precedence(second),
+            ),
+        ]
+    };
 
-    assert!(matches!(
-        Grammar::from_sentences(&sentences),
-        Err(ParseError::InconsistentTokenPrecedence { .. })
-    ));
+    let shared = Grammar::from_sentences(&sentences("1")).unwrap();
+    assert!(shared.parse(&Sort::new("First"), "ab").is_ok());
+    assert!(shared.parse(&Sort::new("Second"), "ab").is_ok());
+
+    let ordered = Grammar::from_sentences(&sentences("2")).unwrap();
+    assert!(ordered.parse(&Sort::new("First"), "ab").is_err());
+    assert!(ordered.parse(&Sort::new("Second"), "ab").is_ok());
 }
 
 /// A literal's precedence is its production's `prec`, or the largest precedence when the
-/// production declares none; two productions that give one literal different precedences are
-/// rejected whichever comes first.
+/// production declares none. K's text does not settle whether a literal may have two
+/// precedences, or how it then lexes, so two productions that give one literal different
+/// precedences stop the scanner at that open point, whichever comes first, with one refusal that
+/// takes no reading and does not call the text invalid; one literal at one precedence everywhere
+/// builds.
 #[test]
-fn rejects_inconsistent_literal_precedence_in_either_order() {
+fn stops_at_a_literal_given_two_precedences_in_either_order() {
     let declared = production(
         "Foo",
         vec![ProductionItem::Terminal("ab".into())],
@@ -1235,16 +1249,46 @@ fn rejects_inconsistent_literal_precedence_in_either_order() {
         Attributes::default(),
     );
 
+    let headline = format!(
+        "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text does \
+         not settle whether a literal may have two precedences or how it then lexes, and krust \
+         takes no reading of this open point, so it does not compile the text",
+        i32::MAX
+    );
+    let mut messages = Vec::new();
     for sentences in [
         vec![declared.clone(), defaulted.clone()],
-        vec![defaulted, declared.clone()],
+        vec![defaulted.clone(), declared.clone()],
     ] {
-        assert!(matches!(
-            Grammar::from_sentences(&sentences),
-            Err(ParseError::InconsistentTokenPrecedence { .. })
-        ));
+        let Err(error) = Grammar::from_sentences(&sentences) else {
+            panic!("a literal given two precedences builds no grammar");
+        };
+        let ParseError::LiteralPrecedenceOpen {
+            ref token,
+            ref declarations,
+        } = error
+        else {
+            panic!("expected the literal-precedence open point, got {error:?}");
+        };
+        assert_eq!(token, "\"ab\"");
+        let mut precedences = declarations
+            .iter()
+            .map(|declaration| declaration.precedence)
+            .collect::<Vec<_>>();
+        precedences.sort_unstable();
+        assert_eq!(precedences, [-1, i32::MAX]);
+        let message = error.to_string();
+        assert!(message.starts_with(&headline), "{message}");
+        assert!(!message.to_lowercase().contains("invalid"), "{message}");
+        assert!(
+            !message.to_lowercase().contains("inconsistent"),
+            "{message}"
+        );
+        messages.push(message);
     }
+    assert_eq!(messages[0], messages[1]);
     assert!(Grammar::from_sentences(&[declared.clone(), declared]).is_ok());
+    assert!(Grammar::from_sentences(&[defaulted.clone(), defaulted]).is_ok());
 }
 
 #[test]

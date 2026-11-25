@@ -1,9 +1,12 @@
 //! Token regexes that collide with K's own tokens.
 //!
-//! K's scanner keys a regex token by its text, so a user regex spelled like
-//! one of K's own token regexes must carry K's `prec`: otherwise Java K
-//! reports "Inconsistent token precedence detected." and k-rust fails to load
-//! with `InconsistentTokenPrecedence`.
+//! A user regex spelled like one of K's own token regexes at another `prec` is
+//! valid K: each token production keeps its own `prec`
+//! (kk:t429-token-two-prec-int-syntax, settled per-production), and k-rust
+//! accepts it. K 7.1.337's kompile, which compiles the K that KRS emits, keys
+//! a regex token by its text and refuses the definition ("Inconsistent token
+//! precedence detected."), a frontend difference. KRS refuses it up front, so
+//! that what it emits is a definition the pinned kompile accepts.
 //!
 //! K also lexes the emitted configuration declaration, where `<k>` is `<`, a
 //! cell name, and `>`, and a cell property is a name, `=`, and a string. The
@@ -12,8 +15,8 @@
 //! or property name at a `prec` at least as high as every K token that matches
 //! it takes the lexeme from K, and Java K cannot parse the configuration.
 //!
-//! upstream k/token-regex-collisions (reviewed, not a request): K and k-rust
-//! agree, and KRS checks the collision up front.
+//! upstream k/token-regex-collisions (reviewed, not a request): KRS checks
+//! both collisions up front.
 
 use krs_ir::{CellAttribute, FixedCell, FixedCellContent, GrammarProductionItemKind};
 use krs_ir::{ConfigurationRoot, ProductionAttribute};
@@ -68,7 +71,7 @@ pub(super) fn check_token_collisions(
             return Err(fail(
                 token.production,
                 format!(
-                    "the token regex r\"{}\" at `prec({})` is the regex of K's own `{sort}` token, which K declares at `prec({precedence})`; K keys a regex token by its text, so Java K and k-rust both reject the definition. Use a different regex, or `prec = {precedence}`",
+                    "the token regex r\"{}\" at `prec({})` is the regex of K's own `{sort}` token, which K declares at `prec({precedence})`; the text is valid K and k-rust accepts it, but K 7.1.337's kompile keys a regex token by its text and refuses the definition. Use a different regex, or `prec = {precedence}`",
                     token.regex, token.precedence
                 ),
             ));

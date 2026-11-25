@@ -1,0 +1,1135 @@
+//! `run`, its session over the mutations, and a derived search's cells.
+
+use super::*;
+
+/// `kink-flow run`: the run document and whether the command found no corpus or
+/// infrastructure error and no `--verify` mismatch; the exit status joins it with the status the
+/// document gives (`crate::cli::run_status`). Survivors, timeouts and invalid mutations are
+/// results, not errors.
+pub fn run(manifest: &FlowManifest, list: &MutationList, options: &RunOptions) -> (Value, bool) {
+    run_with(manifest, list, options, RunMode::Search)
+}
+
+/// `kink-flow run` (mode [`RunMode::Search`]) or `kink-flow run --verify` (mode
+/// [`RunMode::Verify`]).
+pub fn run_with(
+    manifest: &FlowManifest,
+    list: &MutationList,
+    options: &RunOptions,
+    mode: RunMode,
+) -> (Value, bool) {
+    run_front(manifest, list, options, mode, &FrontEnd::default())
+}
+
+/// [`run_with`] for a front end ([`FrontEnd`]): next steps take its spelling; a mutation it
+/// refused ([`FrontEnd::refused`]) gets the row of a mutation that does not resolve, with the
+/// front end's reason, and is not resolved, looked up in a memo, compiled or run, so no outcome
+/// record or memo record is written for it; and the document is annotated
+/// ([`FrontEnd::annotate`]) before every write of the report and before it is returned, so that
+/// `report` prints what `run` printed.
+pub fn run_front(
+    manifest: &FlowManifest,
+    list: &MutationList,
+    options: &RunOptions,
+    mode: RunMode,
+    front: &FrontEnd<'_>,
+) -> (Value, bool) {
+    // A behavioral domain the command line's dispatch did not resolve (a caller of this
+    // function) is resolved here, with the front end's pattern list (`crate::domain`).
+    let resolved =
+        match crate::domain::resolve(manifest, front.pattern_sources(), options.cache.as_deref()) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                let mut document = crate::cli::Verb::Run.manifest_refused(&error);
+                document["schedule"] = json!(schedule_name(options.schedule));
+                document["matrix"] = Value::Null;
+                return (front.annotated(document), false);
+            }
+        };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
+    run_stored(manifest, list, options, mode, front, true)
+}
+
+/// [`run_front`], storing the document as the cache's last run report ([`REPORT_FILE`]), which
+/// `report` prints and `fuzz --kill` reads, only where `store_report`: a command that runs the
+/// search for facts of its own (`prune`, [`crate::prune`]) stores none, so that the last run's
+/// report stays that run's. The outcome records and the memos are written either way.
+pub(crate) fn run_stored(
+    manifest: &FlowManifest,
+    list: &MutationList,
+    options: &RunOptions,
+    mode: RunMode,
+    front: &FrontEnd<'_>,
+    store_report: bool,
+) -> (Value, bool) {
+    run_session(
+        manifest,
+        list,
+        options,
+        mode,
+        front,
+        store_report,
+        None,
+        None,
+    )
+}
+
+/// The recorded killers a caller passes [`run_session`] in place of the lock's: each mutation's
+/// (by mutation id) and each (mutation, projection)'s (by mutation id, then projection name), as
+/// [`Lock::killers`] and [`Lock::projection_killers`] give them.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Recorded {
+    pub killers: BTreeMap<String, String>,
+    pub projections: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// [`run_stored`], with `recorded`, when given, as the recorded killers in place of the lock's
+/// (`options.lock` is then still the one settled, if any), and with `then`, when
+/// given, called once the document is final, before it is returned, with the document, whether
+/// the run found no corpus or infrastructure error, and the command's search, still open, to ask
+/// further cells of its kill matrix through ([`KillCells`]). `then` is not called when the
+/// specification is refused (no search was made).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_session(
+    manifest: &FlowManifest,
+    list: &MutationList,
+    options: &RunOptions,
+    mode: RunMode,
+    front: &FrontEnd<'_>,
+    store_report: bool,
+    recorded: Option<Recorded>,
+    then: Option<&mut RunThen<'_>>,
+) -> (Value, bool) {
+    let annotated = |mut document: Value| {
+        if let Some(annotate) = front.annotate {
+            annotate(&mut document);
+        }
+        document
+    };
+    // The killer record is an input: read after the manifest and the list decode, before
+    // admission; one that does not decode refuses the run, as a list that does not decode does,
+    // and so, under `--locked`, does one of another version of the rendering, or an old file the
+    // front end kept the record in.
+    let read = |path: &Path| {
+        Lock::read_for(
+            path,
+            crate::lock::LockKind::Run,
+            options.legacy_lock.as_deref(),
+            options.locked,
+            &front.spelling.verb(Verb::Run),
+            manifest.definition.as_deref(),
+        )
+        .map(|lock| {
+            lock.with_assumed_totals(&manifest.assumed_totals)
+                .with_hook_modules(&manifest.hook_modules)
+        })
+    };
+    let lock = match options.lock.as_deref().map(read).transpose() {
+        Ok(lock) => lock,
+        Err(detail) => {
+            let path = options.lock.as_deref().unwrap_or_else(|| Path::new(""));
+            return (
+                annotated(lock_refused(path, &detail, options.schedule)),
+                false,
+            );
+        }
+    };
+    let selected_count = list
+        .mutations
+        .iter()
+        .filter(|mutation| options.only.is_empty() || options.only.contains(&mutation.id))
+        .count();
+    if let Some(progress) = front.progress {
+        progress(&format!(
+            "run: {} on {}, after the baseline results",
+            plural(selected_count, "mutation"),
+            plural(manifest.programs.len(), "program"),
+        ));
+    }
+    let cache = cache_directory(manifest, options.cache.as_deref());
+    let store = Store::new(&cache);
+    let report_path = cache.join(REPORT_FILE);
+    // A run that admits no specification still replaces the report, so `report` always prints
+    // the last run's document. Its `mismatches` are the census memo's (re-pin L1-4 fix 1, review
+    // D1): under `--verify`, a stored census that differs from the live one, above all a stored
+    // census that admits what the live one refuses, is reported whether or not the live census
+    // admits the specification; otherwise there is none.
+    let refused = |record: &AdmissionRecord, mismatches: &[Value]| {
+        let document = annotated(document(
+            record,
+            None,
+            &[],
+            Vec::new(),
+            None,
+            Accounting {
+                mismatches,
+                schedule: json!(schedule_name(options.schedule)),
+                stop: manifest.stop.as_ref().map(|_| manifest),
+                observe: manifest.observe_value(),
+                projections: manifest.projections_value(),
+                lock: lock
+                    .as_ref()
+                    .map_or(Value::Null, |lock| lock.not_written("refused")),
+                list: &list.mutations,
+                ..Accounting::NONE
+            },
+        ));
+        if store_report {
+            let _ = store.write_json(&report_path, &document);
+        }
+        (document, false)
+    };
+    let verify = mode == RunMode::Verify;
+    // Re-pin L1-4: the memos of the warm path (`memo`), under the conditions tier 1 has
+    // (answers that are functions of the key, a known build) and unless `--no-memo`. `--verify`
+    // reads none of them for a decision and writes none: it compares each stored record with the
+    // live value.
+    let memo_build = match (
+        options.memo,
+        tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()),
+        kink_campaign::kink_build(),
+    ) {
+        (MemoUse::On, None, Ok(build)) => Some(build),
+        _ => None,
+    };
+    let mut census_mismatch = None;
+    let announce = |line: &str| {
+        if let Some(progress) = front.progress {
+            progress(line);
+        }
+    };
+    announce("run: admitting the specification (its load, compile and checks)");
+    let (mut record, admitted) = admit_spec_with(manifest, &mut |loaded, side| {
+        let Some(build) = memo_build else {
+            return declaration_census(side);
+        };
+        let spec = spec_digest(manifest, &loaded.files);
+        let (key, path) = (
+            memo::census_key(spec, build, manifest.budget),
+            memo::census_path(&cache, spec),
+        );
+        let stored = memo::read_census(&path, &key);
+        if !verify && let Some(census) = stored {
+            return Ok(census);
+        }
+        let live = declaration_census(side);
+        match (&live, stored) {
+            (Ok(census), None) if !verify => memo::write_census(&store, &path, &key, census),
+            (live, Some(stored)) if live.as_ref().ok() != Some(&stored) => {
+                census_mismatch = Some(json!({
+                    "mutation": null,
+                    "program": null,
+                    "cached": {"census": stored.value()},
+                    "live": {"census": live.as_ref().map_or_else(
+                        |e| json!({"error": e.to_string()}),
+                        DeclarationCensus::value,
+                    )},
+                }));
+            }
+            _ => {}
+        }
+        live
+    });
+    let census_mismatch = census_mismatch.into_iter().collect::<Vec<_>>();
+    let Some((spec, mut inputs)) = admitted else {
+        return refused(&record, &census_mismatch);
+    };
+    let mut inputs = inputs.session(&spec);
+    announce("run: preparing the baseline runner");
+    let runner = match BaselineRunner::new(&spec, manifest) {
+        Ok(runner) => runner,
+        Err(e) => {
+            record.refusal = Some(runner_refusal(e));
+            return refused(&record, &census_mismatch);
+        }
+    };
+    // A stored result is never a timeout, so no cached row needs a re-run here: a
+    // program whose baseline timed out was run live by this command's results update.
+    let update = update_results(
+        &spec,
+        manifest,
+        &mut inputs,
+        &runner,
+        &cache,
+        verify,
+        front.progress,
+    );
+    // Once per command: the definition exclusion every document this run writes names.
+    let exclusion = runner.definition_exclusion();
+    let mut ok = update.ok();
+    // The front end's evidence identity is asked for only where tier 1 could be on: it may cost
+    // a pass over the front end's definition.
+    let tier1 = tier1_store(manifest, &spec, &cache, update.execution);
+    let (tier1, tier1_reason) = match tier1 {
+        Ok(store) => (Some(store), None),
+        Err(reason) => (None, Some(reason)),
+    };
+    let ends = ends_store(manifest, &spec, &cache, tier1.as_ref());
+    let candidates = candidates(manifest, &update.rows);
+    let program_rows = crate::results::data_marked(
+        update.rows.iter().map(|row| row.row.clone()).collect(),
+        &spec.data,
+    );
+    // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
+    // `--verify` re-proves the requests `run` makes (R2-1).
+    let finished = Finished::new(front.implementations, manifest);
+    let stops = stop_sets(
+        manifest,
+        &listed_judges(manifest),
+        &candidates,
+        &update.rows,
+        &finished,
+    );
+    let mut search = Search {
+        spec: &spec,
+        manifest,
+        inputs: &mut inputs,
+        runner: &runner,
+        rows: &update.rows,
+        tests: vec![None; candidates.len()],
+        starts: kink_campaign::MutantStarts::new(),
+        excluded: BTreeSet::new(),
+        grammar: None,
+        floor: poll_floor(&candidates),
+        candidates,
+        mode,
+        tier1,
+        ends,
+        recorded: recorded.as_ref().map_or_else(
+            || lock.as_ref().map(Lock::killers).unwrap_or_default(),
+            |recorded| recorded.killers.clone(),
+        ),
+        store: Store::new(&cache),
+        stats: Stats::default(),
+        mismatches: Vec::new(),
+        schedule: options.schedule,
+        within: None,
+        within_case: None,
+        support: ClaimSupport::new(spec.validator.baseline()),
+        spelling: front.spelling,
+        finished,
+        stops,
+        stop_override: BTreeMap::new(),
+        projected: (mode == RunMode::Search)
+            .then(|| {
+                // Each (mutation, projection)'s recorded killer (decision U2, per projection):
+                // the caller's where it gives them, else the lock's.
+                Projected::of(
+                    manifest,
+                    front.implementations,
+                    update.execution,
+                    &cache,
+                    recorded.map_or_else(
+                        || {
+                            lock.as_ref()
+                                .map(Lock::projection_killers)
+                                .unwrap_or_default()
+                        },
+                        |recorded| recorded.projections,
+                    ),
+                )
+            })
+            .flatten(),
+    };
+    let outcome_cache = |search: &Search<'_, '_>| search.outcome_cache(tier1_reason.as_deref());
+    search.mismatches.extend(census_mismatch);
+    // Every mutation of the list is resolved first (resolution only loads), so that the report
+    // lists, from its first write on, the rules no resolving mutation of the list targets
+    // (flow F-13, informational only); `--only` limits the search, not this list. What a mutation
+    // targets is kink-flow's resolution alone: a mutation a front end refused gets the row of its
+    // refusal and is neither memoised nor run, but it still targets the rules its edits resolve
+    // to, since a rule with a refused mutation has one aimed at it, which the refusal row asks
+    // the user to repair. So the list is the same for a full run and under `--only`, whichever
+    // mutations a front end judged.
+    //
+    // Re-pin L1-4: a mutation whose resolution memo record holds its facts under exactly the
+    // current key, and that tier 1 decides with no call, is not resolved: its row is built from
+    // the facts (`Search::search_memo`). Every other mutation is resolved live, as before, and
+    // its facts are written. The memo is read only while every source file still has the
+    // SHA-256 the admission recorded (`memo::sources_unchanged`).
+    let consult = memo_build.filter(|_| memo::sources_unchanged(&manifest.directory, &spec.loaded));
+    if let Some(progress) = front.progress {
+        progress(&format!(
+            "run: resolving the list's {}",
+            plural(list.mutations.len(), "mutation")
+        ));
+    }
+    // U34h: each generated grammar set of the list expands, over the admitted specification, into
+    // one mutation per generated grammar patch, after the written mutations (so that a written
+    // mutation's index is the same in the list a caller holds); its rows are resolved by the
+    // expansion and never memoised, as no grammar mutation is (its `generation` refuses).
+    let expansions = crate::grammar_set::expand_all(manifest, &spec.loaded, list);
+    let generated = expansions
+        .iter()
+        .flat_map(|expansion| &expansion.rows)
+        .map(|row| (row.mutation.id.clone(), row.generated.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let only = crate::grammar_set::selected_ids(&options.only, &expansions);
+    let expanded = crate::grammar_set::expanded_list(list, &expansions);
+    let mut resolution_mismatches = BTreeMap::new();
+    let mut resolutions = list
+        .mutations
+        .iter()
+        .enumerate()
+        .map(|(index, mutation)| {
+            if let Some(refusal) = front.refused.get(&mutation.id) {
+                return Resolution::Live(Err(refusal.clone()));
+            }
+            let memo = consult.map(|build| {
+                (
+                    memo::resolution_key(update.spec_digest, build, manifest.budget, mutation),
+                    memo::resolution_path(&cache, update.spec_digest, mutation),
+                )
+            });
+            let stored = memo
+                .as_ref()
+                .and_then(|(key, path)| memo::read_facts(path, key));
+            if !verify
+                && let Some(facts) = stored
+                    .as_ref()
+                    .filter(|facts| search.decided(mutation, facts))
+            {
+                return Resolution::Memo(facts.clone());
+            }
+            let live = resolve(manifest, &spec.loaded, mutation);
+            if let Some((key, path)) = &memo {
+                let facts = live.as_ref().ok().and_then(|resolved| {
+                    let generation = resolved.generation(spec.validator.baseline()).ok()?;
+                    Some(search.facts(resolved, &generation))
+                });
+                match (&facts, &stored) {
+                    (Some(facts), stored) if !verify && stored.as_ref() != Some(facts) => {
+                        memo::write_facts(&store, path, key, facts);
+                    }
+                    (live_facts, Some(stored)) if verify && live_facts.as_ref() != Some(stored) => {
+                        let live_value = match (live_facts, &live) {
+                            (Some(facts), _) => facts.value(),
+                            (None, Err(invalid)) => json!({
+                                "status": invalid.reason.status(),
+                                "reason": invalid.reason.as_str(),
+                                "detail": invalid.detail,
+                            }),
+                            (None, Ok(_)) => json!({"generation": "refused"}),
+                        };
+                        resolution_mismatches.insert(
+                            index,
+                            json!({
+                                "mutation": mutation.id,
+                                "program": null,
+                                "cached": {"resolution": stored.value()},
+                                "live": {"resolution": live_value},
+                            }),
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            Resolution::Live(live)
+        })
+        .collect::<Vec<_>>();
+    resolutions.extend(
+        expansions
+            .into_iter()
+            .flat_map(|expansion| expansion.rows)
+            .map(|row| Resolution::Live(row.resolution)),
+    );
+    let list = &expanded;
+    let selected_count = list
+        .mutations
+        .iter()
+        .filter(|mutation| only.is_empty() || only.contains(&mutation.id))
+        .count();
+    let refused_targets = list
+        .mutations
+        .iter()
+        .filter(|mutation| front.refused.contains_key(&mutation.id))
+        .filter_map(|mutation| resolve(manifest, &spec.loaded, mutation).ok())
+        .flat_map(|resolved| resolved.rules.into_iter().map(|rule| rule.at))
+        .collect::<Vec<_>>();
+    let untargeted = Value::Array(untargeted_rules(
+        &rule_texts(manifest, &spec.loaded),
+        &resolutions
+            .iter()
+            .flat_map(|resolution| resolution.rules().iter().map(|rule| rule.at.clone()))
+            .chain(refused_targets)
+            .collect(),
+    ));
+    let mut rows = Vec::new();
+    let mut stopped = None;
+    let stop_coverage = crate::check::rows_coverage(&manifest.programs, &update.rows);
+    let selected = list
+        .mutations
+        .iter()
+        .zip(&resolutions)
+        .enumerate()
+        .filter(|(_, (mutation, _))| only.is_empty() || only.contains(&mutation.id))
+        .map(|(index, (mutation, resolution))| (index, mutation, resolution))
+        .collect::<Vec<_>>();
+    // Re-pin L1-3: compile ahead, a chunk at a time, the mutants of the chunk's mutations that
+    // would make a live call given the stores at the chunk's start; every worker is joined
+    // before the chunk's first mutation runs, and each mutation then runs as with one worker,
+    // in list order, one campaign call at a time. A mutant compiled ahead is the one its call
+    // would compile (kink-native `NativeValidator::compile_ahead`), and a mutation that turns
+    // out not to call (or one that calls after all) costs only a compile, so no row depends on
+    // the worker count.
+    let workers = spec
+        .validator
+        .compile_workers(options.compile_workers.unwrap_or(DEFAULT_COMPILE_WORKERS));
+    let chunk = workers * kink_native::AHEAD_PER_WORKER;
+    // The document as last written to the report file, if it was.
+    let mut written = None;
+    // The chunk compiled ahead; dropping it drops what its mutations did not take.
+    let mut ahead = None;
+    for (position, &(index, mutation, resolution)) in selected.iter().enumerate() {
+        if workers > 1 && position % chunk == 0 {
+            drop(ahead.take());
+            let patches = selected[position..selected.len().min(position + chunk)]
+                .iter()
+                .flat_map(|(_, mutation, resolution)| match resolution {
+                    Resolution::Live(resolution) => search.live_compiles(mutation, resolution),
+                    // Tier 1 decides it with no call (or it is resolved live at its turn).
+                    Resolution::Memo(_) => Vec::new(),
+                })
+                .collect::<Vec<_>>();
+            ahead = Some(spec.validator.compile_ahead(&patches, workers));
+        }
+        let (mut row, corpus_error) = match resolution {
+            Resolution::Live(resolution) => search.search_one(mutation, resolution),
+            Resolution::Memo(facts) => search.search_memo(mutation, facts).unwrap_or_else(|| {
+                search.search_one(mutation, &resolve(manifest, &spec.loaded, mutation))
+            }),
+        };
+        if let Some(mismatch) = resolution_mismatches.remove(&index) {
+            search.mismatches.push(mismatch);
+            row = resolution_mismatch(row);
+        }
+        search.record_fields(&mut row, mutation);
+        if let Some(value) = generated.get(&mutation.id) {
+            row["generated"] = value.clone();
+        }
+        search.fill_projections(&mut row);
+        row["action"] = json!(
+            front
+                .refused
+                .get(&mutation.id)
+                .and_then(|refusal| refused_action(refusal.reason))
+                .or_else(|| action_spelled(
+                    row["status"].as_str().unwrap_or_default(),
+                    // A survivor that rests on a horizon (`horizon`) is told so, and what would
+                    // observe past it.
+                    // A grammar survivor with no reason of its own is told to write a case whose
+                    // parse differs, not one that matches an edited rule.
+                    if let Some(horizons) = row.get("horizon").and_then(Value::as_array) {
+                        Some(horizon_reason(horizons))
+                    } else if crate::report::edits_grammar(&row)
+                        && row["status"] == "survived"
+                        && row["reason"].is_null()
+                    {
+                        Some(crate::report::GRAMMAR_SURVIVOR_REASON)
+                    } else {
+                        row["reason"].as_str()
+                    },
+                    front.spelling,
+                ))
+        );
+        if let Some(progress) = front.progress {
+            progress(&format!(
+                "run: mutation {} of {selected_count}, `{}`: {}",
+                position + 1,
+                mutation.id,
+                row["status"].as_str().unwrap_or("no status"),
+            ));
+        }
+        if corpus_error {
+            // The corpus error of a call the projections' search made leaves the row its own
+            // reason ([`Search::project_row`]).
+            let reason = match &row["projection_search"]["error"]["reason"] {
+                Value::Null => row["reason"].clone(),
+                reason => reason.clone(),
+            };
+            stopped = Some(json!({"mutation": mutation.id, "reason": reason}));
+            ok = false;
+        }
+        if row.get("cache_error").is_some()
+            || (row["status"] == "error" && row["reason"] == "no-comparable-program")
+        {
+            ok = false;
+        }
+        rows.push(row);
+        // Each write of the report is the document as far as the run has come, so that a run
+        // that stops still leaves its rows; a run that stores no report builds none.
+        if store_report {
+            let document = annotated(document(
+                &record,
+                Some(update.spec_digest),
+                &program_rows,
+                rows.clone(),
+                stopped.clone(),
+                Accounting {
+                    outcome_cache: outcome_cache(&search),
+                    mismatches: &search.mismatches,
+                    baseline_runs: runner.baseline_runs(),
+                    schedule: json!(schedule_name(options.schedule)),
+                    untargeted_rules: untargeted.clone(),
+                    data: spec.data.value(),
+                    exclusion: exclusion.clone(),
+                    result: spec.result.value(),
+                    cycle_cells: spec
+                        .cycle_cells
+                        .as_ref()
+                        .map(crate::report::cycle_cells_value),
+                    execution: update.execution.value(),
+                    stop: manifest.stop.as_ref().map(|_| manifest),
+                    observe: manifest.observe_value(),
+                    projections: manifest.projections_value(),
+                    // Nothing is written to the lock before the run ends.
+                    lock: lock.as_ref().map_or(Value::Null, Lock::pending),
+                    coverage: Some(&stop_coverage),
+                    list: &list.mutations,
+                },
+            ));
+            match store.write_json(&report_path, &document) {
+                Ok(()) => written = Some(document),
+                Err(e) => {
+                    if let Some(last) = rows.last_mut() {
+                        last["cache_error"] = json!(format!("cannot write the report: {e}"));
+                    }
+                    ok = false;
+                }
+            }
+        }
+        if stopped.is_some() {
+            break;
+        }
+    }
+    drop(ahead);
+    // Re-pin L1-4 fix 1 (review D5): `--verify` resolved every mutation of the list, so a memo
+    // record that differs from the live resolution of a mutation it did not search (not selected
+    // by `--only`, or after the corpus error that stopped the run) is reported too; it has no row.
+    search
+        .mismatches
+        .extend(resolution_mismatches.into_values());
+    if !search.mismatches.is_empty() {
+        ok = false;
+    }
+    let was_stopped = stopped.is_some();
+    let mut document = document(
+        &record,
+        Some(update.spec_digest),
+        &program_rows,
+        rows,
+        stopped,
+        Accounting {
+            outcome_cache: outcome_cache(&search),
+            mismatches: &search.mismatches,
+            baseline_runs: runner.baseline_runs(),
+            schedule: json!(schedule_name(options.schedule)),
+            untargeted_rules: untargeted,
+            data: spec.data.value(),
+            exclusion,
+            result: spec.result.value(),
+            cycle_cells: spec
+                .cycle_cells
+                .as_ref()
+                .map(crate::report::cycle_cells_value),
+            execution: update.execution.value(),
+            stop: manifest.stop.as_ref().map(|_| manifest),
+            observe: manifest.observe_value(),
+            projections: manifest.projections_value(),
+            lock: Value::Null,
+            coverage: Some(&stop_coverage),
+            list: &list.mutations,
+        },
+    );
+    // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which
+    // the verdicts rendering and so the lock name, and the floor of its bound of polls, the
+    // corpus's largest baseline polls.
+    document["work_factor"] = json!(manifest.budget.work_factor);
+    document["poll_floor"] = json!(search.floor);
+    // The programs each listed projection with a `domain` holds, which the lock's clock rule
+    // reads (absent where none has one, and in a flow that declares no projection).
+    if let Some(domains) = projection_domains(manifest) {
+        document["projection_domains"] = domains;
+    }
+    // The programs whose membership of a listed projection's behavioral domain is not decided,
+    // counted apart (absent where there is none).
+    if let Some(undecided) = projection_domains_undecided(manifest) {
+        document["projection_domains_undecided"] = undecided;
+    }
+    // The lock, compared and written once the run's rows are final (README, "The killer
+    // record"): its text is the rendering of this document, which neither the `lock` member nor
+    // a front end's annotation is part of.
+    if let Some(lock) = &lock {
+        let (value, written) = lock.settle(
+            &store,
+            &document,
+            Settle {
+                locked: options.locked,
+                verify,
+                only: &only,
+                stopped: was_stopped,
+            },
+        );
+        document["lock"] = value;
+        ok &= written;
+    }
+    let document = annotated(document);
+    // The stored report is the document the command prints: write it unless the last write
+    // already stored exactly this document (no mutation was selected, or a write failed).
+    if store_report
+        && written.as_ref() != Some(&document)
+        && store.write_json(&report_path, &document).is_err()
+    {
+        ok = false;
+    }
+    if let Some(then) = then {
+        // The cells `prune` asks are judged under every listed projection too (its obligations
+        // are (mutation, projection) pairs, [`KillCells::cell`]).
+        let mut session = Session {
+            search: &mut search,
+            list,
+            resolutions: &resolutions,
+            live: BTreeMap::new(),
+            workers,
+            ahead: None,
+            tier1_reason: tier1_reason.as_deref(),
+        };
+        then(&document, ok, &mut session);
+    }
+    (document, ok)
+}
+
+/// One cell of the kill matrix (`run --full`'s, [`crate::report::kill_cells`]): a mutation on
+/// one comparable program.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum KillCell {
+    /// A proved difference: the program is a killing program of the full row.
+    Kill,
+    /// A decided non-discharge: the executed entry agrees or names a difference the fold does
+    /// not count as a kill.
+    Agree,
+    /// Neither: the executed entry is neither `agree` nor `distinguish`, or the call executed no
+    /// test of the program.
+    Unknown,
+}
+
+/// One cell of the kill matrix under each listed projection, by projection name in listed order
+/// ([`KillCells::cell`]); empty in a flow that declares no projection.
+pub(crate) type ProjectedCells = Vec<(String, KillCell)>;
+
+/// What [`run_session`] calls once the run's document is final: the document, whether the run
+/// found no corpus or infrastructure error, and the open search.
+pub(crate) type RunThen<'f> = dyn FnMut(&Value, bool, &mut dyn KillCells) + 'f;
+
+/// The cells of a run's kill matrix asked one at a time, after its search, through the
+/// command's own search ([`run_session`]).
+pub(crate) trait KillCells {
+    /// The cell of the list's mutation at `mutation` on the program `program`, and whether a
+    /// valid tier-1 record served it (`true`) or a live call ran it. The cell is the full row
+    /// of the mutation over an O that holds `program` alone ([`Search::within`]): the code
+    /// `run --full` asks each of its cells with (module docs), the same tier-1 store, outcome
+    /// context, floor of polls, records and memos, so it is the cell `run --full` gives, the
+    /// record of a live one is written as `run --full` writes it, and a later ask is served
+    /// from it. A program that is no candidate (not comparable) has no cell of the matrix and
+    /// is read as [`KillCell::Agree`], as the full matrix reads it, with no call.
+    ///
+    /// In a flow that declares `[[projection]]` the row is also judged under each listed
+    /// projection ([`Search::project_row`]), and the cell under each is that projection's status
+    /// in the row: `killed` a kill, `survived` an agreement, any other status unknown. For a
+    /// projection whose `domain` does not hold `program` that status is `error`
+    /// (`no-comparable-program`), which is no cell of the program: a caller reads a projection's
+    /// cell only for a program of its domain.
+    ///
+    /// # Errors
+    ///
+    /// The row of the corpus error the ask met (a baseline that drifted, an outcome that
+    /// conflicts, a record that could not be written), which would stop a run.
+    fn cell(
+        &mut self,
+        mutation: usize,
+        program: &str,
+    ) -> Result<(KillCell, ProjectedCells, bool), Value> {
+        let Some(row) = self.cell_row(mutation, program)? else {
+            return Ok((KillCell::Agree, Vec::new(), false));
+        };
+        let entry = row["executed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|entry| entry["program"] == program);
+        let cached = entry.is_some_and(|entry| entry["cached"] == true);
+        let killed = row["status"] == "killed"
+            && row["killed_by"]
+                .as_array()
+                .is_some_and(|killers| killers.iter().any(|killer| killer == program));
+        let cell = match entry.map(|entry| &entry["outcome"]) {
+            _ if killed => KillCell::Kill,
+            Some(outcome) if outcome == "agree" || outcome == "distinguish" => KillCell::Agree,
+            _ => KillCell::Unknown,
+        };
+        let projections = row["projections"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|entry| {
+                let cell = match entry["status"].as_str() {
+                    Some("killed") => KillCell::Kill,
+                    Some("survived") => KillCell::Agree,
+                    _ => KillCell::Unknown,
+                };
+                (entry["name"].as_str().unwrap_or_default().to_owned(), cell)
+            })
+            .collect();
+        Ok((cell, projections, cached))
+    }
+
+    /// The row [`Self::cell`] reads: the full row of the list's mutation at `mutation` over an O
+    /// that holds `program` alone, judged under each listed projection (its `projections`), as
+    /// `run --full` gives it; `None` for a program that is no candidate, which has no cell and
+    /// is asked nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::cell`].
+    fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value>;
+
+    /// The place in the list the cells are asked of (the written mutations, then each generated
+    /// grammar set's rows) of the mutation whose id is `id`, which [`Self::cell_row`] takes: a
+    /// row of the run document is at that place only where every mutation is selected, since
+    /// `--only` leaves the others out of the document.
+    fn list_index(&self, id: &str) -> Option<usize>;
+
+    /// The run document's `outcome_cache` as it stands, every cell asked so far counted.
+    fn outcome_cache(&self) -> Value;
+
+    /// The run document's `baseline_runs` as they stand, every cell asked so far counted.
+    fn baseline_runs(&self) -> Value;
+}
+
+/// The open search of a command [`run_session`] hands its continuation.
+struct Session<'x, 'a, 's> {
+    search: &'x mut Search<'a, 's>,
+    list: &'x MutationList,
+    resolutions: &'x [Resolution],
+    /// The live resolution of each mutation whose row the search built from the memo's facts,
+    /// resolved when one of its cells is first asked.
+    live: BTreeMap<usize, Result<ResolvedMutation, InvalidMutation>>,
+    /// The command's compile workers.
+    workers: usize,
+    /// The mutant of the mutation whose cells are being asked, compiled ahead where the command
+    /// has more than one worker, so that its one-program calls compile it once: it only saves
+    /// time ([`RunOptions::compile_workers`]).
+    ahead: Option<(usize, kink_native::AheadChunk<'a>)>,
+    tier1_reason: Option<&'x str>,
+}
+
+impl KillCells for Session<'_, '_, '_> {
+    fn list_index(&self, id: &str) -> Option<usize> {
+        self.list
+            .mutations
+            .iter()
+            .position(|mutation| mutation.id == id)
+    }
+
+    fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value> {
+        let candidate = self.search.position(program);
+        let stated = candidate.is_none() && self.search.stated_at_parse(program);
+        if candidate.is_none() && !stated {
+            return Ok(None);
+        }
+        let entry = &self.list.mutations[mutation];
+        let (manifest, spec) = (self.search.manifest, self.search.spec);
+        let resolution = match &self.resolutions[mutation] {
+            Resolution::Live(resolution) => resolution,
+            Resolution::Memo(_) => self
+                .live
+                .entry(mutation)
+                .or_insert_with(|| resolve(manifest, &spec.loaded, entry)),
+        };
+        // A stated program is judged only by a mutant whose cases are parsed again (a grammar
+        // mutant): every other mutant has the specification's input pipeline, rejects it alike
+        // and never runs it, so it has no cell of it.
+        if stated && !resolution.as_ref().is_ok_and(ResolvedMutation::reparses) {
+            return Ok(None);
+        }
+        if let Some(candidate) = candidate
+            && self.workers > 1
+            && self.ahead.as_ref().map(|(at, _)| *at) != Some(mutation)
+            && let Ok(resolved) = resolution
+            && !resolved.reparses()
+        {
+            let identity = crate::digest::resolved_identity(&spec.loaded.baseline, resolved);
+            let (records, _) = self
+                .search
+                .valid_records(identity, &[candidate], &mut Map::new());
+            if records.is_empty() {
+                // Dropping the last mutation's mutant first.
+                self.ahead = None;
+                let baseline = spec.validator.baseline();
+                let patches =
+                    kink_campaign::mutant_compiles(baseline, &self.search.support, &resolved.patch);
+                let uses = self.search.candidates.len();
+                let patches = patches
+                    .iter()
+                    .flat_map(|patch| std::iter::repeat_n(patch.clone(), uses))
+                    .collect::<Vec<_>>();
+                self.ahead = Some((
+                    mutation,
+                    spec.validator.compile_ahead(&patches, self.workers),
+                ));
+            }
+        }
+        let (schedule, within) = (self.search.schedule, self.search.within);
+        self.search.schedule = ScheduleMode::Full;
+        self.search.within = candidate;
+        self.search.within_case = Some(program.to_owned());
+        let (row, corpus_error) = self.search.search_one(entry, resolution);
+        self.search.schedule = schedule;
+        self.search.within = within;
+        self.search.within_case = None;
+        if corpus_error || row.get("cache_error").is_some() {
+            return Err(row);
+        }
+        Ok(Some(row))
+    }
+
+    fn outcome_cache(&self) -> Value {
+        self.search.outcome_cache(self.tier1_reason)
+    }
+
+    fn baseline_runs(&self) -> Value {
+        self.search.runner.baseline_runs()
+    }
+}
+
+/// What [`search_derived`] decided: one row per mutation it searched, in the order given, each
+/// the row `run` gives the mutation (without the killer record's fields, which a caller with a
+/// record adds); the `outcome_cache` object of a run document; `--verify`'s mismatches; the id
+/// of the mutation a corpus error stopped the search at (the mutations after it have no row);
+/// and whether the search found no corpus error and no failure.
+#[derive(Debug)]
+pub(crate) struct DerivedSearch {
+    pub rows: Vec<Value>,
+    pub outcome_cache: Value,
+    pub mismatches: Vec<Value>,
+    pub stopped: Option<String>,
+    pub ok: bool,
+}
+
+/// What a derived list's search runs on: the admitted specification, the command's input
+/// session, baseline runner and results update, the cache directory, the mode, the killer
+/// record (each mutation's recorded killer by mutation id, tried first while it kills; empty
+/// when there is none) and the front end's spelling.
+pub(crate) struct DerivedContext<'a, 's> {
+    pub spec: &'a AdmittedSpec,
+    pub manifest: &'a FlowManifest,
+    pub inputs: &'a mut InputSession<'s>,
+    pub runner: &'a BaselineRunner<'a>,
+    pub update: &'a crate::results::ResultsUpdate,
+    pub cache: &'a Path,
+    pub mode: RunMode,
+    pub recorded: BTreeMap<String, String>,
+    pub spelling: &'a dyn CommandSpelling,
+    /// The front end's vocabulary, which says whether the definition declares a `finished` end
+    /// (`crate::cli::FrontEnd::implementations`).
+    pub vocabulary: Option<&'a (dyn Vocabulary + Sync)>,
+}
+
+/// The kill search of a list a front end derived ([`crate::cli::FrontEnd::derived`]), each
+/// mutation with its resolution, by the search `run` makes of an authored list (module
+/// documentation, steps 1-7, first-kill schedule): the same programs O, the same tier-1 store
+/// under the same outcome context, the same order C, the same fold and the same records. An
+/// outcome record is keyed by the mutation's identity, its patch digest, and never by its id or
+/// by which list holds it, so a derived mutation equal to an authored one reads and writes the
+/// authored one's records: what either learns of a program, the other decides from the cache.
+///
+/// No memo is consulted and no mutant is compiled ahead: both only save time, and neither moves
+/// a row ([`RunOptions::memo`], [`RunOptions::compile_workers`]). Each row carries
+/// `recorded_killer` and `killer_change` against `recorded`, as a run's row does
+/// ([`Search::record_fields`]). Nothing is written but the outcome records: no run report, and
+/// no lock, which the caller settles ([`crate::lock::Lock::settle`]).
+pub(crate) fn search_derived(
+    context: DerivedContext<'_, '_>,
+    mutations: &[(&Mutation, &Result<ResolvedMutation, InvalidMutation>)],
+) -> DerivedSearch {
+    let DerivedContext {
+        spec,
+        manifest,
+        inputs,
+        runner,
+        update,
+        cache,
+        mode,
+        recorded,
+        spelling,
+        vocabulary,
+    } = context;
+    let verify = mode == RunMode::Verify;
+    let (tier1, tier1_reason) = match tier1_store(manifest, spec, cache, update.execution) {
+        Ok(store) => (Some(store), None),
+        Err(reason) => (None, Some(reason)),
+    };
+    let ends = ends_store(manifest, spec, cache, tier1.as_ref());
+    let candidates = candidates(manifest, &update.rows);
+    let mut search = Search {
+        spec,
+        manifest,
+        inputs,
+        runner,
+        rows: &update.rows,
+        tests: vec![None; candidates.len()],
+        starts: kink_campaign::MutantStarts::new(),
+        excluded: BTreeSet::new(),
+        grammar: None,
+        floor: poll_floor(&candidates),
+        candidates,
+        mode,
+        tier1,
+        ends,
+        recorded,
+        store: Store::new(cache),
+        stats: Stats::default(),
+        mismatches: Vec::new(),
+        schedule: ScheduleMode::FirstKill,
+        within: None,
+        within_case: None,
+        support: ClaimSupport::new(spec.validator.baseline()),
+        spelling,
+        projected: None,
+        finished: Finished::new(vocabulary, manifest),
+        // A derived search judges under no projection, so every request is cut at its first
+        // decided difference, as without projections.
+        stops: BTreeMap::new(),
+        stop_override: BTreeMap::new(),
+    };
+    let mut rows = Vec::new();
+    let mut stopped = None;
+    let mut ok = true;
+    for (mutation, resolution) in mutations {
+        let (mut row, corpus_error) = search.search_one(mutation, resolution);
+        search.record_fields(&mut row, mutation);
+        if row.get("cache_error").is_some()
+            || (row["status"] == "error" && row["reason"] == "no-comparable-program")
+        {
+            ok = false;
+        }
+        rows.push(row);
+        if corpus_error {
+            stopped = Some(mutation.id.clone());
+            ok = false;
+            break;
+        }
+    }
+    if !search.mismatches.is_empty() {
+        ok = false;
+    }
+    let outcome_cache = json!({
+        "context_sha256": search.tier1.as_ref().map(OutcomeStore::context_sha256),
+        "enabled": search.tier1.is_some() && !verify,
+        "verify": verify,
+        "reason": if verify {
+            Some("--verify decides nothing from the outcome cache: it re-proves every valid \
+                  record and writes none".to_owned())
+        } else {
+            tier1_reason
+        },
+        "mutations_from_cache": search.stats.mutations_from_cache,
+        "programs_from_cache": search.stats.programs_from_cache,
+        "records_written": search.stats.records_written,
+    });
+    DerivedSearch {
+        rows,
+        outcome_cache,
+        mismatches: search.mismatches,
+        stopped,
+        ok,
+    }
+}
+
+/// The tier-1 store of a command on `spec`, whose results update gave the execution digest
+/// `execution`, under the cache directory `cache`: the outcome context names every input of an
+/// outcome ([`crate::outcomes`]). The error is why tier 1 is off: a solver the clock bounds
+/// ([`tier1_refusal`]), kink's unknown build, or a front end that cannot name what its kill
+/// evidence depends on; every mutation then runs live.
+fn tier1_store(
+    manifest: &FlowManifest,
+    spec: &AdmittedSpec,
+    cache: &Path,
+    execution: crate::digest::ExecutionDigest,
+) -> Result<OutcomeStore, String> {
+    if let Some(reason) = tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()) {
+        return Err(reason.to_owned());
+    }
+    let build = kink_campaign::kink_build().map_err(|e| {
+        format!(
+            "tier 1 is disabled: kink's build identity is unknown ({e}); every mutation runs live"
+        )
+    })?;
+    let evidence = manifest.end_renderer.evidence().map_err(|e| {
+        format!(
+            "tier 1 is disabled: the front end cannot name what its kill evidence depends on \
+             ({e}); every mutation runs live"
+        )
+    })?;
+    Ok(OutcomeStore::new(
+        cache,
+        outcome_context(
+            build,
+            execution,
+            manifest.budget,
+            &spec.result,
+            manifest.stop_value().as_ref(),
+            evidence.as_ref(),
+            manifest.observe_value().as_ref(),
+        ),
+    ))
+}
+
+/// The mutant ends store of a command on `spec` ([`crate::mutant_ends`]), under the cache
+/// directory `cache`: on exactly where tier 1 is (`tier1`, [`tier1_store`]), its context the
+/// tier-1 context with no projection in it ([`crate::digest::mutant_ends_context`]).
+fn ends_store(
+    manifest: &FlowManifest,
+    spec: &AdmittedSpec,
+    cache: &Path,
+    tier1: Option<&OutcomeStore>,
+) -> Option<MutantEndStore> {
+    tier1.map(|tier1| {
+        MutantEndStore::new(
+            cache,
+            crate::digest::mutant_ends_context(
+                tier1.context(),
+                crate::digest::ends_execution_digest(manifest, spec),
+            ),
+        )
+    })
+}
+
+/// The comparable programs of `rows` (the results update's rows, in `FLOW.toml`'s order), the
+/// possible killers O.
+/// `P_max` (FB45-KINK): the largest baseline polls of the comparable programs, 0 without one. The
+/// floor of every mutant's bound of polls, so a program whose baseline is cheap is not cut before
+/// it has done the work of the corpus's most expensive baseline; a function of the corpus's
+/// result records, never of the programs one call runs.
+fn poll_floor(candidates: &[Candidate<'_>]) -> u64 {
+    candidates
+        .iter()
+        .filter_map(|candidate| candidate.polls)
+        .max()
+        .unwrap_or(0)
+}
+
+fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Candidate<'r>> {
+    manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .enumerate()
+        .filter_map(|(index, (program, row))| candidate(index, &program.id, row))
+        .collect()
+}
+
+/// `count` and `noun`, plural when `count` is not 1 (`1 mutation`, `3 programs`).
+pub(crate) fn plural(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}

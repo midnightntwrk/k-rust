@@ -3190,32 +3190,88 @@ endmodule
     assert!(!error.to_string().contains("write it `"), "{error}");
 }
 
+/// Two token productions of one regular expression at two precedences are valid, each at its own
+/// precedence (kk:t429-token-two-prec-int-syntax, settled, per-production; this was refused as
+/// "Inconsistent token precedence detected."). The higher precedence is tried first, so the rule
+/// grammar reads a digit string as an `Int`, and `Foo`'s production yields no token: a digit
+/// string where only a `Foo` stands does not parse, whatever the parse expects there.
 #[test]
-fn reference_invalid_prec_is_rejected_without_any_rule_bubble() {
+fn reference_invalid_prec_reads_a_digit_string_in_a_rule_as_the_higher_precedence_token() {
     let source = include_str!("fixtures/reference/inner/tokens/invalidPrec.k");
-    let error = resolve_rule_bubbles(&lowered(source)).unwrap_err();
-    assert!(matches!(
-        error,
-        RuleError::InconsistentTokenPrecedence {
+    let body = only_rule_body(&resolve_rule_bubbles(&lowered(source)).unwrap());
+    assert!(body.contains("#token(\"12\",\"Int\")"), "{body}");
+    assert!(!body.contains("\"Foo\""), "{body}");
+
+    // The token `12` is an `Int` where the rule expects a `Foo`, so the rule has no reading.
+    let message = resolve_rule_bubbles(&lowered(
+        "module MAIN
+  syntax Foo ::= r\"[0-9]+\" [token]
+  syntax Int ::= r\"[0-9]+\" [prec(2), token]
+  syntax KItem ::= foo(Foo) [symbol(foo)]
+  rule foo(12) => .K
+endmodule
+",
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        message.contains("unexpected sort Int; expected a subsort of Foo"),
+        "{message}"
+    );
+}
+
+/// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
+/// two precedences, whether the other is a token production or an ordinary production. K's text
+/// does not settle whether a literal may have two precedences or how it then lexes, so the main
+/// module's rule grammar stops at that open point: the refusal names both declaration sites and
+/// takes no reading, and it does not call the text invalid. The same literal at one precedence
+/// in both productions compiles.
+#[test]
+fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
+    let source = |second: &str| {
+        format!("module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\nendmodule\n")
+    };
+    let headline = format!(
+        "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text does \
+         not settle whether a literal may have two precedences or how it then lexes, and krust \
+         takes no reading of this open point, so it does not compile the text\n",
+        i32::MAX
+    );
+    for second in [
+        "syntax Baz ::= \"ab\" [token]",
+        "syntax Bar ::= \"ab\" \"!\"",
+    ] {
+        let error = resolve_rule_bubbles(&lowered(&source(second))).unwrap_err();
+        let RuleError::LiteralPrecedenceOpen {
+            ref token,
             ref declarations,
-            ..
-        } if declarations.len() == 2
-    ));
-    assert!(
-        error
-            .to_string()
-            .starts_with("Inconsistent token precedence detected.")
-    );
-    assert!(
-        error
-            .to_string()
-            .contains("syntax Foo ::= r\"[0-9]+\" [token]")
-    );
-    assert!(
-        error
-            .to_string()
-            .contains("syntax Int ::= r\"[0-9]+\" [prec(2), token]")
-    );
+        } = error
+        else {
+            panic!("expected the literal-precedence open point, got {error:?}");
+        };
+        assert_eq!(token, "\"ab\"");
+        assert_eq!(declarations.len(), 2, "{declarations:?}");
+        let message = error.to_string();
+        assert!(message.starts_with(&headline), "{message}");
+        assert!(message.contains("[prec(-1)]"), "{message}");
+        assert!(
+            message.contains(&format!("[prec({})]", i32::MAX)),
+            "{message}"
+        );
+        assert!(!message.to_lowercase().contains("invalid"), "{message}");
+        assert!(
+            !message.to_lowercase().contains("inconsistent"),
+            "{message}"
+        );
+    }
+
+    for second in [
+        "syntax Baz ::= \"ab\" [token, prec(-1)]",
+        "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
+    ] {
+        resolve_rule_bubbles(&lowered(&source(second)))
+            .expect("a literal at one precedence in every production compiles");
+    }
 }
 
 #[test]

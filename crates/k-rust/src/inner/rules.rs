@@ -68,7 +68,9 @@ pub enum RuleError {
         module: String,
     },
     Parse(Box<RuleParseError>),
-    InconsistentTokenPrecedence {
+    /// [`ParseError::LiteralPrecedenceOpen`] of a module's rule grammar: a refusal at an open
+    /// point, not a judgement that the text is invalid.
+    LiteralPrecedenceOpen {
         token: String,
         declarations: Vec<TokenPrecedenceDeclaration>,
     },
@@ -112,10 +114,10 @@ impl fmt::Display for RuleError {
                     error.sentence_type, error.module, error.error
                 )
             }
-            Self::InconsistentTokenPrecedence {
+            Self::LiteralPrecedenceOpen {
                 token,
                 declarations,
-            } => ParseError::InconsistentTokenPrecedence {
+            } => ParseError::LiteralPrecedenceOpen {
                 token: token.clone(),
                 declarations: declarations.clone(),
             }
@@ -272,10 +274,10 @@ fn module_rule_grammar(
     attributes: &Attributes,
 ) -> Result<Grammar, RuleError> {
     rule_grammar(definition, module).map_err(|error| match error {
-        ParseError::InconsistentTokenPrecedence {
+        ParseError::LiteralPrecedenceOpen {
             token,
             declarations,
-        } => RuleError::InconsistentTokenPrecedence {
+        } => RuleError::LiteralPrecedenceOpen {
             token,
             declarations,
         },

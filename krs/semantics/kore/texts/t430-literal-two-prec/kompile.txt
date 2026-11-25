@@ -1,0 +1,14 @@
+command: kompile --backend haskell t430-literal-two-prec.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Inconsistent token precedence detected.
+  	Source(t430-literal-two-prec.k)
+  	Location(4,18,4,40)
+  	4 |	  syntax Bar ::= "abc" [token, prec(2)]
+  	  .	                 ^~~~~~~~~~~~~~~~~~~~~~
+  [Error] Compiler: Had 1 parsing errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T430-LITERAL-TWO-PREC-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using T430-LITERAL-TWO-PREC as default.
