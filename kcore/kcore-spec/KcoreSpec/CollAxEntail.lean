@@ -34,6 +34,11 @@
   text's theory that family 1 does not read (`Spec.hookSentences`, in `Spec.hookSpec`): the gate
   finds it there (`CollAxDatum.nilpotentStated`), at a SET.Set collection only (`CollAxKind.setOnly`).
 
+  **A map's atom and decomposition items** (`CollAxSetMap.mapElemAtomPat` and `mapDecompPat`; Γ's
+  `mapElemAtomAx` and `mapDecompAx`): as a set's, the concatenation's values ruled by
+  kk:t36-map-concat `[ruling.kore]` (2) and (3), both finite premises (`mapUnionPremises`), at a
+  MAP.Map collection only (`CollAxKind.mapOnly`).
+
   The datum (`CollAxDatum`) names the item, the finite premises family 1 must certify, and the
   collection of the text whose schema (c) is read (`CollAxDatum.at`, with the gate
   `CollAxDatum.gate`: it is one of `Spec.collAts k`, and no alias has one of its three names). The
@@ -254,11 +259,16 @@ inductive CollAxKind where
   | setElemAtom
   /-- A member of a union of sets is a member of one part (`CollAxSetMap.setDecompPat`). -/
   | setDecomp
+  /-- A map's entry is atomic (`CollAxSetMap.mapElemAtomPat`). -/
+  | mapElemAtom
+  /-- An entry of a union of maps is an entry of one part (`CollAxSetMap.mapDecompPat`). -/
+  | mapDecomp
   deriving Repr, DecidableEq
 
 /-- The kinds, for the checker's enumeration. -/
 def CollAxKind.all : List CollAxKind :=
-  [.elemNotUnit, .unitSplit, .listElemAtom, .listElemAtomBack, .listDecomp, .setElemAtom, .setDecomp]
+  [.elemNotUnit, .unitSplit, .listElemAtom, .listElemAtomBack, .listDecomp, .setElemAtom, .setDecomp,
+    .mapElemAtom, .mapDecomp]
 
 /-- The kinds whose item is entailed at a LIST.List collection only: (c) is read as "the same
 items in the same order". -/
@@ -270,6 +280,13 @@ def CollAxKind.listOnly : CollAxKind → Bool
 items", and the concatenation's values are ruled by kk:t405-hook-attribute `[ruling.kore]` (4). -/
 def CollAxKind.setOnly : CollAxKind → Bool
   | .setElemAtom | .setDecomp => true
+  | _ => false
+
+/-- The kinds whose item is entailed at a MAP.Map collection only: (c) is read as "the same
+entries", and the concatenation's values are ruled by kk:t36-map-concat `[ruling.kore]` (2) and
+(3). -/
+def CollAxKind.mapOnly : CollAxKind → Bool
+  | .mapElemAtom | .mapDecomp => true
   | _ => false
 
 /-- An item of a collection of the text by its names: which item, the sort hook `dom`, the sort
@@ -297,6 +314,8 @@ def CollAxDatum.item (d : CollAxDatum) : KoreAML.P :=
   | .listDecomp => CollAxList.decompPat "KItem" d.S d.u d.e d.cc
   | .setElemAtom => CollAxList.elemAtomPat "KItem" d.S d.u d.e d.cc
   | .setDecomp => CollAxSetMap.setDecompPat "KItem" d.S d.e d.cc
+  | .mapElemAtom => CollAxSetMap.mapElemAtomPat "KItem" "KItem" d.S d.u d.e d.cc
+  | .mapDecomp => CollAxSetMap.mapDecompPat "KItem" "KItem" d.S d.e d.cc
 
 /-- The finite sentences a set's union laws are read from besides `CollTerms.lawPremises`: (b)'s
 right unit and commutativity, the element's one-value sentence, and kk:t405-hook-attribute
@@ -304,6 +323,13 @@ right unit and commutativity, the element's one-value sentence, and kk:t405-hook
 def setUnionPremises (S K u e cc : String) : List KoreAML.P :=
   [unitRightPrem S u cc, CollAxSetMap.commPrem S cc, ConsEntail.funPrem S (.ctor ⟨e, [K], S⟩),
     CollAxSetMap.setDisjointPrem S K e cc]
+
+/-- The finite sentences a map's union laws are read from besides `CollTerms.lawPremises`: (b)'s
+right unit and commutativity, the element's one-value sentence, and kk:t36-map-concat
+`[ruling.kore]` (2) and (3). -/
+def mapUnionPremises (S K V u e cc : String) : List KoreAML.P :=
+  [unitRightPrem S u cc, CollAxSetMap.commPrem S cc, ConsEntail.funPrem S (.ctor ⟨e, [K, V], S⟩),
+    CollAxSetMap.mapSharedKeyPrem S K V e cc, CollAxSetMap.mapDisjointPrem S K V e cc]
 
 /-- The finite sentences every item is read from, besides the schema (c): G-ceil-def, G-sort of
 the collection's sort and of KItem, and the element symbol's arity. -/
@@ -314,7 +340,7 @@ def CollAxDatum.common (d : CollAxDatum) : List KoreAML.P :=
 item, (a) and the sentences of `CollTerms.lawPremises`; for a list's atom items those and (b)'s
 right unit; for its decomposition item those and the one-value sentences of the element and the
 concatenation (`CollAxList.oneValuePremises`); for a set's two items the laws' and
-`setUnionPremises`. -/
+`setUnionPremises`; for a map's two items the laws' and `mapUnionPremises`. -/
 def CollAxDatum.extra (d : CollAxDatum) : List KoreAML.P :=
   match d.kind with
   | .elemNotUnit => [unitRightPrem d.S d.u d.cc]
@@ -326,6 +352,9 @@ def CollAxDatum.extra (d : CollAxDatum) : List KoreAML.P :=
       CollAxList.oneValuePremises d.S "KItem" d.e d.cc
   | .setElemAtom | .setDecomp =>
     CollTerms.lawPremises false d.S "KItem" "KItem" d.u d.e d.cc ++ setUnionPremises d.S "KItem" d.u d.e d.cc
+  | .mapElemAtom | .mapDecomp =>
+    CollTerms.lawPremises true d.S "KItem" "KItem" d.u d.e d.cc ++
+      mapUnionPremises d.S "KItem" "KItem" d.u d.e d.cc
 
 /-- The finite sentences the item is read from. -/
 def CollAxDatum.premises (d : CollAxDatum) : List KoreAML.P := d.common ++ d.extra
@@ -346,11 +375,13 @@ def CollAxDatum.nilpotentStated (k : Kore.Definition) (d : CollAxDatum) : Bool :
 /-- The schema (c) is stated at the datum's collection, and its image is read as written: the
 collection is one of the text's (`Spec.collAts`), and no alias has one of its three names. A
 list-only kind's datum is of a LIST.List collection. A set-only kind's is of a SET.Set collection
-at which the text's theory states nilpotence (`nilpotentStated`). -/
+at which the text's theory states nilpotence (`nilpotentStated`). A map-only kind's is of a
+MAP.Map collection. -/
 def CollAxDatum.gate (k : Kore.Definition) (d : CollAxDatum) : Bool :=
   decide (d.at ∈ Spec.collAts k) && !k.aliasNames.contains d.u && !k.aliasNames.contains d.e &&
     !k.aliasNames.contains d.cc && (!d.kind.listOnly || d.dom == "LIST.List") &&
-    (!d.kind.setOnly || (d.dom == "SET.Set" && d.nilpotentStated k))
+    (!d.kind.setOnly || (d.dom == "SET.Set" && d.nilpotentStated k)) &&
+    (!d.kind.mapOnly || d.dom == "MAP.Map")
 
 /-- **Nilpotence holds where the gate finds it**, in every model of the text's theory. -/
 theorem CollAxDatum.nilpotent_of_stated {M : Type} {I : Interpretation KoreAML.Sym M}
@@ -374,6 +405,16 @@ theorem setUnion_of {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} 
   CollAxSetMap.unionLaws_set_of hD hc hS L (h _ (.tail _ (.head _))) (h _ (.head _)) has
     (h _ (.tail _ (.tail _ (.head _)))) hn (h _ (.tail _ (.tail _ (.tail _ (.head _)))))
 
+/-- **A map's union laws in a model of the premises.** -/
+theorem mapUnion_of {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
+    (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {S K V u e cc : String} (hS : I ⊧ᴵ sortConstPat S)
+    (L : CollTerms.Laws I S [K, V] u e cc) (has : I ⊧ᴵ CollTerms.assocPrem S cc)
+    (h : ∀ φ ∈ mapUnionPremises S K V u e cc, I ⊧ᴵ φ) :
+    CollAxSetMap.UnionLaws I S [K, V] u e cc (fun zi zj => zi.head? = zj.head?) :=
+  CollAxSetMap.unionLaws_map_of hD hc hS L (h _ (.tail _ (.head _))) (h _ (.head _)) has
+    (h _ (.tail _ (.tail _ (.head _)))) (h _ (.tail _ (.tail _ (.tail _ (.head _)))))
+    (h _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+
 /-- The item sorts of the datum's collection, by whether it is a map. -/
 theorem CollAxDatum.itemSorts_eq (d : CollAxDatum) :
     itemSorts d.at = cond (decide (d.dom = "MAP.Map")) ["KItem", "KItem"] ["KItem"] := by
@@ -393,6 +434,8 @@ theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAM
   have har : I ⊧ᴵ elemArityPat d.S (itemSorts d.at) d.e := hcm _ (.tail _ (.tail _ (.tail _ (.head _))))
   unfold CollAxDatum.gate at hg
   rw [Bool.and_eq_true] at hg
+  obtain ⟨hg, hmap⟩ := hg
+  rw [Bool.and_eq_true] at hg
   obtain ⟨hg, hset⟩ := hg
   rw [Bool.and_eq_true] at hg
   obtain ⟨hg, hlist⟩ := hg
@@ -401,6 +444,9 @@ theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAM
   have hdomOf : d.kind.listOnly = true → d.dom = "LIST.List" := fun h => by simpa [h] using hlist
   have hsetOf : d.kind.setOnly = true → d.dom = "SET.Set" ∧ d.nilpotentStated k = true := fun h => by
     simpa [h] using hset
+  have hmapOf : d.kind.mapOnly = true → d.dom = "MAP.Map" := fun h => by simpa [h] using hmap
+  have hsortsMap : d.dom = "MAP.Map" → itemSorts d.at = ["KItem", "KItem"] := fun h => by
+    unfold itemSorts CollAxDatum.at; simp [h]
   have hsortsSet : d.dom = "SET.Set" → itemSorts d.at = ["KItem"] := fun h => by
     unfold itemSorts CollAxDatum.at; simp [h]
   have hsortsOf : d.dom = "LIST.List" → itemSorts d.at = ["KItem"] := fun h => by
@@ -485,6 +531,32 @@ theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAM
       (hlaw _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
       (fun φ hφ => hex φ (List.mem_append_right _ hφ)) (CollAxDatum.nilpotent_of_stated hI hnil)
     exact CollAxSetMap.setDecomp_of hD L U hcd'
+  | mapElemAtom =>
+    rw [hk] at hex
+    have hdom := hmapOf (by rw [hk]; rfl)
+    have hcd' : CollDistinct I false d.S ["KItem", "KItem"] d.u d.e d.cc := by
+      rw [hsortsMap hdom] at hcd; simpa [CollAxDatum.at, hdom] using hcd
+    rw [hsortsMap hdom] at har
+    have hlaw : ∀ φ ∈ CollTerms.lawPremises true d.S "KItem" "KItem" d.u d.e d.cc, I ⊧ᴵ φ :=
+      fun φ hφ => hex φ (List.mem_append_left _ hφ)
+    have L := CollTerms.laws_of (map := true) (K := "KItem") (V := "KItem") hD hc hS har hlaw
+    have U := mapUnion_of hD hc hS L
+      (hlaw _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
+      (fun φ hφ => hex φ (List.mem_append_right _ hφ))
+    exact CollAxSetMap.mapElemAtom_of hD L U hcd'
+  | mapDecomp =>
+    rw [hk] at hex
+    have hdom := hmapOf (by rw [hk]; rfl)
+    have hcd' : CollDistinct I false d.S ["KItem", "KItem"] d.u d.e d.cc := by
+      rw [hsortsMap hdom] at hcd; simpa [CollAxDatum.at, hdom] using hcd
+    rw [hsortsMap hdom] at har
+    have hlaw : ∀ φ ∈ CollTerms.lawPremises true d.S "KItem" "KItem" d.u d.e d.cc, I ⊧ᴵ φ :=
+      fun φ hφ => hex φ (List.mem_append_left _ hφ)
+    have L := CollTerms.laws_of (map := true) (K := "KItem") (V := "KItem") hD hc hS har hlaw
+    have U := mapUnion_of hD hc hS L
+      (hlaw _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
+      (fun φ hφ => hex φ (List.mem_append_right _ hφ))
+    exact CollAxSetMap.mapDecomp_of hD L U hcd'
 
 end CollAxEntail
 end KCore
