@@ -64,12 +64,15 @@ pub(super) struct Scanner {
     halts: BTreeMap<String, Halt>,
 }
 
-/// A literal at which the generated scanner halts: the message it reports, and whether a layout
-/// regex is the competing one, so that its rule comes before the layout rules.
+/// A literal at which the generated scanner halts: the message it reports, and whether its rule
+/// comes before the layout rules, so that it halts where a layout regex matches the same text at
+/// the same length too, as the in-process scanner does (`Scanner::halt_at_layout`): for a literal
+/// whose competitor is a layout regex, and for a literal at two precedences, which halts at every
+/// token it spells.
 #[derive(Clone, Debug)]
 struct Halt {
     message: String,
-    beside_layout: bool,
+    before_layout: bool,
 }
 
 /// One Flex rule's regex: its Flex body and its line anchors.
@@ -240,7 +243,8 @@ impl Scanner {
             &lexical_regexes,
             view,
         );
-        // A literal at two precedences halts at every token it spells, whatever competes there.
+        // A literal at two precedences halts at every token it spells, whatever competes there,
+        // a layout regex of the same length included, so its rule comes before the layout rules.
         for (literal, mentions) in conflicts {
             let message = crate::inner::two_precedences_halt_message(
                 &literal,
@@ -252,7 +256,7 @@ impl Scanner {
                 literal,
                 Halt {
                     message,
-                    beside_layout: false,
+                    before_layout: true,
                 },
             );
         }
@@ -388,20 +392,21 @@ static int krust_at_line_end(yyscan_t yyscanner);\n\
         }
         output.push_str("%%\n\n");
         // A halting literal's rule comes before every rule its competitor could take the text
-        // with: the layout rules where a layout regex competes, the token rules otherwise (a
-        // layout rule that matches it as well takes it there, as the in-process scanner gives
-        // layout the texts no token outmatches). Its action reports the halt and stops.
+        // with: the layout rules where a layout regex competes or the literal is at two
+        // precedences ([`Halt`]), the token rules otherwise (a layout rule that matches it as
+        // well takes it there, as the in-process scanner gives layout the texts no token
+        // outmatches). Its action reports the halt and stops.
         let halt = |token: &Token| match &token.key {
             TokenKey::Literal(text) => self.halts.get(text),
             TokenKey::Regex(_) => None,
         };
-        let halting = |beside_layout: bool| {
+        let halting = |before_layout: bool| {
             self.tokens
                 .iter()
                 .zip(&rules)
                 .filter_map(move |(token, rule)| {
                     halt(token)
-                        .filter(|halt| halt.beside_layout == beside_layout)
+                        .filter(|halt| halt.before_layout == before_layout)
                         .map(|halt| (rule, halt))
                 })
         };
@@ -713,23 +718,26 @@ fn halting_literals(
                         .then_with(|| right.key.cmp(&left.key))
                 },
             );
-        let (regex, regex_precedence, beside_layout) =
-            if let Some((identity, precedence, written, _)) = competing {
-                (
-                    identity.key.description(),
-                    written.then_some(*precedence),
-                    false,
-                )
-            } else if literal_precedence <= 0
-                && let Some((canonical, _)) = layout
+        // A layout regex, at the default zero, competes with a literal at `prec(0)` or below; the
+        // in-process scanner halts where it ties with the literal whatever else competes, so the
+        // literal's rule then comes before the layout rules.
+        let layout_competitor = (literal_precedence <= 0)
+            .then(|| {
+                layout
                     .iter()
                     .filter(|(_, regex)| regex.matches_literal(literal))
                     .min_by(|left, right| left.0.cmp(&right.0))
-            {
-                (format!("r{canonical:?}"), None, true)
-            } else {
-                continue;
-            };
+            })
+            .flatten();
+        let before_layout = layout_competitor.is_some();
+        let (regex, regex_precedence) = if let Some((identity, precedence, written, _)) = competing
+        {
+            (identity.key.description(), written.then_some(*precedence))
+        } else if let Some((canonical, _)) = layout_competitor {
+            (format!("r{canonical:?}"), None)
+        } else {
+            continue;
+        };
         halts.insert(
             literal.clone(),
             Halt {
@@ -741,7 +749,7 @@ fn halting_literals(
                     regex_precedence,
                     view,
                 ),
-                beside_layout,
+                before_layout,
             },
         );
     }
@@ -1187,6 +1195,62 @@ mod tests {
                 !rendered.contains("yyerror(yylloc"),
                 "{sentences:?}: {rendered}"
             );
+        }
+    }
+
+    /// A literal two token productions give two precedences halts at every token it spells, a
+    /// layout regex that matches it at the same length included, as the in-process scanner halts
+    /// there (`Scanner::halt_at_layout`): its halting rule comes before the layout rules, so Flex
+    /// takes it over the layout at equal length, in either order of the sentences; a longer layout
+    /// match still wins by length.
+    #[test]
+    fn a_literal_at_two_precedences_halts_the_generated_scanner_before_the_layout() {
+        let literal = |prec: &str| {
+            let mut attributes = Attributes::default();
+            attributes.insert("token", serde_json::json!(""));
+            attributes.insert("prec", serde_json::json!(prec));
+            Sentence::Production {
+                label: None,
+                parameters: Vec::new(),
+                sort: Sort::new(if prec == "1" { "Foo" } else { "Bar" }),
+                items: vec![ProductionItem::Terminal("ab".into())],
+                attributes,
+            }
+        };
+        let layout = Sentence::Production {
+            label: None,
+            parameters: Vec::new(),
+            sort: Sort::new("#Layout"),
+            items: vec![ProductionItem::regex("[a-z]+")],
+            attributes: Attributes::default(),
+        };
+        let message = crate::inner::two_precedences_halt_message(
+            "ab",
+            None,
+            "\"ab\"",
+            [
+                crate::inner::LiteralMention {
+                    precedence: Some(1),
+                    token: true,
+                },
+                crate::inner::LiteralMention {
+                    precedence: Some(2),
+                    token: true,
+                },
+            ],
+        );
+        let halt_rule = format!(
+            "\"ab\" {{\n  KRUST_LOCATE;\n  yyerror(yylloc, yyscanner, {});\n  exit(1);\n }}\n",
+            super::quote_c_string(&message)
+        );
+        for sentences in [
+            [literal("1"), literal("2"), layout.clone()],
+            [layout.clone(), literal("2"), literal("1")],
+        ] {
+            let rendered = Scanner::new(&sentences).unwrap().render().unwrap();
+            let halt = rendered.find(&halt_rule).expect(&rendered);
+            let layout_rule = rendered.find("KRUST_LOCATE;\n }").expect("a layout rule");
+            assert!(halt < layout_rule, "{rendered}");
         }
     }
 
