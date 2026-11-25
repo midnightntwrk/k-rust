@@ -202,12 +202,15 @@ mod kink_tier {
                     status: Some(Survived),
                     slots: [Agree, Agree],
                 },
+                // kink R1-UNDEF-REVERT: the mutant's concatenation repeats the shadowed key, an
+                // undefined step whose configuration is final and a normal end, so the exit slot
+                // agrees and the whole term kills. kink27 R1-UNDEF: both slots distinguished.
                 Row {
                     id: "R25",
                     mutation: "update-as-concat",
                     program: "shadow",
                     status: Some(Killed),
-                    slots: [Distinguish, Distinguish],
+                    slots: [Agree, Distinguish],
                 },
                 Row {
                     id: "R26",
@@ -233,17 +236,18 @@ mod kink_tier {
                     status: Some(Killed),
                     slots: [Agree, Distinguish],
                 },
-                // kink27 R1-UNDEF: the baseline is stuck at the second `var x ;`, a genuine end,
-                // while the mutant's step from it builds a map with a repeated key, an undefined
-                // step, which is no end: the mutant's exit stop and whole term are the empty set and
-                // lack the baseline's end. Before, the exit stop read the class `undefined-step` and
-                // the whole term read the pre-step configuration and agreed.
+                // kink R1-UNDEF-REVERT: the baseline is stuck at the second `var x ;`, and the
+                // mutant's step from it builds a map with a repeated key, an undefined step: its rule
+                // does not apply there (t02 [ruling.kore] (3)), so the configuration is final, the
+                // baseline's stuck one, and both slots agree. The dropped guard guarded only that
+                // undefined result. kink27 R1-UNDEF read the step as no end and killed (a removed
+                // end); before it the exit stop read the class `undefined-step`.
                 Row {
                     id: "R19",
                     mutation: "decl-guard-dropped",
                     program: "dup",
-                    status: Some(Killed),
-                    slots: [Distinguish, Distinguish],
+                    status: Some(Survived),
+                    slots: [Agree, Agree],
                 },
                 Row {
                     id: "R20",
@@ -300,12 +304,16 @@ mod kink_tier {
                     status: Some(Killed),
                     slots: [Agree, Distinguish],
                 },
+                // kink R1-UNDEF-REVERT: the mutant's second `addSet(1)` concatenates `SetItem(1)`
+                // onto a set that holds it, which is undefined, so its configuration before that
+                // step is final and a normal end: the exit slot agrees and the whole term kills.
+                // kink27 R1-UNDEF: both distinguished.
                 Row {
                     id: "R7",
                     mutation: "union-as-concat",
                     program: "set11",
                     status: Some(Killed),
-                    slots: [Distinguish, Distinguish],
+                    slots: [Agree, Distinguish],
                 },
                 Row {
                     id: "R8",

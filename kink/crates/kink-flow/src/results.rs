@@ -616,10 +616,10 @@ pub struct ProgramResult {
     /// key, as the class is, and outside the run digest.
     pub polls: Option<u64>,
     /// Whether a path of the baseline run takes an undefined step (kink-campaign
-    /// `TestEvidence::undefined_steps`), which is no end in kink's record, so `ends` and the
-    /// baseline row do not show it: the result record and the program's row state it
-    /// (`undefined_steps`, only where it holds), since whether the definition accepts the program
-    /// on every path rests on it (`crate::compare::row_acceptance`). Comparable (or
+    /// `TestEvidence::undefined_steps`), whose pre-step configuration is one of `ends`
+    /// (R1-UNDEF-REVERT): the result record and the program's row state it (`undefined_steps`,
+    /// only where it holds) as a fact of the run, which no acceptance reads
+    /// (`crate::compare::row_acceptance`). Comparable (or
     /// comparable-prefix) only; false otherwise. A function of the key, as the ends are.
     pub undefined_steps: bool,
     /// Why the result is not a function of its key ([`host_dependence`]); `None` when it is.

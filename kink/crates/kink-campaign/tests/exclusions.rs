@@ -359,7 +359,10 @@ mod kink_tier {
     /// `td`'s equation (`I +Int 0`) runs without `td`'s `total`, and the mutant of `pd`'s own rule
     /// without its `preserves-definedness`. On 0 each takes an undefined step of the claim-free
     /// mutant (`10 /Int 0` is undefined in every model of it), where the baseline computes `val(10)`:
-    /// a kill on a consistent theory, in both schedules. Before R0c-fix-2 each mutant carried the
+    /// a kill on a consistent theory, in both schedules. The mutant's configuration before the
+    /// undefined step is final (kink R1-UNDEF-REVERT), a normal end as the baseline's is, so the exit
+    /// stop agrees and the whole term (`tdiv(0)` or `pd(0)` against `val(10)`) kills; under kink27
+    /// R1-UNDEF the mutant had no end and the exit stop distinguished too. Before R0c-fix-2 each mutant carried the
     /// claim its edit falsified, contradicted it, and was `Unknown` (`contradicted-claim`).
     #[test]
     #[ignore = "kink"]
@@ -393,7 +396,7 @@ mod kink_tier {
                     assert_eq!(
                         mutant.plan.tests[0].run,
                         TestRun::Compared(vec![
-                            kink_campaign::OracleOutcome::Distinguish,
+                            kink_campaign::OracleOutcome::Agree,
                             kink_campaign::OracleOutcome::Distinguish,
                         ]),
                         "{rule} {schedule:?}"

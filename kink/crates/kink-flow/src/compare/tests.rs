@@ -1465,15 +1465,14 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
     );
 }
 
-/// FX1 (PJ-02): a definition whose run of a program ends `finished` on one path and takes an
-/// undefined step on another (`undefined_steps` on the program's row) is not known to accept
-/// the program: an undefined step is no end in kink's record, and read as a rejection it
-/// makes the run accept on one path and reject on another. So an acceptance view does not
-/// call a `rejected` answer `different` there. A definition that rejects at every listed end
-/// rejects whatever its undefined steps are, and a row with no undefined step is read by its
-/// ends as before.
+/// FX1 (PJ-02), re-pinned by kink R1-UNDEF-REVERT: an undefined step's pre-step configuration is
+/// one of the run's ends, so a program row's `ends` list it and `undefined_steps` is a fact of
+/// the run that no acceptance reads. A definition whose listed ends are all `finished` accepts
+/// the program, an undefined step or not, and an acceptance view calls a `rejected` answer
+/// `different`; one that rejects at every listed end rejects. Under kink27 R1-UNDEF the step was
+/// no end, missing from `ends`, and the definition was not known to accept.
 #[test]
-fn a_definition_that_takes_an_undefined_step_beside_accepted_ends_is_not_known_to_accept() {
+fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_step() {
     let definition = Definition::Ends {
         ends: BTreeSet::new(),
         words: BTreeSet::from([EndWord::Final.as_str()]),
@@ -1490,21 +1489,18 @@ fn a_definition_that_takes_an_undefined_step_beside_accepted_ends_is_not_known_t
         definition_acceptance(&definition, &row("finished", false), true),
         Acceptance::Accepted
     );
-    let undecided = definition_acceptance(&definition, &row("finished", true), true);
-    let Acceptance::NotCompared(NotCompared::Undecided(detail)) = &undecided else {
-        panic!("{undecided:?}");
-    };
-    assert!(detail.contains("undefined step"), "{detail}");
+    let accepted = definition_acceptance(&definition, &row("finished", true), true);
+    assert_eq!(accepted, Acceptance::Accepted);
     assert_eq!(
         definition_acceptance(&definition, &row("refused", true), true),
         Acceptance::Rejected
     );
-    // The acceptance view: a `rejected` answer against it is not compared, never different.
+    // The acceptance view: a `rejected` answer against it is a difference.
     let implementation = second(&format!(
         "{END}, {{ name = \"accepts\", kind = \"accepts\", required = true }}, {TICKS}"
     ));
     let side = AcceptanceSide {
-        definition: &undecided,
+        definition: &accepted,
         refused_everywhere: false,
         refusal: None,
     };
@@ -1528,11 +1524,7 @@ fn a_definition_that_takes_an_undefined_step_beside_accepted_ends_is_not_known_t
         Some(&side),
     )
     .unwrap();
-    assert_eq!(
-        (&rows[1]["verdict"], &rows[1]["reason"]),
-        (&json!("not-compared"), &json!("undecided")),
-        "{rows:#?}"
-    );
+    assert_eq!(rows[1]["verdict"], json!("different"), "{rows:#?}");
 }
 
 #[test]

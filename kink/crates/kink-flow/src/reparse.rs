@@ -598,13 +598,14 @@ mod tests {
         })
     }
 
-    /// FX2 (after FX1): a mutant that rejects at parse a program whose baseline run reaches an
-    /// accepted end on one path and takes an undefined step on another kills nothing: the
-    /// baseline is not known to accept it (read as a rejection, the undefined step makes it
-    /// accept on one path and reject on another), so the case is `unknown`, never
-    /// `mutant-rejects`. A baseline that rejects at every listed end still agrees.
+    /// FX2 (after FX1), re-pinned by kink R1-UNDEF-REVERT: an undefined step's pre-step
+    /// configuration is one of the baseline's listed ends, so a baseline that accepts at every
+    /// listed end accepts the program, an undefined step or not, and a mutant that rejects it at
+    /// parse is killed (`mutant-rejects`). A baseline that rejects at every listed end agrees.
+    /// Under kink27 R1-UNDEF the step was no listed end, the baseline was not known to accept,
+    /// and the case was `unknown`.
     #[test]
-    fn an_undefined_step_beside_accepted_ends_gives_no_mutant_rejects() {
+    fn an_undefined_step_beside_accepted_ends_is_read_by_the_ends_at_reparse() {
         let one = int("1");
         for ends in [json!([{"halt": "stop"}]), json!([{"declared": "finished"}])] {
             let undefined = json!({"class": "comparable", "ends": ends, "undefined_steps": true});
@@ -617,10 +618,9 @@ mod tests {
             );
             assert_eq!(
                 case.verdict,
-                Verdict::Unknown(ACCEPTANCE_NOT_DECIDED),
+                Verdict::Killed(Direction::MutantRejects),
                 "{undefined}"
             );
-            assert!(case.detail.contains("undefined step"), "{}", case.detail);
         }
         let rejecting = json!({
             "class": "comparable",

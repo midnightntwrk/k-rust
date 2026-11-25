@@ -1393,9 +1393,9 @@ fn runner_mapping_is_exhaustive() {
     #[rustfmt::skip]
     let halts: [(HaltClass, Result<OracleSide, ExecutionFailureKind>); 19] = [
         (H::Stuck, Ok(value(std::slice::from_ref(&done)))),
-        // kink27 R1-UNDEF: an undefined step is a complete terminal but no end; its whole term is
-        // the empty set. Before: its pre-step configuration.
-        (H::Trivial, Ok(value(&[]))),
+        // kink R1-UNDEF-REVERT: an undefined step's pre-step configuration is an end, its whole
+        // term that configuration, as a stuck leaf's is. kink27 R1-UNDEF: the empty set.
+        (H::Trivial, Ok(value(std::slice::from_ref(&done)))),
         (H::Vacuous, Ok(OracleSide::Unknown)),
         (H::Branch, infrastructure.clone()),
         // A stop leaf is final in its run's truncated system and compared as a stuck leaf is.
@@ -1573,9 +1573,10 @@ fn runner_mapping_is_exhaustive() {
         }]
         .into(),
     ));
-    // kink27 R1-UNDEF: an empty exit stop or final result is a value (a complete run with
-    // terminals, every one an undefined step), which a side with an end distinguishes. Before the
-    // fix round an empty exit stop was `InvalidKindValue`.
+    // An empty exit stop or final result is a value (a mutant's run with no start, `no_start`;
+    // under kink27 R1-UNDEF also a run whose every terminal is an undefined step), which a side
+    // with an end distinguishes. Before R1-UNDEF's fix round an empty exit stop was
+    // `InvalidKindValue`.
     assert_eq!(
         slot_outcome(
             &state(StateProjection::WholeTerm),

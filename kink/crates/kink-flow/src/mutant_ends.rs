@@ -10,8 +10,8 @@
 //! 2, R2-1: under a stop set it goes on past its first decided difference, and its evidence is
 //! kink-campaign's `Outcome::evidence`, [`MutantEnds::of_request`]; a request proven never to end
 //! has the empty set of ends, complete), as kink-campaign's evidence
-//! holds them (`TestEvidence::ends`: the terminals of the run's complete paths that are not
-//! undefined steps, each in its own definition's canonical form, before any slot projects it, so
+//! holds them (`TestEvidence::ends`: the terminals of the run's complete paths, an undefined
+//! step's pre-step configuration included, each in its own definition's canonical form, before any slot projects it, so
 //! with the generated counter and every cell's content as the run left them), as KORE text in the
 //! set's order; which of them a path reached at its last stop (`stop_ends`, indices into `ends`);
 //! the poll-bound run's one-sided terminals the pair kept (`one_sided_ends`); whether a complete
@@ -176,7 +176,8 @@ pub struct MutantEnds {
     /// as KORE text, in the set's order; empty for a run the bound did not cut.
     pub one_sided_ends: Vec<String>,
     /// Whether a complete path of the run is an undefined step (`TestEvidence::undefined_steps`),
-    /// which is no end: with no ends, the run's every path takes one (or it has no start).
+    /// whose pre-step configuration is one of the ends (R1-UNDEF-REVERT): with no ends, the run
+    /// has no start.
     pub undefined_steps: bool,
     /// Whether [`Self::ends`] are every end of the run, each ground: the runner gave the mutant a
     /// state side with a value (every path complete, the path collection exhausted, no end with a

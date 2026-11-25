@@ -1198,7 +1198,7 @@ fn apart_undefined_step_is_complete_evidence() {
                     .as_ref()
                     .expect("terminal")
                     .kind,
-                ExecutionTerminalKind::UndefinedStep
+                ExecutionTerminalKind::Stuck
             );
         }
         assert_eq!(undefined.events.len(), 2, "{id}");
@@ -1297,7 +1297,7 @@ fn root_undefined_step_completes_an_absence() {
                 .as_ref()
                 .expect("terminal")
                 .kind,
-            ExecutionTerminalKind::UndefinedStep
+            ExecutionTerminalKind::Stuck
         );
         assert_eq!(undefined.path_key.as_deref(), Some("leaf:2"));
     }
@@ -2910,8 +2910,9 @@ mod kink_tier {
     /// SYM-3B-02, README 3.1: `stop(1)`'s only rewrite is undefined, so k-rust reports the state
     /// `stop(1)` itself as a `Trivial` leaf after the write and load. KK-66: a ground run of this
     /// program performs the write and the load and then has no defined step, so the leaf is a
-    /// complete `UndefinedStep` path in both profiles. Its events are real and witness the match; the
-    /// undefined step emits no event.
+    /// complete `UndefinedStep` path in both profiles whose terminal is classified as any final
+    /// configuration is (here `Stuck`: the k cell is not a result). Its events are real and witness
+    /// the match; the undefined step emits no event.
     #[test]
     #[ignore = "kink"]
     fn ground_undefined_step_prefix_witnesses_a_match() {
@@ -2926,7 +2927,7 @@ mod kink_tier {
         assert_eq!(path.stop, PathStop::UndefinedStep);
         assert!(path.complete);
         let terminal = path.execution_terminal.as_ref().expect("terminal");
-        assert_eq!(terminal.kind, ExecutionTerminalKind::UndefinedStep);
+        assert_eq!(terminal.kind, ExecutionTerminalKind::Stuck);
         assert!(terminal.state.free_variables().is_empty());
         assert_eq!(path.events.len(), 2);
         let plan = gwl_after(&vocabulary);

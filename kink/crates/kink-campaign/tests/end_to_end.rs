@@ -1145,16 +1145,17 @@ mod kink_tier {
 
     /// KK-66: dropping `requires I2 =/=Int 0` from guardeddiv's `divide` makes `divide(10, 0)` an
     /// undefined step, since its right-hand side `10 /Int 0` is undefined. The baseline is stuck on
-    /// that term, an end; the mutant's undefined step is no end (kink27 R1-UNDEF; kink's
-    /// `trust.md`, "What a kill trusts"), so the mutant has no end at all: its exit stop and its
-    /// final result are the empty set, which lack the baseline's end (a removed end), and both
-    /// state oracles distinguish. Before the ticket the exit stop distinguished the classes `Stuck`
-    /// and `UndefinedStep`, and the final result read the mutant's pre-step configuration, the
-    /// same term, and agreed. The write/load prefix is real on both sides, so the pattern oracle
-    /// agrees. A nonzero divisor agrees everywhere.
+    /// that term, an end. The mutant's rule applies only where its result has a value (t02
+    /// [ruling.kore] (3)), so its configuration at `divide(10, 0)` exists with no successor: it is
+    /// final, the baseline's stuck term, and an end (kink R1-UNDEF-REVERT; kink's `trust.md`, "What
+    /// a kill trusts"), classified as any final configuration is (here `Stuck`). So the exit stop,
+    /// the final result and the pattern oracle agree, and the mutant survives: the guard guarded
+    /// only a result with no value, so dropping it changes no configuration. kink27 R1-UNDEF read
+    /// the step as no end and killed through a removed end; before it the exit stop distinguished
+    /// `Stuck` from `UndefinedStep`. A nonzero divisor agrees everywhere.
     #[test]
     #[ignore = "kink"]
-    fn dropping_a_division_guard_is_killed_by_its_undefined_step() {
+    fn dropping_a_division_guard_survives_its_undefined_step() {
         with_stack(|| {
             let validator =
                 NativeValidator::bind(support::load("guardeddiv.k"), CompileOptions::default());
@@ -1241,29 +1242,16 @@ mod kink_tier {
             let [mutant] = run.mutants.as_slice() else {
                 panic!("one mutant");
             };
-            assert_eq!(
-                sides(&mutant.evidence[0])[0],
-                OracleSide::Normal(OracleValue::ExitStop(std::collections::BTreeSet::new()))
-            );
-            assert_eq!(
-                sides(&mutant.evidence[0])[1],
-                OracleSide::Normal(OracleValue::FinalResult(
-                    kink_campaign::FinalResult::WholeTerm(std::collections::BTreeSet::new())
-                ))
-            );
-            assert_eq!(
-                sides(&mutant.evidence[0])[2..],
-                sides(&run.baseline[0])[2..]
-            );
+            assert_eq!(sides(&mutant.evidence[0]), sides(&run.baseline[0]));
             assert_eq!(
                 outcomes(&mutant.plan.tests),
                 [
-                    ("divide-by-0", vec![Distinguish, Distinguish, Agree]),
+                    ("divide-by-0", vec![Agree, Agree, Agree]),
                     ("divide-by-2", vec![Agree, Agree, Agree]),
                 ]
             );
-            assert_eq!(mutant.report.status, MutantStatus::Killed);
-            assert_eq!(mutant.report.killing_test_ids, ["divide-by-0"]);
+            assert_eq!(mutant.report.status, MutantStatus::Survived);
+            assert!(mutant.report.killing_test_ids.is_empty());
         });
     }
 

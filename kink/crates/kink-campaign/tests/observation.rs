@@ -1764,7 +1764,9 @@ mod several_paths {
     /// each finish.
     ///
     /// From 20 the baseline's lemma refutes the definedness of `f(20)`, so its one path is an
-    /// undefined step at `build`, and its channel is closed by UNDEF with no element.
+    /// undefined step at `build`, whose configuration before the step is final (kink
+    /// R1-UNDEF-REVERT), so its channel is closed by END with no element (kink27 R1-UNDEF closed it
+    /// by UNDEF).
     /// - The lemma is deleted (A2: the request goes on past that undecided difference, to no
     ///   decision): the definedness of `f(20)` is open, so the mutant's `build` splits
     ///   into a successor under `⌈f(20)⌉` and an undefined step for the instances where it fails.
@@ -1811,7 +1813,7 @@ mod several_paths {
             assert!(record.channels[0].elements.is_empty(), "{record:?}");
             assert_eq!(
                 record.channels[0].end,
-                ChannelEnd::Closed(kink_campaign::Closure::Undefined)
+                ChannelEnd::Closed(kink_campaign::Closure::End)
             );
             let unshown = verdict(&open);
             assert_eq!(unshown.outcome, OracleOutcome::Unknown, "{unshown:?}");

@@ -1961,7 +1961,8 @@ mod tests {
             ),
             Ok(Acceptance::Accepted)
         );
-        // An undefined step beside listed ends: rejected stays rejected, accepted is not known.
+        // An undefined step's pre-step configuration is one of the listed ends (kink
+        // R1-UNDEF-REVERT): the ends alone decide. kink27 R1-UNDEF: accepted was not known.
         let undefined = MutantEnds {
             undefined_steps: true,
             ..ends(1)
@@ -1970,10 +1971,10 @@ mod tests {
             of(&undefined, false, vec![refused()]),
             Ok(Acceptance::Rejected)
         );
-        assert!(matches!(
+        assert_eq!(
             of(&undefined, false, vec![finished()]),
-            Ok(Acceptance::NotCompared(NotCompared::Undecided(_)))
-        ));
+            Ok(Acceptance::Accepted)
+        );
         // No side: no listed end, an incomplete run, no class from the front end.
         let none = MutantEnds {
             undefined_steps: true,
@@ -2153,15 +2154,14 @@ mod tests {
         assert_eq!(accepted.value()["direction"], "mutant-accepts");
     }
 
-    /// FX1 (review run-projection 1): a baseline whose run of a program ends `finished` on one
-    /// path and takes an undefined step on another, against a mutant whose finished path ends
-    /// at a refused end (its undefined step kept), is not a kill under `accepts`: read as a
-    /// rejection, the baseline's undefined step makes it accept on one path and reject on
-    /// another, which decides nothing, so the baseline's acceptance is not known, as the mutant
-    /// side reads the same shape. The program row states the undefined step
-    /// (`undefined_steps`).
+    /// FX1 (review run-projection 1), re-pinned by kink R1-UNDEF-REVERT: an undefined step's
+    /// pre-step configuration is one of the run's ends, so the row's `ends` list it, and a
+    /// baseline whose every listed end is `finished` accepts, its undefined step or not
+    /// (`undefined_steps`, a fact of the run). Against a mutant that rejects at its listed end it
+    /// is a kill under `accepts`, as without the undefined step. Under kink27 R1-UNDEF the step
+    /// was no listed end, the baseline's acceptance was not known, and the pair was `unknown`.
     #[test]
-    fn a_baseline_undefined_step_beside_accepted_ends_kills_nothing_under_accepts() {
+    fn a_baseline_undefined_step_beside_accepted_ends_is_read_by_its_ends_under_accepts() {
         use crate::mutant_ends::{Across, MutantEnds};
         use crate::outcomes::RunPolls;
         let baseline = json!({
@@ -2170,11 +2170,7 @@ mod tests {
             "undefined_steps": true,
         });
         let side = baseline_acceptance(&baseline, true);
-        assert!(
-            matches!(&side, Acceptance::NotCompared(NotCompared::Undecided(detail))
-                if detail.contains("undefined step")),
-            "{side:?}"
-        );
+        assert_eq!(side, Acceptance::Accepted);
         let mutant = MutantEnds {
             program_id: "p".into(),
             ends: vec![r#"\dv{SortInt{}}("1")"#.to_owned()],
@@ -2203,11 +2199,8 @@ mod tests {
             }])
         });
         assert_eq!(refused, Ok(Acceptance::Rejected));
-        assert!(matches!(
-            accepts_verdict(&side, refused),
-            Verdict::Unknown(reason) if reason.contains("undefined step")
-        ));
-        // A baseline that rejects at every listed end rejects whatever its undefined step is.
+        assert_eq!(accepts_verdict(&side, refused), Verdict::Killed);
+        // A baseline that rejects at every listed end rejects, an undefined step or not.
         let rejecting = json!({
             "class": "comparable",
             "ends": [{"declared": "refused"}],

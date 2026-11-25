@@ -1750,18 +1750,18 @@ mod tests {
         assert_eq!((word, reason.as_deref()), ("unknown", Some("timeout")));
     }
 
-    /// FX2 (after FX1): a baseline whose run accepts at every listed end and takes an undefined
-    /// step on another path is not known to accept the candidate (the undefined step may reject):
-    /// `unknown`, reason `undecided`, never `accepted`; one that rejects at every listed end
-    /// rejects it whatever the undefined step is.
+    /// FX2 (after FX1), re-pinned by kink R1-UNDEF-REVERT: an undefined step's pre-step
+    /// configuration is one of the listed ends, so a baseline whose run accepts at every listed
+    /// end accepts the candidate, an undefined step or not, and one that rejects at every listed
+    /// end rejects it. Under kink27 R1-UNDEF the step was no listed end and the candidate was
+    /// `unknown`, reason `undecided`.
     #[test]
-    fn an_undefined_step_beside_accepted_ends_is_no_acceptance() {
+    fn an_undefined_step_beside_accepted_ends_is_read_by_the_ends() {
         let undefined =
             |ends: Value| json!({"class": "comparable", "ends": ends, "undefined_steps": true});
         for ends in [json!([{"halt": "stop"}]), json!([{"declared": "finished"}])] {
-            let (word, _, reason, detail) = outcome(&undefined(ends), true);
-            assert_eq!((word, reason.as_deref()), ("unknown", Some("undecided")));
-            assert!(detail.unwrap_or_default().contains("undefined step"));
+            let (word, _, reason, _) = outcome(&undefined(ends), true);
+            assert_eq!((word, reason.as_deref()), ("accepted", None));
         }
         assert_eq!(
             outcome(&undefined(json!([{"declared": "none"}])), true),

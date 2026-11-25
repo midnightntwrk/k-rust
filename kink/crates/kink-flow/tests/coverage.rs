@@ -2312,8 +2312,9 @@ text = 'h(opaque(1), 2)'
 
     /// kink27 R3-UNDEF-BRIDGE fix round 1 (review should-fix 1, finding C-10): an undefined step
     /// taken from a configuration holding a ground two-entry Map with distinct Int keys. Without a
-    /// collection axiom the configuration is a terminal value and the run is `comparable`, with no
-    /// final configuration. With a simplification rooted at the Map element role symbol, which
+    /// collection axiom the configuration is a terminal value and the run is `comparable`; its
+    /// final configuration is that pre-step configuration (kink R1-UNDEF-REVERT: an undefined
+    /// step's configuration is final; under kink27 R1-UNDEF the run had none). With a simplification rooted at the Map element role symbol, which
     /// k-rust neither applies nor reports, kink does not trust what a collection term denotes:
     /// the configuration has no terminal value, and its existence is not read either, because
     /// k-rust's collection obligations read its builtin collection model, which such an axiom may
@@ -2365,9 +2366,9 @@ module MU
         let (manifest, trusted) = flow("undefined-map-trusted", "");
         assert_eq!(rows(&trusted), expect(&[("one", "comparable", false)]));
         let record = stored_record(&manifest, &trusted, "one");
-        assert_eq!(
-            record_final_configuration(&record),
-            Some(Vec::new()),
+        let terms = record_final_configuration(&record).expect("a final configuration");
+        assert!(
+            matches!(terms.as_slice(), [term] if term.contains("Lblstep")),
             "{record:#}"
         );
 
