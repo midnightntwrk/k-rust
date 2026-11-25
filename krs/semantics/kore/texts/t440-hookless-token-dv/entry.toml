@@ -1,0 +1,180 @@
+id = "t440-hookless-token-dv"
+kind = "text"
+subject = "What \\dv{S}(L) denotes in a KORE text at a sort S declared with hasDomainValues{}() and no hook{}(), the written form of a token sort with no hook, as Key in syntax Key ::= r\"k[0-9]+\" [token]: whether each such domain value is one element, and whether two of different decoded strings are apart. The text writes the tokens k1 and k2 as domain values, in isK1's equation and in atK2's."
+rests_on = ["kk:t19-token-sort-pred", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t244-eq-many-valued-no-functional"]
+
+[text]
+files = ["t440-hookless-token-dv.k"]
+kompile = "accepts"
+frontend = "manual-silent"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What every reading shares.
+  - At the K level, a token of a sort with no hook is an element of its sort, given by its sort and its text, and two tokens of one such sort with different texts are different elements (kk:t19-token-sort-pred, [ruling] and reasons (1), (4)). Tokens of two sorts such that no sort is below or equal to both are different elements of every sort above both (kk:t19-token-sort-pred (5), by kk:t401-inj-ctor-distinct (2)). Which texts such a sort has tokens of, beyond those its productions parse, K's text leaves open: the manual's "arbitary tokens of any sort" is said of a conversion hooked STRING.string2token that the text declares, KAST's #token(s, S) writes a token by its text and its sort's name and is given no denotation where S's productions do not parse s, and no sentence read says that a sort at which the text declares no such conversion has, or lacks, a token of such a text (kk:t19-token-sort-pred (6), last bullet).
+  - A token is written as a domain value of its sort (kk:t19-token-sort-pred [ruling]), its string literal holding the token's text: K unparses a domain value by printing its string value verbatim (user_manual.md:2925). KORE decodes a string literal's escapes (kore-syntax.md:31-77), so \dv{S}("k1") and \dv{S}("\x6b1") hold one string and are one pattern (kk:t405-hook-attribute [ruling.kore] (3), at String: one decoded string being one pattern). Every reading speaks of a \dv by its decoded string.
+  - \and and \equals take patterns of one sort (kore-implicits.md:17, 45), so a \dv of S and one of another sort are the arguments of no such pattern: at a sort above both they meet through injections, and kk:t401-inj-ctor-distinct [ruling.kore] (6) states that the two injected elements are different at the pairs of the written subsort relation with no common lower sort. No reading adds to that.
+  - No reading states whether S has elements that no \dv of S denotes (a no junk of S); no reading reaches a sort declared with hook{}(), whose domain values are kk:t405-hook-attribute D's ([ruling.kore] (3)); and what a symbol hooked STRING.string2token or STRING.token2string states at S is kk:t405-hook-attribute A's, not this entry's.
+(2) Why the written text does not decide. The written text declares S with the attribute hasDomainValues{}() and writes its tokens as \dv{S}(L) ([ruling.kore] (1)). It holds no sentence that states of a \dv of S that it is an element, or that it is apart from another, and no sentence that carries the sort's regular expression. KORE's text gives \dv a production of its grammar and a sort signature, \dv{S}(#String) : S, and no meaning (kore-syntax.md:210; kore-implicits.md:62), and its validity conditions name neither \dv nor any attribute (kore-syntax.md:299-331). So what K's text states of the tokens, the written text carries, if it carries it at all, by the attribute hasDomainValues{}(), the one key it writes at the sort. Attributes are hints; some express semantic information, which should correspond to axioms declared explicitly; the meaning of particular attributes is implementation-defined (kore-syntax.md:223-228). As kk:t396-ctor-attribute-alone (4) and kk:t397-functional-attribute-alone (4) find of constructor and functional, that paragraph says neither that an attribute with no axiom behind it states the axiom nor that it states nothing, and nothing in KORE's text sets hasDomainValues apart from those two: no sentence of kore-syntax.md or kore-implicits.md, both read whole, names it.
+(3) The other side, weighed: K's text gives an attribute its meaning where it gives one (kore-syntax.md:228; kk:t405-hook-attribute (2)).
+  - The one sentence of K's text on what the KORE generator writes for a token sort is the token attribute's: the sort "will be inhabited by domain values" (user_manual.md:610-611). It says what the generator writes, a sort whose inhabitants are domain values. It does not say that each domain value denotes one inhabitant, nor when two are one (kk:t19-token-sort-pred (6), first bullet). The facts that would be carried, different texts different elements, are stated of tokens by other sentences of K's text (kk:t19-token-sort-pred (4)), none of which names the KORE attribute or what a \dv of the sort denotes.
+  - At a hooked sort the catalogue settles the corresponding sentences (kk:t405-hook-attribute D): there K's text says what the sort is, the domain its hook names, and the convention is keyed on the hook's string, which names that domain. At a sort with no hook, no sentence of K's text says what a sort marked hasDomainValues{}() is, beyond that domain values inhabit it.
+  - So the step from K's facts about tokens to a sentence of the written text is the one kk:t396-ctor-attribute-alone and kk:t397-functional-attribute-alone leave open for constructor and functional. Reading the sentence as carrying them is one of the readings below, not a ruling.
+(4) The readings. Two families of sentences, each keyed on hasDomainValues{}() at a sort S declared with it and with no hook{}(), whichever keyword declares the sort, at a sort with no sort parameter:
+  - (a) apart: at every two string literals L1 and L2 whose decoded strings differ, axiom{} \not{S}(\and{S}(\dv{S}(L1), \dv{S}(L2)));
+  - (b) one element: at every string literal L, axiom{R} \exists{R}(X:S, \equals{S, R}(X:S, \dv{S}(L))).
+  unconstrained adds neither, distinct-texts (a) alone, every-string-one-element (b) alone, and distinct-elements both. A reading's range is read from the written text alone, which carries no regular expression ((2)): (b) ranges over every string literal or over none, and so every reading that gives the parsed tokens one element each gives every string one, the point K's text leaves open ((1)). (a) states nothing at a \dv that denotes no element: there the conjunction is empty whatever (a) says, so distinct-texts parts from unconstrained only in the models where both \dv have elements.
+(5) Where the readings part in the text ([ruling.kore] (2)): atK2() is false, true or has no value under unconstrained; false or has no value under distinct-texts; false or true under every-string-one-element; false under distinct-elements.
+(6) Sentences checked beyond those cited (2026-11-25), each leaving (2) open: kore-syntax.md and kore-implicits.md, all; introduction-to-matching-logic.tex:700-770 (models and the semantics of patterns); user_manual.md:600-649 (the token attribute and the conversions between token sorts), 688-700 and 2918-2931; kast.md:20-180, where #token(KString, KString), a production of KAST's abstract syntax that a user should not import directly (kast.md:53-55, 79), writes a token by its text and its sort's name; 03_parsing/README.md:355-394; 18_equality_and_conditionals/README.md:10-29; domains.md:2268-2302. No sentence among them names hasDomainValues, or states what a domain value of a sort with no hook denotes. Not read: the rest of user_manual.md (among it the other passages that write #token) and of the tutorial, the rest of introduction-to-matching-logic.tex, and domains.md outside those lines.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ... \dv{S}(#String) : S'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:31-34 (K 7.1.337)"
+quote = '''The following table summarizes the escape sequences allowed in string literals.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-611 (K 7.1.337)"
+quote = '''The `token` attribute signals to the Kore generator that the associated sort
+will be inhabited by domain values.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2925 (K 7.1.337)"
+quote = "By default, a domain value is unparsed by printing its string value verbatim,"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:634-635 (K 7.1.337)"
+quote = '''WARNING: This sort of conversion does *NOT* do any sort of parsing or validation.
+Thus, we can create arbitary tokens of any sort:'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:79 (K 7.1.337)"
+quote = '''syntax KBott ::= "#token" "(" KString "," KString ")"  [symbol(#KToken)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:53-55 (K 7.1.337)"
+quote = "This syntax is used directly by the K implementation, and exists here as a reference for the syntax of `KAST`, but it should not be imported directly by the user."
+
+[ruling.kore]
+statement = '''(1) The written text. Key is declared sort SortKey{} [hasDomainValues{}()] (kore.txt:2), with no hook{}(). The token k1 is written \dv{SortKey{}}("k1"), in the premises of isK1's two equations (kore.txt:61-64, 93-96), and k2 is written \dv{SortKey{}}("k2"), in atK2's equation (kore.txt:49). No sentence of the text states of a \dv of SortKey that it denotes an element, or that two are apart, and none holds Key's regular expression. The no-junk axiom of SortKey is \or{SortKey{}}(\top{SortKey{}}(), \bottom{SortKey{}}()) (kore.txt:38), which denotes the whole carrier and so holds in every model (introduction-to-matching-logic.tex:767-768): it states nothing of SortKey's elements. KItem's no-junk axiom has inj{SortKey{}, SortKItem{}} among its disjuncts (kore.txt:36), a statement about KItem's elements, not about what a \dv of SortKey denotes.
+(2) What the sentences give atK2(). isK1 is declared total and has its functional axiom (kore.txt:6, 30): at every element of SortKey it is one element. Its first equation makes it \dv{SortBool{}}("true") at every element of \dv{SortKey{}}("k1") (kore.txt:89-103), and its owise equation \dv{SortBool{}}("false") at every element that is not in \dv{SortKey{}}("k1") (kore.txt:54-85); true and false are two different elements (kk:t405-hook-attribute D, at Bool). atK2's equation makes atK2() what isK1(\dv{SortKey{}}("k2")) denotes (kore.txt:41-50), and a symbol applied to a set of elements is the union of its applications to each (introduction-to-matching-logic.tex:704-715), empty at the empty set. atK2 carries function{}() and no total{}() (kore.txt:4): it has at most one value (kk:t244-eq-many-valued-no-functional, [ruling.kore] (5), the convention keyed on function{}()) and may have none. So atK2() has no value where \dv{SortKey{}}("k2") denotes no element; it is true where that \dv denotes elements all of which are in \dv{SortKey{}}("k1"), and false where it denotes elements none of which are; where it denotes elements of both kinds, atK2() would be true and false, and the text has no model there. Here, as in kk:t397-functional-attribute-alone [ruling.kore] (3), statements on models set aside the written idempotency sentence of _Set_, which every kompiled text holds, kk:t35-set-concat-overlap's point at the KORE level. By the readings:
+  - unconstrained: each of the three, in some model;
+  - distinct-texts: the two \dv share no element, so atK2() is false, or has no value where \dv{SortKey{}}("k2") denotes none;
+  - every-string-one-element: each \dv is one element, so atK2() is true where the two are one element and false where they are two;
+  - distinct-elements: the two are two different elements, and atK2() is false.
+(3) The scope, read from the written text alone. The sentences of [ruling] (4) are keyed on a sort declaration that carries hasDomainValues{}() and no hook{}(), whether its keyword is sort or hooked-sort (kore-syntax.md gives neither keyword a meaning), with no sort parameter, as SortKey{} here; (a) is at every two string literals of different decoded strings, (b) at every string literal, whether or not the text writes it. A sort that carries hook{}() is outside them under every reading (kk:t405-hook-attribute [ruling.kore] (3)). The key is an attribute the written text carries, and no reading needs the K source: a regular expression or a token production, which the written text does not hold ((1)), selects no sentence.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:2"
+quote = '''sort SortKey{} [hasDomainValues{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:38"
+quote = '''axiom{} \or{SortKey{}} (\top{SortKey{}}(), \bottom{SortKey{}}()) [constructor{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''symbol LblatK2{}() : SortBool{} [function{}(), symbol'Kywd'{}("atK2")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:6"
+quote = '''symbol LblisK1{}(SortKey{}) : SortBool{} [function{}(), functional{}(), symbol'Kywd'{}("isK1"), total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:46-49"
+quote = '''\equals{SortBool{},R} ( LblatK2{}(), \and{SortBool{}} ( LblisK1{}(\dv{SortKey{}}("k2")),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:93-95"
+quote = '''\in{SortKey{}, R} ( X0:SortKey{}, \dv{SortKey{}}("k1")'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:56-63"
+quote = '''\not{R} ( \or{R} ( \and{R} ( \top{R}(), \and{R} ( \in{SortKey{}, R} ( X0:SortKey{}, \dv{SortKey{}}("k1")'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-715 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. ... We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[[reading]]
+name = "unconstrained"
+statement = "The attribute hasDomainValues{}() adds no sentence to the text's theory: a \\dv of a sort declared with it and with no hook{}() is constrained only by the text's written sentences and by the conventions keyed on its other attributes and sentences."
+answer = "A \\dv{S}(L) may denote no element, one or several, and two of different decoded strings may share elements: \\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") may be one element. In the text, atK2() is false, true or has no value, as the model has \\dv{SortKey{}}(\"k2\") apart from \\dv{SortKey{}}(\"k1\"), within it, or empty."
+consequence = "A reading of the text that tells k1 from k2 (a match of k1 that fails at k2) adds a statement the text does not make; a written sentence that equates two \\dv of S of different strings holds as written."
+
+[[reading]]
+name = "distinct-texts"
+statement = "The attribute states (a) of [ruling] (4): at every two string literals L1 and L2 whose decoded strings differ, axiom{} \\not{S}(\\and{S}(\\dv{S}(L1), \\dv{S}(L2))), two domain values of S of different strings sharing no element. It states nothing of how many elements one \\dv denotes."
+answer = "\\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") share no element; each may denote no element or several. In the text, atK2() is false where \\dv{SortKey{}}(\"k2\") denotes an element and has no value where it denotes none."
+consequence = "A written sentence that equates two \\dv of S of different strings, where they have elements, leaves the text no model there; a \\dv that no sentence gives an element may still denote none."
+
+[[reading]]
+name = "every-string-one-element"
+statement = "The attribute states (b) of [ruling] (4): at every string literal L, axiom{R} \\exists{R}(X:S, \\equals{S, R}(X:S, \\dv{S}(L))), each domain value of S one element, whether or not the sort's productions parse its string. It states nothing of whether two of different strings are one element."
+answer = "\\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") are one element each, and may be the same element; so is \\dv{SortKey{}}(L) at every string L, \"k 1\" and \"\" included. In the text, atK2() is true or false, as the model has the two \\dv one element or two."
+consequence = "Every \\dv of S has a value, so a sentence that applies a symbol at one applies it at an element; a written sentence that states some \\dv of S has no element leaves the text no model."
+
+[[reading]]
+name = "distinct-elements"
+statement = "The attribute states (a) and (b) of [ruling] (4): each domain value of S is one element, at every string literal, and two of different decoded strings are different elements."
+answer = "\\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\") are two different elements, and \\dv{SortKey{}}(L) at every string L is one element, different from that of every other string. In the text, atK2() is false."
+consequence = "As every-string-one-element, and as distinct-texts with every \\dv an element: a match of a \\dv of S fails at every \\dv of another string, and a written sentence that equates two of different strings leaves the text no model."
+
+[[observe]]
+file = "kore.txt"
+contains = "sort SortKey{} [hasDomainValues{}()]"
+
+[[observe]]
+file = "kore.txt"
+contains = 'LblisK1{}(\dv{SortKey{}}("k2"))'
+
+[[observe]]
+file = "kore.txt"
+absent = "k[0-9]+"
+
+[[observe]]
+file = "kore.txt"
+absent = "hook{}("
+
+[[note]]
+implementation = "kompile"
+text = "kompile writes the hookless token sort Key as sort SortKey{} [hasDomainValues{}()], its tokens as \\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\"), and no sentence that states of a \\dv of SortKey that it is an element or apart from another. Its no-junk axiom for SortKey is \\or{SortKey{}}(\\top{SortKey{}}(), \\bottom{SortKey{}}()), commented 'no junk (TODO: fix bug with \\dv)' (kore.txt:38), a sentence every model satisfies. The tokens are written as #token terms in the K text because in a rule K's #LowerId lexeme, at precedence 2, would also match k1 (kk:t437-lexemes-in-rule-view); k1 and k2 are texts Key's regular expression matches, so each is a token Key's production parses."
