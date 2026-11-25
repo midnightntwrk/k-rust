@@ -174,7 +174,8 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- a rule, or two priorities, rests on no entry (owise with priority 40: kk:t213-rule-owise-prio40)
   | .ruleAttribute => .unsupported
   -- two readings of a rewrite axiom's marks that order it differently against a rule of its sort:
-  -- meaningful under each, and held open (kk:t410, kk:t424, kk:t409)
+  -- meaningful under each, and held open (kk:t410-two-priority-attributes,
+  -- kk:t424-rewrite-owise-beside-another-priority, kk:t409-priority-not-numeral)
   | .priorityConflict => .unsupported
   -- the condition's truth differs between models of a consistent text whose meaning is settled
   -- (kk:t305-floor-forall-in-rules): stated, not executed
