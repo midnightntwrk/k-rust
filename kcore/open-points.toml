@@ -159,6 +159,54 @@ reason = "A run starts from one configuration, and the counter's value there is 
 status = "decided"
 lean = "KCore's Lean states no start: specSound_of_tieCheck holds at every step from every configuration, so no theorem reads the counter"
 
+[[parameter]]
+name = "int-pow-negative"
+entry = "kk:t202-int-pow-negative"
+default = "no-value"
+reason = "^Int is declared function and not total, so at most one value (kk:t244-eq-many-valued-no-functional) and no sentence asks for one at a negative exponent. no-value is the reading an executor can take without choosing an integer no sentence names; integer-power at |A| = 1 stays a reading. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
+[[parameter]]
+name = "int-powmod-negative"
+entry = "kk:t208-int-powmod-negative"
+default = "no-value"
+reason = "Every reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C, so this point is answered by the reading int-pow-negative takes, never independently: no-value here exactly where int-pow-negative's default is no-value. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); an executor must answer this point by int-pow-negative's reading (one reading for both)"
+
+[[parameter]]
+name = "replace-negative-count"
+entry = "kk:t175-replace-negative-count"
+default = "no-value"
+reason = "replace is declared function and not total, and both a value and none are consistent with its sentences at a negative count; no-value chooses no string no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
+[[parameter]]
+name = "memset-bounds"
+entry = "kk:t179-memset-bounds"
+default = "no-value"
+reason = "memsetBytes is declared function and not total (at most one value, kk:t244-eq-many-valued-no-functional); at an index + count that is no valid index (kk:t177-bytes-valid-index) and at a byte value outside -128 to 127 the text states an exception, which the entry rules states no value either way (its reason (4), (5)). no-value chooses no Bytes no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); KCore's memset gives a value at index + count = length today, a faithfulness bug being fixed (it becomes this point)"
+
+[[parameter]]
+name = "rangemap-off-domain"
+entry = "kk:t355-rangemap-off-domain"
+default = "no-value"
+reason = "At lookup and find_range off the map, and concat of overlapping ranges, the point is open; no-value is the entry's reading of \"only defined on\" as definedness and chooses no value no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
+[[parameter]]
+name = "list-off-range"
+entry = "kk:t356-list-off-range"
+default = "no-value"
+reason = "Every off-range point of range, get, set, makeList, updateList and fillList is open; no-value chooses no value no sentence names. from-back-update stays a reading at -size <= i < 0 for set. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
