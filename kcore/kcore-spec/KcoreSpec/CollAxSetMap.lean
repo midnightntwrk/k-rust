@@ -568,6 +568,95 @@ theorem unitR_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I 
   rw [ha'] at hx
   exact ⟨w, symE_nil.mpr hw, hx⟩
 
+private theorem all2_get : ∀ {Ks : List String} {xs : List M}, All2 (fun K a => InS I K a) Ks xs →
+    xs.length = Ks.length ∧ ∀ (i : Nat) x s, xs[i]? = some x → Ks[i]? = some s → InS I s x
+  | _, _, .nil => ⟨rfl, fun i x s hx _ => by simp at hx⟩
+  | _, _, .cons h hs => ⟨by simp [(all2_get hs).1], fun i x s hx hs' => by
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at hx hs'
+        subst hx hs'; exact h
+      | succ n =>
+        simp only [List.getElem?_cons_succ] at hx hs'
+        exact (all2_get hs).2 n x s hx hs'⟩
+
+private theorem all2_of_get : ∀ {Ks : List String} {xs : List M}, xs.length = Ks.length →
+    (∀ (i : Nat) x s, xs[i]? = some x → Ks[i]? = some s → InS I s x) → All2 (fun K a => InS I K a) Ks xs
+  | [], [], _, _ => .nil
+  | K :: Ks, x :: xs, hl, h => .cons (h 0 x K rfl rfl)
+      (all2_of_get (by simpa using hl) fun i y s hy hs => h (i + 1) y s (by simpa using hy) (by simpa using hs))
+  | [], _ :: _, hl, _ => by simp at hl
+  | _ :: _, [], hl, _ => by simp at hl
+
+/-- **`UnionLaws.elemOne`**, from the element symbol's one-value sentence (`ConsEntail.funPrem`). -/
+theorem elemOne_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {Ks : List String} {e : String}
+    (elemS : ∀ {xs x}, All2 (fun K a => InS I K a) Ks xs → SymE I e xs x → InS I S x)
+    (h : I ⊧ᴵ funPrem S (.ctor ⟨e, Ks, S⟩)) {xs : List M} {i j : M}
+    (hxs : All2 (fun K a => InS I K a) Ks xs) (hi : SymE I e xs i) (hj : SymE I e xs j) : i = j := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  obtain ⟨z, -, hz⟩ := ConsEntail.fun_of_prem hD hc (g := .ctor ⟨e, Ks, S⟩) hS
+    (fun xs hl hxs m hm => elemS (all2_of_get hl hxs) hm) h (all2_get hxs).1 (all2_get hxs).2 hs
+    ((ConsEntail.inS_iff_inh hσ _).mp (elemS hxs hi))
+  rw [(hz i).mp hi, (hz j).mp hj]
+
+/-- **`UnionLaws.disjOne` at a set**, from kk:t405-hook-attribute `[ruling.kore]` (4)'s sentence at
+no common element: where `A` is no concatenation of the item with an element of the sort, the
+item in front of `A` has at most one value. -/
+theorem setDisjoint_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K e : String}
+    (elemS : ∀ {xs x}, All2 (fun K a => InS I K a) [K] xs → SymE I e xs x → InS I S x)
+    (catS : ∀ {a b x}, InS I S a → InS I S b → SymE I cc [a, b] x → InS I S x)
+    (h : I ⊧ᴵ setDisjointPrem S K e cc) {k i A x x' : M} (hk : InS I K k) (hi : SymE I e [k] i)
+    (hA : InS I S A) (hno : ¬ ∃ j B, SymE I e [k] j ∧ InS I S B ∧ SymE I cc [j, B] A)
+    (hx : SymE I cc [i, A] x) (hx' : SymE I cc [i, A] x') : x = x' := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  have inh : ∀ {a}, InS I S a → Inh I σ a := fun h => (ConsEntail.inS_iff_inh hσ _).mp h
+  have hiS := elemS (.cons hk .nil) hi
+  have hxS := catS hiS hA hx
+  obtain ⟨ev, hev⟩ : ∃ ev : Valuation M, ev = listVal [σ, A, k] := ⟨_, rfl⟩
+  have e1 : ev.evalEvar ⟨1⟩ = σ := by simp [hev, listVal]
+  have e2 : ev.evalEvar ⟨2⟩ = A := by simp [hev, listVal]
+  have e3 : ev.evalEvar ⟨3⟩ = k := by simp [hev, listVal]
+  have h1 : ∀ v : Valuation M, v.evalEvar ⟨1⟩ = σ → ∀ a, (Pattern.evar ⟨1⟩ : KoreAML.P).interpret I v a ↔ a = σ :=
+    fun v hv a => by rw [KoreAML.interp_evar, hv]
+  have el : ∀ (v : Valuation M), v.evalEvar ⟨3⟩ = k → ∀ w : M,
+      (KoreAML.appList (symC e) [.evar ⟨3⟩]).interpret I v w ↔ SymE I e [k] w := fun v hv w => by
+    have := interp_symList (I := I) (e := v) e _ [v.evalEvar ⟨3⟩] (.cons (fun _ => KoreAML.interp_evar) .nil) w
+    rw [hv] at this; exact this
+  have hm := h ev x
+  unfold setDisjointPrem atR at hm
+  rw [interpret_impl] at hm
+  have hm2 := hm (KoreAML.interp_conjList fun w hw => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl
+    · unfold KoreAML.sortGuard
+      rw [KoreAML.interp_member hD, KoreAML.interp_sortsDomain, e1]; exact hs
+    · exact memI hD (by rw [e2]; exact hA)
+    · exact memI hD (by rw [e3]; exact hk))
+  rw [KoreAML.interp_equal hD] at hm2
+  have hr : (KoreAML.inhOf (.evar ⟨1⟩)).interpret I ev x := by
+    rw [KoreAML.interp_inhOf_of (h1 ev e1)]; exact inh hxS
+  have hm3 := (KoreAML.interp_sImp.mp ((hm2 x).mpr hr)).2 (KoreAML.interp_sNot.mpr ⟨fun hex => by
+    obtain ⟨b, hb, hq⟩ := KoreAML.interp_sExists.mp hex
+    rw [KoreAML.interp_member hD] at hb
+    have hbS : InS I S b := by simpa using (inS_iff _).mp hb
+    rw [KoreAML.interp_sEquals hD hc (σ := σ) (σ' := σ) (hσ _) (h1 _ (by simpa [Function.update] using e1)) hs hs] at hq
+    have h5 := (hq.2 A (inh hA)).mp (KoreAML.interp_evar.mpr (by simpa [Function.update] using e2.symm))
+    obtain ⟨j, b', hj, hb', hjb⟩ := interp_cc.mp h5
+    rw [KoreAML.interp_evar] at hb'
+    have hb'' : b' = b := by simpa using hb'
+    rw [hb''] at hjb
+    exact hno ⟨j, b, (el _ (by simpa [Function.update] using e3) j).mp hj, hbS, hjb⟩, hr⟩)
+  obtain ⟨z, -, hq⟩ := KoreAML.interp_sExists.mp hm3
+  rw [KoreAML.interp_sEquals hD hc (σ := σ) (σ' := σ) (hσ _) (h1 _ (by simpa [Function.update] using e1)) hs hs] at hq
+  have key : ∀ {y : M}, SymE I cc [i, A] y → y = z := fun {y} hy => by
+    have h6 := (hq.2 y (inh (catS hiS hA hy))).mpr (interp_cc.mpr ⟨i, A, (el _ (by simpa [Function.update] using e3) i).mpr hi,
+      KoreAML.interp_evar.mpr (by simpa [Function.update] using e2.symm), hy⟩)
+    rw [KoreAML.interp_evar] at h6
+    simpa using h6
+  rw [key hx, key hx']
+
 end Read
 
 end CollAxSetMap
