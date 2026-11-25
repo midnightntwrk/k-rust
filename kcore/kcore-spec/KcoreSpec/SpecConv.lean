@@ -89,8 +89,8 @@
   states a distinctness "at the arguments no more specific overload covers"; until it does, nothing is
   written. Function-overload families are unruled: nothing.
 
-  **`kk:t104-kseq-attributes#free-sequences`** (t104 reading, entry.toml:85-88; `[ruling.kore]` :34-38): (a) the
-  functional sentences of `dotk` and `kseq`, (b) `kseq` apart from `dotk` and `kseq` injective, (c)
+  **`kk:t104-kseq-attributes#free-sequences`** (entry.toml:34-38, 85-88): t397's functional-axiom supplies (a).
+  This reading supplies (b) `kseq` apart from `dotk` and `kseq` injective, and (c)
   `\mu{}(@S:SortK{}, \or{SortK{}}(dotk{}(), \exists{SortK{}}(X0:SortKItem{}, kseq{}(X0, @S))))`,
   keyed on the names and signatures t104 names.
 
@@ -1209,12 +1209,12 @@ def seqMuAx (ks dk : SymDecl) : Kore.Axiom :=
   ⟨[], .mu S (.or sortK [.app ⟨⟨dk.name⟩⟩ [] [],
     .exist sortK (evarK "X0" kitem) (.app ⟨⟨ks.name⟩⟩ [] [ev "X0" kitem, .var (.svar S)])]), []⟩
 
-/-- `kk:t104-kseq-attributes#free-sequences`, its three parts (entry.toml:86-88): (a) the functional sentences of
-dotk and kseq, `oneValueAx`'s shape with `K0, K1`; (b) no confusion, kseq apart from dotk and kseq
-injective, in `Spec.lean`'s no-confusion shapes; (c) `seqMuAx`. -/
+/-- The free-sequences reading supplies (b) no confusion and (c) finiteness (t104 entry.toml:87-88).
+Under T104-A-SCOPE (a8c03a560, t104 entry.toml:34-38, 86), the written theory gets (a),
+the functionality of dotk and kseq, through `kk:t397-functional-attribute-alone#functional-axiom`. -/
 def seqAxioms (k : Kore.Definition) : List Kore.Axiom :=
   match seqSyms? k with
-  | some (ks, dk) => [oneValueAx dk, oneValueAx ks, noConfusionPair ks dk, noConfusionSelf ks, seqMuAx ks dk]
+  | some (ks, dk) => [noConfusionPair ks dk, noConfusionSelf ks, seqMuAx ks dk]
   | none => []
 
 /-- The symbols t400's test selects, with no sort parameters. -/
@@ -2260,15 +2260,11 @@ example : (oneValueSyms injText).map (·.name) = ["e", "g", "q", "o1", "o2"] ∧
 /-- No sortInjection symbol, no injection sentences. -/
 example : injAxioms (stepText []) = [] := by decide
 
-/-- `free-sequences` at K: (a) dotk's and kseq's functional sentences, (b) kseq apart from dotk and
-kseq injective, (c) the `\mu` sentence, as t104's reading writes them. -/
+/-- The two no-confusion sentences (b) and the finiteness sentence (c) of free sequences at K. -/
 example : let KI := srt "SortKItem"
     seqAxioms ⟨[], [⟨⟨⟨"M"⟩⟩, [
       sym1 "kseq" [KI, sortK] sortK [ap "constructor"], sym1 "dotk" [] sortK [ap "constructor"]], []⟩]⟩ =
-    [⟨[sv "R"], .exist (.var (sv "R")) (evarK "Val" sortK) (.equals sortK (.var (sv "R")) (ev "Val" sortK) (f "dotk" [])), []⟩,
-     ⟨[sv "R"], .exist (.var (sv "R")) (evarK "Val" sortK)
-       (.equals sortK (.var (sv "R")) (ev "Val" sortK) (f "kseq" [ev "K0" KI, ev "K1" sortK])), []⟩,
-     ⟨[], .not sortK (.and sortK [f "kseq" [ev "X0" KI, ev "X1" sortK], f "dotk" []]), []⟩,
+    [⟨[], .not sortK (.and sortK [f "kseq" [ev "X0" KI, ev "X1" sortK], f "dotk" []]), []⟩,
      ⟨[], .implies sortK (.and sortK [f "kseq" [ev "X0" KI, ev "X1" sortK], f "kseq" [ev "Y0" KI, ev "Y1" sortK]])
        (f "kseq" [.and KI [ev "X0" KI, ev "Y0" KI], .and sortK [ev "X1" sortK, ev "Y1" sortK]]), []⟩,
      ⟨[], .mu ⟨⟨⟨"S"⟩⟩, sortK⟩ (.or sortK [f "dotk" [],
