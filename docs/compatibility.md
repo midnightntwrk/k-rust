@@ -3920,9 +3920,9 @@ The leaf's constraint is the condition under which the step is undefined, restri
 The leaf is dropped only when that constraint is shown unsatisfiable, and otherwise it makes the claim `failed`.
 `--allow-vacuous` accepts such leaves, like the other empty branches.
 
-The other reading takes the rule as an axiom: `σ(l ∧ R) → •(r ∧ E)`, with an empty result for `σ`, makes `σ` itself impossible.
+The other reading takes the rule as the axiom as written: `σ(l ∧ R) → •(r ∧ E)`, with an empty result for `σ`, makes `σ` itself impossible.
 The branch then counts as vacuous, and its configurations are dropped as if they did not exist.
-For a functional left-hand side that axiom is false: the configuration can be written down, and it reaches the rule by defined steps.
+The axiom does not enter the theory so: under the result restriction (`kk:t02-step-successors`, `[ruling.kore]` (3)) each rewrite axiom enters with the definedness of its right-hand side in its left side, `\rewrites(\and(L, \not(A_p), \ceil(R)), R)`, so where the result has no value the axiom asks nothing of the configuration: it exists and has no successor by this rule (`kk:t127-rule-rhs-bottom`, as revised in 87055c13e).
 So pruning it proves claims that have false instances, and a rule's wrong `ensures` then vanishes silently instead of showing up as a failing configuration.
 It also makes a symbolic claim hold while one of its ground instances fails.
 The `reference-prunes-undefined-step` category records conformance cases where the reference toolchain proves a claim only in that way.
