@@ -314,10 +314,19 @@ are read so at their own names (`collAtRead_builtin`).
 joins the two readers. `Spec.collAts` takes the sorts by their `hook{}` attribute and each symbol
 declared with the unit, element or concat hook at the sort's signature (`Spec.hookedAt`), every
 triple of them. The semantics' collections are the library's four and the sorts declared with
-`unit{}`, `element{}` and `concat{}` (`AttrsAgree.colls`, by names only). Nothing read here says
-that a sort of `collAts` carries the three attributes, that a symbol hooked `LIST.unit` at the sort
-is the one its `unit{}` names (two symbols hooked alike at one sort give two `CollAt`s and one
-`CollSig`), that the collection's kind is the sort hook's, or that its key sort is KItem. -/
+`unit{}`, `element{}` and `concat{}` (`AttrsAgree.colls`, by names only). Nothing read here says:
+- that a sort of `collAts` carries `unit{}` and `concat{}` (`Spec.sortReach` reads `element{}` only);
+- that a symbol hooked `LIST.unit` at the sort is the one its `unit{}` names: two symbols hooked
+  alike at one sort give two `CollAt`s and one `CollSig`, so "each `CollAt` is a `CollSig` with the
+  same three names" is false of such a text;
+- that a hooked symbol of the text is a parameter of the semantics at all, at its declared sorts
+  (`AttrsAgree.hooks` reads the `impl` of a parameter of that name, where there is one);
+- that the collection's kind is the sort hook's and its key sort KItem (`Definition.paramsOK` reads
+  the presentation, not the text; `Parse.hookImplAt` compares the hooked library sorts, and KItem
+  is none).
+The statement that fits `collAts` is at a triple of parameters implemented by a kind's three hooks
+at one sort, not at a `CollSig`: `coll_symE_inv`'s second case reads of `f` its `lookupParam` and
+that it is no constructor and no hook, and of `k` its sort's carrier. -/
 
 /-- The text's collection `ca`, at the sort named `S`, is the semantics' collection `k`: the kind
 is the domain's, the sort and the three symbols have the text's names, and the key (for a map, the
