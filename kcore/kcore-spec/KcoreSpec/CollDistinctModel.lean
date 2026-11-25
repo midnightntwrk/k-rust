@@ -20,7 +20,7 @@
 -/
 import KcoreSpec.ModelColls
 import KcoreSpec.MapLaws
-import KcoreSpec.CollDistinctSem
+import KcoreSpec.CollDistinctImage
 
 set_option autoImplicit false
 
@@ -301,6 +301,87 @@ theorem collDistinctModel (c : Semantics) (h : HypModelCore c) {k : CollSig} (hk
   | set => simpa [hkind] using collDistinct_set h hk hkind
   | map => simpa [hkind] using collDistinct_map h hk hkind
   | rangeMap => exact absurd hkind hrm
+
+/-! ## From the semantics' collections to the text's (`Spec.collAts`)
+
+The model's statement is at a collection `k` of the semantics and its key and value sorts; the
+ruled sentence is at a `Spec.CollAt` of the text and at `SortKItem{}` (`itemSorts`). `CollAtRead`
+is what joins the two; under it the model gives the predicate the sentence's image is
+(`collDistinct_at`), and so the sentences (`sat_collDistinct_at`). The library's list, set and map
+are read so at their own names (`collAtRead_builtin`).
+
+**Not proved: that each `CollAt` of `Spec.collAts k` is read so by the semantics of `k`.** No lemma
+joins the two readers. `Spec.collAts` takes the sorts by their `hook{}` attribute and each symbol
+declared with the unit, element or concat hook at the sort's signature (`Spec.hookedAt`), every
+triple of them. The semantics' collections are the library's four and the sorts declared with
+`unit{}`, `element{}` and `concat{}` (`AttrsAgree.colls`, by names only). Nothing read here says
+that a sort of `collAts` carries the three attributes, that a symbol hooked `LIST.unit` at the sort
+is the one its `unit{}` names (two symbols hooked alike at one sort give two `CollAt`s and one
+`CollSig`), that the collection's kind is the sort hook's, or that its key sort is KItem. -/
+
+/-- The text's collection `ca`, at the sort named `S`, is the semantics' collection `k`: the kind
+is the domain's, the sort and the three symbols have the text's names, and the key (for a map, the
+value too) is KItem. -/
+structure CollAtRead (c : Semantics) (ca : Spec.CollAt) (S : String) (k : CollSig) : Prop where
+  mem : k ∈ c.allColls
+  kind : (ca.dom = "LIST.List" ∧ k.kind = .list) ∨ (ca.dom = "SET.Set" ∧ k.kind = .set) ∨
+    (ca.dom = "MAP.Map" ∧ k.kind = .map)
+  sort : c.sortName k.sort = S
+  key : c.sortName k.key = "KItem"
+  val : k.kind = .map → c.sortName (valSort k) = "KItem"
+  unit : c.symName k.unit = ca.unit
+  elem : c.symName k.elem = ca.elem
+  concat : c.symName k.concat = ca.concat
+
+/-- **(2)(c) at a collection of the text, in the standard interpretation**: the predicate the
+image of `Spec.collDistinctAx ca n m` is (`CollDistinctSem.CollDistinctImage`), at a `ca` the
+semantics reads as one of its collections. -/
+theorem collDistinct_at (h : HypModelCore c) {ca : Spec.CollAt} {S : String} {k : CollSig}
+    (hr : CollAtRead c ca S k) :
+    CollDistinct (stdI c) (decide (ca.dom = "LIST.List")) S (itemSorts ca) ca.unit ca.elem ca.concat := by
+  have hm := collDistinctModel c h hr.mem
+  rw [hr.sort, hr.unit, hr.elem, hr.concat] at hm
+  rcases hr.kind with ⟨hd, hk⟩ | ⟨hd, hk⟩ | ⟨hd, hk⟩
+  · have hi : (elemArgs k).map c.sortName = itemSorts ca := by
+      unfold elemArgs itemSorts; rw [hk, hd]; simp [hr.key]
+    simpa [hk, hd, hi] using hm
+  · have hi : (elemArgs k).map c.sortName = itemSorts ca := by
+      unfold elemArgs itemSorts; rw [hk, hd]; simp [hr.key]
+    simpa [hk, hd, hi] using hm
+  · have hi : (elemArgs k).map c.sortName = itemSorts ca := by
+      unfold elemArgs itemSorts; rw [hk, hd]; simp [hr.key, hr.val hk]
+    simpa [hk, hd, hi] using hm
+
+/-- **The sentences of (2)(c) hold in the standard interpretation** at a collection of the text the
+semantics reads as one of its own, for every `n` and `m`: `collDistinctImage` at `stdI`, under its
+hypotheses on the interpretation. -/
+theorem sat_collDistinct_at (h : HypModelCore c) {ca : Spec.CollAt} {S : String} {k : CollSig}
+    (hr : CollAtRead c ca S k) (hD : KoreAML.DefOK (stdI c)) (hceil : stdI c ⊧ᴵ KoreAML.ceilDefItem.pat)
+    (decls : List KoreAML.SymbolDecl) (aliases : List String) (key : String)
+    (hS : ca.S = Spec.namedSort ("Sort" ++ S)) (hSN : SortNamed (stdI c) S) (hKN : SortNamed (stdI c) "KItem")
+    (hu : aliases.contains ca.unit = false) (he : aliases.contains ca.elem = false)
+    (hcc : aliases.contains ca.concat = false) (n m : Nat) :
+    stdI c ⊧ᴵ (KoreAML.trAxiom decls aliases ⟨0, key, Spec.collDistinctAx ca n m⟩).pat :=
+  (collDistinctImage (stdI c) hD hceil decls aliases key ca S hS hSN hKN hu he hcc).mpr (collDistinct_at h hr) n m
+
+/-- The library's list, set and map are read at their own names. -/
+theorem collAtRead_builtin (c : Semantics) {dom : String} {K : CollKind}
+    (hK : (dom = "LIST.List" ∧ K = .list) ∨ (dom = "SET.Set" ∧ K = .set) ∨ (dom = "MAP.Map" ∧ K = .map)) :
+    CollAtRead c ⟨dom, Spec.namedSort ("Sort" ++ c.sortName (builtinColl K).sort), c.symName (builtinColl K).unit,
+      c.symName (builtinColl K).elem, c.symName (builtinColl K).concat⟩ (c.sortName (builtinColl K).sort)
+      (builtinColl K) where
+  mem := List.mem_append_left _ (by rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> decide)
+  kind := by
+    rcases hK with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact .inl ⟨rfl, rfl⟩
+    · exact .inr (.inl ⟨rfl, rfl⟩)
+    · exact .inr (.inr ⟨rfl, rfl⟩)
+  sort := rfl
+  key := by rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> rfl
+  val := fun hm => by rcases hK with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> first | rfl | exact absurd hm (by decide)
+  unit := rfl
+  elem := rfl
+  concat := rfl
 
 end Model
 end Faithful
