@@ -42,10 +42,10 @@ open ConsEntail (sortConstPat arityPat funPrem)
 /-! ## The premises: the images of the ruled sentences, over names -/
 
 /-- `x ∈ ⟦s⟧`, a guard of a sentence's image. -/
-private def mem (x : Nat) (s : String) : KoreAML.P := (⟨x⟩ : EVar) ∈∈ KoreAML.inhOf (sortP s)
+private abbrev mem (x : Nat) (s : String) : KoreAML.P := (⟨x⟩ : EVar) ∈∈ KoreAML.inhOf (sortP s)
 
 /-- `cc(a, b)`. -/
-private def cat (cc : String) (a b : KoreAML.P) : KoreAML.P := KoreAML.appList (symC cc) [a, b]
+private abbrev cat (cc : String) (a b : KoreAML.P) : KoreAML.P := KoreAML.appList (symC cc) [a, b]
 
 /-- A sentence `axiom{R} φ` with the guards `gs` of its free variables: `R` at 1. -/
 private def atR (gs : List KoreAML.P) (φ : KoreAML.P) : KoreAML.P :=
@@ -346,6 +346,138 @@ theorem decomp (L : Laws I S Ks u e cc) (U : UnionLaws I S Ks u e cc clash)
     exact .inr ⟨y, hyS, hiy, U.comm hyS h1 (e1 ▸ hz)⟩
 
 end Sem
+
+/-! ## The laws' fields from the premises
+
+Each reads one premise in a model of definedness, as `CollTerms.laws_of` does. Read so far: (b)'s
+commutativity (`comm_of`), its associativity from right to left (`assocR_of`), and a map's no
+value at a key in common (`mapSharedKey_of`). -/
+
+section Read
+variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {S cc : String}
+
+private theorem memI (hD : DefOK I) {ev : Valuation M} {v : Nat} {s : String} {m : M}
+    (h : InS I s (ev.evalEvar ⟨v⟩)) : (mem v s).interpret I ev m := by
+  rw [KoreAML.interp_member hD]; exact (inS_iff _).mpr h
+
+/-- **`UnionLaws.comm`**, from (b)'s commutativity. -/
+theorem comm_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    (catS : ∀ {a b x}, InS I S a → InS I S b → SymE I cc [a, b] x → InS I S x)
+    (h : I ⊧ᴵ commPrem S cc) {a b x : M} (ha : InS I S a) (hb : InS I S b) (hx : SymE I cc [a, b] x) :
+    SymE I cc [b, a] x := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  have inh : ∀ {a}, InS I S a → Inh I σ a := fun h => (ConsEntail.inS_iff_inh hσ _).mp h
+  obtain ⟨ev, hev⟩ : ∃ ev : Valuation M, ev = listVal [σ, a, b] := ⟨_, rfl⟩
+  have h2 : ev.evalEvar ⟨2⟩ = a := by simp [hev, listVal]
+  have h3 : ev.evalEvar ⟨3⟩ = b := by simp [hev, listVal]
+  have hq := eqPrem_at hD hc hσ hs h ev (by simp [hev, listVal])
+    (fun φ hφ m => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
+      rcases hφ with rfl | rfl
+      · exact memI hD (by rw [h2]; exact ha)
+      · exact memI hD (by rw [h3]; exact hb))
+    (inh ha) x (inh (catS ha hb hx))
+  have h5 := hq.mp (interp_cc.mpr ⟨a, b, KoreAML.interp_evar.mpr h2.symm, KoreAML.interp_evar.mpr h3.symm, hx⟩)
+  obtain ⟨b', a', hb', ha', hx'⟩ := interp_cc.mp h5
+  rw [KoreAML.interp_evar] at hb' ha'
+  rw [hb', ha', h3, h2] at hx'
+  exact hx'
+
+/-- **`UnionLaws.assocR`**, from (b)'s associativity (`CollTerms.assocPrem`), read from right to left. -/
+theorem assocR_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    (catS : ∀ {a b x}, InS I S a → InS I S b → SymE I cc [a, b] x → InS I S x)
+    (h : I ⊧ᴵ assocPrem S cc) {a b c z x : M} (ha : InS I S a) (hb : InS I S b) (hc' : InS I S c)
+    (hz : SymE I cc [b, c] z) (hx : SymE I cc [a, z] x) : ∃ y, SymE I cc [a, b] y ∧ SymE I cc [y, c] x := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  have inh : ∀ {a}, InS I S a → Inh I σ a := fun h => (ConsEntail.inS_iff_inh hσ _).mp h
+  obtain ⟨ev, hev⟩ : ∃ ev : Valuation M, ev = listVal [σ, a, b, c] := ⟨_, rfl⟩
+  have h2 : ev.evalEvar ⟨2⟩ = a := by simp [hev, listVal]
+  have h3 : ev.evalEvar ⟨3⟩ = b := by simp [hev, listVal]
+  have h4 : ev.evalEvar ⟨4⟩ = c := by simp [hev, listVal]
+  have hq := eqPrem_at hD hc hσ hs h ev (by simp [hev, listVal])
+    (fun φ hφ m => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hφ
+      rcases hφ with rfl | rfl | rfl
+      · exact memI hD (by rw [h2]; exact ha)
+      · exact memI hD (by rw [h3]; exact hb)
+      · exact memI hD (by rw [h4]; exact hc'))
+    (inh ha) x (inh (catS ha (catS hb hc' hz) hx))
+  have h5 := hq.mpr (interp_cc.mpr ⟨a, z, KoreAML.interp_evar.mpr h2.symm,
+    interp_cc.mpr ⟨b, c, KoreAML.interp_evar.mpr h3.symm, KoreAML.interp_evar.mpr h4.symm, hz⟩, hx⟩)
+  obtain ⟨y, c'', hy, hc'', hxy⟩ := interp_cc.mp h5
+  obtain ⟨a', b', ha', hb', hy'⟩ := interp_cc.mp hy
+  rw [KoreAML.interp_evar] at ha' hb' hc''
+  rw [hc'', h4] at hxy
+  rw [ha', hb', h2, h3] at hy'
+  exact ⟨y, hy', hxy⟩
+
+/-- **`UnionLaws.noValue` at a map**, from kk:t36-map-concat `[ruling.kore]` (2): two
+concatenations in front of which stand entries of one key have no concatenation. -/
+theorem mapSharedKey_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K V e : String}
+    (elemS : ∀ {xs x}, All2 (fun K a => InS I K a) [K, V] xs → SymE I e xs x → InS I S x)
+    (catS : ∀ {a b x}, InS I S a → InS I S b → SymE I cc [a, b] x → InS I S x)
+    (h : I ⊧ᴵ mapSharedKeyPrem S K V e cc) {k v₁ v₂ i j A B p q x : M} (hk : InS I K k)
+    (hv₁ : InS I V v₁) (hv₂ : InS I V v₂) (hi : SymE I e [k, v₁] i) (hj : SymE I e [k, v₂] j)
+    (hA : InS I S A) (hB : InS I S B) (hp : SymE I cc [i, A] p) (hq : SymE I cc [j, B] q)
+    (hx : SymE I cc [p, q] x) : False := by
+  obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+  have inh : ∀ {a}, InS I S a → Inh I σ a := fun h => (ConsEntail.inS_iff_inh hσ _).mp h
+  have hiS := elemS (.cons hk (.cons hv₁ .nil)) hi
+  have hjS := elemS (.cons hk (.cons hv₂ .nil)) hj
+  have hpS := catS hiS hA hp
+  have hqS := catS hjS hB hq
+  have hxS := catS hpS hqS hx
+  obtain ⟨ev, hev⟩ : ∃ ev : Valuation M, ev = listVal [σ, k, v₁, A, v₂, B] := ⟨_, rfl⟩
+  have h1 : ev.evalEvar ⟨1⟩ = σ := by simp [hev, listVal]
+  have h2 : ev.evalEvar ⟨2⟩ = k := by simp [hev, listVal]
+  have h3 : ev.evalEvar ⟨3⟩ = v₁ := by simp [hev, listVal]
+  have h4 : ev.evalEvar ⟨4⟩ = A := by simp [hev, listVal]
+  have h5 : ev.evalEvar ⟨5⟩ = v₂ := by simp [hev, listVal]
+  have h6 : ev.evalEvar ⟨6⟩ = B := by simp [hev, listVal]
+  have h1e : ∀ a, (Pattern.evar ⟨1⟩ : KoreAML.P).interpret I ev a ↔ a = σ := fun a => by
+    rw [KoreAML.interp_evar, h1]
+  have hm := h ev x
+  unfold mapSharedKeyPrem atR at hm
+  rw [interpret_impl] at hm
+  have hm2 := hm (KoreAML.interp_conjList fun w hw => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl
+    · unfold KoreAML.sortGuard
+      rw [KoreAML.interp_member hD, KoreAML.interp_sortsDomain, h1]; exact hs
+    · exact memI hD (by rw [h2]; exact hk)
+    · exact memI hD (by rw [h3]; exact hv₁)
+    · exact memI hD (by rw [h4]; exact hA)
+    · exact memI hD (by rw [h5]; exact hv₂)
+    · exact memI hD (by rw [h6]; exact hB))
+  rw [KoreAML.interp_equal hD] at hm2
+  have hm3 := (hm2 x).mpr (by rw [KoreAML.interp_inhOf_of h1e]; exact inh hxS)
+  rw [KoreAML.interp_sNot] at hm3
+  have el : ∀ {n : Nat} {v w : M}, ev.evalEvar ⟨n⟩ = v → SymE I e [k, v] w →
+      (KoreAML.appList (symC e) [.evar ⟨2⟩, .evar ⟨n⟩]).interpret I ev w := fun hn hw => by
+    refine (interp_symList e _ [ev.evalEvar ⟨2⟩, ev.evalEvar ⟨_⟩]
+      (.cons (fun _ => KoreAML.interp_evar) (.cons (fun _ => KoreAML.interp_evar) .nil)) _).mpr ?_
+    rw [h2, hn]; exact hw
+  refine hm3.1 ((KoreAML.interp_sCeil hD hc (hσ ev) h1e hs hs ?_ x).mpr ⟨⟨x, ?_⟩, inh hxS⟩)
+  · intro a ha
+    obtain ⟨p', q', hp', hq', hx'⟩ := interp_cc.mp ha
+    obtain ⟨i', A', hi', hA', hp''⟩ := interp_cc.mp hp'
+    obtain ⟨j', B', hj', hB', hq''⟩ := interp_cc.mp hq'
+    rw [KoreAML.interp_evar] at hA' hB'
+    have hi'' := (interp_symList e _ [ev.evalEvar ⟨2⟩, ev.evalEvar ⟨3⟩]
+      (.cons (fun _ => KoreAML.interp_evar) (.cons (fun _ => KoreAML.interp_evar) .nil)) _).mp hi'
+    have hj'' := (interp_symList e _ [ev.evalEvar ⟨2⟩, ev.evalEvar ⟨5⟩]
+      (.cons (fun _ => KoreAML.interp_evar) (.cons (fun _ => KoreAML.interp_evar) .nil)) _).mp hj'
+    rw [h2, h3] at hi''
+    rw [h2, h5] at hj''
+    rw [hA', h4] at hp''
+    rw [hB', h6] at hq''
+    exact inh (catS (catS (elemS (.cons hk (.cons hv₁ .nil)) hi'') hA hp'')
+      (catS (elemS (.cons hk (.cons hv₂ .nil)) hj'') hB hq'') hx')
+  · exact interp_cc.mpr ⟨p, q, interp_cc.mpr ⟨i, A, el h3 hi, KoreAML.interp_evar.mpr h4.symm, hp⟩,
+      interp_cc.mpr ⟨j, B, el h5 hj, KoreAML.interp_evar.mpr h6.symm, hq⟩, hx⟩
+
+end Read
 
 end CollAxSetMap
 end KCore
