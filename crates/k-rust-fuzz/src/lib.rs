@@ -209,7 +209,21 @@ pub fn build_identity() -> String {
 /// first case, and every compared end must be data in both definitions, so no reported class of
 /// a differential campaign moves. No golden campaign sets `comparable`, so the fingerprints are
 /// re-pinned with the same digests.
-pub const ENGINE_VERSION: u32 = 9;
+///
+/// Version 10 (undefined ends, ruling of 2026-11-26): a clean undefined step's configuration,
+/// the one before the step, is an end, compared as a `stuck` one is, since its rule enters the
+/// theory restricted to the instances whose result has a value and the configuration has no
+/// successor (`kk:t02-step-successors` `[ruling.kore]` (3)). So differential classes the
+/// proposers read move: a mutant whose step is undefined where the baseline stops is no kill
+/// (it was a removed end, which ended the campaign) and its pair is classed as the stop is
+/// (`stuck` or `miss` where it was `undefined`); two sides undefined at different
+/// configurations kill where they agreed; the one-path re-run happens only where an end could
+/// still be removed; a side with an undefined step in a definition without data is complete,
+/// its ends not data, where it was incomplete. Under `comparable-end` a hit whose program's run
+/// ends some path in an undefined step from a configuration that is not data moves back to
+/// `unsupported` (`end-not-comparable:end-not-data`). Version 9 reports of such campaigns hold
+/// verdicts that do not hold now.
+pub const ENGINE_VERSION: u32 = 10;
 
 #[cfg(test)]
 mod release_tests {

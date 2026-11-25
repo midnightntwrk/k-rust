@@ -140,7 +140,12 @@ pub enum OutcomeClass {
     /// A `timeout` or `cancelled` halt, a cancellation or step deadline that ended the run as an
     /// `Err`, or the per-case safety limit.
     Timeout,
-    /// A `trivial` halt: an undefined step.
+    /// A `trivial` halt: an undefined step, a rule applied whose result has no value, so that
+    /// the configuration before it has no successor. A run's own class keeps it apart from
+    /// `stuck` (no rule applied) and `miss`, since that is how the run stopped; a differential
+    /// pair compares the configuration as an end, reads the step as the stop at it, and is
+    /// `undefined` only when the mutant's initial state has no instance
+    /// (`target::differential`).
     Undefined,
     /// `unsupported-hook`, `simplification-error`, `indeterminate`, `vacuous` after depth 0, an
     /// `Err` result other than a clock stop or a refused state, a leaf unclean for a reason other
@@ -354,8 +359,13 @@ pub struct LeafReport {
     /// Why the leaf is not clean. Sorted, each reason once; a clean leaf holds none but
     /// [`UncleanReason::NaturalEndUndecided`].
     pub unclean: Vec<UncleanReason>,
-    /// The leaf is a clean `stuck` leaf that matches the normal-termination pattern with empty
-    /// constraints.
+    /// The leaf is a clean `stuck` leaf (or one at the campaign's stop) that matches the
+    /// normal-termination pattern with empty constraints, or an undefined step unclean for
+    /// nothing but its halt that matches it so: the differential compares an undefined step's
+    /// configuration as an end ([`Self::is_compared_end`]), and whether a final configuration is
+    /// a natural end is a property of the configuration. Every one-run judgement reads it only
+    /// on a clean leaf, which an undefined step never is, but for whether some path ends
+    /// naturally (`target::no_path_ends_naturally`), which reads it on undefined steps too.
     pub natural_end: bool,
     /// For each extra matcher passed to `Executor::run`, in order: the leaf matches it with
     /// empty constraints. Judged on every end leaf (`stuck`, `trivial` or `terminal`; a leaf cut
@@ -412,10 +422,52 @@ pub struct LeafReport {
 
 impl LeafReport {
     /// Whether the leaf is an end of the system the case runs: a `stuck` leaf, or a leaf at the
-    /// campaign's stop ([`Self::stop_end`]). Clean or not; an undefined step is no end.
+    /// campaign's stop ([`Self::stop_end`]). Clean or not. An undefined step is not one here,
+    /// since a run's class tells it apart (`undefined`); the end comparisons read it as one
+    /// ([`Self::is_compared_end`]).
     #[must_use]
     pub fn is_end(&self) -> bool {
         self.halt == HaltReasonOutput::Stuck || self.stop_end
+    }
+
+    /// Whether the leaf is an undefined step (`trivial`): a rule applied to its configuration,
+    /// which exists, and every rule of that priority that applies has a result with no value
+    /// there. Clean or not.
+    #[must_use]
+    pub fn is_undefined_step(&self) -> bool {
+        self.halt == HaltReasonOutput::Trivial
+    }
+
+    /// Whether the leaf's configuration is compared as a final configuration of its run: an end
+    /// ([`Self::is_end`]) or an undefined step ([`Self::is_undefined_step`]). An undefined step's
+    /// configuration exists and has no successor: the step's rule enters the theory restricted
+    /// to the instances whose result has a value (the result restriction of the step's
+    /// semantics), so where its result has none the configuration is kept and the rule gives it
+    /// no successor, and the closure gives it no successor by any other rule. The campaign's
+    /// runs are strict, so a step whose successors depend on whether such a rule keeps the
+    /// rules of a larger priority number from being tried halts at that open point
+    /// (`halt-open-point`) instead of being an undefined step; an undefined step the backend
+    /// reports has no successor under every reading. The differential's sets of ends and the
+    /// comparable judgement compare such a configuration exactly as they compare a `stuck`
+    /// one, while a run's own class keeps them apart (`undefined` against `stuck` or `miss`).
+    #[must_use]
+    pub fn is_compared_end(&self) -> bool {
+        self.is_end() || self.is_undefined_step()
+    }
+
+    /// Whether the leaf is a compared end ([`Self::is_compared_end`]) that is clean: a clean end,
+    /// or an undefined step unclean for nothing but its halt (and perhaps an undecided natural
+    /// end). Such an undefined step's configuration is decided and exists, since an undecided or
+    /// not ceil-free state is a reason beyond the halt; in particular a step undefined only
+    /// under a condition its leaf carries as a constraint is never one, so no instance on which
+    /// the step is defined enters a set of ends.
+    #[must_use]
+    pub fn is_clean_compared_end(&self) -> bool {
+        if self.is_undefined_step() {
+            !self.unclean_beyond_halt()
+        } else {
+            self.is_end() && self.is_clean()
+        }
     }
 
     /// Whether the leaf is clean (ARCHITECTURE 5.2).

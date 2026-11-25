@@ -2126,7 +2126,8 @@ fn witness_case(detail: HitDetail) -> WitnessCase {
 /// The facts a witness rests on: the clean-leaf facts of its target, and for a differential
 /// witness the conditions of ARCHITECTURE 4.3 for its kind of kill (with D15's requirement that
 /// every end of the complete side be data). An end is a clean, decided `stuck` leaf, natural or
-/// not (`final`); an undefined step is no end (FZ-DIFFEND).
+/// not (`final`), or a clean undefined step, at the configuration before it (FZ-DIFFEND as
+/// amended by the ruling of 2026-11-26).
 fn witness_facts(base: &[String], kind: Option<KillKind>) -> Vec<String> {
     let extra: &[&str] = match kind {
         None => &[],

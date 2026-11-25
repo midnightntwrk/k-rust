@@ -22,8 +22,8 @@ use k_rust_fuzz::{
 };
 use num_bigint::BigInt;
 use support::{
-    CLAIMSTEP, CLAIMSTEP_PARTIAL, CLAIMSTEP_PRESERVES, CLAIMSTEP_TOTAL, COIN, COIN_KILL,
-    COIN_LAYOUT, COIN_PRIO, COIN_SWAPPED, DIA, DIA_M, DIAMOND, DIAMOND_PLUS, Fixture,
+    CLAIMSTEP, CLAIMSTEP_PARTIAL, CLAIMSTEP_PRESERVES, CLAIMSTEP_SHIFTED, CLAIMSTEP_TOTAL, COIN,
+    COIN_KILL, COIN_LAYOUT, COIN_PRIO, COIN_SWAPPED, DIA, DIA_M, DIAMOND, DIAMOND_PLUS, Fixture,
     IMP_ADD_BECOMES_SUB, IMP_ADD_COMMUTED, IMP_AND_TRUE_IGNORES_RHS, IMP_DECL_ALLOWS_REDECLARATION,
     IMP_DIFF, IMP_DIV_GUARD_DROPPED, INIT, INIT_C, INIT_M, INIT_MACRO, KPLACE, KPLACE_M, LIST_ROW,
     LIST_ROW_M, MAC, MAC_KILL, OV, OV_INTS, OV_PREPEND, OV_SIZE, OWISE, OWISE_M, OWISE_X,
@@ -333,12 +333,15 @@ fn hole_text(case: &k_rust_fuzz::report::WitnessCase, name: &str) -> Value {
 }
 
 #[test]
-fn an_undefined_step_where_the_baseline_stops_is_a_confirmed_removed_end() {
+fn an_undefined_step_where_the_baseline_stops_is_no_kill() {
     // TRIAL2 B-T1, `div-guard-dropped` on `primes`: with I = 0, `q = n/i;` leaves `2 / 0`, to
     // which no baseline rule applies (an abnormal stop), while the mutant's division rule
-    // applies and its result `2 /Int 0` is undefined. The mutant's set of final configurations
-    // is empty, so the baseline's stop is an end the mutant removed. The default mode (one
-    // path) decides it.
+    // applies and its result `2 /Int 0` is undefined. The mutant's rule enters the theory
+    // restricted to the instances whose result has a value, so the configuration holding
+    // `2 / 0` exists and has no successor in the mutant too: both sides end there, and the case
+    // is no kill (ruling of 2026-11-26; before it, a removed end). The pair's class reads the
+    // mutant's undefined step as the stop at its configuration, `stuck`, as the baseline's is.
+    // The other cases divide by a nonzero `I` and end alike on both sides.
     let report = Campaign::new(trial_spec(
         &IMP_DIFF,
         &IMP_DIV_GUARD_DROPPED,
@@ -354,24 +357,18 @@ fn an_undefined_step_where_the_baseline_stops_is_a_confirmed_removed_end() {
         "{:?}",
         report.engine_defects
     );
-    let witness = report
-        .witness()
-        .unwrap_or_else(|| panic!("a kill, not {:?}", report.outcome));
-    assert_eq!(witness.label, HitLabel::Hit);
-    for case in [Some(&witness.first), witness.shrunk.as_ref()]
-        .into_iter()
-        .flatten()
-    {
-        assert_eq!(case.kill, Some(KillKind::RemovedEnd));
-        assert_eq!(case.reaching.role, DefinitionRole::Baseline);
-        assert_eq!(hole_text(case, "I"), Value::Int(BigInt::from(0)));
-        let baseline_end = &case.sides[0].final_configurations
-            [usize::try_from(case.reaching.leaf.expect("a leaf")).expect("fits")];
-        assert!(
-            baseline_end.contains("Slsh"),
-            "the baseline stops at the division: {baseline_end}"
-        );
-    }
+    assert!(
+        report.no_witness().is_some(),
+        "no kill, not {:?}",
+        report.outcome
+    );
+    assert_eq!(report.totals.classes.get(&OutcomeClass::Hit), None);
+    assert_eq!(report.totals.classes.get(&OutcomeClass::Undefined), None);
+    assert!(
+        report.totals.classes.get(&OutcomeClass::Stuck) >= Some(&1),
+        "{:?}",
+        report.totals.classes
+    );
     // GUIDE-USABILITY 7 (FZ-ENGINE-R4): the coverage is the mutant's, and a rule the baseline
     // shares (the same unique id) is named where the baseline writes it, in `imp.k`; only the
     // edited division rule, which the baseline lacks, is named in the mutant's file.
@@ -386,22 +383,62 @@ fn an_undefined_step_where_the_baseline_stops_is_a_confirmed_removed_end() {
     assert!(sources("imp-div-guard-dropped.k") <= 1, "{names:?}");
 }
 
+/// The claim pair with an undefined step one step later: on `go(0)` the baseline stops at
+/// `<k> go(0) </k> <out> 0 </out>` (and on `go(N)`, `N =/= 0`, ends with `10 /Int N` in
+/// `<out>`), while the shifted mutant first writes 1 to `<out>` and its step at
+/// `<k> go(N) </k> <out> 1 </out>` is undefined on every input.
+fn shifted_spec(paths: PathMode) -> CampaignSpec {
+    let mut spec = spec_on(&CLAIMSTEP, &CLAIMSTEP_SHIFTED, "claimstep/go.pgm", None);
+    spec.holes[0] = int_hole("N", "claimstep/go.pgm", "5", "5", 9);
+    spec.proposers.explicit = vec![int_assignment(&[("N", 0)])];
+    spec.options.paths = paths;
+    spec
+}
+
+/// An undefined step at another configuration than the baseline's ends kills (ruling of
+/// 2026-11-26): the shifted mutant ends at the configuration holding 1 in `<out>`, which has no
+/// successor, where the baseline ends elsewhere (with 0 there on `go(0)`). The mutant's end is
+/// an added end, the witness in both modes, confirmed, and it shrinks to `N = 0`.
+#[test]
+fn an_undefined_step_at_another_configuration_is_a_confirmed_added_end() {
+    for paths in [PathMode::OnePath, PathMode::AllPaths] {
+        let report = Campaign::new(shifted_spec(paths))
+            .expect("valid")
+            .run(Budget::Cases(8), None);
+        assert!(
+            report.engine_defects.is_empty(),
+            "{paths:?}: {:?}",
+            report.engine_defects
+        );
+        let witness = report
+            .witness()
+            .unwrap_or_else(|| panic!("{paths:?}: a kill, not {:?}", report.outcome));
+        assert_eq!(witness.label, HitLabel::Hit);
+        assert_eq!(witness.first.kill, Some(KillKind::AddedEnd), "{paths:?}");
+        assert_eq!(witness.first.reaching.role, DefinitionRole::Mutant);
+        let least = witness.shrunk.as_ref().unwrap_or(&witness.first);
+        assert_eq!(hole_text(least, "N"), Value::Int(BigInt::from(0)));
+        let [baseline, mutant] = witness.first.sides.as_slice() else {
+            panic!("two sides: {:?}", witness.first.sides);
+        };
+        let end = &mutant.final_configurations
+            [usize::try_from(witness.first.reaching.leaf.expect("a leaf")).expect("fits")];
+        assert!(end.contains(r#"\dv{SortInt{}}("1")"#), "{paths:?}: {end}");
+        assert_eq!(mutant.halts, [k_rust::backend::HaltReasonOutput::Trivial]);
+        assert_eq!(baseline.halts, [k_rust::backend::HaltReasonOutput::Stuck]);
+        assert!(!baseline.final_configurations.contains(end), "{paths:?}");
+    }
+}
+
 /// Each witness side records its run's work and, at an undefined step, the rule whose step is
-/// undefined (FZ-COMPARABLE-B, S4 and S5): `div-guard-dropped`'s mutant takes its division rule
-/// at `2 / 0`, whose result is undefined, so its one leaf is `trivial` and names that rule, while
+/// undefined (FZ-COMPARABLE-B, S4 and S5): the shifted claim mutant takes its rule `div` at
+/// `div(0)`, whose result is undefined, so its one leaf is `trivial` and names that rule, while
 /// the baseline's stuck leaf names none.
 #[test]
 fn a_witness_names_each_sides_work_and_the_rule_of_an_undefined_step() {
-    let report = Campaign::new(trial_spec(
-        &IMP_DIFF,
-        &IMP_DIV_GUARD_DROPPED,
-        "imp-diff/primes.imp",
-        primes_holes(),
-        vec![int_assignment(&[("I", 0)])],
-        PathMode::OnePath,
-    ))
-    .expect("valid")
-    .run(Budget::Cases(8), None);
+    let report = Campaign::new(shifted_spec(PathMode::OnePath))
+        .expect("valid")
+        .run(Budget::Cases(8), None);
     let witness = report
         .witness()
         .unwrap_or_else(|| panic!("a kill, not {:?}", report.outcome));
@@ -445,13 +482,16 @@ fn an_accepting_filter_gives_the_unfiltered_report() {
             Ok(())
         }
     }
+    // `and-true-ignores-rhs` on `primes` at TRIAL2 item 5's kill, which shrinks
+    // (`shrinking_revisits_every_hole_and_ends_at_m_1`); `div-guard-dropped`'s undefined step,
+    // which this test used before, is no kill since the ruling of 2026-11-26.
     let spec = || {
         trial_spec(
             &IMP_DIFF,
-            &IMP_DIV_GUARD_DROPPED,
+            &IMP_AND_TRUE_IGNORES_RHS,
             "imp-diff/primes.imp",
             primes_holes(),
-            vec![int_assignment(&[("I", 0), ("M", 7)])],
+            vec![int_assignment(&[("M", 8), ("N", 8), ("I", 1), ("T", 0)])],
             PathMode::OnePath,
         )
     };
@@ -482,7 +522,7 @@ fn an_accepting_filter_gives_the_unfiltered_report() {
 }
 
 #[test]
-fn an_undefined_redeclaration_where_the_baseline_stops_is_killed() {
+fn an_undefined_redeclaration_where_the_baseline_stops_is_no_kill() {
     // TRIAL2 item 7, `decl-allows-redeclaration` on `sum` with the `Id` hole: `int n, n;`
     // stops on the baseline (the declaration rule requires a fresh name) and is an undefined
     // step on the mutant (the map `n |-> 0` joined with a map that already binds `n`).
@@ -519,11 +559,21 @@ fn an_undefined_redeclaration_where_the_baseline_stops_is_killed() {
         "{:?}",
         report.engine_defects
     );
-    let witness = report
-        .witness()
-        .unwrap_or_else(|| panic!("a kill, not {:?}", report.outcome));
-    assert_eq!(witness.first.kill, Some(KillKind::RemovedEnd));
-    assert_eq!(hole_text(&witness.first, "V"), token("n"));
+    // Both sides end at the configuration before the second declaration of `n`: the baseline
+    // because no rule applies, the mutant because its rule's result has no value there, so
+    // that configuration has no successor in either. No kill (ruling of 2026-11-26; before it, a
+    // removed end), and the pair's class is the stop's.
+    assert!(
+        report.no_witness().is_some(),
+        "no kill, not {:?}",
+        report.outcome
+    );
+    assert_eq!(report.totals.classes.get(&OutcomeClass::Undefined), None);
+    assert!(
+        report.totals.classes.get(&OutcomeClass::Stuck) >= Some(&1),
+        "{:?}",
+        report.totals.classes
+    );
 }
 
 #[test]
@@ -596,10 +646,12 @@ fn single_paths_that_differ_inside_one_set_of_ends_are_never_killed() {
 
 #[test]
 fn an_undefined_step_that_contradicts_a_claim_is_no_evidence() {
-    // The baseline stops on `go(0)`. Each mutant's step on `go(0)` is undefined: without a claim
-    // (a removed end), against a `total` claim and against a `preserves-definedness` claim.
-    // A contradicted claim makes the mutant's theory inconsistent on that input, so its empty
-    // set of ends is no evidence: the case is `unsupported`, never a kill.
+    // The baseline stops on `go(0)`. Each claim mutant's step on `go(0)` is undefined: without
+    // a claim, against a `total` claim and against a `preserves-definedness` claim. Without a
+    // claim it is no kill: the mutant ends at `go(0)` as the baseline does (ruling of
+    // 2026-11-26; before it, a removed end); the shifted mutant, undefined at `div(0)`, kills.
+    // A contradicted claim makes the mutant's theory inconsistent on that input, so its ends
+    // are no evidence: the case is `unsupported`, never a kill.
     let explicit = || {
         vec![BTreeMap::from([(
             "N".to_owned(),
@@ -607,19 +659,30 @@ fn an_undefined_step_that_contradicts_a_claim_is_no_evidence() {
         )])]
     };
     for paths in [PathMode::OnePath, PathMode::AllPaths] {
-        let mut killed = spec_on(&CLAIMSTEP, &CLAIMSTEP_PARTIAL, "claimstep/go.pgm", None);
-        killed.holes[0] = int_hole("N", "claimstep/go.pgm", "5", "5", 9);
-        killed.proposers.explicit = explicit();
-        killed.options.paths = paths;
-        let report = Campaign::new(killed.clone())
+        let mut agreeing = spec_on(&CLAIMSTEP, &CLAIMSTEP_PARTIAL, "claimstep/go.pgm", None);
+        agreeing.holes[0] = int_hole("N", "claimstep/go.pgm", "5", "5", 9);
+        agreeing.proposers.explicit = explicit();
+        agreeing.options.paths = paths;
+        let report = Campaign::new(agreeing.clone())
+            .expect("valid")
+            .run(Budget::Cases(32), None);
+        assert!(
+            report.no_witness().is_some(),
+            "{paths:?}: no kill, not {:?}",
+            report.outcome
+        );
+        assert_eq!(report.totals.classes.get(&OutcomeClass::Hit), None);
+        let mut shifted = agreeing.clone();
+        shifted.definitions.mutant = Some(Arc::new(CLAIMSTEP_SHIFTED.compiled().definition()));
+        let report = Campaign::new(shifted)
             .expect("valid")
             .run(Budget::Cases(4), None);
         let witness = report
             .witness()
             .unwrap_or_else(|| panic!("{paths:?}: a kill, not {:?}", report.outcome));
-        assert_eq!(witness.first.kill, Some(KillKind::RemovedEnd), "{paths:?}");
+        assert_eq!(witness.first.kill, Some(KillKind::AddedEnd), "{paths:?}");
         for mutant in [&CLAIMSTEP_TOTAL, &CLAIMSTEP_PRESERVES] {
-            let mut spec = killed.clone();
+            let mut spec = agreeing.clone();
             spec.definitions.mutant = Some(Arc::new(mutant.compiled().definition()));
             let report = Campaign::new(spec)
                 .expect("valid")

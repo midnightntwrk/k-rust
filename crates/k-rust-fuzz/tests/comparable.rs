@@ -313,11 +313,12 @@ fn undefined_step_campaigns(
 }
 
 /// `go(1)` takes an undefined step from `<k> step(1) </k> <log> g(1) </log> <out> 0 </out>`:
-/// ground, with no path condition, and existing (`g` is total), though `g(1)` is no value. An
-/// undefined step is no end and its term is never compared, and the definition has data, so the
-/// run is comparable with the empty set of ends (kink27 FUZZ-UNDEF-P3).
+/// ground, with no path condition, and existing (`g` is total), though `g(1)` is no value. The
+/// configuration before an undefined step has no successor and is compared as an end, by its
+/// term (ruling of 2026-11-26), so the run is refused `end-not-data` as a stop at that
+/// configuration would be; before the ruling it was comparable with the empty set of ends.
 #[test]
-fn an_undefined_step_from_a_configuration_that_exists_is_comparable() {
+fn an_undefined_step_from_a_configuration_that_is_not_data_is_not_comparable() {
     let (off, on) = undefined_step_campaigns(
         &support::COMPARABLE_UNDEFINED,
         "comparable/undefined-go.pgm",
@@ -326,16 +327,15 @@ fn an_undefined_step_from_a_configuration_that_exists_is_comparable() {
     assert!(witness_found(&off), "{}", json(&off));
     assert_eq!(
         witness_comparable(&off),
-        json!({"holds": true, "reasons": []})
+        json!({"holds": false, "reasons": ["end-not-data"]})
     );
-    assert!(witness_found(&on), "{}", json(&on));
+    refused_for(&on, "end-not-comparable:end-not-data");
 }
 
 /// `go(1)` takes a decided undefined step from a configuration that exists, in a definition
 /// without data (`unapplied.k`, an equation between two `List` constructions the evaluator never
-/// applies): that no rule gives a defined successor rests on constructors and collections being
-/// distinct normal forms, which is the definition's meaning only when it has data, so the run is
-/// refused `end-not-data` (kink27 FUZZ-UNDEF-P3 review, finding 1).
+/// applies), where no term is data, so the run is refused `end-not-data`, as a stop at that
+/// configuration would be.
 #[test]
 fn an_undefined_step_of_a_definition_without_data_is_not_comparable() {
     let (off, on) = undefined_step_campaigns(
@@ -353,9 +353,9 @@ fn an_undefined_step_of_a_definition_without_data_is_not_comparable() {
 
 /// The witness of an all-paths campaign on `program` of `fixture` as written, for an `any-state`
 /// match of `pattern`. The target reads no data end, so the case's own run of every path is the
-/// run its witness's comparable judgement reads, and that run does not judge whether the
-/// definition has data: the judgement decides it on the case's executor when some leaf is an
-/// undefined step (`conditions_here`, the route of kink-flow's pattern job).
+/// run its witness's comparable judgement reads, and that run does not judge its ends as data:
+/// the judgement does, on the case's executor, for every end, an undefined step's included
+/// (`conditions_here`, the route of kink-flow's pattern job).
 fn undefined_step_pattern_campaign(
     fixture: &'static support::Fixture,
     program: &str,
@@ -373,10 +373,12 @@ fn undefined_step_pattern_campaign(
     )
 }
 
-/// The own-run route of [`an_undefined_step_from_a_configuration_that_exists_is_comparable`]:
-/// an `any-state` match of `step(_)` on `go(1)` of the definition with data is comparable.
+/// The own-run route of
+/// [`an_undefined_step_from_a_configuration_that_is_not_data_is_not_comparable`]: an
+/// `any-state` match of `step(_)` on `go(1)` of the definition with data is `end-not-data`,
+/// since the run's undefined step is from a configuration holding `g(1)`.
 #[test]
-fn an_any_state_hit_whose_run_takes_an_undefined_step_in_a_definition_with_data_is_comparable() {
+fn an_any_state_hit_whose_run_takes_an_undefined_step_from_no_data_is_not_comparable() {
     let report = undefined_step_pattern_campaign(
         &support::COMPARABLE_UNDEFINED,
         "comparable/undefined-go.pgm",
@@ -385,7 +387,7 @@ fn an_any_state_hit_whose_run_takes_an_undefined_step_in_a_definition_with_data_
     assert!(witness_found(&report), "{}", json(&report));
     assert_eq!(
         witness_comparable(&report),
-        json!({"holds": true, "reasons": []})
+        json!({"holds": false, "reasons": ["end-not-data"]})
     );
 }
 

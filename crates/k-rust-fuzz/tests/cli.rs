@@ -31,7 +31,7 @@ use k_rust_fuzz::{
     values::{Constraints, GenerationBounds},
 };
 use support::{
-    COIN, COIN_KILL, COIN_LAYOUT, Fixture, HALTCAUSE, IMP, IMP_DIFF, IMP_DIV_GUARD_DROPPED,
+    CLAIMSTEP, CLAIMSTEP_SHIFTED, COIN, COIN_KILL, COIN_LAYOUT, Fixture, HALTCAUSE, IMP, IMP_DIFF,
     R3_PLAINQ, R3_PLAINQ_M,
 };
 
@@ -376,9 +376,27 @@ fn a_replayed_witness_reproduces_its_class_and_final_configuration() {
     }
 }
 
-/// The guide's `krust fuzz` kill: IMP's `primes` with four holes against the mutant that drops
-/// the division's guard, whose witness is shrunk, has a krun line per side and names the
-/// mutant's undefined step's rule.
+/// A kill by an undefined step: the claim baseline against the shifted mutant, whose step is
+/// undefined on every input at another configuration than every baseline end (ruling of
+/// 2026-11-26: the configuration before an undefined step is an end). Its witness starts at the
+/// anchor `go(5)`, is shrunk to `go(0)`, has a krun line per side and names the mutant's
+/// undefined step's rule.
+const CLAIM_CAMPAIGN: &str = r#"
+definition = "imp-kompiled"
+mutant = "mutant-kompiled"
+program = "go.pgm"
+seed = 0
+cases = 20
+
+[[hole]]
+name = "N"
+sort = "Int"
+find = "5"
+literal = "5"
+range = { min = 0, max = 9 }
+"#;
+
+/// The guide's `krust fuzz` campaign: IMP's `primes` with four holes, against a mutant.
 const PRIMES_CAMPAIGN: &str = r#"
 definition = "imp-kompiled"
 mutant = "mutant-kompiled"
@@ -431,14 +449,14 @@ fn witness_tampers() -> [(&'static str, Tamper, &'static str); 10] {
                 let program = w["shrunk"]["program"]
                     .as_str()
                     .unwrap()
-                    .replace("m = 0;", "m = 7;");
+                    .replace("go(0)", "go(7)");
                 w["shrunk"]["program"] = program.into();
             },
             "shrunk witness: not reproduced\n  the instantiated program differs",
         ),
         (
             "first-program",
-            |w| w["first"]["program"] = "int x;".into(),
+            |w| w["first"]["program"] = "go(8)".into(),
             "first witness: not reproduced\n  the instantiated program differs",
         ),
         (
@@ -461,8 +479,8 @@ fn witness_tampers() -> [(&'static str, Tamper, &'static str); 10] {
         ),
         (
             "work",
-            |w| w["shrunk"]["sides"][0]["work"] = 1.into(),
-            "the work of side 0 differs: the witness has 1, the replay ",
+            |w| w["shrunk"]["sides"][0]["work"] = 999.into(),
+            "the work of side 0 differs: the witness has 999, the replay ",
         ),
         (
             "clean-leaf-facts",
@@ -486,8 +504,8 @@ fn witness_tampers() -> [(&'static str, Tamper, &'static str); 10] {
         ),
         (
             "steps",
-            |w| w["first"]["steps"] = 1.into(),
-            "the step count differs: the witness has 1, the replay ",
+            |w| w["first"]["steps"] = 99.into(),
+            "the step count differs: the witness has 99, the replay ",
         ),
     ]
 }
@@ -498,18 +516,18 @@ fn witness_tampers() -> [(&'static str, Tamper, &'static str); 10] {
 /// (`repaired-from`) may differ.
 #[test]
 fn a_replay_compares_the_whole_witness() {
-    let primes = IMP_DIFF.program("imp-diff/primes.imp").text;
+    let go = CLAIMSTEP.program("claimstep/go.pgm").text;
     let directory = workspace(
         "replay-whole",
         &[
-            ("imp-kompiled", &IMP_DIFF),
-            ("mutant-kompiled", &IMP_DIV_GUARD_DROPPED),
+            ("imp-kompiled", &CLAIMSTEP),
+            ("mutant-kompiled", &CLAIMSTEP_SHIFTED),
         ],
-        &[("primes.imp", primes), ("primes.toml", PRIMES_CAMPAIGN)],
+        &[("go.pgm", go), ("claim.toml", CLAIM_CAMPAIGN)],
     );
     let found = krust_fuzz(
         &directory,
-        &["--campaign", "primes.toml", "--witness", "witness.json"],
+        &["--campaign", "claim.toml", "--witness", "witness.json"],
     );
     assert_eq!(found.status.code(), Some(0), "{}", text(&found.stdout));
     let recorded: serde_json::Value =
@@ -1969,6 +1987,13 @@ fn a_witness_of_an_older_report_version_is_refused_by_its_version() {
     if previous == 9 {
         assert!(
             stderr.contains("relative to that file") && stderr.contains("k-rust-fuzz build"),
+            "{stderr}"
+        );
+    }
+    if (10..=15).contains(&previous) {
+        assert!(
+            stderr
+                .contains("the configuration before a clean undefined step is a differential end"),
             "{stderr}"
         );
     }

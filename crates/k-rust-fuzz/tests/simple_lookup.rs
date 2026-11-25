@@ -18,7 +18,6 @@ use k_rust_fuzz::{
     Budget, CallerIdentity, Campaign, CampaignSpec, CaseOptions, Definitions, HoleDecl,
     HoleLocation, OutcomeClass, ProgramInput, ProgramSource, ProposerConfig, SpanAddress, Target,
     TargetKind,
-    report::KillKind,
     spec::{CompiledDefinition, DEFAULT_REJECTION_CAP, ProgramText},
     target::DifferentialTarget,
     values::{Constraints, GenerationBounds, IntRange, Value},
@@ -65,11 +64,12 @@ fn int_hole(name: &str, find: &str, literal: &str) -> HoleDecl {
 
 /// TRIAL3's `arith-holes` template against `div-guard-dropped`, reduced to two cases: the
 /// anchors (`a = 17, b = 5`), which both definitions run to the same end, and TRIAL3's witness
-/// (`a = 0, b = 0`). There the baseline is stuck at `0 / 0` and the mutant takes the step to
-/// the undefined `0 /Int 0`: the baseline's end is removed, a kill. Both cases are judged; no
-/// lookup leaves a baseline incomplete.
+/// (`a = 0, b = 0`). There the baseline is stuck at `0 / 0` and the mutant's step to the
+/// undefined `0 /Int 0` gives that configuration no successor: both sides end there, so it is
+/// no kill (ruling of 2026-11-26; before it, the baseline's end was read as removed, a kill).
+/// Both cases are judged; no lookup leaves a baseline incomplete.
 #[test]
-fn div_guard_dropped_is_killed_on_the_arith_template() {
+fn div_guard_dropped_is_no_kill_on_the_arith_template() {
     assert_eq!(SIMPLE.matches(DIVISION).count(), 1);
     let baseline = compile(SIMPLE);
     let mutant = compile(&SIMPLE.replace(DIVISION, "rule I1 / I2 => I1 /Int I2\n"));
@@ -128,25 +128,13 @@ fn div_guard_dropped_is_killed_on_the_arith_template() {
         "{:?}",
         report.totals
     );
+    // The mutant's undefined step at `0 / 0` is an end at the configuration where the baseline
+    // stops, so the second case is no kill, and its class is the stop's.
     assert_eq!(
         report.totals.classes,
-        BTreeMap::from([(OutcomeClass::Miss, 1), (OutcomeClass::Hit, 1)]),
+        BTreeMap::from([(OutcomeClass::Miss, 1), (OutcomeClass::Stuck, 1)]),
         "{:?}",
         report.totals
     );
-    let witness = report.witness().expect("a kill");
-    assert_eq!(witness.first.kill, Some(KillKind::RemovedEnd));
-    let holes: Vec<_> = witness
-        .first
-        .holes
-        .iter()
-        .map(|hole| (hole.name.as_str(), &hole.value))
-        .collect();
-    assert_eq!(
-        holes,
-        [
-            ("A", &Value::Int(BigInt::from(0))),
-            ("B", &Value::Int(BigInt::from(0)))
-        ]
-    );
+    assert!(report.no_witness().is_some(), "{:?}", report.outcome);
 }
