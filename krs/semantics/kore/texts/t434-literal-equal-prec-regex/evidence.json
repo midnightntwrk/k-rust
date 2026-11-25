@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "06a7c6cfdc85933f0a9b8c1187632e9ee82c05eeddd1b100e12814feeaf97e33",
+  "t434-literal-equal-prec-regex.k": "20116854eed7016d483edadce214d3bf1da64d0b12cc0f7222d851c88b90974b"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t434-literal-equal-prec-regex.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(t434-literal-equal-prec-regex.k)\n\tLocation(4,17,4,39)\n\t4 |\t  syntax Kw ::= \"abc\" [token, prec(2)]\n\t  .\t                ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT434-LITERAL-EQUAL-PREC-REGEX-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T434-LITERAL-EQUAL-PREC-REGEX as default.",
+  "release": "K v7.1.337"
+ }
+}

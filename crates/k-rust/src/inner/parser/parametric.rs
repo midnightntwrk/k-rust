@@ -514,6 +514,7 @@ fn production_options(attributes: &Attributes) -> ProductionOptions<'_> {
         user_list: attributes.has(AttributeKey::UserList),
         user_list_nonempty: attributes.string(AttributeKey::UserList) == Some("+"),
         precedence: attributes.string(AttributeKey::Prec),
+        shares_literals: false,
         hook: attributes.string(AttributeKey::Hook),
         program_text: false,
     }

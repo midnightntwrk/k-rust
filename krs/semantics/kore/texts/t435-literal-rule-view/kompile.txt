@@ -1,0 +1,14 @@
+command: kompile --backend haskell t435-literal-rule-view.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Inconsistent token precedence detected.
+  	Source(t435-literal-rule-view.k)
+  	Location(3,17,3,39)
+  	3 |	  syntax Kw ::= "abc" [token, prec(1)]
+  	  .	                ^~~~~~~~~~~~~~~~~~~~~~
+  [Error] Compiler: Had 1 parsing errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T435-LITERAL-RULE-VIEW-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using T435-LITERAL-RULE-VIEW as default.

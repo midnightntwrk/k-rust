@@ -136,8 +136,12 @@ import KcoreSpec.Statements
 import KcoreSpec.SoundDefs
 import KcoreSpec.Sound
 import KcoreSpec.TieCheck
+import KcoreSpec.ClosureEntail
 import KcoreSpec.CollEntail
 import KcoreSpec.CollDistinct
+import KcoreSpec.CollDistinctSem
+import KcoreSpec.CollDistinctImage
+import KcoreSpec.CollDistinctModel
 import KcoreSpec.SpecConv
 import KcoreSpec.SortedStep
 import KcoreSpec.SortBridge
