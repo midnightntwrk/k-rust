@@ -1,10 +1,20 @@
 /-
-  kk:t34-collection-values `[ruling.kore]` (2)(c) in the standard interpretation (lane L23c).
+  kk:t34-collection-values `[ruling.kore]` (2)(c) in the standard interpretation (lanes L23c, L23e).
 
   The statement that `stdI`, the interpretation the other collection sentences are read in
-  (`ModelDomains.sat_collNoJunk`), satisfies `CollDistinctSem.CollDistinct` at each collection of
-  the semantics. **Stated, not proved yet**: `CollDistinctModel` is a proposition, to be replaced
-  by its theorem (by induction on the items, with `coll_symE`).
+  (`ModelDomains.sat_collNoJunk`), satisfies `CollDistinctSem.CollDistinct` at each list, set and
+  map of the semantics (`CollDistinctModel`).
+
+  **State of the proofs.** Proved here: what a collection's symbol holds on values is its library
+  hook's value and nothing else (`coll_symE_inv`, the converse of `ModelDomains.coll_symE`, off the
+  silent points), and the list case (`collDistinct_list`). **Not proved yet**: the set and the map
+  cases, so `CollDistinctModel` stays a proposition; nothing reads it as proved.
+
+  **Range maps are outside the statement.** The ruling's (c) is at LIST.List, SET.Set and MAP.Map
+  (`Spec.collDomains`), and it is not a fact of `stdI` at a range map: `rmElem` and `rmConcat` are
+  silent points (`silentTable`), where `hookRes` gives the interpretation's `fallback` wherever the
+  hook gives no value (overlapping ranges), and `HypModelCore` says nothing of that value but its
+  sort; it may be the unit's.
 -/
 import KcoreSpec.ModelDomains
 import KcoreSpec.CollDistinctSem
@@ -15,15 +25,133 @@ namespace KCore
 namespace Faithful
 namespace Model
 
-open ML
+open ML CollDistinctSem
 
-/-- **(2)(c) holds in the standard interpretation (statement; not proved yet).** At each collection
-`k` of a semantics with `HypModelCore`: items of the key sort (for a map or a range map, of the key
-and value sorts), the collection's sort and its unit, element and concatenation symbols. -/
+variable {c : Semantics}
+
+/-- **(2)(c) holds in the standard interpretation (statement; the list case is
+`collDistinct_list`, the set and map cases are not proved yet).** At each list, set and map `k` of
+a semantics with `HypModelCore`: items of the key sort (for a map, of the key and value sorts),
+the collection's sort and its unit, element and concatenation symbols. -/
 def CollDistinctModel : Prop :=
-  ∀ (c : Semantics), HypModelCore c → ∀ k ∈ c.allColls,
+  ∀ (c : Semantics), HypModelCore c → ∀ k ∈ c.allColls, k.kind ≠ .rangeMap →
     CollDistinctSem.CollDistinct (stdI c) (decide (k.kind = .list)) (c.sortName k.sort)
       ((elemArgs k).map c.sortName) (c.symName k.unit) (c.symName k.elem) (c.symName k.concat)
+
+/-- **A collection's symbol holds nothing but its hook's value.** Where the hook `g` has no silent
+point: an element the symbol holds on values is the value of `hook g`, at the collection's sort.
+The converse of `coll_symE`, which reads a value the hook gives. -/
+theorem coll_symE_inv (h : HypModelCore c) {k : CollSig} (hk : k ∈ c.allColls) {f g : Sym} {args : List Srt}
+    (hf : (f = k.unit ∧ g = (builtinColl k.kind).unit ∧ args = []) ∨
+      (f = k.elem ∧ g = (builtinColl k.kind).elem ∧ args = elemArgs k) ∨
+      (f = k.concat ∧ g = (builtinColl k.kind).concat ∧ args = [k.sort, k.sort]))
+    (hsil : silentKey g = false) {vs : List GroundTerm} (hlen : vs.length = args.length)
+    (hws : ∀ r, hook g vs = some (some r) → r.withSort (builtinColl k.kind).sort = r)
+    {m : Elem} (hm : SymE (stdI c) (c.symName f) (vs.map Elem.val) m) :
+    ∃ r, hook g vs = some (some r) ∧ m = .val (r.withSort k.sort) := by
+  have hfm : f ∈ [k.unit, k.elem, k.concat] := by
+    rcases hf with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> simp
+  have hnc := h.collNotCtor hk hfm
+  rcases List.mem_append.mp hk with hb | hu
+  · have hk' : k = builtinColl k.kind := by
+      simp only [builtinColls, List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl | rfl <;> rfl
+    have hfg : f = g ∧ (⟨f, args, k.sort⟩ : CtorSig) ∈ hookSigs ∧ isHook f = true := by
+      simp only [builtinColls, List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl | rfl <;>
+        rcases hf with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> decide
+    obtain ⟨rfl, hmem, hh⟩ := hfg
+    have hkm : (⟨f, args, k.sort⟩ : CtorSig) ∈ kernelSyms c := kernel_hook hmem
+    obtain ⟨v, rfl, hv⟩ := (result_hook hnc hh m).mp ((symE_vals h.namesK hkm hlen m).mp hm)
+    rw [Semantics.hookRes_of_notKey hsil] at hv
+    exact ⟨v, hv, by rw [congrArg CollSig.sort hk', hws v hv]⟩
+  · have hs := collSymsOK_spec (collsOK_colls h.collsOK hu)
+    have hlp : c.lookupParam f = some { sig := ⟨f, args, k.sort⟩, impl := some g } := by
+      rcases hf with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+      · exact hs.2.2.1
+      · exact hs.2.2.2.1
+      · exact hs.2.2.2.2
+    have hmem : ({ sig := ⟨f, args, k.sort⟩, impl := some g } : ParamSig) ∈ c.params := by
+      rw [Semantics.lookupParam_eq] at hlp; exact List.mem_of_find?_eq_some hlp
+    have hh : isHook f = false := (hs.2.1 f hfm).1
+    have hp : c.isParam f = true := by simp [Semantics.isParam, hlp]
+    obtain ⟨v, rfl, hv⟩ := (result_param hnc hh hp m).mp ((symE_vals h.namesK (kernel_param hmem) hlen m).mp hm)
+    have hcg : Semantics.rawArgHooks.contains g = true := by
+      rcases hf with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> generalize k.kind = K <;> cases K <;> decide
+    have hcs : c.lib.carrier k.sort = k.sort := carrier_of_collSortOK (collSortsOK_mem h.sound.2.2.2.2.2.1 hk)
+    simp only [Semantics.paramVal, hlp, Semantics.libArgs_coll c hcg,
+      Semantics.hookRes_of_notKey hsil] at hv
+    cases hg : hook g vs with
+    | none => simp [hg] at hv
+    | some o =>
+      cases o with
+      | none => simp [hg] at hv
+      | some r =>
+        simp [hg, Option.filter] at hv
+        exact ⟨r, rfl, by rw [← hv.2, GroundTerm.asSort_of_self hcs]⟩
+
+/-- Items of numbered sorts are values, one for each sort. -/
+theorem items_vals (h : HypModelCore c) : ∀ {ss : List Srt} {x : List Elem},
+    (∀ s ∈ ss, s < nRegSorts + c.sortNames.length) →
+    All2 (fun K a => InS (stdI c) K a) (ss.map c.sortName) x →
+    ∃ vs : List GroundTerm, x = vs.map Elem.val ∧ vs.length = ss.length
+  | [], x, _, hx => by
+    rw [List.map_nil] at hx
+    cases hx
+    exact ⟨[], rfl, rfl⟩
+  | s :: ss, x, hs, hx => by
+    rw [List.map_cons] at hx
+    cases hx with
+    | cons ha hr =>
+      obtain ⟨v, rfl, -⟩ := inSort_val ((inhOf_sort h.namesK (hs s (List.mem_cons_self ..)) KoreAML.val0 _).mp ha)
+      obtain ⟨vs, rfl, hl⟩ := items_vals h (fun s' hs' => hs s' (List.mem_cons_of_mem _ hs')) hr
+      exact ⟨v :: vs, rfl, by simp [hl]⟩
+
+/-- **A list's term holds one element, the list of its items**: what `Tn` holds at items of the key
+sort is the list value of those items, in their order. -/
+theorem termHolds_list (h : HypModelCore c) {k : CollSig} (hk : k ∈ c.allColls) (hkind : k.kind = .list) :
+    ∀ (xs : List (List Elem)) (a : Elem), ItemsOf (stdI c) ((elemArgs k).map c.sortName) xs →
+      TermHolds (stdI c) (c.symName k.unit) (c.symName k.elem) (c.symName k.concat) xs a →
+      ∃ l : List GroundTerm, a = .val (.list k.sort l) ∧ xs = l.map (fun v => [Elem.val v])
+  | [], a, _, ha => by
+    obtain ⟨r, hr, rfl⟩ := coll_symE_inv h hk (Or.inl ⟨rfl, rfl, rfl⟩) (by rw [hkind]; decide) (vs := []) rfl
+      (fun r hr => by rw [hkind, builtinColl_list, hook_listUnit_eq] at hr; cases hr; rw [hkind]; rfl) ha
+    rw [hkind, builtinColl_list, hook_listUnit_eq] at hr
+    cases hr
+    exact ⟨[], rfl, rfl⟩
+  | x :: xs, a, hI, ha => by
+    obtain ⟨el, b, hE, hT, hC⟩ := ha
+    obtain ⟨l, rfl, rfl⟩ := termHolds_list h hk hkind xs b (fun y hy => hI y (List.mem_cons_of_mem _ hy)) hT
+    have hkey : ∀ s ∈ elemArgs k, s < nRegSorts + c.sortNames.length := fun s hs => by
+      unfold elemArgs at hs; rw [hkind] at hs
+      rw [List.mem_singleton.mp hs]; exact (h.collSorts hk).2.1
+    obtain ⟨vs, rfl, hl⟩ := items_vals h hkey (hI x (List.mem_cons_self ..))
+    have hl1 : vs.length = 1 := hl.trans (elemArgs_length' (.inr hkind))
+    rcases vs with _ | ⟨v, _ | ⟨w, vs⟩⟩
+    · cases hl1
+    rotate_left
+    · simp at hl1
+    obtain ⟨r, hr, rfl⟩ := coll_symE_inv h hk (Or.inr (Or.inl ⟨rfl, rfl, rfl⟩)) (by rw [hkind]; decide) (vs := [v]) hl
+      (fun r hr => by rw [hkind, builtinColl_list, hook_listElem_eq] at hr; cases hr; rw [hkind]; rfl) hE
+    rw [hkind, builtinColl_list, hook_listElem_eq] at hr
+    cases hr
+    obtain ⟨r, hr, rfl⟩ := coll_symE_inv h hk (Or.inr (Or.inr ⟨rfl, rfl, rfl⟩)) (by rw [hkind]; decide)
+      (vs := [.list k.sort [v], .list k.sort l]) rfl
+      (fun r hr => by rw [hkind, builtinColl_list, hook_listConcat_eq] at hr; cases hr; rw [hkind]; rfl) hC
+    rw [hkind, builtinColl_list, hook_listConcat_eq] at hr
+    cases hr
+    exact ⟨v :: l, rfl, rfl⟩
+
+/-- **(2)(c) at a list, in the standard interpretation**: an element two list terms both hold is
+one list value, so the two have the same items in the same order. -/
+theorem collDistinct_list (h : HypModelCore c) {k : CollSig} (hk : k ∈ c.allColls) (hkind : k.kind = .list) :
+    CollDistinct (stdI c) true (c.sortName k.sort) ((elemArgs k).map c.sortName) (c.symName k.unit)
+      (c.symName k.elem) (c.symName k.concat) := by
+  intro xs ys hxs hys a _ hx hy
+  obtain ⟨l, rfl, rfl⟩ := termHolds_list h hk hkind xs a hxs hx
+  obtain ⟨l', hl', rfl⟩ := termHolds_list h hk hkind ys _ hys hy
+  cases hl'
+  simp [SameItems]
 
 end Model
 end Faithful

@@ -10,7 +10,7 @@
 
   **State of the proofs.** `CollDistinctImage` (the schema's image is this predicate) is proved in
   KcoreSpec/CollDistinctImage.lean (`collDistinctImage`). `CollDistinctModel`
-  (KcoreSpec/CollDistinctModel.lean: the standard interpretation satisfies it) is stated as a
+  (KcoreSpec/CollDistinctModel.lean: the standard interpretation satisfies it at each list, set and map; the list case is proved there) is stated as a
   proposition, to be replaced by its theorem; nothing reads it as proved.
 -/
 import KcoreSpec.CollDistinct
