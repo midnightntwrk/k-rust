@@ -26,18 +26,34 @@ private def square (k : Kore.Definition) (result : Int) :=
 #guard (text (intDecl ++ powerDecl ++ "hooked-symbol p{}() : SortInt{} [hook{}(\"USER.p\")]\n" ++
   "symbol f{}() : SortInt{} [function{}()]")).map (fun k =>
     !silentHooksDetached k && !writtenLiteral k "4" &&
-    !literalOneCheck [] [] k "Int" "4" && !literalApartCheck [] [] k "Int" "4" "5" && !square k 4) == some true
+    literalOneCheck [] [] k "Int" "4" && literalApartCheck [] [] k "Int" "4" "5" && square k 4) == some true
 
--- The arities are collected from the written literals. The singleton, apartness and power equation
--- are supplied by the hook convention. Two spellings of four denote the same integer.
+-- The hook convention supplies the singleton, apartness and power equation.
+-- Two spellings of four denote the same integer.
 #guard (text (intDecl ++ powerDecl ++ observed "2" ++ observed "4" ++ observed "5")).map (fun k =>
   literalOneCheck [] [] k "Int" "4" && literalApartCheck [] [] k "Int" "4" "6" &&
   !literalApartCheck [] [] k "Int" "4" "04" && square k 4 && !square k 5) == some true
 
-#guard (text (intDecl ++ powerDecl ++ observed "2")).map (fun k => !square k 4) == some true
+#guard (text (intDecl ++ powerDecl ++ observed "2")).map (fun k => square k 4) == some true
+#guard (text (intDecl ++ powerDecl)).map (fun k => domainHeadsCovered [] [] k sem) == some true
+#guard (text (intDecl ++ "symbol Lbl'UndsXor-'Int'Unds'{}(SortInt{},SortInt{}) : SortInt{} []")).map
+  (fun k => !domainHeadsCovered [] [] k sem) == some true
+
+-- The Bytes text passes the head check and owns the value item at the empty byte string.
+#guard (text "hooked-sort SortBytes{} [hook{}(\"BYTES.Bytes\")]").map (fun k =>
+  domainHeadsCovered [] [] k sem && !literalOneCheck [] [] k "Bytes" "" &&
+  !literalApartCheck [] [] k "Bytes" "" "a" &&
+  sem.sortOf (.dv Srt.bytes (.tok "")) == some Srt.bytes &&
+  own k sem (KoreAML.sExists ⟨1⟩ (KCore.sortP "Bytes")
+    (ML.equal (KCore.den sem (.dv Srt.bytes (.tok ""))) (.evar ⟨1⟩)))) == some true
 #guard (text "sort F{T} []").map silentHooksDetached == some true
 
 example (k : Kore.Definition) (c : Semantics) : SchemaDvArity [] [] [] k c := schemaDvArity
+
+-- These scalar entries of the executor table have no registered attribute to supply their graph.
+#guard (hookSigs.filter (fun sig => (sig.result :: sig.args).all Spec.litSorts.contains &&
+    !regHookNames.any (fun (f, _) => f == sig.name))).map (·.name) ==
+  [freshInt, floatSqrt, floatNe, floatIsInfinite, string2Bool, bool2String]
 
 private def unary : Clause :=
   { vars := [Srt.int], pats := [.var 0], req := none, pre := .top, rhs := .var 0, ens := none }

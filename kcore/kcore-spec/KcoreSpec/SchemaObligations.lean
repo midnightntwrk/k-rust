@@ -13,10 +13,10 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | Kind | Class | Sentence or obstruction |
 | --- | --- | --- |
 | Literal arity (Kore/Gamma.lean:176) | E | The encoding in `specFull` contains G-dv-arity at every spelling. |
-| Hook graph (Faithful.lean:353–359) | N | The literal equations and negative ceils in reach (Spec.lean:526–543,569–572), SET nilpotence and the sorted conditional branches (Spec.lean:894–903) cover particular operations and inputs. Even a successful literal equation compares its sides only inside its result sort (FaithfulTr.lean:279). |
+| Hook graph (Faithful.lean:353–359) | C on scalar literal tuples | See the per-head classification below. |
 | Parameter graph (Faithful.lean:360–365) | N | The arity of the declaration (Kore/Translate.lean:359) bounds the result. At an unimplemented non-raw parameter, `paramVal` reads the supplied interpretation (Evaluation.lean:237). No theory member assigns that interpretation to the parameter. |
-| Value item (Faithful.lean:366–367) | N | Int, Bool and String have sorted singleton sentences (Spec.lean:604,621,655,771). Neither those nor constructor functionality (Spec.lean:456, SpecConv.lean:1692) ensure that every ground value denotes a singleton in the AML universe. |
-| Distinctness (Faithful.lean:368–371) | N | Int, Bool, String and collection sentences (Spec.lean:610,621,655,771,832) assert apartness or a criterion for equality within the carrier. An overlap outside the carrier falsifies the AML negation. |
+| Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
+| Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
 | Silent hook (Faithful.lean:758–762) | C | If every registry head with a silent key is detached, no such graph is own. At a retained silent point the literal hook convention emits nothing (Spec.lean:924–934). The hook reading at foreign and cell sorts supplies only the specified nilpotence (Spec.lean:569,919). |
 | Fallback equation (Faithful.lean:763–765) | C | Generated sort predicates have a clause which cannot fail (E, ModelEmptyInhabited.lean:854). Check that each user function also has an unconditional nullary or unary variable clause matching its argument sorts. Otherwise the priority equations (SpecConv.lean:1522,1642) leave uncovered calls open. |
 
@@ -24,15 +24,51 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 
 * `schemaDvArity` gives `SchemaDvArity` for every text and every spelling.
 * `graph_of_literalGraphCheck` gives a positive hook or parameter graph at the checked tuple.
-  `literalGraphCheck` checks the applied head's arity, the sorted equation for the proposed result, and arity for every argument and result literal at its declared sort.
+  `literalGraphCheck` checks the applied head's arity, the sorted equation for the proposed result, and the declared argument and result sorts.
   The equation may come from an in-reach hook declaration or a finite theory sentence. The theorem applies when the proposed result is the one returned by `hook` or `paramVal`.
-* `value_of_literalOneCheck` uses a sorted singleton sentence and the written spelling's arity.
-  `distinct_of_literalApartCheck` needs the sorted apartness sentence and arity for just one of the two spellings.
-  The checks `literalOneCheck` and `literalApartCheck` use the Int and String schemas or a finite sentence, including the Bool conventions.
-  These are C instances of the four general N domain obligations. The countermodel below still requires retaining `SchemaDomains`.
+* `value_of_domainLiteral` and `distinct_of_domainLiterals` discharge t405 (3) at the hooked declaration, independently of written occurrences.
+  `value_of_statedLiteral` and `distinct_of_statedLiterals` also apply where the text supplies the corresponding sorted sentence, including at Float and Bytes.
+  `hookSpec` contains no general singleton or apartness family at Float or Bytes.
 * `silentHook_not_own` eliminates the silent disjunct under `silentHooksDetached`.
   `exists_not_fails_of_functionsCovered` eliminates the equation disjunct under `functionsCovered`, using `EmptyInh.sortPreds_noFail` for generated predicates.
   Together `schemaFallback_of_checks` gives the entire `SchemaFallback`. Both checks run beside the tie and inspect declarations and clause syntax.
+
+## Positive hook graphs at literal tuples
+
+For every row marked proved, `graph_of_scalarHook` applies at **every** correctly typed literal tuple where `hook` returns a value.
+The declaration must match the executor's symbol and signature, be in t405's reach and translate as a symbol.
+`scalarHookHead` checks these facts, the nullary sorts and the declaration's AML arity once for the head.
+The spelling of each argument and of the result is unrestricted.
+`Spec.hookLitAxiom?` (Spec.lean:534) builds the equation, and `hook_sorted` applied in the fixed signature ensures that a successful answer is representable at its scalar result sort.
+The families below enumerate `hookTable` (Hooks.lean:830) by their entries in `regHookNames` (FixedSignature.lean:700).
+
+| Heads | Positive literal graph from hookSpec |
+| --- | --- |
+| All registered BOOL.*, INT.*, FLOAT.* and STRING.* attributes | Proved |
+| All registered BYTES.* except bytes2int and int2bytes | Proved, including the nullary empty byte string |
+| BYTES.bytes2int, BYTES.int2bytes | Endianness or Signedness is a constructor argument outside the literal signature |
+| freshInt, floatIsInfinite, floatSqrt, floatNe, string2Bool, bool2String | No corresponding attribute in `regHookNames`; a library equation has a different source |
+| KEQUAL.eq, KEQUAL.ne | Arguments have sort K |
+| All MAP.*, SET.*, LIST.*, RANGEMAP.* | The arguments or result include a collection or another nonliteral sort. SET.concat nilpotence and collection conventions state only particular laws |
+| KEQUAL.ite | `iteBranch_of_decl` and `iteBranch_at` give both sorted branches. This parametric head has no fixed `hookSigs` entry |
+
+## Why the head and parameter check cannot imply SchemaDomains
+
+Take empty readings and the text `[] module M hooked-sort SortBytes{} [hook{}("BYTES.Bytes")] endmodule []`.
+Use the fixed registry with empty library, user declarations and parameters.
+Every fixed hook head is detached. Bytes is retained, admits the tokens "" and "a", and belongs to `distinctSorts`.
+The value and apartness patterns mention only the retained sort and encoding symbols.
+Neither is a collection no-junk pattern.
+
+Use a one-element AML universe with the total application relation.
+Interpret every encoding symbol as the full singleton except next and every literal tag, which denote the empty set.
+The sort code, Bytes code and inhabitant may coincide. The sort fixed point is the singleton, the carrier is nonempty, and definedness and sorted ceil are total.
+Every literal arity holds. Empty next satisfies the step items, next arity and the no-rule closure.
+There are no written axioms, symbol declarations, other domain conventions or selected readings.
+In particular `bytesDomain` (Spec.lean:835–863) contributes no sentence.
+The empty byte string denotes nothing, falsifying its value item.
+Alternatively give all literal tags the full singleton. The same theory holds, and "" and "a" overlap, falsifying distinctness.
+Thus `domainHeadsCovered` measures the requested syntactic condition, while `SchemaDomains` remains a hypothesis.
 
 ## Historical countermodel for the finite literal encoding
 
@@ -190,16 +226,16 @@ theorem schemaFallback_of_checks (hh : silentHooksDetached k = true) (hf : funct
   · obtain ⟨cl, hc, hn⟩ := exists_not_fails_of_functionsCovered hf hfn hvs
     exact (hn (hall cl hc)).elim
 
-/-- A named nullary sort and a spelling for which the signature contains G-dv-arity. -/
-def writtenLiteralAt (k : Kore.Definition) (N l : String) : Bool :=
-  writtenLiteral k l && k.sortDecls.any fun d => d.name == "Sort" ++ N && d.params.isEmpty
+/-- The signature declares the literal's nullary sort. -/
+def literalSortDeclared (k : Kore.Definition) (N : String) : Bool :=
+  k.sortDecls.any fun d => d.name == "Sort" ++ N && d.params.isEmpty
 
-private theorem writtenLiteralAt_sound {N l : String} (h : writtenLiteralAt k N l = true)
+private theorem literal_in_sort {N : String} (l : String) (h : literalSortDeclared k N = true)
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
     ∃ σ, IsSort I σ ∧ (∀ a, I.evalSymb (.sort ("Sort" ++ N)) a ↔ a = σ) ∧
       (∃ a, Inh I σ a) ∧ ∀ (e : Valuation M) a, (ClosedEntail.dvPat l N).interpret I e a → Inh I σ a := by
-  simp only [writtenLiteralAt, Bool.and_eq_true, List.any_eq_true, beq_iff_eq, List.isEmpty_iff] at h
-  obtain ⟨hw, ⟨_, _, b⟩, hd, rfl, rfl⟩ := h
+  simp only [literalSortDeclared, Bool.and_eq_true, List.any_eq_true, beq_iff_eq, List.isEmpty_iff] at h
+  obtain ⟨⟨_, _, b⟩, hd, rfl, rfl⟩ := h
   have hD := defOK_of (sat_definedness hI)
   have hs : I ⊧ᴵ (sortConstantItem ⟨"Sort" ++ N, [], b⟩).pat := by
     apply hI _ (theory_signature ?_)
@@ -214,7 +250,7 @@ private theorem writtenLiteralAt_sound {N l : String} (h : writtenLiteralAt k N 
   refine ⟨σ, hσ, hS, ⟨n, (interp_inhOf_of hS).mp hn⟩, ?_⟩
   intro e a ha
   let u : Valuation M := ⟨fun _ => σ, e.evalSvar⟩
-  have ar := hI _ (dvArity_of_writtenLiteral hw) u a
+  have ar := hI _ (.inl (.inr (.inr (.inr ⟨l, rfl⟩)))) u a
   have inc := ar (show (sortGuard ⟨1⟩).interpret I u a from
     (interp_member hD).mpr (interp_sortsDomain.mpr hσ))
   obtain ⟨tag, s, ht, hs, happ⟩ := interp_app.mp ha
@@ -232,6 +268,31 @@ private def literalApartPrem (N l r : String) : P :=
   let S := KCore.sortP N
   conjList [] ⇒ (sNot S (ClosedEntail.dvPat l N ⋀ ClosedEntail.dvPat r N) ≡ inhOf S)
 
+private theorem translate_literalOne (k : Kore.Definition) (N l : String) :
+    (Spec.readingItem k "kk:t405-hook-attribute" (Spec.dvOneAx (srt N) l)).pat = literalOnePrem N l := by
+  let X := evarKey (Spec.evarK "X" (srt N))
+  let R := sortVarKey Spec.sortR
+  have hRX : (R == X) = false := rfl
+  have hXR : (X == R) = false := rfl
+  have htab : [R, R, X, R, X].eraseDups = [R, X] := by
+    simp [List.eraseDups, List.eraseDupsBy, List.eraseDupsBy.loop, hRX, hXR]
+  have hfree : ([X].contains X) = true := by simp
+  have hidx : VarTable.ev [R,X] X = ⟨2⟩ := by
+    simp [VarTable.ev, VarTable.index, List.idxOf, List.findIdx_cons, hRX]
+  let tbl := [R,R,X,R,X].eraseDups
+  let free := ([R] ++ ((if [X].contains X then [] else [X]) ++ [])).eraseDups
+  let S := KCore.sortP N
+  let v : P := .evar (VarTable.ev tbl R)
+  change conjList (free.map (guardOf tbl)) ⇒ (sExists (VarTable.ev tbl X) S
+    (sEquals S v (.evar (VarTable.ev tbl X)) (ClosedEntail.dvPat l N)) ≡ inhOf v) = _
+  dsimp only [v, free, tbl]
+  rw [htab, hfree, hidx]
+  rfl
+
+private theorem translate_literalApart (k : Kore.Definition) (N l r : String) :
+    (Spec.readingItem k "kk:t405-hook-attribute" (Spec.dvApartAx (srt N) l r)).pat = literalApartPrem N l r := by
+  rfl
+
 private def hasLiteralSort (sorts : List Kore.KSort) (S : Kore.KSort) : Bool :=
   sorts.any fun T => decide (T = S)
 
@@ -243,33 +304,27 @@ At a hooked Int or String the corresponding infinite schema supplies it directly
 def literalOneCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (N l : String) : Bool :=
   let S := srt N
-  writtenLiteralAt k N l &&
+  literalSortDeclared k N &&
     ((hasLiteralSort (Spec.hookedSorts k "STRING.String") S ||
       hasLiteralSort (Spec.intSorts k) S && (Spec.intTok? l).isSome) &&
       (Spec.readingItem k "kk:t405-hook-attribute" (Spec.dvOneAx S l)).pat == literalOnePrem N l ||
       certify1 (textSentences Rs Cs k) (literalOnePrem N l))
 
-/-- A checked literal denotes one element of its sort, as required by the value disjunct. -/
-theorem value_of_literalOneCheck {s : Srt} {l : Lit}
-    (h : literalOneCheck Rs Cs k (c.sortName s) l.text = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+/-- A sorted singleton sentence suffices at every spelling of a declared literal sort. -/
+theorem value_of_statedLiteral {s : Srt} {l : Lit}
+    (hsort : literalSortDeclared k (c.sortName s) = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    (hst : I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute"
+      (Spec.dvOneAx (srt (c.sortName s)) l.text)).pat) :
     I ⊧ᴵ sExists ⟨1⟩ (KCore.sortP (c.sortName s)) (KCore.den c (.dv s l) ≡ .evar ⟨1⟩) := by
   let N := c.sortName s
-  simp only [literalOneCheck, Bool.and_eq_true, Bool.or_eq_true, hasLiteralSort_iff,
-    Option.isSome_iff_exists, beq_iff_eq] at h
-  obtain ⟨σ, hσ, hS, ⟨n, hn⟩, hin⟩ := writtenLiteralAt_sound h.1 hI
-  have hone : I ⊧ᴵ literalOnePrem N l.text := by
-    rcases h.2 with ⟨hdom, he⟩ | hf
-    · rw [← he]
-      rcases hdom with hs | ⟨hs, i, hi⟩
-      · exact hI _ (theory_hookSpec (.inr (.inr (.inl ⟨_, hs, l.text, l.text, .inl rfl⟩))))
-      · exact hI _ (theory_hookSpec (.inr (.inl ⟨_, hs, l.text, l.text, i, i, hi, hi, .inl rfl⟩)))
-    · exact certify1_sound hf (sat_textSentences hI)
+  obtain ⟨σ, hσ, hS, ⟨n, hn⟩, hin⟩ := literal_in_sort l.text hsort hI
+  rw [translate_literalOne] at hst
   have hD := defOK_of (sat_definedness hI)
   have hc := hI _ (theory_ceilDef k)
   intro e m
   let u : Valuation M := ⟨fun _ => σ, e.evalSvar⟩
-  have hs := hone u n ((interp_member hD).mpr (interp_sortsDomain.mpr hσ))
+  have hs := hst u n ((interp_member hD).mpr (interp_sortsDomain.mpr hσ))
   obtain ⟨x, hx, hq⟩ := interp_sExists.mp (((interp_equal hD).mp hs n).mpr
     ((interp_inhOf_of (σ := σ) (fun _ => Iff.rfl)).mpr hn))
   have hxS : Inh I σ x := (interp_inhOf_of hS).mp (by simpa using (interp_member hD).mp hx)
@@ -285,17 +340,50 @@ theorem value_of_literalOneCheck {s : Srt} {l : Lit}
     subst a
     exact (heq x hxS).mp rfl
 
+/-- A checked literal denotes one element of its sort, as required by the value disjunct. -/
+theorem value_of_literalOneCheck {s : Srt} {l : Lit}
+    (h : literalOneCheck Rs Cs k (c.sortName s) l.text = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵ sExists ⟨1⟩ (KCore.sortP (c.sortName s)) (KCore.den c (.dv s l) ≡ .evar ⟨1⟩) := by
+  let N := c.sortName s
+  simp only [literalOneCheck, Bool.and_eq_true, Bool.or_eq_true, hasLiteralSort_iff,
+    Option.isSome_iff_exists, beq_iff_eq] at h
+  have hone : I ⊧ᴵ literalOnePrem N l.text := by
+    rcases h.2 with ⟨hdom, he⟩ | hf
+    · rw [← he]
+      rcases hdom with hs | ⟨hs, i, hi⟩
+      · exact hI _ (theory_hookSpec (.inr (.inr (.inl ⟨_, hs, l.text, l.text, .inl rfl⟩))))
+      · exact hI _ (theory_hookSpec (.inr (.inl ⟨_, hs, l.text, l.text, i, i, hi, hi, .inl rfl⟩)))
+    · exact certify1_sound hf (sat_textSentences hI)
+  exact value_of_statedLiteral h.1 hI (by rwa [translate_literalOne])
+
 /-- A sorted apartness sentence and arity for the first literal exclude an AML overlap.
-Swapping the literals suffices when only the other spelling is written. -/
+The finite tie checker can also supply the sorted sentence. -/
 def literalApartCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (N l r : String) : Bool :=
   let S := srt N
-  writtenLiteralAt k N l &&
+  literalSortDeclared k N &&
     (((hasLiteralSort (Spec.hookedSorts k "STRING.String") S && l != r) ||
        hasLiteralSort (Spec.intSorts k) S && (Spec.intTok? l).isSome && (Spec.intTok? r).isSome &&
           Spec.intTok? l != Spec.intTok? r) &&
       (Spec.readingItem k "kk:t405-hook-attribute" (Spec.dvApartAx S l r)).pat == literalApartPrem N l r ||
       certify1 (textSentences Rs Cs k) (literalApartPrem N l r))
+
+/-- A sorted apartness sentence excludes overlap of the literals throughout the AML universe. -/
+theorem distinct_of_statedLiterals {s : Srt} {l r : Lit}
+    (hsort : literalSortDeclared k (c.sortName s) = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    (hst : I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute"
+      (Spec.dvApartAx (srt (c.sortName s)) l.text r.text)).pat) :
+    I ⊧ᴵ ∼(KCore.den c (.dv s l) ⋀ KCore.den c (.dv s r)) := by
+  obtain ⟨_, _, hS, _, hin⟩ := literal_in_sort l.text hsort hI
+  rw [translate_literalApart] at hst
+  intro e a
+  rw [interpret_neg, interpret_conj]
+  intro ⟨hl, hr⟩
+  have heq := (interp_equal (defOK_of (sat_definedness hI))).mp (hst e a ClosedEntail.interp_top)
+  exact (interp_sNot.mp ((heq a).mpr ((interp_inhOf_of hS).mpr (hin e a hl)))).1
+    (interpret_conj.mpr ⟨hl, hr⟩)
 
 /-- Checked literal distinctness holds at every AML element, including those outside the sort. -/
 theorem distinct_of_literalApartCheck {s : Srt} {l r : Lit}
@@ -304,7 +392,6 @@ theorem distinct_of_literalApartCheck {s : Srt} {l r : Lit}
     I ⊧ᴵ ∼(KCore.den c (.dv s l) ⋀ KCore.den c (.dv s r)) := by
   simp only [literalApartCheck, Bool.and_eq_true, Bool.or_eq_true, hasLiteralSort_iff,
     Option.isSome_iff_exists, bne_iff_ne, beq_iff_eq] at h
-  obtain ⟨_, _, hS, _, hin⟩ := writtenLiteralAt_sound h.1 hI
   have hap : I ⊧ᴵ literalApartPrem (c.sortName s) l.text r.text := by
     rcases h.2 with ⟨hdom, he⟩ | hf
     · rw [← he]
@@ -313,12 +400,101 @@ theorem distinct_of_literalApartCheck {s : Srt} {l r : Lit}
       · exact hI _ (theory_hookSpec (.inr (.inl ⟨_, hs, _, _, i, j, hi, hj,
           .inr (.inl ⟨fun he => hne (hi.trans (he ▸ hj.symm)), rfl⟩)⟩)))
     · exact certify1_sound hf (sat_textSentences hI)
-  intro e a
-  rw [interpret_neg, interpret_conj]
-  intro ⟨hl, hr⟩
-  have heq := (interp_equal (defOK_of (sat_definedness hI))).mp (hap e a ClosedEntail.interp_top)
-  exact (interp_sNot.mp ((heq a).mpr ((interp_inhOf_of hS).mpr (hin e a hl)))).1
-    (interpret_conj.mpr ⟨hl, hr⟩)
+  exact distinct_of_statedLiterals h.1 hI (by rwa [translate_literalApart])
+
+private theorem declared_of_hooked {N H : String} (h : srt N ∈ Spec.hookedSorts k H) :
+    literalSortDeclared k N = true := by
+  unfold Spec.hookedSorts at h
+  obtain ⟨m, hm, hs⟩ := List.mem_flatMap.mp h
+  obtain ⟨sn, hsn, h⟩ := List.mem_filterMap.mp hs
+  apply List.any_eq_true.mpr
+  cases sn <;> simp [srt] at h
+  all_goals
+    refine ⟨_, List.mem_flatMap.mpr ⟨m, hm, List.mem_filterMap.mpr ⟨_, hsn, rfl⟩⟩, ?_⟩
+    simp [h.1.1, h.2]
+
+private theorem theory_boolAx {S : Kore.KSort} (hs : S ∈ Spec.hookedSorts k "BOOL.Bool")
+    {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms S) :
+    theory Rs Cs Hs k (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
+  apply Or.inl (specFull_of_mem (List.mem_append_right _ ?_))
+  apply List.mem_append_left
+  apply List.mem_append_right
+  apply List.mem_map.mpr
+  refine ⟨("kk:t405-hook-attribute", ax), ?_, rfl⟩
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.mpr
+    ⟨S, hs, List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
+
+/-- The t405 Int grammar assigns the executor's canonical spelling its integer. -/
+@[simp] theorem intTok?_intRepr (i : Int) : Spec.intTok? (intRepr i) = some i := by
+  have digits (n : Nat) :
+      (Nat.toDigits 10 n).all Char.isDigit = true :=
+    List.all_eq_true.mpr fun _ h => Nat.isDigit_of_mem_toDigits (by decide) (by decide) h
+  have fold (n : Nat) : (Nat.toDigits 10 n).foldl (fun a c => 10 * a + (c.toNat - 48)) 0 = n :=
+    Nat.ofDigitChars_toDigits (by decide) (by decide)
+  cases i with
+  | ofNat n =>
+    obtain ⟨d, ds, he, _, hm⟩ := toDigits_head n
+    have hd := digits n
+    have hf := fold n
+    rw [he] at hd hf
+    have hp : d ≠ '+' := by
+      rintro rfl
+      exact Bool.noConfusion (Bool.and_eq_true_iff.mp hd).1
+    simp only [Spec.intTok?, intRepr, Nat.toList_repr, he]
+    split
+    · rename_i eq
+      exact (hp (List.cons.inj eq).1).elim
+    · rename_i eq
+      exact (hm (List.cons.inj eq).1).elim
+    · simp only [List.isEmpty_cons, Bool.not_false, Bool.true_and, hd, ite_true, hf, Option.map_some]
+  | negSucc n =>
+    obtain ⟨d, ds, he, _, _⟩ := toDigits_head (n+1)
+    have hd := digits (n+1)
+    have hf := fold (n+1)
+    rw [he] at hd hf
+    simp only [Spec.intTok?, intRepr, String.toList_append, Nat.toList_repr, he]
+    simp only [show "-".toList = ['-'] from rfl, List.cons_append, List.nil_append, List.isEmpty_cons,
+      Bool.not_false, Bool.true_and, hd, ite_true, hf]
+    rfl
+
+/-- Singleton denotation at each spelling covered by t405 (3), at its declared sort name. -/
+theorem value_of_domainLiteral {s : Srt} {l : Lit}
+    (h : (srt (c.sortName s) ∈ Spec.intSorts k ∧ (Spec.intTok? l.text).isSome) ∨
+      srt (c.sortName s) ∈ Spec.hookedSorts k "STRING.String" ∨
+      (srt (c.sortName s) ∈ Spec.hookedSorts k "BOOL.Bool" ∧ (l.text = "true" ∨ l.text = "false")))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵ sExists ⟨1⟩ (KCore.sortP (c.sortName s)) (KCore.den c (.dv s l) ≡ .evar ⟨1⟩) := by
+  rcases h with ⟨hs, hi⟩ | hs | ⟨hs, hb⟩
+  all_goals apply value_of_statedLiteral (declared_of_hooked hs) hI
+  · obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hi
+    exact hI _ (theory_hookSpec (.inr (.inl ⟨_, hs, _, _, i, i, hi, hi, .inl rfl⟩)))
+  · exact hI _ (theory_hookSpec (.inr (.inr (.inl ⟨_, hs, _, l.text, .inl rfl⟩))))
+  · apply hI _ (theory_boolAx hs ?_)
+    rcases hb with h | h <;> simp [Spec.boolAxioms, h]
+
+/-- Apartness at each pair distinguished by t405 (3), in either order. -/
+theorem distinct_of_domainLiterals {s : Srt} {l r : Lit}
+    (h : (srt (c.sortName s) ∈ Spec.intSorts k ∧
+        ∃ i j, Spec.intTok? l.text = some i ∧ Spec.intTok? r.text = some j ∧ i ≠ j) ∨
+      (srt (c.sortName s) ∈ Spec.hookedSorts k "STRING.String" ∧ l.text ≠ r.text) ∨
+      (srt (c.sortName s) ∈ Spec.hookedSorts k "BOOL.Bool" ∧
+        ((l.text = "true" ∧ r.text = "false") ∨ (l.text = "false" ∧ r.text = "true"))))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵ ∼(KCore.den c (.dv s l) ⋀ KCore.den c (.dv s r)) := by
+  rcases h with ⟨hs, i, j, hi, hj, hn⟩ | ⟨hs, hn⟩ | ⟨hs, hb⟩
+  · apply distinct_of_statedLiterals (declared_of_hooked hs) hI
+    exact hI _ (theory_hookSpec (.inr (.inl ⟨_, hs, _, _, i, j, hi, hj, .inr (.inl ⟨hn, rfl⟩)⟩)))
+  · apply distinct_of_statedLiterals (declared_of_hooked hs) hI
+    exact hI _ (theory_hookSpec (.inr (.inr (.inl ⟨_, hs, _, _, .inr ⟨hn, rfl⟩⟩))))
+  · have apart {a b : Lit} (ha : a.text = "true") (hb : b.text = "false") :
+        I ⊧ᴵ ∼(KCore.den c (.dv s a) ⋀ KCore.den c (.dv s b)) := by
+      apply distinct_of_statedLiterals (declared_of_hooked hs) hI
+      apply hI _ (theory_boolAx hs ?_)
+      simp [Spec.boolAxioms, ha, hb]
+    rcases hb with ⟨hl, hr⟩ | ⟨hl, hr⟩
+    · exact apart hl hr
+    · intro e m
+      simpa only [interpret_neg, interpret_conj, and_comm] using apart hr hl e m
 
 private def literalApp (c : Semantics) (f : KCore.Sym) (xs : List (Srt × Lit)) : P :=
   appList (symHead c f) (xs.map fun (s, l) => ClosedEntail.dvPat l.text (c.sortName s))
@@ -337,8 +513,8 @@ def literalGraphCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k
     (c : Semantics) (f : KCore.Sym) (xs : List (Srt × Lit)) (s : Srt) (l : Lit) : Bool :=
   let sentences := textSentences Rs Cs k
   let eqn := literalEqPrem c f xs s l
-  writtenLiteralAt k (c.sortName s) l.text &&
-    (xs.all fun (t, v) => writtenLiteralAt k (c.sortName t) v.text) &&
+  literalSortDeclared k (c.sortName s) &&
+    (xs.all fun (t, _) => literalSortDeclared k (c.sortName t)) &&
     certify1 sentences (literalAppArity c f xs s) &&
     ((Spec.symDecls k).any (fun d => decide (Spec.hookReach? k d = some .spec) &&
       (Spec.hookLitAxiom? d (xs.map (·.2))).any fun ax =>
@@ -346,7 +522,7 @@ def literalGraphCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k
 
 private theorem literalApp_in_sort {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     (hI : I ⊧ᴵP theory Rs Cs Hs k) {xs : List (Srt × Lit)} {f : KCore.Sym} {s : Srt}
-    (hx : xs.all (fun (t, v) => writtenLiteralAt k (c.sortName t) v.text) = true)
+    (hx : xs.all (fun (t, _) => literalSortDeclared k (c.sortName t)) = true)
     (har : I ⊧ᴵ literalAppArity c f xs s) (e : Valuation M) {a : M} (ha : (literalApp c f xs).interpret I e a) :
     (inhOf (KCore.sortP (c.sortName s))).interpret I e a := by
   obtain ⟨head, hh, bs, hbs, happ⟩ := (interp_appList _ _ _).mp ha
@@ -361,7 +537,7 @@ private theorem literalApp_in_sort {M : Type} [Inhabited M] {I : Interpretation 
     simp only [List.all_cons, Bool.and_eq_true] at hx
     cases hbs with
     | cons hb ht =>
-      obtain ⟨_, _, hS, _, hin⟩ := writtenLiteralAt_sound hx.1 hI
+      obtain ⟨_, _, hS, _, hin⟩ := literal_in_sort v.text hx.1 hI
       refine .cons ((interp_inhOf_of hS).mpr (hin e _ hb)) ?_
       apply ih <;> first | exact hx.2 | exact ht
 
@@ -380,7 +556,7 @@ theorem graph_of_literalGraphCheck {f : KCore.Sym} {xs : List (Srt × Lit)} {s :
     rcases hsrc with ⟨d, hd, hreach, ax, hax, he⟩ | hf
     · exact he ▸ hI _ (theory_hookSpec (.inl ⟨d, hd, hreach, .inl ⟨rfl, _, ax, hax, rfl⟩⟩))
     · exact certify1_sound hf (sat_textSentences hI)
-  obtain ⟨σ, hσ, hS, ⟨n, hn⟩, hin⟩ := writtenLiteralAt_sound hw hI
+  obtain ⟨σ, hσ, hS, ⟨n, hn⟩, hin⟩ := literal_in_sort l.text hw hI
   have hc := hI _ (theory_ceilDef k)
   have hclosed : Closed (literalApp c f xs) := (symHead_closed f).appList (by
     intro p hp
@@ -405,5 +581,160 @@ theorem graph_of_literalGraphCheck {f : KCore.Sym} {xs : List (Srt × Lit)} {s :
     exact (hag a ((interp_inhOf_of hS).mp ht)).mp ha
   · intro ha
     exact (hag a (hin e a ha)).mpr ha
+
+/-- A fixed declaration at which t405 supplies the graph on scalar literals.
+The head, argument and result sorts agree with the application used by the executor. -/
+def scalarHookHead (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
+    (c : Semantics) (sig : CtorSig) : Bool :=
+  let sorts := sig.result :: sig.args
+  let head := c.symName sig.name
+  sorts.all Spec.litSorts.contains && sorts.all (fun s => literalSortDeclared k (c.sortName s)) &&
+    !k.aliasNames.contains head &&
+    (Spec.symDecls k).any (fun d => d.name == head &&
+      decide (Spec.hookOf? d = some (sig.name, sig)) && decide (Spec.hookReach? k d = some .spec) &&
+      decide (d.args = sig.args.map (srtOf c)) && decide (d.result = srtOf c sig.result)) &&
+    certify1 (textSentences Rs Cs k) (appList (symHead c sig.name)
+      (sig.args.map fun s => inhOf (KCore.sortP (c.sortName s))) ⊆⊆ inhOf (KCore.sortP (c.sortName sig.result)))
+
+/-- The head and parameter condition from the census. Literal value obligations still apply. -/
+def domainHeadsCovered (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) : Bool :=
+  (hookSigs.all fun sig => (detSyms k).contains sig.name || scalarHookHead Rs Cs k c sig) &&
+    c.params.all (·.impl.isSome)
+
+/-- The head check supplies the positive literal graph certificate at every retained fixed head. -/
+theorem scalarHookHead_of_domainHeadsCovered (h : domainHeadsCovered Rs Cs k c = true)
+    {sig : CtorSig} (hreg : sig ∈ hookSigs) (retained : sig.name ∉ detSyms k) :
+    scalarHookHead Rs Cs k c sig = true := by
+  have heads := (Bool.and_eq_true_iff.mp h).1
+  simpa [retained] using List.all_eq_true.mp heads sig hreg
+
+private def literalPats (c : Semantics) (xs : List (Srt × Lit)) : List Kore.Pattern :=
+  xs.map fun (s,l) => .dv (srtOf c s) l.text
+
+private theorem literalPats_vars (c : Semantics) (xs : List (Srt × Lit)) :
+    varsOfList (literalPats c xs) = [] ∧ freeOfList [] (literalPats c xs) = [] := by
+  induction xs with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons x xs ih =>
+    rcases x with ⟨s,l⟩
+    simpa only [literalPats, List.map_cons, varsOfList, freeOfList, varsOf, freeOf,
+      srtOf, srt, sortVarsOf, sortVarsOfList, List.nil_append] using ih
+
+private theorem translate_hookEq {xs : List (Srt × Lit)} {sig : CtorSig} (hreg : sig ∈ hookSigs)
+    (ha : k.aliasNames.contains (c.symName sig.name) = false) (w : Lit) :
+    (Spec.readingItem k "kk:t405-hook-attribute" ⟨[Spec.sortR],
+      .equals (srtOf c sig.result) (.var Spec.sortR)
+        (.app ⟨⟨c.symName sig.name⟩⟩ [] (literalPats c xs)) (.dv (srtOf c sig.result) w.text), []⟩).pat =
+      literalEqPrem c sig.name xs sig.result w := by
+  obtain ⟨hv, hf⟩ := literalPats_vars c xs
+  simp only [Spec.readingItem, Spec.axiomItem, trAxiom, tableOf, varsOf, freeOf, sortOf,
+    srtOf, srt, sortVarsOf, sortVarsOfList, hv, hf, tr, ha, Bool.false_eq_true, ite_false,
+    trArgs_appList, literalEqPrem, literalApp, symHead, hook_noInst_irs hreg,
+    List.nil_append, List.append_nil]
+  simp only [literalPats, List.map_map]
+  rfl
+
+set_option maxHeartbeats 800000 in
+/-- At a checked declaration every correctly typed tuple with a literal answer passes the graph check. -/
+private theorem check_of_scalarHook {sig : CtorSig} (hreg : sig ∈ hookSigs)
+    (head : scalarHookHead Rs Cs k c sig = true)
+    {xs : List (Srt × Lit)} (args : xs.map Prod.fst = sig.args)
+    (typed : xs.all (fun (s,l) => Spec.litOf s l) = true) {w : Lit}
+    (answer : hook sig.name (xs.map (fun (s,l) => .dv s l)) = some (some (.dv sig.result w)))
+    (result : Spec.litOf sig.result w = true) :
+    literalGraphCheck Rs Cs k c sig.name xs sig.result w = true := by
+  simp only [scalarHookHead, Bool.and_eq_true, List.all_cons, Bool.not_eq_true', List.any_eq_true,
+    beq_iff_eq, decide_eq_true_eq] at head
+  obtain ⟨⟨⟨⟨hlit, hres, hargs⟩, ha⟩, d, hd, ⟨⟨⟨⟨hn, hsig⟩, hr⟩, hdargs⟩, hdres⟩⟩, har⟩ := head
+  rw [← args, List.all_map] at hargs
+  rw [← args, List.map_map] at har
+  simp only [literalGraphCheck, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true,
+    Option.any_eq_true, decide_eq_true_eq, beq_iff_eq]
+  refine ⟨⟨⟨hres, hargs⟩, har⟩, .inl ⟨d, hd, hr, ?_⟩⟩
+  let ax : Kore.Axiom := ⟨[Spec.sortR], .equals (srtOf c sig.result) (.var Spec.sortR)
+    (.app ⟨⟨c.symName sig.name⟩⟩ [] (literalPats c xs)) (.dv (srtOf c sig.result) w.text), []⟩
+  refine ⟨ax, ?_, translate_hookEq hreg ha w⟩
+  have hz : sig.args.zip (xs.map Prod.snd) = xs := by rw [← args, List.zip_map']; simp
+  have hlen : (xs.map Prod.snd).length = d.args.length := by simp [hdargs, ← args]
+  have hpats : ((d.args.zip (xs.map Prod.snd)).map fun (S,l) => Kore.Pattern.dv S l.text) =
+      literalPats c xs := by
+    rw [hdargs, ← args, List.map_map, List.zip_map', List.map_map]
+    rfl
+  have hguard : ((sig.result :: sig.args).all Spec.litSorts.contains) = true := by simpa only [List.all_cons, Bool.and_eq_true] using hlit
+  simp only [Spec.hookLitAxiom?, hsig, hlen, hguard, typed, guard, pure, bind, Option.bind, hn, hpats, hdres, Spec.litRhs?,
+    Spec.litVals, hz, answer, result, ite_true]
+  rfl
+
+/-- Typing a registry hook needs only the fixed signature. In that signature the five scalar
+sorts have literal inhabitants only, so subject reduction also gives representability of the answer. -/
+private def fixedSem : Semantics :=
+  { lib := {}, sortNames := [], symNames := [], userSorts := [], ctors := [], fns := [],
+    userSubsorts := [], pgmSort := Srt.k, rules := [] }
+
+private theorem fixed_dvOK {s : Srt} (hs : s ∈ Spec.litSorts) (l : Lit) :
+    dvOK fixedSem.lib s l = Spec.litOf s l := by
+  simp only [Spec.litSorts, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl | rfl | rfl <;> cases l <;> rfl
+
+private theorem fixed_scalar {s : Srt} (hs : s ∈ Spec.litSorts) {v : GroundTerm}
+    (hv : fixedSem.sortOf v = some s) : ∃ l, v = .dv s l ∧ Spec.litOf s l = true := by
+  have hc : ∀ t ∈ Spec.litSorts, fixedSem.collOf t = none := by decide
+  cases v with
+  | dv t l =>
+    obtain ⟨h, rfl⟩ := sortOf_dv.mp hv
+    exact ⟨_, rfl, (fixed_dvOK hs _).symm.trans h⟩
+  | ctor f ts =>
+    obtain ⟨k, hk, _, rfl⟩ := (sortOf_ctor (c := fixedSem) rfl).mp hv
+    have h : ∀ k ∈ fixedSem.ctorSigs, k.result ∉ Spec.litSorts := by decide
+    exact (h k (lookupSig_spec hk).1 hs).elim
+  | inj a b t =>
+    obtain ⟨h, _, _, rfl⟩ := sortOf_inj.mp hv
+    have hsub : ∀ p ∈ fixedSem.subsorts, p.2 ∉ Spec.litSorts := by decide
+    exact (hsub _ h hs).elim
+  | map t es =>
+    obtain ⟨k, _, h, _, _, _, _, rfl⟩ := sortOf_mapS_fwd hv
+    rw [hc _ hs] at h
+    contradiction
+  | list t es =>
+    obtain ⟨k, h, _, _, rfl⟩ := sortOf_listS.mp hv
+    rw [hc _ hs] at h
+    contradiction
+  | set t es =>
+    obtain ⟨k, h, _, _, _, rfl⟩ := sortOf_setS.mp hv
+    rw [hc _ hs] at h
+    contradiction
+
+private theorem fixed_tuple (xs : List (Srt × Lit))
+    (h : xs.all (fun (s,l) => Spec.litSorts.contains s && Spec.litOf s l) = true) :
+    fixedSem.sortsOf (xs.map fun (s,l) => .dv s l) = some (xs.map Prod.fst) := by
+  induction xs with
+  | nil => exact sortsOf_nil
+  | cons x xs ih =>
+    obtain ⟨s,l⟩ := x
+    simp only [List.all_cons, Bool.and_eq_true, List.contains_iff_mem] at h
+    exact sortsOf_cons.mpr ⟨s, _, sortOf_dv.mpr ⟨(fixed_dvOK h.1.1 l).trans h.1.2, rfl⟩,
+      ih h.2, rfl⟩
+
+/-- The actual positive graph on every tuple of literals of a checked fixed hook. -/
+theorem graph_of_scalarHook {sig : CtorSig} (hreg : sig ∈ hookSigs)
+    (head : scalarHookHead Rs Cs k c sig = true)
+    {xs : List (Srt × Lit)} (args : xs.map Prod.fst = sig.args)
+    (typed : xs.all (fun (s,l) => Spec.litOf s l) = true) {v : GroundTerm}
+    (answer : hook sig.name (xs.map fun (s,l) => .dv s l) = some (some v))
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵ (KoreAML.den (symApp c sig.name (GroundTerm.koreList c (xs.map fun (s,l) => .dv s l))) ≡
+      KCore.den c v) := by
+  have hlit := head
+  simp only [scalarHookHead, Bool.and_eq_true, List.all_cons] at hlit
+  obtain ⟨⟨⟨⟨⟨hs, hargs⟩, _⟩, _⟩, _⟩, _⟩ := hlit
+  have lookup : ∀ sig ∈ hookSigs, lookupSig hookSigs sig.name = some sig := by decide +kernel
+  have hr : ∀ sig ∈ hookSigs, sig.name = rmKeys → sig.result ∉ Spec.litSorts := by decide +kernel
+  have hin := List.contains_iff_mem.mp hs
+  have ht := fixed_tuple xs (List.all_eq_true.mpr (fun x hx => Bool.and_eq_true_iff.mpr
+    ⟨List.all_eq_true.mp hargs _ (args ▸ List.mem_map_of_mem (f := Prod.fst) hx), List.all_eq_true.mp typed _ hx⟩))
+  obtain ⟨w, rfl, hw⟩ := fixed_scalar hin (hook_sorted (fun eq => (hr _ hreg eq hin).elim)
+    (lookup _ hreg) (ht.trans (congrArg some args)) answer)
+  exact graph_of_literalGraphCheck (check_of_scalarHook hreg head args typed answer hw) hI
 
 end KCore.TieCheck
