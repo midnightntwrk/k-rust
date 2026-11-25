@@ -349,9 +349,11 @@ end Sem
 
 /-! ## The laws' fields from the premises
 
-Each reads one premise in a model of definedness, as `CollTerms.laws_of` does. Read so far: (b)'s
-commutativity (`comm_of`), its associativity from right to left (`assocR_of`), and a map's no
-value at a key in common (`mapSharedKey_of`). -/
+Each reads one premise in a model of definedness, as `CollTerms.laws_of` does: (b)'s commutativity
+(`comm_of`), its associativity and right unit from right to left (`assocR_of`, `unitR_of`), the
+element's one value (`elemOne_of`), a set's two sentences (`nilpotent_of`, `setDisjoint_of`) and a
+map's no value at a key in common (`mapSharedKey_of`). At a set they are `UnionLaws`
+(`unionLaws_set_of`). A map's value at no key in common (`mapDisjointPrem`) is not read yet. -/
 
 section Read
 variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {S cc : String}
@@ -656,6 +658,35 @@ theorem setDisjoint_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (h
     rw [KoreAML.interp_evar] at h6
     simpa using h6
   rw [key hx, key hx']
+
+/-- **`UnionLaws` at a set**, `clash` the same item, in a model of the premises: (b)'s
+commutativity, right unit and associativity, the element's one-value sentence, and
+kk:t405-hook-attribute `[ruling.kore]` (4)'s two sentences. -/
+theorem unionLaws_set_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K u e : String} (L : Laws I S [K] u e cc) (hcomm : I ⊧ᴵ commPrem S cc)
+    (hur : I ⊧ᴵ atR [mem 2 S] (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (symC u)) (.evar ⟨2⟩)))
+    (has : I ⊧ᴵ assocPrem S cc) (hf : I ⊧ᴵ funPrem S (.ctor ⟨e, [K], S⟩))
+    (hn : I ⊧ᴵ nilpotentPrem S K e cc) (hd : I ⊧ᴵ setDisjointPrem S K e cc) :
+    UnionLaws I S [K] u e cc (fun zi zj => zi = zj) where
+  clashRefl := fun _ => rfl
+  comm := comm_of hD hc hS L.catS hcomm
+  unitR := unitR_of hD hc hS hur
+  assocR := assocR_of hD hc hS L.catS has
+  elemOne := elemOne_of hD hc hS L.elemS hf
+  noValue := by
+    intro zi zj i j A B p q x hzi _ hcl hi hj hA hB hp hq hx
+    subst hcl
+    cases hzi with
+    | cons hk ht =>
+      cases ht
+      exact nilpotent_of hD hc hS L.elemS L.catS hn hk hi hj hA hB hp hq hx
+  disjOne := by
+    intro zi i A x x' hzi hi hA hno hx hx'
+    cases hzi with
+    | cons hk ht =>
+      cases ht
+      exact setDisjoint_of hD hc hS L.elemS L.catS hd hk hi hA
+        (fun ⟨j, B, hj, hB, hjB⟩ => hno ⟨_, j, B, .cons hk .nil, rfl, hj, hB, hjB⟩) hx hx'
 
 end Read
 
