@@ -1,0 +1,220 @@
+id = "t438-id-syntax-program-view"
+kind = "text"
+subject = '''Which of K's lexemes are in the program parser of a main syntax module whose imports reach ID-SYNTAX, whose sort Id declares no regular expression, directly or through DOMAINS-SYNTAX, and of one whose imports reach KVAR-SYNTAX: whether the program parser holds ID-SYNTAX-PROGRAM-PARSING, or KVAR-SYNTAX-PROGRAM-PARSING, and with it BUILTIN-ID-TOKENS's #LowerId and #UpperId at prec(2), though no module imports them. The text's main syntax module imports DOMAINS-SYNTAX and declares Name ::= r"[a-z]+" [token, prec(1)], and its program sort Pgm ::= id(Id) | name(Name) observes how the lower-case name abc lexes.'''
+rests_on = ["kk:t428-token-two-prec", "kk:t432-literal-before-regex", "kk:t437-lexemes-in-rule-view"]
+
+[text]
+files = ["t438-id-syntax-program-view.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text is valid. The program parser of a main syntax module whose imports reach ID-SYNTAX, directly or through other modules, DOMAINS-SYNTAX among them, holds beside those imports the module ID-SYNTAX-PROGRAM-PARSING, which no module imports, and with it BUILTIN-ID-TOKENS: Id's r"[A-Za-z\\_][A-Za-z0-9\\_]*" at precedence 1, with Id ::= #LowerId and Id ::= #UpperId, and #LowerId's r"[a-z][a-zA-Z0-9]*" and #UpperId's r"[A-Z][a-zA-Z0-9]*" at 2. In the same way the program parser of a main syntax module whose imports reach KVAR-SYNTAX holds KVAR-SYNTAX-PROGRAM-PARSING, KVar's r"[A-Za-z\\_][A-Za-z0-9\\_]*" at 1 with KVar ::= #LowerId and KVar ::= #UpperId, and BUILTIN-ID-TOKENS. These are the two such modules of K's builtin files, and neither brings KLabel's, #KVariable's, KConfigVar's, KString's or #CellName's regular expressions. Neither is in the rule parser or the configuration parser of a module that imports ID-SYNTAX or KVAR-SYNTAX. In the text's program parser abc is matched at its whole length by #LowerId's regular expression at 2 and by Id's regular expression and Name's r"[a-z]+", both at 1; #LowerId's is tried first, and abc is a token of sort Id: the program id(abc) parses, and name(abc) does not. Abc is a token of sort Id by #UpperId's regular expression, and a_b by Id's alone. Name's production yields no token: every string it matches is matched at the same length by #LowerId's at 2. The keywords id and name are lexed as keywords. The ruling states nothing of a main syntax module that reaches ID-SYNTAX or KVAR-SYNTAX only through a private import.'''
+reason = '''
+(1) What the main syntax module holds. The text's main syntax module is T438-ID-SYNTAX-PROGRAM-VIEW-SYNTAX, by the default name (05_modules/README.md:142-144). It imports DOMAINS-SYNTAX, which imports SORT-K, ID-SYNTAX, UNSIGNED-INT-SYNTAX, BOOL-SYNTAX and STRING-SYNTAX (domains.md:39-45), and so holds their sentences (user_manual.md:272-273): Id, declared a token sort with no regular expression (domains.md:2287-2289), Int's r"[0-9]+" at 2 (domains.md:1208-1211), Bool's literal tokens true and false (domains.md:1091-1095), and String's regular expression, which begins with a quotation mark (domains.md:1706-1709). The program parser is the main syntax module and the modules it imports recursively (05_modules/README.md:131-133), with DEFAULT-LAYOUT, no production of sort #Layout being declared (kast.md:503-505, 510-514); the main module declares a configuration, so DEFAULT-CONFIGURATION is not imported (kast.md:520-521), and no cell has a stream attribute, no production is strict and no sort has the locations attribute (kk:t428-token-two-prec, point (2)). Of K's lexemes, only DEFAULT-LAYOUT's are in a program parser by those additions (kk:t437-lexemes-in-rule-view, point (4)). So by the main syntax module's imports and those additions alone, the program parser has no regular expression whose tokens are of sort Id, and abc is matched by Name's r"[a-z]+" alone.
+(2) K's text has the program parser hold an identifier syntax beyond those imports. The tutorial's LESSON-16-A-SYNTAX imports INT-SYNTAX and ID-SYNTAX and declares Decl ::= "int" Id "=" Exp ";" (16_collections/README.md:51-58); LESSON-16-A imports it, and its rules write X:Id (16_collections/README.md:60-61, 74), so ID-SYNTAX's sentence is in its rule parser (05_modules/README.md:105-107; user_manual.md:272-273). The tutorial says that ID-SYNTAX provides a basic syntax for identifiers, used to implement the names of program variables, and that this syntax is only imported when parsing programs, not when parsing rules (16_collections/README.md:87-93). The syntax it names is therefore not ID-SYNTAX's own sentence, which is in view at the rules: it is imported for the program parser alone. The lesson runs the program int x = 0; int y = 1; int a = x; and gives the final state, which maps a, x and y (16_collections/README.md:105-125), and LESSON-16-B, whose syntax module imports INT-SYNTAX and ID-SYNTAX, runs a program that declares the function foo (16_collections/README.md:184-194, 237-254). x, y, a and foo are matched by no regular expression of those modules' imports: INT-SYNTAX's match signs and digits (domains.md:1208-1216), DEFAULT-LAYOUT's comments and whitespace (kast.md:510-514), and no literal of the two modules spells them. A reading under which K's own texts do not parse is refuted by them (kk:t432-literal-before-regex, point (4)); under the reading that the program parser holds for identifiers only the main syntax module's imports, neither program lexes, and the runs the tutorial gives do not happen. This refutes only that reading: the programs parse as well whether the program parser holds Id's regular expression alone or with #LowerId and #UpperId, and (3) decides between those.
+(3) Which syntax, and with what. K's text writes the lexical syntax of Id in one sentence, Id ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*" [prec(1), token] | #LowerId [token] | #UpperId [token], of the module ID-SYNTAX-PROGRAM-PARSING, which imports BUILTIN-ID-TOKENS (domains.md:2280-2285); no other sentence of K's builtin files gives Id a regular expression or a subsort that has one. Its section provides an implementation for program identifiers, for developers who do not care about the lexical syntax of identifiers, and one whose syntax differs uses their own instead (domains.md:2266-2270). So the identifier syntax of (2) is that sentence: a reading under which the program parser holds another identifier syntax has no sentence that writes one. No sentence names the module that brings it (kk:t437-lexemes-in-rule-view, point (4)); the module and what comes with it are fixed by elimination, from the one sentence of Id's lexical syntax and the sentence on imports that follows. A syntax declaration is a sentence (user_manual.md:282-284), and its three alternatives are one sentence. A module that holds a sentence of another holds it by importing that module, with all its sentences, recursively (user_manual.md:272-273), as kk:t437-lexemes-in-rule-view, point (3), finds of KSEQ-SYMBOLIC from the KConfigVar $PGM of a configuration; and the tutorial's word for how the identifier syntax enters is imported (16_collections/README.md:87-93). So the program parser holds ID-SYNTAX-PROGRAM-PARSING, and BUILTIN-ID-TOKENS with it: #LowerId's r"[a-z][a-zA-Z0-9]*" and #UpperId's r"[A-Z][a-zA-Z0-9]*" at precedence 2 (kast.md:63-66), which Id's sentence makes alternatives of Id with the token attribute, so that their tokens are marked with the sort Id they are parsed as (user_manual.md:695-699). Neither module imports KAST, KSEQ-SYMBOLIC or CONFIG-CELLS, so KLabel's, #KVariable's, KConfigVar's, KString's and #CellName's regular expressions do not come with them (kast.md:63-66; kk:t437-lexemes-in-rule-view, point (1)).
+(4) Which modules reach it. LESSON-16-C-SYNTAX imports LESSON-16-A-SYNTAX alone, and LESSON-16-C imports LESSON-16-C-SYNTAX, BOOL and SET (16_collections/README.md:305-313); the lesson names no file for them, and whichever of the two is the main syntax module (05_modules/README.md:142-144; kk:t428-token-two-prec, point (2)), its imports reach ID-SYNTAX only through LESSON-16-A-SYNTAX. A program of its declarations, each int followed by an Id (16_collections/README.md:51-58), is run under it and gets stuck on a duplicate declaration (16_collections/README.md:342-343), which needs the program to parse, and the program lexes only where the identifier syntax of (3) is in its program parser. So that syntax comes with ID-SYNTAX wherever the main syntax module's imports reach it, directly or through other modules, as an import brings the sentences of a module recursively (user_manual.md:272-273). DOMAINS-SYNTAX imports ID-SYNTAX (domains.md:39-45) and is designed to be imported by the syntax module of the language, containing the program-level syntax of identifiers (domains.md:26-30): a main syntax module that imports it has the identifier syntax of (3) in its program parser, as the text's does. Where the main syntax module's imports reach neither ID-SYNTAX nor KVAR-SYNTAX, the program parser holds none of K's lexemes but DEFAULT-LAYOUT's unless the module imports a module that holds them (kk:t437-lexemes-in-rule-view).
+(5) The rule parser and the configuration parser. The identifier syntax is not imported when parsing rules (16_collections/README.md:87-93). In the configuration: LESSON-16-B declares Id ::= "main" [token], and since it uses ID-SYNTAX that declaration is necessary to refer to the main identifier directly in the configuration declaration (16_collections/README.md:184-194, 231-234), so the configuration parser of a module that imports ID-SYNTAX has no production that lexes main as an Id. These two parsers hold #LowerId's and #UpperId's regular expressions by K's own modules (kk:t437-lexemes-in-rule-view), but not Id's sentence of (3).
+(6) KVAR-SYNTAX. KVAR-SYNTAX declares KVar a token sort with no regular expression, and KVAR-SYNTAX-PROGRAM-PARSING writes KVar ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*" [prec(1), token] | #LowerId [token] | #UpperId [token] and imports BUILTIN-ID-TOKENS (substitution.md:35-45): the one lexical syntax of KVar in K's text, the one substitution.md:30-32 describes in prose. The syntax of KVar is the same as for sort Id in DOMAINS, with a different sort name (substitution.md:24-25), and DOMAINS imports DOMAINS-SYNTAX (domains.md:47-48). So KVar's lexical syntax is in view where Id's is, by the sentences of (3) to (5) with KVar for Id: the program parser of a main syntax module whose imports reach KVAR-SYNTAX holds KVAR-SYNTAX-PROGRAM-PARSING and BUILTIN-ID-TOKENS, and its rule parser and configuration parser do not. ID-SYNTAX-PROGRAM-PARSING and KVAR-SYNTAX-PROGRAM-PARSING are the two modules of K's builtin files whose name joins PROGRAM-PARSING to a syntax module's, and no module of those files imports either. Neither name stands in K's manual, tutorial or builtin files but at its module's declaration, and the sentences on the program parser name the main syntax module and the modules it imports (05_modules/README.md:131-133; 03_parsing/README.md:20-23; 15_configurations/README.md:30-32); none says of every syntax module that the program parser imports a partner of it. ID-SYNTAX's is settled by (2) to (4), and KVAR-SYNTAX's by its own sentence and (3) to (5).
+(7) The text. In a program abc is matched at its whole length by #LowerId's r"[a-z][a-zA-Z0-9]*" at 2, by Id's r"[A-Za-z\\_][A-Za-z0-9\\_]*" at 1 and by Name's r"[a-z]+" at 1; #UpperId's begins with a capital letter, Int's with a digit and String's with a quotation mark, and no literal of the text spells abc. Between tokens of equal length, token productions with higher precedence are tried first (user_manual.md:681-686), so abc is a token of #LowerId's, an Id by Id ::= #LowerId [token] (user_manual.md:695-699). The lexer does not take into account which production a token is parsed for (user_manual.md:673-679): id(abc) parses, abc a token of sort Id, and name(abc) does not. Every string Name's regular expression matches, #LowerId's matches at the same length, so Name's production yields no token. Abc is matched at its whole length by #UpperId's at 2 and Id's at 1 and is an Id; a_b is matched at its whole length by Id's alone, #LowerId's and Name's stopping at the underscore, and the lexer prefers the longer token (user_manual.md:681-686), an Id. The keywords id and name are matched at their whole length by #LowerId's, Id's and Name's regular expressions; their productions write no prec attribute, and they are lexed as keywords (kk:t432-literal-before-regex). Name is a sort inhabited by domain values with no constructor (user_manual.md:610-612), Pgm has its two constructors, and the text is valid.
+(8) Readings set aside.
+- The program parser holds the main syntax module's imports and what kk:t428-token-two-prec, point (2), lists, nothing more: refuted by (2). Under it abc is a token of sort Name, name(abc) parses and id(abc) does not, and no program has a token of sort Id.
+- The identifier syntax enters only where the main syntax module imports ID-SYNTAX itself: refuted by (4). Under it the text's program parser is the one of the previous reading.
+- Id's regular expression enters without BUILTIN-ID-TOKENS, one alternative of the sentence or the sentence without its module's import: refuted by (3). Under it abc is matched by Id's and Name's regular expressions at 1, the order tries neither first, and the lexer chooses an arbitrary sort for the token (user_manual.md:673-679), so that exactly one of id(abc) and name(abc) parses and the text does not say which.
+- The identifier syntax enters the rule parser as well: refuted by 16_collections/README.md:87-93, and in the configuration parser by 16_collections/README.md:231-234.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:142-144 (K 7.1.337)"
+quote = "by default, if you type `kompile foo.k`, then the main semantics module will be `FOO` and the main syntax module will be `FOO-SYNTAX`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:39-45 (K 7.1.337)"
+quote = "module DOMAINS-SYNTAX imports SORT-K imports ID-SYNTAX imports UNSIGNED-INT-SYNTAX imports BOOL-SYNTAX imports STRING-SYNTAX endmodule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:272-273 (K 7.1.337)"
+quote = "An import tells the compiler that this module should contain all the sentences (recursively) contained by the module being imported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2287-2289 (K 7.1.337)"
+quote = "module ID-SYNTAX syntax Id [token] endmodule"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1208-1211 (K 7.1.337)"
+quote = '''module UNSIGNED-INT-SYNTAX syntax Int [hook(INT.Int)] syntax Int ::= r"[0-9]+" [prefer, token, prec(2)] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1213-1216 (K 7.1.337)"
+quote = '''module INT-SYNTAX imports UNSIGNED-INT-SYNTAX syntax Int ::= r"[\\+\\-]?[0-9]+" [prefer, token, prec(2)] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1091-1095 (K 7.1.337)"
+quote = '''module BOOL-SYNTAX imports SORT-BOOL syntax Bool ::= "true" [token] syntax Bool ::= "false" [token] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1706-1709 (K 7.1.337)"
+quote = '''module STRING-SYNTAX syntax String [hook(STRING.String)] syntax String ::= r"[\\\"](([^\\\"\\n\\r\\\\])|([\\\\][nrtf\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2})|([\\\\][u][0-9a-fA-F]{4})|([\\\\][U][0-9a-fA-F]{8}))*[\\\"]" [token] endmodule'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:131-133 (K 7.1.337)"
+quote = "The main syntax module, as well as all the modules it imports recursively, are used to create the parser for programs that you use to parse programs that you execute with `krun`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:503-505 (K 7.1.337)"
+quote = "However, this module will be implicitly imported if no productions are declared of sort `#Layout`. This module will also be used for the purposes of parsing K rules."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:510-514 (K 7.1.337)"
+quote = "module DEFAULT-LAYOUT syntax #Layout ::= ... endmodule"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:520-521 (K 7.1.337)"
+quote = "If the user has no configuration declaration in their seamantics, the below configuration declaration will be implicitly imported."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:51-58 (K 7.1.337)"
+quote = '''module LESSON-16-A-SYNTAX imports INT-SYNTAX imports ID-SYNTAX syntax Exp ::= Id | Int syntax Decl ::= "int" Id "=" Exp ";" [strict(2)] syntax Pgm ::= List{Decl,""} endmodule'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:60-61 (K 7.1.337)"
+quote = "module LESSON-16-A imports LESSON-16-A-SYNTAX"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:74 (K 7.1.337)"
+quote = "rule <k> int X:Id = I:Int ; => . ...</k>"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/05_modules/README.md:105-107 (K 7.1.337)"
+quote = "When parsing the sentences in a module, we use the syntax **of that module**, enriched with the basic syntax of K, in order to parse rules in that module."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:87-93 (K 7.1.337)"
+quote = "First, note we import the module `ID-SYNTAX`. This module is defined in `domains.md` and provides a basic syntax for identifiers. We are using the `Id` sort provided by this module in this definition to implement the names of program variables. This syntax is only imported when parsing programs, not when parsing rules."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:105-125 (K 7.1.337)"
+quote = "Consider the following program (`a.decl`): ``` int x = 0; int y = 1; int a = x; ``` If we run this program with `krun`, we will get the following result: ``` <T> <k> . </k> <state> a |-> 0 x |-> 0 y |-> 1 </state> </T>"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:184-194 (K 7.1.337)"
+quote = '''module LESSON-16-B-SYNTAX imports INT-SYNTAX imports ID-SYNTAX syntax Exp ::= Id "(" ")" | Int syntax Stmt ::= "return" Exp ";" [strict] syntax Decl ::= "fun" Id "(" ")" "{" Stmt "}" syntax Pgm ::= List{Decl,""} syntax Id ::= "main" [token] endmodule'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:237-254 (K 7.1.337)"
+quote = "Consider the following program (`foo.func`): ``` fun foo() { return 5; } fun main() { return foo(); } ``` When we `krun` this program, we should get the following output: ``` <T> <k> 5 ~> . </k> <functions> foo |-> return 5 ; main |-> return foo ( ) ; </functions>"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2280-2285 (K 7.1.337)"
+quote = '''module ID-SYNTAX-PROGRAM-PARSING imports BUILTIN-ID-TOKENS syntax Id ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*" [prec(1), token] | #LowerId [token] | #UpperId [token] endmodule'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2266-2270 (K 7.1.337)"
+quote = "Provided here is an implementation for program identifiers in K. Developers of semantics for a particular language may wish to use their own implementation instead of the one provided here if their syntax differs from the syntax defined below. However, this is provided for convenience for developers who do not care about the lexical syntax of identifiers."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:282-284 (K 7.1.337)"
+quote = "A sentence can be a syntax declaration, a rule, a configuration declaration, a context, a claim, or a context alias."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:63-66 (K 7.1.337)"
+quote = '''module BUILTIN-ID-TOKENS syntax #LowerId ::= r"[a-z][a-zA-Z0-9]*" [prec(2), token] syntax #UpperId ::= r"[A-Z][a-zA-Z0-9]*" [prec(2), token] endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:695-699 (K 7.1.337)"
+quote = '''Furthermore, we also need to make sorts with more specific tokens subsorts of ones with more general tokens. We add the token attribute to this production so that all tokens of a particular sort are marked with the sort they are parsed as and not a subsort thereof. e.g. we get `underbar(#token("foo", "NameWithUnderbar"))` instead of `underbar(#token("foo", "#LowerId"))`'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:305-313 (K 7.1.337)"
+quote = "module LESSON-16-C-SYNTAX imports LESSON-16-A-SYNTAX endmodule module LESSON-16-C imports LESSON-16-C-SYNTAX imports BOOL imports SET"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:342-343 (K 7.1.337)"
+quote = "Now if we `krun` a program containing duplicate declarations, it will get stuck on the declaration."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:26-30 (K 7.1.337)"
+quote = "The `DOMAINS-SYNTAX` module is designed to be imported by the syntax module of the language and contains only the program-level syntax of identifiers, integers, booleans, and strings."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/16_collections/README.md:231-234 (K 7.1.337)"
+quote = "Notice that we have declared the production `syntax Id ::= \"main\" [token]`. Since we use the `ID-SYNTAX` module, this declaration is necessary in order to be able to refer to the `main` identifier directly in the configuration declaration."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:35-45 (K 7.1.337)"
+quote = '''module KVAR-SYNTAX-PROGRAM-PARSING imports BUILTIN-ID-TOKENS syntax KVar ::= r"[A-Za-z\\_][A-Za-z0-9\\_]*" [prec(1), token] | #LowerId [token] | #UpperId [token] endmodule module KVAR-SYNTAX syntax KVar [token, hook(KVAR.KVar)] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:30-32 (K 7.1.337)"
+quote = "A `KVar` is simply an identifier with special meaning during substitution. `KVar`s must begin with a letter or underscore, and can be followed by zero or more letters, numbers, or underscores."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/substitution.md:24-25 (K 7.1.337)"
+quote = "The syntax of `KVar` is the same as for sort `Id` in `DOMAINS`, but with a different sort name."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:20-23 (K 7.1.337)"
+quote = "When rules or programs are parsed, they are parsed within the context of a module. Rules are parsed in the context of the module in which they exist, whereas programs are parsed in the context of the **main syntax module** of a K definition."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:30-32 (K 7.1.337)"
+quote = "These terms are supplied to `krun` in the form of ASTs parsed using a particular module. By default, the `$PGM` configuration variable uses the main syntax module of the definition."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:47-48 (K 7.1.337)"
+quote = "module DOMAINS imports DOMAINS-SYNTAX"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 accepts the text. kast -e against the haskell-kompiled text (K v7.1.337) parses id(abc), id(Abc) and id(a_b), and refuses name(abc) and name(a_b) (exit 113): the frontend lexes as the ruling states. An observation of one release, no part of the reason.'''

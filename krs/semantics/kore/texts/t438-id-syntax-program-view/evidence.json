@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t438-id-syntax-program-view.k": "3ed3248ec4b107ce9568c86f04e6443ae88f3152460fc5ec6e85967010eb03f6"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t438-id-syntax-program-view.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "b7c36b77d2984771a6d243e7068286d54f690db5e6b7fe0aa684e42995d16dd5",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}
