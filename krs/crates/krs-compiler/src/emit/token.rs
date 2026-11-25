@@ -14,8 +14,9 @@
 //!
 //! The lexical classes below are the rule-grammar token productions of the pinned K 7.1.337
 //! builtin modules (`domains.md`) that the printer imports for each sort.
-//! K's scanner takes the longest match and breaks ties by lexical precedence; a terminal outranks
-//! every regex token.
+//! K's scanner takes the longest match and breaks ties by lexical precedence; a terminal that writes
+//! no `prec`, as every terminal KRS emits, is taken ahead of every regex token of its length
+//! (kk:t432-literal-before-regex).
 //! A bare spelling is therefore refused when it equals a terminal of the definition, or when the
 //! definition declares a regex token production whose precedence is at least that of the builtin
 //! token, since such a production may claim the same lexeme.
