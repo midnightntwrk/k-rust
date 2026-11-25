@@ -267,10 +267,10 @@ trigger = "A case id for this text with a rule or initial term that applies isFo
 
 [[edge]]
 id = "k1b-x59-pred-user-equation-false"
-subject = "A rule of the text for a generated sort predicate giving false at a pattern of the sort, isFoo(pair(_, _)) => false: the text has no model."
+subject = "A rule of the text for a generated sort predicate giving false at a pattern of the sort, isFoo(pair(_, _)) => false: the K text has no model; the written text has none under t344's reading functional-axiom (kk:t397-functional-attribute-alone's), and under its reading stated-laws-only no-model does not follow from its sentences: the written text's end is open on kk:t397-functional-attribute-alone alone."
 found = "K1b decisions X59 and X76 (k-semantics-core findings/work/k1b-decisions.md)"
 ruling = "kk:t344-pred-user-equation-false"
-reason = "The text has no model, so there are no finals for a case to rule. kompile delivers it and the encoder takes it (tools/korek.py encode on texts/t344's definition.kore with a placeholder initial term, exit 0)."
+reason = "The K text has no model, and the written text none under kk:t344-pred-user-equation-false's reading functional-axiom, kk:t397-functional-attribute-alone's (unsettled: under its reading stated-laws-only the written equations conflict only where kseq(inj(pair(x, y)), dotk) has an element; the open set is {kk:t397-functional-attribute-alone}), so there are no finals for a case to rule under that reading. kompile delivers it and the encoder takes it (tools/korek.py encode on texts/t344's definition.kore with a placeholder initial term, exit 0)."
 trigger = "A case form for a text without a model, as for k1b-x72-hook-eq-values."
 
 [[edge]]

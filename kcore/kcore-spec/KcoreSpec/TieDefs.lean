@@ -10,6 +10,7 @@
 -/
 import KcoreSpec.Faithful
 import KcoreSpec.Definition
+import KcoreSpec.RuleNumber
 
 set_option autoImplicit false
 
@@ -156,8 +157,10 @@ def digitsNat (s : String) : Option Nat :=
   if cs.isEmpty || !cs.all Char.isDigit then none
   else some (cs.foldl (fun a ch => a * 10 + (ch.toNat - 48)) 0)
 
-/-- The priority an axiom's attributes state: 200 for `owise`, n for `priority{}("n")`, 50
-otherwise. -/
+/-- The priority an equation's attributes state: 200 for `owise`, n for `priority{}("n")`, 50
+otherwise. The equations' check (`prios`, `findEqn`) reads it; the reader refuses an equation whose
+`owise` stands beside another number (`owisePriority`), so of a read equation it is the one number
+stated. A rewrite axiom's number is read by `rewritePrioOf`, as the reader reads it. -/
 def prioOf (as : List Kore.AppPattern) : Nat :=
   if has as "owise" then 200 else match (strArg as "priority").bind digitsNat with
     | some n => n
@@ -337,10 +340,15 @@ def colls (k : Kore.Definition) (c : Semantics) : Bool :=
 /-- The id an axiom's attributes state (`UNIQUE'Unds'ID{}("…")`). -/
 def uidOf (as : List Kore.AppPattern) : Option String := strArg as "UNIQUE'Unds'ID"
 
-/-- The priority of the text's rewrite axiom whose id is `u`. -/
+/-- The number of the text's rewrite axiom whose id is `u`, as the reader reads it (`rulePrio`,
+KcoreSpec/Parse.lean): the least number its marks state (`Spec.Num.least` of `Spec.numOf`,
+KcoreSpec/RuleNumber.lean), 50 where they state none that is read. Both read the marks by one
+definition, so a rule the reader reads at its least stated number (owise beside `priority{}("40")`:
+40, where the whole text orders its rules alike under every uniform reading, `Spec.settled_lt_iff`)
+agrees here with the axiom it is read from. -/
 def rewritePrioOf (k : Kore.Definition) (u : String) : Option Nat :=
   ((k.axiomDecls.map (·.ax)).find? fun a => isRewrite a.pattern && uidOf a.attributes == some u).map
-    (prioOf ·.attributes)
+    fun a => (Spec.numOf a.attributes).least
 
 /-- Each rule's priority is the priority of the text's rewrite axiom it is read from, the axiom
 whose id the rule's presentation holds (`RulePres.info`; the rules a reading makes of one axiom,

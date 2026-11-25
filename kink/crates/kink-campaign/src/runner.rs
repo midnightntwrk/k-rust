@@ -1048,30 +1048,34 @@ impl Stop {
     }
 }
 
-/// The version of the one-sided kill rule ([`OneSided`]): which work-bound mutant runs give
-/// one-sided evidence (kink-native `bridge::work_bound_stuck_terminals`, read by the mutant
+/// The version of the one-sided kill rule ([`OneSided`]): which work-bound or open-point-stopped
+/// mutant runs give one-sided evidence (kink-native `bridge::work_bound_stuck_terminals`, read by the mutant
 /// runtime's judging) and when a state slot distinguishes from it (`one_sided_distinguishes`). A
 /// component of kink's semantics identity ([`crate::identity::KINK_IDENTITY`], key `one_sided`), so
 /// every store that honours a verdict made without the rule, or under another version of it, misses
 /// or is refused, naming it (re-pin L1-2-land). Bump it whenever either function changes which
 /// slots distinguish. Its history is in git.
-pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v7";
+pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v8";
 
 /// The one-sided early kill (re-pin L1-2: decision 6, finding A-15). Off by default: a state slot
 /// distinguishes only two complete sides.
 ///
 /// With [`OneSided::NoCrashClassifier`], a state slot whose mutant run ended at its work budget
-/// ([`WorkBudget`], a bound of polls) distinguishes when the run's explored part holds a final configuration whose
-/// projection the baseline's complete set lacks. Every completion of the mutant run has that
-/// configuration among its finals, so the mutant's projected set differs from the baseline's
-/// whatever the unexplored part holds. Exactly when (every condition required):
+/// ([`WorkBudget`], a bound of polls) or stopped at open points (k-rust's strict mode: a step
+/// whose successors depend on a parameter it reads takes no reading; since v8) distinguishes when
+/// the run's explored part holds a final configuration whose projection the baseline's complete
+/// set lacks. Every completion of the mutant run has that configuration among its finals, under
+/// every reading of the parameters the run stopped at, so the mutant's projected set differs from
+/// the baseline's whatever the unexplored part holds (kink `trust.md`, "The readings of K's open
+/// points a verdict holds under"). Exactly when (every condition required):
 /// - the baseline side of the slot is a value (`OracleSide::Normal`): a complete run, free of
 ///   every exclusion, all of whose terminals are ground values;
 /// - the test is ground (its initial state has no free variable);
 /// - the mutant run was judged into sides (it is not an error, not timed out, and no exclusion
-///   applies to it), and its only incompleteness is its last, `poll-bound` leaf
-///   ([`kink_native::bridge::work_bound_stuck_terminals`]: no stack stop, no diagnostic on any
-///   leaf, every other leaf stuck, trivial or vacuous, every other path complete, no crash);
+///   applies to it), and its only incompleteness is its last, `poll-bound` leaf, open-point
+///   leaves anywhere, or both ([`kink_native::bridge::work_bound_stuck_terminals`]: no stack
+///   stop, no diagnostic on any leaf, every other leaf stuck, trivial or vacuous, no trivial leaf
+///   beside an open-point one, every other path complete, no crash);
 /// - a leaf of it is `Stuck`, clean, with a decided ground value (one term, no path predicate, no
 ///   free variable, definition-independent on the mutant's definition), and the slot's
 ///   projection of it is not in the baseline's projected set;

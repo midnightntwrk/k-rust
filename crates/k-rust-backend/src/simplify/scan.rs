@@ -237,6 +237,59 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             })
         })? {
             GroupScan::Applied((result, rule)) => {
+                // An `owise` equation beside a non-executable sibling its premise does not
+                // exclude (kk:t214-eq-nonexec-owise): where that sibling may apply to the
+                // application (its matching and its `requires` are not refuted, decided as the
+                // scan decides an equation it tries), whether the `owise` equation states its
+                // value there rests on equation-nonexecutable-beside-owise, an undecided point,
+                // and the evaluation stops there in both modes; work no run answers with leaves
+                // the application undecided. Where no such sibling may apply, every reading
+                // agrees and the equation applies. The sibling is tried for this decision only:
+                // its result is never used.
+                let may_apply = match &rule.computed_attributes.nonexecutable_siblings {
+                    None => false,
+                    Some(siblings) if siblings.unread => true,
+                    Some(siblings) => {
+                        let applied_at = applied_instance.get();
+                        let mut may_apply = false;
+                        for sibling in &siblings.rules {
+                            if sibling
+                                .computed_attributes
+                                .left_side_key
+                                .refutes(definition, term)
+                                .is_some()
+                            {
+                                continue;
+                            }
+                            applied_instance.set(0);
+                            if !matches!(
+                                attempt(sibling, SetAsideRequires::Decide, &applied_instance)?,
+                                EquationAttempt::NotApplicable(_)
+                                    | EquationAttempt::ContextDependent
+                            ) {
+                                may_apply = true;
+                                break;
+                            }
+                        }
+                        applied_instance.set(applied_at);
+                        may_apply
+                    }
+                };
+                if may_apply {
+                    let point = crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
+                    match crate::open_point::answer(point, &[]) {
+                        crate::open_point::Answer::Open => {
+                            return Err(super::SimplificationError::OpenPoint {
+                                point,
+                                term: term.clone(),
+                            }
+                            .into());
+                        }
+                        crate::open_point::Answer::Read | crate::open_point::Answer::Withhold => {
+                            return Ok(TheoryScan::Blocked);
+                        }
+                    }
+                }
                 // A function application is decided by the first group that applies or blocks;
                 // a lemma states nothing about the lemmas after it.
                 if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
@@ -254,13 +307,48 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 }
                 return Ok(TheoryScan::Applied(result, rule));
             }
-            GroupScan::Blocked if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block => {
+            GroupScan::Blocked { undecided }
+                if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block =>
+            {
                 // A rule at this priority may apply after the symbolic subject becomes more
                 // concrete. Function evaluation must preserve the application and must not fall
                 // through to an owise or otherwise lower-priority equation.
+                //
+                // On an application whose arguments are ground constructor terms (values: no
+                // instantiation and no evaluation of an argument is to come) an equation of this
+                // group whose matching or condition is undecided there stays undecided. Where an
+                // `owise` equation with a written premise of this group or a later one may match
+                // the application, that premise (no earlier equation applies, or its own
+                // condition) is undecided, so whether the `owise` equation states the
+                // application's value is not decided: a run stops there, taking no reading of
+                // it, rather than read the unevaluated application as the function's value. An
+                // equation whose condition holds there and whose instance is only not used
+                // (`undecided` false) applies, so the premise is false, not undecided, and the
+                // application is kept. Work no run answers with keeps the application, undecided.
+                if undecided
+                    && term.attributes().variables.is_empty()
+                    && matches!(term.kind(), crate::term::TermKind::Application { arguments, .. }
+                        if arguments.iter().all(applies_no_function))
+                    && matches!(crate::open_point::scope_key(), Some((_, true)))
+                    && groups[position..].iter().any(|(_, rules)| {
+                        rules.iter().any(|rule| {
+                            rule.computed_attributes.owise_premise
+                                && rule
+                                    .computed_attributes
+                                    .left_side_key
+                                    .refutes(definition, term)
+                                    .is_none()
+                        })
+                    })
+                {
+                    return Err(super::SimplificationError::UndecidedPremise {
+                        term: term.clone(),
+                    }
+                    .into());
+                }
                 return Ok(TheoryScan::Blocked);
             }
-            GroupScan::Blocked => blocked = true,
+            GroupScan::Blocked { .. } => blocked = true,
             // An equation of the group matched and holds (or may hold) of the term but was not
             // used: the lower-priority function equations' premises exclude the term, so they
             // must not apply in its place.
@@ -280,6 +368,20 @@ pub(super) fn scan_term_theory<K: TermTheory>(
         // `GroupScan::NotApplicable`: each of its attempts was `NotApplicable(MatchFailed)`.
         TheoryScan::NotApplicable(NoOfferedEquationMatched(PhantomData))
     })
+}
+
+/// Whether `term` applies no function symbol: it is built from constructors (algebraic ones
+/// included), domain values, injections and collections of such terms, so no evaluation of it is
+/// to come, and an equation undecided over it stays undecided.
+fn applies_no_function(term: &Term) -> bool {
+    let mut function = false;
+    term.visit_symbols(&mut |symbol| {
+        function |= matches!(
+            symbol.attributes.symbol_type,
+            crate::term::SymbolType::Function(_)
+        );
+    });
+    !function
 }
 
 /// What a term scan's untried entries are made under ([`enter_untried_guards`]): the path
@@ -535,7 +637,13 @@ impl IndeterminateAttempts {
 
 pub(super) enum GroupScan<T> {
     Applied(T),
-    Blocked,
+    /// An equation of the group may apply and was not applied (indeterminate or recurred).
+    /// `undecided` when the first such outcome leaves its matching or its condition undecided;
+    /// not when its condition was decided and the instance is only not used (a right-hand side
+    /// with variables the left-hand side does not bind).
+    Blocked {
+        undecided: bool,
+    },
     /// No equation applied, and some equation was `ContextDependent` and none `Unused`: the
     /// scan's answer may differ under another path condition, so the term must not be recorded
     /// as a fixed point.
@@ -646,7 +754,10 @@ pub(super) fn scan_group<'r, R: 'r, T, N>(
     indeterminate_attempts.0.extend(undecided);
     Ok(match combined {
         Combined::Applied(result) => GroupScan::Applied(result),
-        Combined::Indeterminate(_) | Combined::Recurred => GroupScan::Blocked,
+        Combined::Indeterminate(reason) => GroupScan::Blocked {
+            undecided: !matches!(reason, ConditionIndeterminacy::UnboundResultVariables(_)),
+        },
+        Combined::Recurred => GroupScan::Blocked { undecided: true },
         Combined::ContextDependent => GroupScan::NotCacheable,
         Combined::Unused => GroupScan::Unused,
         Combined::NotApplicable(_evidence) => GroupScan::NotApplicable,
@@ -770,7 +881,7 @@ mod tests {
         });
         let outcome = match outcome.expect("no attempt stops") {
             GroupScan::Applied(result) => format!("applied {result}"),
-            GroupScan::Blocked => "blocked".to_owned(),
+            GroupScan::Blocked { .. } => "blocked".to_owned(),
             GroupScan::NotCacheable => "not cacheable".to_owned(),
             GroupScan::Unused => "unused".to_owned(),
             GroupScan::NotApplicable => "not applicable".to_owned(),

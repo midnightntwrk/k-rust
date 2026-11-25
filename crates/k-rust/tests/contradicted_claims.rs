@@ -2314,9 +2314,14 @@ endmodule
 /// proved by the same pairs ([`the_proof_route`]). Every output must be equal once the records
 /// (`contradicted-claim` diagnostics and `contradictedClaims`) are taken out: leaves, their
 /// states, reasons, order, other diagnostics, halts, `work` and the run-level lists. A
-/// claim-free definition must also count the same work: every `measure` counter is equal. A
-/// claim-carrying definition may count more where a claim is checked (the counters that differ
-/// are printed); a proof counts the same in every case.
+/// claim-free definition must also count the same work: every `measure` counter is equal, except
+/// at an input marked [`Input::CeilChecked`]. A claim-free definition still holds the prelude's
+/// ceil equations, axioms as its own are, and where a hook gives no value to an application one
+/// of them may state defined (`#Ceil(I1 /Int I2)` at `10 /Int 0`) the check evaluates that ceil
+/// equation's instance at it once; a marked input's executions must count more, so a stale mark
+/// fails. A claim-carrying definition may count more where a claim is checked (the counters that
+/// differ are printed); a proof counts the same, but for the claims of [`CEIL_CHECKED_CLAIMS`]
+/// in the claim-free variant.
 ///
 /// The fixtures and probes run with no work, depth, breadth or result bound: a bound that is set
 /// puts every path fact the run noted so far on every leaf (docs/compatibility.md, "`maxWork`"),
@@ -2374,11 +2379,26 @@ mod checks_off {
         Symbolic(&'static str),
         /// A program conjoined with `q(0) ==Int value`.
         Constrained(&'static str, i64),
+        /// An input whose run reaches a hook that gives no value to an application, on arguments
+        /// not `\bottom`, that a ceil equation of the prelude may state defined (the prelude's
+        /// `#Ceil(I1 /Int I2) => {I2 =/=Int 0 #Equals true}` at `10 /Int 0`): the check evaluates
+        /// that ceil equation's instance at the application once, which the claim-free variant
+        /// counts too, though it writes no claim attribute. Its executions must count more with
+        /// the checks on; the rest of its comparison is the input's own.
+        CeilChecked(&'static Input),
     }
 
     impl Input {
-        fn pattern(self, source: &str, main: &str) -> (String, Pattern) {
+        /// The input without its [`Input::CeilChecked`] mark.
+        fn unmarked(self) -> Input {
             match self {
+                Input::CeilChecked(input) => input.unmarked(),
+                input => input,
+            }
+        }
+
+        fn pattern(self, source: &str, main: &str) -> (String, Pattern) {
+            match self.unmarked() {
                 Input::Ground(program) => compile_in(source, main, program),
                 Input::Symbolic(program) => {
                     let (kore, ground) = compile_in(source, main, program);
@@ -2391,16 +2411,31 @@ mod checks_off {
                     let (kore, ground) = compile_in(source, main, program);
                     (kore, super::premises::with_q(&ground, value))
                 }
+                Input::CeilChecked(_) => unreachable!("an unmarked input"),
             }
         }
 
         fn name(self) -> String {
-            match self {
+            match self.unmarked() {
                 Input::Ground(program) => program.to_owned(),
                 Input::Symbolic(program) => format!("{program} with X for 777"),
                 Input::Constrained(program, value) => format!("{program} /\\ q(0) ==Int {value}"),
+                Input::CeilChecked(_) => unreachable!("an unmarked input"),
             }
         }
+    }
+
+    /// What the counters of a pair of runs, checks on then off, must show.
+    #[derive(Clone, Copy, Debug)]
+    enum Counters {
+        /// Every counter equal: a claim-free definition's run.
+        Equal,
+        /// Some counter larger with the checks on: an [`Input::CeilChecked`] execution, or a
+        /// proof in [`CEIL_CHECKED_CLAIMS`], of a claim-free definition.
+        Grow,
+        /// Anything; those that differ are printed: a claim-carrying definition's run, or an
+        /// [`Input::CeilChecked`] input's requests, which may not reach the hook.
+        Free,
     }
 
     /// Everything a run gives, with the records taken out: each response's JSON, the console
@@ -2664,19 +2699,27 @@ mod checks_off {
         assert_inert_in(Tier::Unbounded, case, source, main, inputs);
     }
 
-    /// The equality and the counters of one pair of runs.
-    fn assert_pair(context: &str, on: &Outputs, off: &Outputs, claim_free: bool) {
+    /// The equality and the counters of one pair of runs: the responses are always equal, and
+    /// the counters as `expected` says.
+    fn assert_pair(context: &str, on: &Outputs, off: &Outputs, expected: Counters) {
         assert_eq!(on.responses.len(), off.responses.len(), "{context}");
         for (on, off) in on.responses.iter().zip(&off.responses) {
             assert_eq!(on, off, "{context}: checks on, then off");
         }
         let counters = differing(&on.counters, &off.counters);
-        if claim_free {
-            assert!(
+        match expected {
+            Counters::Equal => assert!(
                 counters.is_empty(),
                 "{context}: counters (name, on, off) {counters:?}"
-            );
-        } else if !counters.is_empty() {
+            ),
+            // A marked input that no longer counts more with the checks on is a stale mark.
+            Counters::Grow => assert!(
+                !counters.is_empty(),
+                "{context}: marked CeilChecked, but every counter is equal"
+            ),
+            Counters::Free => {}
+        }
+        if !counters.is_empty() {
             eprintln!("counter growth, {context}: (name, on, off) {counters:?}");
         }
     }
@@ -2701,7 +2744,13 @@ mod checks_off {
             let mut warmed = false;
             for &input in inputs {
                 let (kore, initial) = input.pattern(&source, main);
-                let console = matches!(input, Input::Ground(_));
+                let console = matches!(input.unmarked(), Input::Ground(_));
+                let marked = matches!(input, Input::CeilChecked(_));
+                let (executed, requested) = match (claim_free, marked) {
+                    (false, _) => (Counters::Free, Counters::Free),
+                    (true, false) => (Counters::Equal, Counters::Equal),
+                    (true, true) => (Counters::Grow, Counters::Free),
+                };
                 for strategy in STRATEGIES {
                     for modality in MODALITIES {
                         let context = format!(
@@ -2719,18 +2768,18 @@ mod checks_off {
                         }
                         let on = run_once(true);
                         let off = run_once(false);
-                        assert_pair(&context, &on, &off, claim_free);
+                        assert_pair(&context, &on, &off, executed);
                     }
                 }
                 let context = format!("{variant}: {} by request", input.name());
                 let on = requests(&kore, main, &initial, true);
                 let off = requests(&kore, main, &initial, false);
-                assert_pair(&context, &on, &off, claim_free);
+                assert_pair(&context, &on, &off, requested);
             }
         }
     }
 
-    use Input::{Constrained, Ground, Symbolic};
+    use Input::{CeilChecked, Constrained, Ground, Symbolic};
 
     #[test]
     fn the_total_fixtures() {
@@ -2739,17 +2788,17 @@ mod checks_off {
             super::observed::CLAIMS,
             "MAIN",
             &[
-                Ground("r(0)"),
+                CeilChecked(&Ground("r(0)")),
                 Ground("r(1)"),
-                Ground("ro(0)"),
-                Ground("e(0)"),
-                Ground("rc(0)"),
-                Ground("rp(0)"),
-                Ground("rq(0)"),
-                Ground("sib(0)"),
-                Ground("s3(0)"),
-                Ground("m2(0)"),
-                Ground("un(\"a\")"),
+                CeilChecked(&Ground("ro(0)")),
+                CeilChecked(&Ground("e(0)")),
+                CeilChecked(&Ground("rc(0)")),
+                CeilChecked(&Ground("rp(0)")),
+                CeilChecked(&Ground("rq(0)")),
+                CeilChecked(&Ground("sib(0)")),
+                CeilChecked(&Ground("s3(0)")),
+                CeilChecked(&Ground("m2(0)")),
+                CeilChecked(&Ground("un(\"a\")")),
                 Symbolic("r(777)"),
                 Symbolic("sib(777)"),
             ],
@@ -2758,18 +2807,31 @@ mod checks_off {
 
     #[test]
     fn the_load_loop_and_non_ground_fixtures() {
-        assert_inert("LOOP", super::LOOP, "MAIN", &[Ground("loop(2)")]);
+        assert_inert(
+            "LOOP",
+            super::LOOP,
+            "MAIN",
+            &[CeilChecked(&Ground("loop(2)"))],
+        );
+        // The load decides `ga`'s `requires` `td(0) ==Int 1`, which reaches `10 /Int 0`, and
+        // every run counts the load.
         assert_inert(
             "LOAD",
             super::LOAD,
             "MAIN",
-            &[Ground("go(1)"), Ground("val(fe(0))")],
+            &[
+                CeilChecked(&Ground("go(1)")),
+                CeilChecked(&Ground("val(fe(0))")),
+            ],
         );
         assert_inert(
             "NON_GROUND",
             super::NON_GROUND,
             "MAIN",
-            &[Ground("rz(0)"), Symbolic("rz(777)")],
+            &[
+                CeilChecked(&Ground("rz(0)")),
+                CeilChecked(&Symbolic("rz(777)")),
+            ],
         );
     }
 
@@ -2795,14 +2857,14 @@ mod checks_off {
             super::preservation::PRESERVATION,
             "MAIN",
             &[
-                Ground("pd(0)"),
-                Ground("npd(0)"),
-                Ground("pdt(0)"),
-                Ground("pdp(0)"),
+                CeilChecked(&Ground("pd(0)")),
+                CeilChecked(&Ground("npd(0)")),
+                CeilChecked(&Ground("pdt(0)")),
+                CeilChecked(&Ground("pdp(0)")),
                 Ground("pdens(0)"),
-                Ground("pdsib(0)"),
-                Ground("two(0)"),
-                Ground("tdiv(0)"),
+                CeilChecked(&Ground("pdsib(0)")),
+                CeilChecked(&Ground("two(0)")),
+                CeilChecked(&Ground("tdiv(0)")),
                 Symbolic("pd(777)"),
             ],
         );
@@ -2811,14 +2873,14 @@ mod checks_off {
             super::preservation::ROUTES,
             "MAIN",
             &[
-                Ground("pdo(0)"),
-                Ground("pdoo(0)"),
+                CeilChecked(&Ground("pdo(0)")),
+                CeilChecked(&Ground("pdoo(0)")),
                 Ground("bt(0)"),
                 Ground("bts(0)"),
                 Ground("tbt(0)"),
                 Ground("tbn(0)"),
                 Symbolic("pa(777)"),
-                Symbolic("pb(777)"),
+                CeilChecked(&Symbolic("pb(777)")),
             ],
         );
     }
@@ -2833,10 +2895,10 @@ mod checks_off {
                 Constrained("mid(0)", 0),
                 Constrained("mid(0)", 1),
                 Constrained("mid(0)", 2),
-                Constrained("mid2(0)", 0),
+                CeilChecked(&Constrained("mid2(0)", 0)),
                 Constrained("mid2(0)", 1),
                 Constrained("mid2(0)", 2),
-                Constrained("pdq(0)", 0),
+                CeilChecked(&Constrained("pdq(0)", 0)),
                 Constrained("pdq(0)", 1),
                 Constrained("pdq(0)", 2),
                 Ground("pdb(0)"),
@@ -2963,7 +3025,7 @@ endmodule
                 Ground("c(7, 8)"),
                 Ground("c(0, 8)"),
                 Ground("bt(0)"),
-                Ground("own(0)"),
+                CeilChecked(&Ground("own(0)")),
                 Ground("own(1)"),
                 Symbolic("c(777, 10 /Int 777)"),
                 Symbolic("cr(777, 10 /Int 777)"),
@@ -2979,7 +3041,11 @@ endmodule
             "p3",
             P3,
             "MAIN",
-            &[Ground("pd(0)"), Ground("npd(0)"), Ground("pdt(0)")],
+            &[
+                CeilChecked(&Ground("pd(0)")),
+                CeilChecked(&Ground("npd(0)")),
+                CeilChecked(&Ground("pdt(0)")),
+            ],
         );
         assert_inert(
             "p4",
@@ -2994,18 +3060,30 @@ endmodule
             &[
                 Ground("pa(7)"),
                 Symbolic("pa(777)"),
-                Symbolic("pb(777)"),
+                CeilChecked(&Symbolic("pb(777)")),
                 Symbolic("pc(777)"),
-                Symbolic("na(777)"),
+                CeilChecked(&Symbolic("na(777)")),
             ],
         );
         assert_inert(
             "p6",
             P6,
             "MAIN",
-            &[Ground("bts(0)"), Ground("nbts(0)"), Ground("pds(0)")],
+            &[
+                Ground("bts(0)"),
+                Ground("nbts(0)"),
+                CeilChecked(&Ground("pds(0)")),
+            ],
         );
-        assert_inert("p7", P7, "MAIN", &[Ground("pdo(0)"), Ground("npdo(0)")]);
+        assert_inert(
+            "p7",
+            P7,
+            "MAIN",
+            &[
+                CeilChecked(&Ground("pdo(0)")),
+                CeilChecked(&Ground("npdo(0)")),
+            ],
+        );
     }
 
     // The probe definitions of code-reviews/KINK-18-3-fix1.toml (q1 to q7; q2 is PREMISES's
@@ -3137,20 +3215,20 @@ endmodule
             Q1,
             "MAIN",
             &[
-                Ground("pd3(0)"),
-                Ground("npd3(0)"),
-                Ground("pd3b(0)"),
-                Ground("pdn(0)"),
-                Ground("npdn(0)"),
-                Ground("pdi(0)"),
-                Ground("npdi(0)"),
-                Ground("pdm(0)"),
-                Ground("npdm(0)"),
+                CeilChecked(&Ground("pd3(0)")),
+                CeilChecked(&Ground("npd3(0)")),
+                CeilChecked(&Ground("pd3b(0)")),
+                CeilChecked(&Ground("pdn(0)")),
+                CeilChecked(&Ground("npdn(0)")),
+                CeilChecked(&Ground("pdi(0)")),
+                CeilChecked(&Ground("npdi(0)")),
+                CeilChecked(&Ground("pdm(0)")),
+                CeilChecked(&Ground("npdm(0)")),
                 Ground("pdb(0)"),
                 Ground("npdb(0)"),
-                Ground("pdc(0)"),
-                Ground("npdc(0)"),
-                Ground("pdc2(0)"),
+                CeilChecked(&Ground("pdc(0)")),
+                CeilChecked(&Ground("npdc(0)")),
+                CeilChecked(&Ground("pdc2(0)")),
             ],
         );
         assert_inert(
@@ -3158,10 +3236,10 @@ endmodule
             Q3,
             "MAIN",
             &[
-                Ground("pdw(0)"),
-                Ground("npdw(0)"),
-                Ground("pdw2(0)"),
-                Ground("npdw2(0)"),
+                CeilChecked(&Ground("pdw(0)")),
+                CeilChecked(&Ground("npdw(0)")),
+                CeilChecked(&Ground("pdw2(0)")),
+                CeilChecked(&Ground("npdw2(0)")),
             ],
         );
         assert_inert(
@@ -3169,8 +3247,8 @@ endmodule
             Q4,
             "MAIN",
             &[
-                Ground("pdoc(0)"),
-                Ground("pdod(0)"),
+                CeilChecked(&Ground("pdoc(0)")),
+                CeilChecked(&Ground("pdod(0)")),
                 Symbolic("pdoc(777)"),
                 Symbolic("pdod(777)"),
             ],
@@ -3180,21 +3258,21 @@ endmodule
             Q5,
             "MAIN",
             &[
-                Ground("pdg(0)"),
-                Ground("npdg(0)"),
-                Ground("pdg2(0)"),
-                Ground("npdg2(0)"),
-                Ground("pdg3(0)"),
-                Ground("npdg3(0)"),
-                Ground("pdx(0)"),
-                Ground("npdx(0)"),
+                CeilChecked(&Ground("pdg(0)")),
+                CeilChecked(&Ground("npdg(0)")),
+                CeilChecked(&Ground("pdg2(0)")),
+                CeilChecked(&Ground("npdg2(0)")),
+                CeilChecked(&Ground("pdg3(0)")),
+                CeilChecked(&Ground("npdg3(0)")),
+                CeilChecked(&Ground("pdx(0)")),
+                CeilChecked(&Ground("npdx(0)")),
             ],
         );
         assert_inert(
             "q6",
             Q6,
             "MAIN",
-            &[Ground("k0"), Ground("k1"), Ground("start")],
+            &[Ground("k0"), CeilChecked(&Ground("k1")), Ground("start")],
         );
         assert_inert(
             "q7",
@@ -3288,17 +3366,17 @@ endmodule
             super::derivations::CHOSEN,
             "MAIN",
             &[
-                Ground("ka(0)"),
+                CeilChecked(&Ground("ka(0)")),
                 Ground("kb(0)"),
-                Ground("ca(0)"),
+                CeilChecked(&Ground("ca(0)")),
                 Ground("cb(0)"),
-                Ground("pka(0)"),
+                CeilChecked(&Ground("pka(0)")),
                 Ground("pkb(0)"),
-                Ground("kr(0)"),
+                CeilChecked(&Ground("kr(0)")),
                 Ground("ks(0)"),
-                Ground("pkr(0)"),
+                CeilChecked(&Ground("pkr(0)")),
                 Ground("pks(0)"),
-                Ground("karg(0)"),
+                CeilChecked(&Ground("karg(0)")),
             ],
         );
         assert_inert(
@@ -3316,9 +3394,9 @@ endmodule
                 Ground("pdbq(0)"),
                 Ground("pdbr(0)"),
                 Ground("go(0)"),
-                Ground("pdo(0)"),
-                Ground("pds(0)"),
-                Ground("pdc(0)"),
+                CeilChecked(&Ground("pdo(0)")),
+                CeilChecked(&Ground("pds(0)")),
+                CeilChecked(&Ground("pdc(0)")),
                 Symbolic("go(777)"),
                 Symbolic("pdo(777)"),
                 Symbolic("pdbr(777)"),
@@ -3412,10 +3490,17 @@ endmodule
         .definition_kore
     }
 
+    /// The claims of [`PROOF`] whose proof, in the claim-free variant only, reaches `0 /Int 0`
+    /// (`c-pd`, `c-pdo`) or `10 /Int 0` (`c-pdt`): the hook gives no value there, the prelude's
+    /// `#Ceil(I1 /Int I2)` may state the application defined, and the check evaluates that ceil
+    /// equation's instance once ([`Input::CeilChecked`]).
+    const CEIL_CHECKED_CLAIMS: [&str; 3] = ["c-pd", "c-pdt", "c-pdo"];
+
     /// The proof route: each claim proved with the checks on and off, with and without
     /// `allowVacuous`, of the definition and of its claim-free variant. A proof notes no record
-    /// (`docs/compatibility.md`), so it does none of the work done only to find one: the
-    /// responses and every counter are equal, claims or none.
+    /// (`docs/compatibility.md`): the responses are equal, claims or none, and so is every
+    /// counter, but for the claims of [`CEIL_CHECKED_CLAIMS`] in the claim-free variant, which
+    /// must count more.
     #[test]
     fn the_proof_route() {
         use k_rust::backend::ProveRequest;
@@ -3444,9 +3529,14 @@ endmodule
                         "{claim} (allowVacuous {allow_vacuous}, claims {})",
                         claims(&source)
                     );
+                    let expected = if !claims(&source) && CEIL_CHECKED_CLAIMS.contains(&claim) {
+                        Counters::Grow
+                    } else {
+                        Counters::Equal
+                    };
                     let on = run(true);
                     let off = run(false);
-                    assert_pair(&context, &on, &off, true);
+                    assert_pair(&context, &on, &off, expected);
                 }
             }
         }

@@ -8,9 +8,17 @@
 //! - A difference the mutant settled before the open point still kills: here an observed
 //!   channel's element, as any incomplete run's observed prefix does
 //!   (`a_difference_settled_before_the_open_point_still_kills`).
-//! - A final configuration settled on another path is no one-sided kill. The one-sided rule
-//!   (kink-campaign `OneSided`) reads only a run whose one incomplete leaf is its work-bound
-//!   last one (`a_settled_end_beside_an_open_path_is_no_one_sided_kill`).
+//! - A final configuration settled on another path kills one-sidedly (kink-campaign `OneSided`,
+//!   v8): every step strict mode took is the same under every reading, so the settled end is an
+//!   end of the mutant under every reading, and an open path can only add ends
+//!   (`a_settled_end_beside_open_paths_kills_one_sidedly`). It does not when another path is
+//!   cut by a bound the rule does not read, when the would-be killing value is itself open, or
+//!   when the other path reaches an open literal through a right-hand side. It does beside a
+//!   `Trivial` leaf: strict mode stops at `rule-blocks-with-undefined-result` wherever a rule of
+//!   a larger priority number may take an undefined step's instances, so an undefined step it
+//!   still gives has no successor under either reading (kink `trust.md`, "The readings of K's
+//!   open points a verdict holds under"); one a lower rule may take is that open point
+//!   (`an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point`).
 //!
 //! The fixture's open point is `mint-literal-out-of-range` (kk:t427). The rules on `mid` test
 //! `511p8 ==K 255p8`: 511 is outside an 8-bit machine integer's range, so whether the literal
@@ -21,7 +29,7 @@
 
 use kink_flow::{
     FlowManifest, MutationList,
-    search::{RunOptions, run},
+    search::{RunMode, RunOptions, run_with},
 };
 use serde_json::Value;
 use std::{fs, path::Path, path::PathBuf};
@@ -31,26 +39,87 @@ const OPEN_RULES: &str = "  rule [a]: <k> mid(I:Int) => I ...</k> requires 511p8
                           rule [b]: <k> mid(_:Int) => 0 ...</k> requires notBool (511p8 ==K \
                           255p8)\n";
 
-/// `go(5)` steps to `keep(5)` and ends in 5. `to-open` makes it step to `mid(5)`, whose end is
-/// open. `to-fork` makes it step to `fork(5)`, which ends in 9 on one path and steps to `mid(5)`
-/// on the other.
-fn ends() -> (String, String, String) {
-    let flow = "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
-                \"OPEN-SYNTAX\"\n\n[[program]]\nid = \"five\"\nfile = \"programs/five.open\"\n";
+/// `go(5)` steps to `keep(5)` and ends in 5. Each mutation of `mutations` replaces `keep(I)` in
+/// rule `go` by its text, one of the specification's other terms:
+/// - `mid(I)`, whose end is open;
+/// - `fork(I)`, which ends in 9 on one path and steps to `mid(5)` on the other;
+/// - `forks(I)`, which ends in 9 and steps to `mid(5)` and to `mid(6)`;
+/// - `deep(I)`, which is `fork(I)` with a third path that climbs past `[budget] max_depth`;
+/// - `calc(I)`, which steps to `mid(5)` and to `f(5)`, a function whose equation holds the open
+///   literal beside an `owise` one, so the value of `f(5)` is open (only with `with_f`: that
+///   equation makes the baseline's critical-pair check undecided, so the flow names its finding
+///   in `[spec] assume_joined`);
+/// - `lit(I)`, which steps to `mid(5)` and to `wide`, whose rule's right-hand side is the MInt
+///   literal `300p8`, outside an 8-bit machine integer's range;
+/// - `undef(I)`, which is `fork(I)` with a third path to `zap(5)`, whose one step's result is
+///   undefined (`I /Int 0`), a `Trivial` leaf (an undefined candidate beside a defined one of the
+///   same step is rolled back, and leaves none);
+/// - `zop(I)`, whose rule's result is undefined beside an `owise` rule that would apply, so its
+///   step depends on `rule-blocks-with-undefined-result`;
+/// - `lg(I)`, whose rule's result `g(I)` a false ceil lemma states defined (`g(I) = I /Int 0`
+///   beside `#Ceil(g(_)) => #Top`), beside an `owise` rule that gives `I`;
+/// - `lh(I)`, the same with `I %Int 0`, which a false ceil lemma over the hooked `%Int` states
+///   defined.
+fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
+    let assumed = if with_f { F_FINDING } else { "" };
+    let flow = format!(
+        "[spec]\nentry = \"open.k\"\nmain_module = \"OPEN\"\nsyntax_module = \
+                \"OPEN-SYNTAX\"\n{assumed}\n[budget]\nmax_depth = 4\n\n[[program]]\nid = \
+                \"five\"\nfile = \"programs/five.open\"\n"
+    );
+    let function = if with_f { F_RULES } else { "" };
     let specification = format!(
-        "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int)\n  rule [go]: <k> go(I:Int) => \
-         keep(I) ...</k>\n  rule [keep]: <k> keep(I:Int) => I ...</k>\n  rule [fork-mid]: <k> \
-         fork(I:Int) => mid(I) ...</k>\n  rule [fork-nine]: <k> fork(_:Int) => 9 ...</k>\n\
-         {OPEN_RULES}endmodule\n",
+        "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int) | forks(Int) | deep(Int) | \
+         climb(Int) | calc(Int) | lit(Int) | \"wide\" | undef(Int) | zap(Int) | zop(Int) | lg(Int) \
+         | lh(Int)\n  rule [go]: <k> go(I:Int) => keep(I) ...</k>\n  rule [keep]: <k> \
+         keep(I:Int) => I ...</k>\n  rule [fork-mid]: <k> fork(I:Int) => mid(I) ...</k>\n  rule \
+         [fork-nine]: <k> fork(_:Int) => 9 ...</k>\n  rule [forks-mid]: <k> forks(I:Int) => \
+         mid(I) ...</k>\n  rule [forks-next]: <k> forks(I:Int) => mid(I +Int 1) ...</k>\n  rule \
+         [forks-nine]: <k> forks(_:Int) => 9 ...</k>\n  rule [deep-fork]: <k> deep(I:Int) => \
+         fork(I) ...</k>\n  rule [deep-climb]: <k> deep(_:Int) => climb(0) ...</k>\n  rule \
+         [climb]: <k> climb(N:Int) => climb(N +Int 1) ...</k>\n  rule [calc-mid]: <k> \
+         calc(I:Int) => mid(I) ...</k>\n{function}  rule [lit-mid]: <k> lit(I:Int) => mid(I) ...</k>\n  rule [lit-wide]: <k> \
+         lit(_:Int) => wide ...</k>\n  rule [wide]: <k> wide => 300p8 ...</k>\n  rule \
+         [undef-fork]: <k> undef(I:Int) => fork(I) ...</k>\n  rule [undef-zap]: <k> \
+         undef(I:Int) => zap(I) ...</k>\n  rule [zap]: <k> zap(I:Int) => I /Int 0 ...</k>\n  rule [zop]: <k> zop(I:Int) => I /Int 0 \
+         ...</k>\n  rule [zop-owise]: <k> zop(_:Int) => 7 ...</k> [owise]\n\
+         {LATE_RULES}{OPEN_RULES}endmodule\n",
         header("")
     );
-    let mutations = "[[mutation]]\nid = \"to-open\"\nmisunderstanding = \"a test mutation\"\n  \
-                     [[mutation.edit]]\n  rule = \"go\"\n  find = \"keep(I)\"\n  replace = \
-                     \"mid(I)\"\n\n[[mutation]]\nid = \"to-fork\"\nmisunderstanding = \"a test \
-                     mutation\"\n  [[mutation.edit]]\n  rule = \"go\"\n  find = \"keep(I)\"\n  \
-                     replace = \"fork(I)\"\n";
-    (flow.to_owned(), specification, mutations.to_owned())
+    let mutations = mutations
+        .iter()
+        .map(|(id, replace)| {
+            format!(
+                "[[mutation]]\nid = \"{id}\"\nmisunderstanding = \"a test mutation\"\n  \
+                 [[mutation.edit]]\n  rule = \"go\"\n  find = \"keep(I)\"\n  replace = \
+                 \"{replace}\"\n\n"
+            )
+        })
+        .collect();
+    (flow, specification, mutations)
 }
+
+/// `lg` and `lh`: each step's right-hand side is undefined at 5, and a false unconditional ceil
+/// lemma states it defined, so the step commits and blocks its `owise` rule, and only the
+/// successor's normalization finds `\bottom` (a "late bottom", kink `trust.md`). An equation
+/// of the definition refutes `g`'s lemma; only `%Int`'s hook refutes `%Int`'s.
+const LATE_RULES: &str = "  syntax Int ::= g(Int) [function]\n  rule [g]: g(I:Int) => I /Int 0\n  \
+                          rule [g-defined]: #Ceil(g(_:Int)) => #Top [simplification]\n  rule \
+                          [lg]: <k> lg(I:Int) => g(I) ...</k>\n  rule [lg-owise]: <k> lg(I:Int) \
+                          => I ...</k> [owise]\n  rule [rem-defined]: #Ceil(_:Int %Int _:Int) => \
+                          #Top [simplification(10)]\n  rule [lh]: <k> lh(I:Int) => I %Int 0 \
+                          ...</k>\n  rule [lh-owise]: <k> lh(I:Int) => I ...</k> [owise]\n";
+
+/// `f`, `calc`'s step to it, and `f`'s equations: one holds the open literal, beside an `owise`
+/// one.
+const F_RULES: &str = "  syntax Int ::= f(Int) [function]\n  rule [calc-f]: <k> calc(I:Int) => f(I) \
+                       ...</k>\n  rule [f-open]: f(I:Int) => I requires 511p8 ==K 255p8\n  rule \
+                       [f-owise]: f(_:Int) => 0 [owise]\n";
+
+/// The baseline's finding at `f-open`, named as a premise: strict mode decides no overlap on the
+/// open literal.
+const F_FINDING: &str =
+    "assume_joined = [\"equation:OPEN.f-open#cf13f43abd360341122eabeb4a495fc3\"]\n";
 
 /// `go(5)` appends 5 to the observed log `out`, passes the point `said` and ends in 5.
 /// `say-louder` makes it append 6, pass `said` and step to `mid(5)`, whose end is open.
@@ -86,7 +155,19 @@ fn header(cells: &str) -> String {
 
 /// The rows of one `run` of the flow `(flow, specification, mutations)` in a directory of its
 /// own.
-fn rows(name: &str, (flow, specification, mutations): (String, String, String)) -> Vec<Value> {
+fn rows(name: &str, fixture: (String, String, String)) -> Vec<Value> {
+    let mut runs = runs(name, fixture, &[RunMode::Search]);
+    runs.pop().unwrap().0
+}
+
+/// The rows of each run of `modes`, one after another, of the flow `(flow, specification,
+/// mutations)` in a directory of its own, so that each later run reads the cache the earlier
+/// ones wrote, and whether each found no error and no `--verify` mismatch.
+fn runs(
+    name: &str,
+    (flow, specification, mutations): (String, String, String),
+    modes: &[RunMode],
+) -> Vec<(Vec<Value>, bool)> {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-open-points-{}", std::process::id()))
         .join(name);
@@ -96,12 +177,12 @@ fn rows(name: &str, (flow, specification, mutations): (String, String, String)) 
     fs::write(dir.join("MUTATIONS.toml"), mutations).unwrap();
     fs::write(dir.join("open.k"), specification).unwrap();
     fs::write(dir.join("programs/five.open"), "go(5)\n").unwrap();
-    let rows = rows_in(&dir);
+    let runs = modes.iter().map(|mode| rows_in(&dir, *mode)).collect();
     let _ = fs::remove_dir_all(&dir);
-    rows
+    runs
 }
 
-fn rows_in(dir: &Path) -> Vec<Value> {
+fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let mutations = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
@@ -114,9 +195,9 @@ fn rows_in(dir: &Path) -> Vec<Value> {
         lock: None,
         locked: false,
     };
-    let (document, _) = run(&manifest, &mutations, &options);
+    let (document, clean) = run_with(&manifest, &mutations, &options, mode);
     assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
-    document["mutations"].as_array().unwrap().clone()
+    (document["mutations"].as_array().unwrap().clone(), clean)
 }
 
 fn row<'r>(rows: &'r [Value], id: &str) -> &'r Value {
@@ -138,19 +219,144 @@ const STOPPED: &str = "1 leaf stopped at a step depending on mint-literal-out-of
 
 #[test]
 fn a_mutant_whose_end_is_open_is_no_kill_and_its_cause_names_the_open_point() {
-    let rows = rows("open", ends());
+    let rows = rows("open", ends(&[("to-open", "mid(I)")], false));
     let open = row(&rows, "to-open");
     assert_eq!(open["status"], "unknown", "{open:#}");
     assert_eq!(open["killer"], Value::Null, "{open:#}");
     assert!(cause(open).contains(STOPPED), "{open:#}");
 }
 
+/// The whole-term slot of the row's one executed entry.
+fn whole_term(row: &Value) -> &Value {
+    &row["executed"][0]["slots"]["whole-term"]
+}
+
+/// Cold, warm (from the outcome cache: the run no bound cut is served at every bound at least
+/// its count, `outcomes::RunPolls::serves`) and under `--verify`, which re-proves the cached kill.
 #[test]
-fn a_settled_end_beside_an_open_path_is_no_one_sided_kill() {
-    let rows = rows("fork", ends());
-    let fork = row(&rows, "to-fork");
-    assert_eq!(fork["status"], "unknown", "{fork:#}");
-    assert!(cause(fork).contains(STOPPED), "{fork:#}");
+fn a_settled_end_beside_open_paths_kills_one_sidedly() {
+    let runs = runs(
+        "fork",
+        ends(&[("to-fork", "fork(I)"), ("to-forks", "forks(I)")], false),
+        &[RunMode::Search, RunMode::Search, RunMode::Verify],
+    );
+    for (run, (rows, clean)) in runs.iter().enumerate() {
+        assert!(clean, "run {run}: {rows:#?}");
+    }
+    for id in ["to-fork", "to-forks"] {
+        let cold = row(&runs[0].0, id);
+        let warm = row(&runs[1].0, id);
+        assert_eq!(warm["status"], "killed", "{warm:#}");
+        assert_eq!(warm["executed"][0]["cached"], true, "{warm:#}");
+        assert_eq!(
+            warm["executed"][0]["difference"],
+            cold["executed"][0]["difference"]
+        );
+        assert_eq!(row(&runs[2].0, id)["status"], "killed");
+        let fork = cold;
+        assert_eq!(fork["status"], "killed", "{fork:#}");
+        assert_eq!(fork["killer"], "five", "{fork:#}");
+        let slot = whole_term(fork);
+        assert_eq!(slot["outcome"], "distinguish", "{fork:#}");
+        // Only the slot distinguishes: the mutant's side stays incomplete.
+        assert_eq!(slot["sides"]["mutant"]["complete"], false, "{fork:#}");
+        let difference = &fork["executed"][0]["difference"];
+        assert_eq!(difference["outside"], "mutant", "{fork:#}");
+        assert_eq!(difference["mutant"]["complete"], false, "{fork:#}");
+        assert_eq!(difference["mutant"]["end"]["head"]["text"], "9", "{fork:#}");
+        assert_eq!(
+            difference["baseline"]["end"]["head"]["text"], "5",
+            "{fork:#}"
+        );
+    }
+}
+
+#[test]
+fn an_open_path_beside_a_path_cut_by_depth_is_no_one_sided_kill() {
+    let rows = rows("deep", ends(&[("to-deep", "deep(I)")], false));
+    let deep = row(&rows, "to-deep");
+    assert_eq!(deep["status"], "unknown", "{deep:#}");
+    assert!(cause(deep).contains(STOPPED), "{deep:#}");
+    assert!(cause(deep).contains("max_depth"), "{deep:#}");
+}
+
+#[test]
+fn an_open_value_beside_an_open_path_is_no_kill() {
+    // strict mode withholds `f-open` and so leaves `f-owise` untried: a kill on 0 would rest on
+    // a reading of the literal.
+    let rows = rows("calc", ends(&[("to-calc", "calc(I)")], true));
+    let calc = row(&rows, "to-calc");
+    assert_eq!(calc["status"], "unknown", "{calc:#}");
+    assert_eq!(calc["killer"], Value::Null, "{calc:#}");
+}
+
+#[test]
+fn an_open_literal_through_a_right_hand_side_is_no_kill() {
+    let rows = rows("lit", ends(&[("to-lit", "lit(I)")], false));
+    let lit = row(&rows, "to-lit");
+    assert_eq!(lit["status"], "unknown", "{lit:#}");
+    assert_eq!(lit["killer"], Value::Null, "{lit:#}");
+}
+
+/// `zap(5)`'s one rule has an undefined result and no rule of a larger priority number stands
+/// beside it, so the step has no successor under either reading of
+/// `rule-blocks-with-undefined-result`: its `Trivial` leaf is settled, and the 9 kills.
+#[test]
+fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
+    let rows = rows("undef", ends(&[("to-undef", "undef(I)")], false));
+    let undef = row(&rows, "to-undef");
+    assert_eq!(undef["status"], "killed", "{undef:#}");
+    assert_eq!(undef["killer"], "five", "{undef:#}");
+    let slot = whole_term(undef);
+    assert_eq!(slot["outcome"], "distinguish", "{undef:#}");
+    assert_eq!(slot["sides"]["mutant"]["complete"], false, "{undef:#}");
+}
+
+/// `zop(5)`'s rule has an undefined result and its `owise` rule would apply there: under
+/// `applied-blocks` the step has no successor, under `undefined-rhs-does-not-block` it steps to
+/// 7. Strict mode stops there, so the mutant's end is open.
+#[test]
+fn an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point() {
+    let rows = rows("zop", ends(&[("to-zop", "zop(I)")], false));
+    let zop = row(&rows, "to-zop");
+    assert_eq!(zop["status"], "unknown", "{zop:#}");
+    assert_eq!(zop["killer"], Value::Null, "{zop:#}");
+    assert!(
+        cause(zop).contains(
+            "1 leaf stopped at a step depending on rule-blocks-with-undefined-result, taking no \
+             reading of it"
+        ),
+        "{zop:#}"
+    );
+}
+
+/// `lg(5)` commits its step to `g(5)` on `g`'s false lemma and blocks `lg-owise`, so strict mode
+/// takes no reading of `rule-blocks-with-undefined-result` there, and `g(5)`'s normalization
+/// finds `5 /Int 0` undefined. Under `undefined-rhs-does-not-block` `lg-owise` gives 5, the
+/// baseline's end. k-rust records the lemma's contradiction (`ceil-equation`, k-rust
+/// `317798eb2`), so the mutant's run is excluded and the mutation is no kill.
+#[test]
+fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
+    let rows = rows("lg", ends(&[("to-lg", "lg(I)")], false));
+    let lg = row(&rows, "to-lg");
+    assert_eq!(lg["status"], "unknown", "{lg:#}");
+    assert_eq!(lg["killer"], Value::Null, "{lg:#}");
+    assert!(cause(lg).contains("contradicted-claim"), "{lg:#}");
+}
+
+/// `lh(5)` is `lg(5)` with `%Int`'s hook refuting the lemma `rem-defined`: no equation applies
+/// to `5 %Int 0` and the hook gives it no value at defined arguments. Before k-rust
+/// `4bd9b03e3` no record named that, so the mutant's `Trivial` leaf was compared and killed,
+/// where under `undefined-rhs-does-not-block` it ends in 5 as the baseline does (kink
+/// `trust.md`, "Known defects, not hypotheses"). k-rust now records the lemma's contradiction
+/// (`ceil-equation`), so the mutant's run is excluded and the mutation is no kill, as `to-lg` is.
+#[test]
+fn a_late_bottom_through_a_false_ceil_lemma_on_a_hook_is_no_kill() {
+    let rows = rows("lh", ends(&[("to-lh", "lh(I)")], false));
+    let lh = row(&rows, "to-lh");
+    assert_eq!(lh["status"], "unknown", "{lh:#}");
+    assert_eq!(lh["killer"], Value::Null, "{lh:#}");
+    assert!(cause(lh).contains("contradicted-claim"), "{lh:#}");
 }
 
 #[test]

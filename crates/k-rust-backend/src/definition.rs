@@ -1407,9 +1407,15 @@ pub struct BackendDefinition {
     /// [`Self::equation_selection_complete`].
     term_equation_in_predicate_theory: bool,
     /// Whether the definition makes a claim that evaluation can find contradicted: a rewrite rule
-    /// declared `preserves-definedness`, or an equation of a symbol declared `total` (or
-    /// `functional`). Set by `internalize`; see [`Self::declares_claims`].
+    /// declared `preserves-definedness`, an equation of a symbol declared `total` (or
+    /// `functional`), or a ceil equation that may state an application it matches defined
+    /// (`definedness::may_state_defined`). Set by `internalize`; see [`Self::declares_claims`].
     declares_claims: bool,
+    /// The ceil theory's indices under which some ceil equation may state an application it
+    /// matches defined (`definedness::may_state_defined`): the only applications whose reduction
+    /// to `\bottom` can contradict a ceil equation's claim
+    /// (`crate::path_facts::ContradictedCeilEquation`). Set by `internalize`.
+    ceil_claim_heads: BTreeSet<TermIndex>,
     /// Every term equation's left-hand side by root symbol, for the normal-form checker; built
     /// on first use by `normal_form_catalog`.
     #[cfg(feature = "check-normal-forms")]
@@ -3249,7 +3255,7 @@ impl BackendDefinition {
             }
         }
 
-        let (classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
+        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
             axioms
                 .iter()
                 .zip(axiom_sentences)
@@ -3306,6 +3312,11 @@ impl BackendDefinition {
         // law of its function (`injective`, an overload): the provider does not state it.
         let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
         let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts);
+        // The premises of the `owise` function equations, read against their functions' other
+        // equations (`owise_premise`): discharged by the function's order, or evaluated as
+        // written. Each `owise` equation beside a non-executable sibling its premise does not
+        // name keeps that sibling's left-hand side (`rule::NonexecutableSiblings`).
+        let nonexecutable_marks = crate::owise_premise::read_premises(&mut classified_axioms);
         let mut result = Self {
             main_module: main_module.into(),
             modules: ordered
@@ -3346,23 +3357,86 @@ impl BackendDefinition {
             discharge_counts: DischargeCounts::default(),
             term_equation_in_predicate_theory: false,
             declares_claims: false,
+            ceil_claim_heads: BTreeSet::new(),
             deepest,
             #[cfg(feature = "check-normal-forms")]
             normal_form_catalog: OnceLock::new(),
             hooks,
         };
+        // A non-executable sibling an `owise` equation's premise does not name is internalized
+        // for its left-hand side alone, and kept beside that equation; it is never applied.
+        let nonexecutable = nonexecutable_marks
+            .iter()
+            .map(|(&owise, siblings)| {
+                let mut kept = crate::rule::NonexecutableSiblings {
+                    rules: Vec::new(),
+                    unread: false,
+                };
+                for &sibling in siblings {
+                    match internalize_axiom(
+                        &result,
+                        &result.classified_axioms[sibling],
+                        &axiom_sentences[sibling],
+                    ) {
+                        Ok(rules) => {
+                            for rule in rules {
+                                if let InternalizedRule::Term(RuleKind::Function, mut rule) = rule {
+                                    rule.computed_attributes.left_side_key =
+                                        crate::matching::LeftSideKey::of(&result, &rule.lhs);
+                                    kept.rules.push(Arc::new(rule));
+                                }
+                            }
+                        }
+                        Err(_) => kept.unread = true,
+                    }
+                }
+                (owise, Arc::new(kept))
+            })
+            .collect::<BTreeMap<_, _>>();
         let rules = result
             .classified_axioms
             .iter()
             .zip(axiom_sentences)
-            .filter(|(axiom, _)| match axiom {
+            .enumerate()
+            .filter(|(_, (axiom, _))| match axiom {
                 ClassifiedAxiom::Rewrite { attributes, .. }
                 | ClassifiedAxiom::Function { attributes, .. }
                 | ClassifiedAxiom::Simplification { attributes, .. }
                 | ClassifiedAxiom::Ceil { attributes, .. } => attributes.executable,
             })
-            .map(|(axiom, sentence)| internalize_axiom(&result, axiom, &sentence))
-            .collect::<Result<Vec<_>, _>>()?
+            .map(|(index, (axiom, sentence))| {
+                let mut rules = internalize_axiom(&result, axiom, &sentence)?;
+                let ranked_after_siblings = matches!(
+                    axiom,
+                    ClassifiedAxiom::Function {
+                        premise: Some(crate::rule::EquationPremise {
+                            reading: crate::rule::PremiseReading::Discharged {
+                                after_siblings: true
+                            },
+                            ..
+                        }),
+                        ..
+                    }
+                );
+                let owise_premise = matches!(
+                    axiom,
+                    ClassifiedAxiom::Function {
+                        premise: Some(_),
+                        attributes,
+                        ..
+                    } if attributes.numbers.owise
+                );
+                let siblings = nonexecutable.get(&index);
+                for rule in &mut rules {
+                    if let InternalizedRule::Term(RuleKind::Function, rule) = rule {
+                        rule.computed_attributes.ranked_after_siblings = ranked_after_siblings;
+                        rule.computed_attributes.owise_premise = owise_premise;
+                        rule.computed_attributes.nonexecutable_siblings = siblings.cloned();
+                    }
+                }
+                Ok(rules)
+            })
+            .collect::<Result<Vec<_>, DefinitionError>>()?
             .into_iter()
             .flatten();
         let mut predicate_rules = Vec::new();
@@ -3406,6 +3480,18 @@ impl BackendDefinition {
                 InternalizedRule::Predicate(rule) => predicate_rules.push(rule),
             }
         }
+        result.ceil_claim_heads = result
+            .ceil_theory
+            .iter()
+            .filter(|(_, groups)| {
+                groups
+                    .values()
+                    .flatten()
+                    .any(|rule| crate::definedness::may_state_defined(rule))
+            })
+            .map(|(index, _)| index.clone())
+            .collect();
+        result.declares_claims |= !result.ceil_claim_heads.is_empty();
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
         // all loaded.
@@ -3702,11 +3788,24 @@ impl BackendDefinition {
 
     /// Whether the definition makes a claim that evaluation can find contradicted
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
-    /// or an equation of a symbol declared `total`, whose result is the only place a `total`
-    /// claim can be refuted. The work done only to find a contradicted claim is done only for
-    /// such a definition.
+    /// an equation of a symbol declared `total`, whose result is the only place a `total`
+    /// claim can be refuted, or a ceil equation that may state an application it matches defined
+    /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
+    /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {
         self.declares_claims
+    }
+
+    /// Whether some ceil equation that may state an application it matches defined
+    /// (`definedness::may_state_defined`) may match `term`: one stored under `term`'s index or
+    /// under a variable's. Only then can an evaluation of `term` to `\bottom` contradict a ceil
+    /// equation's claim (`definedness::ceil_equations_stating_defined` decides which).
+    pub(crate) fn may_state_defined(&self, term: &Term) -> bool {
+        !self.ceil_claim_heads.is_empty()
+            && (self.ceil_claim_heads.contains(&TermIndex::Variable)
+                || self
+                    .ceil_claim_heads
+                    .contains(&crate::rule::term_index(term)))
     }
 
     /// Whether the term simplifier's equation selection (`rule::applicable_groups` on

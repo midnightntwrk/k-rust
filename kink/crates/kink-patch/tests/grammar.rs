@@ -520,8 +520,13 @@ fn generated_grammar_mutants_give_a_program_parser() {
     assert!(!generation.scored(), "a cut generation is incomplete");
 }
 
-/// The gate is k-rust's: a regex k-rust's scanner refuses, a token two productions rank
-/// differently, and a syntax module the definition does not have give no program parser.
+/// The gate is k-rust's: a regex k-rust's scanner refuses and a syntax module the definition
+/// does not have give no program parser. A token regex two productions rank differently is no
+/// refusal since k-rust's t429 (40378549a; kk:t429-token-two-prec-int-syntax, settled): each
+/// production keeps its own prec and the higher one takes every equal-length text, so the gate
+/// builds a parser for it. A literal at two precedences is no refusal of the gate either: k-rust
+/// builds the parser and its strict lexing halts at a token that literal spells
+/// (`HaltReason::TwoPrecedences`, kk:t430 and kk:t431, unsettled), which is a program's matter.
 #[test]
 fn the_program_parser_gate_refuses_what_k_rust_builds_no_parser_for() {
     let baseline = baseline();
@@ -574,11 +579,9 @@ fn the_program_parser_gate_refuses_what_k_rust_builds_no_parser_for() {
         }),
     )
     .expect("applies");
-    let refused = conflict
+    conflict
         .program_parser(SYNTAX)
-        .expect_err("a precedence conflict");
-    assert_eq!(refused.kind(), PatchFailureKind::NoProgramParser);
-    eprintln!("precedence conflict: {refused}");
+        .expect("one regex at two precedences is two lexemes (kk:t429)");
 }
 
 /// An edit that changes only which text parses to which term redefines no symbol (kink-patch

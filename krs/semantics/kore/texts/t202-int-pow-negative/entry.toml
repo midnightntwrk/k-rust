@@ -100,3 +100,10 @@ name = "no-value"
 statement = "A ^Int B has no value at any B < 0. No sentence states it, the list writing no #False at ^Int; it is the candidate that reads the exponentiation's sentence as holding of every value, so that none is left where no integer is the power, and takes no value at |A| = 1 as well."
 answer = "2 ^Int -1 and 1 ^Int -3 have no value."
 consequence = "A rule whose right side holds A ^Int B with B < 0 gives no successor."
+
+[default]
+parameter = "int-pow-negative"
+policy = "stated-value-else-none"
+picks = ["integer-power", "no-value"]
+decided_by = "KCore"
+reason = "At kk:t202-int-pow-negative the policy picks integer-power at |A| = 1, where the power at a negative exponent is an integer and the exponentiation's sentence states it under that reading (the entry's reason (6)), and no-value at |A| > 1 and at A = 0, where no integer is the power and the pick chooses no integer no sentence names, ^Int being function and not total; the default names a hypothesis and discharges nothing."
