@@ -275,6 +275,20 @@ theorem clean_ap (f : String) (ps : List Kore.Pattern) :
   rw [Model.tr_ap, clean_appList]
   simp [KoreAML.sym, List.all_map, Function.comp_def]
 
+/-- A registered instance uses its head at a particular sort. A successful detachment
+retains that application, so the extension can transfer its arity and its graph. -/
+theorem registryIte_retained (hd : detachedB c ss ks = true)
+    {p : ParamSig} {head : String} {s : Srt} (h : RegistryIte.Instance c p head s) :
+    ¬ names c ss ks (.symbol head) ∧ ¬ names c ss ks (.sort ("Sort" ++ c.sortName s)) := by
+  simp only [detachedB, Bool.and_eq_true] at hd
+  have hg := hd.2
+  simp only [graphsB, Bool.and_eq_true, List.all_eq_true] at hg
+  have ha := (hg.1.2 p (lookupParam_mem h.lookup)).1
+  simp only [appOK, h.written, List.all_cons, List.all_nil, Bool.and_true,
+    Bool.and_eq_true, Bool.not_eq_true'] at ha
+  exact ⟨fun hn => Bool.noConfusion (ha.1.symm.trans (isName_iff.mpr hn)),
+    fun hn => Bool.noConfusion (ha.2.symm.trans (isName_iff.mpr hn))⟩
+
 theorem clean_symApp (f : Sym) (ps : List Kore.Pattern) (hf : appOK c ss ks f = true)
     (hps : ∀ p ∈ ps, clean c ss ks (KoreAML.den p) = true) :
     clean c ss ks (KoreAML.den (symApp c f ps)) = true := by

@@ -1,4 +1,5 @@
 import KcoreSpec.RegistryIteArity
+import KcoreSpec.Account
 
 set_option autoImplicit false
 
@@ -32,5 +33,33 @@ private def branchArgs := "SortBool{}, S, S"
 #guard certificate "KEQUAL.ite" "S, SortBool{}, S" (some kIte) == some false
 #guard certificate "KEQUAL.ite" branchArgs none == some false
 #guard certificate "KEQUAL.ite" branchArgs (some kIte) Srt.bool == some false
+
+-- The sorted family is the only registry arity for the conditional.
+#guard (lookupSig hookSigs kIte).isNone
+
+-- Read and account for a fresh hook name under either declaration keyword.
+#eval show IO Unit from do
+  let source ← IO.FS.readFile "f2-examples/rdr-ite-own-hook.kompile.kore"
+  let renamed := source.replace "Lblite" "Lblchoose"
+  for text in [renamed, renamed.replace "hooked-symbol Lblchoose" "symbol Lblchoose"] do
+    let .ok k := Kore.parseDefinition text | throw (IO.userError "invalid fixture")
+    let .ok d := Parse.parse k | throw (IO.userError "conditional declaration refused")
+    let some p := d.sem.params.find? (fun p => d.sem.symName p.sig.name == "Lblchoose{Foo}")
+      | throw (IO.userError "missing Foo instance")
+    unless p.impl == some kIte && TieCheck.iteArity k d.sem (symArityItem d.sem p.sig) do
+      throw (IO.userError "uncertified Foo instance")
+    unless (Parse.unconsumed k d).isEmpty do throw (IO.userError "unaccounted sentence")
+
+-- The library's equations mention Int and K even in the absence of an executable use.
+#eval show IO Unit from do
+  let .ok k := Kore.parseDefinition (← IO.FS.readFile "f2-examples/silentflt.kompile.kore")
+    | throw (IO.userError "invalid fixture")
+  let .ok d := Parse.parse k | throw (IO.userError "conditional declaration refused")
+  for s in [Srt.int, Srt.k] do
+    let name := Parse.iteName (d.sem.sortName s)
+    let some p := d.sem.params.find? (fun p => d.sem.symName p.sig.name == name)
+      | throw (IO.userError s!"missing {name}")
+    unless p.sig.result == s && TieCheck.iteArity k d.sem (symArityItem d.sem p.sig) do
+      throw (IO.userError s!"uncertified {name}")
 
 end KCore.RegistryIteTest

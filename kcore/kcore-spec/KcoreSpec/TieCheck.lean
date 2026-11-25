@@ -44,11 +44,10 @@
   disjuncts on the other), so its pass is not bucketed. `certifyG_kgroups`: the keyed check is
   `certify1`, exactly.
 
-  **The detached names** (`detSorts`, `detSyms`) are the choice `test/TieKkRegistry.lean`,
-  `test/TieKimpRegistry.lean` and `test/TieEnsRegistry.lean` make, the two tests `surplusItem`
-  classes a signature item by: the registry sorts the text does not declare without sort
-  parameters, and the interpreted hooked symbols (`hookSigs`) it does not declare without sort
-  parameters. They are functions of the text alone.
+  **The detached names** (`detSorts`, `detSyms`) are functions of the text. They include
+  registry sorts without a parameter-free declaration and fixed registry symbols whose names
+  are absent or used only at other arities of the same hook. The sorted conditional's head
+  and carrier are retained (`DetachedB.registryIte_retained`).
 -/
 import KcoreSpec.RegistryIteArity
 import KcoreSpec.SpecTransfer
@@ -85,6 +84,14 @@ def detSyms (k : Kore.Definition) : List Sym :=
 /-- The detached names of the text `k` under the semantics `c`. -/
 abbrev detNames (k : Kore.Definition) (c : Semantics) : KoreAML.Sym → Prop :=
   DetachedB.names c (detSorts k) (detSyms k)
+
+/-- A certified conditional arity belongs to the same registry family as its two
+branch graphs, for the detached names selected by this text. -/
+theorem iteArity_registryPremise {k : Kore.Definition} {c : Semantics} {it : KoreAML.Item}
+    (h : iteArity k c it = true) : RegistryPremise c (detNames k c) it.pat := by
+  obtain ⟨_, _, hi, he, _⟩ := iteArity_registry h
+  rw [← he]
+  exact (RegistryIte.Item.arity hi).registry _
 
 /-- A pattern names no detached name of `k` (`Γown`'s second conjunct, decided). -/
 def own (k : Kore.Definition) (c : Semantics) (φ : KoreAML.P) : Bool :=

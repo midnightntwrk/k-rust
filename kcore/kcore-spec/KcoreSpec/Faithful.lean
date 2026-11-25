@@ -71,9 +71,8 @@ def kernelItems (ss : List Kore.Sentence) : List KoreAML.Item :=
 
 /-- An application of `f` as `Term.kore` writes it: `h{Sortx₁{},…,Sortxₙ{}}(…)` for a symbol whose
 name the decoder reads as the instance `h{x₁,…,xₙ}` of a sort-parametric symbol (`instDecode?`),
-`f(…)` with no sort argument otherwise. The registry's `kIte` is named `Lblite`, with no
-sort in its name, so `Term.kore` applies it, if at all, as the sortless `Lblite(…)` written here;
-a definition applies `ite` at a sort through its own parameter symbol `Lblite{X}`. -/
+`f(…)` with no sort argument otherwise. Each application of the KEQUAL.ite family
+uses the instance's sort. -/
 def symApp (c : Semantics) (f : Sym) (args : List Kore.Pattern) : Kore.Pattern :=
   match instDecode? (c.symName f) with
   | some (h, xs) => .app ⟨⟨h⟩⟩ (xs.map KoreAML.srt) args

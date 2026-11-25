@@ -6593,6 +6593,21 @@ def isKernelSentence (s : Kore.Sentence) : Bool :=
   let b := bare s
   (kernelModule false).any (fun t => decide (t = b)) || (kernelModule true).any (fun t => decide (t = b))
 
+/-- A declaration of the registry's KEQUAL.ite family at Bool and a single sort
+variable, under the symbol name chosen by the text. -/
+def regIteDeclIoh (h : Kore.HookedSymbol) : Bool :=
+  match h.symbol.sortVars with
+  | [v] =>
+    let S : Kore.KSort := .var v
+    (!regHas h.symbol.ident.ident.name || h.symbol.ident.ident.name == "Lblite") &&
+    decide (h.sorts = [.ctor ⟨⟨"SortBool"⟩⟩ [], S, S]) && decide (h.sort = S) &&
+    (attrStr? h.attributes "hook").bind regHookOf == some kIte
+  | _ => false
+
+/-- The hook attribute has the same meaning on either symbol keyword (kk:t405). -/
+def regIteSymbol (s : Kore.SentenceSymbol) : Bool :=
+  regIteDeclIoh ⟨s.symbol, s.sorts, s.sort, s.attributes⟩
+
 /-- A constructor or function declaration read as the definition's own, as every declaration that
 is no sentence of the library's (`kBuiltinModule?`, `isKernelSentence`): a declaration of a
 K-REFLECTION symbol (`isReflectionSentence`), a freezer (`isFreezer`), or any declaration that is
@@ -6601,7 +6616,7 @@ none of this. -/
 def scanUserSym : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => if (isReflectionSentence (.symbol s) || isFreezer s ||
       (!hasAttr s.attributes "cell" && !genDeclShape s)) && !isKernelSentence (.symbol s) &&
-      !isLibrarySentence (.symbol s) then some s else none
+      !isLibrarySentence (.symbol s) && !regIteSymbol s then some s else none
   | _ => none
 
 /-- A hooked symbol read as the definition's own: one that is no sentence of the library's
@@ -6615,8 +6630,8 @@ def scanUserHooked : Kore.Sentence → Option Kore.HookedSymbol
 (`kBuiltinModule?`) (`UnreadReason.parametricUnused`): not a macro, not a constructor. -/
 def scanParamDecl : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => if !s.symbol.sortVars.isEmpty && !isLibrarySentence (.symbol s) &&
-      !isMacroDecl s.attributes && hasAttr s.attributes "function" && !hasAttr s.attributes "constructor"
-    then some s else none
+      !isMacroDecl s.attributes && hasAttr s.attributes "function" && !hasAttr s.attributes "constructor" &&
+      !regIteSymbol s then some s else none
   | _ => none
 
 /-- The library module of a sentence of the library's (`kBuiltinModule?`): a K installation's
@@ -7257,20 +7272,6 @@ def symAttrFault? (as : List Kore.AppPattern) : Option (RefusalReason × String)
         | _ => none
   else attrFault? .symbol .symbolAttribute as
 
-/-- A hooked symbol that is the registry's `ite` declared again: named `Lblite`, with exactly one
-sort variable S, arguments `Bool, S, S`, result S, and the hook the registry gives `kIte`
-(`regHookOf`). Name, shape and hook are `kIte`'s, so the declaration states the meaning the
-registry gives the name, one meaning, and `envOf` reads its applications at each sort as K's
-`ite` there (`iteNames`), as where K-EQUAL declares it. -/
-def regIteDeclIoh (h : Kore.HookedSymbol) : Bool :=
-  match h.symbol.sortVars with
-  | [v] =>
-    let S : Kore.KSort := .var v
-    h.symbol.ident.ident.name == "Lblite" &&
-    decide (h.sorts = [.ctor ⟨⟨"SortBool"⟩⟩ [], S, S]) && decide (h.sort = S) &&
-    (attrStr? h.attributes "hook").bind regHookOf == some kIte
-  | _ => false
-
 /-- The class of a sentence of the user module, from the sentence and the definition's names: the
 names decide only whether a conjunction of terms on a rule's right side is read through the cut
 (`andTermsCut`, `andCutTaken`) or with the `ensures` of the conjuncts' equality (`andTermsWeaker`),
@@ -7293,6 +7294,7 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
       -- a sentence of the library's, by its content (`kBuiltinModule?`)
       else if isLibrarySentence (.symbol s) then .read
       else if isReflectionSentence (.symbol s) then unreadOr (.readAs .reflectionAsOwn)
+      else if regIteSymbol s then unreadOr .read
       else if !s.symbol.sortVars.isEmpty then unreadOr (.unread .parametricUnused)
       -- an open generator is read where the text declares it `functional`: a parameter symbol
       -- that is a generator of its sort (`ParamSig.raw`)
@@ -7550,7 +7552,12 @@ sort declared `hook(MAP.Map)`). Of a symbol that names a symbol hook at a sort w
 hook no text says anything: it has no registry hook here and is a parameter without one, whose
 value is the interpretation's. -/
 def hookImplAt (stands : List (Srt × Srt)) (hk : String) (k : CtorSig) : Option Sym :=
-  (regHookOf hk).filter fun g => match lookupSig hookSigs g with
+  (regHookOf hk).filter fun g =>
+    if g == kIte then
+      match k.args with
+      | [b, x, y] => b == Srt.bool && x == k.result && y == k.result
+      | _ => false
+    else match lookupSig hookSigs g with
     | some r => r.args.length == k.args.length &&
         ((r.result :: r.args).zip (k.result :: k.args)).all fun (rs, s) =>
           !hookedLibSorts.contains rs || hookSortOf stands s == rs
@@ -7955,7 +7962,23 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
   match (if ownIte then extra.find? (fun n => iteNamed n && !clauseless.contains n) else none) with
   | some n => fail .iteShape n
   | none => pure ()
-  let iteNames := extra.filter fun n => iteNamed n && !clauseless.contains n
+  let iteHeads := m.sentences.filterMap fun
+    | .symbol s => if regIteSymbol s then some s.symbol.ident.ident.name else none
+    | .hookedSymbol h => if regIteDeclIoh h then some h.symbol.ident.ident.name else none
+    | _ => none
+  -- Library equations, claims and alias bodies can name an instance even when no
+  -- executable clause does. Add only the concrete applications of a declared hook.
+  let isIteInstance := fun n => match instDecode? n with
+    | some (head, [_]) => iteHeads.contains head
+    | _ => false
+  let writtenIte := if iteHeads.isEmpty then [] else m.sentences.flatMap fun sentence =>
+    let heads := match sentence with
+      | .axiom a => extraHeads a.pattern
+      | .claim a => extraHeads a.pattern
+      | .alias a => extraHeads a.body
+      | _ => []
+    heads.filter isIteInstance
+  let iteNames := (extra.filter isIteInstance ++ writtenIte).eraseDups
   -- a generated function's argument and result sort names: its declaration's, or K's for
   -- `append`, which the kernel module declares
   let genDecls := (extra.filter (!iteNames.contains ·)).filterMap fun n =>
@@ -8015,8 +8038,9 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
       hasAttr h.attributes "total" || hasAttr h.attributes "functional" || fnlHeld h.symbol.ident.ident.name⟩
     pure (({ sig, impl := hookImplAt stands hk sig } : ParamSig), pp)
   let iteParams ← iteNames.mapM fun n => do
-    let X ← N.srtE (String.ofList ((((dropPrefix? "Lblite{" n).getD "").toList).dropLast))
-    let sig : CtorSig := ⟨← N.symE n, [Srt.bool, X, X], X⟩
+    let some (_, [x]) := instDecode? n | fail .iteShape n
+    let X ← N.srtE x
+    let sig := RegistryIte.signature (← N.symE n) X
     pure (({ sig, impl := some kIte } : ParamSig), (⟨"KEQUAL.ite", none, none, none, false⟩ : ParamPres))
   let genParams ← genDecls.mapM fun (n, args, res, tot) => do
     let sig : CtorSig := ⟨← N.symE n, ← args.mapM N.srtE, ← N.srtE res⟩

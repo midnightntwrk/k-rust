@@ -60,8 +60,8 @@ theorem lookupFn_eq (f : Sym) : c.lookupFn f = c.allFns.find? (·.label == f) :=
 
 end Semantics
 
-/-- `f` is an interpreted hooked symbol. -/
-def isHook (f : Sym) : Bool := (hook f []).isSome
+/-- A directly applicable registry hook. KEQUAL.ite is applied through a sorted instance. -/
+def isHook (f : Sym) : Bool := f != kIte && (hook f []).isSome
 
 namespace Semantics
 variable (c : Semantics)

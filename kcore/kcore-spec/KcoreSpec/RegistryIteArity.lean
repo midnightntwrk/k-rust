@@ -21,6 +21,13 @@ def iteArity (k : Kore.Definition) (c : Semantics) (it : KoreAML.Item) : Bool :=
           decide (Spec.iteCondition? k d = some (srtOf c Srt.bool))
     | _ => false) && KoreAML.instItem k it
 
+/-- The hook declaration supplies the two equations on every carrier, including
+sorts at which the text does not write a separate equation or execute a term. -/
+theorem iteBranch_of_decl {k : Kore.Definition} {d : Spec.SymDecl} {B : Kore.KSort}
+    (hd : d ∈ Spec.symDecls k) (hc : Spec.iteCondition? k d = some B) (b : Bool) :
+    Spec.hookSpec k (Spec.iteBranch d.name B b) :=
+  .inr (.inr (.inr (.inr ⟨d, hd, B, hc, b, rfl⟩)))
+
 /-- A certificate identifies an item of the registry at its actual sort and both
 branch equations in the text's hook theory. -/
 theorem iteArity_registry {k : Kore.Definition} {c : Semantics} {it : KoreAML.Item}
@@ -36,8 +43,7 @@ theorem iteArity_registry {k : Kore.Definition} {c : Semantics} {it : KoreAML.It
     simp only [beq_iff_eq] at himpl hsig hfind hpat
     subst s
     subst head
-    refine ⟨p, d.name, ⟨hfind, himpl, hsig, he⟩, hpat, fun b => ?_⟩
-    exact .inr (.inr (.inr (.inr ⟨d, hd, _, hcond, b, rfl⟩)))
+    refine ⟨p, d.name, ⟨hfind, himpl, hsig, he⟩, hpat, iteBranch_of_decl hd hcond⟩
   · contradiction
 
 /-- The sorted arity follows from the text's declarations and definedness. -/

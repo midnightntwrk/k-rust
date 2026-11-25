@@ -5,29 +5,25 @@
   (`Semantics.hooksApart_of_faithCoreOK`).
 -/
 import KcoreSpec.Tie
-import KcoreSpec.Evaluation
+import KcoreSpec.SubjectReduction
 
 set_option autoImplicit false
 
 namespace KCore
 
-/-- The interpreted symbols' names, in the table and in the signatures, are the same list. -/
-theorem hookTable_names : hookTable.map (·.1) = hookSigs.map (·.name) := by decide +kernel
+/-- The directly applicable entries are the hooks with a fixed signature. -/
+theorem hookTable_names : (hookTable.map (·.1)).filter (· != kIte) = hookSigs.map (·.name) := by
+  decide +kernel
 
 theorem isHook_iff (f : Sym) : isHook f = true ↔ hookSigs.any (·.name == f) = true := by
-  have h1 : isHook f = hookTable.any (·.1 == f) := by
-    unfold isHook
-    rw [hook_eq, Option.isSome_map]
-    induction hookTable with
-    | nil => rfl
-    | cons e es ih =>
-      simp only [List.find?_cons, List.any_cons]
-      cases h : (e.1 == f) <;> simp [ih]
-  have h2 : hookTable.any (·.1 == f) = (hookTable.map (·.1)).any (· == f) := by
-    simp [List.any_map, Function.comp_def]
-  have h3 : hookSigs.any (·.name == f) = (hookSigs.map (·.name)).any (· == f) := by
-    simp [List.any_map, Function.comp_def]
-  rw [h1, h2, h3, hookTable_names]
+  constructor
+  · intro h
+    obtain ⟨k, hk⟩ := lookupSig_hookSigs_of_isHook h
+    obtain ⟨hm, he⟩ := lookupSig_spec hk
+    exact List.any_eq_true.mpr ⟨k, hm, beq_iff_eq.mpr he⟩
+  · intro h
+    obtain ⟨k, hk, he⟩ := List.any_eq_true.mp h
+    exact beq_iff_eq.mp he ▸ hookSigs_hooked k hk
 
 /-- In a definition whose core is `hooksApart`, no user constructor or function is a hook. -/
 theorem Semantics.not_isHook_of_hooksApart {c : Semantics} (h : c.hooksApart = true) :

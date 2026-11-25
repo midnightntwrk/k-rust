@@ -7,9 +7,6 @@ namespace KCore.RegistryIte
 
 open ML Faithful
 
-/-- The argument and result sorts of a KEQUAL.ite instance at carrier `s`. -/
-def signature (f : Sym) (s : Srt) : CtorSig := ⟨f, [Srt.bool, s, s], s⟩
-
 /-- The interpretation of KEQUAL.ite in a carrier, including a carrier with no elements. -/
 def select {α : Type _} (b : Bool) (x y : α) : α := if b then x else y
 
