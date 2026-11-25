@@ -960,6 +960,18 @@ pub enum ProgramTextConstruct {
     Before { text: String },
 }
 
+/// The headline of [`ParseError::LiteralPrecedenceOpen`], shared with the Bison exporter's
+/// refusal of the same text: `token` (a literal as `Item::description` spells it) is given the
+/// two precedences `lower` and `higher`, in numeric order.
+pub(crate) fn literal_precedence_open_message(token: &str, lower: i32, higher: i32) -> String {
+    format!(
+        "the literal {token} is given two precedences, {lower} and {higher}, by two \
+         productions; K's text does not settle whether a literal may have two precedences or \
+         how it then lexes, and krust takes no reading of this open point, so it does not \
+         compile the text"
+    )
+}
+
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct TokenPrecedenceDeclaration {
     pub source: Option<String>,
@@ -994,7 +1006,11 @@ pub enum ParseError {
     InvalidTokenPrecedence {
         value: String,
     },
-    InconsistentTokenPrecedence {
+    /// Two productions give one literal terminal two precedences. K's text does not settle
+    /// whether a literal may have two precedences, or how it then lexes; krust takes no reading
+    /// of this open point and stops. This is a refusal at an open point, not a judgement that
+    /// the text is invalid (docs/compatibility.md, "Grammar scope of token precedence").
+    LiteralPrecedenceOpen {
         token: String,
         declarations: Vec<TokenPrecedenceDeclaration>,
     },
@@ -1160,11 +1176,18 @@ impl fmt::Display for ParseError {
             Self::InvalidTokenPrecedence { value } => {
                 write!(formatter, "invalid token precedence {value:?}")
             }
-            Self::InconsistentTokenPrecedence {
+            Self::LiteralPrecedenceOpen {
                 token,
                 declarations,
             } => {
-                formatter.write_str("Inconsistent token precedence detected.")?;
+                let precedences = declarations
+                    .iter()
+                    .map(|declaration| declaration.precedence);
+                formatter.write_str(&literal_precedence_open_message(
+                    token,
+                    precedences.clone().min().unwrap_or_default(),
+                    precedences.max().unwrap_or_default(),
+                ))?;
                 for declaration in declarations {
                     formatter.write_str("\n")?;
                     if let Some(source) = &declaration.source {

@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "9e1a5e7efefb0eea3318fce303acb1b1d178f9af2410bd6fb3ed2ea6d2d812b8",
+  "t431-literal-keyword-and-token.k": "4933f4b04f9624a6441742f358364ca0c0a36d5c2d012d1e4996d675504724b6"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t431-literal-keyword-and-token.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(t431-literal-keyword-and-token.k)\n\tLocation(4,18,4,40)\n\t4 |\t  syntax Foo ::= \"abc\" [token, prec(1)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT431-LITERAL-KEYWORD-AND-TOKEN-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T431-LITERAL-KEYWORD-AND-TOKEN as default.",
+  "release": "K v7.1.337"
+ }
+}

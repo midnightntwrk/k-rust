@@ -1,0 +1,114 @@
+id = "t431-literal-keyword-and-token"
+kind = "text"
+subject = '''One string, abc, as the keyword of an ordinary production Exp ::= "abc" and as the literal of a token production Foo ::= "abc" [token, prec(1)], in a module whose program sort Pgm ::= exp(Exp) | foo(Foo) observes how abc lexes: whether the keyword has a precedence at all, and which of the two abc is.'''
+rests_on = ["kk:t430-literal-two-prec"]
+
+[text]
+files = ["t431-literal-keyword-and-token.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = '''The text is valid under each reading; kompile 7.1.337 refuses it with "Inconsistent token precedence detected", located at Foo's "abc" [token, prec(1)], and delivers no text. The production Exp ::= "abc" writes no prec attribute, and no sentence of K's text makes a keyword and a token production that spell one string an error.'''
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is in view. As at kk:t430-literal-two-prec, point (1): the text's one module imports nothing and is the main syntax module, its configuration declaration takes the place of DEFAULT-CONFIGURATION, and DEFAULT-LAYOUT brings regular expressions of comments and whitespace only. In the program parser abc is matched at its whole length by the terminal of Exp ::= "abc" and by Foo's token production, and by nothing else. The text holds no rule, and its configuration does not write abc. The statements below are of the program parser. Each sort is valid: Exp has the constructor abc, and Foo, inhabited by domain values, has none (user_manual.md:610-612).
+(2) Whether the keyword has a precedence. Exp ::= "abc" has no token attribute: its abc is a terminal of an ordinary production, parsed as a symbol and not as a token (03_parsing/README.md:388-389), a keyword in the sense of 03_parsing/README.md:103-105. The text writes no prec attribute on it, and prec(_) is an attribute of type token, the category where it is not ignored (user_manual.md:3067, 3128); the manual orders token productions by precedence (user_manual.md:684-685). Its next sentence, that the default precedence value is zero when the prec attribute is not specified (user_manual.md:685-686), is not qualified, and no sentence says whether it reaches a keyword. One form of that candidate is excluded: a keyword ranked at the default zero in a single order with every token production. In the manual's second program, underbar is matched at its whole length by #LowerId at 2 and by two regular expressions at 1 (user_manual.md:702-710), and the manual gives the parse underbar(#token("foo", "NameWithUnderbar")) (user_manual.md:695-699); ranked at zero in that order, underbar would be lexed as #LowerId. In its first program the keywords meet two regular expressions at the default zero (user_manual.md:667-670), and the one program that fails, fails at foo (user_manual.md:676-679). These examples set a keyword against regular expressions only, and kk:t430-literal-two-prec, point (3), finds every literal taken ahead of a regular expression that matches it: they decide nothing between a keyword and a literal token production, which is this text's pairing.
+(3) The readings. They are kk:t430-literal-two-prec's, with per-production split by how a keyword stands against a literal token production, of which that reading states nothing.
+- per-production-keyword: Foo's abc is a token of sort Foo, its production's own (kk:t430-literal-two-prec, reading per-production), and Exp's abc is Exp's keyword, which has no precedence. The lexer takes the keyword ahead of the token production, as the manual's examples take keywords ahead of token productions of every precedence (point (2)).
+- per-production-token: Foo's abc is its production's own token, and the keyword has the default zero of user_manual.md:685-686 among literals, ahead of every regular expression as point (2) requires, so Foo's token, at 1, is tried first (user_manual.md:684-685).
+- per-production-arbitrary: Foo's abc is its production's own token, and the keyword has no precedence. No sentence orders a keyword against a literal token production of equal length, and where nothing orders two tokens the lexer chooses an arbitrary sort (user_manual.md:673-677).
+- one-terminal: abc is one terminal of the grammar, for Exp's production and for Foo's, as a literal is whichever productions write it (kk:t430-literal-two-prec, reading one-terminal), and the lexer gives one token for it; the parse chooses the production: Exp's constant abc, or a term which parses as Foo's production and is converted into a token of sort Foo (03_parsing/README.md:375-377).
+No sentence chooses among them.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:388-389 (K 7.1.337)"
+quote = "Here, we declare `main` as a token of sort `Id`. Instead of being parsed as a symbol, it gets parsed as a token, generating a typed string in the AST."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:103-105 (K 7.1.337)"
+quote = "a scanner, or lexical analyzer or lexer, is a component of an interpreter that breaks down source code into tokens, which are units such as keywords, variables, and operators."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3067 (K 7.1.337)"
+quote = "| `prec(_)` | token | all | [`prec` attribute](#prec-attribute) |"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3128 (K 7.1.337)"
+quote = "`Type` - the syntactic categories where this attribute is *not* ignored;"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:702-710 (K 7.1.337)"
+quote = '''imports BUILTIN-ID-TOKENS syntax NameWithUnderbar ::= r"[a-zA-Z][A-Za-z0-9_]*" [prec(1), token] | #UpperId [token] | #LowerId [token] syntax NameWithSharp ::= r"[a-zA-Z][A-Za-z0-9_#]*" [prec(1), token] | #UpperId [token] | #LowerId [token] syntax Pgm ::= underbar(NameWithUnderbar) | sharp(NameWithSharp)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:695-699 (K 7.1.337)"
+quote = '''Furthermore, we also need to make sorts with more specific tokens subsorts of ones with more general tokens. We add the token attribute to this production so that all tokens of a particular sort are marked with the sort they are parsed as and not a subsort thereof. e.g. we get `underbar(#token("foo", "NameWithUnderbar"))` instead of `underbar(#token("foo", "#LowerId"))`'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:63-66 (K 7.1.337)"
+quote = '''module BUILTIN-ID-TOKENS syntax #LowerId ::= r"[a-z][a-zA-Z0-9]*" [prec(2), token] syntax #UpperId ::= r"[A-Z][a-zA-Z0-9]*" [prec(2), token] endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:667-670 (K 7.1.337)"
+quote = '''syntax NameWithUnderbar ::= r"[a-zA-Z][A-Za-z0-9_]*" [token] syntax NameWithSharp ::= r"[a-zA-Z][A-Za-z0-9_#]*" [token] syntax Pgm ::= underbar(NameWithUnderbar) | sharp(NameWithSharp)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:375-377 (K 7.1.337)"
+quote = "the `token` attribute indicates that terms which parse as this production should be converted into a token."
+
+[[reading]]
+name = "per-production-keyword"
+statement = '''Foo's abc is a token of sort Foo, its production's own, and Exp's abc is the terminal of Exp's production, a keyword with no precedence. The lexer takes the keyword ahead of a token production's token of equal length, as the manual's examples do for token productions of every precedence (user_manual.md:667-679, 695-710); Foo's precedence 1 does not rank the token against the keyword.'''
+answer = '''In the program parser abc is lexed as the keyword. The program exp(abc) parses, to the constant abc of sort Exp; the program foo(abc) does not parse, as sharp(foo) does not in user_manual.md:673-679. Foo's production yields no token. The text is valid.'''
+consequence = "A consumer lexes abc as the keyword and refuses foo(abc) as a parse error at abc; it accepts the text."
+
+[[reading]]
+name = "per-production-token"
+statement = '''Foo's abc is a token of sort Foo, its production's own, and the keyword abc has the default precedence zero of user_manual.md:685-686, in an order among literals that all stand ahead of the regular expressions matching them. Foo's precedence 1 is the higher, so Foo's token is tried first (user_manual.md:684-685).'''
+answer = '''In the program parser abc is lexed as a token of sort Foo. The program foo(abc) parses, abc a token of sort Foo; the program exp(abc) does not parse. Exp's constant abc is never lexed. The text is valid.'''
+consequence = "A consumer lexes abc as Foo and refuses exp(abc) as a parse error at abc; it accepts the text."
+
+[[reading]]
+name = "per-production-arbitrary"
+statement = '''Foo's abc is a token of sort Foo, its production's own, and Exp's abc is a keyword with no precedence. Nothing orders the two of equal length, and the lexer chooses between them arbitrarily, as it chooses an arbitrary sort where nothing orders two tokens (user_manual.md:673-677).'''
+answer = '''In the program parser abc is lexed as the keyword or as a token of sort Foo, and the text does not determine which; the program that needs the other does not parse. The text is valid.'''
+consequence = "Exactly one of exp(abc) and foo(abc) parses, and the text does not say which; a consumer accepts the text and must name the choice it makes."
+
+[[reading]]
+name = "one-terminal"
+statement = '''abc, written in Exp's production and in Foo's, is one terminal of the grammar, and the lexer gives one token for it; which production it belongs to is the parse's choice, Exp's constant or Foo's token (03_parsing/README.md:375-377). Foo's precedence orders nothing, since the lexer is not choosing between two different tokens.'''
+answer = '''In the program parser abc is lexed as the one terminal abc. The program exp(abc) parses, to the constant abc of sort Exp, and the program foo(abc) parses, abc a token of sort Foo. The text is valid.'''
+consequence = "A consumer accepts the text and both programs; a context that admits both an Exp and a Foo at abc would be an ambiguous parse, which no program of this text has."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Inconsistent token precedence detected"
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent token precedence detected", located at Foo's "abc" [token, prec(1)], though only Foo's production writes a prec attribute: the message it gives for one literal at two precedences (kk:t430-literal-two-prec). That is an observation of one release and no evidence for any reading; no reading makes the text invalid, and the difference is recorded in [text].'''

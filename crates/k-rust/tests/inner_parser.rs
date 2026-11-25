@@ -1229,10 +1229,13 @@ fn equivalent_k_regex_asts_share_a_scanner_lexeme() {
 }
 
 /// A literal's precedence is its production's `prec`, or the largest precedence when the
-/// production declares none; two productions that give one literal different precedences are
-/// rejected whichever comes first.
+/// production declares none. K's text does not settle whether a literal may have two
+/// precedences, or how it then lexes, so two productions that give one literal different
+/// precedences stop the scanner at that open point, whichever comes first, with one refusal that
+/// takes no reading and does not call the text invalid; one literal at one precedence everywhere
+/// builds.
 #[test]
-fn rejects_inconsistent_literal_precedence_in_either_order() {
+fn stops_at_a_literal_given_two_precedences_in_either_order() {
     let declared = production(
         "Foo",
         vec![ProductionItem::Terminal("ab".into())],
@@ -1246,16 +1249,46 @@ fn rejects_inconsistent_literal_precedence_in_either_order() {
         Attributes::default(),
     );
 
+    let headline = format!(
+        "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text does \
+         not settle whether a literal may have two precedences or how it then lexes, and krust \
+         takes no reading of this open point, so it does not compile the text",
+        i32::MAX
+    );
+    let mut messages = Vec::new();
     for sentences in [
         vec![declared.clone(), defaulted.clone()],
-        vec![defaulted, declared.clone()],
+        vec![defaulted.clone(), declared.clone()],
     ] {
-        assert!(matches!(
-            Grammar::from_sentences(&sentences),
-            Err(ParseError::InconsistentTokenPrecedence { .. })
-        ));
+        let Err(error) = Grammar::from_sentences(&sentences) else {
+            panic!("a literal given two precedences builds no grammar");
+        };
+        let ParseError::LiteralPrecedenceOpen {
+            ref token,
+            ref declarations,
+        } = error
+        else {
+            panic!("expected the literal-precedence open point, got {error:?}");
+        };
+        assert_eq!(token, "\"ab\"");
+        let mut precedences = declarations
+            .iter()
+            .map(|declaration| declaration.precedence)
+            .collect::<Vec<_>>();
+        precedences.sort_unstable();
+        assert_eq!(precedences, [-1, i32::MAX]);
+        let message = error.to_string();
+        assert!(message.starts_with(&headline), "{message}");
+        assert!(!message.to_lowercase().contains("invalid"), "{message}");
+        assert!(
+            !message.to_lowercase().contains("inconsistent"),
+            "{message}"
+        );
+        messages.push(message);
     }
+    assert_eq!(messages[0], messages[1]);
     assert!(Grammar::from_sentences(&[declared.clone(), declared]).is_ok());
+    assert!(Grammar::from_sentences(&[defaulted.clone(), defaulted]).is_ok());
 }
 
 #[test]
