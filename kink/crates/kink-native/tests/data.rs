@@ -566,6 +566,23 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// are the same in every build, and no function this test pins reads a `Field`'s column. So the
 /// product catalog admits the same rows and kink's reading is unchanged. `products_field` is
 /// re-pinned; the rest is byte-identical.
+///
+/// Open points as KCore's parameters (k-rust 7c5c37bfb and a590b5213; re-pinned later, as their
+/// own checks did not run this test): `ground_defined` and `application_owes_nothing` now run
+/// their walks inside `open_point::reading_free`, a withholding scope (strict, answering no
+/// `open`) whatever scope the caller is in, so every parameter the walk meets answers
+/// `Withhold`. `value_production_ceil_equations` and `ceil_theory_condition` now ask
+/// `literal::withheld(open_literals)`, true unless the scope reads the parameter
+/// `mint-literal-out-of-range` (a default-mode run), in place of the open-literal check by
+/// unique id; under the walk's own scope it is always true, so the first still returns `None`
+/// at such an equation and the second still passes over one. Every other route that meets a
+/// withheld answer inside the walk makes its attempt undecided, passes over the equation, or
+/// gives up the deferred step (`simplify`, `deferred`, `literal::answer_where`), and none
+/// discharges a `\ceil` there. Before, a strict run's scope answered such a point `open`, an
+/// error that the walk also answers false; a default-mode scope could read it, a `\top` the
+/// walk no longer has. So no route to `\top` is added and the walks stay one-sided; under the
+/// strict scope kink asks for, their answers are the ones they were. The four pins are
+/// re-pinned; the rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -795,7 +812,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "ca422ee13ea2c5ef72c42fdcbb5c0cf32a2243b0fc4d0189e3f98f7a11760ca3"
+                "5295cb4b12c75239cd43496fd41a70aa3d17c5b6c6b7a369265b07152bc3ce60"
             ),
             (
                 "only_top",
@@ -803,7 +820,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "application_owes_nothing",
-                "0abb2008b60b7312b0fed32a7307813431de08642cd0d901e103abfc2ace8db6"
+                "bace1c55cf8c83dad8e15b612036157dffb41d6344169cc5abcb501d75ebb95c"
             ),
             (
                 "ceil_term",
@@ -823,11 +840,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "value_production_ceil_equations",
-                "53e203bd5de23f6317e7c93b32f9875a5eb7d53ab8524268b70128306ceb04d2"
+                "677b8f40bc092fdeed2b51916ac7ee28bafebc8bdf94933c77480e8576ebc661"
             ),
             (
                 "ceil_theory_condition",
-                "917875e100627969be09c80931a05c3ecd6e756262cb5fe4e2a69f9e686a3630"
+                "0b5553a5064027846cdd17eceb06bb870e12139f8d3e94a2a31ff355865760e4"
             ),
             (
                 "irreducible_application_is_defined",

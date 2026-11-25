@@ -12,10 +12,13 @@
 //!   v8): every step strict mode took is the same under every reading, so the settled end is an
 //!   end of the mutant under every reading, and an open path can only add ends
 //!   (`a_settled_end_beside_open_paths_kills_one_sidedly`). It does not when another path is
-//!   cut by a bound the rule does not read, when the would-be killing value is itself open, when
-//!   the other path reaches an open literal through a right-hand side, or beside a `Trivial` leaf
-//!   (k-rust's strict mode decides `rule-blocks-with-undefined-result` without stopping: kink
-//!   `trust.md`, "The readings of K's open points a verdict holds under", G1).
+//!   cut by a bound the rule does not read, when the would-be killing value is itself open, or
+//!   when the other path reaches an open literal through a right-hand side. It does beside a
+//!   `Trivial` leaf: strict mode stops at `rule-blocks-with-undefined-result` wherever a rule of
+//!   a larger priority number may take an undefined step's instances, so an undefined step it
+//!   still gives has no successor under either reading (kink `trust.md`, "The readings of K's
+//!   open points a verdict holds under"); one a lower rule may take is that open point
+//!   (`an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point`).
 //!
 //! The fixture's open point is `mint-literal-out-of-range` (kk:t427). The rules on `mid` test
 //! `511p8 ==K 255p8`: 511 is outside an 8-bit machine integer's range, so whether the literal
@@ -50,7 +53,9 @@ const OPEN_RULES: &str = "  rule [a]: <k> mid(I:Int) => I ...</k> requires 511p8
 ///   literal `300p8`, outside an 8-bit machine integer's range;
 /// - `undef(I)`, which is `fork(I)` with a third path to `zap(5)`, whose one step's result is
 ///   undefined (`I /Int 0`), a `Trivial` leaf (an undefined candidate beside a defined one of the
-///   same step is rolled back, and leaves none).
+///   same step is rolled back, and leaves none);
+/// - `zop(I)`, whose rule's result is undefined beside an `owise` rule that would apply, so its
+///   step depends on `rule-blocks-with-undefined-result`.
 fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
     let assumed = if with_f { F_FINDING } else { "" };
     let flow = format!(
@@ -61,7 +66,7 @@ fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
     let function = if with_f { F_RULES } else { "" };
     let specification = format!(
         "{}  syntax Exp ::= keep(Int) | mid(Int) | fork(Int) | forks(Int) | deep(Int) | \
-         climb(Int) | calc(Int) | lit(Int) | \"wide\" | undef(Int) | zap(Int)\n  rule [go]: <k> go(I:Int) => keep(I) ...</k>\n  rule [keep]: <k> \
+         climb(Int) | calc(Int) | lit(Int) | \"wide\" | undef(Int) | zap(Int) | zop(Int)\n  rule [go]: <k> go(I:Int) => keep(I) ...</k>\n  rule [keep]: <k> \
          keep(I:Int) => I ...</k>\n  rule [fork-mid]: <k> fork(I:Int) => mid(I) ...</k>\n  rule \
          [fork-nine]: <k> fork(_:Int) => 9 ...</k>\n  rule [forks-mid]: <k> forks(I:Int) => \
          mid(I) ...</k>\n  rule [forks-next]: <k> forks(I:Int) => mid(I +Int 1) ...</k>\n  rule \
@@ -71,7 +76,8 @@ fn ends(mutations: &[(&str, &str)], with_f: bool) -> (String, String, String) {
          calc(I:Int) => mid(I) ...</k>\n{function}  rule [lit-mid]: <k> lit(I:Int) => mid(I) ...</k>\n  rule [lit-wide]: <k> \
          lit(_:Int) => wide ...</k>\n  rule [wide]: <k> wide => 300p8 ...</k>\n  rule \
          [undef-fork]: <k> undef(I:Int) => fork(I) ...</k>\n  rule [undef-zap]: <k> \
-         undef(I:Int) => zap(I) ...</k>\n  rule [zap]: <k> zap(I:Int) => I /Int 0 ...</k>\n\
+         undef(I:Int) => zap(I) ...</k>\n  rule [zap]: <k> zap(I:Int) => I /Int 0 ...</k>\n  rule [zop]: <k> zop(I:Int) => I /Int 0 \
+         ...</k>\n  rule [zop-owise]: <k> zop(_:Int) => 7 ...</k> [owise]\n\
          {OPEN_RULES}endmodule\n",
         header("")
     );
@@ -276,14 +282,36 @@ fn an_open_literal_through_a_right_hand_side_is_no_kill() {
     assert_eq!(lit["killer"], Value::Null, "{lit:#}");
 }
 
+/// `zap(5)`'s one rule has an undefined result and no rule of a larger priority number stands
+/// beside it, so the step has no successor under either reading of
+/// `rule-blocks-with-undefined-result`: its `Trivial` leaf is settled, and the 9 kills.
 #[test]
-fn a_settled_end_beside_an_open_path_and_an_undefined_step_is_no_one_sided_kill() {
+fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
     let rows = rows("undef", ends(&[("to-undef", "undef(I)")], false));
     let undef = row(&rows, "to-undef");
-    assert_eq!(undef["status"], "unknown", "{undef:#}");
-    assert!(cause(undef).contains(STOPPED), "{undef:#}");
-    // The run has its `Trivial` leaf: that, and only that, keeps the settled 9 out.
-    assert!(cause(undef).contains("trivial 1"), "{undef:#}");
+    assert_eq!(undef["status"], "killed", "{undef:#}");
+    assert_eq!(undef["killer"], "five", "{undef:#}");
+    let slot = whole_term(undef);
+    assert_eq!(slot["outcome"], "distinguish", "{undef:#}");
+    assert_eq!(slot["sides"]["mutant"]["complete"], false, "{undef:#}");
+}
+
+/// `zop(5)`'s rule has an undefined result and its `owise` rule would apply there: under
+/// `applied-blocks` the step has no successor, under `undefined-rhs-does-not-block` it steps to
+/// 7. Strict mode stops there, so the mutant's end is open.
+#[test]
+fn an_undefined_step_a_lower_rule_may_take_stops_at_its_open_point() {
+    let rows = rows("zop", ends(&[("to-zop", "zop(I)")], false));
+    let zop = row(&rows, "to-zop");
+    assert_eq!(zop["status"], "unknown", "{zop:#}");
+    assert_eq!(zop["killer"], Value::Null, "{zop:#}");
+    assert!(
+        cause(zop).contains(
+            "1 leaf stopped at a step depending on rule-blocks-with-undefined-result, taking no \
+             reading of it"
+        ),
+        "{zop:#}"
+    );
 }
 
 #[test]

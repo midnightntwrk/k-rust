@@ -1281,12 +1281,16 @@ pub fn mark_paths(
 ///   is not a value makes the run more than that); a `Trivial` leaf completes when its pre-step
 ///   configuration is shown to exist (`exists`, see [`paths_from_execution_existing`]), not only
 ///   by a terminal value;
-/// - a run with an open-point leaf has no `Trivial` leaf and no contradicted claim: k-rust's
-///   strict mode decides `rule-blocks-with-undefined-result` at its default (an undefined
-///   application blocks the lower priority groups) without stopping, until its fix (kink
-///   `trust.md`, "The readings of K's open points a verdict holds under", G1), and the
-///   open-point form reads no run that rests on it; after the fix a `Trivial` leaf is settled
-///   only in a run that contradicts no claim (the "late bottom" route);
+/// - a run with an open-point leaf contradicts no claim (`RunFacts::contradicted_claims`):
+///   k-rust's strict mode stops at `rule-blocks-with-undefined-result` wherever an undefined
+///   application's instances may be ones a rule of a larger priority number applies to (kink
+///   `trust.md`, "The readings of K's open points a verdict holds under"), so a `Trivial` leaf
+///   it still gives has no successor under either reading. The one route past that stop is a
+///   "late bottom": a committed candidate's successor that the step took as defined and whose
+///   normalization finds `\bottom`. The step's defined sub-case carries every definedness
+///   obligation of the right-hand side that it did not discharge, so its normalization finds
+///   `\bottom` only where a claim it trusted (`total`, `preserves-definedness`) is false, and
+///   the run lists that claim;
 /// - no complete terminal is a semantic crash.
 ///
 /// Every step strict mode completes takes no reading of a parameter it stops at, so an
@@ -1336,16 +1340,12 @@ pub fn work_bound_stuck_terminals(
                         | HaltClass::Vacuous
                 )
         })
-        // G1: no `Trivial` leaf beside an open point. Once k-rust's strict mode stops at
-        // `rule-blocks-with-undefined-result`, a `Trivial` leaf it still gives is a committed
-        // candidate the definition claims defined whose successor's normalization found
-        // `\bottom` ("late bottom"), which contradicts the claim, so the run lists it: only a
-        // run whose `contradicted_claims` is empty then reads its `Trivial` leaves as settled.
-        // The run-level exclusion refuses such a run already (`exclusion`, contradicted claims);
-        // the gate states it too, so that lifting the G1 exclusion leaves exactly this one.
-        || (open
-            && (explored.iter().any(|leaf| leaf.halt == HaltClass::Trivial)
-                || !execution.facts.contradicted_claims.is_empty()))
+        // A `Trivial` leaf beside an open point is settled only in a run that contradicts no
+        // claim: strict mode stops at `rule-blocks-with-undefined-result` wherever the readings
+        // could part, and the one `Trivial` leaf it gives past that stop, a late bottom, rests
+        // on a claim the run lists as contradicted. The run-level exclusion refuses such a run
+        // already (`exclusion`, contradicted claims); the gate states the condition too.
+        || (open && !execution.facts.contradicted_claims.is_empty())
     {
         return Vec::new();
     }
@@ -3346,7 +3346,9 @@ mod tests {
             ("the killing leaf last, after an open point", execution(vec![open(), open(), ground()]), vec![terminal(GROUND)]),
             ("open points and a bound leaf last", execution(vec![open(), ground(), open(), bound()]), vec![terminal(GROUND)]),
             ("only open points", execution(vec![open(), open()]), vec![]),
-            ("an open point beside an undefined step", execution(vec![open(), leaf(H::Trivial, GROUND, U, 1), ground()]), vec![]),
+            // G1 lifted: strict mode stops wherever an undefined step's readings could part, so
+            // a `Trivial` leaf beside an open point is settled (the run contradicts no claim).
+            ("an open point beside an undefined step", execution(vec![open(), leaf(H::Trivial, GROUND, U, 1), ground()]), vec![terminal(GROUND)]),
             ("an open point and a depth bound", execution(vec![open(), leaf(H::DepthBound, GROUND, U, 1), ground()]), vec![]),
             ("an open point and an indeterminate leaf of another cause", execution(vec![open(), leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),
             ("an indeterminate leaf of another cause alone", execution(vec![leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),
