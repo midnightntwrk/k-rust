@@ -24,8 +24,11 @@
 #   would be the value, and the end {b}.
 #   The end, an interim. The open set is known only from below. Ruling (a) of k-rust-a8 with KCore
 #   on open-set completeness: such a lower bound is unsupported("KK-EQ-OPEN-SET-PARTIAL"), with no id
-#   added for a reading that could not be run. It retires with the KK-EQ-SILENT work (ends that carry
-#   an unnamed application), when any-member is forked with real ends.
+#   added for a reading that could not be run. An end that carries the unnamed application does not
+#   close it: under any-member d steps to f(a)'s element, and whether d => f(a) applies to it again
+#   asks whether that element is d's, which no sentence states. That end is conditioned
+#   (kk:t423-unstated-fact-conditional-end's kind), and waits on the normal form of a conditioned
+#   pattern (../SCHEMA.md 2.3, "The patterns").
 
 [inputs]
 DEF = { "$file" = "c24-self-equation.kore" }

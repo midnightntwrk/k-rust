@@ -1553,6 +1553,17 @@ module KORE-NATIVE
   // apart and f is one way. A variable met twice at two subterms: the same subterm, matched if it
   // denotes one element; two subterms, apart if they are apart and every symbol from that head to
   // the two occurrences is one way (each symbol of the head's subpattern, which holds them).
+  // An unnamed value (section 7, unnamedValue): an application f(Vs) of a function symbol that a
+  // value holds where no equation names its one element (kk:t14-total-no-equation's shape). A match
+  // is where a verdict reads which element a term is, so this is the one place that decides whether
+  // the run inspects an unnamed value: at two heads one of which is such an application, a written
+  // apart fact still decides (apart), and otherwise the verdict rests on which element the value is.
+  // That end would be conditioned on it (kk:t423-unstated-fact-conditional-end's kind), whose normal
+  // form is not ruled (../SCHEMA.md 2.3, "The patterns"): undecided(silentAnswer()). Two applications
+  // of one function symbol keep the verdict the facts give below the head (apart arguments under a
+  // one-way fact, or the same term), and are otherwise inspected alike. No other verdict reads an
+  // element: identity is the same term, and the one-value facts (valuesIn) state one element of
+  // f(Vs) without naming it.
 
   syntax Match ::= matched(Map)      [symbol(matched)]
                  | "apart"           [symbol(apart)]
@@ -1569,13 +1580,27 @@ module KORE-NATIVE
 
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
   rule match(Fa, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
-    => headsApart(apartWhy(Fa, F, G))
+    => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartWhy(Fa, F, G))
     requires F =/=K G
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
-    => argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy)))
+    => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
   rule match(_, _, _) => undecided(unsupported(ticketSlice2())) [owise]   // a form allFormed reads out
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
+  // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
+  // value holds no other application of one. Dispatch by rule on the two tests, as the context's
+  // facts are never left in an operand a backend may skip.
+  syntax Bool  ::= unnamedSym(Facts, KoreSymbolId) [function, total, symbol(unnamedSym)]
+  syntax Match ::= headsAt(Bool, Bool, Why)        [function, total, symbol(headsAt)]
+                 | unnamedApart(Why)               [function, total, symbol(unnamedApart)]
+                 | sameHead(Bool, Match)           [function, total, symbol(sameHead)]
+  rule unnamedSym(facts(_, _, _, At, Sy), F:KoreSymbolId) => fnSym(Sy, At, F)
+  rule headsAt(false, false, W) => headsApart(W)
+  rule headsAt(_, _, W) => unnamedApart(W) [owise]
+  rule unnamedApart(noWhy) => apart
+  rule unnamedApart(why(_)) => undecided(silentAnswer())
+  rule sameHead(true, undecided(_)) => undecided(silentAnswer())
+  rule sameHead(_, M) => M [owise]
 
   rule matchArgs(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(T:KorePattern, Ts:KorePatterns), A)
     => matchArgs(Fa, Ps, Ts, addMatch(Fa, A, match(Fa, P, T)))
@@ -1885,9 +1910,12 @@ module KORE-NATIVE
   //     that is no equation axiom, no fact and no equality this definition reads (section 6): it
   //     may constrain f there, and open would claim that the readings alone decide the end
   //     (../SCHEMA.md 2.3).
-  //   KK-EQ-SILENT: an uncovered application of f whose one-value fact is written: a value exists
-  //     and the text names none (kk:t14-total-no-equation); the end would be the unnamed
-  //     application itself, and this definition carries no such end in slice 1 (silentAnswer).
+  //   KK-EQ-SILENT: an unnamed value inspected. At an uncovered application of f whose one-value
+  //     fact is written a value exists and the text names none (kk:t14-total-no-equation); the value
+  //     is the application itself (unnamedValue), and where nothing inspects it the end holds it.
+  //     Where a match reads which element it is (section 4), the end would be conditioned on it
+  //     (kk:t423-unstated-fact-conditional-end's kind), and the ticket waits on the ruling of a
+  //     conditioned pattern's normal form (../SCHEMA.md 2.3, "The patterns") (silentAnswer).
   //   KK-EQ-TOTAL-ATTR: an uncovered application of f carrying the attribute total{}() with no
   //     one-value fact written, which no entry rules (Q7 of the design note).
   //   KK-EQ-ENDS-UNDECIDED: the readings of a parameter that bears gave ends this definition
@@ -1925,7 +1953,18 @@ module KORE-NATIVE
   rule appliedBlocks()   => "kk:t03-applied-rule-blocks"
   rule eqPriorityOwise() => "kk:t12-eq-priority-owise"
 
-  // The answer at a settled silent point (kk:t14-total-no-equation's shape), produced here alone.
+  // The value at a silent point (kk:t14-total-no-equation's shape: no equation states a value,
+  // no equality applies, and f's one-value fact is written), produced here alone: the application
+  // itself, f at its arguments' values, a term that denotes the one element in every model whatever
+  // element that is (NORTH-STAR, the silent point; ../SCHEMA.md 2.3, "A value the text names none
+  // of"). It is one element by the fact (valuesIn), so it may stand in a configuration and in a final
+  // one. No reading is taken: under every reading of t14 the term denotes that reading's value.
+  syntax EvRes ::= unnamedValue(KoreSymbolId, KorePatterns) [function, total, symbol(unnamedValue)]
+  rule unnamedValue(F:KoreSymbolId, Vs:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+
+  // The answer where the run inspects such a value (match, section 4), produced here alone: the end
+  // there would be conditioned on which element it is, and waits on the normal form of a
+  // conditioned pattern. Never open: no unsettled entry's readings part it.
   syntax Answer ::= silentAnswer() [function, total, symbol(silentAnswer)]
   rule silentAnswer() => unsupported(ticketSilent())
 
@@ -1936,9 +1975,10 @@ module KORE-NATIVE
   // this definition cannot carry, so whether another entry bears under it is not known; so are
   // kk:t397-functional-attribute-alone and kk:t396-ctor-attribute-alone where a fact is missing, and
   // a fork one of whose readings ends in such a silence (endsOf). No id is put in the set because a
-  // reading could not be run or compared. The closer is the KK-EQ-SILENT work: ends that carry an
-  // unnamed application (symbolic ends), with which the any-member reading is forked with real
-  // ends, and the t13 points come back as exact open sets.
+  // reading could not be run or compared. The unnamed value (unnamedValue) lets any-member be run
+  // with the application's one unnamed element, but that gives an exact set only where its run
+  // inspects nothing: where the next step matches a left side against the element (c13, c24), the
+  // any-member end is conditioned, and waits as KK-EQ-SILENT does. So no t13 point is forked here.
   syntax Answer ::= partialAnswer() [function, total, symbol(partialAnswer)]
   rule partialAnswer() => unsupported(ticketOpenPartial())
 
@@ -2132,7 +2172,8 @@ module KORE-NATIVE
   // ev(Cx, Sg, Stk, Th, P): the value of the pattern P at the valuation Th (a Map from element
   // variables to values), under the readings Sg (section 8), with Stk the applications being
   // evaluated around it. A value is a ground term the step reads, built by constructor-like
-  // symbols (ctorSym). The result:
+  // symbols (ctorSym) and unnamed values, applications of function symbols whose one element no
+  // equation names (unnamedValue, uncovered below). The result:
   //   vals(Vs): the elements P denotes are those of the terms of Vs: none for .List, or those of
   //     one term. Whether a term denotes exactly one element is read from the one-value facts
   //     (termsValuesWhy), where a verdict needs it: a value is never assumed defined;
@@ -2513,7 +2554,7 @@ module KORE-NATIVE
   // whose value is the one sought. It adds nothing (evNoMember); where every member is such, no
   // value is named, and the point is the uncovered one (kk:t13-fn-no-equation,
   // kk:t14-total-no-equation: an application whose applying equations fix no value is the same
-  // open point). A re-entry under a context (f(a) = s(f(a))) or through a premise is
+  // point, an unnamed value where its one-value fact is written). A re-entry under a context (f(a) = s(f(a))) or through a premise is
   // unsupported(KK-EQ-CYCLE) (apply).
   // The terms, once each, are one element at most, by the bound function{}() carries
   // (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)) (oneOf): two terms must each denote
@@ -2565,8 +2606,9 @@ module KORE-NATIVE
   //     here, and open would claim that the readings alone decide the end, so unsupported
   //     (KK-EQ-OFF-FORM);
   //   - f's one-value fact is written: a value exists and the text names none
-  //     (kk:t14-total-no-equation). The end would hold the unnamed application; slice 1 carries
-  //     no such end (silentAnswer);
+  //     (kk:t14-total-no-equation). The value is the unnamed application itself (unnamedValue),
+  //     which the run carries; a match that reads which element it is answers silentAnswer
+  //     (section 4);
   //   - f carries functional{}() and no fact is written: whether the attribute states one,
   //     t13's point or t14's, is kk:t397-functional-attribute-alone's point first;
   //   - f carries total{}() and no fact is written: no entry rules it (KK-EQ-TOTAL-ATTR);
@@ -2575,16 +2617,16 @@ module KORE-NATIVE
   // The two open points here are named silences, not forked: the run's answer gives them as
   // unsupported("KK-EQ-OPEN-SET-PARTIAL") (partialAnswer), a lower bound only.
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
-  rule uncovered(Cx, F:KoreSymbolId, _)
-    => uncoveredBy(cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
+  rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
+    => uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
                    symHas(cxAt(Cx), F, #token("functional", "KoreId")), symHas(cxAt(Cx), F, #token("total", "KoreId")))
   // Each test is made, and the first that holds decides (dispatch by rule, not #if).
-  syntax EvRes ::= uncoveredBy(Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
-  rule uncoveredBy(true, _, _, _) => evStop(unsupported(ticketOffForm()))
-  rule uncoveredBy(false, true, _, _) => evStop(silentAnswer())
-  rule uncoveredBy(false, false, true, _) => evStop(openAt(SetItem(functionalAlone())))
-  rule uncoveredBy(false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
-  rule uncoveredBy(false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))
+  syntax EvRes ::= uncoveredBy(KoreSymbolId, KorePatterns, Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
+  rule uncoveredBy(_, _, true, _, _, _) => evStop(unsupported(ticketOffForm()))
+  rule uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, true, _, _) => unnamedValue(F, Vs)
+  rule uncoveredBy(_, _, false, false, true, _) => evStop(openAt(SetItem(functionalAlone())))
+  rule uncoveredBy(_, _, false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
+  rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))
 
   // ---- premises
   //
