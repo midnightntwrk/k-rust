@@ -19790,13 +19790,19 @@ fn generate_parser(
     (root, parser)
 }
 
-/// A literal token production's `prec` orders it against regex tokens in both scanners: with
-/// `prec(-1)` the regex `[a-z]+` wins `ab`, and without `prec` the literal does.
+/// A literal token production beside the regex `[a-z]+` at the default precedence 0, in both
+/// scanners: without `prec` the literal wins `ab` (`kk:t432-literal-before-regex`, settled), and
+/// with `prec(1)`, above the regex's, it wins under both readings of
+/// `kk:t433-literal-own-prec-before-regex`. With `prec(-1)`, below the regex's, the lexing of the
+/// token `ab` may depend on that entry's point: the text compiles and its parser is generated,
+/// and both the generated parser and the in-process one stop at a program's `ab`, with the
+/// entry's headline, instead of taking the precedence order; `abc?`, which holds no such token,
+/// parses.
 #[cfg(unix)]
 #[test]
 fn kast_gen_parser_scanner_gives_a_literal_token_its_declared_precedence() {
-    for (precedence, regex_wins) in [(", prec(-1)", true), ("", false)] {
-        let definition = format!(
+    let definition = |precedence: &str| {
+        format!(
             r#"
 module PREC-SYNTAX
   syntax Foo ::= "ab" [token{precedence}]
@@ -19804,15 +19810,74 @@ module PREC-SYNTAX
   syntax Pgm ::= Foo "!" | Bar "?"
 endmodule
 "#
-        );
-        let programs = [("ab?", regex_wins), ("ab!", !regex_wins), ("abc?", true)];
+        )
+    };
+    for precedence in [", prec(1)", ""] {
+        let programs = [("ab?", false), ("ab!", true), ("abc?", true)];
         assert_parsers_give_each_program_one_term(
-            &definition,
+            &definition(precedence),
             "PREC-SYNTAX",
             "PREC-SYNTAX",
             &owned_programs(&programs),
         );
     }
+
+    let headline = |at: &str| {
+        format!(
+            "stopped at the token \"ab\"{at}, whose lexing may depend on \
+             kk:t433-literal-own-prec-before-regex (unsettled): a literal token production writes \
+             it at prec(-1), and the regex r\"[a-z]+\" at precedence 0 (its production writes no \
+             prec), a higher precedence, matches it at its whole length; krust takes no reading \
+             of it"
+        )
+    };
+    let (root, parser) = generate_parser(&definition(", prec(-1)"), "PREC-SYNTAX", &[]);
+    let definition_file = root.join("definition.k");
+    let kompiled = root.join("kompiled");
+    kcompile_for_krun(
+        &definition_file,
+        &["--main-module", "PREC-SYNTAX"],
+        &kompiled,
+    );
+    for (program, halts) in [("ab?", true), ("ab!", true), ("abc?", false)] {
+        let input = root.join("program.pgm");
+        fs::write(&input, program).unwrap();
+        let generated = Command::new(&parser)
+            .arg(&input)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let in_process = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&kompiled)
+            .args(["--sort", "Pgm", "--expression", program])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let generated_stderr = String::from_utf8_lossy(&generated.stderr);
+        let in_process_stderr = String::from_utf8_lossy(&in_process.stderr);
+        assert_eq!(
+            generated.status.success(),
+            !halts,
+            "{program}: {generated_stderr}"
+        );
+        assert_eq!(
+            in_process.status.success(),
+            !halts,
+            "{program}: {in_process_stderr}"
+        );
+        if halts {
+            assert!(
+                generated_stderr.contains(&headline("")),
+                "{program}: {generated_stderr}"
+            );
+            assert!(
+                in_process_stderr.contains(&headline(" (1:1)")),
+                "{program}: {in_process_stderr}"
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// Generated parsers locate tokens as the in-process parser does (`inner::location`): lines and
@@ -25211,67 +25276,79 @@ fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
     );
 }
 
-/// The headline of the refusal of a literal given two precedences, `given` (what the two
-/// productions give it) followed by `open_point` (what K's text does not settle, with the
-/// catalogue entry that holds it).
-fn literal_two_precedences_headline(given: &str, open_point: &str) -> String {
+/// The headline of a halt at the token `token` (at `line:column`) whose literal two productions
+/// give two precedences, `given` (what they give it), citing `entry`.
+fn two_precedences_halt_headline(token: &str, at: &str, entry: &str, given: &str) -> String {
     format!(
-        "the literal {given}; K's text does not settle {open_point}, and krust takes no reading of \
-         this open point, so it does not compile the text"
+        "stopped at the token {token:?} ({at}), whose lexing may depend on {entry}: {given}; krust \
+         takes no reading of it"
     )
 }
 
-/// What K's text does not settle for two literal token productions (`kk:t430-literal-two-prec`).
-const TWO_LITERAL_TOKENS_OPEN_POINT: &str = "whether a literal may have two precedences or how it \
-                                             then lexes (kk:t430-literal-two-prec, unsettled)";
+/// The catalogue entry of two literal token productions at two precedences.
+const TWO_LITERAL_TOKENS_ENTRY: &str = "kk:t430-literal-two-prec (unsettled)";
 
-/// What K's text does not settle for a keyword beside a literal token production
-/// (`kk:t431-literal-keyword-and-token`).
-const KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT: &str = "whether a keyword has a precedence or how it \
-                                                    lexes beside a token production of the same \
-                                                    literal \
-                                                    (kk:t431-literal-keyword-and-token, \
-                                                    unsettled, which rests on \
-                                                    kk:t430-literal-two-prec)";
+/// The catalogue entry of a keyword beside a literal token production.
+const KEYWORD_AND_LITERAL_TOKEN_ENTRY: &str =
+    "kk:t431-literal-keyword-and-token (unsettled, which rests on kk:t430-literal-two-prec)";
 
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
 /// two precedences: two token productions of the literal, or a token production and an ordinary
 /// production that mentions it, in a module with or without a configuration. K's text does not
 /// settle whether a literal may have two precedences or how it then lexes
 /// (`kk:t430-literal-two-prec` for two token productions, `kk:t431-literal-keyword-and-token` for
-/// a keyword beside one, both unsettled), so `kcompile` stops at that open point: it compiles
-/// nothing, says that the production without `prec` gives none, names the catalogue entry, says
-/// that it takes no reading of the point, and does not call the text invalid. The literal at one
-/// precedence everywhere compiles.
+/// a keyword beside one, both unsettled); the text is valid under each reading, so the point is
+/// open only at the step that depends on it: `kcompile` compiles the module, and a rule that
+/// writes `ab` stops there, saying that the production without `prec` gives none, naming the
+/// catalogue entry, taking no reading and not calling the text invalid. A keyword whose
+/// ordinary production writes `prec(-1)` is a keyword without `prec`, the `prec` being ignored
+/// (`kk:t436-nontoken-prec`).
 #[test]
-fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
+fn kcompile_accepts_a_literal_given_two_precedences_and_stops_a_rule_that_writes_it() {
     let source = |second: &str, rest: &str| {
         format!(
-            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\n{rest}endmodule\n"
+            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\n  syntax KItem ::= \
+             f(Foo)\n{rest}endmodule\n"
         )
     };
     let configuration = "  configuration <k> $PGM:K </k>\n";
+    let rule = "  rule f(ab) => .K\n";
     let given = format!(
-        "\"ab\" is given precedence -1 by one production and none by another (krust reads a \
+        "one production gives the literal \"ab\" precedence -1 and another none (krust reads a \
          literal without prec at the largest precedence, {})",
         i32::MAX
     );
     let token = "syntax Baz ::= \"ab\" [token]";
     let keyword = "syntax Bar ::= \"ab\" \"!\"";
-    for (second, rest, open_point) in [
-        (token, "", TWO_LITERAL_TOKENS_OPEN_POINT),
-        (keyword, "", KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT),
-        (token, configuration, TWO_LITERAL_TOKENS_OPEN_POINT),
-        (keyword, configuration, KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT),
+    // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`), so this keyword
+    // writes no prec either.
+    let keyword_with_ignored_prec = "syntax Bar ::= \"ab\" \"!\" [prec(-1)]";
+    for (second, rest, entry) in [
+        (token, "", TWO_LITERAL_TOKENS_ENTRY),
+        (keyword, "", KEYWORD_AND_LITERAL_TOKEN_ENTRY),
+        (
+            keyword_with_ignored_prec,
+            "",
+            KEYWORD_AND_LITERAL_TOKEN_ENTRY,
+        ),
+        (token, configuration, TWO_LITERAL_TOKENS_ENTRY),
+        (keyword, configuration, KEYWORD_AND_LITERAL_TOKEN_ENTRY),
     ] {
-        let headline = literal_two_precedences_headline(&given, open_point);
-        let output = kcompile_source(&source(second, rest));
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{stderr}");
-        // The refusal is the error itself, not a failure to parse the configuration.
+        let compiled = kcompile_source(&source(second, rest));
         assert!(
-            stderr.starts_with(&format!("error: {headline}\n")),
-            "{second:?} {rest:?}: {stderr}"
+            compiled.status.success(),
+            "{second:?} {rest:?}: {}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        let source = source(second, &format!("{rest}{rule}"));
+        let output = kcompile_source(&source);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{source}{stderr}");
+        let line = if rest.is_empty() { 5 } else { 6 };
+        let headline = two_precedences_halt_headline("ab", &format!("{line}:10"), entry, &given);
+        assert!(
+            stderr.contains(&format!(": rule in module \"MAIN\": {headline}\n")),
+            "{source}{stderr}"
         );
         assert!(!stderr.contains(&format!("prec({})", i32::MAX)), "{stderr}");
         assert!(
@@ -25279,63 +25356,604 @@ fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
             "{stderr}"
         );
     }
+}
 
-    for second in [
-        "syntax Baz ::= \"ab\" [token, prec(-1)]",
-        "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
-    ] {
-        let output = kcompile_source(&source(second, ""));
-        assert!(
+/// The catalogue's text of a `prec` on an ordinary production compiles
+/// (`kk:t436-nontoken-prec`, settled): `Bar ::= "ab" "!" [prec(-1)]` beside
+/// `Name ::= r"[ab]+" [token, prec(1)]`. The `prec` is ignored there, so `ab` is a keyword that
+/// writes no prec, taken ahead of the regex (`kk:t432-literal-before-regex`): the program
+/// `key(ab !)` reads `ab` as the keyword, `name(ba)` is a `Name`, and `name(ab)` does not parse.
+/// The pinned K frontend refuses the text ("Inconsistent token precedence detected"), a frontend
+/// difference.
+#[test]
+fn kcompile_accepts_the_catalogue_text_of_a_prec_on_an_ordinary_production_and_ignores_it() {
+    let directory = "t436-nontoken-prec";
+    let text = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/texts")
+        .join(directory)
+        .join(format!("{directory}.k"));
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    kcompile_for_krun(&text, &["--main-module", "T436-NONTOKEN-PREC"], &compiled);
+    for (program, accepted) in [("key(ab !)", true), ("name(ba)", true), ("name(ab)", false)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("krun")
+            .arg("--definition")
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", program])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(
             output.status.success(),
-            "{second:?}: {}",
+            accepted,
+            "{program}: {}",
             String::from_utf8_lossy(&output.stderr)
         );
     }
+    fs::remove_dir_all(root).unwrap();
 }
 
-/// The catalogue's texts of a literal at two precedences are refused at their open point, with
-/// their configurations: `kk:t430-literal-two-prec`, one literal in two token productions at
-/// `prec(1)` and `prec(2)`, and `kk:t431-literal-keyword-and-token`, a keyword without `prec`
-/// beside a literal token production at `prec(1)`. Both entries are unsettled.
+/// The catalogue's texts of a literal at two precedences, with their configurations:
+/// `kk:t430-literal-two-prec`, one literal in two token productions at `prec(1)` and `prec(2)`,
+/// and `kk:t431-literal-keyword-and-token`, a keyword without `prec` beside a literal token
+/// production at `prec(1)`. Both entries are unsettled and the texts are valid under each
+/// reading, so `kcompile` compiles them (open only at the step that depends on it), and a
+/// program that writes `abc` stops at it, citing the entry, whichever sort the program expects
+/// there.
 #[test]
-fn kcompile_refuses_the_catalogue_texts_of_a_literal_at_two_precedences() {
+fn kcompile_accepts_the_catalogue_texts_of_a_literal_at_two_precedences_and_krun_stops_at_it() {
     let texts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
     let one_undeclared = format!(
-        "\"abc\" is given precedence 1 by one production and none by another (krust reads a \
+        "one production gives the literal \"abc\" precedence 1 and another none (krust reads a \
          literal without prec at the largest precedence, {})",
         i32::MAX
     );
-    for (directory, module, given, open_point) in [
+    for (directory, module, given, entry, programs) in [
         (
             "t430-literal-two-prec",
             "T430-LITERAL-TWO-PREC",
-            "\"abc\" is given two precedences, 1 and 2, by two productions",
-            TWO_LITERAL_TOKENS_OPEN_POINT,
+            "two productions give the literal \"abc\" two precedences, 1 and 2",
+            TWO_LITERAL_TOKENS_ENTRY,
+            [("foo(abc)", 5), ("bar(abc)", 5)],
         ),
         (
             "t431-literal-keyword-and-token",
             "T431-LITERAL-KEYWORD-AND-TOKEN",
             one_undeclared.as_str(),
-            KEYWORD_AND_LITERAL_TOKEN_OPEN_POINT,
+            KEYWORD_AND_LITERAL_TOKEN_ENTRY,
+            [("exp(abc)", 5), ("foo(abc)", 5)],
         ),
     ] {
         let (root, _) = fixture();
+        let compiled = root.join("kompiled");
+        kcompile_for_krun(
+            &texts.join(directory).join(format!("{directory}.k")),
+            &["--main-module", module],
+            &compiled,
+        );
+        for (program, column) in programs {
+            let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .args(["--sort", "Pgm", "--expression", program])
+                .stdin(Stdio::null())
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{directory} {program}: {stderr}");
+            let headline =
+                two_precedences_halt_headline("abc", &format!("1:{column}"), entry, given);
+            assert!(
+                stderr.contains(&headline),
+                "{directory} {program}: {stderr}"
+            );
+            assert!(
+                !stderr.to_lowercase().contains("invalid") && !stderr.contains("could not parse"),
+                "{directory} {program}: {stderr}"
+            );
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
+/// The catalogue's texts of a literal token production that writes its own precedence beside a
+/// regex matching it at its whole length, `kk:t433-literal-own-prec-before-regex` (the literal
+/// at `prec(1)`, the regex at `prec(2)`) and `kk:t434-literal-equal-prec-regex` (both at
+/// `prec(2)`), both unsettled, are valid under each reading, so `kcompile` compiles them: the
+/// point is open only at the step that depends on it. A program parse that meets the token
+/// `abc`, in `kw(abc)` or `name(abc)`, stops there, citing the entry, takes no reading and does
+/// not call the text invalid; `name(cab)`, which holds no such token, is a `Name`.
+#[test]
+fn kcompile_accepts_the_catalogue_texts_of_a_literal_token_with_its_own_prec_and_krun_stops_at_it()
+{
+    let texts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/texts");
+    for (directory, module, literal_prec, relation, entry) in [
+        (
+            "t433-literal-own-prec-before-regex",
+            "T433-LITERAL-OWN-PREC-BEFORE-REGEX",
+            1,
+            "a higher precedence",
+            "kk:t433-literal-own-prec-before-regex (unsettled)",
+        ),
+        (
+            "t434-literal-equal-prec-regex",
+            "T434-LITERAL-EQUAL-PREC-REGEX",
+            2,
+            "the same precedence",
+            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex)",
+        ),
+    ] {
+        let (root, _) = fixture();
+        let compiled = root.join("kompiled");
+        kcompile_for_krun(
+            &texts.join(directory).join(format!("{directory}.k")),
+            &["--main-module", module],
+            &compiled,
+        );
+        let krun = |program: &str| {
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args(["krun", "--definition"])
+                .arg(&compiled)
+                .args(["--sort", "Pgm", "--expression", program])
+                .stdin(Stdio::null())
+                .output()
+                .unwrap()
+        };
+        for (program, column) in [("kw(abc)", 4), ("name(abc)", 6)] {
+            let output = krun(program);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{directory} {program}: {stderr}");
+            let headline = format!(
+                "stopped at the token \"abc\" (1:{column}), whose lexing may depend on {entry}: a \
+                 literal token production writes it at prec({literal_prec}), and the regex \
+                 r\"[a-c]+\" at prec(2), {relation}, matches it at its whole length; krust takes \
+                 no reading of it"
+            );
+            assert!(
+                stderr.contains(&headline),
+                "{directory} {program}: {stderr}"
+            );
+            assert!(
+                !stderr.to_lowercase().contains("invalid") && !stderr.contains("could not parse"),
+                "{directory} {program}: {stderr}"
+            );
+        }
+        let output = krun("name(cab)");
+        assert!(
+            output.status.success(),
+            "{directory}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout).contains(r#"\dv{SortName{}}("cab")"#),
+            "{directory}"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
+/// The catalogue's text of a main syntax module that imports `DOMAINS-SYNTAX`, and through it
+/// `ID-SYNTAX` (`kk:t438-id-syntax-program-view`, settled for `Id`): its program parser holds
+/// `Id`'s regex at `prec(1)` and K's `#LowerId` and `#UpperId` at `prec(2)`, so beside
+/// `Name ::= r"[a-z]+" [token, prec(1)]` the program `id(abc)` reads `abc` as an `Id`, by
+/// `#LowerId`, and `name(abc)` does not parse; `id(Abc)` and `id(a_b)` are `Id`s too. krust's
+/// program grammar holds those lexemes and lexes so.
+#[test]
+fn the_catalogue_texts_program_view_of_a_module_reaching_id_syntax_holds_k_identifier_lexemes() {
+    let directory = "t438-id-syntax-program-view";
+    let text = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/texts")
+        .join(directory)
+        .join(format!("{directory}.k"));
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    kcompile_for_krun(
+        &text,
+        &["--main-module", "T438-ID-SYNTAX-PROGRAM-VIEW"],
+        &compiled,
+    );
+    for (program, token) in [
+        ("id(abc)", Some(r#"\dv{SortId{}}("abc")"#)),
+        ("id(Abc)", Some(r#"\dv{SortId{}}("Abc")"#)),
+        ("id(a_b)", Some(r#"\dv{SortId{}}("a_b")"#)),
+        ("name(abc)", None),
+    ] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-            .arg("kcompile")
-            .arg(texts.join(directory).join(format!("{directory}.k")))
-            .args(["--main-module", module, "--output-directory"])
-            .arg(&root)
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", program])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.success(),
+            token.is_some(),
+            "{program}: {stderr}"
+        );
+        if let Some(token) = token {
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains(token),
+                "{program}: {stderr}"
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// In an IMP-like module whose program view reaches `ID-SYNTAX` through `DOMAINS-SYNTAX`, the
+/// halt rests on `Id`, `#LowerId` and `#UpperId` (`kk:t438-id-syntax-program-view`): with
+/// `Kw ::= "abc" [token, prec(1)]` the module compiles, a program that writes `abc` stops there
+/// citing `kk:t433-literal-own-prec-before-regex` beside `#LowerId` at 2 with t438 as the view's
+/// basis, and at `prec(2)` `kk:t434-literal-equal-prec-regex`; a program that does not write it
+/// parses, and so does the keyword `true`, whose production writes no prec
+/// (`kk:t432-literal-before-regex`). Reached only through a private import, the view is not
+/// ruled: krust keeps its order, `#LowerId` ahead of the literal, and `kw(abc)` fails to parse
+/// rather than stopping (a known gap).
+#[test]
+fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syntax() {
+    let source = |import: &str, prec: &str| {
+        format!(
+            "module MAIN\n  imports {import}DOMAINS-SYNTAX\n  syntax Kw ::= \"abc\" [token, \
+             prec({prec})]\n  syntax Pgm ::= kw(Kw) | id(Id) | b(Bool)\n  configuration <k> \
+             $PGM:Pgm </k>\nendmodule\n"
+        )
+    };
+    let krun = |source: &str, program: &str| {
+        let output = krun_source(
+            source,
+            &[
+                "--main-module",
+                "MAIN",
+                "--sort",
+                "Pgm",
+                "--expression",
+                program,
+            ],
+        );
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    for (prec, entry, relation) in [
+        (
+            "1",
+            "kk:t433-literal-own-prec-before-regex (unsettled, with \
+             kk:t438-id-syntax-program-view as the view's basis)",
+            "a higher precedence",
+        ),
+        (
+            "2",
+            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex, with kk:t438-id-syntax-program-view as the \
+             view's basis)",
+            "the same precedence",
+        ),
+    ] {
+        let source = source("", prec);
+        let compiled = kcompile_source(&source);
+        assert!(
+            compiled.status.success(),
+            "{source}{}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        let (success, _, stderr) = krun(&source, "kw(abc)");
+        assert!(!success, "{source}{stderr}");
+        let headline = format!(
+            "stopped at the token \"abc\" (1:4), whose lexing may depend on {entry}: a literal \
+             token production writes it at prec({prec}), and the regex r\"[a-z][a-zA-Z0-9]*\" at \
+             prec(2), {relation}, matches it at its whole length; krust takes no reading of it"
+        );
+        assert!(stderr.contains(&headline), "{source}{stderr}");
+        for (program, token) in [
+            ("id(x)", r#"\dv{SortId{}}("x")"#),
+            ("b(true)", r#"\dv{SortBool{}}("true")"#),
+        ] {
+            let (success, stdout, stderr) = krun(&source, program);
+            assert!(success, "{source}{program}: {stderr}");
+            assert!(stdout.contains(token), "{source}{program}: {stdout}");
+        }
+    }
+    let source = source("private ", "1");
+    let (success, _, stderr) = krun(&source, "kw(abc)");
+    assert!(!success, "{source}{stderr}");
+    assert!(
+        !stderr.contains("stopped at the token") && stderr.contains("unexpected token"),
+        "{source}{stderr}"
+    );
+}
+
+/// A literal token production that writes its own precedence meets the open point of
+/// `kk:t433-literal-own-prec-before-regex` only beside a regex at that precedence or a higher one
+/// in the program grammar's view. With no regex in the module's view (`abc` at `prec(1)`, in a
+/// module that imports nothing), or beside a regex at a strictly lower precedence, where both
+/// readings give the literal, the module compiles and programs read `abc` as the literal token.
+#[test]
+fn a_literal_token_with_its_own_prec_and_no_higher_regex_in_view_compiles_and_lexes_as_itself() {
+    for (regex, programs) in [
+        ("", &[("k(abc)", r#"\dv{SortKw{}}("abc")"#)][..]),
+        (
+            "  syntax Name ::= r\"[a-c]+\" [token, prec(0)]\n",
+            &[
+                ("k(abc)", r#"\dv{SortKw{}}("abc")"#),
+                ("n(cab)", r#"\dv{SortName{}}("cab")"#),
+            ][..],
+        ),
+    ] {
+        let names = if regex.is_empty() { "" } else { " | n(Name)" };
+        let source = format!(
+            "module MAIN\n  syntax Kw ::= \"abc\" [token, prec(1)]\n{regex}  syntax Pgm ::= \
+             k(Kw){names}\n  configuration <k> $PGM:Pgm </k>\nendmodule\n"
+        );
+        let compiled = kcompile_source(&source);
+        assert!(
+            compiled.status.success(),
+            "{source}: {}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        for (program, token) in programs {
+            let output = krun_source(
+                &source,
+                &[
+                    "--main-module",
+                    "MAIN",
+                    "--sort",
+                    "Pgm",
+                    "--expression",
+                    program,
+                ],
+            );
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{source}{program}: {stderr}");
+            assert!(stdout.contains(token), "{source}{program}: {stdout}");
+        }
+    }
+}
+
+/// The headline of a halt at the token `abc` of a rule-like sentence or a configuration, a
+/// literal token production writing `prec(literal_prec)` beside K's `#LowerId` at `prec(2)` in
+/// the rule view (`kk:t437-lexemes-in-rule-view`), at line `line` of the source.
+fn rule_view_halt_headline(literal_prec: i32, line: u32) -> String {
+    let (entry, relation) = if literal_prec < 2 {
+        (
+            "kk:t433-literal-own-prec-before-regex (unsettled, with \
+             kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view)",
+            "a higher precedence",
+        )
+    } else {
+        (
+            "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
+             kk:t433-literal-own-prec-before-regex, with kk:t437-lexemes-in-rule-view as the \
+             view's basis, by kk:t435-literal-rule-view)",
+            "the same precedence",
+        )
+    };
+    format!(
+        "stopped at the token \"abc\" ({line}:{{column}}), whose lexing may depend on {entry}: a \
+         literal token production writes it at prec({literal_prec}), and the regex \
+         r\"[a-z][a-zA-Z0-9]*\" at prec(2), {relation}, matches it at its whole length; krust \
+         takes no reading of it"
+    )
+}
+
+/// Whether `stderr` holds `headline` (from [`rule_view_halt_headline`]) at some column.
+fn holds_rule_view_halt(stderr: &str, headline: &str) -> bool {
+    let (before, after) = headline
+        .split_once("{column}")
+        .expect("the headline has a column");
+    stderr.find(before).is_some_and(|start| {
+        let rest = &stderr[start + before.len()..];
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        digits > 0 && rest[digits..].starts_with(after)
+    })
+}
+
+/// The catalogue's text of a literal token production writing its own `prec(1)` in a rule
+/// (`kk:t435-literal-rule-view`, unsettled), where K's `#LowerId` at `prec(2)` is in view
+/// (`kk:t437-lexemes-in-rule-view`, settled): `kcompile` stops at the rule's `abc`, naming the
+/// rule and its place, citing `kk:t433-literal-own-prec-before-regex` with the view's basis, and
+/// taking no reading; it does not call the text invalid.
+#[test]
+fn kcompile_stops_at_the_catalogue_texts_literal_with_its_own_prec_in_a_rule() {
+    let directory = "t435-literal-rule-view";
+    let text = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/texts")
+        .join(directory)
+        .join(format!("{directory}.k"));
+    let (root, _) = fixture();
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .arg("kcompile")
+        .arg(&text)
+        .args([
+            "--main-module",
+            "T435-LITERAL-RULE-VIEW",
+            "--output-directory",
+        ])
+        .arg(&root)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_dir_all(root).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains(": rule in module \"T435-LITERAL-RULE-VIEW\": stopped at the token"),
+        "{stderr}"
+    );
+    assert!(
+        holds_rule_view_halt(&stderr, &rule_view_halt_headline(1, 6)),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.to_lowercase().contains("invalid") && !stderr.contains("could not parse"),
+        "{stderr}"
+    );
+}
+
+/// A literal token production that writes its own precedence meets K's `#LowerId` at `prec(2)`
+/// in the rule view (`kk:t437-lexemes-in-rule-view`) only where a rule, context, claim or
+/// configuration writes it: a rule that writes `abc` with `abc` at `prec(1)` stops there
+/// (`kk:t433-literal-own-prec-before-regex`), at `prec(2)` too (`kk:t434-literal-equal-prec-regex`),
+/// and so do a configuration, a context and a claim that write it; at `prec(3)`, above every K
+/// lexeme, the rule compiles and the literal wins, and so does a module that declares the literal
+/// at `prec(1)` and writes it in no sentence, or a rule that writes a literal without `prec`
+/// (`kk:t432-literal-before-regex`). A context alias's parse is not ruled, and keeps krust's
+/// lexing (a known gap): it does not stop, and the alias that writes `abc` reads it by
+/// `#LowerId`'s higher precedence and fails to parse, as before.
+#[test]
+fn a_literal_token_with_its_own_prec_stops_the_rule_view_only_where_a_sentence_writes_it() {
+    let source = |literal: &str, sentences: &str| {
+        format!(
+            "module MAIN\n  imports BOOL\n  syntax Kw ::= \"abc\" [{literal}]\n  syntax KItem ::= \
+             kw(Kw) | pair(K, Kw)\n  syntax Bool ::= pick(Kw) [function, total]\n  rule \
+             pick(_) => true\n{sentences}endmodule\n"
+        )
+    };
+    let rule = "  rule kw(abc) => .K\n";
+    let configuration = "  configuration <k> kw(abc) </k>\n";
+    let context = "  context pair(HOLE, abc)\n";
+    let claim = "  claim kw(abc) => .K\n";
+    let alias = "  context alias [c]: HERE requires pick(abc)\n";
+    for (literal, sentences, sentence_type, line) in [
+        ("token, prec(1)", rule, "rule", 7),
+        ("token, prec(2)", rule, "rule", 7),
+        ("token, prec(1)", configuration, "configuration", 7),
+        ("token, prec(1)", context, "context", 7),
+        ("token, prec(1)", claim, "claim", 7),
+    ] {
+        let source = source(literal, sentences);
+        let output = kcompile_source(&source);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{source}{stderr}");
+        let literal_prec = if literal.ends_with("(1)") { 1 } else { 2 };
+        assert!(
+            stderr.contains(&format!(": {sentence_type} in module \"MAIN\": stopped at")),
+            "{source}{stderr}"
+        );
+        assert!(
+            holds_rule_view_halt(&stderr, &rule_view_halt_headline(literal_prec, line)),
+            "{source}{stderr}"
+        );
+    }
+    for (literal, sentences) in [
+        ("token, prec(3)", rule),
+        ("token, prec(1)", ""),
+        ("token", rule),
+    ] {
+        let source = source(literal, sentences);
+        let output = kcompile_source(&source);
+        assert!(
+            output.status.success(),
+            "{source}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    // The gap: a context alias keeps krust's order by precedence, `#LowerId` at 2 ahead of the
+    // literal at 1, and its parse fails there rather than stopping at the token.
+    let source = source("token, prec(1)", alias);
+    let output = kcompile_source(&source);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{source}{stderr}");
+    assert!(
+        stderr.contains("could not parse alias in module \"MAIN\"")
+            && stderr.contains("The token 'abc' is read as r\"[a-z][a-zA-Z0-9]*\" (prec(2))")
+            && !stderr.contains("stopped at the token"),
+        "{source}{stderr}"
+    );
+}
+
+/// The catalogue's text of K's lexemes in a rule's view (`kk:t437-lexemes-in-rule-view`,
+/// settled): `Name ::= r"[A-Z][a-z]*" [token]` in a module that imports nothing, and the rule
+/// `<k> name(Abc) => .K </k>`. In the rule `Abc` is matched by `#UpperId` at `prec(2)` ahead of
+/// `Name` at 0, so it is a variable: the rule rewrites `name(X)` to `.K` for every token `X` of
+/// sort `Name`, `name(Abc)` and `name(Xyz)` alike; in a program `Abc` is a `Name` token.
+#[test]
+fn the_catalogue_texts_capitalized_name_in_a_rule_is_a_variable() {
+    let directory = "t437-lexemes-in-rule-view";
+    let text = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/texts")
+        .join(directory)
+        .join(format!("{directory}.k"));
+    let (root, _) = fixture();
+    let compiled = root.join("kompiled");
+    kcompile_for_krun(
+        &text,
+        &["--main-module", "T437-LEXEMES-IN-RULE-VIEW"],
+        &compiled,
+    );
+    for program in ["name(Abc)", "name(Xyz)"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", program])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success(),
+            "{program}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(stdout.contains("dotk{}()"), "{program}: {stdout}");
+        assert!(!stdout.contains("SortName"), "{program}: {stdout}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A configuration variable's text is read with the syntax module's grammar first, then the main
+/// module's. Where the syntax module's parse stops at a halt of lexing, that grammar's reading of
+/// the text is undecided (`kk:t433-literal-own-prec-before-regex`: `abc`, a literal token at
+/// `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`), so the bind stops
+/// there with the halt, though the main module's grammar, which holds no such regex, would read
+/// `kw(abc)`: trying it would decide the point without saying so. With the syntax module's regex
+/// at `prec(0)`, below the literal, both readings give the literal and the value binds.
+#[test]
+fn a_configuration_value_whose_syntax_module_parse_halts_is_not_read_by_the_main_module() {
+    let source = |prec: &str| {
+        format!(
+            "module VALS\n  syntax Kw ::= \"abc\" [token, prec(1)]\n  syntax Val ::= kw(Kw)\n  \
+             syntax Pgm ::= \"go\"\nendmodule\n\nmodule MAIN-SYNTAX\n  imports VALS\n  syntax \
+             Name ::= r\"[a-c]+\" [token, prec({prec})]\n  syntax Val ::= name(Name)\nendmodule\n\n\
+             module MAIN\n  imports VALS\n  configuration <k> $PGM:Pgm </k> <v> $V:Val </v>\n\
+             endmodule\n"
+        )
+    };
+    for (prec, halts) in [("2", true), ("0", false)] {
+        let (root, definition) = fixture();
+        fs::write(&definition, source(prec)).unwrap();
+        let compiled = root.join("kompiled");
+        kcompile_for_krun(
+            &definition,
+            &["--main-module", "MAIN", "--syntax-module", "MAIN-SYNTAX"],
+            &compiled,
+        );
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .args(["--sort", "Pgm", "--expression", "go", "-c", "V=kw(abc)"])
             .stdin(Stdio::null())
             .output()
             .unwrap();
         fs::remove_dir_all(root).unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{directory}: {stderr}");
-        let headline = literal_two_precedences_headline(given, open_point);
-        assert!(
-            stderr.starts_with(&format!("error: {headline}\n")),
-            "{directory}: {stderr}"
-        );
+        assert_eq!(output.status.success(), !halts, "prec({prec}): {stderr}");
+        if halts {
+            assert!(
+                stderr.contains(
+                    "configuration variable `$V` at sort Val: program as Val with module \
+                     \"MAIN-SYNTAX\": stopped at the token \"abc\" (1:4), whose lexing may depend \
+                     on kk:t433-literal-own-prec-before-regex (unsettled)"
+                ),
+                "{stderr}"
+            );
+            assert!(!stderr.contains("could not parse"), "{stderr}");
+        }
     }
 }
 

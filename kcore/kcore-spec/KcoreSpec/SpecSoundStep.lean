@@ -43,6 +43,7 @@ import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.TieCheck
 import KcoreSpec.ClosureEntail
+import KcoreSpec.ClosureMatch
 
 set_option autoImplicit false
 

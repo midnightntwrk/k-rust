@@ -16,7 +16,7 @@ use std::{
 use crate::{
     definition::{AttributeKey, Definition, ResolveError, ResolvedDefinition, Sentence},
     inner::{
-        LOCATION_LABEL, ParsedProgram, ProgramError, ProgramParseError, ProgramParser,
+        LOCATION_LABEL, ParseError, ParsedProgram, ProgramError, ProgramParseError, ProgramParser,
         UNNAMED_PROGRAM, definition_with_named_projections,
     },
     kast::{Sort as KastSort, Term, WellKnownModule},
@@ -129,6 +129,15 @@ pub enum ConfigurationError {
         error: Box<ProgramParseError>,
         syntax_attempt: Option<Box<ProgramParseError>>,
     },
+    /// Lexing a configuration value with one of the grammars that read it stopped at a token
+    /// whose lexing may depend on an open point of K's text (`ParseError::LexingHalt`): that
+    /// grammar's reading of the text is undecided, so no later grammar reads it, and krust takes
+    /// no reading. No failure to parse, and no judgement that the text is invalid.
+    LexingHalt {
+        variable: String,
+        sort: KastSort,
+        error: Box<ProgramParseError>,
+    },
     /// The program text does not parse at the requested start sort.
     Program(ProgramParseError),
     /// A malformed cell `parser` attribute.
@@ -214,6 +223,14 @@ impl fmt::Display for ConfigurationError {
                 f,
                 "could not parse configuration variable `${variable}` at sort {sort}: syntax \
                  module attempt: {syntax_attempt}; main module attempt: {error}"
+            ),
+            Self::LexingHalt {
+                variable,
+                sort,
+                error,
+            } => write!(
+                f,
+                "configuration variable `${variable}` at sort {sort}: {error}"
             ),
             Self::Program(error) => error.fmt(f),
             Self::ParserAttribute(message) | Self::MacroExpansion(message) => f.write_str(message),
@@ -573,6 +590,22 @@ impl<'g> ConfigurationAssembler<'g> {
             } else {
                 self.parsers[&parser_module].parse(&parse_sort, text)
             };
+            // A halt of lexing leaves this module's reading of the text undecided: under one
+            // reading of the open point it might parse the text, and its value would be the one
+            // used. Reading the text with the next module would decide the point without saying
+            // so, so the bind stops at the halt; only a failure to parse falls through.
+            if let Err(error) = &parsed
+                && matches!(*error.error, ParseError::LexingHalt(_))
+            {
+                let Err(error) = parsed else {
+                    unreachable!("the parse failed")
+                };
+                return Err(ConfigurationError::LexingHalt {
+                    variable: name.into(),
+                    sort: sort.clone(),
+                    error: Box::new(error),
+                });
+            }
             let done = parsed.is_ok();
             if let Some((_, Err(failed))) = read.replace((parser_module, parsed)) {
                 syntax_attempt = Some(Box::new(failed));

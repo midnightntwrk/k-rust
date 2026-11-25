@@ -1636,19 +1636,39 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
     let initial = subject(&definition, "value");
     let mut fresh = FreshCounter::default();
 
+    // Whether the undefined result blocks the fallback is `rule-blocks-with-undefined-result`
+    // (kk:t03-applied-rule-blocks): a bare step, with no reading scope, takes no reading of it
+    // and answers its open point; a default-mode one takes `applied-blocks`, and the trivial rule
+    // shadows the fallback.
+    let point = k_rust_backend::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+    assert!(matches!(
+        rewrite_step(&definition, &initial, &mut fresh),
+        RewriteResult::Indeterminate {
+            reason: IndeterminateReason::OpenPoint { point: open, .. },
+            ..
+        } if open == point
+    ));
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     assert!(matches!(
         rewrite_step(&definition, &initial, &mut fresh),
         RewriteResult::Trivial(pattern, _) if pattern == initial
     ));
+    drop(scope);
+    let applied_blocks = k_rust_backend::open_point::ParameterReading {
+        parameter: point.parameter,
+        reading: "applied-blocks",
+    };
     assert!(matches!(
         execute(&definition, initial.clone(), ExecutionOptions::default())
             .leaves
             .as_slice(),
-        [ExecutionLeaf {
+        [leaf @ ExecutionLeaf {
             depth: 0,
             halt_reason: HaltReason::Trivial { .. },
             ..
-        }]
+        }] if leaf.readings() == [applied_blocks]
     ));
     let search = k_rust_backend::search::search_graph(
         &definition,
@@ -1706,6 +1726,12 @@ fn a_trivial_rule_joins_the_group_remainder_symbolically() {
     let solver = indeterminate_sat_solver();
     let mut fresh = FreshCounter::default();
 
+    // The trivial sub-case blocks the fallback, which may apply there, on
+    // `rule-blocks-with-undefined-result`'s default (kk:t03-applied-rule-blocks), which a step
+    // takes in a default-mode scope only.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let RewriteResult::Branch {
         branches,
         remainder,
@@ -1733,6 +1759,7 @@ fn a_trivial_rule_joins_the_group_remainder_symbolically() {
             .contains(&Predicate::Not(Arc::new(trivial.undefined.clone()))),
         "{branches:#?}"
     );
+    drop(scope);
 
     let execution = execute_with_solver(
         &definition,
@@ -1977,6 +2004,11 @@ fn sequential_mode_narrows_by_trivial_rules() {
     let solver = indeterminate_sat_solver();
     let mut fresh = FreshCounter::default();
 
+    // As in the all-path step: the trivial sub-case blocks the fallback on
+    // `rule-blocks-with-undefined-result`'s default, taken in a default-mode scope.
+    let _scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let RewriteResult::Branch {
         branches,
         remainder: None,

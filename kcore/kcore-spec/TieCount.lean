@@ -16,7 +16,8 @@
     detached name (not `Γown`'s, not checked), the own items certified, by checker (`renEq`,
     `renLe`: family 1; `consEntailed`: a constructor item whose premises family 1 certifies,
     `TieCheck.consEntailed`; `closureEntailed`: the closure's item at a text with no rule,
-    `TieCheck.closureEntailed`, the closure family) and by the source that certifies them (`by_source`: the first source,
+    `TieCheck.closureEntailed`, and `closureMatched`: at a text with rules, spec's closure at the
+    top cell's sort matched to Γ's, `TieCheck.closureMatched`, the closure family) and by the source that certifies them (`by_source`: the first source,
     in the order of `sources`, with a sentence that certifies the item, so a reading is counted only
     where neither `spec` nor `conv` certifies it: the readings the item needs; for `consEntailed`
     the sources its premises read, joined by `+`), the own items not certified, their count by rule
@@ -25,6 +26,11 @@
     certifies `boolClosed` from the conventions alone (`itemOK`'s family 1 or `consEntailed` over the
     one source `conv`, `Spec.convSentences k`); `null` elsewhere. Γcl states the item only where the
     semantics also reads a confined sort.
+  - `closure_family`: the closure family at a text with rules: its `gates`
+    (`ClosureEntail.gates`), whether no rule at the run's sort has a competitor (`closure_free`,
+    `Spec.closureFree`), the match (`matched`, `TieCheck.closureMatched`), the numbers of rules of
+    the text (`spec_rules`) and of the semantics (`rules`), and of distinct priorities among the
+    latter (`priorities`).
   - `first_uncertified`: the first own item family 1 does not certify, its part, rule and label.
   - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
@@ -152,6 +158,7 @@ def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option 
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
     ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("closureEntailed", toJson (ok.filter (·.2 == .closureEntailed)).length),
+    ("closureMatched", toJson (ok.filter (·.2 == .closureMatched)).length),
     ("by_source", countsJson (ok.map (·.1))),
     ("uncertified", toJson bad.length),
     ("uncertified_by_rule", countsJson (bad.map (·.rule))),
@@ -235,7 +242,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
     let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X k c) p)
     -- the closure's one item, by `closureWitness`
-    let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X k c) p)
+    let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X Cs k c) p)
     let ps := psS ++ psC
     let first := ps.findSome? (·.2.2.2)
     let firstS := psS.findSome? (·.2.2.2)
@@ -268,6 +275,11 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
       ("first_uncertified", firstJ),
+      ("closure_family", Json.mkObj [("gates", toJson (ClosureEntail.gates Cs k c)),
+        ("closure_free", toJson (Spec.closureFree (Spec.rules k) runSort)),
+        ("matched", toJson (closureMatched Cs k c)),
+        ("spec_rules", toJson (Spec.rules k).length), ("rules", toJson c.rules.length),
+        ("priorities", toJson (c.rules.map (·.prio)).eraseDups.length)]),
       ("bool_closed_conv", if c.litSort Srt.bool then
           let Gc := kgroups [("conv", Spec.convSentences k)]
           let it := patItem "bool-closed" "Bool-Closed" (Faithful.boolClosed c)
