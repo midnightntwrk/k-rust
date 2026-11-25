@@ -171,6 +171,37 @@ def rejectJson (why : Option String) (first : Option (String × KoreAML.Item)) :
       ("label", toJson (it.label.take 200).toString)]
   | none, none => Json.null
 
+/-- The symbol an attribute `name{}(e{}())` of the sort named `C` names, by either keyword. -/
+def sortAttrSym? (k : Kore.Definition) (C : String) (name : String) : Option String :=
+  (Spec.sortDeclAttrs k C).findSome? fun as => as.findSome? fun a =>
+    if a.head.ident.name = name then
+      match a.sorts, a.args with
+      | [], [.app e [] []] => some e.ident.name
+      | _, _ => none
+    else none
+
+/-- How far the text's collections by hook (`Spec.collAts`, kk:t34-collection-values `[ruling.kore]`
+(2): every choice of symbols hooked with the domain's unit, element and concat hooks) are from its
+collections by attribute (the sort's `unit{}`, `element{}` and `concat{}`, which the semantics'
+`CollSig` is read from):
+- `multi`: the sorts `collAts` gives more than one triple at;
+- `off_attr`: the sorts with a triple that is not the sort's three attributes (one missing counts),
+  each with the triple and the attributes. -/
+def collAtsJson (k : Kore.Definition) : Json :=
+  let cs := Spec.collAts k
+  let sorts := (cs.map (·.S)).eraseDups
+  let multi := sorts.filter fun S => (cs.filter (·.S == S)).length > 1
+  let attrs (S : Kore.KSort) : List (Option String) := match S with
+    | .ctor C _ => ["unit", "element", "concat"].map (sortAttrSym? k C.ident.name)
+    | .var _ => [none, none, none]
+  let off := cs.filter fun c => attrs c.S != [some c.unit, some c.elem, some c.concat]
+  Json.mkObj [("collAts", toJson cs.length), ("sorts", toJson sorts.length),
+    ("multi", toJson (multi.map Kore.Printer.sort)),
+    ("off_attr_sorts", toJson ((off.map (·.S)).eraseDups.map Kore.Printer.sort)),
+    ("off_attr", Json.arr (off.map fun c => Json.mkObj [("sort", toJson (Kore.Printer.sort c.S)),
+      ("hooked", toJson [c.unit, c.elem, c.concat]),
+      ("attributes", toJson ((attrs c.S).map fun o => o.getD ""))]).toArray)]
+
 /-- A verdict's row. -/
 def verdictJson (acc : Bool) (uncertified : Nat) (reject : Json) : Json :=
   Json.mkObj [("accepted", toJson acc), ("uncertified", toJson uncertified), ("reject", reject)]
@@ -248,6 +279,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("step_open_run_sort", stepOpenRunJ),
       ("eq_open", Json.arr ((Spec.eqOpen k).map (eqOpenJson k)).toArray),
       ("eq_restricted", toJson (eqRestricted k)),
+      ("coll_ats", collAtsJson k),
       ("schemas", Json.mkObj [("SchemaDvArity", toJson "applies"), ("SchemaDomains", toJson "applies"),
         ("SchemaFallback", toJson (if fbEmpty then "empty" else "applies"))])]
     -- the row is computed before the clock is read: the branch reads it
