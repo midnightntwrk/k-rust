@@ -26,6 +26,7 @@
   The patterns' readings (the items' images and the premises') are not here.
 -/
 import KcoreSpec.CollTerms
+import KcoreSpec.Spec
 
 set_option autoImplicit false
 
@@ -33,6 +34,88 @@ namespace KCore
 namespace CollAxSetMap
 
 open ML Faithful CollDistinctSem CollTerms
+open KoreAML (DefOK Inh IsSort)
+open KoreAML.Cons (sortP)
+open CollEntail (symC)
+open ConsEntail (sortConstPat arityPat funPrem)
+
+/-! ## The premises: the images of the ruled sentences, over names -/
+
+/-- `x ∈ ⟦s⟧`, a guard of a sentence's image. -/
+private def mem (x : Nat) (s : String) : KoreAML.P := (⟨x⟩ : EVar) ∈∈ KoreAML.inhOf (sortP s)
+
+/-- `cc(a, b)`. -/
+private def cat (cc : String) (a b : KoreAML.P) : KoreAML.P := KoreAML.appList (symC cc) [a, b]
+
+/-- A sentence `axiom{R} φ` with the guards `gs` of its free variables: `R` at 1. -/
+private def atR (gs : List KoreAML.P) (φ : KoreAML.P) : KoreAML.P :=
+  KoreAML.conjList (KoreAML.sortGuard ⟨1⟩ :: gs) ⇒ (φ ≡ KoreAML.inhOf (.evar ⟨1⟩))
+
+/-- The image of kk:t34-collection-values `[ruling.kore]` (2)(b)'s commutativity (SET.Set and
+MAP.Map), `axiom{R} \equals{S, R}(CONCAT{}(A:S, B:S), CONCAT{}(B:S, A:S))`: `A`, `B` at 2, 3. -/
+def commPrem (S cc : String) : KoreAML.P :=
+  atR [mem 2 S, mem 3 S]
+    (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (.evar ⟨3⟩)) (cat cc (.evar ⟨3⟩) (.evar ⟨2⟩)))
+
+/-- The image of kk:t405-hook-attribute `[ruling.kore]` (4)'s nilpotence (`Spec.nilpotentAxiom?`),
+`axiom{R} \forall{R}(E:K, \forall{R}(A:S, \forall{R}(B:S,
+\not{R}(\ceil{S,R}(CONCAT(CONCAT(ELEM(E), A), CONCAT(ELEM(E), B)))))))`: `E`, `A`, `B` at 2, 3, 4. -/
+def nilpotentPrem (S K e cc : String) : KoreAML.P :=
+  let r : KoreAML.P := .evar ⟨1⟩
+  let el : KoreAML.P := KoreAML.appList (symC e) [.evar ⟨2⟩]
+  atR [] (KoreAML.sForall r ⟨2⟩ (sortP K) (KoreAML.sForall r ⟨3⟩ (sortP S) (KoreAML.sForall r ⟨4⟩ (sortP S)
+    (KoreAML.sNot r (KoreAML.sCeil (sortP S) r (cat cc (cat cc el (.evar ⟨3⟩)) (cat cc el (.evar ⟨4⟩))))))))
+
+/-- The image of the same (4)'s sentence at no common element (`Spec.setDisjointAx`),
+`axiom{R} \implies{R}(\not{R}(\exists{R}(B:S, \equals{S,R}(A:S, CONCAT(ELEM(E:K), B:S)))),
+\exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT(ELEM(E:K), A:S))))`: `A`, `E` at 2, 3; `B`, `Z` at 4, 5. -/
+def setDisjointPrem (S K e cc : String) : KoreAML.P :=
+  let r : KoreAML.P := .evar ⟨1⟩
+  let el : KoreAML.P := KoreAML.appList (symC e) [.evar ⟨3⟩]
+  atR [mem 2 S, mem 3 K]
+    (KoreAML.sImp r
+      (KoreAML.sNot r (KoreAML.sExists ⟨4⟩ (sortP S)
+        (KoreAML.sEquals (sortP S) r (.evar ⟨2⟩) (cat cc el (.evar ⟨4⟩)))))
+      (KoreAML.sExists ⟨5⟩ (sortP S) (KoreAML.sEquals (sortP S) r (.evar ⟨5⟩) (cat cc el (.evar ⟨2⟩)))))
+
+/-- The image of kk:t36-map-concat `[ruling.kore]` (2), no value at a key in common
+(`Spec.mapSharedKeyAx`): `K`, `V1`, `A`, `V2`, `B` at 2 to 6. -/
+def mapSharedKeyPrem (S K V e cc : String) : KoreAML.P :=
+  let r : KoreAML.P := .evar ⟨1⟩
+  let el (v : Nat) : KoreAML.P := KoreAML.appList (symC e) [.evar ⟨2⟩, .evar ⟨v⟩]
+  atR [mem 2 K, mem 3 V, mem 4 S, mem 5 V, mem 6 S]
+    (KoreAML.sNot r (KoreAML.sCeil (sortP S) r (cat cc (cat cc (el 3) (.evar ⟨4⟩)) (cat cc (el 5) (.evar ⟨6⟩)))))
+
+/-- The image of kk:t36-map-concat `[ruling.kore]` (3), a value at no key in common
+(`Spec.mapDisjointAx`): `A`, `K`, `V` at 2, 3, 4; `W`, `B`, `Z` at 5, 6, 7. -/
+def mapDisjointPrem (S K V e cc : String) : KoreAML.P :=
+  let r : KoreAML.P := .evar ⟨1⟩
+  let el (v : Nat) : KoreAML.P := KoreAML.appList (symC e) [.evar ⟨3⟩, .evar ⟨v⟩]
+  atR [mem 2 S, mem 3 K, mem 4 V]
+    (KoreAML.sImp r
+      (KoreAML.sNot r (KoreAML.sExists ⟨5⟩ (sortP V) (KoreAML.sExists ⟨6⟩ (sortP S)
+        (KoreAML.sEquals (sortP S) r (.evar ⟨2⟩) (cat cc (el 5) (.evar ⟨6⟩))))))
+      (KoreAML.sExists ⟨7⟩ (sortP S) (KoreAML.sEquals (sortP S) r (.evar ⟨7⟩) (cat cc (el 4) (.evar ⟨2⟩)))))
+
+/-! ## Shape tests: each premise is the image of the ruled sentence -/
+
+section Tests
+
+private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
+private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
+
+example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"SET.Set", ks "Set", "u", "e", "c"⟩).getD 3 default))
+    (commPrem "Set" "c") = true := by decide
+example : Rename.renEqB (img ((Spec.collOrderAxs ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩).getD 3 default))
+    (commPrem "Map" "c") = true := by decide
+example : Rename.renEqB (img (Spec.setDisjointAx ⟨"SET.Set", ks "Set", "u", "e", "c"⟩))
+    (setDisjointPrem "Set" "KItem" "e" "c") = true := by decide
+example : Rename.renEqB (img (Spec.mapSharedKeyAx ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩))
+    (mapSharedKeyPrem "Map" "KItem" "KItem" "e" "c") = true := by decide
+example : Rename.renEqB (img (Spec.mapDisjointAx ⟨"MAP.Map", ks "Map", "u", "e", "c"⟩))
+    (mapDisjointPrem "Map" "KItem" "KItem" "e" "c") = true := by decide
+
+end Tests
 
 section Sem
 variable {M : Type} [Inhabited M]

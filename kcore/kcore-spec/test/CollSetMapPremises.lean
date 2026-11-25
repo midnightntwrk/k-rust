@@ -10,11 +10,14 @@
     kk:t36-map-concat `[ruling.kore]` (3) at a map;
   - `sharedKey`: kk:t36-map-concat `[ruling.kore]` (2), at a map only.
 
-  SET.concat's nilpotence is a schema's sentence (`Spec.hookSentences`), not family 1's.
+  SET.concat's nilpotence is a schema's sentence (`Spec.hookSentences`), not family 1's: the last
+  line counts the declarations named the datum's concatenation, in t405's reach, whose nilpotence
+  sentence is `CollAxSetMap.nilpotentPrem` at the datum's names (the gate an item's datum takes).
   Run from the package root: `lake env lean -j1 test/CollSetMapPremises.lean`.
 -/
 import KcoreSpec.Parse
 import KcoreSpec.TieCheck
+import KcoreSpec.CollAxSetMap
 
 open KCore KCore.TieCheck
 
@@ -36,10 +39,16 @@ def probe (path : String) : IO Unit := do
           else src (img "kk:t405-hook-attribute" (Spec.setDisjointAx d.at))
         let sk := if d.dom = "MAP.Map" then src (img "kk:t36-map-concat" (Spec.mapSharedKeyAx d.at)) else none
         IO.println s!"{d.dom} gate {d.gate k}: comm {comm}, elemFun {ef}, disjoint {dj}, sharedKey {sk}"
+        if d.dom = "SET.Set" then
+          let np := (Spec.symDecls k).filter fun s => s.name == d.cc && Spec.hookReach? k s == some .spec &&
+            ((Spec.nilpotentAxiom? k s).map fun ax => Rename.renEqB (img "kk:t405-hook-attribute" ax)
+              (CollAxSetMap.nilpotentPrem d.S "KItem" d.e d.cc)) == some true
+          IO.println s!"SET.Set nilpotence: {np.length} declaration in t405's reach whose sentence is nilpotentPrem"
 
 /--
 info: MAP.Map gate true: comm (some conv), elemFun (some spec), disjoint (some conv), sharedKey (some conv)
 SET.Set gate true: comm (some conv), elemFun (some spec), disjoint (some conv), sharedKey none
+SET.Set nilpotence: 1 declaration in t405's reach whose sentence is nilpotentPrem
 -/
 #guard_msgs in
 #eval probe "test/fixtures/kk-empty-module/definition.kore"
