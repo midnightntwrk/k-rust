@@ -19,6 +19,10 @@
     disjuncts, added conjuncts on the smaller side, implication read contravariantly in its premise,
     and an equation `A ≡ B` inside `A' ≡ B` when `A ⊆ A'` and `A' ⊆ B` or `A' ⊆ A` (the shape of a rule with
     an added premise, `guards ⇒ (sImp C (L ⋀ D) •R ≡ ⟦C⟧)`). `renLe_interp`, `renLe_sat`.
+    At an existential on the smaller side whose body equates the bound variable with another
+    (`∃x'. ψ(x') ∧ x ∈ x'`, the shape in which kk:t12-eq-priority-owise's restriction writes that a
+    sibling applies at an equation's arguments), the one-point step (OnePoint.lean): the body is
+    compared with `x'` read as `x`.
   - `renEqB`, `renLeB`: the checkers with the free variables of the two sides paired in order of
     first occurrence.
   - `sat_imp_of_sat`, `sat_impAll_of_sat`, and their `renEq` and `renLe` uses: premises added in
@@ -26,6 +30,7 @@
     the left side's conjunction): `renLe` reads that shape.
 -/
 import KcoreSpec.TieAlphaOr
+import KcoreSpec.OnePoint
 
 set_option autoImplicit false
 
@@ -440,6 +445,23 @@ theorem interpret_equal_mono {e e' : Valuation M} {a b a' b' : P}
 
 end Interp
 
+/-- The variable `x` corresponds to in `env`: that of the first pair naming it on the left, itself
+where none does. (`varOK env x (partner env x)` says whether it does correspond to it.) -/
+def partner (env : List (EVar × EVar)) (x : EVar) : EVar :=
+  match env.find? (fun p => decide (p.1 = x)) with
+  | some p => p.2
+  | none => x
+
+/-- `∃x. b`. -/
+def exParts : P → Option (EVar × P)
+  | .existential x b => some (x, b)
+  | _ => none
+
+theorem exParts_eq {p b : P} {x : EVar} (h : exParts p = some (x, b)) : p = .existential x b := by
+  cases p <;> simp only [exParts, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  rfl
+
 /-- `g` is inside `t` up to the renaming `ee`, `se` (read as in `renEq`):
 - an equation `a ≡ b` is inside `a' ≡ b'` where `a` is inside `a'`, `b`, `b'` agree (`renEq`), and
   `a'` is inside `b'` (on `t`'s side alone: the shape of a sorted left side within its sort) or
@@ -453,6 +475,11 @@ end Interp
   is inside `j`, `j` inside `i'` and `y` inside one operand of `x` (the pairs read the other way
   round): under a negation at its sort the unit `⊥[i']` goes, `¬[i] (a ∨[i] ⊥[i])` is inside
   `¬[i] a` whether or not `a` is within the sort;
+- `∃x'. b` whose body equates `x'` with another variable `x` (`OnePoint.forcedBy`: an operand
+  `x ∈ x'`, under the body's other binders too) is inside `t` where `b` is, `x'` read as `x`'s
+  correspondent `y` (the one-point step: the body holds only where `x'` denotes what `x` does).
+  From then on `y` answers to `x'` and no longer to `x`, so the
+  operand `x ∈ x'` itself, and a guard `x' ∈ ⟦s⟧`, are operands `t` need not have;
 - a conjunction is inside another where each operand of the other contains one of its own
   (`conjOps`, whatever the nesting on either side: conjunction is associative; a sorted
   negation is one operand), so the smaller side may have more (a premise added);
@@ -478,6 +505,10 @@ def renLe : Nat → List (EVar × EVar) → List (SVar × SVar) → P → P → 
                 (orChain i' n x).any fun a => renLe n (sw ee) (sw se) y a
             | none => false
           | _, _ => false) ||
+        (match exParts g with
+          | some (x', b) => (OnePoint.forcedBy x' n b).any fun x =>
+              decide (x ≠ x') && varOK ee x (partner ee x) && renLe n ((x', partner ee x) :: ee) se b t
+          | none => false) ||
         match conjParts g, conjParts t with
         | none, none => match g, t with
           | .evar x, .evar y => varOK ee x y
@@ -518,7 +549,7 @@ theorem renLe_interp {M : Type} {I : Interpretation Sym M} : ∀ (n : Nat) {ee :
         exact ((orChain_interp (I := I) (e := e') j m n t).mpr
           ⟨⟨b, hb, renLe_interp n hab he hs m ham⟩, renLe_interp n hij he hs m hi⟩).1
       · simp only [Bool.or_eq_true] at h
-        rcases h with (h | h) | h
+        rcases h with ((h | h) | h) | h
         · split at h
           · rename_i j φ' ψ' ht
             simp only [Bool.and_eq_true, List.any_eq_true] at h
@@ -541,6 +572,29 @@ theorem renLe_interp {M : Type} {I : Interpretation Sym M} : ∀ (n : Nat) {ee :
               exact ⟨fun hy => hm.1 ((orChain_interp (I := I) (e := e) i' m n x).mpr
                 ⟨⟨a, ha, renLe_interp n hya (agree_sw he) (agree_sw hs) m hy⟩, hi'⟩).1, hj⟩
             · cases h
+          · cases h
+        · split at h
+          · rename_i x' b hg
+            simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+            obtain ⟨x, hx, ⟨hne, hv⟩, hb⟩ := h
+            intro m hm
+            rw [exParts_eq hg] at hm
+            simp only [Pattern.interpret] at hm
+            obtain ⟨u, hu⟩ := hm
+            have hf := OnePoint.forcedBy_interp n b _ m hx hu
+            simp only [Function.update_noteq hne, Function.update_same] at hf
+            have hxy : e.evalEvar x = e'.evalEvar (partner ee x) := he _ _ hv
+            have he' : Function.update e'.evalEvar (partner ee x) u = e'.evalEvar := by
+              funext z
+              rw [Function.update_apply]
+              split
+              · rename_i hz; rw [hz, ← hxy]; exact hf.symm
+              · rfl
+            have key := renLe_interp n hb (e := ⟨Function.update e.evalEvar x' u, e.evalSvar⟩)
+              (e' := ⟨Function.update e'.evalEvar (partner ee x) u, e'.evalSvar⟩)
+              (agree_cons he x' (partner ee x) u) hs m hu
+            rw [he'] at key
+            exact key
           · cases h
         · split at h
           · split at h
@@ -761,6 +815,25 @@ example : rl ((sNot C (sOr C (f ⬝ ev 1) (sBot C)) ⋀ ev 2) ⋀ ev 3) (sNot C 
   decide
 -- and not at another sort.
 example : rl (sNot C (sOr C (f ⬝ ev 1) (sBot C))) (sNot f (f ⬝ ev 1)) = false := by decide +kernel
+-- The one-point step: `∃x'. (x' ∈ ⟦C⟧) ⋀ ∃y. (f x' y ⋀ x ∈ x')` is inside `∃y. f x y`, named apart,
+example : rl (∃∃ ⟨9⟩ (((⟨9⟩ : EVar) ∈∈ inhOf C) ⋀ ∃∃ ⟨2⟩ (f ⬝ ev 9 ⬝ ev 2 ⋀ sIn C C (ev 1) (ev 9))))
+    (∃∃ ⟨6⟩ (f ⬝ ev 5 ⬝ ev 6)) = true := by decide
+-- so, negated, Γ's exclusion at the argument is inside the convention's at a bound copy of it;
+example : rl (sNot C (sOr C (∃∃ ⟨6⟩ (f ⬝ ev 5 ⬝ ev 6)) (sBot C)))
+    (sNot C (∃∃ ⟨9⟩ (((⟨9⟩ : EVar) ∈∈ inhOf C) ⋀ ∃∃ ⟨2⟩ (f ⬝ ev 9 ⬝ ev 2 ⋀ sIn C C (ev 1) (ev 9))))) = true := by
+  decide
+-- not the other way round (the bound copy is within its sort, the argument need not be),
+example : rl (∃∃ ⟨6⟩ (f ⬝ ev 5 ⬝ ev 6))
+    (∃∃ ⟨9⟩ (((⟨9⟩ : EVar) ∈∈ inhOf C) ⋀ ∃∃ ⟨2⟩ (f ⬝ ev 9 ⬝ ev 2 ⋀ sIn C C (ev 1) (ev 9)))) = false := by decide
+-- not where nothing equates the bound variable with the argument,
+example : rl (∃∃ ⟨9⟩ (((⟨9⟩ : EVar) ∈∈ inhOf C) ⋀ ∃∃ ⟨2⟩ (f ⬝ ev 9 ⬝ ev 2)))
+    (∃∃ ⟨6⟩ (f ⬝ ev 5 ⬝ ev 6)) = false := by decide
+-- not where it is equated with a variable the body binds (`∃y. … y ∈ x'`),
+example : rl (∃∃ ⟨9⟩ (∃∃ ⟨2⟩ (f ⬝ ev 9 ⬝ ev 2 ⋀ sIn C C (ev 2) (ev 9))))
+    (∃∃ ⟨6⟩ (f ⬝ ev 5 ⬝ ev 6)) = false := by decide
+-- and not where the equated variable is another than the one the larger side has there.
+example : renLe 60 [(⟨1⟩, ⟨5⟩), (⟨3⟩, ⟨7⟩)] []
+    (∃∃ ⟨9⟩ (∃∃ ⟨2⟩ (f ⬝ ev 9 ⬝ ev 2 ⋀ sIn C C (ev 1) (ev 9)))) (∃∃ ⟨6⟩ (f ⬝ ev 7 ⬝ ev 6)) = false := by decide
 -- An equation does not grow on its right side: `x ≡ ⟦C⟧` is not inside `x ≡ f x`.
 example : rl (ev 1 ≡ inhOf C) (ev 1 ≡ f ⬝ ev 1) = false := by decide
 

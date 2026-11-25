@@ -1,18 +1,30 @@
 /-
-  Why family 1 does not certify a restricted `[owise]` equation (lane L26; ticket fns-one-point).
+  A restricted `[owise]` equation and Γ's item of it, side by side, with the comparisons `renLe`
+  makes between them (lane L26; ticket fns-one-point).
 
   On the catalogue's `empty-module` (the tracked fixture), Γ's item of the `[owise]` equation of
   `isMap` and spec's sentence for the same axiom (kk:t12-eq-priority-owise `[ruling.kore]`, "The
-  priority restriction of equations": the written premise and `\not{R}(A_p)`), with the
-  comparisons `renLe` makes from the pair down to the first that fails (`failPath`).
+  priority restriction of equations": the written premise and `\not{R}(A_p)`), and the
+  comparisons `renLe` makes from the pair down to the first that fails (`failPath`): none now.
 
-  What it prints: every comparison holds down to one, under the negation the restriction adds.
-  There `A_p`'s disjunct, `∃X0':SortK. ∃VarMap:SortMap. φ(X0', VarMap) ∧ X0 ∈ X0'` (the sibling
-  applies at the argument `X0` under some matching: its own argument variable `X0'` bound, and
-  equated with `X0` by `\in`), is compared with the operand of Γ's exclusion,
-  `∃VarV0:SortMap. φ(X0, VarV0)`, which has the sibling's pattern at `X0` itself. `renLe` pairs
-  binders one to one, so `∃X0'` meets `∃VarV0` and the sort guards differ. The step owed is the
-  one-point step: `∃x'. ψ(x') ∧ x ∈ x'` holds what `ψ(x)` holds.
+  What it printed before `renLe` had the one-point step (commit "kcore L26 (step 1)"): every
+  comparison held down to one, under the negation the restriction adds. There `A_p`'s disjunct,
+  `∃X0':SortK. ∃VarMap:SortMap. φ(X0', VarMap) ∧ X0 ∈ X0'` (the sibling applies at the argument
+  `X0` under some matching: its own argument variable `X0'` bound, and equated with `X0` by
+  `\in`), was compared with the operand of Γ's exclusion, `∃VarV0:SortMap. φ(X0, VarV0)`, which
+  has the sibling's pattern at `X0` itself; `renLe` paired the binders `∃X0'` and `∃VarV0`, and
+  the sort guards differed. The step owed was the one-point step, `∃x'. ψ(x') ∧ x ∈ x'` holds only
+  what `ψ(x)` holds (OnePoint.lean), which `renLe` now takes at an existential on its smaller side.
+
+  Spec's sentence entails Γ's item in every interpretation (the case (C)): the two differ in the
+  premise only, and Γ's premise is inside spec's. Its operands are spec's written ones up to
+  names, and the conjunct the restriction adds, `¬[R] A_p`, contains Γ's `¬[R] (E ∨[R] ⊥[R])`,
+  `E` the exclusion: wherever `A_p`'s disjunct holds, its body holds at some `X0'`, the operand
+  `X0 ∈ X0'` holds something there, so `X0'` denotes what `X0` does (`OnePoint.forcedBy_interp`),
+  and the rest of the body is `E`'s at `X0`.
+
+  `failPath` mirrors `renLe`'s cases but the one-point step: on a pair `renLe` refuses, an
+  existential on the smaller side is followed into the bodies with the binders paired.
 
   It reads a tracked kompiled text (`test/fixtures/check-kk.sh` checks it against kompiled.toml),
   so it is a stage 2 check. Run from the package root: `lake env lean -j1 test/FnsOwiseDiagnosis.lean`.
@@ -95,30 +107,19 @@ def report (path : String) (ax fn : String) (last : Nat) : IO Unit := do
     IO.println s!"Γ's item:\n  {Print.item it}\nspec's sentence ({sp.label}):\n  {Print.item sp}"
   let steps := failPath false 200 (freeEnv sp.pat it.pat) (freeSEnv sp.pat it.pat) sp.pat it.pat
   IO.println "renLe's failing comparisons, outermost first (g of spec's sentence, t of Γ's item; swapped: the other way round):"
+  if steps.isEmpty then IO.println "none: renLe certifies the pair"
   for (s, fl, _, _) in steps do
     IO.println s!"- {s}{if fl then " [swapped]" else ""}"
   for (s, fl, g, t) in steps.drop (steps.length - last) do
     let (ng, nt) := if fl then (it.names, sp.names) else (sp.names, it.names)
     IO.println s!"at: {s}{if fl then " [swapped]" else ""}\n    g: {Print.pp ng 0 g}\n    t: {Print.pp nt 0 t}"
 
-/-! Both sides, and the sides of the last six comparisons. -/
+/-! Both sides, and the sides of the last six failing comparisons. -/
 #eval report "test/fixtures/kk-empty-module/definition.kore" "117" "isMap" 6
 
 /--
 info: renLe's failing comparisons, outermost first (g of spec's sentence, t of Γ's item; swapped: the other way round):
-- implication, conclusions
-- equations, left sides
-- disjunctions: an operand of the smaller (g) is in no operand of the larger (t)
-- conjunctions: an operand of the larger (t) contains no operand of the smaller (g)
-- implication, premises
-- conjunctions: an operand of the larger (t) contains no operand of the smaller (g) [swapped]
-- negation of a disjunction (g) and a negation (t): what t negates is in no operand of the disjunction g negates [swapped]
-- ∃, bodies with the binders paired
-- conjunctions: an operand of the larger (t) contains no operand of the smaller (g)
-- application, arguments
-- conjunctions: an operand of the larger (t) contains no operand of the smaller (g)
-- application, arguments
-- the shapes differ, or two variables do not correspond
+none: renLe certifies the pair
 -/
 #guard_msgs in
 #eval report "test/fixtures/kk-empty-module/definition.kore" "117" "isMap" 0
