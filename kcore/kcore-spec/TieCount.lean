@@ -15,7 +15,8 @@
   - `parts`: for each finite part of `Γc c ∪ Γstep c` (`TieCheck.parts`): its items, those naming a
     detached name (not `Γown`'s, not checked), the own items certified, by checker (`renEq`,
     `renLe`: family 1; `consEntailed`: a constructor item whose premises family 1 certifies,
-    `TieCheck.consEntailed`) and by the source that certifies them (`by_source`: the first source,
+    `TieCheck.consEntailed`; `closureEntailed`: the closure's item at a text with no rule,
+    `TieCheck.closureEntailed`, the closure family) and by the source that certifies them (`by_source`: the first source,
     in the order of `sources`, with a sentence that certifies the item, so a reading is counted only
     where neither `spec` nor `conv` certifies it: the readings the item needs; for `consEntailed`
     the sources its premises read, joined by `+`), the own items not certified, their count by rule
@@ -28,7 +29,7 @@
   - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
     (`tieCheckSound_eq_witness`); `complete` is `tieCheckComplete`, the sound part and the closure's
-    item (`closureOK_eq_witness`). Each has `accepted`, `uncertified` (the own items of its parts
+    item (`closurePass_eq_witness`: family 1's witness, else the closure family's). Each has `accepted`, `uncertified` (the own items of its parts
     family 1 does not certify) and `reject`: `null` where it accepts, else the first cause, either
     `{"part": "detachedB", "check": …}` (the first conjunct of `detachedB` that fails) or the first
     uncertified own item's `part`, `rule` and `label`. A complete reject whose sound part accepts
@@ -137,12 +138,12 @@ def eqRestricted (k : Kore.Definition) : List Nat :=
 def countsJson (ns : List String) : Json :=
   Json.mkObj (ns.eraseDups.map fun n => (n, toJson (ns.count n)))
 
-/-- A part's row, its number of uncertified own items, and its first uncertified own item. Each
-own item's witness is computed once. -/
-def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP)) (X : ConsIndex)
+/-- A part's row, its number of uncertified own items, and its first uncertified own item, under
+the witness `w` of an item. Each own item's witness is computed once. -/
+def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option (String × Checker))
     (p : String × List KoreAML.Item) : Json × Nat × Option (String × KoreAML.Item) :=
   let ownIts := p.2.filter fun it => own k c it.pat
-  let ws := ownIts.map fun it => (it, witnessItem G X it)
+  let ws := ownIts.map fun it => (it, w it)
   let ok := ws.filterMap (·.2)
   let bad := (ws.filter (·.2.isNone)).map (·.1)
   (Json.mkObj [("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
@@ -150,6 +151,7 @@ def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP)
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
     ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
+    ("closureEntailed", toJson (ok.filter (·.2 == .closureEntailed)).length),
     ("by_source", countsJson (ok.map (·.1))),
     ("uncertified", toJson bad.length),
     ("uncertified_by_rule", countsJson (bad.map (·.rule))),
@@ -200,8 +202,9 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let X := consIndex c
     let det := detachedB c (detSorts k) (detSyms k)
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
-    let psS := (partsSound c).map fun p => (p.1, partJson k c G X p)
-    let psC := [closurePart c].map fun p => (p.1, partJson k c G X p)
+    let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X) p)
+    -- the closure's one item, by `closureWitness`
+    let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X k c) p)
     let ps := psS ++ psC
     let first := ps.findSome? (·.2.2.2)
     let firstS := psS.findSome? (·.2.2.2)
@@ -210,7 +213,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
       qs.foldl (fun n q => n + q.2.2.1) 0
     -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
     let accS := det && firstS.isNone
-    -- `tieCheckComplete`, by `closureOK_eq_witness`: and the closure's item, if own, has one
+    -- `tieCheckComplete`, by `closurePass_eq_witness`: and the closure's item, if own, has one
     let accC := accS && (psC.findSome? (·.2.2.2)).isNone
     -- `tieCheck Rs Cs k c`, by `tieCheck_eq_witness`: every own item has a witness
     let acc := det && first.isNone

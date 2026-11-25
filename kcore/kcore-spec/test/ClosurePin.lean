@@ -2,11 +2,12 @@
   The pin of the closure's part of the forward tie (lane L24c; TICKETS tie-acceptance-pins).
 
   On the catalogue's `empty-module` (the tracked fixture; no rule), the closure's item, if own, is
-  certified: family 1 does not certify it (`closureOK`), the closure family does
-  (`ClosureEntail.closureEntailed`, sound by `closureEntailed_sound`). So the closure's part has
-  0 uncertified items; it must never go back up. On `t105-concrete-rule` (one rule) the family's
-  checker does not reach the item yet: the match at the top cell's sort is owed
-  (`ClosureEntail.TopMatchSound`); its three gates hold.
+  certified: family 1 does not certify it (`TieCheck.closureOK`), the closure family does
+  (`TieCheck.closureEntailed`, sound by `ClosureEntail.closureEntailed_sound`), and `tieCheck`
+  counts it (`TieCheck.closurePass`, `closureWitness`). So the closure's part has 0 uncertified
+  items; it must never go back up. On `t105-concrete-rule` (one rule) the family's checker does not
+  reach the item yet: the match at the top cell's sort is owed (`ClosureEntail.TopMatchSound`); its
+  three gates hold.
 
   It reads tracked kompiled texts (`test/fixtures/check-kk.sh` checks them against kompiled.toml),
   so it is a stage 2 check. Run from the package root: `lake env lean -j1 test/ClosurePin.lean`.
@@ -30,13 +31,14 @@ def closureReport (path : String) : IO String := do
       let it := Faithful.stepClosureItem c
       let isOwn := own k c it.pat
       let fam1 := (witnessItem (kgroups (groups [] [] k)) (consIndex c) it).isSome
-      let fam := closureEntailed k c
-      let unc := if isOwn && !(fam1 || fam) then 1 else 0
-      pure s!"own {isOwn}, family 1 {fam1}, closure family {fam}, gates {gates [] k c}, uncertified {unc}"
+      let fam := closureEntailed k
+      let w := closureWitness (kgroups (groups [] [] k)) (consIndex c) k c
+      let unc := if isOwn && w.isNone then 1 else 0
+      pure s!"own {isOwn}, family 1 {fam1}, closure family {fam}, passes {closurePass [] [] k c}, gates {gates [] k c}, uncertified {unc}"
 
 /--
-info: empty-module: own true, family 1 false, closure family true, gates true, uncertified 0
-t105-concrete-rule: own true, family 1 false, closure family false, gates true, uncertified 1
+info: empty-module: own true, family 1 false, closure family true, passes true, gates true, uncertified 0
+t105-concrete-rule: own true, family 1 false, closure family false, passes false, gates true, uncertified 1
 -/
 #guard_msgs in
 #eval do
