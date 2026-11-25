@@ -47,7 +47,8 @@
    "c53-eq-several-owise",
    "c54-eq-owise-prio200",
    "c55-eq-prio200-no-owise",
-   "c57-string-lt-prefix"
+   "c57-string-lt-prefix",
+   "c59-eq-owise-prio40"
   ],
   "status": "killed",
   "undecided": []
@@ -204,7 +205,8 @@
    "c07-strict-args",
    "c24-map-fn-pattern",
    "c39-tokens-preds",
-   "c40-as-patterns"
+   "c40-as-patterns",
+   "c59-eq-owise-prio40"
   ],
   "status": "killed",
   "undecided": []
@@ -226,7 +228,8 @@
    "c07-strict-args",
    "c24-map-fn-pattern",
    "c39-tokens-preds",
-   "c40-as-patterns"
+   "c40-as-patterns",
+   "c59-eq-owise-prio40"
   ],
   "status": "killed",
   "undecided": []
@@ -507,7 +510,8 @@
    "c41-total-requires",
    "c48-fn-undef-requires-larger",
    "c51-fn-ensures-owise",
-   "c54-eq-owise-prio200"
+   "c54-eq-owise-prio200",
+   "c59-eq-owise-prio40"
   ],
   "status": "killed",
   "undecided": [
@@ -516,7 +520,20 @@
  },
  "owise-two-marks-read-200": {
   "killed_by": [
-   "c59-eq-owise-prio40",
+   "c59-eq-owise-prio40"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
+ "owise-two-marks-read-attribute": {
+  "killed_by": [
+   "c59-eq-owise-prio40"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
+ "owise-two-marks-refuse-text": {
+  "killed_by": [
    "c61-rule-owise-prio40-only"
   ],
   "status": "killed",
@@ -527,7 +544,8 @@
    "c01-fn-prio",
    "c02-rule-prio",
    "c08-undef-rhs-blocks",
-   "c44-ensures-priority"
+   "c44-ensures-priority",
+   "c59-eq-owise-prio40"
   ],
   "status": "killed",
   "undecided": [
@@ -632,7 +650,8 @@
    "c53-eq-several-owise",
    "c54-eq-owise-prio200",
    "c55-eq-prio200-no-owise",
-   "c57-string-lt-prefix"
+   "c57-string-lt-prefix",
+   "c59-eq-owise-prio40"
   ],
   "status": "killed",
   "undecided": []
@@ -745,7 +764,8 @@
    "c46-prio-nonterm-requires",
    "c47-undef-rhs-same-prio",
    "c48-fn-undef-requires-larger",
-   "c56-rule-owise-prio200-only"
+   "c56-rule-owise-prio200-only",
+   "c61-rule-owise-prio40-only"
   ],
   "status": "killed",
   "undecided": [
@@ -875,6 +895,7 @@
    "c08-undef-rhs-blocks",
    "c10-strict-ite",
    "c11-fn-no-equation",
+   "c12-undef-init",
    "c43-ensures",
    "c44-ensures-priority",
    "c50-fn-ensures",
