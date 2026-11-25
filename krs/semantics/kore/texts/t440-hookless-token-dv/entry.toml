@@ -81,6 +81,21 @@ source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/kast.md:53-55 (K 7.1.337)"
 quote = "This syntax is used directly by the K implementation, and exists here as a reference for the syntax of `KAST`, but it should not be imported directly by the user."
 
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:8-9 (K 7.1.337)"
+quote = "Defined below is a series of modules used to parse inner syntax in K (ie, the contents of rules, configuration declarations, and contexts)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:40-41 (K 7.1.337)"
+quote = "syntax KConfigVar [token] syntax KItem ::= KConfigVar"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:208 (K 7.1.337)"
+quote = '''syntax KConfigVar ::= r"(\\$)([A-Z][A-Za-z0-9'_]*)" [token]'''
+
 [ruling.kore]
 statement = '''(1) The written text. Key is declared sort SortKey{} [hasDomainValues{}()] (kore.txt:2), with no hook{}(). The token k1 is written \dv{SortKey{}}("k1"), in the premises of isK1's two equations (kore.txt:61-64, 93-96), and k2 is written \dv{SortKey{}}("k2"), in atK2's equation (kore.txt:49). No sentence of the text states of a \dv of SortKey that it denotes an element, or that two are apart, and none holds Key's regular expression. The no-junk axiom of SortKey is \or{SortKey{}}(\top{SortKey{}}(), \bottom{SortKey{}}()) (kore.txt:38), which denotes the whole carrier and so holds in every model (introduction-to-matching-logic.tex:767-768): it states nothing of SortKey's elements. KItem's no-junk axiom has inj{SortKey{}, SortKItem{}} among its disjuncts (kore.txt:36), a statement about KItem's elements, not about what a \dv of SortKey denotes.
 (2) What the sentences give atK2(). isK1 is declared total and has its functional axiom (kore.txt:6, 30): at every element of SortKey it is one element. Its first equation makes it \dv{SortBool{}}("true") at every element of \dv{SortKey{}}("k1") (kore.txt:89-103), and its owise equation \dv{SortBool{}}("false") at every element that is not in \dv{SortKey{}}("k1") (kore.txt:54-85); true and false are two different elements (kk:t405-hook-attribute D, at Bool). atK2's equation makes atK2() what isK1(\dv{SortKey{}}("k2")) denotes (kore.txt:41-50), and a symbol applied to a set of elements is the union of its applications to each (introduction-to-matching-logic.tex:704-715), empty at the empty set. atK2 carries function{}() and no total{}() (kore.txt:4): it has at most one value (kk:t244-eq-many-valued-no-functional, [ruling.kore] (5), the convention keyed on function{}()) and may have none. So atK2() has no value where \dv{SortKey{}}("k2") denotes no element; it is true where that \dv denotes elements all of which are in \dv{SortKey{}}("k1"), and false where it denotes elements none of which are; where it denotes elements of both kinds, atK2() would be true and false, and the text has no model there. Here, as in kk:t397-functional-attribute-alone [ruling.kore] (3), statements on models set aside the written idempotency sentence of _Set_, which every kompiled text holds, kk:t35-set-concat-overlap's point at the KORE level. By the readings:
