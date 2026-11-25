@@ -109,8 +109,8 @@ meaning = "The reference frontend refuses, under every backend, an equation whos
 
 [[category]]
 id = "nonexecutable-equation-order-open"
-decided_by = "docs/compatibility.md#anywhere-rules"
-meaning = "An `owise` equation applies where a `non-executable` equation of its function that its premise does not name may apply. Whether that equation takes part in the order of the function's equations is undecided in KCore's registry (equation-nonexecutable-beside-owise, kk:t214-eq-nonexec-owise), so krust stops the run at that step in both modes, taking no reading of it, and prints no configuration. The reference leaves the equation out of the order, which is one reading's answer."
+decided_by = "kcore/open-points.toml parameter equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise); docs/compatibility.md#anywhere-rules, the paragraphs on an owise equation's premise and on a non-executable equation beside siblings that are not owise"
+meaning = "An `owise` equation applies where a `non-executable` equation of its function that its premise does not name may apply. Whether that equation takes part in the order of the function's equations is undecided in KCore's registry (equation-nonexecutable-beside-owise, kk:t214-eq-nonexec-owise), so krust stops the run at that step in both modes, taking no reading of it, and prints no configuration. The non-executable equation is a written axiom of the definition, so the reference's answer, which leaves it out of the order, is evidence about the reference and not the text's meaning. Re-classify this category when the registry gives the parameter a default: default mode then runs these steps, and if the default is in-order (f(2) = 102 where the reference gives 0), the default-mode rows are a named deviation from the reference, which drops a written axiom, not a regression."
 
 [[case]]
 name = "amb-rew"
