@@ -1,12 +1,15 @@
 /-
-  Towards `CollDistinctSem.CollDistinctImage` (lane L23c): the image of a term `Tn` of
-  kk:t34-collection-values `[ruling.kore]` (2)(c), read at any valuation.
+  `CollDistinctSem.CollDistinctImage`, proved (lanes L23c, L23d): the image of the schema
+  kk:t34-collection-values `[ruling.kore]` (2)(c) is `CollDistinct` at the collection's names
+  (`collDistinctImage`).
 
-  `tr_collTermFrom`: the image of `Spec.collTermFrom c side i n` holds of the elements
-  `TermHolds` gives at the items the valuation gives the term's variables (`itemsAt`). It reads no
-  injectivity of the variables' names, so it serves both directions of the image statement.
-  **Not here yet:** the image of `Spec.collSame`, the guards, and the valuation built from items
-  (which needs the names' injectivity). `CollDistinctImage` stays a proposition.
+  - `tr_collTermFrom`: the image of a term `Tn` holds of the elements `TermHolds` gives at the
+    items the valuation gives the term's variables (`itemsAt`).
+  - `tr_collSame`: the image of `P` is the sort `S` where the two sides' items are `SameItems`.
+    This is where `SameItems` is checked against the ruling's cases.
+  - `collDistinct_image_mpr`: from the predicate to the schema; the guards give the items' sorts.
+  - `collDistinct_image_mp`: from the schema to the predicate, at the valuation built from the
+    items (`tblVal`, `nameVal`); the names `{side}{i}` are apart (`name_inj`, `fams_inj`).
 -/
 import KcoreSpec.CollDistinctSem
 
@@ -521,3 +524,314 @@ theorem collDistinct_image_mpr [Inhabited M] (hD : KoreAML.DefOK I) (hc : I ⊧�
   exact (tr_collDistinct_at hD hc c _ hu he hcc ev hcS (hS ev) hσ (hK ev) hσK n m hE hF).mpr fun a ha h1 h2 =>
     h _ _ (itemsOf_itemsAt c _ ev (hK ev) "E" n hE) (itemsOf_itemsAt c _ ev (hK ev) "F" m hF) a
       ((inS_iff ev).mp ((KoreAML.interp_inhOf_of (hS ev)).mpr ha)) h1 h2
+
+/-! ## From the schema to the predicate: the valuation built from items -/
+
+theorem name_inj {p q : String} {i j : Nat} (hl : p.toList.length = q.toList.length) (h : s!"{p}{i}" = s!"{q}{j}") :
+    p = q ∧ i = j := by
+  have h' : p ++ Nat.repr i = q ++ Nat.repr j := h
+  have := congrArg String.toList h'
+  simp only [String.toList_append] at this
+  obtain ⟨h1, h2⟩ := List.append_inj this hl
+  exact ⟨String.toList_inj.mp h1, Nat.repr_injective (String.toList_inj.mp h2)⟩
+
+open Classical in
+/-- The value of a variable name `{p}{i}` among families `(p, f)`: `f i`; of another name, `d`. -/
+noncomputable def nameVal (fams : List (String × (Nat → M))) (d : M) (nm : String) : M :=
+  if h : ∃ f ∈ fams, ∃ i : Nat, nm = s!"{f.1}{i}" then (choose h).2 (choose (choose_spec h).2) else d
+
+theorem nameVal_all {P : M → Prop} {fams : List (String × (Nat → M))} {d : M} (hd : P d)
+    (hf : ∀ f ∈ fams, ∀ i, P (f.2 i)) (nm : String) : P (nameVal fams d nm) := by
+  unfold nameVal
+  split
+  · next h => exact hf _ (Classical.choose_spec h).1 _
+  · exact hd
+
+theorem nameVal_eq {fams : List (String × (Nat → M))} {d : M} {f : String × (Nat → M)} (hf : f ∈ fams) (i : Nat)
+    (hinj : ∀ g ∈ fams, ∀ j, s!"{f.1}{i}" = s!"{g.1}{j}" → g.2 j = f.2 i) :
+    nameVal fams d s!"{f.1}{i}" = f.2 i := by
+  have h : ∃ g ∈ fams, ∃ j : Nat, s!"{f.1}{i}" = s!"{g.1}{j}" := ⟨f, hf, i, rfl⟩
+  unfold nameVal
+  rw [dif_pos h]
+  exact hinj _ (Classical.choose_spec h).1 _ (Classical.choose_spec (Classical.choose_spec h).2)
+
+/-- The valuation that reads a variable's name in the table and gives it `g`'s value. -/
+def tblVal (t : VarTable) (g : String → M) (d : M) : Valuation M :=
+  ⟨fun x => match t[x.val - 1]? with
+    | some (.evar nm _) => g nm
+    | _ => d, fun _ _ => False⟩
+
+theorem tblVal_ev {t : VarTable} {g : String → M} {d : M} {nm : String}
+    (hk : KoreAML.VarKey.evar nm Spec.kItemSort ∈ t) : varAt t (tblVal t g d) nm = g nm := by
+  have hlt := List.idxOf_lt_length_of_mem hk
+  simp only [varAt, tblVal, VarTable.ev, VarTable.index, Nat.add_sub_cancel]
+  rw [List.getElem?_eq_getElem hlt, List.getElem_idxOf hlt]
+
+theorem tblVal_all {P : M → Prop} {t : VarTable} {g : String → M} {d : M} (hd : P d) (hg : ∀ nm, P (g nm))
+    (x : EVar) : P ((tblVal t g d).evalEvar x) := by
+  simp only [tblVal]
+  split
+  · exact hg _
+  · exact hd
+
+/-- The `p`-th element of the `i`-th item (from 1), `d` where there is none. -/
+def comp (zs : List (List M)) (d : M) (p i : Nat) : M := ((zs[i - 1]?).bind (·[p]?)).getD d
+
+theorem comp_all {P : M → Prop} {zs : List (List M)} {d : M} (hd : P d) (hz : ∀ x ∈ zs, ∀ b ∈ x, P b)
+    (p i : Nat) : P (comp zs d p i) := by
+  unfold comp
+  cases h : zs[i - 1]? with
+  | none => exact hd
+  | some x =>
+    cases h2 : x[p]? with
+    | none => simpa [h2] using hd
+    | some b => simpa [h2] using hz x (List.mem_of_getElem? h) b (List.mem_of_getElem? h2)
+
+/-- The families of the two sides' variables at the items `xs` and `ys`. -/
+def fams (c : Spec.CollAt) (xs ys : List (List M)) (d : M) : List (String × (Nat → M)) :=
+  if c.dom = "MAP.Map" then
+    [("E" ++ "K", comp xs d 0), ("E" ++ "V", comp xs d 1), ("F" ++ "K", comp ys d 0), ("F" ++ "V", comp ys d 1)]
+  else [("E", comp xs d 0), ("F", comp ys d 0)]
+
+theorem fams_inj (c : Spec.CollAt) (xs ys : List (List M)) (d : M) : ∀ f ∈ fams c xs ys d, ∀ g ∈ fams c xs ys d,
+    ∀ i j : Nat, s!"{f.1}{i}" = s!"{g.1}{j}" → g.2 j = f.2 i := by
+  unfold fams
+  split
+  all_goals
+    intro f hf g hg i j hn
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf hg
+    rcases hf with rfl | rfl | rfl | rfl <;> rcases hg with rfl | rfl | rfl | rfl <;>
+      obtain ⟨hp, rfl⟩ := name_inj (by simp) hn <;>
+      first | rfl | (simp at hp)
+
+theorem fams_all {P : M → Prop} {c : Spec.CollAt} {xs ys : List (List M)} {d : M} (hd : P d)
+    (hz : ∀ x ∈ xs ++ ys, ∀ b ∈ x, P b) : ∀ f ∈ fams c xs ys d, ∀ i, P (f.2 i) := by
+  unfold fams
+  split
+  all_goals
+    intro f hf i
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl <;> exact comp_all hd (fun x hx => hz x (by simp [hx])) _ _
+
+/-- The shape of an item of the ruled sentence's sorts. -/
+theorem item_shape [Inhabited M] {c : Spec.CollAt} {x : List M} (d : M)
+    (h : All2 (fun K a => InS I K a) (itemSorts c) x) :
+    x = (if c.dom = "MAP.Map" then [(x[0]?).getD d, (x[1]?).getD d] else [(x[0]?).getD d]) ∧
+      ∀ b ∈ x, InS I "KItem" b := by
+  unfold itemSorts at h
+  split at h
+  · next hm =>
+    match x, h with
+    | [a, b], .cons ha (.cons hb .nil) => exact ⟨by simp [hm], by simp [ha, hb]⟩
+  · next hm =>
+    match x, h with
+    | [a], .cons ha .nil => exact ⟨by simp [hm], by simp [ha]⟩
+
+/-- The sentence's table has each side's item keys. -/
+theorem keys_table (c : Spec.CollAt) (n m : Nat) {k : KoreAML.VarKey}
+    (hk : k ∈ keysFrom c "E" 1 n ∨ k ∈ keysFrom c "F" 1 m) :
+    k ∈ KoreAML.tableOf (Spec.collDistinctAx c n m).sortVars (Spec.collDistinctAx c n m).pattern := by
+  unfold KoreAML.tableOf
+  rw [List.mem_eraseDups]
+  refine List.mem_append_right _ ?_
+  show k ∈ KoreAML.varsOf (.implies c.S (.and c.S [Spec.collTerm c "E" n, Spec.collTerm c "F" m])
+    (Spec.collSame c n m))
+  simp only [KoreAML.varsOf, KoreAML.varsOfList, Spec.collTerm, (freeOf_collTermFrom c "E" n 1).2,
+    (freeOf_collTermFrom c "F" m 1).2, List.mem_append, List.append_nil]
+  exact .inl (.inr (.inr hk))
+
+theorem freeOfList_kItem : ∀ {ps : List Kore.Pattern},
+    (∀ p ∈ ps, ∀ k ∈ KoreAML.freeOf [] p, ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort) →
+    ∀ k ∈ KoreAML.freeOfList [] ps, ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort
+  | [], _, k, hk => by simp [KoreAML.freeOfList] at hk
+  | p :: ps, h, k, hk => by
+    rw [KoreAML.freeOfList] at hk
+    rcases List.mem_append.mp hk with hk | hk
+    · exact h p (List.mem_cons_self ..) k hk
+    · exact freeOfList_kItem (fun q hq => h q (List.mem_cons_of_mem _ hq)) k hk
+
+/-- Each free variable of the sentence's pattern is a variable of `SortKItem{}`. -/
+theorem free_kItem (c : Spec.CollAt) (n m : Nat) :
+    ∀ k ∈ KoreAML.freeOf [] (Spec.collDistinctAx c n m).pattern, ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort := by
+  have hand : ∀ (S : Kore.KSort) (ps : List Kore.Pattern),
+      (∀ p ∈ ps, ∀ k ∈ KoreAML.freeOf [] p, ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort) →
+      (∀ k ∈ KoreAML.freeOf [] (Spec.andOne S ps), ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort) ∧
+      ∀ k ∈ KoreAML.freeOf [] (Spec.orOne S ps), ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort := by
+    intro S ps h
+    match ps, h with
+    | [], _ =>
+      refine ⟨fun k hk => ?_, fun k hk => ?_⟩ <;>
+        simp [Spec.andOne, Spec.orOne, KoreAML.freeOf, KoreAML.freeOfList] at hk
+    | [p], h => exact ⟨h p (List.mem_cons_self ..), h p (List.mem_cons_self ..)⟩
+    | p :: q :: ps, h =>
+      refine ⟨fun k hk => ?_, fun k hk => ?_⟩ <;>
+        exact freeOfList_kItem h k (by simpa [Spec.andOne, Spec.orOne, KoreAML.freeOf] using hk)
+  have hq : ∀ (a : String) (i : Nat) (b : String) (j : Nat),
+      ∀ k ∈ KoreAML.freeOf [] (Spec.collSameItem c a i b j), ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort := by
+    have hqq : ∀ (x y : String) (S' : Kore.KSort), ∀ k ∈ KoreAML.freeOf []
+        (.equals Spec.kItemSort S' (Spec.evP x Spec.kItemSort) (Spec.evP y Spec.kItemSort)),
+        ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort := by
+      intro x y S' k hk
+      have hv : ∀ z : String, KoreAML.freeOf [] (Spec.evP z Spec.kItemSort) = [.evar z Spec.kItemSort] :=
+        fun _ => rfl
+      rw [KoreAML.freeOf, hv, hv] at hk
+      rcases List.mem_append.mp hk with hk | hk <;> exact ⟨_, List.mem_singleton.mp hk⟩
+    intro a i b j k hk
+    unfold Spec.collSameItem at hk
+    simp only [] at hk
+    split at hk
+    · rw [KoreAML.freeOf] at hk
+      refine freeOfList_kItem (fun p hp => ?_) k hk
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl <;> exact hqq _ _ _
+    · exact hqq _ _ _ k hk
+  have hsame : ∀ k ∈ KoreAML.freeOf [] (Spec.collSame c n m), ∃ nm, k = KoreAML.VarKey.evar nm Spec.kItemSort := by
+    unfold Spec.collSame
+    simp only []
+    split
+    · intro k hk; simp [KoreAML.freeOf] at hk
+    split
+    · intro k hk; simp [KoreAML.freeOf] at hk
+    split
+    · split
+      · exact (hand _ _ fun p hp => by
+          obtain ⟨i, _, rfl⟩ := List.mem_map.mp hp
+          exact hq _ _ _ _).1
+      · intro k hk; simp [KoreAML.freeOf] at hk
+    · refine (hand _ _ fun p hp => ?_).1
+      rcases List.mem_append.mp hp with hp | hp <;> obtain ⟨i, _, rfl⟩ := List.mem_map.mp hp <;>
+        exact (hand _ _ fun p hp => by
+          obtain ⟨j, _, rfl⟩ := List.mem_map.mp hp
+          exact hq _ _ _ _).2
+  intro k hk
+  have hk' : k ∈ KoreAML.freeOf [] (.implies c.S (.and c.S [Spec.collTerm c "E" n, Spec.collTerm c "F" m])
+    (Spec.collSame c n m)) := hk
+  simp only [KoreAML.freeOf, KoreAML.freeOfList, Spec.collTerm, (freeOf_collTermFrom c "E" n 1).1,
+    (freeOf_collTermFrom c "F" m 1).1, List.mem_append, List.append_nil] at hk'
+  rcases hk' with (hk' | hk') | hk'
+  · exact keysFrom_kItem hk'
+  · exact keysFrom_kItem hk'
+  · exact hsame k hk'
+
+theorem itemsAt_of_comp (c : Spec.CollAt) (t : VarTable) (ev : Valuation M) (side : String) (zs : List (List M))
+    (d : M) (hval : ∀ j < zs.length, itemAt c t ev side (j + 1) =
+      if c.dom = "MAP.Map" then [comp zs d 0 (j + 1), comp zs d 1 (j + 1)] else [comp zs d 0 (j + 1)])
+    (hz : ∀ x ∈ zs, x = (if c.dom = "MAP.Map" then [(x[0]?).getD d, (x[1]?).getD d] else [(x[0]?).getD d])) :
+    itemsAt c t ev side 1 zs.length = zs := by
+  refine List.ext_getElem (by simp [itemsAt]) fun j h1 h2 => ?_
+  simp only [itemsAt, List.getElem_map, List.getElem_range]
+  rw [Nat.add_comm, hval j h2]
+  simpa [comp, List.getElem?_eq_getElem h2] using (hz _ (List.getElem_mem h2)).symm
+
+/-- An item of a side at the valuation built from the items `xs` and `ys`, its keys in the table:
+the item's elements. Here the names `{side}{i}` are read as apart (`fams_inj`). -/
+theorem itemAt_tblVal (c : Spec.CollAt) (t : VarTable) (xs ys : List (List M)) (d : M) (side : String)
+    (zs : List (List M)) (hside : (side = "E" ∧ zs = xs) ∨ (side = "F" ∧ zs = ys)) (i : Nat)
+    (hk : ∀ k ∈ itemKeys c side i, k ∈ t) :
+    itemAt c t (tblVal t (nameVal (fams c xs ys d) d) d) side i =
+      if c.dom = "MAP.Map" then [comp zs d 0 i, comp zs d 1 i] else [comp zs d 0 i] := by
+  have hvar : ∀ f ∈ fams c xs ys d, KoreAML.VarKey.evar s!"{f.1}{i}" Spec.kItemSort ∈ t →
+      varAt t (tblVal t (nameVal (fams c xs ys d) d) d) s!"{f.1}{i}" = f.2 i := fun f hf hk => by
+    rw [tblVal_ev hk]
+    exact nameVal_eq hf i (fun g hg j hn => fams_inj c xs ys d f hf g hg i j hn)
+  by_cases hm : c.dom = "MAP.Map"
+  · have hfm : fams c xs ys d = _ := if_pos hm
+    have hik : ∀ sd : String, itemKeys c sd i = _ := fun sd => if_pos hm
+    simp only [itemAt, hm, ite_true]
+    rcases hside with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact List.cons_eq_cons.mpr
+        ⟨hvar ("E" ++ "K", comp zs d 0) (hfm ▸ .head _) (hk _ (hik "E" ▸ .head _)),
+          List.cons_eq_cons.mpr
+            ⟨hvar ("E" ++ "V", comp zs d 1) (hfm ▸ .tail _ (.head _)) (hk _ (hik "E" ▸ .tail _ (.head _))), rfl⟩⟩
+    · exact List.cons_eq_cons.mpr
+        ⟨hvar ("F" ++ "K", comp zs d 0) (hfm ▸ .tail _ (.tail _ (.head _))) (hk _ (hik "F" ▸ .head _)),
+          List.cons_eq_cons.mpr
+            ⟨hvar ("F" ++ "V", comp zs d 1) (hfm ▸ .tail _ (.tail _ (.tail _ (.head _))))
+              (hk _ (hik "F" ▸ .tail _ (.head _))), rfl⟩⟩
+  · have hfm : fams c xs ys d = _ := if_neg hm
+    have hik : ∀ sd : String, itemKeys c sd i = _ := fun sd => if_neg hm
+    simp only [itemAt, hm, ite_false]
+    rcases hside with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact List.cons_eq_cons.mpr
+        ⟨hvar ("E", comp zs d 0) (hfm ▸ .head _) (hk _ (hik "E" ▸ .head _)), rfl⟩
+    · exact List.cons_eq_cons.mpr
+        ⟨hvar ("F", comp zs d 0) (hfm ▸ .tail _ (.head _)) (hk _ (hik "F" ▸ .head _)), rfl⟩
+
+/-- **The image, from the schema to the predicate**: where the image of `Spec.collDistinctAx c n m`
+holds for every `n` and `m`, `CollDistinct` holds at the collection's names. The valuation gives
+the variables `E1, ..., En` and `F1, ..., Fm` the items; the names `{side}{i}` are apart. -/
+theorem collDistinct_image_mp [Inhabited M] (hD : KoreAML.DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat)
+    (decls : List KoreAML.SymbolDecl) (aliases : List String) (key : String) (c : Spec.CollAt) (S : String)
+    (hcS : c.S = Spec.namedSort ("Sort" ++ S)) (hSN : SortNamed I S) (hKN : SortNamed I "KItem")
+    (hu : aliases.contains c.unit = false) (he : aliases.contains c.elem = false)
+    (hcc : aliases.contains c.concat = false)
+    (h : ∀ n m : Nat, I ⊧ᴵ (KoreAML.trAxiom decls aliases ⟨0, key, Spec.collDistinctAx c n m⟩).pat) :
+    CollDistinct I (decide (c.dom = "LIST.List")) S (itemSorts c) c.unit c.elem c.concat := by
+  obtain ⟨σ, hσ, hS⟩ := hSN
+  obtain ⟨σK, hσK, hK⟩ := hKN
+  intro xs ys hxs hys a ha h1 h2
+  by_cases hnil : xs = [] ∧ ys = []
+  · rw [hnil.1, hnil.2]
+    unfold SameItems
+    split <;> simp
+  have conv : ∀ b, InS I "KItem" b → KoreAML.Inh I σK b := fun b hb => (KoreAML.interp_inhOf_of (hK _)).mp hb
+  have hsh : ∀ x ∈ xs ++ ys, All2 (fun K a => InS I K a) (itemSorts c) x := fun x hx =>
+    (List.mem_append.mp hx).elim (hxs x) (hys x)
+  have hin : ∀ x ∈ xs ++ ys, ∀ b ∈ x, KoreAML.Inh I σK b := fun x hx b hb =>
+    conv b ((item_shape default (hsh x hx)).2 b hb)
+  obtain ⟨d, hd⟩ : ∃ d, KoreAML.Inh I σK d := by
+    obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil (xs ++ ys) (by simpa using hnil)
+    have hx0 : ∃ b, b ∈ x := by
+      have := (item_shape default (hsh x hx)).1
+      by_cases hm : c.dom = "MAP.Map"
+      · rw [if_pos hm] at this; rw [this]; exact ⟨_, List.mem_cons_self ..⟩
+      · rw [if_neg hm] at this; rw [this]; exact ⟨_, List.mem_cons_self ..⟩
+    obtain ⟨b, hb⟩ := hx0
+    exact ⟨b, hin x hx b hb⟩
+  obtain ⟨ev, hev⟩ : ∃ ev : Valuation M, ev = tblVal (KoreAML.tableOf (Spec.collDistinctAx c xs.length ys.length).sortVars
+    (Spec.collDistinctAx c xs.length ys.length).pattern) (nameVal (fams c xs ys d) d) d := ⟨_, rfl⟩
+  have hall : ∀ x, KoreAML.Inh I σK (ev.evalEvar x) := fun x => by
+    rw [hev]
+    exact tblVal_all hd (nameVal_all hd (fams_all hd hin)) x
+  have hg : ∀ k ∈ ((Spec.collDistinctAx c xs.length ys.length).sortVars.map KoreAML.sortVarKey ++
+      KoreAML.freeOf [] (Spec.collDistinctAx c xs.length ys.length).pattern).eraseDups, ∀ m',
+      (KoreAML.guardOf (KoreAML.tableOf (Spec.collDistinctAx c xs.length ys.length).sortVars
+        (Spec.collDistinctAx c xs.length ys.length).pattern) k).interpret I ev m' := by
+    intro k hk m'
+    rcases List.mem_append.mp (List.mem_eraseDups.mp hk) with hk | hk
+    · simp [Spec.collDistinctAx] at hk
+    · obtain ⟨nm, rfl⟩ := free_kItem c _ _ k hk
+      rw [KoreAML.interp_guard_evar hD]
+      simp only [Spec.kItemSort, Spec.namedSort, KoreAML.trSort_const]
+      exact (KoreAML.interp_inhOf_of (hK ev)).mpr (hall _)
+  have hax := KoreAML.trAxiom_at hD (h xs.length ys.length) ev hg
+  have hII : ∀ (side : String) (i : Nat), ItemIn I σK (itemAt c (KoreAML.tableOf
+      (Spec.collDistinctAx c xs.length ys.length).sortVars (Spec.collDistinctAx c xs.length ys.length).pattern)
+      ev side i) := fun side i b hb => by
+    rw [itemAt_eq] at hb
+    obtain ⟨k, _, rfl⟩ := List.mem_map.mp hb
+    exact hall _
+  have hE : itemsAt c _ ev "E" 1 xs.length = xs := itemsAt_of_comp c _ ev "E" xs d (fun j hj => by
+    rw [hev]
+    exact itemAt_tblVal c _ xs ys d "E" xs (.inl ⟨rfl, rfl⟩) (j + 1) fun k hk =>
+      keys_table c xs.length ys.length (.inl (mem_keysFrom hj (by rwa [Nat.add_comm]))))
+    (fun x hx => (item_shape d (hxs x hx)).1)
+  have hF : itemsAt c _ ev "F" 1 ys.length = ys := itemsAt_of_comp c _ ev "F" ys d (fun j hj => by
+    rw [hev]
+    exact itemAt_tblVal c _ xs ys d "F" ys (.inr ⟨rfl, rfl⟩) (j + 1) fun k hk =>
+      keys_table c xs.length ys.length (.inr (mem_keysFrom hj (by rwa [Nat.add_comm]))))
+    (fun x hx => (item_shape d (hys x hx)).1)
+  have := (tr_collDistinct_at hD hc c _ hu he hcc ev hcS (hS ev) hσ (hK ev) hσK xs.length ys.length
+    (fun i _ => hII "E" i) (fun j _ => hII "F" j)).mp hax a ((KoreAML.interp_inhOf_of (hS _)).mp ha)
+    (by rw [hE]; exact h1) (by rw [hF]; exact h2)
+  rwa [hE, hF] at this
+
+/-- **The image of the schema**, kk:t34-collection-values `[ruling.kore]` (2)(c): the statement
+`CollDistinctImage` of KcoreSpec/CollDistinctSem.lean. -/
+theorem collDistinctImage : CollDistinctImage := fun _ hD hc decls aliases key c S hcS hSN hKN hu he hcc =>
+  ⟨collDistinct_image_mp hD hc decls aliases key c S hcS hSN hKN hu he hcc,
+    fun h n m => collDistinct_image_mpr hD hc decls aliases key c S hcS hSN hKN hu he hcc h n m⟩
+
+
+end CollDistinctSem
+end KCore

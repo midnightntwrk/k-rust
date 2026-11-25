@@ -8,10 +8,10 @@
   text's sentences (items of `SortKItem{}`) and for the standard interpretation (items of the
   collection's key and value sorts).
 
-  **State of the proofs.** `CollDistinctImage` (the schema's image is this predicate) and
-  `CollDistinctModel` (KcoreSpec/CollDistinctModel.lean: the standard interpretation satisfies it)
-  are stated here as propositions, each to be replaced by its theorem. Neither is proved in this
-  file, and nothing reads them as proved.
+  **State of the proofs.** `CollDistinctImage` (the schema's image is this predicate) is proved in
+  KcoreSpec/CollDistinctImage.lean (`collDistinctImage`). `CollDistinctModel`
+  (KcoreSpec/CollDistinctModel.lean: the standard interpretation satisfies it) is stated as a
+  proposition, to be replaced by its theorem; nothing reads it as proved.
 -/
 import KcoreSpec.CollDistinct
 import KcoreSpec.FaithfulColl
@@ -61,7 +61,8 @@ def itemSorts (c : Spec.CollAt) : List String :=
 def SortNamed (I : Interpretation KoreAML.Sym M) (S : String) : Prop :=
   ∃ σ, IsSort I σ ∧ ∀ (ev : Valuation M) a, (sortP S).interpret I ev a ↔ a = σ
 
-/-- **The image of the schema (statement; not proved yet).** In a model of definedness and of
+/-- **The image of the schema (statement; proved as `collDistinctImage` in
+KcoreSpec/CollDistinctImage.lean).** In a model of definedness and of
 `\ceil`'s definition that reads the collection's sort `Sort{S}{}` and `SortKItem{}` as sorts, and
 where no alias has the name of the unit, element or concatenation symbol: the image of
 `Spec.collDistinctAx c n m` holds for every `n` and `m` exactly when `CollDistinct` holds at the
