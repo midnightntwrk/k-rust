@@ -98,7 +98,7 @@ TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
-KORE_KEYS = {'statement', 'basis', 'end', 'default_end'}
+KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
 END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
 # [ruling.kore.default_end], the end under the registry's default readings, beside an open end: one
@@ -286,15 +286,16 @@ def schema_faults(entry, directory, index, parameters=None):
         out.append('rests_on is not a list of entries')
         rests = []
     kore = ruling.get('kore')
-    # a settled case whose written KORE's end turns on an unsettled entry's point rests on that entry
-    # at the KORE level only: its open end names it (SCHEMA.md, sections 2.2 and 2.3)
-    kore_only = open_ids_of(kore) if kind == 'case' else set()
+    # a settled entry whose written KORE turns on an unsettled entry's point rests on that entry at
+    # the KORE level only: its open set names it, the open [ruling.kore].end or, at a text with no
+    # end, [ruling.kore].open (SCHEMA.md, sections 2.2 and 2.3)
+    kore_only = open_ids_of(kore) | kore_open_ids(kore)
     for r in rests:
         if not r.startswith('kk:') or r[3:] not in index:
             out.append(f'rests_on: {r} names no entry')
         elif status == 'settled' and index[r[3:]] != 'settled' and r not in kore_only:
             out.append(f'a settled entry rests on {r}, which is {index[r[3:]]}'
-                       + (', and its ruling.kore.end is not open on it' if kind == 'case' else ''))
+                       + ', and its open set does not name it')
 
     if not is_text(ruling.get('reason')):
         out.append('ruling: no reason')
@@ -319,6 +320,8 @@ def schema_faults(entry, directory, index, parameters=None):
             out += end_faults(entry, directory, index)
         if 'default_end' in kore:
             out += default_end_faults(entry, directory, index)
+        if 'open' in kore:
+            out += kore_open_faults(entry, index)
     if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
         out.append(f'{START} stands beside a hand-written KORE text only')
 
@@ -596,6 +599,46 @@ def open_ids_of(kore):
         return set()
     ids = [end['open']] if is_text(end['open']) else end['open']
     return set(ids) if is_texts(ids) else set()
+
+
+def kore_open_ids(kore):
+    """The ids [ruling.kore].open names, as a set; empty where there is none or it is no list of ids."""
+    ids = kore.get('open') if isinstance(kore, dict) else None
+    return set(ids) if is_texts(ids) else set()
+
+
+def kore_open_faults(entry, index):
+    """The faults of [ruling.kore].open (SCHEMA.md, section 2.3, "The open set of a text with no
+    end"), of its form only: it stands at a text entry with no [ruling.kore].end, and is a non-empty
+    list of full ids, each once, each of an unsettled entry that is this entry or one of rests_on,
+    and each named in [ruling.kore].statement or [ruling].reason. That the readings of each id part
+    what the written sentences state, and that no other entry's do, is the reason's claim, which
+    this script does not test."""
+    ruling = entry['ruling']
+    kore = ruling['kore']
+    value, where = kore['open'], 'ruling.kore.open'
+    out = []
+    if entry.get('kind') != 'text':
+        out.append(f'{where} stands at a text entry only')
+    if 'end' in kore:
+        out.append(f'{where} stands at a text with no ruling.kore.end; beside an end, the end states the open set')
+    if not is_texts(value) or not value or len(set(value)) != len(value):
+        return out + [f'{where} is a non-empty list of ids, each once']
+    rests = entry.get('rests_on', [])
+    rests = rests if is_texts(rests) else []
+    own = f'kk:{entry.get("id")}'
+    prose = ' '.join(t for t in (kore.get('statement'), ruling.get('reason')) if is_text(t))
+    for one in value:
+        if not one.startswith('kk:') or one[3:] not in index:
+            out.append(f'{where}: {one!r} names no entry by its full id')
+            continue
+        if index[one[3:]] != 'unsettled':
+            out.append(f'{where}: {one} is settled and has no open point')
+        if one != own and one not in rests:
+            out.append(f'{where}: {one} is neither this entry nor one of rests_on')
+        if not re.search(re.escape(one) + r'(?![a-z0-9-])', prose):
+            out.append(f'{where}: {one} is named neither in ruling.kore.statement nor in ruling.reason')
+    return out
 
 
 def end_faults(entry, directory, index):

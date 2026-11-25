@@ -120,5 +120,91 @@ class SettledAsBefore(Entries):
         self.assertTrue(any('nomodel: kk:t92-open-point is not settled' in f for f in found), found)
 
 
+class OpenSetOfATextWithNoEnd(Entries):
+    """[ruling.kore].open: its form only (each id unsettled, the entry or in rests_on, named in the
+    statement or the reason, at a text with no end); the some-pair claim is the reason's."""
+
+    TID = 't93-kompiled-text'
+
+    def text(self, open_ids, status='unsettled', rests=(kk(UNSETTLED_ID),),
+             statement=f'The written sentences turn on {kk(UNSETTLED_ID)} and on {kk(TID)}.',
+             reason='By the sentence quoted.'):
+        tid = self.TID
+        ruling = {'status': status, 'reason': reason, 'basis': BASIS,
+                  'kore': {'statement': statement, 'basis': BASIS, 'open': open_ids}}
+        entry = {'id': tid, 'kind': 'text', 'subject': 'A hand-built text.', 'rests_on': list(rests),
+                 'text': {'files': [tid + '.k'], 'kompile': 'accepts'}, 'ruling': ruling}
+        if status == 'settled':
+            ruling['statement'], ruling['form'] = 'The sentence means one thing.', 'means'
+        else:
+            entry['reading'] = READINGS
+        return entry, self.directory(tid, 'text', [tid + '.k'])
+
+    def fails_with(self, entry, d, text):
+        found = self.faults(entry, d)
+        self.assertTrue(any(text in f for f in found), found)
+        return found
+
+    def test_own_point_passes(self):
+        self.assertEqual(self.faults(*self.text([kk(self.TID)])), [])
+
+    def test_a_rests_on_entry_passes(self):
+        self.assertEqual(self.faults(*self.text([kk(UNSETTLED_ID)])), [])
+
+    def test_an_id_named_in_the_reason_alone_passes(self):
+        entry, d = self.text([kk(UNSETTLED_ID)], statement='The written sentences.',
+                             reason=f'By the sentence quoted and {kk(UNSETTLED_ID)}.')
+        self.assertEqual(self.faults(entry, d), [])
+
+    def test_not_a_non_empty_list_of_ids_each_once_fails(self):
+        for value in ([], kk(self.TID), [kk(self.TID), kk(self.TID)], [1]):
+            self.fails_with(*self.text(value), 'is a non-empty list of ids, each once')
+
+    def test_an_id_of_no_entry_fails(self):
+        self.fails_with(*self.text(['kk:t99-no-entry']), "'kk:t99-no-entry' names no entry by its full id")
+        self.fails_with(*self.text([UNSETTLED_ID]), 'names no entry by its full id')
+
+    def test_a_settled_id_fails(self):
+        entry, d = self.text([kk(SETTLED_ID)], rests=(kk(SETTLED_ID),),
+                             statement=f'The written sentences and {kk(SETTLED_ID)}.')
+        self.fails_with(entry, d, f'{kk(SETTLED_ID)} is settled and has no open point')
+
+    def test_an_id_neither_own_nor_rested_on_fails(self):
+        entry, d = self.text([kk(UNSETTLED_ID)], rests=())
+        self.fails_with(entry, d, f'{kk(UNSETTLED_ID)} is neither this entry nor one of rests_on')
+
+    def test_an_id_named_in_neither_the_statement_nor_the_reason_fails(self):
+        entry, d = self.text([kk(self.TID)], statement='The written sentences.')
+        self.fails_with(entry, d, 'is named neither in ruling.kore.statement nor in ruling.reason')
+        # a longer id that begins with it does not name it
+        entry, d = self.text([kk(self.TID)], statement=f'The written sentences of {kk(self.TID)}-other.')
+        self.fails_with(entry, d, 'is named neither in ruling.kore.statement nor in ruling.reason')
+
+    def test_at_a_case_fails(self):
+        entry, d = self.case('settled', {'finals': ['p']})
+        entry['ruling']['kore']['open'] = [kk(UNSETTLED_ID)]
+        self.fails_with(entry, d, 'ruling.kore.open stands at a text entry only')
+
+    def test_beside_an_end_fails(self):
+        tid = 't94-hand-written'
+        d = self.directory(tid, 'text', [tid + '.kore', check.START])
+        entry = {'id': tid, 'kind': 'text', 'subject': 'A hand-built KORE text.',
+                 'rests_on': [kk(UNSETTLED_ID)],
+                 'text': {'files': [tid + '.kore'], 'kompile': 'not-run'}, 'reading': READINGS,
+                 'ruling': {'status': 'unsettled', 'reason': f'By {kk(UNSETTLED_ID)}.', 'basis': BASIS,
+                            'kore': {'end': {'open': kk(UNSETTLED_ID)}, 'open': [kk(UNSETTLED_ID)]}}}
+        self.fails_with(entry, d, 'ruling.kore.open stands at a text with no ruling.kore.end')
+        del entry['ruling']['kore']['open']
+        self.assertEqual(self.faults(entry, d), [])
+
+    def test_a_settled_text_rests_on_an_unsettled_entry_only_where_its_open_set_names_it(self):
+        entry, d = self.text([kk(UNSETTLED_ID)], status='settled')
+        self.assertEqual(self.faults(entry, d), [])
+        entry, d = self.text([kk(self.TID)], status='settled', rests=(kk(UNSETTLED_ID),))
+        found = self.faults(entry, d)
+        self.assertTrue(any(f'a settled entry rests on {kk(UNSETTLED_ID)}, which is unsettled, and its open '
+                            'set does not name it' in f for f in found), found)
+
+
 if __name__ == '__main__':
     unittest.main()
