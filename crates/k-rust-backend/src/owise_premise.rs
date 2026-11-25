@@ -10,8 +10,8 @@
 //! that are not marked `owise`. The *applicability components* of a sibling σ are its written
 //! antecedent's conjuncts in written order, nested `\and` flattened and `\top`s removed: those of
 //! its own premise, then of its `requires`, then its binders `Xi ∈ Pi`, then `Xi ∈ P` for each
-//! argument `P` of its left-hand side at a position i that is no variable (an equation stated
-//! `\equals(f(.., P, ..), _)`); σ applies to an argument tuple exactly where some valuation of its
+//! argument `P` of its left-hand side at a position i that is no variable a binder binds (an
+//! equation stated `\equals(f(.., P, ..), _)`); σ applies to an argument tuple exactly where some valuation of its
 //! other variables satisfies all of them. A disjunct δ
 //! of `X = \not(D)` (`D`'s arguments after flattening nested `\or`, `\bottom`s discarded)
 //! *names* σ when:
@@ -21,7 +21,7 @@
 //! 2. the components of `B` (nested `\and` flattened, `\top`s removed) equal σ's applicability
 //!    components in order under one bijective, sort- and kind-preserving renaming of variables
 //!    that pairs ε's argument variables with σ's position by position (with itself where σ's
-//!    argument is no variable, which σ then may not name), everything else compared literally as
+//!    argument is no variable a binder binds, which σ then may not name), everything else compared literally as
 //!    written ([`VariableRenaming`]); a binder component `Xi ∈ Pi` is equal to a component
 //!    `\in(v, P)` when `v` is renamed to `Xi` and `P` to `Pi`, and an argument component
 //!    `Xi ∈ P` when `v` is ε's argument variable at position i and `P` is renamed to `P`;
@@ -61,8 +61,9 @@ use crate::rule::{
 enum Component<'a> {
     Pattern(&'a kore::Pattern),
     Binder(&'a ArgumentBinder),
-    /// An argument `P` of the left-hand side at position `i` that is no variable (an equation
-    /// stated `\equals(f(.., P, ..), _)`): the equation applies where argument i is in `P`.
+    /// An argument `P` of the left-hand side at position `i` that is no variable a binder binds
+    /// (an equation stated `\equals(f(.., P, ..), _)`, `P` a variable or not): the equation
+    /// applies where argument i is in `P`.
     Argument(usize, &'a kore::Pattern),
 }
 
@@ -71,8 +72,9 @@ struct Equation<'a> {
     index: usize,
     sort_parameters: &'a [crate::term::Name],
     premise: Option<&'a EquationPremise>,
-    /// The arguments of its left-hand side.
-    head: &'a [kore::Pattern],
+    /// Each argument of its left-hand side, with the variable that stands for the argument
+    /// where the argument is a variable a binder binds.
+    head: Vec<Option<&'a kore::Variable>>,
     components: Vec<Component<'a>>,
     owise: bool,
     executable: bool,
@@ -127,18 +129,30 @@ fn by_head(axioms: &[ClassifiedAxiom]) -> BTreeMap<&kore::Symbol, Vec<Equation<'
         }
         parts.extend(components(requires).into_iter().map(Component::Pattern));
         parts.extend(binders.iter().map(Component::Binder));
+        let head = arguments
+            .iter()
+            .map(|argument| match argument {
+                kore::Pattern::Variable(variable)
+                    if binders.iter().any(|binder| binder.variable == *variable) =>
+                {
+                    Some(variable)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
         parts.extend(
             arguments
                 .iter()
+                .zip(&head)
                 .enumerate()
-                .filter(|(_, argument)| !matches!(argument, kore::Pattern::Variable(_)))
-                .map(|(position, argument)| Component::Argument(position, argument)),
+                .filter(|(_, (_, bound))| bound.is_none())
+                .map(|(position, (argument, _))| Component::Argument(position, argument)),
         );
         heads.entry(symbol).or_default().push(Equation {
             index,
             sort_parameters,
             premise: premise.as_ref(),
-            head: arguments,
+            head,
             components: parts,
             owise: attributes.numbers.owise,
             executable: attributes.executable,
@@ -151,15 +165,7 @@ fn by_head(axioms: &[ClassifiedAxiom]) -> BTreeMap<&kore::Symbol, Vec<Equation<'
 /// Whether `disjunct` of `own`'s premise names `sibling` (conditions 1 to 3 of the module
 /// documentation; the head symbol's sort arguments are checked by the caller).
 fn names(own: &Equation<'_>, disjunct: &kore::Pattern, sibling: &Equation<'_>) -> bool {
-    let Some(own_head) = own
-        .head
-        .iter()
-        .map(|argument| match argument {
-            kore::Pattern::Variable(variable) => Some(variable),
-            _ => None,
-        })
-        .collect::<Option<Vec<_>>>()
-    else {
+    let Some(own_head) = own.head.iter().copied().collect::<Option<Vec<_>>>() else {
         return false;
     };
     if own_head.len() != sibling.head.len()
@@ -181,9 +187,9 @@ fn names(own: &Equation<'_>, disjunct: &kore::Pattern, sibling: &Equation<'_>) -
     if body.len() != sibling.components.len() {
         return false;
     }
-    // An argument of the equation at a position where the sibling's argument is no variable is
-    // renamed to itself, and the sibling may not name it: only the disjunct's own binders are
-    // renamed to the sibling's other variables.
+    // An argument of the equation at a position where the sibling's argument is no variable a
+    // binder binds is renamed to itself, and the sibling may not name it: only the disjunct's
+    // own binders are renamed to the sibling's other variables.
     let sibling_variables = sibling
         .components
         .iter()
@@ -201,10 +207,10 @@ fn names(own: &Equation<'_>, disjunct: &kore::Pattern, sibling: &Equation<'_>) -
     let mut renaming = VariableRenaming::default();
     own_head
         .iter()
-        .zip(sibling.head)
+        .zip(&sibling.head)
         .all(|(mine, theirs)| match theirs {
-            kore::Pattern::Variable(theirs) => renaming.variable(mine, theirs),
-            _ => !sibling_variables.contains(*mine) && renaming.variable(mine, mine),
+            Some(theirs) => renaming.variable(mine, theirs),
+            None => !sibling_variables.contains(*mine) && renaming.variable(mine, mine),
         })
         && body
             .iter()

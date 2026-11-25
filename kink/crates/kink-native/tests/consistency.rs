@@ -620,7 +620,13 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// owise group fired only through that collision, so witnesses are now proposed there too,
 /// adopted under the same no-pair-lost test. A pair can only join where it did not, so kink can
 /// only admit more.
-const CONFLUENCE_RS: &str = "faefd2db43a2d5dbd3fbcfbceee2c4a4bc79766b7b2ee70d329eb325416abff4";
+/// Equation premise: faefd2db -> 05c6145f: the `separate_inner_by_priority` switch compares the
+/// rules' ranks (`RewriteRule::rank`) where it compared their numbers, as the function theory's
+/// groups are now keyed by rank. A rank differs from the number only for an `owise` equation
+/// whose premise names a sibling of 200 or above, tried after every sibling group
+/// (`AFTER_SIBLINGS_RANK`, below the witnesses' `u64::MAX`); the stages, the early return and the
+/// counts kink reads are unchanged.
+const CONFLUENCE_RS: &str = "05c6145fe95a1cce575863e7565cd211fc9ca1c60f1c1561723a951497f63f8e";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin

@@ -12,6 +12,7 @@ use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
+use k_rust_backend::rule::{ClassifiedAxiom, PremiseReading};
 use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -110,6 +111,24 @@ fn simplified(
     .map(|result| (format!("{:?}", result.term), result.applied_rules.to_vec()))
 }
 
+/// How the load read the premise of the equation labelled `label` (`None` without one).
+fn reading(definition: &BackendDefinition, label: &str) -> Option<PremiseReading> {
+    definition
+        .classified_axioms()
+        .iter()
+        .find_map(|axiom| match axiom {
+            ClassifiedAxiom::Function {
+                premise,
+                attributes,
+                ..
+            } if attributes.label.as_deref() == Some(label) => {
+                Some(premise.as_ref().map(|premise| premise.reading))
+            }
+            _ => None,
+        })
+        .expect("the equation is loaded")
+}
+
 fn printed(definition: &BackendDefinition, source: &str) -> String {
     format!("{:?}", internal_term(definition, source))
 }
@@ -188,6 +207,12 @@ fn above_two_hundred() -> BackendDefinition {
 #[test]
 fn an_owise_equation_beside_a_sibling_above_200_gives_the_siblings_value() {
     let definition = above_two_hundred();
+    assert_eq!(
+        reading(&definition, "otherwise"),
+        Some(PremiseReading::Discharged {
+            after_siblings: true
+        })
+    );
     let a = printed(&definition, "Lbla{}()");
     for mode in MODES {
         assert_eq!(
@@ -391,6 +416,11 @@ fn a_premise_that_names_no_sibling_is_evaluated_as_written() {
             r#"label{}("otherwise"), owise{}()"#,
         )],
     );
+    assert_eq!(reading(&sets, "otherwise"), Some(PremiseReading::Evaluated));
+    assert_eq!(
+        reading(&alone, "otherwise"),
+        Some(PremiseReading::Evaluated)
+    );
     let applied = |definition: &BackendDefinition, source: &str, mode: ReadingMode| {
         simplified(definition, source, mode)
             .unwrap_or_else(|error| panic!("{mode:?} {source}: {error:?}"))
@@ -440,6 +470,13 @@ fn beside_a_nonexecutable_sibling(start: &str) -> BackendDefinition {
 #[test]
 fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
     let definition = beside_a_nonexecutable_sibling("Lblf{}(Lbla{}())");
+    // No executable sibling: the premise `\not(\bottom)` is discharged, in the owise group.
+    assert_eq!(
+        reading(&definition, "otherwise"),
+        Some(PremiseReading::Discharged {
+            after_siblings: false
+        })
+    );
     // Work no run answers with (no reading scope) withholds the point: the application stays.
     let kept = simplify(
         &definition,
