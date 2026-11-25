@@ -10,7 +10,7 @@
     with two clauses, `sel{Int}` a parameter. Nothing unaccounted, `coreOK` (decided by the compiled
     `coreOK`, not in the kernel).
   - `f2-examples/parsel-int.kompile.kore` (`parsel-int.k`): the equations' variables at Int, which
-    kompile writes at `sel{Int}`: `sel{Int}` a function with the two clauses, no parameter.
+    kompile writes at `sel{Int}`: `sel{Int}` a function with the two clauses and no `sel` parameter.
   - `f2-examples/parsel-tot.kompile.kore` (`parsel-tot.k`): `idp` declared `total` (one `functional`
     axiom quantified over the sort variable), its equation at `idp{K}`, applied at `idp{Int}`:
     `idp{K}` a total function, `idp{Int}` a total parameter.
@@ -45,9 +45,9 @@ def verdict (path : String) (edit : String → String := id) : IO String := do
       | .error r => s!"{r.reason.name} {r.detail}"
 
 /--
-info: read; fns [(Lblsel{K}, (2, false))]; params [(Lblsel{Int}, false)]; unaccounted []; coreOK true; attrs [true, true, true, true, true]
-read; fns [(Lblsel{Int}, (2, false))]; params []; unaccounted []; coreOK true; attrs [true, true, true, true, true]
-read; fns [(Lblidp{K}, (1, true))]; params [(Lblidp{Int}, true)]; unaccounted []; coreOK true; attrs [true, true, true, true, true]
+info: read; fns [(Lblsel{K}, (2, false))]; params [(Lblite{K}, false), (Lblsel{Int}, false)]; unaccounted []; coreOK true; attrs [true, true, true, true, true]
+read; fns [(Lblsel{Int}, (2, false))]; params [(Lblite{K}, false)]; unaccounted []; coreOK true; attrs [true, true, true, true, true]
+read; fns [(Lblidp{K}, (1, true))]; params [(Lblite{K}, false), (Lblidp{Int}, true)]; unaccounted []; coreOK true; attrs [true, true, true, true, true]
 parametricSymbol Lblsel
 -/
 #guard_msgs in

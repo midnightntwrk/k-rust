@@ -115,10 +115,10 @@ def libParamOf (m : String) (f : Sym) : Bool :=
 /-- The parameter symbol `Int2BytesNoLen`. -/
 abbrev i2bSym : Sym := 306
 
-/-- **The reading's parameter symbols** are `~Int` and `Int2BytesNoLen` (registry symbol 306, a
+/-- **The reading's unimplemented parameter symbols** are `~Int` and `Int2BytesNoLen` (registry symbol 306, a
 parameter symbol of BYTES-HOOKED), both without implementation. -/
-theorem params_i2b : c.params.map (fun p => (c.symName p.sig.name, p.impl)) =
-      [("Lbl'Tild'Int'Unds'", none), ("LblInt2BytesNoLen", none)] ∧
+theorem params_i2b : (c.params.filter (·.impl.isNone)).map (fun p => c.symName p.sig.name) =
+      ["Lbl'Tild'Int'Unds'", "LblInt2BytesNoLen"] ∧
     c.symName i2bSym = "LblInt2BytesNoLen" ∧ libParamOf "BYTES-HOOKED" i2bSym = true := by
   decide +kernel
 

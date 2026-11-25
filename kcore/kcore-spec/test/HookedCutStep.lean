@@ -13,7 +13,7 @@
   content as a fresh variable `Hooked0` with `Hooked0 ∈ List:set(L, I, inj(J))` a conjunct of
   `Rule.pre`, whose term is evaluated through the registry's graph of LIST.update.
 
-  - `reading`, `wf_defn`, `coreOK`: one rule, no function, no parameter; the rule's `pre` printed
+  - `reading`, `wf_defn`, `coreOK`: one rule, no function, no open generator; the rule's `pre` printed
     (`Hooked0 ∈ List:set(L, I, inj(J))`).
   - `fnDet`: the reading has no function, so at every H one result at most, and the executable
     step, which here reads no interpretation, lists exactly the `Step` successors where it does not
@@ -64,8 +64,8 @@ theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 theorem wf_defn : wf defn = true := by decide_cheap
 theorem coreOK : c.coreOK = true := by decide_cheap
 
-/-- **The reading**: one rule, no function, no parameter. -/
-theorem reading : c.rules.length = 1 ∧ c.fns.isEmpty = true ∧ c.params.isEmpty = true := by
+/-- **The reading**: one rule, no function, no open generator. -/
+theorem reading : c.rules.length = 1 ∧ c.fns.isEmpty = true ∧ ∀ k ∈ c.params, k.raw = false := by
   decide +kernel
 
 /-- The rule's `pre`, printed: `Hooked0 ∈ List:set(L, I, inj(J))`, the variables by index. -/

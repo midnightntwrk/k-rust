@@ -81,9 +81,7 @@ def resV : GroundTerm :=
 
 /-! ## Sorts under an interpretation -/
 
-theorem params_nil : c.params = [] := by decide +kernel
-
-theorem raw_free : ∀ k ∈ c.params, k.raw = false := fun k hk => by rw [params_nil] at hk; cases hk
+theorem raw_free : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 
 /-- A value's sort under every interpretation: the text has no open generator. -/
 theorem sortOfH (H : HookParams) : (c.withHooks H).sortOf = c.sortOf := Semantics.sortOf_withHooks c H raw_free

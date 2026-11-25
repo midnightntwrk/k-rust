@@ -10,7 +10,7 @@
   range as its injection into KItem.
   - `keys` is read as the interpreted symbol `rmKeys` (hook `RANGEMAP.keys`, an entry of
     `hookTable`), not as a parameter symbol: the rule's right side applies `rmKeys` and the text
-    has no parameter symbol (`keys_interpreted`). The fixture `e6-rangemap`'s text declares `keys`
+    has no parameter at `rmKeys` (`keys_interpreted`). The fixture `e6-rangemap`'s text declares `keys`
     and does not apply it, so its reading shows nothing of the symbol.
   - At `M := [0,3) ↦ a, [5,7) ↦ b`, `keys(M)` is the Set of `inj{Range,KItem}([0,3))` and
     `inj{Range,KItem}([5,7))` (`keys_value`), under every interpretation: `hook` gives a value, so
@@ -46,11 +46,10 @@ theorem syms_named : c.symName kCell = "Lbl'-LT-'k'-GT-'" ∧ c.symName aS = "Lb
 
 /-- **`keys` is an interpreted hook of the text**: the symbol the rule's right side applies under
 `res` is `rmKeys`, named `Lblkeys'LParUndsRParUnds'RANGEMAP'Unds'Set'Unds'RangeMap`, whose hook is
-`RANGEMAP.keys`, an entry of `hookTable`; the text has no parameter symbol (an applied library
-symbol that no hook interprets is one). -/
+`RANGEMAP.keys`, an entry of `hookTable`; the parameter lookup at `rmKeys` is empty. -/
 theorem keys_interpreted : c.symName rmKeys = "Lblkeys'LParUndsRParUnds'RANGEMAP'Unds'Set'Unds'RangeMap" ∧
     isHook rmKeys = true ∧ regHookNames.lookup rmKeys = some "RANGEMAP.keys" ∧
-    (hookTable.lookup rmKeys).isSome = true ∧ c.params = [] ∧
+    (hookTable.lookup rmKeys).isSome = true ∧ c.lookupParam rmKeys = none ∧
     (c.rules.map fun r => r.rhs.syms.contains rmKeys) = [true] := by
   decide +kernel
 
@@ -81,8 +80,7 @@ def cfg (t : GroundTerm) : GroundTerm :=
 
 /-! ## Under an interpretation -/
 
-theorem raw_free : ∀ k ∈ c.params, k.raw = false := fun k hk => by
-  rw [keys_interpreted.2.2.2.2.1] at hk; cases hk
+theorem raw_free : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 
 theorem sortOfH (H : HookParams) : (c.withHooks H).sortOf = c.sortOf := Semantics.sortOf_withHooks c H raw_free
 
