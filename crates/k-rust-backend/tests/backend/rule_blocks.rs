@@ -52,6 +52,32 @@ const TOTAL_TD: [&str; 2] = [
 /// it `\bottom` at `X = 0`.
 const TRUSTED: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(td{}(X:SortInt{})))) [priority{}("40"), label{}("trusted")]"#;
 
+/// `g`, partial, whose one equation `g(X) = 10 /Int X` has no value at `X = 0`, and the ceil
+/// lemma `\ceil(g(X)) = \top`, which states every application of `g` defined: the lemma is
+/// contradicted at `g(0)`, where `g`'s own equation gives `\bottom`.
+const CEIL_G: [&str; 3] = [
+    r#"symbol g{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(g{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{}), \top{SortInt{}}()))) [label{}("g")]"#,
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(g{}(X:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-g"), simplification{}()]"#,
+];
+
+/// `a(X) => b(g(X))` at priority 40: the step trusts the ceil lemma of `g`, so it shows the right
+/// side defined without deciding an obligation, and only the successor's normalization finds it
+/// `\bottom` at `X = 0`.
+const TRUSTED_CEIL: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(g{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-ceil")]"#;
+
+/// `h`, partial, whose one equation `h(X) = X +Int 1` has a value everywhere, and the ceil lemma
+/// `\ceil(h(X)) = \top`, which is then true.
+const CEIL_H: [&str; 4] = [
+    r#"hooked-symbol plusInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]"#,
+    r#"symbol h{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(h{}(X0:SortInt{}), \and{SortInt{}}(plusInt{}(X:SortInt{}, \dv{SortInt{}}("1")), \top{SortInt{}}()))) [label{}("h")]"#,
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(h{}(X:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-h"), simplification{}()]"#,
+];
+
+/// `a(X) => b(h(X))` at priority 40, shown defined by `h`'s ceil lemma.
+const TRUSTED_TRUE_CEIL: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(h{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-true-ceil")]"#;
+
 /// `a(1) => d(1)` at priority 30, before the others: on a symbolic `a(Y)` it leaves the
 /// remainder `Y =/= 1` to the rules of priority 40 and 50.
 #[cfg(feature = "z3")]
@@ -340,6 +366,113 @@ fn a_right_side_a_trusted_claim_shows_defined_is_no_dependence() {
             );
             assert_eq!(leaf.readings(), [], "{context}");
             assert!(!result.contradicted_claims.is_empty(), "{context}");
+        }
+    }
+}
+
+/// A candidate whose right side the step shows defined under `g`'s ceil lemma, and whose
+/// successor only its normalization finds `\bottom`, is no dependence on the parameter either:
+/// under the lemma the right side has a value, so the rule applies under both readings, in
+/// strict mode too, which neither stops at the open point nor takes a reading. The normalization
+/// contradicts the lemma at `g(0)`, and the run records that contradiction, naming the lemma, on
+/// the result's list and on the `Trivial` leaf whose halt rests on it, observed by the rule whose
+/// successor it normalized. `contradictedTotal`, which names a `total` claim, stays absent.
+#[test]
+fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
+    let mut rules = CEIL_G.to_vec();
+    rules.extend([TRUSTED_CEIL, FALLBACK]);
+    let definition = load(&rules);
+    let zero = subject(&definition, ZERO);
+    let application = internal_term(&definition, r#"g{}(\dv{SortInt{}}("0"))"#);
+    let names_the_lemma = |claim: &k_rust_backend::path_facts::ContradictedClaim| {
+        claim.ceil_equation().is_some_and(|ceil| {
+            ceil.label.as_deref() == Some("ceil-g") && ceil.application == application
+        }) && claim
+            .rule
+            .as_ref()
+            .is_some_and(|rule| rule.label.as_deref() == Some("trusted-ceil"))
+            && claim.ground
+    };
+    for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
+        for reading_mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let options = ExecutionOptions {
+                max_depth: 1,
+                mode: execution_mode,
+                reading_mode,
+                ..ExecutionOptions::default()
+            };
+            let result = execute(&definition, zero.clone(), options.clone());
+            let context = format!("{execution_mode:?} {reading_mode:?}: {result:#?}");
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("one leaf: {context}");
+            };
+            assert!(
+                matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Trivial {
+                        rule_id: Some(rule),
+                        contradicted_total: None,
+                        ..
+                    } if rule == "trusted-ceil"
+                ),
+                "{context}"
+            );
+            // The check observes and decides nothing: without it the run is the same, with no
+            // record.
+            let unchecked = k_rust_backend::path_facts::without_claim_checks(|| {
+                execute(&definition, zero.clone(), options)
+            });
+            let [unchecked_leaf] = unchecked.leaves.as_slice() else {
+                panic!("one leaf without the check: {unchecked:#?}");
+            };
+            assert_eq!(
+                format!("{:?}", (&unchecked_leaf.pattern, &unchecked_leaf.halt_reason)),
+                format!("{:?}", (&leaf.pattern, &leaf.halt_reason)),
+                "{context}"
+            );
+            assert!(unchecked.contradicted_claims.is_empty(), "{unchecked:#?}");
+            assert_eq!(leaf.readings(), [], "{context}");
+            assert!(
+                result.contradicted_claims.iter().any(names_the_lemma),
+                "{context}"
+            );
+            assert!(
+                leaf.diagnostics.iter().any(|diagnostic| matches!(
+                    diagnostic,
+                    BackendDiagnostic::ContradictedClaim(claim) if names_the_lemma(claim)
+                )),
+                "{context}"
+            );
+        }
+    }
+}
+
+/// A ceil lemma that holds records nothing: `h(0)` is `1`, so `a(0)` steps to `b(1)` in every
+/// mode, and the run records no contradicted claim.
+#[test]
+fn a_right_side_a_true_ceil_lemma_shows_defined_records_nothing() {
+    let mut rules = CEIL_H.to_vec();
+    rules.extend([TRUSTED_TRUE_CEIL, FALLBACK]);
+    let definition = load(&rules);
+    let one = printed(&definition, r#"b{}(\dv{SortInt{}}("1"))"#);
+    for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
+        for reading_mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let result = execute(
+                &definition,
+                subject(&definition, ZERO),
+                ExecutionOptions {
+                    max_depth: 1,
+                    mode: execution_mode,
+                    reading_mode,
+                    ..ExecutionOptions::default()
+                },
+            );
+            let context = format!("{execution_mode:?} {reading_mode:?}: {result:#?}");
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("one leaf: {context}");
+            };
+            assert_eq!(format!("{:?}", leaf.pattern.term), one, "{context}");
+            assert!(result.contradicted_claims.is_empty(), "{context}");
         }
     }
 }

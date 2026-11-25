@@ -1407,9 +1407,16 @@ pub struct BackendDefinition {
     /// [`Self::equation_selection_complete`].
     term_equation_in_predicate_theory: bool,
     /// Whether the definition makes a claim that evaluation can find contradicted: a rewrite rule
-    /// declared `preserves-definedness`, or an equation of a symbol declared `total` (or
-    /// `functional`). Set by `internalize`; see [`Self::declares_claims`].
+    /// declared `preserves-definedness`, an equation of a symbol declared `total` (or
+    /// `functional`), or a ceil equation that states the applications it matches defined as
+    /// written (`definedness::states_defined`). Set by `internalize`; see
+    /// [`Self::declares_claims`].
     declares_claims: bool,
+    /// The ceil theory's indices under which some ceil equation states the applications it
+    /// matches defined as written (`definedness::states_defined`): the only applications whose
+    /// reduction to `\bottom` can contradict a ceil equation's claim
+    /// (`crate::path_facts::ContradictedCeilEquation`). Set by `internalize`.
+    ceil_claim_heads: BTreeSet<TermIndex>,
     /// Every term equation's left-hand side by root symbol, for the normal-form checker; built
     /// on first use by `normal_form_catalog`.
     #[cfg(feature = "check-normal-forms")]
@@ -3346,6 +3353,7 @@ impl BackendDefinition {
             discharge_counts: DischargeCounts::default(),
             term_equation_in_predicate_theory: false,
             declares_claims: false,
+            ceil_claim_heads: BTreeSet::new(),
             deepest,
             #[cfg(feature = "check-normal-forms")]
             normal_form_catalog: OnceLock::new(),
@@ -3406,6 +3414,18 @@ impl BackendDefinition {
                 InternalizedRule::Predicate(rule) => predicate_rules.push(rule),
             }
         }
+        result.ceil_claim_heads = result
+            .ceil_theory
+            .iter()
+            .filter(|(_, groups)| {
+                groups
+                    .values()
+                    .flatten()
+                    .any(|rule| crate::definedness::states_defined(rule))
+            })
+            .map(|(index, _)| index.clone())
+            .collect();
+        result.declares_claims |= !result.ceil_claim_heads.is_empty();
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
         // all loaded.
@@ -3702,11 +3722,24 @@ impl BackendDefinition {
 
     /// Whether the definition makes a claim that evaluation can find contradicted
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
-    /// or an equation of a symbol declared `total`, whose result is the only place a `total`
-    /// claim can be refuted. The work done only to find a contradicted claim is done only for
-    /// such a definition.
+    /// an equation of a symbol declared `total`, whose result is the only place a `total`
+    /// claim can be refuted, or a ceil equation that states the applications it matches defined
+    /// as written (`definedness::states_defined`). The work done only to find a contradicted
+    /// claim is done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {
         self.declares_claims
+    }
+
+    /// Whether some ceil equation that states the applications it matches defined as written
+    /// may match `term` (`definedness::states_defined`): one stored under `term`'s index or under
+    /// a variable's. Only then can an evaluation of `term` to `\bottom` contradict a ceil
+    /// equation's claim (`definedness::ceil_equations_stating_defined` decides which).
+    pub(crate) fn may_state_defined(&self, term: &Term) -> bool {
+        !self.ceil_claim_heads.is_empty()
+            && (self.ceil_claim_heads.contains(&TermIndex::Variable)
+                || self
+                    .ceil_claim_heads
+                    .contains(&crate::rule::term_index(term)))
     }
 
     /// Whether the term simplifier's equation selection (`rule::applicable_groups` on

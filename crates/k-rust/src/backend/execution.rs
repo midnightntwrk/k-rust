@@ -242,16 +242,24 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
 /// the definition leaves open), so it shows no inconsistency and is worded as a contradiction
 /// where that holds only.
 pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::ContradictedClaim) -> String {
-    let (attribute, finding) = if let Some(total) = claim.total() {
-        (contradicted_attribute(total), contradicting_equation(total))
+    let (attribute, finding, claimant) = if let Some(total) = claim.total() {
+        (
+            contradicted_attribute(total),
+            contradicting_equation(total),
+            "attribute",
+        )
     } else if let Some(preservation) = claim.preservation() {
-        contradicted_preservation(preservation)
+        let (attribute, finding) = contradicted_preservation(preservation);
+        (attribute, finding, "attribute")
+    } else if let Some(ceil) = claim.ceil_equation() {
+        let (equation, finding) = contradicted_ceil_equation(ceil);
+        (equation, finding, "ceil equation")
     } else {
         unreachable!("every claim kind of this backend is printed")
     };
     let message = if claim.ground {
         format!(
-            "{attribute} on this input: {finding}; the attribute is trusted, so the definition is inconsistent here under k-rust's order of console effects"
+            "{attribute} on this input: {finding}; the {claimant} is trusted, so the definition is inconsistent here under k-rust's order of console effects"
         )
     } else if claim.preservation().is_some() {
         format!(
@@ -259,7 +267,7 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
         )
     } else {
         format!(
-            "{attribute}: {finding}; the refutation is not ground (it rests on the state's variables, an assumption or a value the definition leaves open), so the attribute is contradicted only where those hold, which may be nowhere"
+            "{attribute}: {finding}; the refutation is not ground (it rests on the state's variables, an assumption or a value the definition leaves open), so the {claimant} is contradicted only where those hold, which may be nowhere"
         )
     };
     match (&claim.rule, claim.observed_in) {
@@ -272,6 +280,30 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
         ),
         (None, k_rust_backend::path_facts::ObservedIn::Run) => message,
     }
+}
+
+/// The opening and the finding of a contradicted-ceil-equation message: the ceil equation, with
+/// its written position, the application it states defined, and where an equation of the
+/// definition applied to that application found it undefined.
+fn contradicted_ceil_equation(
+    ceil: &k_rust_backend::path_facts::ContradictedCeilEquation,
+) -> (String, String) {
+    let equation = ceil.label.as_deref().unwrap_or(&ceil.rule_id);
+    let position = ceil
+        .origin
+        .as_ref()
+        .and_then(k_rust_backend::rule::RuleOrigin::written_position)
+        .map(|position| format!(" at {position}"))
+        .unwrap_or_default();
+    let application = KorePrinter::compact().print_pattern(&externalize::term(&ceil.application));
+    let undefined =
+        KorePrinter::compact().print_pattern(&externalize::term(&ceil.undefined_term));
+    (
+        format!("the ceil equation {equation}{position} is contradicted"),
+        format!(
+            "it states {application} defined, which an equation of the definition reduces to bottom (undefined at {undefined})"
+        ),
+    )
 }
 
 /// The opening and the finding of a contradicted-`preserves-definedness` message: the rule, with

@@ -155,6 +155,11 @@ pub enum ContradictedClaimKind {
     /// `ruleLabel`, `origin`), its result term (`application`) and where it was found `\bottom`
     /// (`undefined`), and has no `symbol`.
     PreservesDefinedness,
+    /// An unconditional ceil equation `\ceil(l) = \top` that states an application defined which
+    /// an equation of the definition, applied to it, reduced to `\bottom`; the record names the
+    /// ceil equation (`ruleId`, `ruleLabel`, `origin`), the application (`application`) and where
+    /// its evaluation found `\bottom` (`undefined`), and has no `symbol`.
+    CeilEquation,
 }
 
 /// Who observed a run-level record (`k_rust_backend::path_facts::ObservedIn`): the load of the
@@ -187,7 +192,10 @@ impl From<k_rust_backend::path_facts::ObservedIn> for ObservedInOutput {
 /// built it (for a disjunctive right-hand side, the first alternative's; every alternative's is
 /// `\bottom`) and `undefined` the undefined term its normalization reached: a subterm of it or
 /// of a callee's equation result, or where it found `\bottom` otherwise; `symbol` and `kLabel`
-/// are absent.
+/// are absent. For `claim: ceil-equation`, `ruleId`, `ruleLabel` and `origin` name the ceil
+/// equation `\ceil(l) = \top` whose claim is contradicted, `application` the instance of `l` it
+/// states defined, which an equation of the definition reduced, and `undefined` where that
+/// evaluation found `\bottom`; `symbol` and `kLabel` are absent.
 /// `rewriteRule*` name the rewrite rule whose attempt (match, conditions, right-hand side) or
 /// whose successor's normalization observed it, absent when no rule's work did (an initial
 /// state's normalization, the load). `ground` says whether the application is variable-free and
@@ -261,6 +269,16 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
                 preservation.origin.as_ref().map(Into::into),
                 encode_term(&preservation.instance)?,
                 encode_term(&preservation.undefined_term)?,
+            ),
+            k_rust_backend::path_facts::Claim::CeilEquation(ceil) => (
+                ContradictedClaimKind::CeilEquation,
+                None,
+                None,
+                ceil.rule_id.clone(),
+                ceil.label.clone(),
+                ceil.origin.as_ref().map(Into::into),
+                encode_term(&ceil.application)?,
+                encode_term(&ceil.undefined_term)?,
             ),
             _ => unreachable!("every claim kind of this backend is written"),
         };
@@ -3967,7 +3985,8 @@ mod tests {
     }
 
     /// A contradicted claim is written with its kind, the contradicted total's fields (or a
-    /// contradicted preserves-definedness, without `symbol` or `kLabel`), the observing rule and
+    /// contradicted preserves-definedness or ceil equation, without `symbol` or `kLabel`), the
+    /// observing rule and
     /// `ground`, read back, and declared alike in both TypeScript files, as a diagnostic and as
     /// the result's record: a union on `claim`, so that `symbol` stays required for `total`.
     #[test]
@@ -4051,6 +4070,42 @@ mod tests {
             serde_json::from_value::<BackendDiagnosticOutput>(preservation_value).unwrap(),
             preservation
         );
+        // A ceil-equation record has no `symbol` and no `kLabel` either, and reads back.
+        let ceil = BackendDiagnosticOutput::<Value>::ContradictedClaim(ContradictedClaimOutput {
+            claim: ContradictedClaimKind::CeilEquation,
+            symbol: None,
+            k_label: None,
+            rule_id: "ceil-g".into(),
+            rule_label: Some("MAIN.ceil-g".into()),
+            origin: None,
+            application: serde_json::json!({"tag": "App"}),
+            undefined: serde_json::json!({"tag": "App"}),
+            rewrite_rule_id: Some("r".into()),
+            rewrite_rule_label: Some("MAIN.r".into()),
+            rewrite_rule_origin: None,
+            ground: true,
+            observed_in: ObservedInOutput::Run,
+        });
+        let ceil_value = serde_json::to_value(&ceil).unwrap();
+        assert_eq!(
+            ceil_value,
+            serde_json::json!({
+                "kind": "contradicted-claim",
+                "claim": "ceil-equation",
+                "ruleId": "ceil-g",
+                "ruleLabel": "MAIN.ceil-g",
+                "application": {"tag": "App"},
+                "undefined": {"tag": "App"},
+                "rewriteRuleId": "r",
+                "rewriteRuleLabel": "MAIN.r",
+                "ground": true,
+                "observedIn": "run"
+            })
+        );
+        assert_eq!(
+            serde_json::from_value::<BackendDiagnosticOutput>(ceil_value).unwrap(),
+            ceil
+        );
         // Both TypeScript files declare the variant as the record's union, each kind with its
         // own fields and the shared ones.
         for source in [
@@ -4062,7 +4117,8 @@ mod tests {
             assert!(compact.contains(
                 "exporttypeContradictedClaim=\
                  |({claim:'total';symbol:string;kLabel?:string}&ContradictedClaimFields)\
-                 |({claim:'preserves-definedness'}&ContradictedClaimFields)"
+                 |({claim:'preserves-definedness'}&ContradictedClaimFields)\
+                 |({claim:'ceil-equation'}&ContradictedClaimFields)"
             ));
             let shared = compact
                 .split_once("exportinterfaceContradictedClaimFields{")
@@ -4096,6 +4152,7 @@ mod tests {
                 ContradictedClaimKind::PreservesDefinedness,
                 "preserves-definedness",
             ),
+            (ContradictedClaimKind::CeilEquation, "ceil-equation"),
         ] {
             assert_eq!(serde_json::to_value(kind).unwrap(), word);
         }

@@ -1364,6 +1364,58 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
     None
 }
 
+/// Whether `rule`, a ceil equation, states the applications it matches defined as written: it
+/// is unconditional, binds every variable of its result, holds no open literal, and its
+/// right-hand side is `\top` (`#Ceil(l) => #Top`). Such an equation states `\ceil(lσ) = \top` at
+/// every instance `σ` at elements, with no condition that needs evaluating, so an evaluation that
+/// reduces an instance to `\bottom` contradicts it (`crate::path_facts::ContradictedCeilEquation`).
+pub(crate) fn states_defined(rule: &RewriteRule) -> bool {
+    rule.requires.is_empty()
+        && rule.computed_attributes.unbound_result_variables.is_empty()
+        && rule.computed_attributes.open_literals.is_empty()
+        && matches!(&rule.rhs, RuleRhs::Predicates(predicates)
+            if predicates_truth(predicates) == Truth::True)
+}
+
+/// The ceil equations of `term`'s ceil theory that state `term` defined as written
+/// ([`states_defined`]), each with a usable instance at `term` (the instances the definedness
+/// analysis uses, [`ceil_theory_condition`]), in the theory's order. The work observes and
+/// decides nothing: no coverage, no simplification, no reading of a parameter; only matching.
+pub(crate) fn ceil_equations_stating_defined(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Vec<Arc<RewriteRule>> {
+    let index = term_index(term);
+    let mut found = Vec::new();
+    for covered in [&index, &crate::rule::TermIndex::Variable] {
+        let Some(groups) = definition.ceil_theory().get(covered) else {
+            continue;
+        };
+        for rule in groups.values().flatten() {
+            if !states_defined(rule) {
+                continue;
+            }
+            let (_, instances) = equation_instances(definition, rule, term, &[]);
+            let EquationInstances::Matched(instances) = instances else {
+                continue;
+            };
+            let usable = instances.into_iter().any(|instance| match instance {
+                Instance::Usable(substitution) => !substitution
+                    .values()
+                    .any(|value| crate::deferred::holds_impure_application(definition, value)),
+                _ => false,
+            });
+            if usable {
+                found.push(Arc::clone(rule));
+            }
+        }
+        if covered == &crate::rule::TermIndex::Variable {
+            break;
+        }
+    }
+    found
+}
+
 /// The instances at `term` of the conditional ceil equations of its ceil theory, each as the
 /// pair of its antecedent and right-hand side, as stated: no simplification, no equation applied
 /// to the query's terms (`with_stated_ceil_conditions`).
