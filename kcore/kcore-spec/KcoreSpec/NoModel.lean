@@ -320,3 +320,51 @@ theorem check_noModel (h : check k = true) (hI : I ⊧ᴵP Spec.specFull k) : Fa
 
 end
 end KCore.ConstructorEquationConflict
+
+namespace KCore.IdempotentHookConflict
+open ML KoreAML Faithful TieCheck HookEquationConflict
+
+theorem check_noModel {k : Kore.Definition} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (h : check k = true) (hI : I ⊧ᴵP Spec.specFull k) : False := by
+  simp only [check, List.any_eq_true, Option.any_eq_true, Bool.and_eq_true, decide_eq_true_eq,
+    Option.isNone_iff_eq_none] at h
+  obtain ⟨ad, had, ⟨f, _⟩, _, ⟨⟨⟨⟨⟨_, hkeep⟩, he⟩, ⟨d, hd, ⟨_, hr⟩, a, ha, hg⟩⟩, hs⟩,
+    ⟨_, ht, rfl⟩⟩⟩ := h
+  have eqLaw : I ⊧ᴵ law f := by
+    rw [← he]
+    apply hI _ (specFull_of_mem (List.mem_append_left _ (List.mem_append_right _ ?_)))
+    exact List.mem_map.mpr ⟨ad, List.mem_filter.mpr ⟨had, Option.isNone_iff_eq_none.mpr hkeep⟩, rfl⟩
+  have hookLaw : I ⊧ᴵ graph f := by
+    rw [← hg]
+    exact hI _ (.inr (.inl (.inl ⟨d, hd, hr, .inl ⟨rfl, _, _, ha, rfl⟩⟩)))
+  have hD := defOK_of (sat_definedness (sat_empty hI))
+  obtain ⟨σ, hS, hσ⟩ := carrier hI hs
+  obtain ⟨one, ho, h1⟩ := intPoint hI ht 1 hS
+  let e : Valuation M := ⟨fun i => if i = ⟨1⟩ then σ else one, val0.evalSvar⟩
+  have hR : ∀ a, R.interpret I e a ↔ a = σ := fun _ => Iff.rfl
+  have gR : (sortGuard ⟨1⟩).interpret I e one := (interp_member hD).mpr (interp_sortsDomain.mpr hσ)
+  have gx : ((⟨2⟩ : EVar) ∈∈ inhOf S : P).interpret I e one :=
+    (interp_member hD).mpr ((interp_inhOf_of hS).mpr ho)
+  have inh := (interp_inhOf_of (e := e) hR).mpr ho
+  have eq := ((interp_sEquals (S := S) hD (ceilLaw hI) hS hR hσ hσ one).mp
+    (((interp_equal hD).mp (eqLaw e one (interp_sAnd.mpr ⟨gR, gx⟩)) one).mpr inh)).2 one ho
+  have hg' := ((interp_sEquals (S := S) hD (ceilLaw hI) hS hR hσ hσ one).mp
+    (((interp_equal hD).mp (hookLaw e one gR) one).mpr inh)).2 one ho
+  have varEq : ∀ a, X0.interpret I e a ↔ (lit 1).interpret I e a := fun a => (h1 e a).symm
+  have onLits := (interp_app_congr (interp_app_congr (φ := headP f) (e := e) (fun _ => Iff.rfl) varEq)
+    varEq one).mp (eq.mpr rfl)
+  have apart := distinct_of_domainLiterals (c := fixedSem) (s := Srt.int) (l := .int 0) (r := .int 1)
+    (.inl ⟨ht, 0, 1, by decide, by decide, by decide⟩) (sat_empty hI)
+  exact (interpret_neg.mp (apart e one)) (interpret_conj.mpr ⟨hg'.mp onLits, (h1 e one).mpr rfl⟩)
+
+end KCore.IdempotentHookConflict
+
+/-- A text stopped by the contradiction check has no model on an inhabited AML carrier. -/
+theorem KCore.NoModelCheck.contradiction_noModel {k : Kore.Definition} {M : Type} [Inhabited M]
+    {I : ML.Interpretation KoreAML.Sym M} (h : contradiction k = true) : ¬ (I ⊧ᴵP Spec.specFull k) := by
+  simp only [contradiction, Bool.or_eq_true] at h
+  rcases h with ((h | h) | h) | h
+  · exact TotalEnsuresConflict.check_noModel h
+  · exact ConstructorEquationConflict.check_noModel h
+  · exact HookEquationConflict.check_noModel h
+  · exact IdempotentHookConflict.check_noModel h

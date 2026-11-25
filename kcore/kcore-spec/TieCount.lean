@@ -36,7 +36,7 @@
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
     (`tieCheckSound_eq_witness`); `complete` is `tieCheckComplete`, the sound part and the closure's
     item (`closurePass_eq_witness`: family 1's witness, else the closure family's). Each has `accepted`, `uncertified` (the own items of its parts
-    family 1 does not certify) and `reject`: `null` where it accepts, else the first cause, either
+    family 1 does not certify) and `reject`: `null` where it accepts, else the first cause: a proved contradiction (kind `unsupported`),
     `{"part": "detachedB", "check": …}` (the first conjunct of `detachedB` that fails) or the first
     uncertified own item's `part`, `rule` and `label`. A complete reject whose sound part accepts
     is the closure's.
@@ -251,11 +251,14 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let unc : List (String × Json × Nat × Option (String × KoreAML.Item)) → Nat := fun qs =>
       qs.foldl (fun n q => n + q.2.2.1) 0
     -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
-    let accS := det && firstS.isNone
+    let conflict := NoModelCheck.contradiction k
+    let conflictJ := Json.mkObj [("part", toJson "specFull"), ("kind", toJson Parse.RefusalKind.unsupported.name),
+      ("what", toJson "contradiction derived")]
+    let accS := !conflict && det && firstS.isNone
     -- `tieCheckComplete`, by `closurePass_eq_witness`: and the closure's item, if own, has one
     let accC := accS && (psC.findSome? (·.2.2.2)).isNone
     -- `tieCheck Rs Cs k c`, by `tieCheck_eq_witness`: every own item has a witness
-    let acc := det && first.isNone
+    let acc := !conflict && det && first.isNone
     let fbEmpty := c.allFns.isEmpty && hookSigs.all fun h => (detSyms k).contains h.name
     let firstJ : Json := match first with
       | some (n, it) => Json.mkObj [("part", toJson n), ("rule", toJson it.rule),
@@ -285,12 +288,12 @@ def run (Ks : List Key) (file : String) : IO Json := do
           let Gc := kgroups [("conv", Spec.convSentences k)]
           let it := patItem "bool-closed" "Bool-Closed" (Faithful.boolClosed c)
           toJson (certifyG Gc (kp it.pat) || consEntailed Gc X it) else Json.null),
-      ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
-      ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
+      ("sound", verdictJson accS (unc psS) (if accS then Json.null else if conflict then conflictJ else rejectJson why firstS)),
+      ("complete", verdictJson accC (unc ps) (if accC then Json.null else if conflict then conflictJ else rejectJson why first)),
       ("accepted", toJson acc),
       ("unsupported", Json.arr (((droppedSubsorts k c).map fun ((t, a, b) : String × String × String) =>
         Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
-          ("subsort", toJson s!"{a} < {b}")]) ++ unformedJ).toArray),
+          ("subsort", toJson s!"{a} < {b}")]) ++ unformedJ ++ (if conflict then [conflictJ] else [])).toArray),
       ("step_open", stepOpenJ),
       ("step_open_run_sort", stepOpenRunJ),
       ("eq_open", Json.arr ((Spec.eqOpen k).map (eqOpenJson k)).toArray),

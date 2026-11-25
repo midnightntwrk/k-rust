@@ -161,3 +161,29 @@ def check (k : Kore.Definition) : Bool :=
     (different k r || same k r)
 
 end KCore.ConstructorEquationConflict
+
+namespace KCore.IdempotentHookConflict
+open ML KoreAML HookEquationConflict
+
+def law (f : String) : P :=
+  guarded [sortGuard ⟨1⟩, (⟨2⟩ : EVar) ∈∈ inhOf S] (sEquals S R (headP f ⬝ X0 ⬝ X0) X0 ≡ inhOf R)
+
+def graph (f : String) : P :=
+  guarded [sortGuard ⟨1⟩] (sEquals S R (headP f ⬝ lit 1 ⬝ lit 1) (lit 0) ≡ inhOf R)
+
+/-- A written idempotency sentence gives 1 at (1, 1), where the hook gives 0. -/
+def check (k : Kore.Definition) : Bool :=
+  k.axiomDecls.any fun ad => (Spec.idemHead? ad.ax).any fun (f, s) =>
+    decide (s = srt "Int") && (Spec.dropOf? k ad).isNone &&
+    decide ((Spec.axiomItem k ad).pat = law f) &&
+    ((Spec.symDecls k).any fun d => d.name == f && decide (Spec.hookReach? k d = some .spec) &&
+      (Spec.hookLitAxiom? d [.int 1, .int 1]).any fun a =>
+        decide ((Spec.readingItem k "kk:t405-hook-attribute" a).pat = graph f)) &&
+    NoModelCheck.declared k "Int" && (Spec.intSorts k).any (fun t => decide (t = srt "Int"))
+
+end KCore.IdempotentHookConflict
+
+/-- Each alternative checks the theory sentences witnessing a contradiction. -/
+def KCore.NoModelCheck.contradiction (k : Kore.Definition) : Bool :=
+  TotalEnsuresConflict.check k || ConstructorEquationConflict.check k ||
+    HookEquationConflict.check k || IdempotentHookConflict.check k
