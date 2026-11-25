@@ -1649,8 +1649,12 @@ def convSentences (k : Kore.Definition) : List Item :=
 /-- The text's theory: its kept written sentences, the conventions, the schemas of t405's hooks
 and of t34 (2)(c)'s distinct collections (`hookSpec`, infinite), and the closure at every sort of the text that reads no App'
 (`closureSchema`).
-The encoding includes `dvArityAll` because KORE assigns `\dv{S}(L)` sort S.
-Every spelling must therefore denote inside S, including spellings absent from the text. -/
+The encoding includes `dvArityAll` because KORE assigns `\dv{S}(L)` sort S: "`\dv{S}(#String) : S`"
+(haskell-backend/docs/kore-implicits.md:59-63, the KORE text the catalogue reads), and a pattern of
+sort S denotes a subset of S's carrier (introduction-to-matching-logic.tex:707-710). Every spelling
+must therefore denote inside S, including spellings absent from the text: the finite listing of
+written spellings admitted AML interpretations that encode no sorted model (L29's countermodel,
+SchemaObligations.lean). Arity only; one element per literal is t405 (3)'s, where it rules. -/
 def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ ∨
     closureSchema k .appliedBlocks true φ ∨ KoreAML.dvArityAll φ
