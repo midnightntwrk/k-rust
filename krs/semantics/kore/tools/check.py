@@ -609,7 +609,8 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
     """The faults of one end table at `where`, of the forms of [ruling.kore].end. `open_at` is None for
     the strict end. For the default-mode end it is the set of ids an open default end may name: the
     strict end's ids whose entry decides no default; and there finals and nomodel are answers under
-    the end's readings, so they stand at an unsettled entry too."""
+    the end's readings, so they stand at an unsettled entry too. At the strict end they stand at an
+    unsettled entry whose rests_on names no unsettled entry."""
     ruling = entry['ruling']
     if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
         return [f'{where} has exactly one of {", ".join(END_KEYS)}']
@@ -619,11 +620,17 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
     rests = entry.get('rests_on', [])
     rests = rests if is_texts(rests) else []
     own = f'kk:{entry.get("id")}'
+    if key in ('finals', 'nomodel') and status != 'settled':
+        # an answer at an unsettled entry is settled at the KORE level: its one key names no open
+        # id, and its derivation uses no reading of an unsettled entry (SCHEMA.md 2.2, 2.3 "Which
+        # end"); that no pair of readings parts it is the reason's claim, not tested here
+        for r in rests:
+            if r.startswith('kk:') and index.get(r[3:]) == 'unsettled':
+                out.append(f'{where}.{key} at an unsettled entry is settled at the KORE level, so its '
+                           f'rests_on names no unsettled entry, and it names {r}')
     if key == 'finals':
         if not isinstance(value, list) or not all(is_text(p) for p in value):
             out.append(f'{where}.finals is not a list of patterns, each a string')
-        if status != 'settled':
-            out.append(f'{where}.finals is an answer, which an unsettled entry has not')
     elif key == 'open':
         # one id, or the set of the ids whose readings part the ends (a list, each once)
         ids = [value] if is_text(value) else value
@@ -640,8 +647,6 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
             elif one != own and one not in rests:
                 out.append(f'{where}.open: {one} is neither this entry nor one of rests_on')
     elif key == 'nomodel':
-        if status != 'settled':
-            out.append(f'{where}.nomodel is an answer, which an unsettled entry has not')
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'{where}.nomodel: {value!r} names no entry by its full id')
         elif index[value[3:]] != 'settled':
