@@ -1447,18 +1447,36 @@ module KORE-NATIVE
   rule whyRank(why(unsupported(_))) => 3
   rule whyRank(why(openAt(_))) => 1
   rule whyRank(why(_)) => 0 [owise]
-  // The worse of two: an unstated fact, which no reading states, before an open point. Two open
-  // points combine as the union of their sets, with no ranking between the entries (k-rust-a8 with
-  // KCore): each may bear, and which of them does is not shown here, so neither stands for the
-  // other (section 8 reads every such union as a lower bound, outAnswer). worseEv (section 7)
-  // combines them alike. The union commutes, so the order of the two does not change the result.
+  // The worse of two, one Why whatever the order of the two (worseEv, section 7, combines two
+  // answers by the same cases):
+  //   - noWhy, a fact known, is the unit;
+  //   - an unstated fact, which no reading states (unsupported), comes before an open point;
+  //   - two open points combine as the union of their sets, with no ranking between the entries
+  //     (k-rust-a8 with KCore): each may bear, and which of them does is not shown here, so neither
+  //     stands for the other (section 8 reads every such union as a lower bound, outAnswer);
+  //   - two unsupported answers give the lesser ticket. Each is true of the verdict: it rests on a
+  //     fact or a construct this definition does not read. An answer names one ticket, the String
+  //     of unsupported(T) that is the refusal's reason (answerReason, kink's declared ends), so
+  //     both could be carried only in an answer form no declared end reads. The lesser by String
+  //     order is one of the two, the same whatever the order of the operands, as worseEv takes it.
+  //     Until KK-EQ-SILENT the first operand was kept on this tie, which made the verdict depend
+  //     on the order of a left side's arguments or of the rules (worse's folds, below) wherever
+  //     two tickets met; since an inspected unnamed value answers KK-EQ-SILENT in a match (section
+  //     4), it meets KK-WAVE0-L3-UNSTATED there;
+  //   - two other Whys: none is built. Every why(A) holds the answer of a fact not known
+  //     (oneValueWhy, apartWhy, oneWayWhy) or of a match left undecided by one (undecided(A), whose
+  //     A is one of those or unsupported(..)), so A is openAt(..) or unsupported(..). Two such
+  //     others give one Why only where they are the same; otherwise the construct this definition
+  //     does not read, unsupported(KK-WAVE0-S2), in either order.
   syntax Why ::= worse(Why, Why) [function, total, symbol(worse)]
+  rule worse(noWhy, W) => W
+  rule worse(why(A:Answer), noWhy) => why(A)
   rule worse(why(openAt(S1)), why(openAt(S2))) => why(openAt(S1 |Set S2))
-  rule worse(W1, W2) => W1 requires whyRank(W1) >=Int whyRank(W2) andBool notBool (isOpenWhy(W1) andBool isOpenWhy(W2))
-  rule worse(W1, W2) => W2 requires whyRank(W1) <Int whyRank(W2)
-  syntax Bool ::= isOpenWhy(Why) [function, total, symbol(isOpenWhy)]
-  rule isOpenWhy(why(openAt(_))) => true
-  rule isOpenWhy(_) => false [owise]
+  rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires notBool T2 <String T1
+  rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1
+  rule worse(why(A1:Answer), why(A2:Answer)) => why(A1) requires whyRank(why(A1)) >Int whyRank(why(A2))
+  rule worse(why(A1:Answer), why(A2:Answer)) => why(A2) requires whyRank(why(A1)) <Int whyRank(why(A2))
+  rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketSlice2())) #fi [owise]
 
   syntax Why ::= oneValueWhy(Facts, KoreSymbolId)            [function, total, symbol(oneValueWhy)]
                | apartWhy(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartWhy)]
@@ -1495,16 +1513,16 @@ module KORE-NATIVE
   // of its applications: the symbol at the head, then its arguments from the left; a pattern that
   // is no application applies none, and its Why is noWhy. These replace oneWayAll and valuesWhy
   // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
-  // and took the worse of its Why and the rest's. worse keeps its first argument on a tie of rank,
-  // so it does not commute over every Why; but the Whys folded here are only oneWayWhy's (noWhy,
+  // and took the worse of its Why and the rest's. The Whys folded here are only oneWayWhy's (noWhy,
   // why(openAt(SetItem(ctorAlone()))), why(unsupported(ticketUnstated())), ranks 0, 1, 3) or only
   // oneValueWhy's (noWhy, why(openAt(SetItem(functionalAlone()))), why(unsupported(ticketUnstated())),
-  // ranks 0, 1, 3). In each of those ranges every rank holds one Why, so worse is the maximum by rank,
-  // commutative, associative and idempotent there, with noWhy its unit. So the old folds gave one
-  // answer whatever element was chosen first, the maximum over the set of symbols; and the walk
-  // gives the same maximum, over the same symbols (symsOf's: the head of an application and,
-  // through symsOfAll, those of its arguments; nothing below another pattern), a symbol the walk
-  // meets twice changing nothing.
+  // ranks 0, 1, 3). worse is commutative on every Why since KK-EQ-SILENT, and on these, where every
+  // rank holds one Why, it is the maximum by rank, associative and idempotent, with noWhy its unit
+  // (it was so on these before too, when it kept its first argument on a tie of rank). So the old
+  // folds gave one answer whatever element was chosen first, the maximum over the set of symbols;
+  // and the walk gives the same maximum, over the same symbols (symsOf's: the head of an
+  // application and, through symsOfAll, those of its arguments; nothing below another pattern), a
+  // symbol the walk meets twice changing nothing.
   rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneWayWhy(Fa, F), oneWayInAll(Fa, Ps))
   rule oneWayIn(_, _) => noWhy [owise]
   rule oneWayInAll(_, .KorePatterns) => noWhy
