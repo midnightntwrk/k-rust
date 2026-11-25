@@ -344,18 +344,19 @@ fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
     assert!(cause(lg).contains("contradicted-claim"), "{lg:#}");
 }
 
-/// A known defect (kink `trust.md`, "Known defects, not hypotheses"; k-rust records a false ceil
-/// lemma only where an equation of the definition refutes it; ticket
-/// `krust-ceil-claim-hook-refuted`): `lh(5)` is `lg(5)` with `%Int`'s
-/// hook refuting the lemma, which k-rust does not record, so the mutant's `Trivial` leaf is
-/// compared and kills, where under `undefined-rhs-does-not-block` it ends in 5 as the baseline
-/// does. When k-rust records it, this mutation is no kill, as `to-lg` is.
+/// `lh(5)` is `lg(5)` with `%Int`'s hook refuting the lemma `rem-defined`: no equation applies
+/// to `5 %Int 0` and the hook gives it no value at defined arguments. Before k-rust
+/// `4bd9b03e3` no record named that, so the mutant's `Trivial` leaf was compared and killed,
+/// where under `undefined-rhs-does-not-block` it ends in 5 as the baseline does (kink
+/// `trust.md`, "Known defects, not hypotheses"). k-rust now records the lemma's contradiction
+/// (`ceil-equation`), so the mutant's run is excluded and the mutation is no kill, as `to-lg` is.
 #[test]
-fn a_late_bottom_through_a_false_ceil_lemma_on_a_hook_still_kills() {
+fn a_late_bottom_through_a_false_ceil_lemma_on_a_hook_is_no_kill() {
     let rows = rows("lh", ends(&[("to-lh", "lh(I)")], false));
     let lh = row(&rows, "to-lh");
-    assert_eq!(lh["status"], "killed", "{lh:#}");
-    assert_eq!(lh["killer"], "five", "{lh:#}");
+    assert_eq!(lh["status"], "unknown", "{lh:#}");
+    assert_eq!(lh["killer"], Value::Null, "{lh:#}");
+    assert!(cause(lh).contains("contradicted-claim"), "{lh:#}");
 }
 
 #[test]
