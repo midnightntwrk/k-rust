@@ -556,8 +556,8 @@ mod kink_tier {
     /// and refutes its guard, so it reached the rule without firing it: it witnesses an edit of the
     /// `requires` (alone or with the right-hand side), never one of the right-hand side alone.
     /// `guard-dropped` survives (kink R1-UNDEF-REVERT): without the guard the rule's result
-    /// `1 /Int 0` has no value, so the rule does not apply (t02 [ruling.kore] (3)) and `1 / 0` is
-    /// final as the baseline's stuck one is. kink27 R1-UNDEF killed it by `by-zero`.
+    /// `1 /Int 0` has no value, so the rule applies but gives no successor (t02 [ruling.kore] (3)),
+    /// and `1 / 0` is final as the baseline's stuck one is. kink27 R1-UNDEF killed it by `by-zero`.
     #[test]
     #[ignore = "kink"]
     fn the_first_tier_is_the_programs_whose_coverage_witnesses_the_edit() {
@@ -636,8 +636,8 @@ note = "requires and right-hand side"
     /// refused (and `by-zero` is the program that reaches it). An edit of the right-hand side alone
     /// keeps the guard, so only `equal-ends`, which applied `end`, witnesses it. `end-guard-dropped`
     /// survives (kink R1-UNDEF-REVERT): at `go(0, 0)`, after the diamonds, the edited rule's result
-    /// `100 /Int 0` has no value, so the rule does not apply and the configuration is final, the
-    /// baseline's stuck one.
+    /// `100 /Int 0` has no value, so the rule applies but gives no successor, and the configuration
+    /// is final, the baseline's stuck one.
     /// kink27 R1-UNDEF killed it by `by-zero`.
     #[test]
     #[ignore = "kink"]

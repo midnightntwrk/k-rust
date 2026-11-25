@@ -40,9 +40,9 @@
 //!
 //! A `Trivial` leaf is an undefined step: under its predicate, a rule applies to every instance of
 //! its pre-step state and no instance has a defined successor, because the rule's result
-//! (`ensures`, right-hand-side definedness) is `\bottom` there. Under t02 [ruling.kore] (3) a
-//! rewrite axiom applies only where its result has a value, so with the default `applied-blocks`
-//! reading (t03) that configuration exists and has no successor: it is final, as a stuck one is
+//! (`ensures`, right-hand-side definedness) is `\bottom` there. The rule applies, but its result
+//! has no value, so it gives the configuration no successor (t02 [ruling.kore] (3)): with the
+//! default `applied-blocks` reading (t03) that configuration exists and is final, as a stuck one is
 //! (t06; t127 as revised, ruling `30170b6a`), and an end of its side, compared as data (kink
 //! R1-UNDEF-REVERT, which retires kink27 R1-UNDEF and R3-UNDEF-BRIDGE). So it completes as a stuck
 //! leaf does: a terminal value of a feasible state (TV-01), its kind named by `classify`. Its stop
@@ -1255,19 +1255,19 @@ pub fn mark_paths(
 /// only add final configurations to the run: it takes none of the explored terminals away.
 ///
 /// A terminal is one leaf's: halt `Stuck` (no rule applies to it: k-rust decides the halt after
-/// normalising the state), `Trivial` (every applied candidate's result is undefined, so no rule
-/// applies to it either, t02 [ruling.kore] (3): its configuration exists and has no successor,
-/// R1-UNDEF-REVERT), `CutPoint` (its one successor is a step of a rule the run stops before) or
-/// `TerminalRule` (it is the successor of such a step of a rule the run stops after), no
-/// contradicted claim, and a state that is decided (one term, no path predicate, no free
-/// variable) with a definition-independent value (`value`, against this execution's own
-/// definition, TV-01), classified `Normal` or `Stuck`. Its configuration is reached by the run's
-/// initial state and final, in every model of the definition, in the system the run computes (the
-/// truncated system of its stop rules, the definition's own without them): a stuck or `Trivial`
-/// leaf has no successor, and a stop leaf's stop is a fact of its own path, decided within its step without a
-/// diagnostic. So it is a final configuration of every completion of the run. These are the
-/// leaf's own-path conditions of the per-path principle for claims (re-pin L1-2-fix-1: a contradiction on the leaf's own path voids it, one
-/// on another path does not; kink-campaign `OneSided`).
+/// normalising the state), `Trivial` (a rule applies, but every applied candidate's result has no
+/// value, so none gives it a successor, t02 [ruling.kore] (3): its configuration exists and is
+/// final, R1-UNDEF-REVERT), `CutPoint` (its one successor is a step of a rule the run stops before)
+/// or `TerminalRule` (it is the successor of such a step of a rule the run stops after), no
+/// contradicted claim, and a state that is decided (one term, no path predicate, no free variable)
+/// with a definition-independent value (`value`, against this execution's own definition, TV-01),
+/// classified `Normal` or `Stuck`. Its configuration is reached by the run's initial state and
+/// final, in every model of the definition, in the system the run computes (the truncated system of
+/// its stop rules, the definition's own without them): a stuck or `Trivial` leaf has no successor,
+/// and a stop leaf's stop is a fact of its own path, decided within its step without a diagnostic.
+/// So it is a final configuration of every completion of the run. These are the leaf's own-path
+/// conditions of the per-path principle for claims (re-pin L1-2-fix-1: a contradiction on the
+/// leaf's own path voids it, one on another path does not; kink-campaign `OneSided`).
 #[must_use]
 pub fn work_bound_stuck_terminals(
     execution: &AdaptedExecution,

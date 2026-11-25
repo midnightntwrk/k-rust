@@ -30,11 +30,11 @@ pub enum CrashPolicy {
     Distinguish,
 }
 
-/// How an end (a complete terminal that is not a crash) ended, as the declaration's classifier
-/// says for a configuration to which no rule applies. An undefined step's pre-step configuration
-/// is such a configuration and is classified as any is (R1-UNDEF-REVERT; kink's `trust.md`, "What
-/// a kill trusts"), so an exit stop tells it from a stuck one at the same configuration no more
-/// than the classifier does.
+/// How an end (a complete terminal that is not a crash) ended, as the declaration's classifier says
+/// for a final configuration, one with no successor. An undefined step's pre-step configuration is
+/// one (a rule applies there, but its result has no value) and is classified as any is
+/// (R1-UNDEF-REVERT; kink's `trust.md`, "What a kill trusts"), so an exit stop tells it from a
+/// stuck one at the same configuration no more than the classifier does.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum TerminalClass {
     Normal,

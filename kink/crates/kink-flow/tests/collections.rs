@@ -237,11 +237,12 @@ mod kink_tier {
                     slots: [Agree, Distinguish],
                 },
                 // kink R1-UNDEF-REVERT: the baseline is stuck at the second `var x ;`, and the
-                // mutant's step from it builds a map with a repeated key, an undefined step: its rule
-                // does not apply there (t02 [ruling.kore] (3)), so the configuration is final, the
-                // baseline's stuck one, and both slots agree. The dropped guard guarded only that
-                // undefined result. kink27 R1-UNDEF read the step as no end and killed (a removed
-                // end); before it the exit stop read the class `undefined-step`.
+                // mutant's step from it builds a map with a repeated key, an undefined step: its
+                // rule applies there, but its result has no value, so it gives the configuration no
+                // successor (t02 [ruling.kore] (3)) and the configuration is final, the baseline's
+                // stuck one, and both slots agree. The dropped guard guarded only that undefined
+                // result. kink27 R1-UNDEF read the step as no end and killed (a removed end);
+                // before it the exit stop read the class `undefined-step`.
                 Row {
                     id: "R19",
                     mutation: "decl-guard-dropped",

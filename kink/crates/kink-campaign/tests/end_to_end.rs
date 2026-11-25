@@ -1145,14 +1145,15 @@ mod kink_tier {
 
     /// KK-66: dropping `requires I2 =/=Int 0` from guardeddiv's `divide` makes `divide(10, 0)` an
     /// undefined step, since its right-hand side `10 /Int 0` is undefined. The baseline is stuck on
-    /// that term, an end. The mutant's rule applies only where its result has a value (t02
-    /// [ruling.kore] (3)), so its configuration at `divide(10, 0)` exists with no successor: it is
-    /// final, the baseline's stuck term, and an end (kink R1-UNDEF-REVERT; kink's `trust.md`, "What
-    /// a kill trusts"), classified as any final configuration is (here `Stuck`). So the exit stop,
-    /// the final result and the pattern oracle agree, and the mutant survives: the guard guarded
-    /// only a result with no value, so dropping it changes no configuration. kink27 R1-UNDEF read
-    /// the step as no end and killed through a removed end; before it the exit stop distinguished
-    /// `Stuck` from `UndefinedStep`. A nonzero divisor agrees everywhere.
+    /// that term, an end. The mutant's rule applies to it, but its result has no value, so it gives
+    /// the configuration at `divide(10, 0)` no successor (t02 [ruling.kore] (3)): that
+    /// configuration exists and is final, the baseline's stuck term, and an end (kink
+    /// R1-UNDEF-REVERT; kink's `trust.md`, "What a kill trusts"), classified as any final
+    /// configuration is (here `Stuck`). So the exit stop, the final result and the pattern oracle
+    /// agree, and the mutant survives: the guard guarded only a result with no value, so dropping
+    /// it changes no configuration. kink27 R1-UNDEF read the step as no end and killed through a
+    /// removed end; before it the exit stop distinguished `Stuck` from `UndefinedStep`. A nonzero
+    /// divisor agrees everywhere.
     #[test]
     #[ignore = "kink"]
     fn dropping_a_division_guard_survives_its_undefined_step() {

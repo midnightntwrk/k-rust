@@ -1739,10 +1739,11 @@ note = "narrows the pattern to a nonzero second argument"
             assert_eq!(document["program"]["premises"], serde_json::json!([]));
             assert!(document["attempts"][0]["candidate"]["kill"].is_string());
         }
-        // `add-commuted` is equivalent, and so is `div-guard-dropped` (kink R1-UNDEF-REVERT): its
-        // rule's result has no value where the guard refused, so the rule does not apply there
-        // (t02 [ruling.kore] (3)) and the configuration is final as the baseline's stuck one is.
-        // Under kink27 R1-UNDEF the undefined step was no end and this job killed it.
+        // `add-commuted` is equivalent, and so is `div-guard-dropped` (kink R1-UNDEF-REVERT): where
+        // the guard refused, its rule applies but its result has no value, so it gives the
+        // configuration no successor (t02 [ruling.kore] (3)) and the configuration is final as the
+        // baseline's stuck one is. Under kink27 R1-UNDEF the undefined step was no end and this job
+        // killed it.
         // primes rather than TRIAL2's sum: on sum a hole D = 0 makes both sides loop, and each
         // such case runs out its work bound (300 cases took 207 s on a loaded host, against 16 s
         // on primes).

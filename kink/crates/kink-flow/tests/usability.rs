@@ -619,11 +619,11 @@ text = 'h(opaque(1), 2)'
     #[ignore = "kink"]
     fn a_dropped_division_guard_agrees_on_both_slots() {
         // F-09's divzero, in small: without its guard the mutant's rule's result at 1 / 0 has no
-        // value, so the rule does not apply there (t02 [ruling.kore] (3)) and the configuration
-        // is final with no successor, the baseline's stuck one (kink R1-UNDEF-REVERT): the exit
-        // stop and the whole term agree, and the mutant survives. kink27 R1-UNDEF read the step as
-        // no end and killed by the exit stop (`["normal"]` against `[]`) and the whole term; before
-        // it the exit stop read the mutant's class `undefined-step`.
+        // value, so the rule applies there but gives no successor (t02 [ruling.kore] (3)), and the
+        // configuration is final, the baseline's stuck one (kink R1-UNDEF-REVERT): the exit stop
+        // and the whole term agree, and the mutant survives. kink27 R1-UNDEF read the step as no
+        // end and killed by the exit stop (`["normal"]` against `[]`) and the whole term; before it
+        // the exit stop read the mutant's class `undefined-step`.
         let dir = fixture("divide", "exit-stop");
         let manifest = dir.join("FLOW.toml");
         let document = search(&manifest, &dir.join("MUTATIONS.toml"));

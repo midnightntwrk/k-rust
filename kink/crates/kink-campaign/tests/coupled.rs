@@ -5823,11 +5823,11 @@ mod kink_tier {
 
     /// AT8: terminal classes stay outside step events under SO-D5: the declared trace agrees for
     /// Stuck versus an undefined step. Re-pinned by kink R1-UNDEF-REVERT (orchestrator ruling
-    /// 2026-11-26, t02 [ruling.kore] (3)): the baseline's `divide(1, 0)` is stuck, and the
-    /// mutant's step from it is undefined, so its rule does not apply there and the configuration
-    /// is final with no successor, the baseline's stuck term: the whole term agrees, and the
-    /// mutant survives. kink27 R1-UNDEF (KINK-UNDEFINED-END, decision D41) read the step as no end
-    /// and killed `div-zero` through the whole term alone (a removed end).
+    /// 2026-11-26, t02 [ruling.kore] (3)): the baseline's `divide(1, 0)` is stuck, and the mutant's
+    /// step from it is undefined: its rule applies there, but its result has no value, so the
+    /// configuration has no successor and is final, the baseline's stuck term: the whole term
+    /// agrees, and the mutant survives. kink27 R1-UNDEF (KINK-UNDEFINED-END, decision D41) read the
+    /// step as no end and killed `div-zero` through the whole term alone (a removed end).
     #[test]
     #[ignore = "kink"]
     fn audit_so_at8_stuck_against_undefined_step_agrees() {

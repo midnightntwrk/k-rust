@@ -16,12 +16,12 @@
 //!   witness filter accepts a rule-job candidate exactly when kink's own confirmation lists it;
 //! - (d) an undefined step's pre-step configuration is an end (kink R1-UNDEF-REVERT with
 //!   krust-fuzz-undefined-step-is-an-end, orchestrator ruling 2026-11-26 on t02 [ruling.kore] (3);
-//!   kink's `trust.md`, "What a kill trusts"): a rule applies only where its result has a value, so
-//!   that configuration exists with no successor and is final, compared as data as a stuck one is,
-//!   by both tools. So two definitions that end undefined at different pre-step configurations are
-//!   told apart, an undefined path beside the same ends adds an end, and the configuration must be
-//!   a value as every end must, or the run is not comparable. (kink27 R1-UNDEF read the step as no
-//!   end, in both tools, until the co-land.)
+//!   kink's `trust.md`, "What a kill trusts"): the rule applies, but its result has no value, so it
+//!   gives that configuration no successor: the configuration exists and is final, compared as data
+//!   as a stuck one is, by both tools. So two definitions that end undefined at different pre-step
+//!   configurations are told apart, an undefined path beside the same ends adds an end, and the
+//!   configuration must be a value as every end must, or the run is not comparable. (kink27
+//!   R1-UNDEF read the step as no end, in both tools, until the co-land.)
 //!
 //! Known divergences, pinned for the final first-principles review, not desired behaviour:
 //! - cond(0): the fuzz holds no end of a definition with an unnamed critical-pair finding to be
@@ -999,10 +999,11 @@ endmodule
 
     /// (d) An undefined step's pre-step configuration is an end, for both tools (kink
     /// R1-UNDEF-REVERT with krust-fuzz-undefined-step-is-an-end, orchestrator ruling 2026-11-26,
-    /// t02 [ruling.kore] (3); kink's `trust.md`, "What a kill trusts"): a rule applies only where
-    /// its result has a value, so the configuration the step is taken from exists with no
-    /// successor and is final, compared as data as a stuck one is. The baseline ends every run in
-    /// an undefined step at `step(N)`, its one end, and both tools judge the run comparable.
+    /// t02 [ruling.kore] (3); kink's `trust.md`, "What a kill trusts"): the rule applies, but its
+    /// result has no value, so it gives the configuration the step is taken from no successor: that
+    /// configuration exists and is final, compared as data as a stuck one is. The baseline ends
+    /// every run in an undefined step at `step(N)`, its one end, and both tools judge the run
+    /// comparable.
     /// - `log-one` ends every run undefined too, at a pre-step configuration that differs in
     ///   `<log>`: both tools kill, the fuzz by the first input it tries and kink by the whole term
     ///   (the exit stops agree: one normal end on each side).
