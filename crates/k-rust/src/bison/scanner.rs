@@ -704,12 +704,21 @@ mod tests {
     /// The export gives a literal the in-process scanner's precedence: its production's `prec`,
     /// or the largest precedence. A literal two productions order differently is an open point
     /// of K's text, of which the export takes no reading: it stops with the in-process scanner's
-    /// refusal (`ParseError::LiteralPrecedenceOpen`), the same text in either order, which does
-    /// not call the text invalid.
+    /// refusal (`ParseError::LiteralPrecedenceOpen`), the same text in either order and whether
+    /// the productions are token productions or not, which does not call the text invalid.
     #[test]
     fn literal_precedence_is_declared_or_largest_and_two_stop_at_an_open_point() {
+        for token in [false, true] {
+            literal_precedences(token);
+        }
+    }
+
+    fn literal_precedences(token: bool) {
         let literal = |prec: Option<&str>| {
             let mut attributes = Attributes::default();
+            if token {
+                attributes.insert("token", serde_json::json!(""));
+            }
             if let Some(prec) = prec {
                 attributes.insert("prec", serde_json::json!(prec));
             }

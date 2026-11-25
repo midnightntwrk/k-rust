@@ -3221,48 +3221,57 @@ endmodule
 }
 
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
-/// two precedences. K's text does not settle whether a literal may have two precedences or how
-/// it then lexes, so the main module's rule grammar stops at that open point: the refusal names
-/// both declaration sites and takes no reading, and it does not call the text invalid. The same
-/// literal at one precedence in both productions compiles.
+/// two precedences, whether the other is a token production or an ordinary production. K's text
+/// does not settle whether a literal may have two precedences or how it then lexes, so the main
+/// module's rule grammar stops at that open point: the refusal names both declaration sites and
+/// takes no reading, and it does not call the text invalid. The same literal at one precedence
+/// in both productions compiles.
 #[test]
 fn a_literal_given_two_precedences_stops_the_rule_grammar_at_an_open_point() {
     let source = |second: &str| {
-        format!(
-            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  syntax Bar ::= \"ab\" \"!\" {second}\nendmodule\n"
-        )
+        format!("module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\nendmodule\n")
     };
-    let error = resolve_rule_bubbles(&lowered(&source(""))).unwrap_err();
-    let RuleError::LiteralPrecedenceOpen {
-        ref token,
-        ref declarations,
-    } = error
-    else {
-        panic!("expected the literal-precedence open point, got {error:?}");
-    };
-    assert_eq!(token, "\"ab\"");
-    assert_eq!(declarations.len(), 2, "{declarations:?}");
-    let message = error.to_string();
     let headline = format!(
         "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text does \
          not settle whether a literal may have two precedences or how it then lexes, and krust \
          takes no reading of this open point, so it does not compile the text\n",
         i32::MAX
     );
-    assert!(message.starts_with(&headline), "{message}");
-    assert!(message.contains("[prec(-1)]"), "{message}");
-    assert!(
-        message.contains(&format!("[prec({})]", i32::MAX)),
-        "{message}"
-    );
-    assert!(!message.to_lowercase().contains("invalid"), "{message}");
-    assert!(
-        !message.to_lowercase().contains("inconsistent"),
-        "{message}"
-    );
+    for second in [
+        "syntax Baz ::= \"ab\" [token]",
+        "syntax Bar ::= \"ab\" \"!\"",
+    ] {
+        let error = resolve_rule_bubbles(&lowered(&source(second))).unwrap_err();
+        let RuleError::LiteralPrecedenceOpen {
+            ref token,
+            ref declarations,
+        } = error
+        else {
+            panic!("expected the literal-precedence open point, got {error:?}");
+        };
+        assert_eq!(token, "\"ab\"");
+        assert_eq!(declarations.len(), 2, "{declarations:?}");
+        let message = error.to_string();
+        assert!(message.starts_with(&headline), "{message}");
+        assert!(message.contains("[prec(-1)]"), "{message}");
+        assert!(
+            message.contains(&format!("[prec({})]", i32::MAX)),
+            "{message}"
+        );
+        assert!(!message.to_lowercase().contains("invalid"), "{message}");
+        assert!(
+            !message.to_lowercase().contains("inconsistent"),
+            "{message}"
+        );
+    }
 
-    resolve_rule_bubbles(&lowered(&source("[prec(-1)]")))
-        .expect("a literal at one precedence in every production compiles");
+    for second in [
+        "syntax Baz ::= \"ab\" [token, prec(-1)]",
+        "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
+    ] {
+        resolve_rule_bubbles(&lowered(&source(second)))
+            .expect("a literal at one precedence in every production compiles");
+    }
 }
 
 #[test]

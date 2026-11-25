@@ -25212,41 +25212,57 @@ fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
 }
 
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
-/// two precedences. K's text does not settle whether a literal may have two precedences or how
-/// it then lexes (`kk:t429-token-two-prec-int-syntax` rules on regular expressions only), so
-/// `kcompile` stops at that open point: it compiles nothing, says that it takes no reading of
-/// the point, and does not call the text invalid. The literal at one precedence compiles.
+/// two precedences: two token productions of the literal, or a token production and an ordinary
+/// production that mentions it, in a module with or without a configuration. K's text does not
+/// settle whether a literal may have two precedences or how it then lexes
+/// (`kk:t429-token-two-prec-int-syntax` rules on regular expressions only), so `kcompile` stops
+/// at that open point: it compiles nothing, says that it takes no reading of the point, and does
+/// not call the text invalid. The literal at one precedence everywhere compiles.
 #[test]
 fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
-    let source = |second: &str| {
+    let source = |second: &str, rest: &str| {
         format!(
-            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  syntax Bar ::= \"ab\" \"!\" {second}\nendmodule\n"
+            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  {second}\n{rest}endmodule\n"
         )
     };
-    let output = kcompile_source(&source(""));
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!output.status.success(), "{stderr}");
-    assert!(
-        stderr.contains(&format!(
-            "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's \
-             text does not settle whether a literal may have two precedences or how it then \
-             lexes, and krust takes no reading of this open point, so it does not compile the \
-             text",
-            i32::MAX
-        )),
-        "{stderr}"
+    let configuration = "  configuration <k> $PGM:K </k>\n";
+    let headline = format!(
+        "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text \
+         does not settle whether a literal may have two precedences or how it then lexes, and \
+         krust takes no reading of this open point, so it does not compile the text",
+        i32::MAX
     );
-    assert!(
-        !stderr.to_lowercase().contains("invalid") && !stderr.contains("Inconsistent"),
-        "{stderr}"
-    );
+    for (second, rest) in [
+        ("syntax Baz ::= \"ab\" [token]", ""),
+        ("syntax Bar ::= \"ab\" \"!\"", ""),
+        ("syntax Baz ::= \"ab\" [token]", configuration),
+        ("syntax Bar ::= \"ab\" \"!\"", configuration),
+    ] {
+        let output = kcompile_source(&source(second, rest));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{stderr}");
+        // The refusal is the error itself, not a failure to parse the configuration.
+        assert!(
+            stderr.starts_with(&format!("error: {headline}\n")),
+            "{second:?} {rest:?}: {stderr}"
+        );
+        assert!(
+            !stderr.to_lowercase().contains("invalid") && !stderr.contains("Inconsistent"),
+            "{stderr}"
+        );
+    }
 
-    let output = kcompile_source(&source("[prec(-1)]"));
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    for second in [
+        "syntax Baz ::= \"ab\" [token, prec(-1)]",
+        "syntax Bar ::= \"ab\" \"!\" [prec(-1)]",
+    ] {
+        let output = kcompile_source(&source(second, ""));
+        assert!(
+            output.status.success(),
+            "{second:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }
 
 /// `kcompile` of `source` with the compile options `options` (modules, include directories) into
