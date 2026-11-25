@@ -6604,7 +6604,7 @@ def regIteDeclIoh (h : Kore.HookedSymbol) : Bool :=
     (attrStr? h.attributes "hook").bind regHookOf == some kIte
   | _ => false
 
-/-- The hook attribute has the same meaning on either symbol keyword (kk:t405). -/
+/-- The hook attribute has the same meaning on either symbol keyword (kk:t405-hook-attribute). -/
 def regIteSymbol (s : Kore.SentenceSymbol) : Bool :=
   regIteDeclIoh ⟨s.symbol, s.sorts, s.sort, s.attributes⟩
 
