@@ -271,6 +271,12 @@ structure Semantics where
   /-- the overloading symbols (`OvlSig`), each overloaded symbol that is itself one listed before
   it -/
   ovls : List OvlSig := []
+  /-- the sorts X the text writes below KItem: one for each written pair `subsort{X, KItem}`
+  (an axiom's `subsort{X, KItem}()` attribute). A record of the text only: no part of the semantics
+  reads it, and `subsorts` holds every sort of `sortsBelowKItem` below KItem whether it is listed
+  here or not. KItemWritten.lean closes it under the declared pairs (`writtenBelowKItem`) and
+  names the sorts held below KItem without a written path (`kitemOmitted`). -/
+  writtenKItem : List Srt := []
   /-- the meaning of the parameter symbols that no registry hook interprets. Theorems about
   a definition with parameters are stated for every `hooks` (`withHooks`); no decided condition
   reads this field, so a condition decided on the parsed data holds for every interpretation by
