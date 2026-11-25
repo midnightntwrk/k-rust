@@ -1284,6 +1284,14 @@ fn value_production_ceil_equations(
 /// equation whose result has a variable its left-hand side does not bind has no instance to use
 /// (`simplify::evaluate_equation_condition`).
 fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<Vec<Predicate>> {
+    ceil_theory_instance(definition, term).map(|(_, condition)| condition)
+}
+
+/// [`ceil_theory_condition`], with the ceil equation whose instance gives the condition.
+fn ceil_theory_instance(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<(Arc<RewriteRule>, Vec<Predicate>)> {
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
     // The first usable instance ends the selection: the unconditional ceil equations after its
     // equation are offered (`crate::coverage::Selection`).
@@ -1305,6 +1313,7 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 continue;
             }
+            let written = rule;
             let (rule, instances) = equation_instances(definition, rule, term, &[]);
             let instances = match instances {
                 EquationInstances::NotMatched(_) => continue,
@@ -1352,36 +1361,83 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
                 // The instance gives the condition: the equation is used, at run time inside the
                 // run's collection, at load inside the discharge's (`crate::coverage`).
                 crate::coverage::note_applied(&rule.attributes.unique_id);
-                return Some(
+                return Some((
+                    Arc::clone(written),
                     predicates
                         .into_iter()
                         .filter(|predicate| predicate != &Predicate::True)
                         .collect(),
-                );
+                ));
             }
         }
     }
     None
 }
 
-/// Whether `rule`, a ceil equation, states the applications it matches defined as written: it
-/// is unconditional, binds every variable of its result, holds no open literal, and its
-/// right-hand side is `\top` (`#Ceil(l) => #Top`). Such an equation states `\ceil(lσ) = \top` at
-/// every instance `σ` at elements, with no condition that needs evaluating, so an evaluation that
-/// reduces an instance to `\bottom` contradicts it (`crate::path_facts::ContradictedCeilEquation`).
-pub(crate) fn states_defined(rule: &RewriteRule) -> bool {
+/// Whether `rule`, a ceil equation, may state an application it matches defined: it is
+/// unconditional, binds every variable of its result and its right-hand side is a predicate, the
+/// ceil equations the definedness analysis uses ([`ceil_theory_condition`]). Such an equation
+/// states `\ceil(lσ)` equal to its right-hand side's instance at every instance `σ` at elements,
+/// so where that instance is `\top` an evaluation that reduces `lσ` to `\bottom` contradicts it
+/// (`crate::path_facts::ContradictedCeilEquation`).
+pub(crate) fn may_state_defined(rule: &RewriteRule) -> bool {
     rule.requires.is_empty()
         && rule.computed_attributes.unbound_result_variables.is_empty()
+        && matches!(rule.rhs, RuleRhs::Predicates(_))
+}
+
+/// Whether `rule`, a ceil equation, states the applications it matches defined as written: it
+/// may state one defined ([`may_state_defined`]), holds no open literal, and its right-hand side
+/// is `\top` (`#Ceil(l) => #Top`), with no condition that needs evaluating.
+fn states_defined(rule: &RewriteRule) -> bool {
+    may_state_defined(rule)
         && rule.computed_attributes.open_literals.is_empty()
         && matches!(&rule.rhs, RuleRhs::Predicates(predicates)
             if predicates_truth(predicates) == Truth::True)
 }
 
-/// The ceil equations of `term`'s ceil theory that state `term` defined as written
-/// ([`states_defined`]), each with a usable instance at `term` (the instances the definedness
-/// analysis uses, [`ceil_theory_condition`]), in the theory's order. The work observes and
-/// decides nothing: no coverage, no simplification, no reading of a parameter; only matching.
+/// The ceil equations of `term`'s ceil theory that state `term` defined, in the theory's order:
+/// each that does so as written ([`states_defined`]) with a usable instance at `term` (the
+/// instances the definedness analysis uses), and the one whose instance gives the analysis its
+/// condition for `term` ([`ceil_theory_condition`]) when that condition is `\top`.
+///
+/// The work observes and decides nothing. The written check only matches. The analysis's
+/// condition is derived again as a judgement in
+/// [`EvaluationMode::Proof`](crate::evaluation::EvaluationMode::Proof), as
+/// [`application_owes_nothing`] derives it, so its `\top` reads no value the definition leaves
+/// open and holds in every model; it takes no reading of a parameter, and what its simplification
+/// notes, emits and covers is dropped.
 pub(crate) fn ceil_equations_stating_defined(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Vec<Arc<RewriteRule>> {
+    let mut found = ceil_equations_stating_defined_as_written(definition, term);
+    let simplified = crate::path_facts::discarded(|| {
+        crate::diagnostic::discarded(|| {
+            crate::coverage::suspend(|| {
+                crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
+                    crate::open_point::reading_free(|| {
+                        crate::instance_normal::with_scan_memo(|| {
+                            ceil_theory_instance(definition, term)
+                        })
+                    })
+                })
+            })
+        })
+    });
+    if let Some((rule, condition)) = simplified
+        && only_top(&condition)
+        && !found.iter().any(|kept| Arc::ptr_eq(kept, &rule))
+    {
+        found.push(rule);
+    }
+    found
+}
+
+/// The ceil equations of `term`'s ceil theory that state `term` defined as written
+/// ([`states_defined`]), each with a usable instance at `term`, in the theory's order: only
+/// matching.
+fn ceil_equations_stating_defined_as_written(
     definition: &BackendDefinition,
     term: &Term,
 ) -> Vec<Arc<RewriteRule>> {

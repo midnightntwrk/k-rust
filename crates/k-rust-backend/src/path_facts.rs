@@ -281,20 +281,21 @@ pub enum Claim {
     /// A rewrite rule declared `preserves-definedness` whose result term, as a step that applied
     /// it built it, the normalization found `\bottom`, or whose right-hand side is `#Bottom`.
     PreservesDefinedness(ContradictedPreservation),
-    /// An unconditional ceil equation `\ceil(l) = \top` that states an application defined which
-    /// an equation of the definition, applied to it, reduced to `\bottom`.
+    /// An unconditional ceil equation that states an application defined which an equation of
+    /// the definition, applied to it, reduced to `\bottom`.
     CeilEquation(ContradictedCeilEquation),
 }
 
 /// An unconditional ceil equation's claim refuted at one application. The equation
-/// `\ceil(l) = \top` (a `#Ceil(l) => #Top` lemma) states every instance of `l` at elements
-/// defined; `application` is such an instance, with its arguments simplified and not `\bottom`.
+/// `\ceil(l) = q` states `\ceil(lσ) = qσ` at every instance `σ` at elements; `application` is
+/// such an instance, with its arguments simplified and not `\bottom`, at which `qσ` is `\top`: as
+/// written (a `#Ceil(l) => #Top` lemma), or as the definedness analysis simplifies it, judged in
+/// `Proof` mode so that it holds in every model (`definedness::ceil_equations_stating_defined`).
 /// An equation of the definition (an equality, true in every model) rewrote `application`, and
 /// the simplification of that equation's result found `\bottom`, by any route (an undefined
 /// builtin application, an equation whose own result is `\bottom`), so the two axioms contradict
-/// each other there: no model of the definition holds both at `application`. The ceil equation is
-/// read as stated: one whose instance is `\top` only after its condition is simplified, and a
-/// conditional one, are not checked.
+/// each other there: no model of the definition holds both at `application`. A conditional ceil
+/// equation (one with a `requires`) is not checked.
 ///
 /// A step that showed a right-hand side defined through such a lemma (at load, or by deciding its
 /// definedness obligations) rests on it, so where the lemma is false the step's commitment is the

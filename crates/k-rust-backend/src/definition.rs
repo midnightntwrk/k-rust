@@ -1408,13 +1408,12 @@ pub struct BackendDefinition {
     term_equation_in_predicate_theory: bool,
     /// Whether the definition makes a claim that evaluation can find contradicted: a rewrite rule
     /// declared `preserves-definedness`, an equation of a symbol declared `total` (or
-    /// `functional`), or a ceil equation that states the applications it matches defined as
-    /// written (`definedness::states_defined`). Set by `internalize`; see
-    /// [`Self::declares_claims`].
+    /// `functional`), or a ceil equation that may state an application it matches defined
+    /// (`definedness::may_state_defined`). Set by `internalize`; see [`Self::declares_claims`].
     declares_claims: bool,
-    /// The ceil theory's indices under which some ceil equation states the applications it
-    /// matches defined as written (`definedness::states_defined`): the only applications whose
-    /// reduction to `\bottom` can contradict a ceil equation's claim
+    /// The ceil theory's indices under which some ceil equation may state an application it
+    /// matches defined (`definedness::may_state_defined`): the only applications whose reduction
+    /// to `\bottom` can contradict a ceil equation's claim
     /// (`crate::path_facts::ContradictedCeilEquation`). Set by `internalize`.
     ceil_claim_heads: BTreeSet<TermIndex>,
     /// Every term equation's left-hand side by root symbol, for the normal-form checker; built
@@ -3421,7 +3420,7 @@ impl BackendDefinition {
                 groups
                     .values()
                     .flatten()
-                    .any(|rule| crate::definedness::states_defined(rule))
+                    .any(|rule| crate::definedness::may_state_defined(rule))
             })
             .map(|(index, _)| index.clone())
             .collect();
@@ -3723,16 +3722,16 @@ impl BackendDefinition {
     /// Whether the definition makes a claim that evaluation can find contradicted
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
     /// an equation of a symbol declared `total`, whose result is the only place a `total`
-    /// claim can be refuted, or a ceil equation that states the applications it matches defined
-    /// as written (`definedness::states_defined`). The work done only to find a contradicted
-    /// claim is done only for such a definition.
+    /// claim can be refuted, or a ceil equation that may state an application it matches defined
+    /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
+    /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {
         self.declares_claims
     }
 
-    /// Whether some ceil equation that states the applications it matches defined as written
-    /// may match `term` (`definedness::states_defined`): one stored under `term`'s index or under
-    /// a variable's. Only then can an evaluation of `term` to `\bottom` contradict a ceil
+    /// Whether some ceil equation that may state an application it matches defined
+    /// (`definedness::may_state_defined`) may match `term`: one stored under `term`'s index or
+    /// under a variable's. Only then can an evaluation of `term` to `\bottom` contradict a ceil
     /// equation's claim (`definedness::ceil_equations_stating_defined` decides which).
     pub(crate) fn may_state_defined(&self, term: &Term) -> bool {
         !self.ceil_claim_heads.is_empty()

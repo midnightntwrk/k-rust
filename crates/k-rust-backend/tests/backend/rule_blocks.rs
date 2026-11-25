@@ -66,6 +66,18 @@ const CEIL_G: [&str; 3] = [
 /// `\bottom` at `X = 0`.
 const TRUSTED_CEIL: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(g{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-ceil")]"#;
 
+/// `g2`, partial, whose one equation `g2(X) = 10 /Int X` has no value at `X = 0`, and the ceil
+/// lemma `\ceil(g2(X)) = (X =/=Int 5)`, which states `g2(0)` defined once its condition is
+/// simplified: the lemma is contradicted at `g2(0)`.
+const CEIL_G_GUARDED: [&str; 3] = [
+    r#"symbol g2{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(g2{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{}), \top{SortInt{}}()))) [label{}("g2")]"#,
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(g2{}(X:SortInt{})), \and{R}(\equals{SortBool{}, R}(neInt{}(X:SortInt{}, \dv{SortInt{}}("5")), \dv{SortBool{}}("true")), \top{R}()))) [label{}("ceil-g2"), simplification{}()]"#,
+];
+
+/// `a(X) => b(g2(X))` at priority 40: its obligation `X =/=Int 5` is decided `\top` at `X = 0`.
+const TRUSTED_GUARDED_CEIL: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(g2{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-guarded-ceil")]"#;
+
 /// `h`, partial, whose one equation `h(X) = X +Int 1` has a value everywhere, and the ceil lemma
 /// `\ceil(h(X)) = \top`, which is then true.
 const CEIL_H: [&str; 4] = [
@@ -381,16 +393,100 @@ fn a_right_side_a_trusted_claim_shows_defined_is_no_dependence() {
 fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
     let mut rules = CEIL_G.to_vec();
     rules.extend([TRUSTED_CEIL, FALLBACK]);
+    records_the_lemma(&rules, "trusted-ceil", "ceil-g", r#"g{}(\dv{SortInt{}}("0"))"#);
+}
+
+/// A ceil lemma whose condition is `\top` at the instance only once simplified,
+/// `\ceil(g2(X)) = (X =/=Int 5)`, is false at `g2(0)`, which `g2`'s equation makes `\bottom`. The
+/// load cannot show `b(g2(X))` defined by it (the condition is open there), and the step, deciding
+/// its obligation at `a(0)`, finds the right side undefined itself: the parameter's open point,
+/// as for a right side with no lemma (strict mode stops there, default mode takes
+/// `applied-blocks` and gives the undefined step). The evaluation of `g2(0)` contradicts the
+/// lemma as the analysis reads it, and the run records that, ground, in both modes.
+#[test]
+fn a_right_side_a_contradicted_guarded_ceil_lemma_shows_defined_records_the_lemma() {
+    let mut rules = CEIL_G_GUARDED.to_vec();
+    rules.extend([TRUSTED_GUARDED_CEIL, FALLBACK]);
     let definition = load(&rules);
+    let application = internal_term(&definition, r#"g2{}(\dv{SortInt{}}("0"))"#);
+    let zero = printed(&definition, ZERO);
+    for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
+        for reading_mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let result = execute(
+                &definition,
+                subject(&definition, ZERO),
+                ExecutionOptions {
+                    max_depth: 1,
+                    mode: execution_mode,
+                    reading_mode,
+                    ..ExecutionOptions::default()
+                },
+            );
+            let context = format!("{execution_mode:?} {reading_mode:?}: {result:#?}");
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("one leaf: {context}");
+            };
+            assert_eq!(format!("{:?}", leaf.pattern.term), zero, "{context}");
+            match reading_mode {
+                ReadingMode::Strict => {
+                    assert!(
+                        matches!(
+                            &leaf.halt_reason,
+                            HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                                point,
+                                ..
+                            }) if *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                        ),
+                        "{context}"
+                    );
+                    assert_eq!(leaf.readings(), [], "{context}");
+                }
+                _ => {
+                    assert!(
+                        matches!(
+                            &leaf.halt_reason,
+                            HaltReason::Trivial { rule_id: Some(rule), .. }
+                                if rule == "trusted-guarded-ceil"
+                        ),
+                        "{context}"
+                    );
+                    assert_eq!(
+                        leaf.readings()
+                            .iter()
+                            .map(|reading| (reading.parameter, reading.reading))
+                            .collect::<Vec<_>>(),
+                        [APPLIED_BLOCKS],
+                        "{context}"
+                    );
+                }
+            }
+            assert!(
+                result.contradicted_claims.iter().any(|claim| {
+                    claim.ceil_equation().is_some_and(|ceil| {
+                        ceil.label.as_deref() == Some("ceil-g2") && ceil.application == application
+                    }) && claim.ground
+                }),
+                "{context}"
+            );
+        }
+    }
+}
+
+/// The run from `a(0)` over `rules`, in every execution and reading mode: one `Trivial` leaf of
+/// `rule`, without `contradictedTotal` and taking no reading, which with the result's list
+/// carries the ground record of the ceil equation `lemma` at `application`, observed by `rule`;
+/// and, with the claim checks off, the same leaf and no record.
+fn records_the_lemma(rules: &[&str], rule_label: &str, lemma: &str, application: &str) {
+    let definition = load(rules);
     let zero = subject(&definition, ZERO);
-    let application = internal_term(&definition, r#"g{}(\dv{SortInt{}}("0"))"#);
+    let application = internal_term(&definition, application);
     let names_the_lemma = |claim: &k_rust_backend::path_facts::ContradictedClaim| {
         claim.ceil_equation().is_some_and(|ceil| {
-            ceil.label.as_deref() == Some("ceil-g") && ceil.application == application
+            ceil.label.as_deref() == Some(lemma) && ceil.application == application
         }) && claim
             .rule
             .as_ref()
-            .is_some_and(|rule| rule.label.as_deref() == Some("trusted-ceil"))
+            .is_some_and(|rule| rule.label.as_deref() == Some(rule_label))
             && claim.ground
     };
     for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
@@ -413,7 +509,7 @@ fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
                         rule_id: Some(rule),
                         contradicted_total: None,
                         ..
-                    } if rule == "trusted-ceil"
+                    } if rule == rule_label
                 ),
                 "{context}"
             );
