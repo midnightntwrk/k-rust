@@ -5,9 +5,10 @@
 // <out>: an undefined step from every input, taken from a configuration whose <log> holds an
 // application no equation reduces. `g` is total, `h` is not.
 // - `go(1)` takes its undefined step from a ground configuration without a path condition that
-//   exists (`g` is total), though `g(1)` is no value: an undefined step is no end and its term is
-//   never compared, and the definition has data (its full critical-pair check reports nothing),
-//   so the run is comparable with the empty set of ends.
+//   exists (`g` is total), though `g(1)` is no value. The configuration before an undefined step
+//   has no successor and is compared as an end (ruling of 2026-11-26), so its term must be data:
+//   the run is not comparable (`end-not-data`), though the definition has data (its full
+//   critical-pair check reports nothing).
 // - `hgo(1)` builds the partial `h(1)`, whose definedness k-rust records in the path condition, so
 //   its undefined steps are taken from states that are not decided.
 

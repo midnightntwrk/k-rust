@@ -574,18 +574,20 @@ fn data_end_is_judged_when_asked() {
     assert_eq!(only_leaf(&result).data_end, None);
 }
 
-/// The comparable judgement of real all-paths runs whose every leaf is an undefined step
-/// (kink27 FUZZ-UNDEF-P3), with the data judgement the run of every path asks for:
-/// - UX `go(1)` steps from a ground configuration without a path condition that exists (`g` is
-///   total), in a definition with data: comparable, with the empty set of ends;
+/// The comparable judgement of real all-paths runs whose every leaf is an undefined step, with
+/// the data judgement the run of every path asks for. An undefined step's configuration is an
+/// end, compared by its term (ruling of 2026-11-26), so P3 asks that its term be data, as it
+/// asks of a `stuck` end:
+/// - RULES `div(10, 0)` steps from `<k> div(10, 0) </k>`, which is data: comparable, with that
+///   configuration as its one end;
+/// - UX `go(1)` steps from a ground configuration that exists (`g` is total) but holds `g(1)`,
+///   which no equation reduces and which is no value: refused `end-not-data` (P3);
 /// - UX `hgo(1)` steps from states whose path condition records the definedness of the partial
 ///   `h(1)`: not decided, so refused `undecided-state` (P2);
 /// - `unapplied.k`'s `go(1)` steps from a decided configuration that exists, in a definition
-///   without data: that no rule gives a defined successor rests on constructors and collections
-///   being distinct normal forms, which is that definition's meaning only when it has data, so
-///   refused `end-not-data` (P3).
+///   without data, where no term is data: refused `end-not-data` (P3).
 #[test]
-fn an_undefined_step_is_comparable_when_decided_existing_and_of_a_definition_with_data() {
+fn an_undefined_step_is_comparable_when_its_configuration_is_data() {
     use super::comparable::end_conditions;
     let options = CaseOptions {
         paths: PathMode::AllPaths,
@@ -608,8 +610,9 @@ fn an_undefined_step_is_comparable_when_decided_existing_and_of_a_definition_wit
         );
         end_conditions(&result)
     };
+    assert_eq!(run(rules(), "div(10, 0)"), []);
     let undefined = support::COMPARABLE_UNDEFINED.compiled();
-    assert_eq!(run(undefined, "go(1)"), []);
+    assert_eq!(run(undefined, "go(1)"), [ComparableCondition::EndNotData]);
     let partial = run(undefined, "hgo(1)");
     assert!(
         partial.contains(&ComparableCondition::UndecidedState),
@@ -621,12 +624,13 @@ fn an_undefined_step_is_comparable_when_decided_existing_and_of_a_definition_wit
     );
 }
 
-/// A differential side whose every path takes an undefined step shows the empty set of ends only
-/// in a definition with data (kink27 FUZZ-DIFF-UNDEF-NODATA): UX `go(1)` is complete, and
-/// `unapplied.k`'s `go(1)`, whose definition has no data, is not, for that reason. Both sides of
-/// a differential pair ask for the data judgement.
+/// A differential side whose every path takes a clean undefined step is complete, with those
+/// configurations as its ends, in any definition, as a side of `stuck` leaves is: each end
+/// carries its own data judgement, which the comparison reads. UX `go(1)`'s end holds `g(1)`,
+/// no value, and `unapplied.k`'s `go(1)`, whose definition has no data, holds no data term
+/// either, so neither end is data. Both sides of a differential pair ask for the data judgement.
 #[test]
-fn an_undefined_step_completes_a_differential_side_only_in_a_definition_with_data() {
+fn an_undefined_step_completes_a_differential_side_as_an_end() {
     let options = CaseOptions {
         paths: PathMode::AllPaths,
         ..CaseOptions::default()
@@ -639,20 +643,92 @@ fn an_undefined_step_completes_a_differential_side_only_in_a_definition_with_dat
         support::COMPARABLE_UNDEFINED
             .compiled()
             .run_with("go(1)", &options, &needs, &[]);
-    assert_eq!(
-        super::reasons::incomplete(&undefined),
-        None,
-        "{undefined:#?}"
-    );
     let unapplied =
         support::COMPARABLE_UNAPPLIED
             .compiled()
             .run_with("go(1)", &options, &needs, &[]);
-    assert_eq!(
-        super::reasons::incomplete(&unapplied),
-        Some(UnjudgedReason::DefinitionNotConfluent),
-        "{unapplied:#?}"
+    let divided = rules().run_with("div(10, 0)", &options, &needs, &[]);
+    for (side, data) in [(&undefined, false), (&unapplied, false), (&divided, true)] {
+        assert_eq!(super::reasons::incomplete(side), None, "{side:#?}");
+        assert!(
+            side.leaves.iter().all(|leaf| leaf.is_undefined_step()
+                && leaf.is_clean_compared_end()
+                && leaf.data_end == Some(data)),
+            "{side:#?}"
+        );
+    }
+    // Point 3 on a real run: UX `hgo(1)`'s undefined steps keep the definedness of the partial
+    // `h(1)` as a constraint, so they are undecided, no clean end, and the side is incomplete:
+    // no term of theirs enters a set of ends.
+    let symbolic =
+        support::COMPARABLE_UNDEFINED
+            .compiled()
+            .run_with("hgo(1)", &options, &needs, &[]);
+    assert!(
+        !symbolic.leaves.is_empty()
+            && symbolic.leaves.iter().all(|leaf| leaf.is_undefined_step()
+                && leaf.unclean.contains(&UncleanReason::Undecided)
+                && !leaf.is_clean_compared_end()),
+        "{symbolic:#?}"
     );
+    // A leaf that also holds `h(1)` unevaluated is not ceil-free either, a reason ordered first.
+    assert!(
+        matches!(
+            super::reasons::incomplete(&symbolic),
+            Some(UnjudgedReason::UndecidedState | UnjudgedReason::NotCeilFree)
+        ),
+        "{symbolic:#?}"
+    );
+}
+
+/// Point 4 of the undefined-end ruling: the campaign's runs are strict, so where an undefined
+/// step's successors depend on `rule-blocks-with-undefined-result` (a rule of a larger priority
+/// number may apply where the step is undefined) the run stops at that open point, taking no
+/// reading, and the leaf is no undefined step and no end: a differential side is incomplete
+/// with `halt-open-point`. Without the competing rule the same step is a clean undefined step,
+/// an end, at the configuration before it.
+#[test]
+fn a_step_depending_on_whether_an_undefined_result_blocks_stops_at_the_open_point() {
+    let options = CaseOptions {
+        paths: PathMode::AllPaths,
+        ..CaseOptions::default()
+    };
+    let needs = TargetNeeds {
+        data_end: true,
+        ..TargetNeeds::default()
+    };
+    let open = support::BLOCKS
+        .compiled()
+        .run_with("a(0)", &options, &needs, &[]);
+    assert!(open.failure.is_none(), "{:?}", open.failure);
+    let leaf = only_leaf(&open);
+    assert!(!leaf.is_compared_end(), "{leaf:#?}");
+    assert_eq!(
+        leaf.halt_cause,
+        Some(super::HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
+        "{leaf:#?}"
+    );
+    assert_eq!(
+        super::reasons::incomplete(&open),
+        Some(UnjudgedReason::HaltOpenPoint)
+    );
+    // Where the first rule's result has a value, the second is not tried: no open point.
+    let defined = support::BLOCKS
+        .compiled()
+        .run_with("a(2)", &options, &needs, &[]);
+    let leaf = only_leaf(&defined);
+    assert_eq!(leaf.halt, HaltReasonOutput::Stuck, "{leaf:#?}");
+    assert_eq!(super::reasons::incomplete(&defined), None);
+    // The same undefined step with no rule of a larger number: an undefined step, an end.
+    let alone = support::BLOCKS_ALONE
+        .compiled()
+        .run_with("a(0)", &options, &needs, &[]);
+    let leaf = only_leaf(&alone);
+    assert!(
+        leaf.is_undefined_step() && leaf.is_clean_compared_end(),
+        "{leaf:#?}"
+    );
+    assert_eq!(super::reasons::incomplete(&alone), None);
 }
 
 #[test]

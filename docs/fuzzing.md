@@ -149,7 +149,9 @@ kink-flow fuzz FLOW.toml TEMPLATES.toml --template primes-holes --kill div-guard
 ```
 
 The second case killed the mutant, and shrinking moved every hole to 0. The value that matters is `I = 0`: `q = n/i` then divides by zero.
-The definition stops at `0 / 0` with no rule to apply, a final configuration; the mutant's step there is undefined, which is no final configuration. So the definition has an end the mutant lacks, a *removed end*. The other kind is an *added end*, one the mutant reaches and the definition cannot.
+The definition stops at `0 / 0` with no rule to apply, a final configuration. This transcript was recorded before the ruling of 2026-11-26, when the fuzz read the mutant's undefined step there as no final configuration, and so took the definition's stop for an end the mutant lacks, a *removed end*.
+That is no kill: the mutant's division rule applies at `0 / 0` and its result `0 /Int 0` has no value, and a rule enters the theory restricted to the instances whose result has a value (the result restriction, `kk:t02-step-successors` `[ruling.kore]` (3)), so in the mutant the configuration holding `0 / 0` exists and has no successor either. Rewriting goes no further there, as at a final configuration (`kk:t06-final-configuration`). Both definitions end at that configuration, so the fuzz now compares the mutant's undefined step as an end and proposes no such candidate; this changes what an existing differential verdict means, by design. A mutant whose run ends, defined or not, at another configuration than the definition's is still killed.
+A *removed end* is a final configuration the definition reaches and the mutant cannot; an *added end* is one the mutant reaches and the definition cannot.
 `confirmation` is kink's own `run`, made on the flow with this program as its only program: it killed the mutation.
 `program.fragment` holds the `[[program]]` table to append (shown for the next example).
 
@@ -533,13 +535,13 @@ Use `krust fuzz` when kink does not admit the definition, when you have a mutant
 It needs both definitions compiled with `krust kcompile`, the program, and a campaign file holding the holes (the same keys as a template's) and, optionally, the target and options ([Command line](../crates/k-rust-fuzz/README.md#command-line)).
 By default it follows one path of each run (k-rust's first applicable rule at each step; for a kill, the mutant's, while the definition always runs on all paths); `--all-paths` explores every path, as `kink-flow fuzz` does.
 
-The fixture `crates/k-rust-fuzz/tests/data/imp-diff` holds the same IMP and the `div-guard-dropped` mutant as a K file:
+The fixture `crates/k-rust-fuzz/tests/data/imp-diff` holds the same IMP and some of its mutants as K files. `div-guard-dropped` is no kill here, for the reason above (both definitions end where the program divides by zero), so the example kills `and-true-ignores-rhs`, which rewrites `true && B` to `true` whatever `B` is:
 
 ```sh
 cp -r crates/k-rust-fuzz/tests/data/imp-diff /tmp/fuzz-krust
 cd /tmp/fuzz-krust
 krust kcompile imp.k -m IMP -o imp-kompiled
-krust kcompile imp-div-guard-dropped.k -m IMP -o mutant-kompiled
+krust kcompile imp-and-true-ignores-rhs.k -m IMP -o mutant-kompiled
 cat > primes.toml <<'EOF'
 definition = "imp-kompiled"
 program = "primes.imp"
@@ -582,13 +584,13 @@ krust fuzz --campaign primes.toml --mutant mutant-kompiled --witness witness.jso
 
 ```text
 witness found
-cases: 2, work: 3254 (hit 1, miss 1)
+cases: 25, work: 11122 (hit 1, miss 19, stuck 5)
 shrunk witness:
-  M = 0
+  M = 1
   N = 0
-  I = 0
+  I = 1
   T = 0
-kill: removed end (the baseline reaches an end the mutant cannot)
+kill: added end (the mutant reaches an end the baseline cannot)
 ```
 
 The summary goes on with the program, each side's ends as K text, and a `krust krun` line per side that re-runs it. `--json` prints the report instead, and `--report FILE` writes it.
@@ -635,7 +637,7 @@ witness found
 target rule: imp.k:52 unique id aad2bcfd509bccd60d7e25b0eec1c400a385c8a8ddd49c668f15f83eeac44567
 ```
 
-A rule witness becomes a test only when its program ends cleanly: `--run-to-completion` asks for a natural end, and by default also that the end be data; `--comparable` asks for every path to end in data or in an undefined step from a configuration that exists, in a definition with data, as kink requires.
+A rule witness becomes a test only when its program ends cleanly: `--run-to-completion` asks for a natural end, and by default also that the end be data; `--comparable` asks for every path to end in data, the configuration before an undefined step included, which is an end with no successor; kink also accepts an undefined step from a configuration that exists but is not data, so this is the stricter reading.
 
 ### Not comparable, and naming findings
 

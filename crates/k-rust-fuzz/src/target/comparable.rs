@@ -28,10 +28,7 @@
 //! - A pattern hit under `query-confirmable` is judged against the whole hit run
 //!   ([`ResolvedTarget::confirmable`]), at `final` and at `any-state`.
 
-use k_rust::{
-    backend::{CancellationToken, HaltReasonOutput},
-    kore::ast::Pattern as KorePattern,
-};
+use k_rust::{backend::CancellationToken, kore::ast::Pattern as KorePattern};
 
 use super::{Judgement, Resolved, ResolvedTarget};
 use crate::{
@@ -251,23 +248,15 @@ fn comparability(
 }
 
 /// [`end_conditions`] of `result`, with the data judgement made on `executor` for every end the
-/// run did not judge (a case whose target reads no data end), and whether the definition has
-/// data ([`CaseResult::definition_data`]) when the run did not judge it and some leaf is an
-/// undefined step, so that P3 is read on every end and undefined step.
+/// run did not judge (a case whose target reads no data end), an undefined step's included
+/// ([`crate::exec::LeafReport::is_compared_end`]), so that P3 is read on every end.
 fn conditions_here(executor: &mut Executor, result: &CaseResult) -> Vec<ComparableCondition> {
-    let unjudged = |leaf: &crate::exec::LeafReport| leaf.data_end.is_none() && leaf.is_end();
-    let definition_unjudged = result.definition_data.is_none()
-        && result
-            .leaves
-            .iter()
-            .any(|leaf| leaf.halt == HaltReasonOutput::Trivial);
-    if !definition_unjudged && !result.leaves.iter().any(unjudged) {
+    let unjudged =
+        |leaf: &crate::exec::LeafReport| leaf.data_end.is_none() && leaf.is_compared_end();
+    if !result.leaves.iter().any(unjudged) {
         return end_conditions(result);
     }
     let mut judged = result.clone();
-    if definition_unjudged {
-        judged.definition_data = Some(executor.has_data());
-    }
     for leaf in &mut judged.leaves {
         if unjudged(leaf) {
             leaf.data_end = Some(executor.is_data_here(&leaf.state));

@@ -3,7 +3,7 @@
 //!
 //! kink compares a program's ends only when its all-paths run is *comparable*: complete (every
 //! leaf an end or an undefined step, no bound, stop or timeout), decided, every end's term a
-//! value (an undefined step's configuration need only exist, in a definition with data), with
+//! value, with
 //! no diagnostic of any kind on any leaf (`kink-native` `bridge.rs`, a diagnosed leaf is `BackendLimit`), and no stack stop, chosen value, contradicted claim, allowance
 //! refusal or unsupported hook in the run or the definition's load. kink's query confirms a pattern hit only on a match with no
 //! diagnostic on the match or on the matching state, whose facts include those of converging
@@ -16,17 +16,18 @@
 //!   all-paths run (conditions P1 to P5, and `smtUnknowns`, P8, which kink reports but the
 //!   fuzz's determinism contract refuses). P3, every end's term a value, is judged by k-rust's
 //!   data judgement ([`super::LeafReport::data_end`], `BackendDefinition::is_data`) on every end
-//!   (`stuck` leaf): two ends are compared by their terms, which is sound only for terms that
-//!   denote themselves and differ from every other value (an irreducible application such as
-//!   `g(3)` may equal another term in another theory of `g`). An undefined step is no end, its
-//!   term is never compared, and P2 already asks that its configuration be decided and exist
-//!   (`ground_defined`). Its claim that no rule gives that configuration a defined successor
-//!   rests on constructors and collections being distinct normal forms, which is the
-//!   definition's meaning only when the definition has data
-//!   ([`super::CaseResult::definition_data`]: its full critical-pair check reports no finding
-//!   the campaign's assumed names leave unassumed); so P3 refuses a decided undefined step of a
-//!   definition without data, as the differential judge's complete run does. On an undefined
-//!   step, `end-not-data` thus means that the definition has no data. kink judges P3 by its
+//!   (a `stuck` leaf, a leaf at the campaign's stop, or an undefined step,
+//!   [`super::LeafReport::is_compared_end`]): two ends are compared by their terms, which is
+//!   sound only for terms that denote themselves and differ from every other value (an
+//!   irreducible application such as `g(3)` may equal another term in another theory of `g`).
+//!   An undefined step's configuration exists and has no successor, so the differential
+//!   compares it as an end (`target::differential`, "What an end is"), and P3 asks of it what it
+//!   asks of a `stuck` leaf: its term is data. In a definition without data
+//!   ([`super::CaseResult::definition_data`]) no term is data, so this refuses every decided end
+//!   there, an undefined step's among them, whose claim that no rule gives its configuration a
+//!   successor rests on constructors and collections being distinct normal forms. This is
+//!   stricter than kink, which takes an undefined step for no end and asks only that its
+//!   configuration exist; the stricter reading is safe here (below). kink judges P3 by its
 //!   own TV-01, which reaches the fuzz through kink (FZ-COMPARABLE-B). Its refusals include those of the differential
 //!   judge's complete run (`target::differential`), except the fuzz's own judgements of a leaf
 //!   (a target's undecided match, an undecided natural end), which are no k-rust facts.
@@ -181,14 +182,11 @@ pub enum ComparableCondition {
     UndecidedPredicate,
     /// P1: a leaf carries an `unsupported-hook-unevaluated` diagnostic, likewise.
     UnsupportedHookUnevaluated,
-    /// P3: a decided end (`stuck`) whose term is not data
-    /// ([`super::LeafReport::data_end`]): it may not denote itself, or may equal another value,
-    /// so it cannot be compared by its term. It comes after the diagnostics, which often say why
-    /// an application stayed unevaluated. Every end of a definition whose full critical-pair
-    /// check reports a finding is not data. Also a decided undefined step (`trivial`) of a
-    /// definition without data ([`super::CaseResult::definition_data`]), whose term is never
-    /// compared: on an undefined step it means that the definition has no data, so its claim
-    /// that no rule gives its configuration a defined successor is not shown.
+    /// P3: a decided end (`stuck`, at the campaign's stop, or an undefined step, `trivial`) whose
+    /// term is not data ([`super::LeafReport::data_end`]): it may not denote itself, or may
+    /// equal another value, so it cannot be compared by its term. It comes after the
+    /// diagnostics, which often say why an application stayed unevaluated. Every end of a
+    /// definition whose full critical-pair check reports a finding is not data.
     EndNotData,
     /// P8: the solver answered `unknown` in the run or in a leaf's matching. Not a kink
     /// condition; the fuzz's determinism contract refuses it.
@@ -274,9 +272,8 @@ impl ComparableCondition {
 /// `result` fails, sorted, each once; empty when `result` is a comparable run of every path.
 /// `result` must be an all-paths run without terminal rules for the answer to be about the
 /// program: a one-path run or one stopped by the target's rule is not the program's run. P3 reads
-/// each decided end's [`super::LeafReport::data_end`] and, when a decided undefined step is
-/// among the leaves, [`CaseResult::definition_data`], so `result` must carry the data
-/// judgement; a decided end or undefined step without it counts as not data.
+/// each decided end's [`super::LeafReport::data_end`], an undefined step's included, so
+/// `result` must carry the data judgement; a decided end without it counts as not data.
 #[must_use]
 pub fn end_conditions(result: &CaseResult) -> Vec<ComparableCondition> {
     use ComparableCondition as C;
@@ -321,7 +318,7 @@ pub fn end_conditions(result: &CaseResult) -> Vec<ComparableCondition> {
         conditions.extend(halt_condition(leaf));
         conditions.extend(leaf.unclean.iter().filter_map(unclean_condition));
         conditions.extend(leaf.diagnostics.iter().map(|kind| kind.condition()));
-        if not_data(leaf) || step_without_data(result, leaf) {
+        if not_data(leaf) {
             conditions.push(C::EndNotData);
         }
     }
@@ -383,22 +380,11 @@ pub fn query_conditions(result: &CaseResult, term_conjunction: bool) -> Vec<Comp
     conditions
 }
 
-/// P3 on `leaf`: it is an end (`stuck`, or at the campaign's stop) whose state was decided
-/// ([`decided`]) and whose term is not shown to be data. An undefined step (`trivial`) is no end
-/// and its term is never compared ([`step_without_data`]).
+/// P3 on `leaf`: it is an end (`stuck`, at the campaign's stop, or an undefined step,
+/// [`super::LeafReport::is_compared_end`]) whose state was decided ([`decided`]) and whose term
+/// is not shown to be data.
 fn not_data(leaf: &super::LeafReport) -> bool {
-    leaf.is_end() && decided(leaf) && leaf.data_end != Some(true)
-}
-
-/// P3 on `leaf`, an undefined step of `result`: it is decided ([`decided`]), and its definition
-/// is not shown to have data ([`CaseResult::definition_data`]). An undefined step is judged by
-/// the existence of its pre-step configuration, which P2 reads on every leaf; its claim that no
-/// rule gives that configuration a defined successor rests on constructors and collections being
-/// distinct normal forms, which is the definition's meaning only when it has data.
-fn step_without_data(result: &CaseResult, leaf: &super::LeafReport) -> bool {
-    matches!(leaf.halt, HaltReasonOutput::Trivial)
-        && decided(leaf)
-        && result.definition_data != Some(true)
+    leaf.is_compared_end() && decided(leaf) && leaf.data_end != Some(true)
 }
 
 /// Whether `leaf`'s state was decided: it internalized, with no constraint and no variable
@@ -720,67 +706,54 @@ mod tests {
         );
     }
 
-    /// P3 (kink27 FUZZ-UNDEF-P3): an undefined step is no end and its term is never compared,
-    /// so whether its term is data does not matter; in a definition with data (the `result`
-    /// helper's `definition_data: Some(true)`) it needs only to be decided and to exist, which P2
-    /// reads on every leaf.
+    /// P3 on an undefined step (ruling of 2026-11-26): its configuration exists and has no
+    /// successor, so it is compared by its term as a `stuck` end is, and refused `end-not-data`
+    /// exactly when a `stuck` end at the same configuration would be: by its own data judgement,
+    /// which `is_data` never makes `true` in a definition without data, whatever the definition's
+    /// `definition_data` says. An undecided or not ceil-free one is named by P2, as an end is.
     #[test]
-    fn an_undefined_step_needs_only_to_exist_and_be_decided() {
-        for data_end in [Some(false), None] {
-            let mut step = leaf(HaltReasonOutput::Trivial, vec![UncleanReason::Halt]);
-            step.data_end = data_end;
-            assert_eq!(
-                end_conditions(&result(vec![end(), step.clone()])),
-                [],
-                "{data_end:?}"
-            );
-            step.unclean = vec![UncleanReason::Halt, UncleanReason::NotCeilFree(None)];
-            assert_eq!(
-                end_conditions(&result(vec![end(), step.clone()])),
-                [C::NotCeilFree],
-                "{data_end:?}"
-            );
-            step.unclean = vec![UncleanReason::Halt, UncleanReason::Undecided];
-            assert_eq!(
-                end_conditions(&result(vec![end(), step])),
-                [C::UndecidedState],
-                "{data_end:?}"
-            );
-        }
-    }
-
-    /// P3 (kink27 FUZZ-UNDEF-P3 fix round 1): a decided undefined step's claim that no rule gives
-    /// its configuration a defined successor rests on constructors and collections being distinct
-    /// normal forms, which is the definition's meaning only when it has data, so a decided
-    /// undefined step of a definition without data, or not shown to have data, is refused
-    /// `end-not-data`; an undecided one is named by P2 alone.
-    #[test]
-    fn an_undefined_step_of_a_definition_without_data_refuses_comparability() {
-        for definition_data in [Some(false), None] {
-            let step = || leaf(HaltReasonOutput::Trivial, vec![UncleanReason::Halt]);
-            let run = CaseResult {
-                definition_data,
-                ..result(vec![step()])
-            };
-            assert_eq!(end_conditions(&run), [C::EndNotData], "{definition_data:?}");
-            let mut undecided = step();
-            undecided.unclean.push(UncleanReason::Undecided);
-            let run = CaseResult {
-                definition_data,
-                ..result(vec![undecided])
-            };
-            assert_eq!(
-                end_conditions(&run),
-                [C::UndecidedState],
-                "{definition_data:?}"
-            );
-            // An end is judged by its own data judgement alone, which `is_data` never makes
-            // `true` in a definition without data.
-            let run = CaseResult {
-                definition_data,
-                ..result(vec![end()])
-            };
-            assert_eq!(end_conditions(&run), [], "{definition_data:?}");
+    fn an_undefined_step_is_compared_by_its_term_as_an_end_is() {
+        for definition_data in [Some(true), Some(false), None] {
+            for data_end in [Some(true), Some(false), None] {
+                let mut step = leaf(HaltReasonOutput::Trivial, vec![UncleanReason::Halt]);
+                step.data_end = data_end;
+                let mut stuck = end();
+                stuck.data_end = data_end;
+                let expected: &[C] = if data_end == Some(true) {
+                    &[]
+                } else {
+                    &[C::EndNotData]
+                };
+                for leaf in [step.clone(), stuck.clone()] {
+                    let run = CaseResult {
+                        definition_data,
+                        ..result(vec![end(), leaf])
+                    };
+                    assert_eq!(
+                        end_conditions(&run),
+                        expected,
+                        "{definition_data:?} {data_end:?}"
+                    );
+                }
+                // P2 names a state that is not decided or not shown to exist, beside P3 on a
+                // decided one, alike for both.
+                for (reason, condition) in [
+                    (UncleanReason::NotCeilFree(None), C::NotCeilFree),
+                    (UncleanReason::Undecided, C::UndecidedState),
+                ] {
+                    let mut step = step.clone();
+                    step.unclean = vec![UncleanReason::Halt, reason.clone()];
+                    let mut stuck = stuck.clone();
+                    stuck.unclean = vec![reason];
+                    let conditions = end_conditions(&result(vec![end(), step]));
+                    assert!(conditions.contains(&condition), "{conditions:?}");
+                    assert_eq!(
+                        conditions,
+                        end_conditions(&result(vec![end(), stuck])),
+                        "{data_end:?}"
+                    );
+                }
+            }
         }
     }
 

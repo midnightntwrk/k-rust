@@ -1072,7 +1072,7 @@ command = "kompile --backend haskell t112-prio-owise-written-rejected.k -o out"
 files = ["t112-prio-owise-written-rejected.k"]
 file_sha256 = ["8e0058c04ef013b93761fcd4e3d835459911f627f3fc77677331d3b7552479de"]
 exit = 113
-definition_kore_sha256 = "9b2321902a05ce7b4bd87b43ed42c84ae91886488467e1efb5a84ed6ebdba241"
+definition_kore_sha256 = ""
 wall_s = 8.0
 peak_kib = 443720
 messages = "kore-exec: [199624] Error (ErrorException):\n    An axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 40},Owise {isOwise = True},NotSimplification) Please report this error.\n    CallStack (from HasCallStack):\n      error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n      getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nAn axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 40},Owise {isOwise = True},NotSimplification) Please report this error.\nCallStack (from HasCallStack):\n  error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n  getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT112-PRIO-OWISE-WRITTEN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T112-PRIO-OWISE-WRITTEN-REJECTED as default.\n"
@@ -1652,7 +1652,7 @@ command = "kompile --backend haskell t227-all-path-module.k -o out"
 files = ["t227-all-path-module.k"]
 file_sha256 = ["756aeadccad9cc9e3a5fd9e726fa5755919113b818a85f8115eb1d72848e77d6"]
 exit = 113
-definition_kore_sha256 = "dad2d2bf4c4ce9e2122ea24a7d045fe991cb3cceb3fff507d8ca3d5b0eb865fd"
+definition_kore_sha256 = ""
 wall_s = 4.4
 peak_kib = 419036
 messages = "kore-exec: [17349] Error (ErrorParse):\n    definition.kore:635:3: unexpected token TokenLeftBracket\n\ndefinition.kore:635:3: unexpected token TokenLeftBracket\n\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT227-ALL-PATH-MODULE-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T227-ALL-PATH-MODULE as default.\n"
@@ -2413,7 +2413,7 @@ command = "kompile --backend haskell t362-eq-arg-not-rejected.k -o out"
 files = ["t362-eq-arg-not-rejected.k"]
 file_sha256 = ["9c11a31071eb3a20cb9215e3bbd44e7fb58493f1c5cbac84b62ed3d78dbab273"]
 exit = 113
-definition_kore_sha256 = "795cf4921ec9b6ff22bd135e6760e1fc36a6914334c4d4de29719fa32e46bb8f"
+definition_kore_sha256 = ""
 wall_s = 3.5
 peak_kib = 456224
 messages = "kore-exec: [50622] Error (ErrorVerify):\n    Error:\n      module 'T362-EQ-ARG-NOT-REJECTED':\n      axiom declaration:\n      (definition.kore 1416:18):\n        Found invalid subterm in argument of function equation:\n            \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))\n        The equation that the above occurs in is:\n            requires:\n                \\top{_}()\n            argument:\n                \\in{SortInt{}, _}(X0:SortInt{}, \\not{SortInt{}}(\\dv{SortInt{}}(\"0\")))\n            antiLeft:\n                \n            left:\n                Lblf{}(X0:SortInt{})\n            right:\n                \\dv{SortInt{}}(\"1\")\n            ensures:\n                \\top{_}()\nError:\n  module 'T362-EQ-ARG-NOT-REJECTED':\n  axiom declaration:\n  (definition.kore 1416:18):\n    Found invalid subterm in argument of function equation:\n        \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))\n    The equation that the above occurs in is:\n        requires:\n            \\top{_}()\n        argument:\n            \\in{SortInt{}, _}(X0:SortInt{}, \\not{SortInt{}}(\\dv{SortInt{}}(\"0\")))\n        antiLeft:\n            \n        left:\n            Lblf{}(X0:SortInt{})\n        right:\n            \\dv{SortInt{}}(\"1\")\n        ensures:\n            \\top{_}()\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT362-EQ-ARG-NOT-REJECTED-SYNTAX in definition.  Use --syntax-module to specify\none. Using T362-EQ-ARG-NOT-REJECTED as default.\n"
@@ -2426,7 +2426,7 @@ command = "kompile --backend haskell t363-simp-lhs-floor-rejected.k -o out"
 files = ["t363-simp-lhs-floor-rejected.k"]
 file_sha256 = ["5b95c7d59f2d9985c6b082cd5779b18b8c281fcc51bc2a285db8a1948bb70f1e"]
 exit = 113
-definition_kore_sha256 = "b6a8789bdf604a1c004ed32b35e5a92c4b8a1d7edc5f929bc02c2455d0f2aabd"
+definition_kore_sha256 = ""
 wall_s = 3.6
 peak_kib = 428812
 messages = "kore-exec: [98256] Error (ErrorVerify):\n    Error:\n      module 'T363-SIMP-LHS-FLOOR-REJECTED':\n      axiom declaration:\n      (definition.kore 618:24):\n        Unsupported LHS of equation:\n        \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))\nError:\n  module 'T363-SIMP-LHS-FLOOR-REJECTED':\n  axiom declaration:\n  (definition.kore 618:24):\n    Unsupported LHS of equation:\n    \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))\nCreated bug report: kore-exec.tar.gz\n[Warning] Compiler: Variable 'X' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.A0JfLAO590/t363-simp-lhs-floor-rejected.k)\n\tLocation(6,17,6,18)\n\t6 |\t  rule #Floor(f(X)) => #Top [simplification]\n\t  .\t                ^\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT363-SIMP-LHS-FLOOR-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T363-SIMP-LHS-FLOOR-REJECTED as default.\n"
@@ -2504,7 +2504,7 @@ command = "kompile --backend haskell t369-rule-owise-prio200-sibling-rejected.k 
 files = ["t369-rule-owise-prio200-sibling-rejected.k"]
 file_sha256 = ["8f3585e73f222c7d93736b2b18cff5ba6b94fba4107491b43fd78d09e9290552"]
 exit = 113
-definition_kore_sha256 = "0075610f3294f2cbb8bbe9d61eda9ff04866f6d1cae04f4f1f7597e9bbdae399"
+definition_kore_sha256 = ""
 wall_s = 3.5
 peak_kib = 457528
 messages = "kore-exec: [126609] Error (ErrorException):\n    An axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.\n    CallStack (from HasCallStack):\n      error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n      getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nAn axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.\nCallStack (from HasCallStack):\n  error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n  getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT369-RULE-OWISE-PRIO200-SIBLING-REJECTED-SYNTAX in definition.  Use\n--syntax-module to specify one. Using T369-RULE-OWISE-PRIO200-SIBLING-REJECTED\nas default.\n"
@@ -2627,3 +2627,191 @@ definition_kore_sha256 = ""
 wall_s = 2.4
 peak_kib = 465116
 messages = "[Error] Compiler: Found variable Y on right hand side of rule, not bound on\nleft hand side. Did you mean \"?Y\"?\n\tSource(/tmp/tmp.d8viVFrwSj/t93-rhs-unbound-variable.k)\n\tLocation(6,22,6,23)\n\t6 |\t  rule <k> a(X) => b(Y) ... </k> requires X >Int 0\n\t  .\t                     ^\n[Warning] Compiler: Variable 'Y' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.d8viVFrwSj/t93-rhs-unbound-variable.k)\n\tLocation(6,22,6,23)\n\t6 |\t  rule <k> a(X) => b(Y) ... </k> requires X >Int 0\n\t  .\t                     ^\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT93-RHS-UNBOUND-VARIABLE-SYNTAX in definition.  Use --syntax-module to specify\none. Using T93-RHS-UNBOUND-VARIABLE as default.\n"
+
+[[entry]]
+id = "t398-hooked-algebraic-attribute"
+dir = "texts/t398-hooked-algebraic-attribute"
+key = "8fb67bdae9001bb85fbbd4db18b85121bf8bdffb2a6a7e5d36c32723dcaeae62"
+command = "kompile --backend haskell t398-hooked-algebraic-attribute.k -o out"
+files = ["t398-hooked-algebraic-attribute.k"]
+file_sha256 = ["a1479544765992bad7b879268df830af9b2db2c74f97cb51e0483dad49c022bc"]
+exit = 0
+definition_kore_sha256 = "a6fa82ffa7a9ca759db4ec6e0d3d820fe5c65cacdd38fa0e392504d8e4380caa"
+wall_s = 2.2
+peak_kib = 487232
+
+[[entry]]
+id = "t396-ctor-attribute-alone"
+dir = "texts/t396-ctor-attribute-alone"
+key = "b763525138d163b5b607ab8e15eb3d9c658397ac941d1bbfa3719c2b2f7eddab"
+command = "kompile --backend haskell t396-ctor-attribute-alone.k -o out"
+files = ["t396-ctor-attribute-alone.k"]
+file_sha256 = ["19cf03445c8b83517d977d11bd7202681291ab135eacef1c002b899a3563e14a"]
+exit = 0
+definition_kore_sha256 = "66335da887ff5beebdecb71694373a41b487de6b2c0cf0591319316ed3e42976"
+wall_s = 2.1
+peak_kib = 488796
+
+[[entry]]
+id = "t397-functional-attribute-alone"
+dir = "texts/t397-functional-attribute-alone"
+key = "f2f96594b14d525e07f629cd6bf54e4e353e2bbed1373f06f436163a9903d2d2"
+command = "kompile --backend haskell t397-functional-attribute-alone.k -o out"
+files = ["t397-functional-attribute-alone.k"]
+file_sha256 = ["bcc4a4949e03bb8115b4432ed6029c48e6b387d69758a4cdbb0d551e2944943f"]
+exit = 0
+definition_kore_sha256 = "817220c5555ddbef45e50f5e3eb839748b45db05c970af84dcafe9378d3dcc63"
+wall_s = 2.1
+peak_kib = 437036
+
+[[entry]]
+id = "t428-token-two-prec"
+dir = "texts/t428-token-two-prec"
+key = "0a1f54ed4212d9a9512fd8e266970b7d8474411bd5046f08683cd1dd31554be0"
+command = "kompile --backend haskell t428-token-two-prec.k -o out"
+files = ["t428-token-two-prec.k"]
+file_sha256 = ["f93404709e27d1fd8c7086fe3213f1138ce0e730c29ef2499dde8b33fe80792c"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.1
+peak_kib = 353064
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406/include/kframework/builtin/domains.md)\n\tLocation(1210,18,1210,52)\n\t1210 |\t  syntax Int ::= r\"[0-9]+\" [prefer, token, prec(2)]\n\t     .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT428-TOKEN-TWO-PREC-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T428-TOKEN-TWO-PREC as default.\n"
+
+[[entry]]
+id = "t429-token-two-prec-int-syntax"
+dir = "texts/t429-token-two-prec-int-syntax"
+key = "78b137c1387aba7faa53e8858be5c2df97b284b2b4842bc5b7d2159e00e02eb1"
+command = "kompile --backend haskell t429-token-two-prec-int-syntax.k -o out"
+files = ["t429-token-two-prec-int-syntax.k"]
+file_sha256 = ["26189c2eca4d05043128bb1e7ef72f5af0dbb3f7a480ad9a1cb0c81db0cc49c9"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.0
+peak_kib = 365940
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406/include/kframework/builtin/domains.md)\n\tLocation(1210,18,1210,52)\n\t1210 |\t  syntax Int ::= r\"[0-9]+\" [prefer, token, prec(2)]\n\t     .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT429-TOKEN-TWO-PREC-INT-SYNTAX-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T429-TOKEN-TWO-PREC-INT-SYNTAX as default.\n"
+
+[[entry]]
+id = "t430-literal-two-prec"
+dir = "texts/t430-literal-two-prec"
+key = "7c64c06bd0ff9d4be000457d5f4cb4537aa11400ffe6d4333feb7146f155f488"
+command = "kompile --backend haskell t430-literal-two-prec.k -o out"
+files = ["t430-literal-two-prec.k"]
+file_sha256 = ["3b17bc790e48cbaa51d30132f8c3f3e7583cb377929d1dce3caa2ef51e7b2494"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.0
+peak_kib = 350984
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/tmp/tmp.cY9d3P2Jj9/t430-literal-two-prec.k)\n\tLocation(4,18,4,40)\n\t4 |\t  syntax Bar ::= \"abc\" [token, prec(2)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT430-LITERAL-TWO-PREC-SYNTAX in definition.  Use --syntax-module to specify\none. Using T430-LITERAL-TWO-PREC as default.\n"
+
+[[entry]]
+id = "t431-literal-keyword-and-token"
+dir = "texts/t431-literal-keyword-and-token"
+key = "4e0a9a38808f336dd8cdb721b10dff8f9c68a9eba6eb6ab6e8d019d1db0d2f0c"
+command = "kompile --backend haskell t431-literal-keyword-and-token.k -o out"
+files = ["t431-literal-keyword-and-token.k"]
+file_sha256 = ["4933f4b04f9624a6441742f358364ca0c0a36d5c2d012d1e4996d675504724b6"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.0
+peak_kib = 331236
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/tmp/tmp.vw3HI4rihc/t431-literal-keyword-and-token.k)\n\tLocation(4,18,4,40)\n\t4 |\t  syntax Foo ::= \"abc\" [token, prec(1)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT431-LITERAL-KEYWORD-AND-TOKEN-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T431-LITERAL-KEYWORD-AND-TOKEN as default.\n"
+
+[[entry]]
+id = "t432-literal-before-regex"
+dir = "texts/t432-literal-before-regex"
+key = "e914f0d79449dff2a1dc3f09367b11931d56002f33117bf554929953f38a39f7"
+command = "kompile --backend haskell t432-literal-before-regex.k -o out"
+files = ["t432-literal-before-regex.k"]
+file_sha256 = ["71a8746202fffeb99a7712f3b4f83ab528faa87ac132957308fc0b9b097b3dad"]
+exit = 0
+definition_kore_sha256 = "0d234be5e4cae7b29d7748a30b3f7d4a0ce1c371f2db32b0e340f55527e7dd69"
+wall_s = 2.0
+peak_kib = 387436
+
+[[entry]]
+id = "t433-literal-own-prec-before-regex"
+dir = "texts/t433-literal-own-prec-before-regex"
+key = "65c55cdc769d1e1a67c7d3c2c26c603db775d5014e6fdb740bedebe74304e167"
+command = "kompile --backend haskell t433-literal-own-prec-before-regex.k -o out"
+files = ["t433-literal-own-prec-before-regex.k"]
+file_sha256 = ["9b537bc3b4129cf879eb03cc087fe98cc7ba5c0403fa4f070d260365f152acea"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.1
+peak_kib = 336064
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/tmp/tmp.kHep3kLJbr/t433-literal-own-prec-before-regex.k)\n\tLocation(4,17,4,39)\n\t4 |\t  syntax Kw ::= \"abc\" [token, prec(1)]\n\t  .\t                ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT433-LITERAL-OWN-PREC-BEFORE-REGEX-SYNTAX in definition.  Use --syntax-module\nto specify one. Using T433-LITERAL-OWN-PREC-BEFORE-REGEX as default.\n"
+
+[[entry]]
+id = "t434-literal-equal-prec-regex"
+dir = "texts/t434-literal-equal-prec-regex"
+key = "ed0db4c781176abb448ac977eb9e6ecd43f02bf7945dbecc42aa4ad69eba91c5"
+command = "kompile --backend haskell t434-literal-equal-prec-regex.k -o out"
+files = ["t434-literal-equal-prec-regex.k"]
+file_sha256 = ["20116854eed7016d483edadce214d3bf1da64d0b12cc0f7222d851c88b90974b"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.0
+peak_kib = 332300
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/tmp/tmp.KynfcDAerU/t434-literal-equal-prec-regex.k)\n\tLocation(4,17,4,39)\n\t4 |\t  syntax Kw ::= \"abc\" [token, prec(2)]\n\t  .\t                ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT434-LITERAL-EQUAL-PREC-REGEX-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T434-LITERAL-EQUAL-PREC-REGEX as default.\n"
+
+[[entry]]
+id = "t435-literal-rule-view"
+dir = "texts/t435-literal-rule-view"
+key = "2907469e0c0f8644b513615290dab12cd04cd55d87b97277e7278423fd60403d"
+command = "kompile --backend haskell t435-literal-rule-view.k -o out"
+files = ["t435-literal-rule-view.k"]
+file_sha256 = ["9ce0b416e8db2b8b2b248d365b4db3c2b963fe6534502b5ca50694024f559e37"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.0
+peak_kib = 332920
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/tmp/tmp.vf83egWg7v/t435-literal-rule-view.k)\n\tLocation(3,17,3,39)\n\t3 |\t  syntax Kw ::= \"abc\" [token, prec(1)]\n\t  .\t                ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT435-LITERAL-RULE-VIEW-SYNTAX in definition.  Use --syntax-module to specify\none. Using T435-LITERAL-RULE-VIEW as default.\n"
+
+[[entry]]
+id = "t436-nontoken-prec"
+dir = "texts/t436-nontoken-prec"
+key = "f24b6170e3d460f51e1304b0f4af052eaf0938447c53e42152fa17d03587a145"
+command = "kompile --backend haskell t436-nontoken-prec.k -o out"
+files = ["t436-nontoken-prec.k"]
+file_sha256 = ["d6f9c66560a3fd9ebc4bbc3e90511c2d0165bb608ee7367f4102180885fa4a51"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 1.1
+peak_kib = 312068
+messages = "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(/tmp/tmp.qemSc7FBNR/t436-nontoken-prec.k)\n\tLocation(4,18,4,37)\n\t4 |\t  syntax Bar ::= \"ab\" \"!\" [prec(-1)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT436-NONTOKEN-PREC-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T436-NONTOKEN-PREC as default.\n"
+
+[[entry]]
+id = "t437-lexemes-in-rule-view"
+dir = "texts/t437-lexemes-in-rule-view"
+key = "8f9063da1636b7799da14221bcc72464960bfef7c49fe21f76bd08f6aa535383"
+command = "kompile --backend haskell t437-lexemes-in-rule-view.k -o out"
+files = ["t437-lexemes-in-rule-view.k"]
+file_sha256 = ["d6573a6bf997891bfb306cca3291855dab3d90413869cd9c23656a053375df29"]
+exit = 0
+definition_kore_sha256 = "7552c486ee0149bf5f69cd6bba7cf3107d1b7071c56023b071e3bb231861e71a"
+wall_s = 2.0
+peak_kib = 442540
+
+[[entry]]
+id = "t438-id-syntax-program-view"
+dir = "texts/t438-id-syntax-program-view"
+key = "536297e9bacb303ba79e4a12fcf1763fa4b714756dffc95420551354397d4036"
+command = "kompile --backend haskell t438-id-syntax-program-view.k -o out"
+files = ["t438-id-syntax-program-view.k"]
+file_sha256 = ["3ed3248ec4b107ce9568c86f04e6443ae88f3152460fc5ec6e85967010eb03f6"]
+exit = 0
+definition_kore_sha256 = "8f4b9f8fe2f33381d5b5853fff5d72c6df96afd4b7a16c8cf22475fa75ab1ed8"
+wall_s = 2.0
+peak_kib = 459560
+
+[[entry]]
+id = "t440-hookless-token-dv"
+dir = "texts/t440-hookless-token-dv"
+key = "1e95e599b12be0bd62263c51280d81ebd56534bb0c31b90faa4146cd39c68d9a"
+command = "kompile --backend haskell t440-hookless-token-dv.k -o out"
+files = ["t440-hookless-token-dv.k"]
+file_sha256 = ["b31db0836f7d25e351beb274f913bbf0ee2fded340b574a9516a3f24bce045d9"]
+exit = 0
+definition_kore_sha256 = "361dadb1c03aebcda33027f84df40e2bf78466f4aa1bcf5c3e466ab0d227ed89"
+wall_s = 2.7
+peak_kib = 456004

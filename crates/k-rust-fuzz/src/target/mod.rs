@@ -668,8 +668,8 @@ pub(super) fn reached_unfinished_everywhere(
 }
 
 /// Whether no path of `result` ends naturally (FZ-STATESET-MATCH): every leaf is an undefined
-/// step (`trivial`) unclean for nothing but its halt, never a natural end, or a clean `stuck`
-/// leaf whose natural end is decided false, and no run fact lies off the leaves. No leaf is cut,
+/// step (`trivial`) unclean for nothing but its halt, or a clean `stuck` leaf, whose natural end
+/// is decided false, and no run fact lies off the leaves. No leaf is cut,
 /// so every explored path ends at a leaf of the result as its configuration and halt ([`every_leaf_qualifies`]); a `stuck` leaf merges only
 /// with leaves of its configuration whose halt it stands for, and whether a clean stuck leaf is
 /// a natural end is a property of its configuration. So no path, absorbed or not, reached a
@@ -679,8 +679,12 @@ fn no_path_ends_naturally(result: &CaseResult) -> bool {
     !result.leaves.is_empty()
         && !result.run_facts_off_leaves
         && result.leaves.iter().all(|leaf| match leaf.halt {
-            // An undefined step that rests on nothing open: in every model the path ends there.
-            HaltReasonOutput::Trivial => !leaf.unclean_beyond_halt(),
+            // An undefined step that rests on nothing open: in every model the path ends there,
+            // at a configuration with no successor, which is a natural end when it matches the
+            // normal end, as a `stuck` leaf's is (`LeafReport::natural_end`).
+            HaltReasonOutput::Trivial => {
+                !leaf.unclean_beyond_halt() && !leaf.natural_end && !leaf.natural_end_undecided()
+            }
             // A decided abnormal stop: its natural end is refuted, not undecided.
             HaltReasonOutput::Stuck => {
                 leaf.is_clean() && !leaf.natural_end && !leaf.natural_end_undecided()
