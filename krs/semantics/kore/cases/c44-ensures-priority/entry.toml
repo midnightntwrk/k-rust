@@ -8,7 +8,7 @@ rests_on = ["kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t05-rule
 files = ["def.k", "pgm"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives a(0) no successor (user_manual.md:1159-1173, 1722-1724); the axiom kompile writes for the rule of priority 50 has the ensures as a conjunct of its right side (kore.txt:114-116), and read as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), which go steps to, rather than one where a(0) has no successor."
+frontend_difference = "The manual gives a(0) no successor (user_manual.md:1159-1173, 1722-1724); the axiom kompile writes for the rule of priority 50 has the ensures as a conjunct of its right side (kore.txt:114-116), and read alone as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), which go steps to, rather than one where a(0) has no successor. Besides, the axiom of the rule of priority 60 names no other rule and carries its priority only as its attribute (kore.txt:120-126), so as written it makes c(0) a successor of a(0). The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps a(0) a configuration with no successor by the rule of priority 50, and its priority restriction (1) guards the rule of priority 60 by the first's App', which holds a(0), so the theory gives a(0) no successor ([ruling.kore])."
 
 [ruling]
 status = "settled"

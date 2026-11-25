@@ -8,7 +8,7 @@ rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-i
 files = ["def.k", "pgm"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives go(1 |-> 2) no successor by the rule for a and the successor b(2) by the other (user_manual.md:1166-1173); the axiom kompile writes for the rule for a has a(M[5]) in its right side (kore.txt:104), empty where M has no key 5, and read as a rewrite axiom it is false in every model where go(1 |-> 2) in the k cell is an element: as written the text has no model holding it, rather than one where it has the one successor b(2)."
+frontend_difference = "The manual gives go(1 |-> 2) no successor by the rule for a and the successor b(2) by the other (user_manual.md:1166-1173); the axiom kompile writes for the rule for a has a(M[5]) in its right side (kore.txt:104), empty where M has no key 5 by the convention of kk:t405-hook-attribute [ruling.kore] (2) with kk:t37-map-lookup-missing, and read alone as a rewrite axiom it is false in every model where go(1 |-> 2) in the k cell is an element: as written the text has no model holding it, rather than one where it has the one successor b(2). The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps it a configuration with no successor by the rule for a, and the rule for b, of the same number, is not guarded by it ([ruling.kore])."
 
 [ruling]
 status = "settled"
@@ -35,7 +35,7 @@ locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
 quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
 
 [ruling.kore]
-statement = "Each rule is one rewrite axiom, of one priority (kore.txt:98-115). The right side of the rule for a holds the lookup Map:lookup(M, 5) (kore.txt:104), which denotes nothing at M = 1 |-> 2 (kk:t37-map-lookup-missing), so that instance of the axiom holds only where its left side has no element; go is a constructor with a functional axiom (kore.txt:78). The written sentences have no model in which go(1 |-> 2) in the k cell is an element, while the manual's transition gives it the one final configuration b(2)."
+statement = "Each rule is one rewrite axiom, of one priority (kore.txt:98-115). The right side of the rule for a holds the lookup Map:lookup(M, 5) (kore.txt:104), which denotes nothing at M = 1 |-> 2 (kk:t37-map-lookup-missing), so that instance of the axiom holds only where its left side has no element; go is a constructor with a functional axiom (kore.txt:78). The written sentences have no model in which go(1 |-> 2) in the k cell is an element, while the manual's transition gives it the one final configuration b(2). That is the axioms read alone. The theory holds them under the conventions of kk:t02-step-successors [ruling.kore]: by its (3), the result restriction, the axiom for a is guarded by \\ceil of its right side, which at M = 1 |-> 2 holds no element, so that instance asks nothing of go(1 |-> 2), which stays a configuration, with no successor from the rule for a; by its (1) neither axiom is guarded by the other, both being of the number 50. The no-model point is the unrestricted axiom's, recorded as frontend_difference."
 
 [[ruling.kore.basis]]
 source = "kompiled"

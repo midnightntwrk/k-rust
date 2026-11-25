@@ -7,7 +7,7 @@ rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-i
 files = ["def.k", "pgm"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives go(0) no successor by the rule go(I) => out(d(I)) and the three others of its priority (user_manual.md:1166-1173); the axiom kompile writes for that rule has out(d(I)) in its right side (kore.txt:138), and d(0) denotes nothing, so read as a rewrite axiom it is false in every model where go(0) in the k cell is an element: as written the text has no model holding go(0), rather than one where go(0) has the three successors of the other rules."
+frontend_difference = "The manual gives go(0) no successor by the rule go(I) => out(d(I)) and the three others of its priority (user_manual.md:1166-1173); the axiom kompile writes for that rule has out(d(I)) in its right side (kore.txt:138), and d(0) denotes nothing (10 /Int 0 and 10 %Int 0 by the convention of kk:t405-hook-attribute [ruling.kore] (2) with kk:t31-int-division (3)), so read alone as a rewrite axiom it is false in every model where go(0) in the k cell is an element: as written the text has no model holding go(0), rather than one where go(0) has the three successors of the other rules. The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps go(0) a configuration with no successor by that rule, and the three others, of the same number, are not guarded by it ([ruling.kore])."
 
 [ruling]
 status = "settled"
@@ -55,7 +55,7 @@ locator = "k-distribution/include/kframework/builtin/domains.md:2314-2316 (K 7.1
 quote = "`#if #then #else #fi` - polymorphic conditional function. If the first argument evaluates to `true`, the second argument is returned. Otherwise, the third argument is returned."
 
 [ruling.kore]
-statement = "Each rule for go is one rewrite axiom (kore.txt:132-193). The right side of the one for out(d(I)) holds d(I) (kore.txt:138), and d's equation gives d(0) = (10 /Int 0) +Int (10 %Int 0) (kore.txt:209), which denotes nothing, so that instance of the axiom holds only where its left side has no element; go is a constructor with a functional axiom (kore.txt:94). The written sentences have no model in which go(0) in the k cell is an element, while the manual's transition gives go(0) the three successors out(0), false and true."
+statement = "Each rule for go is one rewrite axiom (kore.txt:132-193). The right side of the one for out(d(I)) holds d(I) (kore.txt:138), and d's equation gives d(0) = (10 /Int 0) +Int (10 %Int 0) (kore.txt:209), which denotes nothing, so that instance of the axiom holds only where its left side has no element; go is a constructor with a functional axiom (kore.txt:94). The written sentences have no model in which go(0) in the k cell is an element, while the manual's transition gives go(0) the three successors out(0), false and true. That is the axioms read alone. The theory holds them under the conventions of kk:t02-step-successors [ruling.kore]: by its (3), the result restriction, the axiom for out(d(I)) is guarded by \\ceil of its right side, which at I = 0 holds no element, so that instance asks nothing of go(0), which stays a configuration, with no successor from that rule; by its (1) none of the four axioms for go is guarded by another, all being of the number 50. The no-model point is the unrestricted axiom's, recorded as frontend_difference."
 
 [[ruling.kore.basis]]
 source = "kompiled"
