@@ -68,8 +68,11 @@
 //     configuration's successors differ between them the run ends there, at refused(owisePriority),
 //     the text's open point; where they are the same it goes on, so a text whose results never
 //     depend on the number is read (kk:c61-rule-owise-prio40-only);
-//   - a program is refused before it runs where it is no encoding of a text (a Map or Set pattern
-//     with two frames, an operation code of no hook, an injection along no stated subsort).
+//   - a program is refused before it runs where its definition has an [owise] equation beside an
+//     equation of priority above 200, whose written [owise] premise the encoder does not carry
+//     (refused(owisePriority), "well-formedness"), or where it is no encoding of a text (a Map or
+//     Set pattern with two frames, an operation code of no hook, an injection along no stated
+//     subsort).
 
 module KORE-SYNTAX
   imports INT-SYNTAX
@@ -146,26 +149,48 @@ module KORE
 
   // ---------------------------------------------------------------- well-formedness
   // A program is refused, before its search, for the first fault fault(D, T) finds:
+  //   owisePriority  an [owise] equation beside an equation of the same function of priority
+  //                  above 200. K's text tries the [owise] one first (the settled entry
+  //                  kk:t211-eq-owise-prio250), but its written [owise] premise negates the other
+  //                  equation whatever its number, so the written KORE states the other order
+  //                  (kk:t211-eq-owise-prio250 [ruling.kore]), and a case's end is the meaning of
+  //                  the written KORE. The encoder carries an [owise] equation's premise only
+  //                  through its attribute, so this interpreter can compute K's order alone: the
+  //                  text is refused until the owner decides between the encoder and that rule.
+  //                  The refusal comes before any reading of two marks (below), which such a text
+  //                  may also hold;
   //   colFrames      a Map or Set pattern (a rule's left side, an equation's argument patterns)
   //                  that is not element patterns followed by at most one frame: two frames match
   //                  a union of two maps (sets), which this interpreter does not represent;
   //   hookCode       a hooked symbol whose operation code is the code of no hook (`hookOp`);
   //   injSubsort     an injection inj{A,B} where A < B is not a stated subsort (in the closure of
   //                  the subsorts D states, those into KItem and K included).
-  // These are texts the encoder never writes. The fourth reason, owisePriority, is no fault of the
-  // text and refuses nothing before the search: it ends a run at the step where the readings of an
-  // axiom whose marks state two numbers give two results (`all`, below), the open point of the
-  // entries that rule those marks.
+  // The last three are texts the encoder never writes. owisePriority also ends a run, with no fault
+  // of the text, at the step where the readings of an axiom whose marks state two numbers give two
+  // results (`all`, below), the open point of the entries that rule those marks.
   syntax Why ::= "fine" | "owisePriority" | "colFrames" | "hookCode" | "injSubsort"
   syntax Why ::= fault(Def, Term) [function]
   rule [fault]: fault(def(S, Fs, Rs, U), T)
-    => orW(wfRl(appS(S, U), Rs), orW(wfFn(appS(S, U), Fs), tf(appS(S, U), false, T)))
+    => pick(owiseFn(Fs), owisePriority,
+            orW(wfRl(appS(S, U), Rs), orW(wfFn(appS(S, U), Fs), tf(appS(S, U), false, T))))
   syntax Why ::= pick(Bool, Why, Why) [function]
   rule [pick-yes]: pick(true, W, _) => W
   rule [pick-no]: pick(false, _, W) => W
   syntax Why ::= orW(Why, Why) [function]   // the first fault
   rule [orw-fine]: orW(fine, W) => W
   rule [orw-first]: orW(W, _) => W [owise]
+
+  // an equation of priority above 200, without [owise]
+  syntax Bool ::= past200(Pr, Bool) [function]
+  rule [past-200]: past200(P:Int, false) => P >Int 200
+  rule [past-not]: past200(_, _) => false [owise]
+  syntax Bool ::= owiseFn(Fns) [function]
+  rule [owf-nil]: owiseFn(.Fns) => false
+  rule [owf-cons]: owiseFn(fn(_, Cs, Fs)) => owiseCl(Cs, false, false) orBool owiseFn(Fs)
+  // the equations of one function: an [owise] one (W) beside one of priority above 200 (A)
+  syntax Bool ::= owiseCl(Clauses, Bool, Bool) [function]
+  rule [owc-nil]: owiseCl(.Cls, W, A) => W andBool A
+  rule [owc-cons]: owiseCl(cl(P, O, _, _, _, Cs), W, A) => owiseCl(Cs, W orBool O, A orBool past200(P, O))
 
   // ---------------------------------------------------------------- the readings of the marks
   // An axiom's marks state its number: N for priority(N), 200 for [owise], 50 for neither, and one
@@ -175,8 +200,8 @@ module KORE
   // kk:t424-rewrite-owise-beside-another-priority, kk:t425-eq-owise-beside-another-priority). Each
   // reading gives such an axiom one of the two: priority-attribute, N (the axiom read without
   // [owise]), or priority-owise, 200 (the axiom read as [owise] alone, whose 200 `prio` gives).
-  // An [owise] equation beside one of a number above 200 has the one number 200 and is tried first
-  // (the settled entry kk:t211-eq-owise-prio250), as a rule is (kk:t04-rule-priority-owise).
+  // A rewrite rule above 200 beside an [owise] one is tried after it (kk:t04-rule-priority-owise);
+  // an [owise] equation beside one above 200 is refused before the search ("well-formedness").
   // A reading gives every axiom of the form the number of its mark
   // (kk:t424-rewrite-owise-beside-another-priority [ruling.kore]; kk:t425 for equations): one
   // assignment of numbers for the whole text, not one per axiom. `reads` gives the definition

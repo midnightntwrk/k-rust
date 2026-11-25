@@ -7,6 +7,12 @@ start_sort = "Pgm"
 [inputs]
 PGM = { "$file" = "kore.pgm" }
 
-# The ruling is settled: kore.k's end is done(Fs), Fs its finals.
+# The ruling is unsettled: kore.k's end is done(Fs), Fs the finals of one of its readings,
+# whichever (pattern 1: priority-order; pattern 2: owise-last),
+# or its refusal, by a reason that names the open point of an entry the case rests on (pattern 3: owisePriority).
 [expect]
-ends = ["<k> done(ij(10, 11, ap(3, iv(0) ; .Ts)) ; .Ts) </k>"]
+ends = [
+  "<k> done(ij(10, 11, ap(3, iv(0) ; .Ts)) ; .Ts) </k>",
+  "<k> done(ij(10, 11, ap(3, iv(3) ; .Ts)) ; .Ts) </k>",
+  "<k> refused(owisePriority) </k>",
+]

@@ -12,9 +12,10 @@
 // refused(W). So an end of a run is done(Fs), which has finished: Fs is its answer, the final
 // configurations of the object definition; or refused(W), W kore.k's reason, one declared end below
 // for each reason: colFrames, hookCode and injSubsort, a program refused before its search (kore.k's
-// "well-formedness" section), and owisePriority, a run ended at the step where the readings of an
-// axiom whose marks state two numbers give two results (kore.k's "the readings of the marks"), the
-// text's open point. A path on which some function has no value takes an undefined step and has no
+// "well-formedness" section), and owisePriority, a program refused before its search for an [owise]
+// equation beside one of priority above 200 ("well-formedness"), or a run ended at the step where
+// the readings of an axiom whose marks state two numbers give two results (kore.k's "the readings
+// of the marks"), the text's open point. A path on which some function has no value takes an undefined step and has no
 // end. An end of another form holds no declared end, which kink reports as a gap
 // (`undeclared-end`), a fault of kore.k.
 
@@ -28,7 +29,8 @@ module KORE-FLOW
   rule [finished-not]: finished(_) => false [owise]
 
   // an axiom's marks state two numbers, and a step's result depends on which holds: the text
-  // leaves the run open from there
+  // leaves the run open from there; or an [owise] equation beside one above 200 (kore.k's
+  // "well-formedness")
   syntax Bool ::= refusedOwisePriority(KCell) [function, total, symbol(refusedOwisePriority)]
   rule [refused-owise-priority]: refusedOwisePriority(<k> refused(owisePriority) </k>) => true
   rule [refused-owise-priority-not]: refusedOwisePriority(_) => false [owise]

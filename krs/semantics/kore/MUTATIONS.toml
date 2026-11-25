@@ -21,7 +21,7 @@
 #   collections: a Map, Set or List value is canonical; _Map_ and _Set_ are defined on disjoint maps and sets only; _List_ is total, associative and not commutative; a lookup of a missing key is undefined; a collection is strict in its elements
 #   collection-patterns: a collection pattern of element patterns and at most one frame matches every split of its subject; a rule gives one result for each substitution whose requires holds, an equation the result of the first
 #   cells: a cell collection is a Map from its key cell to its instances
-#   refusal: a program is refused, with its reason, where it is no encoding of a text (a Map or Set pattern with two frames, an operation code of no hook, an injection along no stated subsort); a run ends at refused(owisePriority), the open point, at the first initial term or configuration whose value or successors differ between the numbers of an axiom whose marks state two ([owise] and priority(N), N not 200), and reads on where every reading gives the same
+#   refusal: a program is refused, with its reason, where its definition has an [owise] equation beside one of priority above 200 (whose written premise the encoder does not carry) or where it is no encoding of a text (a Map or Set pattern with two frames, an operation code of no hook, an injection along no stated subsort); a run ends at refused(owisePriority), the open point, at the first initial term or configuration whose value or successors differ between the numbers of an axiom whose marks state two ([owise] and priority(N), N not 200), and reads on where every reading gives the same
 #
 # No mutation breaks `total`: it has no rule of its own in kore.k, where a total function is
 # evaluated by the rules of every function (`equation`).
@@ -691,6 +691,14 @@ misunderstanding = "an [owise] axiom that also carries priority(N), N not 200, i
   [[mutation.edit]]
   rule = "KORE.marks-two"
   find = "=> P =/=Int 200"
+  replace = "=> false"
+
+[[mutation]]
+id = "owise-beside-above-200-read"
+misunderstanding = "an [owise] equation beside an equation of priority above 200 is read by the order of priorities, the [owise] one first: one reading of a point the text leaves open, taken without saying so [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.past-200"
+  find = "=> P >Int 200"
   replace = "=> false"
 
 [[mutation]]

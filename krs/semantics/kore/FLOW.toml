@@ -20,7 +20,7 @@ function = "finished"   # finished(KCell): the search is done
 
 [[end]]
 class = "refused"
-function = "refusedOwisePriority"   # a step's result depends on which of an axiom's two stated numbers holds
+function = "refusedOwisePriority"   # a step's result depends on which of an axiom's two stated numbers holds, or an [owise] equation beside one above 200
 
 [[end]]
 class = "refused"
