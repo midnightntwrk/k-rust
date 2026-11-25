@@ -7369,7 +7369,9 @@ struct Lineage {
     /// The applications this lineage applied an equation to that a ceil equation may state
     /// defined (`BackendDefinition::may_state_defined`), before anything in the lineage was
     /// `\bottom`, oldest first, kept only while claims are checked: a `\bottom` reached afterwards
-    /// lies in their equations' results (`crate::path_facts::ContradictedCeilEquation`).
+    /// lies in their equations' results (`crate::path_facts::ContradictedCeilEquation`). An
+    /// application a builtin's own evaluation finds `\bottom` is noted in its round and never
+    /// kept here (`Lineage::ceil_step`).
     ceil_steps: Vec<CeilStep>,
     accumulated: Accumulated,
     /// The determined steps of this lineage, watched for a term they reach twice.
@@ -7546,6 +7548,13 @@ impl Lineage {
             && root.bottom.is_none()
             && self.checks
             && root.conjoins_bottom();
+        // The root step itself reported its application undefined: with no equation applied,
+        // only a hook that gives it no value or a repeated collection reports one, and names the
+        // application itself (`ceil_step`). Neither `root.bottom`, which only an equation's
+        // result sets, nor `root_bottom` counts: without an equation the latter comes from the
+        // definedness of a hook's arguments (an undefined operand a short-circuiting hook
+        // discards), where an argument is `\bottom` and no ceil equation's instance is stated.
+        let root_undefined = root_equation.is_none() && root.undefined_term.is_some();
         let root = self.accumulated.absorb(root);
         if self.accumulated.undefined_term.is_none() {
             // A child's own report comes first: it names the innermost equation. Otherwise
@@ -7633,7 +7642,7 @@ impl Lineage {
             self.ceil_step(
                 definition,
                 &children.term,
-                root_equation.is_some() && children_defined,
+                (root_equation.is_some() || root_undefined) && children_defined,
                 before_root,
                 assumptions,
             );
@@ -7713,16 +7722,20 @@ impl Lineage {
     /// What a round whose root step was taken on `application`, with nothing in the lineage
     /// `\bottom` before it, keeps for the ceil-equation claims (`CeilStep`): when the round found
     /// `\bottom`, it notes every ceil equation that states one of the lineage's rewritten
-    /// applications defined, and `application` too when an equation was applied to it on
-    /// arguments not `\bottom` (`equation`), since that equation's own result is then `\bottom`;
-    /// otherwise, when an equation was so applied, it keeps `application` if a ceil equation may
-    /// state it defined. Out of line, as `after_root` is, and run only while claims are checked.
+    /// applications defined, and `application` too when the round's root step was taken on it
+    /// on arguments not `\bottom` and is where the round's result comes from (`rewritten_here`):
+    /// an equation applied to it, whose own result is then `\bottom`, or, with no equation
+    /// applied, the root step's own report of `application` as undefined (a hook that gives it
+    /// no value, or a repeated collection), which is then `\bottom` by the hook's semantics (an
+    /// axiom of the definition as its equations are); otherwise, when an equation was so
+    /// applied, it keeps `application` if a ceil equation may state it defined. Out of line, as
+    /// `after_root` is, and run only while claims are checked.
     #[inline(never)]
     fn ceil_step(
         &mut self,
         definition: &BackendDefinition,
         application: &Term,
-        equation: bool,
+        rewritten_here: bool,
         before_root: crate::path_facts::Marker,
         assumptions: &TermAssumptions<'_>,
     ) {
@@ -7732,7 +7745,7 @@ impl Lineage {
                 .as_ref()
                 .map(|found| found.term.clone())
         });
-        let own = (equation && definition.may_state_defined(application)).then(|| CeilStep {
+        let own = (rewritten_here && definition.may_state_defined(application)).then(|| CeilStep {
             application: application.clone(),
             from: before_root,
         });
@@ -7908,7 +7921,10 @@ struct TotalStep {
 /// `\bottom`, which contradicts a ceil equation that states it defined
 /// (`crate::path_facts::note_contradicted_ceil_equation`, whose ground test asks what the work
 /// from `from` on depended on). Unlike a `total` step, every such application is kept, not only
-/// the last: each is equal to the `\bottom` the lineage reaches.
+/// the last: each is equal to the `\bottom` the lineage reaches. A round whose root step, with
+/// no equation applied, itself finds its application `\bottom` (a builtin's evaluation at
+/// arguments not `\bottom`) makes one too, only for that round's notes (`Lineage::ceil_step`):
+/// the hook's semantics, an axiom of the definition as an equation is, make it `\bottom`.
 struct CeilStep {
     application: Term,
     from: crate::path_facts::Marker,
@@ -7918,8 +7934,11 @@ struct CeilStep {
 /// (`crate::path_facts::checking_claims`), and the definition makes a claim one can refute
 /// (`BackendDefinition::declares_claims`): only then is the work done that serves the check
 /// alone (`FoundBottom`, and asking where a root step's result found `\bottom`). A claim-free
-/// definition, and every simplification outside a run's collection (a proof, a simplify,
-/// implies or get-model request), does none of it. Within one outermost simplification the
+/// definition, and every simplification outside a collection (a simplify, implies or get-model
+/// request, a proof's own), does none of it; a proof's rewrite step opens a candidate-owned
+/// collection for each right-hand-side alternative of a rule it applies
+/// (`crate::path_facts::owned` in `rewrite::apply`), and the work inside it does it as a run's
+/// does. Within one outermost simplification the
 /// answer does not change, so a reused `Unspecified` evaluation carries what one made now
 /// would.
 fn claims_checked_in(definition: &BackendDefinition) -> bool {

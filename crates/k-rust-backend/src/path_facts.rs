@@ -281,8 +281,8 @@ pub enum Claim {
     /// A rewrite rule declared `preserves-definedness` whose result term, as a step that applied
     /// it built it, the normalization found `\bottom`, or whose right-hand side is `#Bottom`.
     PreservesDefinedness(ContradictedPreservation),
-    /// An unconditional ceil equation that states an application defined which an equation of
-    /// the definition, applied to it, reduced to `\bottom`.
+    /// An unconditional ceil equation that states an application defined which the definition
+    /// reduced to `\bottom`: an equation applied to it, or its own hook.
     CeilEquation(ContradictedCeilEquation),
 }
 
@@ -293,9 +293,11 @@ pub enum Claim {
 /// `Proof` mode so that it holds in every model (`definedness::ceil_equations_stating_defined`).
 /// An equation of the definition (an equality, true in every model) rewrote `application`, and
 /// the simplification of that equation's result found `\bottom`, by any route (an undefined
-/// builtin application, an equation whose own result is `\bottom`), so the two axioms contradict
-/// each other there: no model of the definition holds both at `application`. A conditional ceil
-/// equation (one with a `requires`) is not checked.
+/// builtin application, an equation whose own result is `\bottom`); or no equation rewrote it and
+/// its own hook (a builtin's evaluation, whose semantics are axioms of the definition as its
+/// equations are) gave it no value. Either way the two axioms contradict each other there: no
+/// model of the definition holds both at `application`. A conditional ceil equation (one with a
+/// `requires`) is not checked.
 ///
 /// A step that showed a right-hand side defined through such a lemma (at load, or by deciding its
 /// definedness obligations) rests on it, so where the lemma is false the step's commitment is the
@@ -311,7 +313,8 @@ pub struct ContradictedCeilEquation {
     pub application: Term,
     /// The undefined term the simplification of the equation's result reached, or the term at
     /// which it was found `\bottom` otherwise (`application` itself when the equation's own
-    /// result is `\bottom`).
+    /// result is `\bottom`; where a hook gave `application` no value, the term that hook's
+    /// evaluation reported undefined).
     pub undefined_term: Term,
 }
 
@@ -1023,7 +1026,9 @@ thread_local! {
 
 /// Run `action` with the claim checks turned off on this thread: no contradicted claim is noted,
 /// and none of the work done only to find one runs (where a result term or an equation's result
-/// was found `\bottom`, the normalization of a disjunctive right-hand side's alternatives). A
+/// was found `\bottom`, the normalization of a disjunctive right-hand side's alternatives, the
+/// instance of a ceil equation, the prelude's included, at an application an equation or a hook
+/// found `\bottom`). A
 /// claim attribute's check observes and decides nothing, so every result must be the same apart
 /// from the records; tests compare the two. Only with the `test-switches` feature, which no
 /// normal build enables.
