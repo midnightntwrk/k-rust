@@ -16,7 +16,8 @@
   hook gives no value (overlapping ranges), and `HypModelCore` says nothing of that value but its
   sort; it may be the unit's.
 -/
-import KcoreSpec.ModelDomains
+import KcoreSpec.ModelColls
+import KcoreSpec.MapLaws
 import KcoreSpec.CollDistinctSem
 
 set_option autoImplicit false
@@ -152,6 +153,70 @@ theorem collDistinct_list (h : HypModelCore c) {k : CollSig} (hk : k ∈ c.allCo
   obtain ⟨l', hl', rfl⟩ := termHolds_list h hk hkind ys _ hys hy
   cases hl'
   simp [SameItems]
+
+/-- **A set's term holds one element, the set of its items**: what `Tn` holds at items of the key
+sort is a set value whose members are those items. (Where two items are one value, `Tn` holds
+nothing: the set's concatenation is undefined on sets that share a member.) -/
+theorem termHolds_set (h : HypModelCore c) {k : CollSig} (hk : k ∈ c.allColls) (hkind : k.kind = .set) :
+    ∀ (xs : List (List Elem)) (a : Elem), ItemsOf (stdI c) ((elemArgs k).map c.sortName) xs →
+      TermHolds (stdI c) (c.symName k.unit) (c.symName k.elem) (c.symName k.concat) xs a →
+      ∃ l : List GroundTerm, a = .val (.set k.sort l) ∧ ∀ x, x ∈ xs ↔ ∃ v ∈ l, x = [Elem.val v]
+  | [], a, _, ha => by
+    obtain ⟨r, hr, rfl⟩ := coll_symE_inv h hk (Or.inl ⟨rfl, rfl, rfl⟩) (by rw [hkind]; decide) (vs := []) rfl
+      (fun r hr => by rw [hkind, builtinColl_set, hook_setUnit_eq] at hr; cases hr; rw [hkind]; rfl) ha
+    rw [hkind, builtinColl_set, hook_setUnit_eq] at hr
+    cases hr
+    exact ⟨[], rfl, fun x => by simp⟩
+  | x :: xs, a, hI, ha => by
+    obtain ⟨el, b, hE, hT, hC⟩ := ha
+    obtain ⟨l, rfl, hmem⟩ := termHolds_set h hk hkind xs b (fun y hy => hI y (List.mem_cons_of_mem _ hy)) hT
+    have hkey : ∀ s ∈ elemArgs k, s < nRegSorts + c.sortNames.length := fun s hs => by
+      unfold elemArgs at hs; rw [hkind] at hs
+      rw [List.mem_singleton.mp hs]; exact (h.collSorts hk).2.1
+    obtain ⟨vs, rfl, hl⟩ := items_vals h hkey (hI x (List.mem_cons_self ..))
+    have hl1 : vs.length = 1 := hl.trans (elemArgs_length' (.inl hkind))
+    rcases vs with _ | ⟨v, _ | ⟨w, vs⟩⟩
+    · cases hl1
+    rotate_left
+    · simp at hl1
+    obtain ⟨r, hr, rfl⟩ := coll_symE_inv h hk (Or.inr (Or.inl ⟨rfl, rfl, rfl⟩)) (by rw [hkind]; decide) (vs := [v]) hl
+      (fun r hr => by rw [hkind, builtinColl_set, hook_setElem_eq] at hr; cases hr; rw [hkind]; rfl) hE
+    rw [hkind, builtinColl_set, hook_setElem_eq] at hr
+    cases hr
+    obtain ⟨r, hr, rfl⟩ := coll_symE_inv h hk (Or.inr (Or.inr ⟨rfl, rfl, rfl⟩)) (by rw [hkind]; decide)
+      (vs := [.set k.sort [v], .set k.sort l]) rfl
+      (fun r hr => by
+        rw [hkind, builtinColl_set, hook_setConcat_eq] at hr
+        cases hcs : concatS [v] l with
+        | none => simp [hcs] at hr
+        | some u => simp [hcs] at hr; cases hr; rw [hkind]; rfl) hC
+    rw [hkind, builtinColl_set, hook_setConcat_eq] at hr
+    cases hcs : concatS [v] l with
+    | none => simp [hcs] at hr
+    | some u =>
+      simp [hcs] at hr
+      cases hr
+      refine ⟨u, rfl, fun y => ?_⟩
+      rw [List.mem_cons, hmem y]
+      constructor
+      · rintro (rfl | ⟨w, hw, rfl⟩)
+        · exact ⟨v, (concatS_mem hcs v).mpr (.inl (List.mem_singleton_self v)), rfl⟩
+        · exact ⟨w, (concatS_mem hcs w).mpr (.inr hw), rfl⟩
+      · rintro ⟨w, hw, rfl⟩
+        rcases (concatS_mem hcs w).mp hw with hw | hw
+        · exact .inl (by rw [List.mem_singleton.mp hw]; rfl)
+        · exact .inr ⟨w, hw, rfl⟩
+
+/-- **(2)(c) at a set, in the standard interpretation**: an element two set terms both hold is one
+set value, whose members are the items of each. -/
+theorem collDistinct_set (h : HypModelCore c) {k : CollSig} (hk : k ∈ c.allColls) (hkind : k.kind = .set) :
+    CollDistinct (stdI c) false (c.sortName k.sort) ((elemArgs k).map c.sortName) (c.symName k.unit)
+      (c.symName k.elem) (c.symName k.concat) := by
+  intro xs ys hxs hys a _ hx hy
+  obtain ⟨l, rfl, hl⟩ := termHolds_set h hk hkind xs a hxs hx
+  obtain ⟨l', hl', hl2⟩ := termHolds_set h hk hkind ys _ hys hy
+  cases hl'
+  exact ⟨fun x hx => (hl2 x).mpr ((hl x).mp hx), fun y hy => (hl y).mpr ((hl2 y).mp hy)⟩
 
 end Model
 end Faithful
