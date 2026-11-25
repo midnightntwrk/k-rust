@@ -4,9 +4,10 @@
   On the catalogue's `empty-module` (kompiled.toml, key 1896074343ca…: the library's Map, Set and
   List, no rule), `TieCheck.collItems`' own items that no checker certifies, by rule. The three
   no-junk items are certified from kk:t34-collection-values `[ruling.kore]` (2)(a)
-  (`CollEntail.noJunk_entailed`), under no reading. The 13 axiom items are not: they need
-  a lemma from t34 (2)(c), which spec states (`Spec.hookSpec`) but no checker reads yet. When they are derived, this pin becomes
-  `0 uncertified`; it must never go back up.
+  (`CollEntail.noJunk_entailed`), under no reading. Of the 13 axiom items, the three "an element is not the unit" are certified from t34 (2)(c) at
+  n = 0, m = 1 with (b)'s right unit (`CollAxEntail.CollAxDatum.entailed`, the checker
+  `TieCheck.collAxEntailed`); the other 10 wait on their lemmas from (a)-(c). When they are derived,
+  this pin becomes `0 uncertified`; it must never go back up.
 
   It reads the kompiled text outside the repository (the catalogue commits `empty-module`'s key and
   `.k` text, not its `definition.kore`), so it is a stage 2 check and fails where the artifact is
@@ -34,9 +35,9 @@ def collsUncertified (path : String) : IO (List String) := do
       let c := d.sem
       let G := kgroups (groups [] [] k)
       let X := consIndex c
-      pure (((collItems c).filter fun it => own k c it.pat && !(witnessItem G X it).isSome).map (·.rule))
+      pure (((collItems c).filter fun it => own k c it.pat && !(witnessItem G X k c it).isSome).map (·.rule))
 
-/-- info: uncertified 13: Coll-NoJunk 0, Coll-Axiom 13 -/
+/-- info: uncertified 10: Coll-NoJunk 0, Coll-Axiom 10 -/
 #guard_msgs in
 #eval do
   let u ← collsUncertified emptyModule

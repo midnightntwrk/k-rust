@@ -151,7 +151,111 @@ theorem elem_not_unit (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {li
     | true => simp at hsame
     | false => exact absurd (hsame.2 xs (List.mem_singleton_self _)) List.not_mem_nil
 
+
+/-- `elemNotUnitPat` at one argument, from the fact about elements. -/
+theorem elemNotUnit_one (hD : DefOK I) {K u e : String}
+    (hno : ∀ {xs : List M} {x : M}, All2 (fun K a => InS I K a) [K] xs → I.evalSymb (.symbol u) x →
+      SymE I e xs x → False) : I ⊧ᴵ elemNotUnitPat [K] u e := by
+  intro ev m
+  change (KoreAML.guarded [(⟨1⟩ : EVar) ∈∈ KoreAML.inhOf (sortP K)]
+    (∼⌈symC u ⋀ KoreAML.appList (symC e) [.evar ⟨1⟩]⌉)).interpret I ev m
+  apply ConsEntail.guarded_intro
+  intro hg
+  have ha : InS I K (ev.evalEvar ⟨1⟩) := by
+    have := hg _ (.head _)
+    rw [KoreAML.interp_member hD] at this
+    exact (inS_iff _).mp this
+  rw [interpret_neg, KoreAML.interp_defined hD]
+  rintro ⟨x, hx⟩
+  rw [interpret_conj] at hx
+  exact hno (.cons ha .nil) hx.1
+    ((interp_symList _ _ [ev.evalEvar ⟨1⟩] (.cons (fun _ => KoreAML.interp_evar) .nil) x).mp hx.2)
+
+/-- `elemNotUnitPat` at two arguments (a map's key and value). -/
+theorem elemNotUnit_two (hD : DefOK I) {K V u e : String}
+    (hno : ∀ {xs : List M} {x : M}, All2 (fun K a => InS I K a) [K, V] xs → I.evalSymb (.symbol u) x →
+      SymE I e xs x → False) : I ⊧ᴵ elemNotUnitPat [K, V] u e := by
+  intro ev m
+  change (KoreAML.guarded [(⟨1⟩ : EVar) ∈∈ KoreAML.inhOf (sortP K), (⟨2⟩ : EVar) ∈∈ KoreAML.inhOf (sortP V)]
+    (∼⌈symC u ⋀ KoreAML.appList (symC e) [.evar ⟨1⟩, .evar ⟨2⟩]⌉)).interpret I ev m
+  apply ConsEntail.guarded_intro
+  intro hg
+  have ha : InS I K (ev.evalEvar ⟨1⟩) := by
+    have := hg _ (.head _)
+    rw [KoreAML.interp_member hD] at this
+    exact (inS_iff _).mp this
+  have hb : InS I V (ev.evalEvar ⟨2⟩) := by
+    have := hg _ (.tail _ (.head _))
+    rw [KoreAML.interp_member hD] at this
+    exact (inS_iff _).mp this
+  rw [interpret_neg, KoreAML.interp_defined hD]
+  rintro ⟨x, hx⟩
+  rw [interpret_conj] at hx
+  exact hno (.cons ha (.cons hb .nil)) hx.1
+    ((interp_symList _ _ [ev.evalEvar ⟨1⟩, ev.evalEvar ⟨2⟩]
+      (.cons (fun _ => KoreAML.interp_evar) (.cons (fun _ => KoreAML.interp_evar) .nil)) x).mp hx.2)
+
 end Entail
+
+/-! ## The datum -/
+
+/-- A collection of the text by its names: the sort hook `dom`, the sort `Sort{S}{}`, and the unit,
+element and concatenation symbols. -/
+structure CollAxDatum where
+  dom : String
+  S : String
+  u : String
+  e : String
+  cc : String
+
+/-- The collection of the text whose sentences the datum reads. -/
+def CollAxDatum.at (d : CollAxDatum) : Spec.CollAt :=
+  ⟨d.dom, Spec.namedSort ("Sort" ++ d.S), d.u, d.e, d.cc⟩
+
+/-- The datum's item: an element is not the unit, at the ruled sentences' item sorts
+(`SortKItem{}`, twice for MAP.Map). -/
+def CollAxDatum.item (d : CollAxDatum) : KoreAML.P := elemNotUnitPat (itemSorts d.at) d.u d.e
+
+/-- The finite sentences the item is read from, besides the schema (c): G-ceil-def, G-sort of the
+collection's sort and of KItem, the element symbol's arity, and (b)'s right unit. -/
+def CollAxDatum.premises (d : CollAxDatum) : List KoreAML.P :=
+  [KoreAML.ceilDefItem.pat, sortConstPat d.S, sortConstPat "KItem", elemArityPat d.S (itemSorts d.at) d.e,
+    unitRightPrem d.S d.u d.cc]
+
+/-- The schema (c) is stated at the datum's collection, and its image is read as written: the
+collection is one of the text's (`Spec.collAts`), and no alias has one of its three names. -/
+def CollAxDatum.gate (k : Kore.Definition) (d : CollAxDatum) : Bool :=
+  decide (d.at ∈ Spec.collAts k) && !k.aliasNames.contains d.u && !k.aliasNames.contains d.e &&
+    !k.aliasNames.contains d.cc
+
+/-- **A datum's item entailed**, in every model of the text's theory `Spec.specFull k` (which holds
+(c) at each collection of the text) that satisfies the datum's finite premises. -/
+theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {d : CollAxDatum} (hg : d.gate k = true)
+    (h : ∀ φ ∈ d.premises, I ⊧ᴵ φ) : I ⊧ᴵ d.item := by
+  have hc : I ⊧ᴵ KoreAML.ceilDefItem.pat := h _ (.head _)
+  have hS : I ⊧ᴵ sortConstPat d.S := h _ (.tail _ (.head _))
+  have hK : I ⊧ᴵ sortConstPat "KItem" := h _ (.tail _ (.tail _ (.head _)))
+  have har : I ⊧ᴵ elemArityPat d.S (itemSorts d.at) d.e := h _ (.tail _ (.tail _ (.tail _ (.head _))))
+  have hur : I ⊧ᴵ unitRightPrem d.S d.u d.cc := h _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+  simp only [CollAxDatum.gate, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hg
+  obtain ⟨⟨⟨hmem, hu⟩, he⟩, hcc⟩ := hg
+  have named : ∀ {s : String}, I ⊧ᴵ sortConstPat s → SortNamed I s := fun hs => by
+    obtain ⟨σ, hσ, hsσ⟩ := ConsEntail.sortOf hD hs
+    exact ⟨σ, hsσ, hσ⟩
+  have hcd : CollDistinct I (decide (d.at.dom = "LIST.List")) d.S (itemSorts d.at) d.u d.e d.cc :=
+    (collDistinctImage I hD hc k.symbolDecls k.aliasNames "kk:t34-collection-values" d.at d.S rfl
+      (named hS) (named hK) hu he hcc).mp fun n m =>
+        hI _ (.inr (.inl (.inr (.inr (.inr ⟨d.at, hmem, n, m, rfl⟩)))))
+  have hno : ∀ {xs : List M} {x : M}, All2 (fun K a => InS I K a) (itemSorts d.at) xs →
+      I.evalSymb (.symbol d.u) x → SymE I d.e xs x → False :=
+    fun hxs hu he => elem_not_unit hD hc hS har hur hcd hxs hu he
+  unfold CollAxDatum.item
+  revert hno
+  unfold itemSorts
+  split
+  · exact fun hno => elemNotUnit_two hD hno
+  · exact fun hno => elemNotUnit_one hD hno
 
 end CollAxEntail
 end KCore

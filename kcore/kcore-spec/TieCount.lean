@@ -233,7 +233,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let X := consIndex c
     let det := detachedB c (detSorts k) (detSyms k)
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
-    let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X) p)
+    let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X k c) p)
     -- the closure's one item, by `closureWitness`
     let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X k c) p)
     let ps := psS ++ psC
