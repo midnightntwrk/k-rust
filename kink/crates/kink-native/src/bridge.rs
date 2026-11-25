@@ -1289,8 +1289,10 @@ pub fn mark_paths(
 ///   "late bottom": a committed candidate's successor that the step took as defined and whose
 ///   normalization finds `\bottom`. The step's defined sub-case carries every definedness
 ///   obligation of the right-hand side that it did not discharge, so its normalization finds
-///   `\bottom` only where a claim it trusted (`total`, `preserves-definedness`) is false, and
-///   the run lists that claim;
+///   `\bottom` only where a claim it trusted is false. A false `total` or
+///   `preserves-definedness` claim is listed, and the run is refused; a false `\ceil` equation
+///   is not (kink `trust.md`, "Known defects, not hypotheses"), and that defect reaches every
+///   side's `Trivial` leaves alike, a complete baseline's included, not this form alone;
 /// - no complete terminal is a semantic crash.
 ///
 /// Every step strict mode completes takes no reading of a parameter it stops at, so an
@@ -1343,8 +1345,9 @@ pub fn work_bound_stuck_terminals(
         // A `Trivial` leaf beside an open point is settled only in a run that contradicts no
         // claim: strict mode stops at `rule-blocks-with-undefined-result` wherever the readings
         // could part, and the one `Trivial` leaf it gives past that stop, a late bottom, rests
-        // on a claim the run lists as contradicted. The run-level exclusion refuses such a run
-        // already (`exclusion`, contradicted claims); the gate states the condition too.
+        // on a false claim, which the run lists unless it is a `\ceil` equation (see above).
+        // The run-level exclusion refuses a run that lists one already (`exclusion`,
+        // contradicted claims); the gate states the condition too.
         || (open && !execution.facts.contradicted_claims.is_empty())
     {
         return Vec::new();
