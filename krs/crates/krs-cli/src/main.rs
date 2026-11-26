@@ -414,9 +414,8 @@ cases); it lists the files it created or
 replaced, each case with no value (could-not-apply, a failure), whose file it leaves as it is,
 and each stale file, the snapshot of no case of the projection's domain, which it never
 removes; it is the only command that writes a snapshot, and it writes no lock.
-A kink/verdicts.lock or kink/coverage.lock of an earlier kink is read for its killers by the
-command that kept it, which moves them into kink.lock and says to delete the old file; under
---locked the command is refused while it is there. report builds nothing: it
+A kink.lock that names `version` (an earlier kink wrote it) is refused with or without
+--locked; with the line deleted it reads. report builds nothing: it
 prints the last run's stored document (or its verdicts) as that run printed it, exits as
 that run did, and takes no --locked. run --progress prints a line on stderr as each phase
 starts (the build, the binding, the checks of the list, the specification's admission, the
