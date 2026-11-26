@@ -1120,7 +1120,7 @@ theorem specFull_definedness (k : Kore.Definition) (x : EVar) :
 theorem readingsFull_of_reading {k : Kore.Definition} {Rs : List Spec.ReadingId}
     {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {R : Spec.ReadingId}
     (hR : R ∈ Spec.liveReadings Rs) {ψ : KoreAML.Item} (h : ψ ∈ Spec.readings k R) : Spec.readingsFull k Rs Cs Hs ψ.pat :=
-  Or.inl (Or.inl ⟨R, hR, Or.inl ⟨ψ, h, rfl⟩⟩)
+  Or.inl (Or.inl ⟨R, hR, Or.inl (Or.inl ⟨ψ, h, rfl⟩)⟩)
 
 theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
     {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {C : Spec.ConvReading} (hC : C ∈ Cs)
