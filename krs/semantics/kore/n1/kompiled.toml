@@ -1,0 +1,21 @@
+# N1's own kompiled builds (README.md beside this file), kept out of the catalogue's index
+# (../kompiled.toml holds catalogue entries only). One row: the universe text, n1/universe.k, by K
+# k-7.1.337-4a46d1231473. Its definition.kore is <root>/<pin>/<key>/definition.kore (not committed),
+# <root> being N1's cache root: KK_KOMPILED_N1, by default /artifacts/kk-kompiled-n1, apart from the
+# catalogue's. The fields and the key rule are ../kompiled.toml's (key = sha256 of the command line
+# followed by the sha256 of each file, one per line); it was kompiled as that header says a row is,
+# in the fixed run directory named after its id, holding only its one file, with -o out.
+# n1/n1.ts checks universe.k against file_sha256 and the key, and the cached text against
+# definition_kore_sha256.
+pin = "k-7.1.337-4a46d1231473"
+
+[[entry]]
+id = "universe"
+key = "ee0af92df5fd5706f60b0208c2d700127a612fc0026507fd9cdca0f2e081ce51"
+command = "kompile --backend haskell universe.k -o out"
+files = ["universe.k"]
+file_sha256 = ["c342f56786595535e18e93a7171e7f9aa07fcd7fd601063df1b49f3e03feaa6a"]
+exit = 0
+definition_kore_sha256 = "3a4008b014375fda14995f0919f96554a8dc4014d5e85e6a8a9b7cf9f69b36b9"
+wall_s = 3.4
+peak_kib = 995596

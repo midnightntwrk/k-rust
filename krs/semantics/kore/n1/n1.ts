@@ -11,15 +11,19 @@
 // K_RUST_NAPI names (a crates/k-rust-napi whose native module is built), else this checkout's
 // crates/k-rust-napi; only its native functions (native.js) are called. It never kompiles.
 //
-// Copied from native/n3/n3.ts, not imported (n3.ts runs on import and has no main guard):
-// loadBinding, readToml, the sha256 refusal of a cache entry, isObj and firstDifference, layout.
+// Shared with native/n3/n3.ts (imported; n3.ts runs only as the entry script): the binding loader,
+// the TOML reader, sha256, the cache-root resolution of a build, the reader of native/kompiled.toml's
+// current kore-k row, and the JSON comparison and layout of the --check mode.
 //
 // Inputs (every cache entry is refused unless its sha256 is its row's definition_kore_sha256):
-//   - kompiled.toml: the rows `empty-module` (its `text` checked against file_sha256 and key) and
-//     `universe` (n1/universe.k checked against file_sha256 and key), and one row per entry;
-//   - native/kompiled.toml's row `kore-k` (native kore.k, N3's text);
+//   - kompiled.toml (the catalogue): the row `empty-module` (its `text` checked against file_sha256
+//     and key) and one row per entry, under the catalogue's cache root as tools/excerpt.ts resolves
+//     it (KK_KOMPILED moves it);
+//   - n1/kompiled.toml: the row `universe` (n1/universe.k checked against file_sha256 and key),
+//     under N1's own cache root, KK_KOMPILED_N1, by default /artifacts/kk-kompiled-n1, as
+//     <root>/<pin>/<key>/definition.kore;
+//   - native/kompiled.toml's current kore-k row (native kore.k, N3's text), read by n3.ts;
 //   - n1/ROWS.toml, the hand rows; the entry directories cases/* and texts/*, by file name only.
-// The cache root is the one tools/excerpt.ts resolves (KK_KOMPILED moves it).
 //
 // An entry's text. A kompiled entry's sentences are those of its main module (the last) that
 //   (1) carry no Source attribute, or one whose string is a member of no builtin compile's set of
@@ -30,24 +34,21 @@
 // reads inside it. A residue holding sentences under more than one Source string not in the
 // builtin set is "not separated" and listed. A hand-written KORE text's sentences are all of its
 // sentences, and its definition and modules count too.
-import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
-import { createRequire } from 'node:module'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cacheKey, definitionPath } from '../tools/excerpt.ts'
+import {
+  type Json, type Obj, firstDifference, isEntry, isObj, layout, loadBinding, readDefinition, readToml, sha256,
+} from '../native/n3/n3.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PACKAGE = dirname(HERE)
-const CHECKOUT = join(PACKAGE, '..', '..', '..')
 const OUT = join(HERE, 'N1.json')
 const SOURCE = "org'Stop'kframework'Stop'attributes'Stop'Source"
 const LOCATION = "org'Stop'kframework'Stop'attributes'Stop'Location"
 const DROP = [SOURCE, LOCATION]
-
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
-type Obj = { [key: string]: Json }
+const N1_ROOT = process.env.KK_KOMPILED_N1 ?? '/artifacts/kk-kompiled-n1'
 
 type NativeDefinition = {
   moduleNames(): string[]
@@ -61,33 +62,13 @@ type Native = {
   koreSentencesEqualNative(left: string, right: string, dropAttributes?: string[] | null): boolean
   decodeKoreLabelNative(symbol: string): string
 }
-
-function loadBinding(): Native {
-  const dir = process.env.K_RUST_NAPI ?? join(CHECKOUT, 'crates', 'k-rust-napi')
-  const index = join(dir, 'native.js')
-  if (!existsSync(index)) throw new Error(`no binding at ${index} (set K_RUST_NAPI to a built crates/k-rust-napi)`)
-  const b = createRequire(import.meta.url)(index) as Partial<Native>
-  for (const name of ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative'] as const) {
-    if (typeof b[name] !== 'function') throw new Error(`the binding at ${dir} lacks ${name}`)
-  }
-  return b as Native
-}
-
-// TOML files are plumbing data: Bun's TOML reader, else Python's tomllib as tools/expect.ts reads TOML.
-function readToml<T>(file: string): T {
-  const bun = (globalThis as { Bun?: { TOML: { parse(text: string): unknown } } }).Bun
-  if (bun) return bun.TOML.parse(readFileSync(file, 'utf8')) as T
-  const script = 'import json, sys, tomllib\nwith open(sys.argv[1], "rb") as f:\n    json.dump(tomllib.load(f), sys.stdout)\n'
-  return JSON.parse(execFileSync('python3', ['-I', '-c', script, file], { encoding: 'utf8', maxBuffer: 1 << 28 })) as T
-}
+const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative']
 
 type Row = {
   id: string; dir?: string; key: string; command: string; files: string[]; file_sha256: string[]
   exit: number; definition_kore_sha256: string; text?: string
 }
 type Manifest = { pin: string; entry: Row[] }
-
-const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
 class MissingCache extends Error {}
 
@@ -102,8 +83,6 @@ function readCached(path: string, row: Row, where: string): string {
   }
   return bytes.toString('utf8')
 }
-
-const isObj = (v: Json | undefined): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 type Located = { module: string; index: number; sentence: Obj; hook?: string }
 type Parsed = { definition: NativeDefinition; modules: string[]; located: Located[]; json: Obj }
@@ -240,21 +219,21 @@ function generate(b: Native): Obj {
   if (emptyRow.text === undefined || sha256(emptyRow.text) !== emptyRow.file_sha256[0] || cacheKey(emptyRow as never) !== emptyRow.key) {
     throw new Error('kompiled.toml row empty-module: text, file_sha256 and key disagree')
   }
-  const universeRow = one('universe')
+  const n1Table = readToml<Manifest>(join(HERE, 'kompiled.toml'))
+  const universeRows = n1Table.entry.filter(r => r.id === 'universe')
+  if (universeRows.length !== 1) throw new Error(`n1/kompiled.toml: ${universeRows.length} rows with id universe, not 1`)
+  const universeRow = universeRows[0]
   const universeFile = readFileSync(join(HERE, 'universe.k'))
   if (universeRow.files.length !== 1 || sha256(universeFile) !== universeRow.file_sha256[0] || cacheKey(universeRow as never) !== universeRow.key) {
-    throw new Error('kompiled.toml row universe: n1/universe.k, file_sha256 and key disagree')
+    throw new Error('n1/kompiled.toml row universe: n1/universe.k, file_sha256 and key disagree')
   }
   const empty = parse(b, cached(emptyRow))
-  const universe = parse(b, cached(universeRow))
+  const universe = parse(b, readCached(join(N1_ROOT, n1Table.pin, universeRow.key, 'definition.kore'), universeRow, 'n1/kompiled.toml'))
 
-  // native kore.k (N3's text).
-  const native = readToml<Manifest>(join(PACKAGE, 'native', 'kompiled.toml'))
-  const koreKRows = native.entry.filter(r => r.id === 'kore-k')
-  if (koreKRows.length !== 1) throw new Error(`native/kompiled.toml: ${koreKRows.length} rows with id kore-k, not 1`)
-  const koreKRow = koreKRows[0]
-  const koreKPath = join(dirname(definitionPath({ pin: native.pin, rows: new Map() }, { key: koreKRow.key } as never)), 'kompiled', 'definition.kore')
-  const koreK = parse(b, readCached(koreKPath, koreKRow, 'native/kompiled.toml'))
+  // native kore.k (N3's text): the current kore-k row, read and checked by n3.ts.
+  const koreKRead = readDefinition()
+  const koreKRow = koreKRead.row
+  const koreK = parse(b, koreKRead.text)
 
   // The builtin Source keys and the empty module's main-module sentences, by kind and name.
   const source = (s: Obj) => b.koreSentenceAttributeStringNative(JSON.stringify(s), SOURCE)
@@ -450,9 +429,9 @@ function generate(b: Native): Obj {
     n1: 'the universe ledger, slice 1: grammar, validity and attribute-key rows, the census tie and the uncovered list (n1/README.md)',
     source: {
       pin: manifest.pin,
-      universe: { key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
+      universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
       emptyModule: { key: emptyRow.key, definition_kore_sha256: emptyRow.definition_kore_sha256 },
-      koreK: { pin: native.pin, key: koreKRow.key, definition_kore_sha256: koreKRow.definition_kore_sha256 },
+      koreK: { pin: koreKRead.pin, key: koreKRow.key, definition_kore_sha256: koreKRow.definition_kore_sha256 },
       builtinSourceKeys: builtinSources.size,
     },
     counts: {
@@ -480,61 +459,29 @@ function generate(b: Native): Obj {
   }
 }
 
-/** The first path where two JSON values differ, or null when they are equal. */
-function firstDifference(a: Json, b: Json, path = '$'): string | null {
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b)) return path
-    if (a.length !== b.length) return `${path} (length ${a.length} vs ${b.length})`
-    for (let i = 0; i < a.length; i++) {
-      const d = firstDifference(a[i], b[i], `${path}[${i}]`)
-      if (d) return d
-    }
-    return null
+function main(): void {
+  const args = process.argv.slice(2)
+  if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
+    process.stderr.write('usage: n1.ts [--check]\n')
+    process.exit(2)
   }
-  if (isObj(a) || isObj(b)) {
-    if (!isObj(a) || !isObj(b)) return path
-    const ka = Object.keys(a), kb = Object.keys(b)
-    if (ka.length !== kb.length || ka.some((k, i) => k !== kb[i])) return `${path} (members ${ka.join(',')} vs ${kb.join(',')})`
-    for (const k of ka) {
-      const d = firstDifference(a[k], b[k], `${path}.${k}`)
-      if (d) return d
+  const fresh = generate(loadBinding<Native>(N1_FUNCTIONS))
+  if (args[0] === '--check') {
+    if (!existsSync(OUT)) {
+      process.stderr.write(`n1: no committed ${OUT}\n`)
+      process.exit(1)
     }
-    return null
+    const committed = JSON.parse(readFileSync(OUT, 'utf8')) as Json
+    const d = firstDifference(committed, JSON.parse(JSON.stringify(fresh)) as Json)
+    if (d) {
+      process.stderr.write(`n1: N1.json differs from the regenerated ledger at ${d}; run n1.ts to regenerate\n`)
+      process.exit(1)
+    }
+    process.stdout.write('n1: N1.json is current\n')
+  } else {
+    writeFileSync(OUT, layout(fresh))
+    process.stdout.write(`n1: wrote ${OUT}\n`)
   }
-  return a === b ? null : path
 }
 
-/** N1.json's layout: the top-level members, each list of records one record per line. */
-function layout(doc: Obj): string {
-  const members = Object.keys(doc).map(k => {
-    const v = doc[k]
-    const body = Array.isArray(v) && v.length > 0 && v.every(isObj)
-      ? `[\n${v.map(r => '  ' + JSON.stringify(r)).join(',\n')}\n ]`
-      : JSON.stringify(v, null, 1).split('\n').join('\n ')
-    return ` ${JSON.stringify(k)}: ${body}`
-  })
-  return `{\n${members.join(',\n')}\n}\n`
-}
-
-const args = process.argv.slice(2)
-if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
-  process.stderr.write('usage: n1.ts [--check]\n')
-  process.exit(2)
-}
-const fresh = generate(loadBinding())
-if (args[0] === '--check') {
-  if (!existsSync(OUT)) {
-    process.stderr.write(`n1: no committed ${OUT}\n`)
-    process.exit(1)
-  }
-  const committed = JSON.parse(readFileSync(OUT, 'utf8')) as Json
-  const d = firstDifference(committed, JSON.parse(JSON.stringify(fresh)) as Json)
-  if (d) {
-    process.stderr.write(`n1: N1.json differs from the regenerated ledger at ${d}; run n1.ts to regenerate\n`)
-    process.exit(1)
-  }
-  process.stdout.write('n1: N1.json is current\n')
-} else {
-  writeFileSync(OUT, layout(fresh))
-  process.stdout.write(`n1: wrote ${OUT}\n`)
-}
+if (isEntry(import.meta)) main()
