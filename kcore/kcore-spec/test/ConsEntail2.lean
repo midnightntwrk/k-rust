@@ -120,3 +120,27 @@ private def unaryEq := ConsDatum.unaryOverload "A" "B" "wide" "narrow" (by decid
 #eval (accepts unaryEq unaryEq.premises, consEntailed
   [("spec", unaryEq.premises.map kp), (Spec.ConvReading.overloadDistinct.key, [])]
   (({} : ConsIndex).insert unaryEq.item.label [unaryEq]) unaryEq.item)
+
+#check RuleCut.ruleCut_entailed
+#print axioms RuleCut.ruleCut_entailed
+
+private def cutRuleTest (sameSuccessor : Bool) : Bool := Id.run do
+  let s := Spec.namedSort "S"
+  let t := Spec.namedSort "T"
+  let top := Kore.Pattern.top t
+  let v := Spec.ev "V" s
+  let arg := Spec.app0 "f" [Spec.ev "X" s]
+  let lhs := fun a => Spec.app0 "frame" [a, Spec.ev "Y" t]
+  let rhs := Spec.app0 "nextState" [Spec.ev "X" s, Spec.ev "Y" t]
+  let side := Kore.Pattern.ceil t t rhs
+  let kernel := Kore.Pattern.rewrites t (.and t [lhs v, top, .in s t v arg, side]) rhs
+  let some d := RuleCut.ofRule? kernel | return false
+  let source := Kore.Pattern.rewrites t (.and t [.and t [lhs arg, top], side])
+    (if sameSuccessor then rhs else Spec.app0 "different" [])
+  let ax := fun p => KoreAML.trAxiom [] [] ⟨0, "kernel", ⟨[], p, []⟩⟩
+  return consEntailed [("spec", [kp (ax source).pat])]
+    (({} : ConsIndex).insert (ax kernel).label [.ruleCut d]) (ax kernel)
+
+/-- info: (true, false) -/
+#guard_msgs in
+#eval (cutRuleTest true, cutRuleTest false)

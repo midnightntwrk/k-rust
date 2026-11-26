@@ -56,6 +56,7 @@ import KcoreSpec.Rename
 import KcoreSpec.FreeSequenceCheck
 import KcoreSpec.ConsInjectionPath
 import KcoreSpec.ConsOverlap
+import KcoreSpec.RuleCutEntail
 import KcoreSpec.ConsUnaryOverload
 import KcoreSpec.ConsUncovered
 import KcoreSpec.ClosedEntail
@@ -588,6 +589,7 @@ inductive ConsDatum where
   | injUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | funUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | distUnc (N : String) (g g' : KoreAML.Gen) (ug ug' : Option (List (List String))) (swap : Bool)
+  | ruleCut (d : ConsEntail.RuleCut)
   | unaryOverload (A B f g : String) (hne : A ≠ B)
   | singletonDist (A B f g z : String)
   | rightOverlap (N A B : String) (lbs outer : List String)
@@ -606,6 +608,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .injUnc N g covs => KoreAML.Cons.injUncItem N g covs
   | .funUnc N g covs => KoreAML.Cons.funUncItem N g covs
   | .distUnc N g g' ug ug' _ => KoreAML.Cons.distUncItem N g g' ug ug'
+  | .ruleCut d => d.item
   | .unaryOverload A B f g _ => KoreAML.Cons.ovlEqItem (ConsEntail.endoSig B f) (ConsEntail.endoSig A g)
   | .singletonDist A B f _ _ =>
     KoreAML.Cons.distUncItem B (.ctor (ConsEntail.endoSig B f)) (.inj A) (some [[A]]) none
@@ -626,6 +629,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .injUnc N g _ => ConsEntail.injPremises N g
   | .funUnc N g _ => ConsEntail.funPremises N g
   | .distUnc N g g' _ _ swap => ConsEntail.distPremises N g g' swap
+  | .ruleCut d => [d.premise]
   | .unaryOverload A B f g _ => ConsEntail.unaryOverloadPremises A B f g
   | .singletonDist A B f g z => ConsEntail.singletonDistPremises A B f g z
   | .rightOverlap N A B lbs outer => ConsEntail.rightOverlapPremises N A B lbs outer
@@ -648,6 +652,7 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .injUnc _ _ covs, h => ConsEntail.injUnc_entailed hD covs h
   | .funUnc _ _ covs, h => ConsEntail.funUnc_entailed hD covs h
   | .distUnc _ _ _ ug ug' _, h => ConsEntail.distUnc_entailed hD ug ug' h
+  | .ruleCut d, h => d.ruleCut_entailed hD (h _ (List.mem_singleton_self _))
   | .unaryOverload _ _ _ _ hne, h => ConsEntail.unaryOverload_entailed hD hne h
   | .singletonDist .., h => ConsEntail.singletonDist_entailed hD h
   | .rightOverlap .., h => ConsEntail.rightOverlap_entailed hD h
@@ -742,7 +747,10 @@ def consData (c : Semantics) : List ConsDatum :=
   let singletonDists := endos.flatMap fun (a, b, f, g) =>
     (c.ctorSigs.filter fun k => k.result == a && k.args.isEmpty).map fun k =>
       ConsDatum.singletonDist (n a) (n b) f g (c.symName k.name)
-  overloadEqs ++ singletonDists ++ withPath ++ composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
+  let ruleCuts := c.rules.filterMap fun r =>
+    if r.pre.isTop then none
+    else (ConsEntail.RuleCut.ofRule? (Faithful.prioRuleK c r)).map ConsDatum.ruleCut
+  ruleCuts ++ overloadEqs ++ singletonDists ++ withPath ++ composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
