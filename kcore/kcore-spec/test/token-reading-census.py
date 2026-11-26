@@ -3,7 +3,13 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import tomllib
+
+# K10-4 (34bb764435) moves exactly these two from reader refusal to acceptance under their settled
+# rulings (isFoo is the text's function when no sort Foo is declared); allowed only once it is in HEAD.
+K10_4_MOVES = {"c95-user-is-function", "t280-user-is-predicate"}
+K10_4_LANDED = subprocess.run(["git", "merge-base", "--is-ancestor", "34bb764435", "HEAD"]).returncode == 0
 
 TOKEN = "kk:t440-hookless-token-dv#distinct-elements"
 
@@ -42,9 +48,10 @@ def main():
         prev, sans = base[id_], without[id_]
         if prev["readings"] + [TOKEN] != row["readings"] or sans["readings"] != prev["readings"]:
             raise SystemExit(f"{id_}: unexpected selections")
-        if row["read"] != prev["read"] or row["read"] != sans["read"]:
+        moved = id_ in K10_4_MOVES and K10_4_LANDED
+        if (row["read"] != prev["read"] and not moved) or row["read"] != sans["read"]:
             raise SystemExit(f"{id_}: changed reader verdict")
-        if row.get("accepted") != prev.get("accepted"):
+        if row.get("accepted") != prev.get("accepted") and not (moved and row.get("accepted") is True):
             raise SystemExit(f"{id_}: default acceptance moved")
         if row["read"] != "ok":
             print(f"{id_}\tread={row['read']}")
