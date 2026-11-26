@@ -209,6 +209,15 @@ One sentence, as `sentences()` or `parseKoreSentences` gives it, can be printed 
   identified: the order of binders, operands and attributes, and the other variables' names, must
   agree.
 
+`entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
+states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
+`[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands
+beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
+end's `kind` (`finals`, `nomodel`, `open`, `refused` or `unsupported`), its `ids` (an open end's
+ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsupported`, none for
+`finals`) and `finals`, the number of patterns, each of which must parse as a KORE pattern. An
+entry with no `[ruling.kore.end]` gives `[]`; a malformed end throws, naming the entry.
+
 ## K terms against a compiled definition
 
 ```typescript

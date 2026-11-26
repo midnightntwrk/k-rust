@@ -16,6 +16,7 @@ const {
   KoreDefinition,
   collectionHooks,
   decodeKoreLabel,
+  entryExpectedEnds,
   koreSentenceAttributeString,
   koreSentencesEqual,
   orderConnectiveOperands,
@@ -252,4 +253,32 @@ test('operands in another order compare equal once ordered, and only then', () =
   assert.ok(!koreSentencesEqual(sentences[5], sentences[6]))
   assert.ok(koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[6])))
   assert.ok(!koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[7])))
+})
+
+test('a catalogue entry gives its strict end and, beside an open one, its default-mode end', () => {
+  const entry = (relative: string): string => path.join(import.meta.dirname, '../../../krs/semantics/kore', relative)
+  assert.deepEqual(entryExpectedEnds(entry('cases/c08-undef-rhs-blocks')), [
+    {
+      assignment: null,
+      kind: 'open',
+      ids: ['kk:t03-applied-rule-blocks', 'kk:t397-functional-attribute-alone', 'kk:t439-kompiled-start'],
+      finals: 0,
+    },
+    {
+      assignment: {
+        'functional-attribute-meaning': 'functional-axiom',
+        'rule-blocks-with-undefined-result': 'applied-blocks',
+        'start-counter': 'initializer-value',
+      },
+      kind: 'finals',
+      ids: [],
+      finals: 0,
+    },
+  ])
+  // c01 states its finals in def.k's syntax only, under [ruling]; it has no [ruling.kore.end].
+  assert.deepEqual(entryExpectedEnds(entry('cases/c01-fn-prio')), [])
+  assert.deepEqual(entryExpectedEnds(entry('texts/t420-priority-numerals')), [
+    { assignment: null, kind: 'finals', ids: [], finals: 1 },
+  ])
+  assert.throws(() => entryExpectedEnds(entry('cases/no-such-entry')), /no-such-entry/)
 })

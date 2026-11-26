@@ -22,6 +22,8 @@ napi.workspace = true
 napi-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# `entryExpectedEnds`: a catalogue entry's `entry.toml`.
+toml.workspace = true
 
 [build-dependencies]
 napi-build.workspace = true
