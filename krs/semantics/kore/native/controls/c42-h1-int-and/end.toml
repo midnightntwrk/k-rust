@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c42-h1-int-and (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C42-H1-INT-AND"
+argument = '''
+The text: c29-h0-int-add's, with a symbol band declared with hook{}("INT.and") at (N, N) : N in place
+of plus, and the rewrite axiom go => c(band(\dv{N}("12"), \dv{N}("10"))). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature. K's text states INT.and at (Int, Int) : Int (domains.md:1272), and every sort of band
+is declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the
+theory holds band(v1, v2) = the bitwise and of v1 and v2 in twos-complement, one element, at every
+two values (domains.md:1243; kk:t452-int-bitwise-twos-complement: the one integer whose bit k is the
+and of the arguments' bits k, at every argument).
+The literals. "12" and "10" are literals of Int writing 12 and 10 (kk:t405-hook-attribute reason (11);
+[ruling.kore] (3)). Their bits are 1100 and 1010, then 0 on; the and is 1000, then 0 on: 8. Both are
+non-negative, so every reading of twos-complement gives this value (t452 reason (7)).
+The step. go steps to c(8), one element by c's one-value axiom, and to no other
+(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+c(8) is final (kk:t06-final-configuration).
+The end: the finals pattern c(\dv{N}("8")), in the value's one spelling, Int2String's
+(domains.md:1822-1823). No unsettled entry bears: the end is the same in every model.
+'''
+
+[end]
+finals = ['''Lblc{}(\dv{SortN{}}("8"))''']

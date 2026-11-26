@@ -1,0 +1,70 @@
+id = "t460-memset-negative-count"
+kind = "text"
+subject = 'memsetBytes(dest, index, count, v) with count < 0, at any index and any v, whether index + count is a valid index or not: here memsetBytes(b"abcd", 2, -1, 0), whose end 1 is a valid index, memsetBytes(b"abcd", 0, -1, 0), whose end -1 is not, and memsetBytes(b"abcd", 2, -1, 200). memsetBytes is not total.'
+rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute", "kk:t449-memset-end-bound"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2167 (K 7.1.337)", quote = "syntax Bytes ::= memsetBytes(dest: Bytes, index: Int, count: Int, v: Int) [function, hook(BYTES.memset)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is stated. memsetBytes(dest, index, count, v) is dest except that the count bytes starting at index are replaced with count bytes of value Int2Bytes(1, v, LE/BE) (domains.md:2158-2160). The paragraph adds that it "will throw an exception if `index` + `count` is not a valid index", that "The acceptable range of values for `v` is -128 to 127", that it "will throw an exception if `v` is outside of this range", and that the operation is implemented by one implementation only (2162-2164). The production is declared function and not total (2167): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. At index = 2 and count = -1 the end index + count is 1, a valid index of a Bytes of length 4 (kk:t177-bytes-valid-index), so the exception sentence on the index is not met. At index = 0 it is -1, no valid index, and the sentence is met.
+(2) The description names no value. It names "the `count` bytes starting at `index`", replaced with "`count` bytes of value" Int2Bytes(1, v, LE/BE). No run of dest has -1 bytes, and no Bytes is -1 bytes long: a Bytes is a finite sequence of bytes (kk:t405-hook-attribute D), its length at least 0. So at a negative count the description names no run of dest and no bytes to put there, at every index and every v. A value could be had by reading a negative count as zero, which gives dest, or as a run counted back from index, the bytes at index + count to index - 1, and the text writes neither.
+(3) The other sentences decide nothing. Where the end is a valid index the exception sentence on the index is not met. Where it is not, the sentence is met and states neither a value nor its absence (kk:t449-memset-end-bound (4), settled: in K's text an exception speaks of a run, and the absence of a value is stated by #False or #Bottom where it is meant). At v within -128 to 127 neither sentence on v is met. At v outside it, as 200, the exception sentence on v states nothing, on the same ground, and the range sentence, "The acceptable range of values for `v` is -128 to 127" (2162-2163), has nothing to contest, the description naming no run: read by its letter it would state that there is no value, which is the candidate no-value's answer; read as the premise of the exception sentence after it, it states nothing. So it adds no candidate, as kk:t447-replaceat-memset-negative-start (2) finds at a negative start.
+(4) So K's text says nothing of memsetBytes's value at a negative count: no sentence states a value, and none settles its absence, t405 B's third kind (kk:t405-hook-attribute (5)). The hook attribute states nothing there, and only the text's other sentences constrain the application, which has at most one value. The point is open. The readings below are the candidates: no value, and the choice left to each interpretation. Neither is stated.
+(5) The other side, weighed. Read as a statement over every argument, the description would leave no value at a negative count, where it names nothing: that is the ground of the candidate no-value. K's text states the absence of a value in words where it means it, and at a negative length or count of its own operations it says so, or says that the point is left open: padRightBytes and padLeftBytes are #False "if the length is negative" (2176-2177), substrBytes is #Bottom where endIndex < startIndex (2136-2139), and the replace function on strings "is undefined when Count < 0", which allows each implementation "to implement their own behavior without contradicting these semantics" (1908-1910), a point of t405 B's third kind. memsetBytes's paragraph writes neither at a negative count. Nor has dest, the value of a negative count read as zero, a sentence: the paragraph names a run of count bytes and states no clipping. kk:t356-list-off-range finds the same of LIST's makeList at a negative length (its reason (3)).
+(6) Scope. One entry for every index and every v at a negative count: the argument of (2) does not depend on the index, and (3) finds the other sentences adding no candidate whether the end is a valid index or not and whatever v is. This entry rules what kk:t179-memset-bounds (6) lists as ruled by no entry: a negative count, at a valid end or not. Not ruled here: count = 0 (kk:t459-memset-empty-off-range off the range), and count >= 1 (kk:t179-memset-bounds, kk:t447-replaceat-memset-negative-start, kk:t449-memset-end-bound, kk:t450-memset-value-range).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2158-2164 (K 7.1.337)"
+quote = "You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the `count` bytes starting at `index` are replaced with `count` bytes of value `Int2Bytes(1, v, LE/BE)` in O(count) time. This does not create a new `Bytes` object and will instead modify the original if `--llvm-mutable-bytes` is active. This will throw an exception if `index` + `count` is not a valid index. The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range. This is implemented only for the LLVM backend."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2167 (K 7.1.337)"
+quote = "syntax Bytes ::= memsetBytes(dest: Bytes, index: Int, count: Int, v: Int) [function, hook(BYTES.memset)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2172-2177 (K 7.1.337)"
+quote = "You can create a new `Bytes` object which is at least `length` bytes long by taking the input sequence and padding it on the right (respectively, on the left) with the specified `value`. If `--llvm-mutable-bytes` is active, this does not create a new `Bytes` object if the input is already at least `length` bytes long, and will instead return the input unchanged. The result is `#False` if `value` is not in the range `[0..255]`, or if the length is negative."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2136-2139 (K 7.1.337)"
+quote = '''The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if
+* `startIndex <Int 0` or
+* `endIndex <Int startIndex` or
+* `lengthBytes(B) <Int endIndex`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1908-1910 (K 7.1.337)"
+quote = '''  // Note that the replace function is undefined when Count < 0. This allows different backends to
+  // implement their own behavior without contradicting these semantics. For instance, a symbolic
+  // backend can return #Bottom for that case, while a concrete backend can throw an exception.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2101-2105 (K 7.1.337)"
+quote = "You can set the value of a particular byte in a `Bytes` object in O(1) time, either with index and value as `Int` or as an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported. The result is `#False` if `value` is not in the range [0..255] or if `index` is not a valid index (ie, less than zero or greater than or equal to the length of the `Bytes` term)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "no-value"
+statement = "memsetBytes has no value at a negative count, at any index and any v. No sentence settles it: a candidate the text leaves open."
+answer = 'memsetBytes(b"abcd", 2, -1, 0), memsetBytes(b"abcd", 0, -1, 0) and memsetBytes(b"abcd", 2, -1, 200) denote nothing'
+consequence = "A rule whose right side holds such an application has no successor there."
+
+[[reading]]
+name = "rest"
+statement = "In each interpretation the application at a negative count takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
+answer = 'memsetBytes(b"abcd", 2, -1, 0), memsetBytes(b"abcd", 0, -1, 0) and memsetBytes(b"abcd", 2, -1, 200) are what each interpretation gives: b"abcd", another Bytes, or none'
+consequence = "A consumer may compute memsetBytes only at a count of at least 0; at a negative count a value it computes is one interpretation's, not the text's."
