@@ -2,6 +2,7 @@ id = "t181-pad-at-least"
 kind = "text"
 subject = 'padLeftBytes(B, length, value) and padRightBytes: the result is "at least length bytes long"; here padLeftBytes(b"ab", 4, 0).'
 retro = ["BY4"]
+rests_on = ["kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2184 (K 7.1.337)", quote = "| padLeftBytes(Bytes, length: Int, value: Int) [function, hook(BYTES.padLeft)]" }
@@ -10,7 +11,7 @@ kompile = "not-run"
 [ruling]
 status = "unsettled"
 reason = '''
-What is stated. The result is at least length bytes long, made by taking the input and padding it on the left (on the right) with value; one implementation returns the input unchanged if it is already at least that long; the result is #False if value is outside [0..255] or the length is negative (domains.md:2172-2177). So padLeftBytes(b"ab", 4, 300) and padLeftBytes(b"ab", -1, 0) have no value.
+What is stated. The result is at least length bytes long, made by taking the input and padding it on the left (on the right) with value; one implementation returns the input unchanged if it is already at least that long; the result is #False if value is outside [0..255] or the length is negative (domains.md:2172-2177). So padLeftBytes(b"ab", 4, 300) and padLeftBytes(b"ab", -1, 0) have no value (a stated #False is no value, kk:t405-hook-attribute B).
 Where the readings part: how many bytes the padding adds. 'At least length bytes long' does not count them.'''
 
 [[ruling.basis]]
