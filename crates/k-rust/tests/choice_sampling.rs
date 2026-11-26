@@ -94,13 +94,18 @@ endmodule
 
 /// GAP's classes (`docs/compatibility.md`, "Implementation-chosen hook values"): a Float
 /// rounding, and the values and `\bottom`s of hooks outside their described domains, each probe
-/// beside a control on which the value is determined; and the values the amendments AM-1, AM-2,
-/// AM-3 and AM-7 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the
-/// pick as a step's result (`ord`, `upd`, `dec`, `rpl`, `add`), as a condition whose rule then
-/// gives way to its `owise` rule (`cnd`), and as an operand a decided `#if` discards, whose
+/// beside a control on which the value is determined; and the values the amendments AM-1, AM-2
+/// and AM-3 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the pick as
+/// a step's result (`upd`, `dec`, `add`), and as an operand a decided `#if` discards, whose
 /// definedness alone is read (`skip`, a `suspend`ed evaluation). `upd` and `skip` read
 /// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
-/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes.
+/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved:
+/// `ordChar` off one code point (`ord`, and `cnd`, the condition whose rule gives way to its
+/// `owise` rule) is the parameter chr-ord-off-range (kk:t174-chr-off-range), and
+/// `replaceAtBytes` (`rpl`) no longer has an `outside-domain` region: at a negative index whose
+/// end is an index it is refused (kk:t447-replaceat-memset-negative-start, no registry row), and
+/// at the end bound it is the parameter replaceat-end-bound (kk:t178-replaceat-end-bound); each
+/// stays as a control.
 const GAP: &str = r#"
 module MAIN
   imports INT
@@ -151,8 +156,9 @@ endmodule
 /// strictly inside its string (`outside-domain`, defined in every model: the symbol is
 /// `total`), a failed `ECDSARecover` (`outside-domain` at a partial symbol, which a model may
 /// leave undefined), and `replaceAtBytes` at a negative start at a symbol `RA` declared `total`
-/// (`\bottom` is no model there, so k-rust takes no outcome at all), discarded (`rs`) and as a
-/// step's result (`ra`).
+/// (kk:t447-replaceat-memset-negative-start, unsettled with no registry row, so it is refused
+/// and k-rust takes no outcome at all; it was an undescribed `\bottom`, no model at a `total`
+/// symbol), discarded (`rs`) and as a step's result (`ra`).
 const SUSPENDED: &str = r#"
 module MAIN
   imports INT
@@ -229,12 +235,9 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, "rt(-4.0, 2)"),
     program("outside-domain", GAP, "sub(1)"),
     program("outside-domain", GAP, "fnd(-1)"),
-    program("outside-domain", GAP, "rpl(-1)"),
     program("outside-domain", GAP, "add(1, 3)"),
-    program("outside-domain", GAP, r#"ord("ab")"#),
     program("outside-domain", GAP, "upd(1)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
-    program("outside-domain", GAP, r#"cnd("ab")"#),
     program("outside-domain", GAP, "skip(1)"),
 ];
 
@@ -262,7 +265,13 @@ const CONTROLS: &[Program] = &[
     program("AM-2", GAP, r#"kec(b"")"#),
     program("AM-2", GAP, r#"kraw(b"")"#),
     program("AM-3", GAP, "add(1, 2)"),
-    program("AM-7", GAP, "rpl(1)"),
+    // Moved from the probes or from AM-7's controls: open points and a refusal, which no seed
+    // changes (kk:t178-replaceat-end-bound, kk:t447-replaceat-memset-negative-start,
+    // kk:t174-chr-off-range).
+    program("replaceat-end-bound", GAP, "rpl(1)"),
+    program("t447", GAP, "rpl(-1)"),
+    program("chr-ord-off-range", GAP, r#"ord("ab")"#),
+    program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
     program("float-rounding", GAP, "i2f(3)"),
     program("float-rounding", GAP, "f2i(2.4)"),
     program("float-rounding", GAP, "rt(4.0, 2)"),
@@ -488,10 +497,10 @@ fn exempt_classes_are_marked_and_no_seed_takes_another_value_of_them() {
 /// application (`substrString`, `total`) the value does not reach the run's result, the mark is
 /// dropped, and the chooser counts no value taken, so an unmarked run takes none. Where a model
 /// may leave it undefined (a failed `ECDSARecover` at a partial symbol) the definedness read is
-/// the pick: the run is marked and the value is counted. Where the description gives no value
-/// and the symbol is `total` (`replaceAtBytes` at a negative start), `\bottom` is no model and
-/// k-rust takes no outcome, discarded (`rs(-1)`) or as a step's result (`ra(-1)`): no seed
-/// takes one, and the run is unchanged and unmarked.
+/// the pick: the run is marked and the value is counted. Where the application is refused
+/// (`replaceAtBytes` at a negative start, kk:t447-replaceat-memset-negative-start, at a `total`
+/// symbol), k-rust takes no outcome, discarded (`rs(-1)`) or as a step's result (`ra(-1)`): no
+/// seed takes one, and the run is unchanged and unmarked.
 #[test]
 fn a_value_taken_where_only_definedness_is_read_is_counted_as_its_mark_is() {
     let cases = [

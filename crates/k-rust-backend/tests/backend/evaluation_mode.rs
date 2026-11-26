@@ -384,8 +384,8 @@ fn an_open_outcome_of_a_partial_symbol_is_of_unknown_definedness_outside_an_exec
     );
 }
 
-/// GAP A1: hooks whose values the amendments AM-1, AM-2, AM-3 and AM-7 of `docs/amendments.md`
-/// determine.
+/// GAP A1: hooks whose values the amendments AM-1, AM-2 and AM-3 of `docs/amendments.md`
+/// determine, and `replaceAtBytes` short of the end of its `Bytes`, which K's text determines.
 const AMENDED: &str = r#"[]
 module MAIN
   sort SortK{} []
@@ -409,8 +409,11 @@ endmodule []"#;
 
 /// GAP A1: a value an amendment determines is evaluated outside an execution, as in one, without
 /// a warning: `String2Bytes` and `Bytes2String` one byte per code point (AM-1), a hex digest in
-/// lowercase (AM-2), a BN128 sum of points and the validity of a pair (AM-3), and a replacement up
-/// to the end of the `Bytes` (AM-7). Before A1 each stayed unevaluated outside an execution.
+/// lowercase (AM-2), a BN128 sum of points and the validity of a pair (AM-3), and a replacement
+/// short of the end of the `Bytes`. Before A1 each stayed unevaluated outside an execution.
+/// (Moved: the replacement was one up to the end, AM-7's reading; that end is now the open point
+/// replaceat-end-bound, kk:t178-replaceat-end-bound, which no evaluation outside a run's scope
+/// reads.)
 #[test]
 fn an_amended_value_is_evaluated_outside_an_execution() {
     let syntax = parse_definition(AMENDED).expect("the fixture parses");
@@ -446,9 +449,9 @@ fn an_amended_value_is_evaluated_outside_an_execution() {
         (
             format!(
                 r#"rep{{}}(\dv{{SortBytes{{}}}}("\x01\x02\x03"), {}, \dv{{SortBytes{{}}}}("\x00\x00"))"#,
-                int(1)
+                int(0)
             ),
-            r#"\dv{SortBytes{}}("\x01\x00\x00")"#.to_owned(),
+            r#"\dv{SortBytes{}}("\x00\x00\x03")"#.to_owned(),
         ),
     ];
     for (source, expected) in &cases {
@@ -779,8 +782,8 @@ endmodule []"#,
     );
 }
 
-/// GAP K2: partial and `total` symbols hooked at scoped sites (`ordChar`, `String2Int`) and at a
-/// universal one (`chrChar`).
+/// GAP K2: partial and `total` symbols hooked at a scoped site (`String2Int`), at the open point
+/// chr-ord-off-range (`ordChar`, `chrChar`), and `replaceAtBytes`.
 const OUTSIDE_BOTTOMS: &str = r#"[]
 module MAIN
   sort SortK{} []
@@ -798,11 +801,18 @@ module MAIN
 endmodule []"#;
 
 /// GAP K2: where a partial hook's description covers only some arguments, `\bottom` and every
-/// value are models outside them, so the `\ceil` of `ordChar("ab")` and `String2Int("x")` is
-/// neither true nor false outside an execution, and false in one, which takes k-rust's
-/// `\bottom`. At a `total` symbol the application is defined on every route: `\bottom` is no
-/// model there. `chrChar(-1)` is `\bottom` in every model (no character has that number), on
-/// every route. Before K2 every route took the `\bottom`.
+/// value are models outside them, so the `\ceil` of `String2Int("x")` is neither true nor false
+/// outside an execution, and false in one, which takes k-rust's `\bottom`. At a `total` symbol
+/// the application is defined on every route: `\bottom` is no model there. Before K2 every route
+/// took the `\bottom`.
+///
+/// Moved: `ordChar("ab")` and `chrChar(-1)` are the open point chr-ord-off-range
+/// (kk:t174-chr-off-range), and `replaceAtBytes` at the end of its `Bytes` the open point
+/// replaceat-end-bound (kk:t178-replaceat-end-bound): outside a run's reading scope, as here,
+/// they take no reading, and their `\ceil` is neither true nor false in either evaluation mode
+/// (`chrChar(-1)` was false, the end bound true by AM-7). `replaceAtBytes` at a negative index
+/// whose end is an index (kk:t447-replaceat-memset-negative-start, unsettled, no registry row)
+/// is refused, no longer an `outside-domain` `\bottom`.
 #[test]
 fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_execution() {
     let syntax = parse_definition(OUTSIDE_BOTTOMS).expect("the fixture parses");
@@ -813,12 +823,10 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             r#"rep{{}}(\dv{{SortBytes{{}}}}("\x01\x02\x03"), \dv{{SortInt{{}}}}("{index}"), \dv{{SortBytes{{}}}}("\x00\x00"))"#
         )
     };
-    // `replaceAtBytes` at a negative index (`index + N` an index) is of unknown definedness
-    // outside an execution, which takes k-rust's `\bottom`; where `index + N` is the length it is
-    // defined, the replaced `Bytes` (AM-7), on every route.
+    // `replaceAtBytes` short of the end is defined, and at an end past the length or below 0 it
+    // has no value, on every route.
     for (index, defined) in [
         (0, Predicate::True),
-        (1, Predicate::True),
         (2, Predicate::False),
         (-3, Predicate::False),
     ] {
@@ -830,11 +838,20 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             );
         }
     }
-    let scoped = [
+    for source in [
         format!("ord{{}}({})", string("ab")),
-        format!("s2i{{}}({})", string("x")),
-        rep(-1),
-    ];
+        r#"chr{}(\dv{SortInt{}}("-1"))"#.to_owned(),
+        rep(1),
+    ] {
+        for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            let unknown = definedness(&definition, &source, mode);
+            assert!(
+                !matches!(unknown, Predicate::True | Predicate::False),
+                "{source} {mode:?}: {unknown:?}"
+            );
+        }
+    }
+    let scoped = [format!("s2i{{}}({})", string("x"))];
     for source in &scoped {
         let proof = definedness(&definition, source, EvaluationMode::Proof);
         assert!(
@@ -848,16 +865,10 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
         );
     }
     let total = format!("totalOrd{{}}({})", string("ab"));
-    let universal = r#"chr{}(\dv{SortInt{}}("-1"))"#;
     for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
         assert_eq!(
             definedness(&definition, &total, mode),
             Predicate::True,
-            "{mode:?}"
-        );
-        assert_eq!(
-            definedness(&definition, universal, mode),
-            Predicate::False,
             "{mode:?}"
         );
         assert_eq!(

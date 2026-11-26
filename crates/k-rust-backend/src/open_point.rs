@@ -103,6 +103,41 @@ impl OpenPoint {
         parameter: "list-off-range",
     };
 
+    /// kk:t441-mint-division-by-zero: `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
+    /// divisor (`builtin::mint`).
+    pub const MINT_DIVISION_BY_ZERO: Self = Self {
+        parameter: "mint-division-by-zero",
+    };
+
+    /// kk:t174-chr-off-range: `chrChar` at a number that is no code point, and `ordChar` at a
+    /// string that is not one code point (`builtin::string`).
+    pub const CHR_ORD_OFF_RANGE: Self = Self {
+        parameter: "chr-ord-off-range",
+    };
+
+    /// kk:t206-collection-order-choice: `choice` of an empty `Set` or `Map` ((4)), and the member
+    /// `choice` gives at a collection of two or more ((3)) (`builtin::set`, `builtin::map`).
+    pub const COLLECTION_ORDER_AND_CHOICE: Self = Self {
+        parameter: "collection-order-and-choice",
+    };
+
+    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float` and `maxValueFloat` at
+    /// a precision or an exponent width that is not positive (`builtin::float`).
+    pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self {
+        parameter: "float-format-nonpositive-field",
+    };
+
+    /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
+    pub const BYTES_TO_INT_EMPTY: Self = Self {
+        parameter: "bytes-to-int-empty",
+    };
+
+    /// kk:t178-replaceat-end-bound: `replaceAtBytes(DEST, INDEX, SRC)` at `0 <= INDEX` with
+    /// `INDEX + N` the length of `DEST` (`N` that of `SRC`) (`builtin::bytes`).
+    pub const REPLACEAT_END_BOUND: Self = Self {
+        parameter: "replaceat-end-bound",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -178,14 +213,29 @@ pub(crate) const RESIDUE: &str = "residue";
 /// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
-/// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative and
-/// kk:t356-list-off-range: the application has no value at the point.
+/// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
+/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range and
+/// kk:t442-float-nonpositive-format-field: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
 /// kk:t356-list-off-range's reading `from-back-update`: one from-end count holds for every
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
 pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
-/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative):
+/// kk:t441-mint-division-by-zero's reading `modulus-dividend`: `%sMInt` and `%uMInt` at a zero
+/// divisor give the dividend, the one value congruent to it modulo 0; a quotient there is not
+/// stated.
+pub(crate) const MODULUS_DIVIDEND: &str = "modulus-dividend";
+/// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
+/// has no value; of the order and the member chosen at two or more it states nothing.
+pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
+/// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
+pub(crate) const ZERO: &str = "zero";
+/// kk:t178-replaceat-end-bound's reading `description`: the description holds where each
+/// replaced position is a valid index, so a replacement that ends at the length of `DEST` is
+/// `DEST` with its last `N` bytes replaced.
+pub(crate) const DESCRIPTION: &str = "description";
+/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
+/// kk:t441-mint-division-by-zero):
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";

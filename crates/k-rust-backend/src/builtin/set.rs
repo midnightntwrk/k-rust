@@ -84,14 +84,19 @@ pub(super) fn evaluate(
 /// `choice(S)`: some element of `S`, the same element for the same set (`domains.md`), from a
 /// `function` that is not `total`.
 ///
-/// The empty set has no element, so the application is undefined. A set of one element `E` has
-/// that element, and every function the declaration admits gives it, whether or not `E` is
-/// constructor-like. A set with an opaque rest beside at most one element may be a set of one
-/// element under an instance, so the application waits for one.
+/// The empty set has no element, and K's text states neither a value of `choice(.Set)` nor that
+/// there is none (kk:t206-collection-order-choice (4)): the open point
+/// collection-order-and-choice, whose default `empty-no-value` gives none
+/// (`super::absent_at_open_point`). A set of one element `E` has that element, and every
+/// function the declaration admits gives it, whether or not `E` is constructor-like. A set with
+/// an opaque rest beside at most one element may be a set of one element under an instance, so
+/// the application waits for one.
 ///
 /// A set of two or more elements has two or more elements wherever it is defined (set
 /// concatenation is nilpotent), and which of them the hook gives is not a consequence of the
-/// definition. k-rust's choice is the element `Set2List` lists first, the first of the set's
+/// definition (kk:t206-collection-order-choice (3)): a strict execution stops where it would take
+/// it (`super::choice_among_several`). k-rust's choice is the element `Set2List` lists first, the
+/// first of the set's
 /// stored elements (`concrete_set`), so the two hooks agree. With every element
 /// constructor-like and no rest, the stored order is the order of the elements' values (domain
 /// values are canonical), so the choice is a function of the set, as the `function` declaration
@@ -105,7 +110,13 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(match (elements.len(), rest) {
-        (0, None) => BuiltinResult::Bottom(Undefinedness::Stated),
+        (0, None) => {
+            return super::absent_at_open_point(
+                crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+                crate::open_point::EMPTY_NO_VALUE,
+                &arguments[0],
+            );
+        }
         (1, None) => BuiltinResult::Value(
             elements
                 .get(0)
@@ -1180,12 +1191,36 @@ mod tests {
         assert_eq!(class("SET.choice", one), None);
     }
 
+    /// kk:t206-collection-order-choice (4): `choice(.Set)` is the open point
+    /// collection-order-and-choice, whose default `empty-no-value` a default-mode run takes and
+    /// records; a strict run stops there. (Moved: it was a silent `\bottom`.) The evaluator's own
+    /// member at two elements (the context-free evaluation, no execution's) stops nothing and
+    /// records no reading: only an execution that takes it stops a strict run
+    /// (`hook_open_points` of the backend's tests).
     #[test]
-    fn choice_of_the_empty_collection_is_bottom() {
-        assert_eq!(
-            choice_of(set(&[])),
-            BuiltinResult::Bottom(Undefinedness::Stated)
+    fn choice_of_the_empty_collection_is_the_open_point() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{EMPTY_NO_VALUE, OpenPoint, ReadingMode};
+        let point = OpenPoint::COLLECTION_ORDER_AND_CHOICE;
+        let choice = |set: Term| {
+            super::super::evaluate_hook("SET.choice", &[set])
+                .unwrap()
+                .map_err(Into::into)
+        };
+        assert_reads(
+            point,
+            EMPTY_NO_VALUE,
+            &BuiltinResult::Bottom(Undefinedness::Stated),
+            || choice(set(&[])),
         );
+        let two = Term::set(set_definition(), vec![Term::int(1), Term::int(2)], None);
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || choice(two.clone())),
+                Ok((BuiltinResult::Value(Term::int(1)), vec![])),
+                "{mode:?}"
+            );
+        }
     }
 
     /// A set of one element has that element, which every admitted choice gives, also when it is

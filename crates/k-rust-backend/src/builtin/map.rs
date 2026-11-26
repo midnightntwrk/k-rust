@@ -151,14 +151,18 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
 /// `choice(M)`: some key of `M`, the same key for the same map (`domains.md`), from a `function`
 /// that is not `total`.
 ///
-/// The empty map has no key, so the application is undefined. A map of one binding `K |-> V` has
-/// the one key `K`, and every function the declaration admits gives it, whether or not `K` is
-/// constructor-like. A map with an opaque rest beside at most one binding may be a map of one
-/// binding under an instance, so the application waits for one.
+/// The empty map has no key, and K's text states neither a value of `choice(.Map)` nor that
+/// there is none (kk:t206-collection-order-choice (4)): the open point
+/// collection-order-and-choice, whose default `empty-no-value` gives none
+/// (`super::absent_at_open_point`). A map of one binding `K |-> V` has the one key `K`, and every
+/// function the declaration admits gives it, whether or not `K` is constructor-like. A map with
+/// an opaque rest beside at most one binding may be a map of one binding under an instance, so
+/// the application waits for one.
 ///
 /// A map of two or more bindings has two or more keys wherever it is defined (map concatenation
-/// binds each key once), and which of them the hook gives is not a consequence of the definition.
-/// k-rust's choice is the key `keys_list` lists first, the first of the map's stored entries
+/// binds each key once), and which of them the hook gives is not a consequence of the definition
+/// (kk:t206-collection-order-choice (3)): a strict execution stops where it would take it
+/// (`super::choice_among_several`). k-rust's choice is the key `keys_list` lists first, the first of the map's stored entries
 /// (`ordered_entries`), so the two hooks agree. With every key constructor-like and no rest, the
 /// stored order is the order of the keys' values (domain values are canonical), so the choice is
 /// a function of the map, as the `function` declaration requires. Only an execution takes it:
@@ -171,7 +175,13 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(match (entries.len(), rest) {
-        (0, None) => BuiltinResult::Bottom(Undefinedness::Stated),
+        (0, None) => {
+            return super::absent_at_open_point(
+                crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+                crate::open_point::EMPTY_NO_VALUE,
+                &arguments[0],
+            );
+        }
         (1, None) => {
             let (key, _) = entries.get(0).expect("a one-binding map's entry");
             BuiltinResult::Value(key.clone())
@@ -1828,13 +1838,40 @@ mod tests {
             .unwrap()
     }
 
-    /// The empty map has no key, and `choice` is partial: the application is undefined.
+    /// kk:t206-collection-order-choice (4): `choice(.Map)` is the open point
+    /// collection-order-and-choice, whose default `empty-no-value` a default-mode run takes and
+    /// records; a strict run stops there. (Moved: it was a silent `\bottom`.) The evaluator's own
+    /// key at two keys (the context-free evaluation, no execution's) stops nothing and records no
+    /// reading: only an execution that takes it stops a strict run (`hook_open_points` of the
+    /// backend's tests).
     #[test]
-    fn choice_of_the_empty_collection_is_bottom() {
-        assert_eq!(
-            choice_of(Term::map(definition("SortMap"), Vec::new(), None)),
-            BuiltinResult::Bottom(Undefinedness::Stated)
+    fn choice_of_the_empty_collection_is_the_open_point() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{EMPTY_NO_VALUE, OpenPoint, ReadingMode};
+        let point = OpenPoint::COLLECTION_ORDER_AND_CHOICE;
+        let choice = |map: Term| {
+            super::super::evaluate_hook("MAP.choice", &[map])
+                .unwrap()
+                .map_err(Into::into)
+        };
+        assert_reads(
+            point,
+            EMPTY_NO_VALUE,
+            &BuiltinResult::Bottom(Undefinedness::Stated),
+            || choice(Term::map(definition("SortMap"), Vec::new(), None)),
         );
+        let two = Term::map(
+            definition("SortMap"),
+            vec![(key("5"), value("50")), (key("6"), value("60"))],
+            None,
+        );
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || choice(two.clone())),
+                Ok((BuiltinResult::Value(key("5")), vec![])),
+                "{mode:?}"
+            );
+        }
     }
 
     /// A map of one binding has one key, which every admitted choice gives, also when it is a

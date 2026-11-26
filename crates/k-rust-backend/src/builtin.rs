@@ -428,7 +428,8 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
 /// hex in lowercase, AM-2), the BN128 hooks on points (alt_bn128, AM-3), `encodeBytes` and
 /// `decodeBytes` (they name their encoding), `String2Bytes` and `Bytes2String` (one byte per code
-/// point, AM-1), `replaceAtBytes` up to the end of its `Bytes` (AM-7), and `IO.getc`, `IO.read`,
+/// point, AM-1), `replaceAtBytes` short of the end of its `Bytes` (at the end it is the open
+/// point replaceat-end-bound, kk:t178-replaceat-end-bound), and `IO.getc`, `IO.read`,
 /// `IO.putc` and `IO.write` (a function of the request's console, the count a read returns
 /// included). A hook without an evaluator
 /// leaves its application unevaluated and so chooses no value. The undefinedness of a partial
@@ -658,12 +659,12 @@ impl<'a> HookOutcome<'a> {
 ///   an even degree (`float::root_outside_domain`; `docs/amendments.md`, AM-4 and AM-11, determine
 ///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
-///   not decode, `ordChar` of a string that is not one code point, `String2Int` and
-///   `String2Base` of a text off the radix's syntax, `String2Base` and `Base2String` in a radix
-///   outside `2..36`, a partial `String2Token` of a text that names no element, and
-///   `replaceAtBytes` at a negative index whose end is an index (the `LIST` operations off their
-///   range are no class: they are the parameter list-off-range, `list::off_range`); and the
-///   value the evaluator
+///   not decode, `String2Int` and `String2Base` of a text off the radix's syntax, `String2Base`
+///   and `Base2String` in a radix outside `2..36`, and a partial `String2Token` of a text that
+///   names no element (the `LIST` operations off their range, `ordChar` of a string that is not
+///   one code point and `chrChar` of a number that is no code point are no class: they are the
+///   parameters list-off-range and chr-ord-off-range, `list::off_range` and
+///   `string::off_the_characters`); and the value the evaluator
 ///   gives where the description gives none: `substrString` of an empty range strictly inside its
 ///   string, outside its valid indices (`startIndex < endIndex`) and reached by no
 ///   `domains.md` rule (`string::takes_an_empty_range`); and `findString` and
@@ -695,12 +696,10 @@ pub fn chosen_value(
         // The scoped sites, each argued at its evaluator: the description covers only some
         // arguments, so `\bottom` is one model's answer outside them.
         "BYTES.decodeBytes"
-        | "STRING.ord"
         | "STRING.string2int"
         | "STRING.string2base"
         | "STRING.base2string"
         | "STRING.string2token"
-        | "BYTES.replaceAt"
             if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
         {
             Some(ChosenClass::OutsideDomain)
@@ -1336,6 +1335,16 @@ fn evaluate_composed(
     // outcome.
     let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
     if let Some(chosen) = chosen {
+        // The member `choice` gives at two or more items is taken only below, by an execution:
+        // that is the step a strict run stops at (`choice_among_several`).
+        if mode == Some(EvaluationMode::Execution)
+            && chosen.class == ChosenClass::Item
+            && matches!(hook, "SET.choice" | "MAP.choice")
+            && let [collection] = arguments
+            && let Err(stop) = choice_among_several(collection)
+        {
+            return evaluation.exit(Err(stop));
+        }
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
         // `choice` gives, the result format of a Float operation over a binary32 and a binary64
@@ -1419,19 +1428,17 @@ fn composed_outcome<'a>(
 /// the evaluator's `\bottom` is one model's answer outside the inputs the description covers
 /// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
 /// description says nothing there, so every value of the sort is a model's; the one built is
-/// the simplest the arguments give: `0` for an `Int`, `""` for a `String`, the destination
-/// `Bytes` unchanged for a replacement. `None` where none is built:
-/// `String2Token` of a text naming no element of its declared sort, whose values are tokens of
-/// that sort's lexical syntax, which the arguments do not give, and every hook a hook table
-/// serves, whose undescribed outcome states its own alternatives
+/// the simplest the arguments give: `0` for an `Int`, `""` for a `String`. `None` where none is
+/// built: `String2Token` of a text naming no element of its declared sort, whose values are
+/// tokens of that sort's lexical syntax, which the arguments do not give, and every hook a hook
+/// table serves, whose undescribed outcome states its own alternatives
 /// ([`k_rust_hooks::Undefinedness::Undescribed`], `crate::hook_table::Provided`), which the
 /// composition samples instead (the default table's BN128 sum and product offer their first
 /// argument, the pairing `false`).
-fn undescribed_value(hook: &str, arguments: &[Term]) -> Option<Term> {
+fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
     match hook {
-        "STRING.ord" | "STRING.string2int" | "STRING.string2base" => Some(int_term(BigInt::ZERO)),
+        "STRING.string2int" | "STRING.string2base" => Some(int_term(BigInt::ZERO)),
         "STRING.base2string" | "BYTES.decodeBytes" => Some(Term::string(String::new())),
-        "BYTES.replaceAt" => arguments.first().cloned(),
         _ => None,
     }
 }
@@ -2428,6 +2435,96 @@ fn at_open_point(
     }
 }
 
+/// Test builds: what an evaluator's open points give in a run's reading scope.
+#[cfg(test)]
+pub(crate) mod open_point_scopes {
+    use super::{BuiltinError, BuiltinResult, HookResult};
+    use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    use crate::stop::Unwind;
+
+    /// What `evaluation` gives in a run's scope of reading mode `mode`: its result and the
+    /// readings the scope recorded, or the open point at which it stopped.
+    pub(crate) fn in_mode(
+        mode: ReadingMode,
+        evaluation: impl FnOnce() -> HookResult<BuiltinResult>,
+    ) -> Result<(BuiltinResult, Vec<ParameterReading>), OpenPoint> {
+        let scope = ReadingScope::enter(mode);
+        match evaluation() {
+            Ok(result) => Ok((result, scope.readings())),
+            Err(Unwind::Fail(failure)) => match *failure {
+                BuiltinError::OpenPoint { point, .. } => Err(point),
+                failure => panic!("the evaluation failed: {failure:?}"),
+            },
+            Err(Unwind::Stop(stop)) => panic!("the evaluation stopped: {stop:?}"),
+        }
+    }
+
+    /// `evaluation` at the open point `point`: a strict run stops there, and a default-mode run
+    /// takes `reading` of it, records it, and gives `expected`.
+    pub(crate) fn assert_reads(
+        point: OpenPoint,
+        reading: &'static str,
+        expected: &BuiltinResult,
+        evaluation: impl Fn() -> HookResult<BuiltinResult>,
+    ) {
+        assert_eq!(
+            in_mode(ReadingMode::Strict, &evaluation),
+            Err(point),
+            "strict"
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, &evaluation),
+            Ok((expected.clone(), vec![ParameterReading::of(point, reading)])),
+            "default"
+        );
+    }
+}
+
+/// [`at_open_point`] where the reading `absent` of `point`'s parameter gives the application no
+/// value ([`Undefinedness::Stated`] under that reading) and states nothing else there: the
+/// reading the parameter's choice takes is read as [`at_open_point`] says, and any reading but
+/// `absent` leaves the application unevaluated with its definedness unknown.
+fn absent_at_open_point(
+    point: crate::open_point::OpenPoint,
+    absent: &'static str,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let reading = crate::open_point::chosen_reading(point, false);
+    at_open_point(point, &[reading], at, || {
+        (reading? == absent).then_some(BuiltinResult::Bottom(Undefinedness::Stated))
+    })
+}
+
+/// `choice` of the collection `at`, which holds two or more items, where an execution takes the
+/// member the evaluator gives ([`evaluate_composed`]): which member is the open point
+/// collection-order-and-choice (kk:t206-collection-order-choice (3)), of which the parameter's
+/// default `empty-no-value` states nothing. A strict run stops there. Anywhere else the
+/// evaluator's member stands as the implementation-chosen value of class `Item` it already is
+/// ([`chosen_value`]): a default-mode execution takes and marks it, and a `Proof` evaluation
+/// leaves the application unevaluated as a defined value, which holds in every reading, so it
+/// does not stop there. No reading is recorded, since none is taken.
+///
+/// Only a strict scope (a strict run's, or a withholding one) answers the point: it stops there,
+/// or withholds and so keeps the evaluation out of the caches that serve other scopes
+/// (`open_point::answered`). A default-mode scope, or none, takes the member without answering,
+/// so its evaluation may be kept and served as the member it is: within one execution's hook
+/// values every scope is of the run's own mode or withholding.
+fn choice_among_several(at: &Term) -> HookResult<()> {
+    use crate::open_point::{Answer, OpenPoint, ReadingMode, answer, current};
+    let point = OpenPoint::COLLECTION_ORDER_AND_CHOICE;
+    if current() != Some(ReadingMode::Strict) {
+        return Ok(());
+    }
+    match answer(point, &[]) {
+        Answer::Open => Err(BuiltinError::OpenPoint {
+            point,
+            term: at.clone(),
+        }
+        .into()),
+        Answer::Read | Answer::Withhold => Ok(()),
+    }
+}
+
 /// Whether an evaluator's open point is answered at the application itself (every point a
 /// hook's evaluator answers through [`at_open_point`]), so that its failure names the
 /// application rather than the argument holding it.
@@ -2437,6 +2534,12 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::INT_POW_NEGATIVE,
         OpenPoint::INT_POWMOD_NEGATIVE,
         OpenPoint::LIST_OFF_RANGE,
+        OpenPoint::MINT_DIVISION_BY_ZERO,
+        OpenPoint::CHR_ORD_OFF_RANGE,
+        OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+        OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
+        OpenPoint::BYTES_TO_INT_EMPTY,
+        OpenPoint::REPLACEAT_END_BOUND,
     ]
     .contains(&point)
 }
@@ -4758,9 +4861,9 @@ mod tests {
 
     /// A format argument names a format when both its fields are positive: binary32 and
     /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
-    /// included, is the unsupported-hook outcome naming it. A field of zero or below names no
-    /// format, so `roundFloat`, `Int2Float` and `maxValueFloat` are undefined there, whatever
-    /// the value, even a symbolic one or one of a format the backend does not compute.
+    /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
+    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float` and `maxValueFloat`,
+    /// whatever the value, even a symbolic one or one of a format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
         let int = |value: i64| int_term(BigInt::from(value));
@@ -4840,13 +4943,45 @@ mod tests {
             ("FLOAT.maxValue", vec![int(0), int(0)]),
             ("FLOAT.maxValue", vec![int(-24), int(8)]),
         ];
+        // Moved by float-format-nonpositive-field (kk:t442-float-nonpositive-format-field): no
+        // longer a silent `\bottom`, but the open point, whose default `no-value` a default-mode
+        // run takes and records, and at which a strict run stops.
         for (hook, arguments) in undefined {
-            assert_eq!(
-                evaluate_hook(hook, &arguments),
-                Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
-                "{}",
-                case(hook, &arguments)
-            );
+            for mode in [
+                crate::open_point::ReadingMode::Default,
+                crate::open_point::ReadingMode::Strict,
+            ] {
+                let scope = crate::open_point::ReadingScope::enter(mode);
+                let result = evaluate_hook(hook, &arguments);
+                match mode {
+                    crate::open_point::ReadingMode::Default => {
+                        assert_eq!(
+                            result,
+                            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Stated))),
+                            "{}",
+                            case(hook, &arguments)
+                        );
+                        assert_eq!(
+                            scope.readings(),
+                            [crate::open_point::ParameterReading::of(
+                                crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
+                                crate::open_point::NO_VALUE
+                            )],
+                            "{}",
+                            case(hook, &arguments)
+                        );
+                    }
+                    crate::open_point::ReadingMode::Strict => assert!(
+                        matches!(
+                            result,
+                            Ok(Err(BuiltinError::OpenPoint { point, .. }))
+                                if point == crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD
+                        ),
+                        "{}: {result:?}",
+                        case(hook, &arguments)
+                    ),
+                }
+            }
         }
         let not_applicable = [
             ("FLOAT.round", vec![symbolic.clone(), int(53), int(11)]),
@@ -6055,14 +6190,15 @@ mod tests {
     #[test]
     fn an_undescribed_bottom_is_outside_domain_and_a_stated_one_is_no_class() {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
+        // Moved: `ordChar` off a single code point is the parameter chr-ord-off-range
+        // (kk:t174-chr-off-range), and `replaceAtBytes` no longer answers an undescribed
+        // `\bottom` (kk:t177-bytes-valid-index, kk:t178-replaceat-end-bound).
         for hook in [
             "BYTES.decodeBytes",
-            "STRING.ord",
             "STRING.string2int",
             "STRING.string2base",
             "STRING.base2string",
             "STRING.string2token",
-            "BYTES.replaceAt",
         ] {
             let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
             assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
@@ -6075,7 +6211,6 @@ mod tests {
             );
         }
         for (hook, arguments) in [
-            ("STRING.ord", vec![Term::string("ab")]),
             ("STRING.string2int", vec![Term::string("x")]),
             ("STRING.base2string", vec![Term::int(1), Term::int(1)]),
         ] {
@@ -6085,8 +6220,11 @@ mod tests {
                 "{hook}"
             );
         }
-        // `replaceAtBytes` up to the end of its `Bytes` from a nonnegative index is the replaced
-        // `Bytes`, as short of the end (AM-7): determined.
+        // `replaceAtBytes` short of the end of its `Bytes` is the replaced `Bytes`, no class. Moved:
+        // at the end bound it is the open point replaceat-end-bound
+        // (kk:t178-replaceat-end-bound), no longer AM-7's determined value, and at a negative
+        // index whose end is an index it is refused (kk:t447-replaceat-memset-negative-start),
+        // no longer an `outside-domain` `\bottom` (`bytes::tests`).
         let replace = |index: i64, source: &[u8]| {
             [
                 bytes::bytes_term(b"abc"),
@@ -6094,26 +6232,21 @@ mod tests {
                 bytes::bytes_term(source),
             ]
         };
-        for (index, source, replaced) in [(1, &b"xy"[..], &b"axy"[..]), (3, b"", b"abc")] {
-            let tail = replace(index, source);
-            assert_eq!(
-                evaluator_value("BYTES.replaceAt", &tail),
-                bytes::bytes_term(replaced)
-            );
-            assert_eq!(chosen_class("BYTES.replaceAt", &tail), None, "{index}");
-        }
         let inner = replace(0, b"xy");
         let value = bytes::bytes_term(b"xyc");
+        assert_eq!(evaluator_value("BYTES.replaceAt", &inner), value);
+        assert_eq!(chosen_class("BYTES.replaceAt", &inner), None);
         assert_eq!(
             chosen_value("BYTES.replaceAt", &inner, HookOutcome::Value(&value), false),
             None
         );
-        assert_eq!(
+        assert!(matches!(
             evaluate_hook("BYTES.replaceAt", &replace(-1, b"xy")),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed)))
-        );
+            Ok(Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::ArgumentOutOfRange { .. }
+            )))
+        ));
         for (hook, arguments) in [
-            ("STRING.chr", vec![Term::int(-1)]),
             ("INT.tdiv", vec![Term::int(1), Term::int(0)]),
             ("BYTES.replaceAt", replace(2, b"xy").to_vec()),
         ] {

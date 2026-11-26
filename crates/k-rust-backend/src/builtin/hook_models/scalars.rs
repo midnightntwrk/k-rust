@@ -380,22 +380,27 @@ fn bytes_model(hook: &str, arguments: &[Val]) -> Spec {
                 .filter(|(end, start)| start <= end)
                 .map(|(end, start)| Bytes(bytes[start..end].to_vec())),
         ),
-        // `#False` if `index + N` is no valid index (`0 <= i < length`, :2104-2105), read
-        // literally; the value clause gives the replaced bytes up to the end. Where the two
-        // disagree (the range ends at the length), and at a negative start whose end is inside
-        // the value, which the text does not describe, the outcome is open (`outside-domain`).
+        // `#False` if `index + N` is no valid index (`0 <= i < length`, :2104-2105,
+        // kk:t177-bytes-valid-index); the value clause gives the replaced bytes. Where the two
+        // disagree, a range from a nonnegative index that ends at the length, the open point
+        // replaceat-end-bound (kk:t178-replaceat-end-bound), whose default `description` the
+        // models' default-mode scope takes: the replaced bytes. At `N >= 1` an end past the length
+        // or below 0, or a negative start whose end is the length, has no value. A negative start
+        // whose end is inside the value (kk:t447-replaceat-memset-negative-start), and an empty
+        // `src` at an index below 0 or past the length (kk:t448-replaceat-empty-off-range), are
+        // unsettled with no registry row: the hook declines them.
         ("BYTES.replaceAt", [Bytes(bytes), Int(index), Bytes(source)]) => {
             let end = index + BigInt::from(source.len());
-            if end.is_negative() || end > BigInt::from(bytes.len()) {
-                return Spec::bottom();
-            }
+            let length = BigInt::from(bytes.len());
             match index.to_usize() {
-                Some(index) if index + source.len() < bytes.len() => {
+                Some(start) if end <= length => {
                     let mut bytes = bytes.clone();
-                    bytes[index..index + source.len()].copy_from_slice(source);
+                    bytes[start..start + source.len()].copy_from_slice(source);
                     Spec::value(Bytes(bytes))
                 }
-                _ => Spec::open(),
+                _ if source.is_empty() => Spec::open(),
+                None if !end.is_negative() && end < length => Spec::open(),
+                _ => Spec::bottom(),
             }
         }
         // `#False` if `value` is not in [0..255], or if the length is negative.
@@ -749,9 +754,11 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
             )
         }
         ("STRING.int2string", [Int(value)]) => Spec::value(Str(value.to_string().into_bytes())),
-        // A string holding the one code point. A number outside the code points is undefined;
-        // whether a String holds a surrogate the definition does not settle (K's string syntax
-        // writes one, KORE's literals cannot), so a surrogate is unspecified.
+        // A string holding the one code point. A number outside the code points, and for
+        // `ordChar` a string that is not one code point, is the open point chr-ord-off-range
+        // (kk:t174-chr-off-range), whose default `no-value` the models' default-mode scope takes:
+        // no value. Whether a String holds a surrogate the definition does not settle (K's string
+        // syntax writes one, KORE's literals cannot), so a surrogate is unspecified.
         ("STRING.chr", [Int(value)]) => match value.to_u32().filter(|value| *value <= 0x10ffff) {
             None => Spec::bottom(),
             Some(value) => char::from_u32(value).map_or_else(Spec::unspecified, |character| {

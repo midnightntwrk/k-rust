@@ -431,7 +431,7 @@ module MAIN
   syntax Pgm ::= upd(Int) | rng(Int) | ul(Int) | ord(String) | s2i(String) | s2b(String, Int)
                | b2s(Int, Int) | dec(Bytes) | tok(String) | get(Int) | make(Int) | chr(Int)
                | pow(Int) | "cho" | div(Int) | skip(Int) | st(Int, Int, List) | rpl(Int)
-               | done(KItem)
+               | "b2i" | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule upd(I) => done(ListItem(1) [ I <- 0 ])
   rule rng(I) => done(range(ListItem(1), I, 0))
@@ -451,6 +451,7 @@ module MAIN
   rule skip(I) => done(#if true #then 1 #else size(ListItem(1) [ I <- 0 ]) #fi)
   rule st(I, V, _ [ I <- V ]) => done(0)
   rule rpl(I) => done(replaceAtBytes(b"\x01\x02\x03", I, b"\x00\x00"))
+  rule b2i => done(Bytes2Int(.Bytes, BE, Unsigned))
 endmodule
 "#;
 
@@ -459,10 +460,11 @@ endmodule
 /// `outside-domain`). k-rust's answer there is `\bottom`, which an execution takes and marks, so
 /// the step that writes it is undefined and its leaf, the unstepped state, carries the mark; an
 /// operand a decided `#if` discards is checked for definedness only, which is the pick itself, so
-/// it marks too (`skip(5)`). In range every hook is determined and unmarked. Where the
-/// description excludes every value (`L[I]` past the end, `makeList` of a negative length,
-/// `chrChar` of a non-code-point, a negative power of 2, `choice` of the empty map) or the text
-/// states the undefinedness (`/Int` by zero), `\bottom` is determined and unmarked. A rule
+/// it marks too (`skip(5)`). In range every hook is determined and unmarked. Where the text
+/// states the undefinedness (`/Int` by zero), `\bottom` is determined and unmarked, and so are
+/// the open points a default-mode run reads (`chrChar` of a non-code-point, `ordChar` off one
+/// code point, `choice` of the empty map, a negative power of 2, `L[I]` past the end, `makeList`
+/// of a negative length), which record a reading instead. A rule
 /// whose left-hand side matches a list update (`st`) applies to a list that holds the value at
 /// the index (`st(0, 1, ListItem(1))`, unmarked); its match against any other list fails only
 /// because k-rust's update outside the indices of a shorter base list is `\bottom`, a pick
@@ -483,7 +485,9 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "upd(0)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rng(1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "ul(0)", &[]);
-    assert_marked(OUTSIDE_BOTTOM, r#"ord("ab")"#, &outside("STRING.ord"));
+    // Moved: `ordChar("ab")` is the open point chr-ord-off-range (kk:t174-chr-off-range), a
+    // reading, no longer an `outside-domain` mark (`the_registered_hook_points_are_readings_not_marks`).
+    assert_marked(OUTSIDE_BOTTOM, r#"ord("ab")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"ord("a")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"s2i("x")"#, &outside("STRING.string2int"));
     assert_marked(OUTSIDE_BOTTOM, r#"s2i("-7")"#, &[]);
@@ -517,13 +521,14 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "st(0, 1, ListItem(1))", &[]);
     assert_marked(OUTSIDE_BOTTOM, "st(0, 2, ListItem(1))", &[]);
     assert_marked(OUTSIDE_BOTTOM, "st(5, 0, ListItem(1))", &[]);
-    // `replaceAtBytes(B, I, S)` is `#False` where `I + lengthBytes(S)` "is not a valid index":
-    // a negative `I` starts the replacement nowhere the text describes (`rpl(-1)`, `\bottom`
-    // taken). Where `I + lengthBytes(S)` is the length of `B`, the condition is an end bound
-    // (`docs/amendments.md`, AM-7), so the replacement is the value (`rpl(1)`, determined since
-    // GAP A1, unmarked). Below 0 or above the length it is no index under either reading
-    // (`rpl(-3)`, `rpl(2)`).
-    assert_marked(OUTSIDE_BOTTOM, "rpl(-1)", &outside("BYTES.replaceAt"));
+    // `replaceAtBytes(B, I, S)` is `#False` where `I + lengthBytes(S)` "is not a valid index".
+    // Moved: a negative `I` whose end is an index (`rpl(-1)`) is
+    // kk:t447-replaceat-memset-negative-start, unsettled with no registry row, so it is refused,
+    // no longer an `outside-domain` `\bottom`; where `I + lengthBytes(S)` is the length of `B`
+    // (`rpl(1)`) it is the open point replaceat-end-bound (kk:t178-replaceat-end-bound), a
+    // reading, no longer AM-7's determined value. Neither is marked. Below 0 or above the length
+    // the `#False` is stated (`rpl(-3)`, `rpl(2)`).
+    assert_marked(OUTSIDE_BOTTOM, "rpl(-1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rpl(1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rpl(0)", &[]);
     for determined in [
@@ -1801,6 +1806,63 @@ fn the_list_and_power_points_are_readings_not_marks() {
     }
 }
 
+/// kk:t174-chr-off-range, kk:t206-collection-order-choice, kk:t178-replaceat-end-bound and
+/// kk:t445-bytes2int-empty: `ordChar("ab")` and `chrChar(-1)` (chr-ord-off-range, `no-value`),
+/// `choice(.Map)` (collection-order-and-choice, `empty-no-value`), `replaceAtBytes` whose end is
+/// the length (replaceat-end-bound, `description`, the replaced `Bytes`) and
+/// `Bytes2Int(.Bytes, BE, Unsigned)` (bytes-to-int-empty, `zero`) are open points whose default a
+/// default-mode run takes and records on every leaf, with no mark. A strict run stops at each,
+/// taking no reading: before the step at a partial hook, and, at the `total` `Bytes2Int`, when it
+/// simplifies the step's result. (Moved: each was a silent `\bottom`, an `outside-domain` mark,
+/// AM-7's value, or a silent 0.)
+#[test]
+fn the_registered_hook_points_are_readings_not_marks() {
+    let source = OUTSIDE_BOTTOM;
+    for (program, parameter, reading, total) in [
+        (r#"ord("ab")"#, "chr-ord-off-range", "no-value", false),
+        ("chr(-1)", "chr-ord-off-range", "no-value", false),
+        (
+            "cho",
+            "collection-order-and-choice",
+            "empty-no-value",
+            false,
+        ),
+        ("rpl(1)", "replaceat-end-bound", "description", false),
+        ("b2i", "bytes-to-int-empty", "zero", true),
+    ] {
+        let (kore, initial) = compile(source, program);
+        let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        assert!(!leaves(&default).is_empty(), "{program}: {default:#}");
+        for leaf in leaves(&default) {
+            assert_eq!(
+                readings(leaf),
+                [(parameter.to_owned(), reading.to_owned())],
+                "{program}: {default:#}"
+            );
+            assert!(marks(leaf).is_empty(), "{program}: {default:#}");
+        }
+        let strict = execute_edited(
+            &kore,
+            &initial,
+            ResultModalityOutput::PathSet,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = ReadingModeArg::Strict,
+        );
+        let [leaf] = leaves(&strict).as_slice() else {
+            panic!("{program}: one leaf: {strict:#}");
+        };
+        if !total {
+            assert_eq!(leaf["reason"], "indeterminate", "{program}: {strict:#}");
+            assert_eq!(leaf["cause"]["kind"], "open-point", "{program}: {strict:#}");
+        }
+        assert!(
+            leaf.to_string().contains(parameter),
+            "{program}: {strict:#}"
+        );
+        assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
+    }
+}
+
 /// One backend serves default, strict and default runs in turn, of a rule holding an open
 /// literal (`wide`) and of an equation holding one (`eq`): nothing a run stores lets the reading
 /// one mode took reach a run in the other.
@@ -1834,6 +1896,57 @@ fn one_backend_keeps_the_reading_modes_apart() {
             "{program}: {strict:?}"
         );
         assert_ne!(default, strict, "{program}");
+        assert_eq!(run(ReadingModeArg::Default), default, "{program}");
+        assert_eq!(run(ReadingModeArg::Strict), strict, "{program}");
+    }
+}
+
+/// kk:t206-collection-order-choice (3): one backend serves default, strict, default and strict
+/// executions of `choice` at two items. A default one takes the first stored member, marked
+/// `item`, recording no reading; a strict one stops at `open(collection-order-and-choice)`, also
+/// after a default run of the same backend took the member, so nothing a default run keeps serves
+/// a strict one.
+#[test]
+fn one_backend_stops_a_strict_choice_after_a_default_one() {
+    for program in ["choiceMap(1)", "choiceSet(1)"] {
+        let (kore, initial) = compile(COLLECTIONS, program);
+        let mut backend = backend(&kore);
+        let mut run = |mode| {
+            let result = backend
+                .execute_kore(ExecuteRequest {
+                    reading_mode: mode,
+                    result_modality: ResultModalityOutput::PathSet,
+                    ..ExecuteRequest::new(initial.clone())
+                })
+                .unwrap();
+            let result = serde_json::to_value(&result).unwrap();
+            leaves(&result)
+                .iter()
+                .map(|leaf| {
+                    (
+                        printed(leaf),
+                        leaf["reason"].clone(),
+                        leaf["cause"]["parameter"].clone(),
+                        readings(leaf),
+                        marks(leaf),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let default = run(ReadingModeArg::Default);
+        let strict = run(ReadingModeArg::Strict);
+        assert!(!default.is_empty(), "{program}: {default:?}");
+        for (_, reason, _, read, marked) in &default {
+            assert_ne!(reason, "indeterminate", "{program}: {default:?}");
+            assert!(read.is_empty(), "{program}: {default:?}");
+            assert!(!marked.is_empty(), "{program}: {default:?}");
+        }
+        let [(_, reason, parameter, read, _)] = strict.as_slice() else {
+            panic!("{program}: one strict leaf: {strict:?}");
+        };
+        assert_eq!(reason, "indeterminate", "{program}: {strict:?}");
+        assert_eq!(parameter, "collection-order-and-choice", "{program}");
+        assert!(read.is_empty(), "{program}: {strict:?}");
         assert_eq!(run(ReadingModeArg::Default), default, "{program}");
         assert_eq!(run(ReadingModeArg::Strict), strict, "{program}");
     }
