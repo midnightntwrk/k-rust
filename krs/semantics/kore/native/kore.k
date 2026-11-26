@@ -3064,7 +3064,7 @@ module KORE-NATIVE
                 | hookTerm(Map, Map, KoreSymbolId, KorePatterns, Bool) [function, total, symbol(hookTerm)]
   rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D)
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy[F]}:>SymDecl, hookSig(hookOf(At, F)))
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy[F]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F)   // C1's hooks too (section 12)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -3080,7 +3080,7 @@ module KORE-NATIVE
   // evaluated and the hook applied (hookApp); else as before, its arguments evaluated and the
   // symbol's kind applied (evApp). Dispatch by rule, so that each branch is taken alone.
   syntax EvRes ::= evAppAt(Bool, SymKind, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evAppAt)]
-  rule evAppAt(true, _, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule evAppAt(true, _, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookAt(c1Hook(hookOf(cxAt(Cx), F)), Cx, Sg, Stk, Th, F, Ps)   // H1's: hookApp (section 12)
   rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
 
   // A literal of Int, decoded: its value, or none read (an escape, or no literal of Int).
@@ -3124,7 +3124,7 @@ module KORE-NATIVE
   //
   // A construct this definition does not read yet answers unsupported(T), with T the construct's
   // own ticket (k-rust-a8, ticket H0b, decision 1): one whole name per construct, each produced
-  // here alone (H1's three hook tickets in section 11). Before H0b all answered KK-WAVE0-S2, now
+  // here alone (H1's three hook tickets in section 11, C1's two in 12). Before H0b all answered KK-WAVE0-S2, now
   // their family and no answer. native/TICKETS.toml declares each ticket's family, its construct
   // and a line of prose; whatever groups tickets reads that table. A ticket is a whole String: it is
   // compared only by ==String, and where two meet as commuting operands the lesser by <String is
@@ -3141,7 +3141,7 @@ module KORE-NATIVE
                   | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side
                   | ticketHookLhs()   [function, total, symbol(ticketHookLhs)]    // a hooked symbol in a left side
                   | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
-                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol that is no H1 hook
+                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol that is no H1 or C1 hook
                   | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
                   | ticketSide()      [function, total, symbol(ticketSide)]       // another form in a side or the start
                   | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
@@ -3495,5 +3495,296 @@ module KORE-NATIVE
   rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
   rule litMatch(why(A:Answer), _, _) => undecided(A)
   rule litMatch(noWhy, X:DvLit, Y:DvLit) => #if X ==K Y #then matched(.Map) #else apart #fi
+
+  // ================================================================ 12. collections (C1)
+  //
+  // native/HOOK-PLAN.md section 5 (a), (b) and (e), slice C1. A right side or the start may apply a
+  // symbol that is MAP.unit, MAP.element, MAP.concat or MAP.lookup, or SET.unit, SET.element or
+  // SET.concat, by its own hook attribute (hookOf), at the library's signature. A value of Map or Set
+  // is the finite map or set kk:t34-collection-values rules: the pairs (items) its unit, element and
+  // concatenation terms hold, whatever their order. The values these hooks have:
+  //   - the unit and the element are total: the empty collection, the one pair (item);
+  //   - M N is the map of the pairs of both where they have no key in common, and has no value where
+  //     they have one, whether or not the values there are equal (kk:t36-map-concat); S T is the set
+  //     of the items of both where they have no item in common, and has no value where they have one
+  //     (nilpotent, kk:t35-set-concat-overlap);
+  //   - M[K] is the value M pairs with K where K is a key of M, and has none where K is no key of M
+  //     (kk:t37-map-lookup-missing).
+  //
+  // The signature, kk:t405-hook-attribute [ruling.kore] (2)'s test (cSigOf, c1Sym): no sort parameter;
+  // a Map or Set place is a sort with no sort parameter declared with hook{}("MAP.Map") or
+  // hook{}("SET.Set") whose element{}() attribute names one symbol, declared at (SortKItem{},
+  // SortKItem{}) for a Map and at (SortKItem{}) for a Set; a key, value or item place is SortKItem{}.
+  // (2) names that sort itself, so it is told by the whole sort (kitemSort), a whole-value equality
+  // that reads nothing inside the name (HOOK-PLAN 4 (c), G2, is whether such sorts are told by their
+  // attributes instead). A cell collection's sort, whose element is declared at cell sorts, fails the
+  // test: kk:t207-hook-result-sort's point and slice C3's, which keeps ticketHook at the gate.
+  // Not H1's table: hookSig's test reads the attributes alone (sigPasses has no declarations), and a
+  // collection sort's test reads its element symbol's declaration; hookValue's values are host Ints
+  // and Bools, and a collection's value is an object pattern. So the table is cSigOf, here; c1Sym joins
+  // h1Sym (section 9, in place), so the gate (fnTerm, hookTerm, rhsGate) reads C1's hooks as it reads
+  // H1's, and evAppAt (section 9, in place) sends them here (hookAt) before their arguments are
+  // evaluated.
+  //
+  // How a value is computed. A collection argument is read from its object term (dec): its unit,
+  // element and concatenation symbols by their hooks, the keys, values and items evaluated as
+  // innermost evaluation would evaluate them (evArgs), into a K List of the pairs (items). No host Map
+  // or Set is built, and no rule matches a Map or Set pattern. Every pair of keys (items) a
+  // concatenation joins is decided before it has a value (HOOK-PLAN 5 (a)), by the facts the matcher
+  // reads (keyBy): match and valuesIn, so H1's literal facts (dvMatch, dvValuesWhy: two literals of
+  // one value one element, of different values apart) and the written constructor facts. Two keys
+  // are one key where they match and each denotes one element; they are two where they are apart;
+  // otherwise the pair is undecided, and the answer is the missing fact's. A syntactic difference
+  // decides nothing. Of the pairs of a concatenation: one key in common gives no value, whatever the
+  // other pairs give (t36's sentence (2) holds at any rest); else an undecided pair gives its answer
+  // (worse, the lesser ticket: the same whichever argument comes first); else the union. A lookup
+  // finds the one key of its map that is its key (the keys of a map value are pairwise two), else
+  // an undecided pair's answer, else no value.
+  //
+  // Where a value goes. A collection lives only inside the application that reads it, a lookup
+  // (HOOK-PLAN section 1, rule 5). A collection term with a value anywhere else would stand in a
+  // configuration, and so in an end, which needs one order of a collection's items (HOOK-PLAN 5 (a),
+  // design item D1, open): unsupported(ticketCollValue()), produced in one place (standing). One with
+  // no value has none there too. A value that is no collection term (a constructor at a collection
+  // sort, kk:t103-ctor-hooked-sort's question, or an unnamed value) is ticketCollArg's. A sentence of
+  // the text that applies one of these symbols is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's
+  // point, as for H1's hooks (eqTicket: KK-WAVE0-S2-HOOK-EQ). In an equation's premise or right side
+  // these hooks are not read (KK-EQ-S1), as H1's are not.
+
+  syntax String ::= ticketCollArg()   [function, total, symbol(ticketCollArg)]     // a collection read at a value no unit, element or concatenation term builds
+                  | ticketCollValue() [function, total, symbol(ticketCollValue)]   // a collection with a value outside a lookup (D1)
+  rule ticketCollArg()   => "KK-WAVE0-S2-COLL-ARG"
+  rule ticketCollValue() => "KK-WAVE0-S2-COLL-VALUE"
+
+  // C1: the hooks and the sorts K's text states each at (domains.md:240-271, 721-737).
+  syntax CollSort ::= "collMap"   [symbol(collMap)]
+                    | "collSet"   [symbol(collSet)]
+                    | "collKItem" [symbol(collKItem)]
+  syntax CollSig  ::= csig(List, CollSort) [symbol(csig)]   // the argument places, the result's
+                    | "noCSig"             [symbol(noCSig)]
+  syntax CollSig  ::= cSigOf(String) [function, total, symbol(cSigOf)]
+  rule cSigOf("MAP.unit")    => csig(.List, collMap)
+  rule cSigOf("MAP.element") => csig(ListItem(collKItem) ListItem(collKItem), collMap)
+  rule cSigOf("MAP.concat")  => csig(ListItem(collMap) ListItem(collMap), collMap)
+  rule cSigOf("MAP.lookup")  => csig(ListItem(collMap) ListItem(collKItem), collKItem)
+  rule cSigOf("SET.unit")    => csig(.List, collSet)
+  rule cSigOf("SET.element") => csig(ListItem(collKItem), collSet)
+  rule cSigOf("SET.concat")  => csig(ListItem(collSet) ListItem(collSet), collSet)
+  rule cSigOf(_) => noCSig [owise]
+  syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
+  rule c1Hook(H) => cSigOf(H) =/=K noCSig
+
+  // A C1 hook at t405 (2)'s signature.
+  syntax Bool ::= c1Sym(Map, Map, KoreSymbolId)               [function, total, symbol(c1Sym)]
+                | c1Sig(Map, Map, SymDecl, CollSig)            [function, total, symbol(c1Sig)]
+                | collSortsAre(Map, Map, KoreSorts, List)      [function, total, symbol(collSortsAre)]
+                | collSortIs(Map, Map, KoreSort, CollSort)     [function, total, symbol(collSortIs)]
+                | collSortBy(Bool, Map, Map, KoreId, CollSort) [function, total, symbol(collSortBy)]
+                | elemPasses(Map, ElemOf, CollSort)            [function, total, symbol(elemPasses)]
+                | elemDeclPasses(SymDecl, CollSort)            [function, total, symbol(elemDeclPasses)]
+  rule c1Sym(Sy, At, F:KoreSymbolId) => c1Sig(Sy, At, {Sy[F]}:>SymDecl, cSigOf(hookOf(At, F))) requires F in_keys(Sy)
+  rule c1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule c1Sig(Sy, At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), csig(Ds, D))
+    => collSortIs(Sy, At, R, D) andBool collSortsAre(Sy, At, As, Ds)
+  rule c1Sig(_, _, _, _) => false [owise]
+  rule collSortsAre(_, _, .KoreSorts, .List) => true
+  rule collSortsAre(Sy, At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), ListItem(D:CollSort) Ds)
+    => collSortIs(Sy, At, S, D) andBool collSortsAre(Sy, At, Ss, Ds)
+  rule collSortsAre(_, _, _, _) => false [owise]
+  rule collSortIs(_, _, S:KoreSort, collKItem) => S ==K kitemSort()
+  rule collSortIs(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => collSortBy(hookIs(At, N, collDomain(D)), Sy, At, N, D)
+    requires D =/=K collKItem
+  rule collSortIs(_, _, _, _) => false [owise]
+  rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf({At[N]}:>List, noElem), D) requires N in_keys(At)
+  rule collSortBy(_, _, _, _, _) => false [owise]
+  rule elemPasses(Sy, elemIs(E:KoreSymbolId), D) => elemDeclPasses({Sy[E]}:>SymDecl, D) requires E in_keys(Sy)
+  rule elemPasses(_, _, _) => false [owise]
+  rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collMap) => As ==K `kore'Sorts`(kitemSort(), `kore'Sorts`(kitemSort(), .KoreSorts))
+  rule elemDeclPasses(sym(_, As:KoreSorts, _, _), collSet) => As ==K `kore'Sorts`(kitemSort(), .KoreSorts)
+  rule elemDeclPasses(_, _) => false [owise]
+  syntax String ::= collDomain(CollSort) [function, total, symbol(collDomain)]
+  rule collDomain(collMap)   => "MAP.Map"
+  rule collDomain(collSet)   => "SET.Set"
+  rule collDomain(collKItem) => ""
+  // The sort t405 [ruling.kore] (2) names at a collection's elements.
+  syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
+  rule kitemSort() => `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts)
+
+  // The symbol a sort's element{}() attribute names: one, where every element attribute it carries
+  // is element{}(E{}()) of one E (as hookIs reads hook attributes); elemBad otherwise.
+  syntax ElemOf ::= "noElem"               [symbol(noElem)]
+                  | elemIs(KoreSymbolId)   [symbol(elemIs)]
+                  | "elemBad"              [symbol(elemBad)]
+  syntax ElemOf ::= elemOf(List, ElemOf)     [function, total, symbol(elemOf)]   // the attributes
+                  | elemStep(ElemOf, ElemOf) [function, total, symbol(elemStep)]
+                  | elemNamed(KoreApp)       [function, total, symbol(elemNamed)]
+  rule elemOf(.List, E) => E
+  rule elemOf(ListItem(A:KoreApp) L, E) => elemOf(L, elemStep(E, elemNamed(A))) requires attrNamed(A, #token("element", "KoreId"))
+  rule elemOf(ListItem(A:KoreApp) L, E) => elemOf(L, E) requires notBool attrNamed(A, #token("element", "KoreId"))
+  rule elemNamed(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))
+    => elemIs(E)
+  rule elemNamed(_) => elemBad [owise]
+  rule elemStep(noElem, X) => X
+  rule elemStep(elemIs(E1:KoreSymbolId), elemIs(E2:KoreSymbolId)) => #if E1 ==K E2 #then elemIs(E1) #else elemBad #fi
+  rule elemStep(elemIs(_), noElem) => elemBad
+  rule elemStep(elemIs(_), elemBad) => elemBad
+  rule elemStep(elemBad, _) => elemBad
+
+  // A hook in ev where Stk is empty (evAppAt, section 9): H1's, its arguments evaluated and applied
+  // (hookApp); C1's, read here. A sentence that applies the symbol is checked first, as hookApp does.
+  syntax EvRes ::= hookAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)   [function, total, symbol(hookAt)]
+                 | collAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(collAt)]
+                 | lookupAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(lookupAt)]
+                 | standing(Dec)                                                   [function, total, symbol(standing)]
+  rule hookAt(false, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
+  rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
+    => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps))) [owise]
+  rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
+  rule lookupAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, `kore'Patterns`(K:KorePattern, .KorePatterns)))
+    => lookupBy(cxFa(Cx), resultOf({cxSy(Cx)[F]}:>SymDecl), dec(collMap, Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
+    requires F in_keys(cxSy(Cx))
+  rule lookupAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
+  // A collection term outside a lookup: with a value, no end form for it yet (D1); with none, none.
+  rule standing(decItems(_)) => evStop(unsupported(ticketCollValue()))
+  rule standing(decNone) => vals(.List)
+  rule standing(decStop(E)) => E
+
+  syntax CollSort ::= collKindOf(String) [function, total, symbol(collKindOf)]   // a unit, element or concatenation hook
+  rule collKindOf("SET.unit")    => collSet
+  rule collKindOf("SET.element") => collSet
+  rule collKindOf("SET.concat")  => collSet
+  rule collKindOf(_) => collMap [owise]
+  // No sentence of the text applies F (hookApp's test, section 9).
+  syntax Bool ::= plainHook(Ctx, KoreSymbolId) [function, total, symbol(plainHook)]
+  rule plainHook(Cx, F:KoreSymbolId) => notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
+
+  // A collection read from its term: decItems of its pairs (pr(K, V), a Map) or items (a Set), each
+  // evaluated; decNone where it has no value; decStop(E) where its value is not known, for E. An
+  // argument with no value decides, as evArgs's argNone does.
+  syntax Pair ::= pr(KorePattern, KorePattern) [symbol(pr)]
+  syntax Dec  ::= decItems(List)  [symbol(decItems)]
+                | "decNone"       [symbol(decNone)]
+                | decStop(EvRes)  [symbol(decStop)]
+  syntax CollRole ::= "roleUnit"   [symbol(roleUnit)]
+                    | "roleElem"   [symbol(roleElem)]
+                    | "roleConcat" [symbol(roleConcat)]
+                    | "roleOther"  [symbol(roleOther)]
+  syntax CollRole ::= collRole(CollSort, String) [function, total, symbol(collRole)]
+  rule collRole(collMap, "MAP.unit")    => roleUnit
+  rule collRole(collMap, "MAP.element") => roleElem
+  rule collRole(collMap, "MAP.concat")  => roleConcat
+  rule collRole(collSet, "SET.unit")    => roleUnit
+  rule collRole(collSet, "SET.element") => roleElem
+  rule collRole(collSet, "SET.concat")  => roleConcat
+  rule collRole(_, _) => roleOther [owise]
+  syntax Dec ::= dec(CollSort, Ctx, Map, List, Map, KorePattern) [function, total, symbol(dec)]
+               | decHead(CollSort, CollRole, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(decHead)]
+               | decVal(EvRes)                                  [function, total, symbol(decVal)]
+               | elemDec(CollSort, EvArgs)                      [function, total, symbol(elemDec)]
+               | concatDec(Facts, CollSort, Dec, Dec)           [function, total, symbol(concatDec)]
+               | crossed(CollSort, KeyV, List, List)            [function, total, symbol(crossed)]
+  rule dec(K, Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => decHead(K, collRole(K, hookOf(cxAt(Cx), G)), plainHook(Cx, G), Cx, Sg, Stk, Th, G, Ps)
+  rule dec(_, Cx, Sg, Stk, Th, P:KorePattern) => decVal(ev(Cx, Sg, Stk, Th, P)) [owise]
+  rule decHead(_, roleOther, _, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => decVal(ev(Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps)))
+  rule decHead(_, R:CollRole, false, Cx, _, _, _, G:KoreSymbolId, _) => decStop(evStop(unsupported(eqTicket(hookOf(cxAt(Cx), G)))))
+    requires R =/=K roleOther
+  rule decHead(_, roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
+  rule decHead(K, roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => elemDec(K, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, _, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => concatDec(cxFa(Cx), K, dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B))
+  rule decHead(_, _, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
+  // A value that is no collection term: no collection term stands as a value (standing).
+  rule decVal(vals(.List)) => decNone
+  rule decVal(vals(ListItem(_) _)) => decStop(evStop(unsupported(ticketCollArg())))
+  rule decVal(E) => decStop(E) [owise]
+  rule elemDec(collMap, argVals(`kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))) => decItems(ListItem(pr(K, V)))
+  rule elemDec(collSet, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
+  rule elemDec(_, argNone) => decNone
+  rule elemDec(_, argStop(E)) => decStop(E)
+  rule elemDec(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]
+  // A concatenation: an argument with no value decides; else one not known; else the pairs of keys
+  // (items) across the two, each pair decided (crossAll).
+  rule concatDec(_, _, decNone, _) => decNone
+  rule concatDec(_, _, D:Dec, decNone) => decNone requires D =/=K decNone
+  rule concatDec(_, _, decStop(E1), decStop(E2)) => decStop(worseEv(E1, E2))
+  rule concatDec(_, _, decStop(E), decItems(_)) => decStop(E)
+  rule concatDec(_, _, decItems(_), decStop(E)) => decStop(E)
+  rule concatDec(Fa, K, decItems(L1), decItems(L2)) => crossed(K, crossAll(Fa, keysOf(K, L1), keysOf(K, L2)), L1, L2)
+  rule crossed(collMap, kApart, L1, L2) => decItems(L1 L2)
+  rule crossed(collMap, kSame, _, _) => decNone   // t36: a key in common, no value
+  rule crossed(collSet, kApart, L1, L2) => decItems(L1 L2)
+  rule crossed(collSet, kSame, _, _) => decNone   // t35: an item in common, no value
+  rule crossed(_, kUndec(why(A:Answer)), _, _) => decStop(evStop(A))
+  rule crossed(_, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]
+  syntax List ::= keysOf(CollSort, List) [function, total, symbol(keysOf)]   // the keys of pairs, or the items
+  rule keysOf(collSet, L) => L
+  rule keysOf(collMap, .List) => .List
+  rule keysOf(collMap, ListItem(pr(K:KorePattern, _)) L) => ListItem(K) keysOf(collMap, L)
+  rule keysOf(collMap, ListItem(_) L) => keysOf(collMap, L) [owise]
+  rule keysOf(collKItem, _) => .List
+
+  // Two keys (items): kSame, one key; kApart, two; kUndec(W), the facts do not decide, W the
+  // answer. Over several pairs (keyJoin): one key in common decides, then an undecided pair (the
+  // worse of the Whys), else apart; commutative, so the order of the pairs changes nothing.
+  syntax KeyV ::= "kSame"      [symbol(kSame)]
+                | "kApart"     [symbol(kApart)]
+                | kUndec(Why)  [symbol(kUndec)]
+  syntax KeyV ::= crossAll(Facts, List, List)                 [function, total, symbol(crossAll)]
+                | crossOne(Facts, KorePattern, List)          [function, total, symbol(crossOne)]
+                | keyJoin(KeyV, KeyV)                         [function, total, symbol(keyJoin)]
+                | keyBy(Facts, KorePattern, KorePattern)      [function, total, symbol(keyBy)]
+                | keyOf(Match, Why)                           [function, total, symbol(keyOf)]
+  rule crossAll(_, .List, _) => kApart
+  rule crossAll(Fa, ListItem(K:KorePattern) Ks, Bs) => keyJoin(crossOne(Fa, K, Bs), crossAll(Fa, Ks, Bs))
+  rule crossAll(Fa, ListItem(_) Ks, Bs) => crossAll(Fa, Ks, Bs) [owise]
+  rule crossOne(_, _, .List) => kApart
+  rule crossOne(Fa, K:KorePattern, ListItem(B:KorePattern) Bs) => keyJoin(keyBy(Fa, K, B), crossOne(Fa, K, Bs))
+  rule crossOne(Fa, K:KorePattern, ListItem(_) Bs) => crossOne(Fa, K, Bs) [owise]
+  rule keyJoin(kSame, _) => kSame
+  rule keyJoin(kApart, V) => V
+  rule keyJoin(kUndec(_), kSame) => kSame
+  rule keyJoin(kUndec(W), kApart) => kUndec(W)
+  rule keyJoin(kUndec(W1), kUndec(W2)) => kUndec(worse(W1, W2))
+  rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))
+  rule keyOf(matched(_), noWhy) => kSame
+  rule keyOf(matched(_), why(A:Answer)) => kUndec(why(A))
+  rule keyOf(apart, _) => kApart
+  rule keyOf(undecided(A:Answer), _) => kUndec(why(A))
+
+  // M[K] (kk:t37-map-lookup-missing): the value of the pair whose key is one key with K; none where
+  // every key is apart from K; an undecided pair's answer otherwise. R is the lookup's result sort.
+  syntax LookV ::= lookFound(KorePattern) [symbol(lookFound)]
+                 | "lookNone"             [symbol(lookNone)]
+                 | lookUndec(Why)         [symbol(lookUndec)]
+  syntax LookV ::= lookIn(Facts, List, KorePattern) [function, total, symbol(lookIn)]
+                 | lookJoin(LookV, LookV)           [function, total, symbol(lookJoin)]
+                 | lookOf(KeyV, KorePattern)        [function, total, symbol(lookOf)]
+  syntax EvRes ::= lookupBy(Facts, KoreSort, Dec, EvArgs) [function, total, symbol(lookupBy)]
+                 | lookAt(KoreSort, LookV)                [function, total, symbol(lookAt)]
+  rule lookupBy(_, _, _, argNone) => vals(.List)
+  rule lookupBy(_, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
+  rule lookupBy(_, _, decStop(E), argVals(_)) => E
+  rule lookupBy(_, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
+  rule lookupBy(_, _, decItems(_), argStop(E)) => E
+  rule lookupBy(Fa, R:KoreSort, decItems(Ps), argVals(`kore'Patterns`(K:KorePattern, .KorePatterns))) => lookAt(R, lookIn(Fa, Ps, K))
+  rule lookupBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  rule lookIn(_, .List, _) => lookNone
+  rule lookIn(Fa, ListItem(pr(Ki:KorePattern, Vi:KorePattern)) Ps, K:KorePattern) => lookJoin(lookOf(keyBy(Fa, Ki, K), Vi), lookIn(Fa, Ps, K))
+  rule lookIn(Fa, ListItem(_) Ps, K:KorePattern) => lookIn(Fa, Ps, K) [owise]
+  rule lookOf(kSame, V:KorePattern) => lookFound(V)
+  rule lookOf(kApart, _) => lookNone
+  rule lookOf(kUndec(W), _) => lookUndec(W)
+  rule lookJoin(lookFound(V), _) => lookFound(V)
+  rule lookJoin(lookNone, L) => L
+  rule lookJoin(lookUndec(_), lookFound(V)) => lookFound(V)
+  rule lookJoin(lookUndec(W), lookNone) => lookUndec(W)
+  rule lookJoin(lookUndec(W1), lookUndec(W2)) => lookUndec(worse(W1, W2))
+  rule lookAt(_, lookFound(V:KorePattern)) => vals(ListItem(V))
+  rule lookAt(_, lookNone) => vals(.List)   // t37: no key of the map, no value
+  rule lookAt(_, lookUndec(why(A:Answer))) => evStop(A)
+  rule lookAt(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]
 
 endmodule
