@@ -970,6 +970,18 @@ mod kink_tier {
     /// roundTiesToEven, 2^24 + 1 a tie to the even 2^24 and 0 the positive zero, and the square
     /// root of 2 is correctly rounded, so `i2f(16777217)`, `i2f(0)` and `rt(2)` read determined
     /// values and list nothing, as their controls do; `rt(-4)` keeps its `outside-domain` mark.
+    /// collection-member-order (k-rust `58cf0652cf`, `kk:t451-collection-member-order`): `order`
+    /// and `item` are no longer classes an execution marks. The member `choice` gives of two or
+    /// more items, and the order `keys_list`, `values` and `Set2List` list them in, are that open
+    /// point, which a strict run, as kink's are, stops at, taking no reading (compatibility.md, its
+    /// registry bullet: before the step at the partial `choice`, `keys_list` and `values`, and when
+    /// it simplifies the step's result at the `total` `Set2List`). So `keys`, `vals`, `s2l`,
+    /// `choiceMap` and `choiceSet` at 1 list no mark and are not excluded by the list, and each
+    /// ends in one open-point leaf naming `collection-member-order`, which no verdict reads as an
+    /// end (kink `trust.md`, one-sided v8); before, each listed its class and was
+    /// `implementation-chosen-value`. Their one-item controls are unchanged. A default-mode run
+    /// would take `value-order` there and record it; kink asks for no default-mode run, so that
+    /// reading is not checked here.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -984,11 +996,6 @@ mod kink_tier {
             assert_eq!(exclusions.definition_exclusion(), None);
             let base2string = ("STRING.base2string", "letter-case");
             let probes = [
-                ("keys", 1, Some(("MAP.keys_list", "order"))),
-                ("vals", 1, Some(("MAP.values", "order"))),
-                ("s2l", 1, Some(("SET.set2list", "order"))),
-                ("choiceMap", 1, Some(("MAP.choice", "item"))),
-                ("choiceSet", 1, Some(("SET.choice", "item"))),
                 ("mixed", 1, Some(("FLOAT.add", "float-destination"))),
                 ("mdiv", 1, Some(("FLOAT.div", "float-destination"))),
                 ("nan", 1, Some(("FLOAT.sign", "nan-sign"))),
@@ -1040,6 +1047,32 @@ mod kink_tier {
             for (symbol, argument, mark) in probes {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
+            }
+            // collection-member-order: no mark, no list exclusion, one open-point leaf naming it.
+            let mut stop_failures = Vec::new();
+            for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
+                let execution = run(&side, &module, call(symbol, 1));
+                judge(format!("{symbol}(1)"), &execution, None);
+                let stops = execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        (
+                            kink_native::bridge::open_point_leaf(leaf),
+                            match &leaf.cause {
+                                Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                                    parameter,
+                                    ..
+                                }) => Some(parameter.as_str()),
+                                _ => None,
+                            },
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                eprintln!("{symbol}(1): {stops:?}");
+                if stops != [(true, Some("collection-member-order"))] {
+                    stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
+                }
             }
             // The initial state's normalization: the seed evaluates `hex(255)` inside the run.
             let seeded = k_rust::kore::parser::parse_pattern(
@@ -1157,6 +1190,7 @@ mod kink_tier {
                     exclusions.run_exclusion(&execution)
                 ));
             }
+            failures.extend(stop_failures);
             assert!(failures.is_empty(), "{failures:#?}");
         });
     }

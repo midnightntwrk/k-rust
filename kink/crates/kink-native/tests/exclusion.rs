@@ -3612,8 +3612,19 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
 /// marks a listing of two or more keys; `keysfree`'s state lists one binding, a determined listing,
 /// so its run is unmarked and not excluded (before: the state was flagged). A definition that only
 /// imports MAP is not flagged.
+///
+/// Re-pin for k-rust's collection-member-order (`58cf0652cf`, `kk:t451-collection-member-order`):
+/// the order in which `keys_list` lists two or more keys is no longer a class an execution marks;
+/// it is that open point, at which a strict run, as kink's are, stops before the step, taking no
+/// reading. So `start(1)` lists no mark and its list excludes nothing; it ends in one open-point
+/// leaf naming `collection-member-order`, which no verdict reads as an end (kink `trust.md`,
+/// one-sided v8), so it still decides nothing (before: one `implementation-chosen-value` leaf).
+/// `count(3)` and `keysfree` are unchanged: a listing of fewer than two keys is determined. The
+/// test is renamed from `an_implementation_chosen_hook_excludes_the_runs_that_read_its_value`,
+/// which no longer holds of `keys_list`; that a class value an execution still marks excludes
+/// exactly the runs that read it is `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`.
 #[test]
-fn an_implementation_chosen_hook_excludes_the_runs_that_read_its_value() {
+fn a_listing_of_two_keys_stops_at_collection_member_order() {
     on_a_big_stack(|| {
         let (side, module) = r0b("implchosen");
         let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
@@ -3622,26 +3633,43 @@ fn an_implementation_chosen_hook_excludes_the_runs_that_read_its_value() {
             "{exclusions:?}"
         );
         assert_eq!(exclusions.definition_exclusion(), None);
-        for (symbol, argument, marked) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
+        for (symbol, argument, stops) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
             let execution = run(
                 &side,
                 &module,
                 support::app(symbol, vec![support::int(argument)]),
             );
-            assert_eq!(
-                chosen(&execution),
-                if marked {
-                    vec![("MAP.keys_list".to_owned(), "order".to_owned())]
-                } else {
-                    Vec::new()
-                },
-                "{symbol}({argument})"
-            );
+            assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
             assert_eq!(
                 exclusions.run_exclusion(&execution),
-                marked.then_some(Exclusion::ImplementationChosenValue),
+                None,
                 "{symbol}({argument})"
             );
+            let open = execution
+                .leaves()
+                .iter()
+                .map(|leaf| {
+                    (
+                        kink_native::bridge::open_point_leaf(leaf),
+                        match &leaf.cause {
+                            Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                                parameter,
+                                ..
+                            }) => Some(parameter.as_str()),
+                            _ => None,
+                        },
+                    )
+                })
+                .collect::<Vec<_>>();
+            if stops {
+                assert_eq!(
+                    open,
+                    [(true, Some("collection-member-order"))],
+                    "{symbol}({argument}): {execution:?}"
+                );
+            } else {
+                assert_eq!(open, [(false, None)], "{symbol}({argument}): {execution:?}");
+            }
         }
 
         let (free, free_module) = r0b("keysfree");

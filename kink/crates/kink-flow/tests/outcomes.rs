@@ -2073,12 +2073,30 @@ misunderstanding = "a test mutation"
     /// `choice-of-two` takes `choice` of `1 |-> 2` and `2 |-> 1`, an item the definition leaves
     /// open, which k-rust notes (class `item`): it is `unknown`, reason `implementation-chosen-value`,
     /// and never cached.
+    ///
+    /// Re-pin for k-rust's collection-member-order (`58cf0652cf`,
+    /// `kk:t451-collection-member-order`): the item `choice` gives of two or more is no longer a
+    /// class an execution marks; it is that open point, at which a strict run, as kink's are, stops
+    /// before the step, taking no reading. So `choice-of-two` is `unknown` with no reason and its
+    /// executed cause names the stop at `collection-member-order` (one open-point leaf, no value
+    /// kink can compare). It is no longer excluded, so it is cached as any judged run's `unknown`
+    /// is since CF-33d (kink-flow `outcomes`, "Unknown outcomes": a leaf k-rust left
+    /// indeterminate is a function of the record's key, the strict request included); before, as
+    /// an excluded run, it wrote no record. The implementation-chosen value this test
+    /// is about moves to the new `letter-case`, which stores `V +Int lengthString(Base2String(255,
+    /// 16)) -Int 2`: the same value `V` in every model (both cases of `"ff"` have length 2), but its
+    /// run reads `Base2String(255, 16)`, class `letter-case`, which an execution marks wherever it
+    /// takes a value with a letter digit, so it is `unknown`, reason `implementation-chosen-value`,
+    /// and never cached, as `choice-of-two` was. The scratch copy's spec imports `STRING` for it
+    /// (`MAP_STORE_WITH_STRING`, otherwise the fixture's text); the store rule and the other
+    /// mutations read nothing of `STRING`, so their statuses are as before.
     #[test]
     #[ignore = "kink"]
     fn an_implementation_chosen_mutant_is_unknown_and_never_cached() {
         let dir = fixture("map-store", "implementation-chosen");
         let manifest = dir.join("FLOW.toml");
         let mutations = dir.join("MUTATIONS.toml");
+        fs::write(dir.join("map-store.k"), MAP_STORE_WITH_STRING).unwrap();
         append(
             &mutations,
             r#"[[mutation]]
@@ -2102,14 +2120,39 @@ misunderstanding = "a test mutation"
   rule = "store"
   find = "M[K <- V]"
   replace = "M[K <- choice(M (K |-> V) (V |-> K))]"
+[[mutation]]
+id = "letter-case"
+misunderstanding = "a test mutation"
+  [[mutation.edit]]
+  rule = "store"
+  find = "M[K <- V]"
+  replace = "M[K <- V +Int lengthString(Base2String(255, 16)) -Int 2]"
 "#,
         );
         let (document, ok) = search(&manifest, &mutations, &[]);
         assert!(ok, "{document:#}");
-        let row = mutation(&document, "choice-of-two");
+        let row = mutation(&document, "letter-case");
         assert_eq!(
             (row["status"].as_str(), row["reason"].as_str()),
             (Some("unknown"), Some("implementation-chosen-value")),
+            "{row:#}"
+        );
+        assert_eq!(
+            executed(&document, "letter-case"),
+            [("store".to_owned(), "unknown".to_owned(), false)],
+            "{row:#}"
+        );
+        assert!(
+            row["executed"][0]["cause"]
+                .as_str()
+                .is_some_and(|cause| cause.starts_with("implementation-chosen-value")),
+            "{row:#}"
+        );
+        // collection-member-order: a strict stop, no reason, cached as a judged unknown (below).
+        let row = mutation(&document, "choice-of-two");
+        assert_eq!(
+            (row["status"].as_str(), row["reason"].as_str()),
+            (Some("unknown"), None),
             "{row:#}"
         );
         assert_eq!(
@@ -2118,9 +2161,8 @@ misunderstanding = "a test mutation"
             "{row:#}"
         );
         assert!(
-            row["executed"][0]["cause"]
-                .as_str()
-                .is_some_and(|cause| cause.starts_with("implementation-chosen-value")),
+            row["executed"][0]["cause"].as_str().is_some_and(|cause| cause
+                .contains("1 leaf stopped at a step depending on collection-member-order")),
             "{row:#}"
         );
         assert_eq!(
@@ -2152,8 +2194,8 @@ misunderstanding = "a test mutation"
                 ),
             ]
         );
-        assert!(!outcome_file(&manifest, &document, "choice-of-two").exists());
-        for id in ["choice-agrees", "choice-differs"] {
+        assert!(!outcome_file(&manifest, &document, "letter-case").exists());
+        for id in ["choice-agrees", "choice-differs", "choice-of-two"] {
             assert!(outcome_file(&manifest, &document, id).exists(), "{id}");
         }
         let file = read_json(&outcome_file(&manifest, &document, "value-plus-one"));
@@ -2190,6 +2232,28 @@ misunderstanding = "a test mutation"
         );
         assert_eq!(record["record_sha256"], json!(sealed.to_string()));
     }
+
+    /// `testdata/flow/map-store/map-store.k` with `STRING` imported, for the `letter-case` mutant
+    /// of `an_implementation_chosen_mutant_is_unknown_and_never_cached`.
+    const MAP_STORE_WITH_STRING: &str = r#"// Flow fixture (F-03): a program that writes a value into a Map cell and halts.
+// A final configuration holding a ground natural Map is comparable.
+// Collections with entries kink cannot compare remain class unknown.
+// (Imports STRING: a test's copy, for a mutant that reads Base2String.)
+module MAP-STORE-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "store" "(" Int "," Int ")" [symbol(store)]
+endmodule
+
+module MAP-STORE
+  imports MAP-STORE-SYNTAX
+  imports INT
+  imports MAP
+  imports STRING
+  configuration <k> $PGM:Stmt </k> <mem> .Map </mem>
+
+  rule [store]: <k> store(K, V) => .K ... </k> <mem> M => M[K <- V] </mem>
+endmodule
+"#;
 
     /// F-14 review 1 m3 (flow F-16): a recorded killer that does not kill runs again in the
     /// canonical call; it is listed once in `executed` (with the canonical call's run, the one the
