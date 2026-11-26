@@ -1,10 +1,11 @@
 # Pinned specification documents that catalogue entries quote by reference (SCHEMA.md 2.2,
 # "A value stated by reference", the pin). No copy is committed. Each [[spec]] names a local copy
 # at `path` (relative to krs/semantics/kore, gitignored), the upstream file it holds, and the
-# SHA-256 of the copy as it was read. Entries quote the passages they rely on in `reason`, by
-# line numbers of the copy's text, or, for a PDF, by printed page and paragraph (SCHEMA.md 2.2,
-# "PDF locators"; such quotes are transcribed, unverified by tool). A row whose copy could not be
-# read says so (`read`), and no entry quotes it.
+# SHA-256 of the copy as it was read. Entries quote the passages they rely on in [[external_quote]]
+# tables whose `pin` is a row's `name`, and cite them from `reason` (SCHEMA.md 2.2, "External
+# quotes"), by line numbers of the copy's text, or, for a PDF, by printed page and paragraph
+# (SCHEMA.md 2.2, "PDF locators"; such quotes are transcribed, `verified = false`). A row whose copy
+# could not be read says so (`read`), and no entry quotes it.
 
 [[spec]]
 name = "mpfr-manual-4.2.2"
