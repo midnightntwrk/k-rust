@@ -4,24 +4,37 @@
 # writes kore-k.toml beside it from this file.
 module = "C83-SAMEENDS-SET-ORDERS"
 argument = '''
-The text: a sort C declared with hook{}("SET.Set") whose element{}() attribute names el; cat, el and
-nil declared with hook{}("SET.concat") at (C, C) : C, hook{}("SET.element") at (SortKItem{}) : C and
-hook{}("SET.unit") at () : C; constructors go, m at () : S, r at (C) : S, a and b at () : SortKItem{};
-the one-value axioms of go, m, every r-term, a and b; apart axioms of go and m, go and every r-term, m
-and every r-term, a and b; and four rewrite axioms: go => m and go => r(cat(el(a), el(b))), both of
-number 50, and m => r(cat(el(a), el(a))) of number 10, m => r(cat(el(b), el(a))) of number 20. No
+The text (INTEG-E rebuilt it to test ordering alone, k-rust-a8's ruling of 2026-11-27): a sort C
+declared with hook{}("SET.Set") whose element{}() attribute names el; cat, el and nil declared with
+hook{}("SET.concat") at (C, C) : C, hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit")
+at () : C; constructors go, m at () : S, r at (C) : S, a and b at () : SortKItem{}, and a function
+symbol f at (SortKItem{}) : S; the one-value axioms of every cat-term, every el-term, go, m, every
+r-term, a and b, each written as \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable
+arguments; apart axioms of go and m, go and every r-term, m and every r-term, a and b; f's one
+equation f(X0) = \bottom where X0 is a; and four rewrite axioms: go => m and go => r(cat(el(a),
+el(b))), both of number 50, and m => f(a) of number 10, m => r(cat(el(b), el(a))) of number 20. No
 name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c67-d1-set-order: C has
-kk:t34-collection-values's values, the finite sets of elements of SortKItem{}.
-The values. a and b are one element each and apart, so cat(el(a), el(b)) and cat(el(b), el(a)) are
-both the set {a, b} (kk:t35-set-concat-overlap; t34 [ruling.kore] (2)(b): the order written is no
-part of the value), one element of C. cat(el(a), el(a)) has no value: its operands have the item a in
-common, and SET.concat of two sets with an item in common has none (kk:t35-set-concat-overlap).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c67-d1-set-order: cat, el
+and nil are SET.concat, SET.element and SET.unit, and C has kk:t34-collection-values's values, the
+finite sets of elements of SortKItem{}. This is what makes the order of cat's operands no part of a
+value; it is not what makes a term one element.
+The values. Each term the end holds denotes one element by the written sentences alone: a and b by
+theirs, el(a) and el(b) by el's, cat(el(a), el(b)) and cat(el(b), el(a)) by cat's, the r-term by r's.
+No attribute is read for it (el's functional{}() alone is kk:t397-functional-attribute-alone's point,
+and cat carries no attribute that states one value). Which element: a and b are apart, so
+el(a) and el(b) have no item in common and both cat-terms are the set {a, b}
+(kk:t35-set-concat-overlap; t34 [ruling.kore] (2)(b): the order written is no part of the value).
+f(a) has no value: f's one equation states \bottom at a (kk:t128-eq-rhs-bottom, as in
+c17-t07-start-empty).
+Caveat, a question put to k-rust-a8 (INTEG-E): cat's sentence, read at every pair of operands, states
+one element where the operands have an item in common, where t35 states none for SET.concat. No term
+of this text's run has such operands; whether the text has a model with both readings imposed is not
+argued here.
 The step at go. Both rules of number 50 match go, and each right side is one element (m by its
-one-value axiom; r of the set by r's): go steps to m and to r({a, b}) (kk:t02-step-successors
-[ruling.kore] (2) and (3)). r({a, b}) is final: no left side holds an r-term, by the apart axioms
-(kk:t06-final-configuration).
-The step at m. The least number of a matching rule is 10, and its right side has no value:
+one-value axiom; r of the set by r's, cat's, el's, a's and b's): go steps to m and to r({a, b})
+(kk:t02-step-successors [ruling.kore] (2) and (3)). r({a, b}) is final: no left side holds an r-term,
+by the apart axioms (kk:t06-final-configuration).
+The step at m. The least number of a matching rule is 10, and its right side f(a) has no value:
 kk:t03-applied-rule-blocks's point, whose two readings part on whether that rule applies at m.
 - Under applied-blocks, it applies and gives m no successor; m is no final configuration (a rule
   applies to it, kk:t06-final-configuration). The finals: {r({a, b})}, reached from go.
@@ -34,8 +47,9 @@ give different ends). Written in ../SCHEMA.md 2.3's normal form of a library col
 not a ruling): el(a) and el(b) differ first at their children's symbols, a (0x61) before b (0x62), so
 the set is cat(el(a), el(b)), and the end is the one final r(cat(el(a), el(b))). The two readings'
 finals, as built, are written in two operand orders; compared before they are written in that form, a
-match of el(a) against el(b) needs facts about el that the text does not state, and the end would
-not be told the same. No other unsettled entry bears: the end is the same in every model.
+match of el(a) against el(b) needs el's one-way fact, which the text does not state (only el's one
+value is written), and the end would not be told the same (the mutation ends-compared-before-order).
+No other unsettled entry bears: the end is the same in every model of the text.
 '''
 
 [[end]]

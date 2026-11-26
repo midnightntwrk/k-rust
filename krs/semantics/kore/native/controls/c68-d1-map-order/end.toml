@@ -7,8 +7,9 @@ argument = '''
 The text: a sort M declared with hook{}("MAP.Map") whose element{}() attribute names bind; symbols
 merge, bind and empty declared with hook{}("MAP.concat") at (M, M) : M, hook{}("MAP.element") at
 (SortKItem{}, SortKItem{}) : M and hook{}("MAP.unit") at () : M; constructors go, r at (M), and
-constants p, q, v and w of SortKItem{}; the one-value axioms of go, of every r-term and of p, q, v
-and w; the apart axioms \not(\and(go, r(X0))) and \not(\and(p, q)); and the rewrite axiom
+constants p, q, v and w of SortKItem{}; the one-value axioms of every merge-term, every bind-term, go,
+every r-term and p, q, v and w (each \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable
+arguments; INTEG-E wrote merge's and bind's, k-rust-a8's ruling of 2026-11-27); the apart axioms \not(\and(go, r(X0))) and \not(\and(p, q)); and the rewrite axiom
 go => r(merge(bind(q, v), bind(p, w))). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
 to (3)).
 The signatures. M is declared with MAP.Map's sort hook and its element{}() symbol bind is declared at
@@ -17,9 +18,15 @@ K's text states them at (kk:t405-hook-attribute [ruling.kore] (2)); M has
 kk:t34-collection-values's values, the finite maps from elements of SortKItem{} to elements of
 SortKItem{} (t405 [ruling.kore] (3), last paragraph; t34 [ruling.kore] (3)).
 The values. p, q, v and w are one element each, and p and q are different elements by their apart
-axiom. So bind(q, v) and bind(p, w) are the maps of one binding each, with no key in common, and their
+axiom. bind(q, v), bind(p, w) and their merge-term are one element each by bind's and merge's written
+sentences (no attribute is read for it: bind's functional{}() alone is
+kk:t397-functional-attribute-alone's point, and merge carries none that states one value). Which
+element: bind(q, v) and bind(p, w) are the maps of one binding each, with no key in common, and their
 concatenation is the map {p |-> w, q |-> v} (kk:t36-map-concat [ruling.kore]; t405 [ruling.kore]
-(4)), one element of M (t34 [ruling.kore] (2)(a)-(c)).
+(4)). Caveat, a question put to k-rust-a8 (INTEG-E): merge's sentence, read at every pair of
+operands, also states one element where the operands have a key in common, where t36 states none for
+MAP.concat; no term of this run has such operands, and whether the text has a model with both
+imposed is not argued here.
 The step. go steps to r of that map, one element by r's one-value axiom, and to no other
 (kk:t02-step-successors [ruling.kore] (2) and (3)); no r-term is go's element by the apart axiom, so
 it is final (kk:t06-final-configuration).

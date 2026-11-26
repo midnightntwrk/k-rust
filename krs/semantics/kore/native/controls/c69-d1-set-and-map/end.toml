@@ -9,8 +9,10 @@ element{}() attribute names el, and a sort M declared with hook{}("MAP.Map") who
 attribute names bind; symbols cat, el and nil hooked SET.concat at (C, C) : C, SET.element at
 (SortKItem{}) : C and SET.unit at () : C, and merge, bind and empty hooked MAP.concat at (M, M) : M,
 MAP.element at (SortKItem{}, SortKItem{}) : M and MAP.unit at () : M; constructors go, r at (C, M),
-constants a and b of SortKItem{} and k at (N) : SortKItem{}; the one-value axioms of go, of every
-r-term, of a, of b and of every k-term; the apart axioms \not(\and(go, r(X0, X1))) and
+constants a and b of SortKItem{} and k at (N) : SortKItem{}; the one-value axioms of every cat-,
+el-, merge- and bind-term, of go, of every r-term, of a, of b and of every k-term (each
+\exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; INTEG-E wrote the four
+collection symbols', k-rust-a8's ruling of 2026-11-27); the apart axioms \not(\and(go, r(X0, X1))) and
 \not(\and(a, b)); k's one-way axiom; and the rewrite axiom
 go => r(cat(el(b), el(a)), merge(bind(k(\dv{N}("9")), a), bind(k(\dv{N}("10")), b))). No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
@@ -24,8 +26,13 @@ the set {a, b} (kk:t35-set-concat-overlap; t405 [ruling.kore] (4)). "9" and "10"
 integers 9 and 10, apart (t405 [ruling] (D), [ruling.kore] (3); reason (11)), so k(9) and k(10) are
 one element each and different (an element of both would be k of an element of \and(9, 10) by k's
 one-way axiom, and that is empty); merge(bind(k(9), a), bind(k(10), b)) is the map
-{k(9) |-> a, k(10) |-> b} (kk:t36-map-concat [ruling.kore]). Each is one element of its sort (t34
-[ruling.kore] (2)(a)-(c)).
+{k(9) |-> a, k(10) |-> b} (kk:t36-map-concat [ruling.kore]). Each collection term is one element of
+its sort by the written sentences of cat, el, merge and bind (no attribute is read for it: el's and
+bind's functional{}() alone is kk:t397-functional-attribute-alone's point, and cat and merge carry
+none that states one value). Caveat, a question put to k-rust-a8 (INTEG-E): cat's and merge's
+sentences, read at every pair of operands, also state one element where the operands have an item
+(a key) in common, where t35 (t36) states none; no term of this run has such operands, and whether
+the text has a model with both imposed is not argued here.
 The step. go steps to r of the two, one element by r's one-value axiom, and to no other
 (kk:t02-step-successors [ruling.kore] (2) and (3)); no r-term is go's element by the apart axiom, so
 it is final (kk:t06-final-configuration).
