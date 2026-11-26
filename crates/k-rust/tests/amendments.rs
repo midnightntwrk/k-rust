@@ -250,7 +250,8 @@ fn entries(text: &str) -> Vec<Entry> {
         let status = entry.fields["Status"].trim();
         assert!(
             // `retired`: a catalogue entry rules the passage open (AM-7, kk:t178-replaceat-end-bound).
-            ["local", "proposed", "upstream", "retired"].contains(&status),
+            // `retracted`: a catalogue entry settles it against the reading (AM-13, kk:t203-int-powmod).
+            ["local", "proposed", "upstream", "retired", "retracted"].contains(&status),
             "AM-{}: status {status:?}",
             entry.number
         );

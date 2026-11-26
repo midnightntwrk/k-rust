@@ -123,16 +123,27 @@ fn flow(name: &str, implementations: &str) -> PathBuf {
 
 /// The implementations of the flow of [`admit_compare_runs_the_implementations_on_each_candidate`]:
 /// `run`, whose difference on the corpus program `cand/four.toml` the flow waives, and `twin`,
-/// which agrees with it.
+/// which a check (`[[check]]`, [`TWINS`]) says gives `run`'s value.
 fn both() -> String {
+    // A check compares its subjects through their views of one projection.
+    let named = |name: &str| {
+        implementation(name, "").replace(
+            "views = [{ name = \"accepts\", kind = \"accepts\", required = true }]",
+            "views = [{ projection = \"accepts\", required = true }]",
+        )
+    };
     format!(
-        "{}{}[[waiver]]\ncheck = \"view\"\nimplementation = \"run\"\nprogram = \
+        "[[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n{}{}{TWINS}[[waiver]]\ncheck = \"view\"\nimplementation = \"run\"\nprogram = \
          \"cand/four.toml\"\nview = \"accepts\"\ncites = \"the build\"\nreason = \"four is \
          refused by the build\"\n",
-        implementation("run", ""),
-        implementation("twin", "agrees_with = \"run\"\n")
+        named("run"),
+        named("twin")
     )
 }
+
+/// The check that `run` and `twin` give one value of the acceptance projection.
+const TWINS: &str =
+    "[[check]]\nname = \"twins\"\nprojection = \"accepts\"\nsubjects = [\"run\", \"twin\"]\n";
 
 /// The case document `cand/<name>.toml` binding `PGM` to `text`, with `rest` after it.
 fn candidate(dir: &Path, name: &str, text: &str, rest: &str) -> String {
@@ -198,10 +209,10 @@ fn verdicts(document: &Value, id: &str) -> Vec<Value> {
         .collect()
 }
 
-/// The `compare` pairs of candidate `id` as `[verdict, status]`.
+/// The `compare` check rows of candidate `id` as `[verdict, status]`.
 #[track_caller]
-fn pairs(document: &Value, id: &str) -> Vec<Value> {
-    row(document, id)["compare"]["pairs"]
+fn checks(document: &Value, id: &str) -> Vec<Value> {
+    row(document, id)["compare"]["checks"]
         .as_array()
         .unwrap_or_else(|| panic!("{id}: {document:#}"))
         .iter()
@@ -260,7 +271,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         "{document:#}"
     );
     assert_eq!(
-        pairs(&document, "cand/three.toml"),
+        checks(&document, "cand/three.toml"),
         [json!(["holds", 0])],
         "{document:#}"
     );
@@ -270,7 +281,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         three_part["summary"]["verdicts"]["equal"], 2,
         "{document:#}"
     );
-    assert_eq!(three_part["summary"]["pairs"]["holds"], 1, "{document:#}");
+    assert_eq!(three_part["summary"]["checks"]["holds"], 1, "{document:#}");
     // `run` rejects `print 4 ;`, which the definition accepts: a plain difference.
     assert_eq!(
         verdicts(&document, "cand/four.toml"),
@@ -294,7 +305,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         "{document:#}"
     );
     assert_eq!(
-        pairs(&document, "cand/four.toml"),
+        checks(&document, "cand/four.toml"),
         [json!(["does-not-hold", EXIT_NO])],
         "{document:#}"
     );
@@ -372,7 +383,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         "{stated:#}"
     );
     assert_eq!(unmet_part["rows"], json!([]), "{stated:#}");
-    assert_eq!(unmet_part["pairs"], json!([]), "{stated:#}");
+    assert_eq!(unmet_part["checks"], json!([]), "{stated:#}");
     assert_eq!(unmet_part["summary"]["verdicts"]["equal"], 0, "{stated:#}");
 
     // A command whose candidates compare asks nothing of is answered all the same: a refused
@@ -424,7 +435,7 @@ fn admit_compare_joins_an_undecided_verdict() {
     // Another build answers, and `twin`'s difference alone is an answer: exit 0.
     write(&dir.join("FLOW.toml"), &{
         let text = fs::read_to_string(dir.join("FLOW.toml")).unwrap();
-        text.replace("agrees_with = \"run\"\n", "")
+        text.replace(TWINS, "")
     });
     write(&dir.join("pin"), "build 2\n");
     write(&dir.join("mode"), "ok");

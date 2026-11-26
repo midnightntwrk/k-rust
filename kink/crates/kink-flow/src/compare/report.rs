@@ -166,10 +166,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
                 "program": program,
                 "run": run,
             })),
-            // A crash its acceptance views judged decides them (README D1); the pair is undecided
-            // only where some other view has no verdict. Only such a row states `decided`: a run
-            // asked only for a pair on a program the definition gives no end keeps the
-            // definition's rows beside its failure, and its failure gave the pair no answer.
+            // A crash its acceptance views judged decides them (README D1); the (implementation,
+            // program) is undecided only where some other view has no verdict. Only such a row
+            // states `decided`: a run asked only for a check on a program the definition gives no
+            // end keeps the definition's rows beside its failure, and its failure gave the check
+            // no answer.
             None if row["failure"].is_object()
                 && row["failure"].get("decided").is_some()
                 && row["views"].as_array().is_some_and(|views| {
@@ -273,8 +274,8 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
     }
     let mut document = document.clone();
     document["verdicts"] = json!(verdicts);
-    if document[claims::PAIRS].is_array() {
-        document["pair_verdicts"] = json!(claims::kept_pairs(
+    if document[claims::CHECKS].is_array() {
+        document["check_verdicts"] = json!(claims::kept_checks(
             lock.recorded_table().as_ref(),
             &document,
             &undecided
@@ -873,7 +874,7 @@ pub fn text(document: &Value) -> Result<String, String> {
     }
     for line in claims::waiver_lines(document)
         .into_iter()
-        .chain(claims::pair_lines(document))
+        .chain(claims::check_lines(document))
     {
         text.push_str(&line);
         text.push('\n');
@@ -940,7 +941,7 @@ pub fn text(document: &Value) -> Result<String, String> {
                 )
             });
         }
-        // A pair's verdicts and the view waivers' outcomes, where the document has them.
+        // The checks' verdicts and the waivers' outcomes, where the document has them.
         let claimed = |member: &str, words: &[&str], name: &str| {
             summary[member]
                 .as_object()
@@ -957,7 +958,7 @@ pub fn text(document: &Value) -> Result<String, String> {
         text.push_str(&format!(
             "verdicts: {}{}{}; required views: {}; failed runs: {}\n",
             counts("verdicts"),
-            claimed(claims::PAIRS, &claims::PAIR_VERDICTS, "pairs"),
+            claimed(claims::CHECKS, &claims::CHECK_VERDICTS, "checks"),
             claimed("waivers", &claims::WAIVER_OUTCOMES, "waivers"),
             counts("required"),
             summary["failures"]

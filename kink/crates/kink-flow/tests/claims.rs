@@ -1,12 +1,12 @@
-//! What a flow declares of an `[[implementation]]`'s verdicts (kc3, KC3-C; README "Waived
-//! views and pairs"): `[[waiver]] check = "view"`, a difference from the definition the flow
-//! waives (R20), and `agrees_with`, the claim that two implementations compute the
-//! same function, their answers compared with each other (R21), on a K flow with kink-flow's own
-//! front end.
+//! What a flow declares of its subjects' verdicts (kc3, KC3-C; README "Waived views", "Checks
+//! between subjects"): `[[waiver]] check = "view"`, a difference from the definition the flow
+//! waives (R20), and `[[check]]`, the claim that the specification and implementations give one
+//! value of a projection, each program's subjects partitioned by the values they give (landing
+//! 7b), on a K flow with kink-flow's own front end.
 
 use kink_flow::{
     CommandFiles, FlowCommand, FlowManifest, FrontEnd,
-    cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, dispatch},
+    cli::{EXIT_NO, EXIT_UNASKED, EXIT_YES, dispatch},
 };
 use serde_json::{Value, json};
 use std::{
@@ -88,8 +88,8 @@ const RIGHT: Answers<'static> = Answers {
 };
 
 /// An implementation `name`, the script `<name>.sh` beside the flow
-/// answering `answers` by the program's text, with `keys` after its views (a
-/// `agrees_with`, or a top-level `[[waiver]]` naming it).
+/// answering `answers` by the program's text, with `keys` after its views (another key of
+/// the implementation, or a top-level `[[waiver]]` naming it).
 fn implementation(dir: &Path, name: &str, answers: Answers<'_>, keys: &str) -> String {
     let script = format!("{name}.sh");
     fs::write(
@@ -140,18 +140,6 @@ fn entry<'d>(document: &'d Value, implementation: &str, program: &str, view: &st
                 .find(|entry| entry["view"] == view)
         })
         .unwrap_or_else(|| panic!("{implementation} {program} {view}: {document:#}"))
-}
-
-/// The pair verdict of `program` under `view`, with its first difference and reason.
-#[track_caller]
-fn pair(document: &Value, program: &str, view: &str) -> Value {
-    let pair = document["pairs"]
-        .as_array()
-        .unwrap_or_else(|| panic!("{document:#}"))
-        .iter()
-        .find(|pair| pair["program"] == program && pair["view"] == view)
-        .unwrap_or_else(|| panic!("{program} {view}: {document:#}"));
-    json!([pair["verdict"], pair["difference"], pair["reason"]])
 }
 
 /// R20: a view waiver of the implementation (`[[waiver]] check = "view"`) makes the row's
@@ -306,383 +294,694 @@ fn a_view_waiver_names_a_program_and_a_view_once() {
     }
 }
 
-/// R21: `agrees_with` compares two implementations' answers with each other under every view
-/// both declare, by the comparisons that compare an answer with the definition: whether each
-/// accepts, the refusals' parts both state (reasons as terms), the end's word and its cells (K
-/// terms, up to the structure of a set and the values of functions). The verdict does not depend
-/// on which side declares the claim, and a pair declared on both sides is one pair.
-#[test]
-fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
-    let dir = scratch("pairs");
-    let respelled = Answers {
-        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
-        seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
-    };
-    let flows = [
-        format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, ""),
-            implementation(&dir, "b", respelled, "agrees_with = \"a\"\n")
-        ),
-        format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, "agrees_with = \"b\"\n"),
-            implementation(&dir, "b", respelled, "")
-        ),
-        format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, "agrees_with = \"b\"\n"),
-            implementation(&dir, "b", respelled, "agrees_with = \"a\"\n")
-        ),
-    ];
-    for flow in &flows {
-        let (document, status) = compare(&dir, flow, &[]);
-        // `1 +Int 2` against the definition's end is not decided (a function the pattern
-        // applies), status 3; against `a`'s content the other order decides it.
-        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        assert_eq!(
-            entry(&document, "b", "print", "out")["reason"],
-            "undecided",
-            "{document:#}"
-        );
-        let pairs = document["pairs"].as_array().unwrap();
-        assert_eq!(pairs.len(), 6, "{document:#}");
-        for pair in pairs {
-            assert_eq!(
-                json!([
-                    pair["implementation"],
-                    pair["agrees_with"],
-                    pair["verdict"],
-                    pair["status"],
-                    pair["definition"][0]
-                ]),
-                json!(["a", "b", "holds", 0, "equal"]),
-                "{document:#}"
-            );
-        }
-        assert_eq!(
-            document["summary"]["pairs"],
-            json!({"holds": 6, "does-not-hold": 0, "both-differ-from-definition": 0,
-                   "not-compared": 0}),
-            "{document:#}"
-        );
-    }
-    // Declared the other way round, `b` is the pair's first: the same verdicts.
-    let (document, _) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "b", respelled, "agrees_with = \"a\"\n"),
-            implementation(&dir, "a", RIGHT, "")
-        ),
-        &[],
-    );
-    let verdicts = document["pairs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|pair| json!([pair["implementation"], pair["agrees_with"], pair["verdict"]]))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        verdicts,
-        vec![json!(["b", "a", "holds"]); 6],
-        "{document:#}"
-    );
+/// The projections the checks here compare under: `out`, the cells `<out>` and `<seen>` of an
+/// end, and `accepts`, whether a subject accepts the program.
+const PROJECTIONS: &str = "[[projection]]\nname = \"out\"\ncompare = [\"out\", \"seen\"]\n\n\
+                           [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n";
 
-    // Each part that differs is the first difference, named by the pair's two sides.
-    let other = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
-        seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
-    };
-    let (document, status) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, ""),
-            implementation(&dir, "c", other, "agrees_with = \"a\"\n")
-        ),
-        &[],
+/// A subject `name` of the checks here: the script `<name>.sh`, answering `answers` by the
+/// program's text, with views of both projections (not required: the checks decide the status),
+/// and `keys` after them.
+fn subject(dir: &Path, name: &str, answers: Answers<'_>, keys: &str) -> String {
+    implementation(dir, name, answers, keys).replace(
+        &format!("views = [{VIEWS}]"),
+        "views = [{ projection = \"accepts\" }, { projection = \"out\" }]",
+    )
+}
+
+/// A `[[check]]` `name` over `subjects` (as written) under `projection`, with `keys` after them.
+fn check(name: &str, projection: &str, subjects: &str, keys: &str) -> String {
+    format!(
+        "[[check]]\nname = \"{name}\"\nprojection = \"{projection}\"\nsubjects = {subjects}\n\
+         {keys}\n"
+    )
+}
+
+/// `compare ARGS...` on `dir`'s flow of `HEAD`, the projections and `declarations`.
+fn checked(dir: &Path, declarations: &str, args: &[&str]) -> (Value, u8) {
+    compare_flow(dir, &format!("{HEAD}{PROJECTIONS}"), declarations, args)
+}
+
+/// The row of the check `name` on `program`: `[verdict, classes (each class's subjects), beside
+/// (each `[subject, reason]`), reason, status]`.
+#[track_caller]
+fn check_row(document: &Value, name: &str, program: &str) -> Value {
+    let row = document["checks"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["check"] == name && row["program"] == program)
+        .unwrap_or_else(|| panic!("{name} {program}: {document:#}"));
+    json!([
+        row["verdict"],
+        row["classes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|class| class["subjects"].clone())
+            .collect::<Vec<_>>(),
+        row["beside"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|beside| json!([beside["subject"], beside["reason"]]))
+            .collect::<Vec<_>>(),
+        row["reason"],
+        row["status"],
+    ])
+}
+
+/// The full row of the check `name` on `program`.
+#[track_caller]
+fn full_row<'d>(document: &'d Value, name: &str, program: &str) -> &'d Value {
+    document["checks"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["check"] == name && row["program"] == program)
+        .unwrap_or_else(|| panic!("{name} {program}: {document:#}"))
+}
+
+/// Answers that state each value in another spelling: `1 +Int 2`, a set in another order, a
+/// reason a function computes.
+const RESPELLED: Answers<'static> = Answers {
+    print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
+    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+};
+
+/// Answers that differ from the definition on every program, at `<out>`, `<seen>` and the
+/// reason.
+const OTHER: Answers<'static> = Answers {
+    print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
+    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
+};
+
+/// A `[[check]]` compares its subjects' values of its projection on each program: the subjects
+/// fall into classes, the transitive closure of the comparisons that agree (a respelled `1 +Int 2`
+/// the definition's end does not decide is decided against `a`'s answer, and joins the
+/// specification's class through it). A split is `does-not-hold`, status 1 by default (a check is
+/// required unless it says otherwise); the first difference between the first two classes is the
+/// row's `detail`, `kink-answers/1` between two implementations. The document states each check
+/// as written (`check_declarations`) and counts the verdicts (`summary.checks`); `--output text`
+/// prints one line per row.
+#[test]
+fn a_check_partitions_its_subjects_by_the_value_they_give() {
+    let dir = scratch("check-classes");
+    let flow = format!(
+        "{}{}{}{}{}{}",
+        subject(&dir, "a", RIGHT, ""),
+        subject(&dir, "b", RESPELLED, ""),
+        subject(&dir, "c", OTHER, ""),
+        check("end", "out", "\"all\"", ""),
+        check("acc", "accepts", "\"all\"", ""),
+        check("legs", "out", "[\"a\", \"c\"]", ""),
     );
+    let (document, status) = checked(&dir, &flow, &[]);
     assert_eq!(status, EXIT_NO, "{document:#}");
-    let cell = |cell: &str, first: &str, second: &str| {
-        json!({"format": "kink-pair/1", "at": "cell", "cell": cell, "implementation": first,
-               "agrees_with": second})
-    };
+    let split = json!([
+        "does-not-hold",
+        [["specification", "a", "b"], ["c"]],
+        [],
+        null,
+        1
+    ]);
+    for program in ["print", "seen", "fail"] {
+        assert_eq!(check_row(&document, "end", program), split, "{program}");
+    }
     assert_eq!(
-        pair(&document, "print", "out"),
-        json!(["does-not-hold", cell("out", "3", "4"), null]),
+        check_row(&document, "acc", "print"),
+        json!(["holds", [["specification", "a", "b", "c"]], [], null, 0])
+    );
+    assert_eq!(check_row(&document, "acc", "fail"), split);
+    assert_eq!(
+        full_row(&document, "legs", "print")["detail"],
+        json!({"subjects": ["a", "c"], "difference": {"format": "kink-answers/1", "at": "cell",
+               "cell": "out", "first": "3", "second": "4"}}),
         "{document:#}"
     );
     assert_eq!(
-        pair(&document, "seen", "out"),
-        json!([
-            "does-not-hold",
-            cell("seen", "SetItem(1) SetItem(2)", "SetItem(1)"),
-            null
-        ])
+        full_row(&document, "end", "print")["detail"]["subjects"],
+        json!(["specification", "c"])
     );
     assert_eq!(
-        pair(&document, "fail", "accepts"),
-        json!(["does-not-hold", {"format": "kink-pair/1", "at": "refused",
-                            "implementation": {"end": "failed", "reason": "\"fail 4\""},
-                            "agrees_with": {"end": "failed", "reason": "\"fail 5\""}}, null])
+        full_row(&document, "end", "print")["specification_apart"],
+        false
     );
-    assert_eq!(pair(&document, "print", "accepts")[0], "holds");
-    let pair_status = document["pairs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|pair| pair["verdict"] == "does-not-hold")
-        .unwrap()["status"]
-        .clone();
-    assert_eq!(pair_status, 1);
+    assert_eq!(
+        document["summary"]["checks"],
+        json!({"holds": 2, "does-not-hold": 7, "inconclusive": 0, "waived": 0,
+               "specification_apart": 0}),
+        "{document:#}"
+    );
+    assert_eq!(
+        document["check_declarations"][0],
+        json!({"name": "end", "projection": "out", "subjects": ["specification", "a", "b", "c"],
+               "relation": "equal", "required": true})
+    );
+    assert!(document["implementations"][0].get("agrees_with").is_none());
     let text = kink_flow::compare::text(&document).unwrap();
     assert!(
-        text.contains("a ~ c print out: does-not-hold at cell `out`: a 3, c 4\n"),
-        "{text}"
-    );
-    assert!(text.contains("a ~ c print accepts: holds\n"), "{text}");
-    assert!(
         text.contains(
-            "; pairs: 2 holds, 4 does-not-hold, 0 both-differ-from-definition, 0 not-compared;"
+            "end print (required): does-not-hold {specification, a, b} | {c}: first difference \
+             between specification and c: "
         ),
         "{text}"
     );
-
-    // One accepts where the other rejects.
-    let rejects = Answers {
-        print: RIGHT.fail,
-        ..RIGHT
-    };
-    let (document, _) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, ""),
-            implementation(&dir, "d", rejects, "agrees_with = \"a\"\n")
-        ),
-        &[],
+    assert!(
+        text.contains("acc print (required): holds {specification, a, b, c}\n"),
+        "{text}"
     );
-    assert_eq!(
-        pair(&document, "print", "accepts"),
-        json!(["does-not-hold", {"format": "kink-pair/1", "at": "accepts", "implementation": "accepts",
-                            "agrees_with": "rejects"}, null]),
-        "{document:#}"
+    assert!(
+        text.contains("; checks: 2 holds, 7 does-not-hold, 0 inconclusive, 0 waived;"),
+        "{text}"
     );
 }
 
-/// R21: a pair one side of which gave no answer is `not-compared` (status 0: the row carries the
-/// failure), and a pair that agrees where both differ from the definition is
-/// `both-differ-from-definition`, the finding of the claim's fixed point.
+/// The specification alone against two implementations that agree is `specification_apart`,
+/// which needs two or more legs: with one leg it is that leg's view's difference. A check waiver
+/// states one partition: `waived` (status 0) where the classes are its `apart` against the rest,
+/// `lapsed` (status 1) where the check holds with both sides answering. A check `required =
+/// false` states its `reason`, is listed with it, and decides no status but a lapsed waiver's.
 #[test]
-fn a_pair_with_no_answer_or_against_the_definition() {
-    let dir = scratch("pair-sides");
-    let crash = Answers {
-        print: "not json",
-        ..RIGHT
-    };
-    let (document, status) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, ""),
-            implementation(&dir, "e", crash, "agrees_with = \"a\"\n")
-        ),
-        &[],
-    );
-    assert_eq!(status, EXIT_UNASKED, "{document:#}");
-    let verdict = pair(&document, "print", "out");
-    assert_eq!(
-        json!([verdict[0], verdict[2]]),
-        json!(["not-compared", "no-answer"]),
-        "{document:#}"
-    );
-    assert_eq!(pair(&document, "seen", "out")[0], "holds");
-
-    let both = Answers {
+fn a_check_flags_the_specification_apart_and_reads_its_waivers() {
+    let dir = scratch("check-waivers");
+    let seven = Answers {
         print: r#"{"end": "final", "cells": {"out": "7", "seen": ".Set"}}"#,
         ..RIGHT
     };
-    let (document, status) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "f", both, ""),
-            implementation(&dir, "g", both, "agrees_with = \"f\"\n")
-        ),
-        &[],
-    );
-    assert_eq!(status, EXIT_NO, "{document:#}");
-    assert_eq!(
-        pair(&document, "print", "out"),
-        json!(["both-differ-from-definition", null, null]),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["summary"]["pairs"]["both-differ-from-definition"], 1,
-        "{document:#}"
-    );
-    // `--only` one side compares no pair.
-    let (only, _) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "f", both, ""),
-            implementation(&dir, "g", both, "agrees_with = \"f\"\n")
-        ),
-        &["--only", "g"],
-    );
-    assert!(only.get("pairs").is_none(), "{only:#}");
-}
-
-/// R21: `agrees_with` naming the implementation itself or no implementation of the flow, or one
-/// it shares no view a pair is compared under with, or whose view of one name is declared
-/// otherwise, refuses the manifest.
-#[test]
-fn a_pair_names_another_implementation_of_the_flow() {
-    let dir = scratch("pair-errors");
-    for (flow, expected) in [
-        (
-            implementation(&dir, "a", RIGHT, "agrees_with = \"a\"\n"),
-            "implementation[0].agrees_with: `a` is this implementation",
-        ),
-        (
-            implementation(&dir, "a", RIGHT, "agrees_with = \"z\"\n"),
-            "implementation[0].agrees_with: `z` is no implementation of the flow",
-        ),
-        (
-            format!(
-                "{}{}",
-                implementation(&dir, "a", RIGHT, ""),
-                implementation(&dir, "b", RIGHT, "agrees_with = \"a\"\n").replace(
-                    "name = \"out\", compare = [\"out\", \"seen\"]",
-                    "name = \"out\", compare = [\"out\"]"
-                )
-            ),
-            "implementation[1].agrees_with: the view `out` of `b` and of `a` are declared otherwise",
-        ),
-        (
-            format!(
-                "{}{}",
-                implementation(&dir, "a", RIGHT, ""),
-                implementation(&dir, "b", RIGHT, "agrees_with = \"a\"\n")
-                    .replace("name = \"accepts\"", "name = \"takes\"")
-                    .replace("name = \"out\"", "name = \"cells\"")
-            ),
-            "implementation[1].agrees_with: `b` and `a` share no view",
-        ),
-    ] {
-        let error = refused(&dir, &flow);
-        assert!(error.starts_with(expected), "{error}");
-    }
-}
-
-/// R21: the lock's `[compare]` section holds each pair verdict (`[[compare.pair]]`), and
-/// `--locked` checks them: a pair that moves while no row against the definition does is
-/// `stale`, also under `--only` naming both sides. A pair one side of which gave no answer keeps
-/// its recorded row. A section without a pair has no pair row.
-#[test]
-fn a_lock_records_and_checks_the_pairs() {
-    let dir = scratch("pair-lock");
-    let lock = dir.join("kink.lock");
-    let lock_arg = lock.to_str().unwrap().to_owned();
-    // Both differ from the definition at `<out>`, the first cell compared.
-    let wrong = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
-        ..RIGHT
-    };
-    let flow = |answers: Answers<'_>| {
+    let waiver = |name: &str, program: &str| {
         format!(
-            "{}{}",
-            implementation(&dir, "a", wrong, ""),
-            implementation(&dir, "b", answers, "agrees_with = \"a\"\n")
+            "[[waiver]]\ncheck = \"{name}\"\nprogram = \"{program}\"\napart = [\"c\"]\ncites = \
+             \"c's reading\"\nreason = \"c reads the program otherwise\"\n\n"
         )
     };
-    let (written, _) = compare(&dir, &flow(wrong), &["--lock", &lock_arg]);
-    assert_eq!(written["lock"]["status"], "created", "{written:#}");
-    let section = fs::read_to_string(&lock).unwrap();
-    for pair in [
-        "[[compare.pair]]\nimplementation = \"a\"\nagrees_with = \"b\"\nprogram = \"print\"\nview \
-         = \"accepts\"\nverdict = \"holds\"\n",
-        "program = \"print\"\nview = \"out\"\nverdict = \"both-differ-from-definition\"\n",
-    ] {
-        assert!(section.contains(pair), "{section}\n{:#}", written["pairs"]);
-    }
-    let (locked, _) = compare(&dir, &flow(wrong), &["--lock", &lock_arg, "--locked"]);
-    assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
-
-    // `b` now differs at `<seen>` too: its row's first difference is still `<out>`'s, so no row
-    // moves, and the pair does.
-    let worse = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": "SetItem(9)"}}"#,
-        ..RIGHT
-    };
-    for args in [
-        vec!["--lock", &lock_arg, "--locked"],
-        vec![
-            "--lock", &lock_arg, "--locked", "--only", "a", "--only", "b",
-        ],
-    ] {
-        let (stale, status) = compare(&dir, &flow(worse), &args);
-        assert_eq!(status, EXIT_NO, "{stale:#}");
-        assert_eq!(stale["lock"]["status"], "stale", "{args:?}: {stale:#}");
-        assert_eq!(stale["lock"]["changes"], json!([]), "{args:?}: {stale:#}");
-        assert_eq!(
-            stale["lock"]["pair_changes"],
-            json!([{"implementation": "a", "agrees_with": "b", "program": "print", "view": "out",
-                    "recorded": {"verdict": "both-differ-from-definition", "reason": null,
-                                 "difference": null},
-                    "now": {"verdict": "does-not-hold", "reason": null,
-                            "difference": stale["lock"]["pair_changes"][0]["now"]["difference"]}}]),
-            "{args:?}: {stale:#}"
-        );
-        let lines = kink_flow::lock::stale_lines(&stale);
-        assert!(
-            lines.iter().any(|line| line.ends_with(
-                "a ~ b print out: pair recorded both-differ-from-definition, now does-not-hold \
-                 {\"agrees_with\":\"SetItem(9)\",\"at\":\"cell\",\"cell\":\"seen\",\"format\":\
-                 \"kink-pair/1\",\"implementation\":\".Set\"}"
-            )),
-            "{args:?}: {lines:#?}"
-        );
-    }
-    let (rewritten, _) = compare(&dir, &flow(worse), &["--lock", &lock_arg]);
-    assert_eq!(rewritten["lock"]["status"], "written", "{rewritten:#}");
-    let section = fs::read_to_string(&lock).unwrap();
-    assert!(
-        section.contains(
-            "program = \"print\"\nview = \"out\"\nverdict = \"does-not-hold\"\ndifference = \
-             '{\"agrees_with\":\"SetItem(9)\",\"at\":\"cell\",\"cell\":\"seen\",\"format\":\
-             \"kink-pair/1\",\"implementation\":\".Set\"}'\n"
+    let flow = format!(
+        "{}{}{}{}{}{}{}{}{}{}{}",
+        subject(&dir, "f", seven, ""),
+        subject(&dir, "g", seven, ""),
+        subject(&dir, "a", RIGHT, ""),
+        subject(&dir, "c", OTHER, ""),
+        check("apart", "out", "[\"specification\", \"f\", \"g\"]", ""),
+        check("one", "out", "[\"specification\", \"f\"]", ""),
+        check("known", "out", "[\"specification\", \"a\", \"c\"]", ""),
+        check("acc", "accepts", "[\"specification\", \"a\", \"c\"]", ""),
+        check(
+            "reported",
+            "out",
+            "[\"specification\", \"a\", \"c\"]",
+            "required = false\nreason = \"c is a draft\"\n"
         ),
-        "{section}"
+        waiver("known", "print"),
+        waiver("acc", "print"),
     );
+    let (document, status) = checked(&dir, &flow, &[]);
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    let apart = full_row(&document, "apart", "print");
+    assert_eq!(apart["specification_apart"], true, "{apart:#}");
+    assert_eq!(
+        check_row(&document, "apart", "print"),
+        json!([
+            "does-not-hold",
+            [["specification"], ["f", "g"]],
+            [],
+            null,
+            1
+        ])
+    );
+    assert_eq!(
+        full_row(&document, "one", "print")["specification_apart"],
+        false
+    );
+    let known = full_row(&document, "known", "print");
+    assert_eq!(
+        json!([
+            known["verdict"],
+            known["status"],
+            known["waiver"]["outcome"]
+        ]),
+        json!(["waived", 0, "waived"]),
+        "{known:#}"
+    );
+    assert_eq!(
+        check_row(&document, "known", "seen")[0],
+        "does-not-hold",
+        "a waiver names one program"
+    );
+    let lapsed = full_row(&document, "acc", "print");
+    assert_eq!(
+        json!([
+            lapsed["verdict"],
+            lapsed["status"],
+            lapsed["waiver"]["outcome"]
+        ]),
+        json!(["holds", 1, "lapsed"]),
+        "{lapsed:#}"
+    );
+    assert_eq!(
+        check_row(&document, "reported", "print"),
+        json!([
+            "does-not-hold",
+            [["specification", "a"], ["c"]],
+            [],
+            null,
+            0
+        ])
+    );
+    assert_eq!(
+        document["check_declarations"][4]["reason"], "c is a draft",
+        "{document:#}"
+    );
+    let waivers = document["waivers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|waiver| json!([waiver["check"], waiver["program"], waiver["outcome"]]))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        waivers,
+        vec![
+            json!(["known", "print", "waived"]),
+            json!(["acc", "print", "lapsed"])
+        ]
+    );
+    assert_eq!(
+        document["summary"]["waivers"],
+        json!({"waived": 1, "lapsed": 1, "not-waived": 0})
+    );
+    assert_eq!(document["summary"]["checks"]["specification_apart"], 1);
+    let text = kink_flow::compare::text(&document).unwrap();
+    assert!(
+        text.contains(
+            "known print (required): waived {specification, a} | {c} (waived: c's reading)"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("acc print (required): holds {specification, a, c} (waiver lapsed)\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("reported print (reported): does-not-hold"),
+        "{text}"
+    );
+}
 
-    // `b` fails on `print`: its pairs there keep their recorded rows, byte for byte.
+/// A subject that gives no value (a failed run) stands beside the classes and splits nothing:
+/// fewer than two answers is `inconclusive` (`too-few-answers`, status 0, the failed row carrying
+/// its own status). A pair the front end leaves undecided, which the closure does not decide, is
+/// `undecided` (status 3). A reason one rejecting subject does not state is compared by none:
+/// the refusals are compared on their end alone (`unstated`), so the relation stays an equality.
+#[test]
+fn a_check_is_inconclusive_or_compares_the_common_part() {
+    let dir = scratch("check-inconclusive");
     let crash = Answers {
         print: "not json",
         ..RIGHT
     };
-    let recorded = fs::read(&lock).unwrap();
-    let (kept, _) = compare(&dir, &flow(crash), &["--lock", &lock_arg]);
-    assert_eq!(
-        fs::read_to_string(&lock).unwrap(),
-        String::from_utf8(recorded).unwrap(),
-        "{kept:#}"
+    let reasonless = Answers {
+        fail: r#"{"end": "rejected", "refused": {"end": "failed"}}"#,
+        ..RIGHT
+    };
+    let flow = format!(
+        "{}{}{}{}{}{}{}{}",
+        subject(&dir, "e", crash, ""),
+        subject(&dir, "b", RESPELLED, ""),
+        subject(&dir, "r", reasonless, ""),
+        subject(&dir, "c", OTHER, ""),
+        check("few", "out", "[\"specification\", \"e\"]", ""),
+        check("open", "out", "[\"specification\", \"b\"]", ""),
+        check("common", "accepts", "[\"specification\", \"r\", \"c\"]", ""),
+        check("whole", "accepts", "[\"specification\", \"c\"]", ""),
     );
-    let (undecided, _) = compare(&dir, &flow(crash), &["--lock", &lock_arg, "--locked"]);
-    assert_eq!(undecided["lock"]["status"], "undecided", "{undecided:#}");
+    let (document, _) = checked(&dir, &flow, &[]);
+    assert_eq!(
+        check_row(&document, "few", "print"),
+        json!([
+            "inconclusive",
+            [["specification"]],
+            [["e", "no-answer"]],
+            "too-few-answers",
+            0
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        full_row(&document, "few", "print")["beside"][0]["detail"],
+        "`e`'s run failed (malformed)"
+    );
+    assert_eq!(
+        check_row(&document, "open", "print"),
+        json!([
+            "inconclusive",
+            [["specification"], ["b"]],
+            [],
+            "undecided",
+            3
+        ])
+    );
+    let common = full_row(&document, "common", "fail");
+    assert_eq!(
+        json!([common["verdict"], common["unstated"]]),
+        json!(["holds", ["reason"]]),
+        "{common:#}"
+    );
+    // Where every rejection states its reason, the reasons are compared.
+    assert_eq!(check_row(&document, "whole", "fail")[0], "does-not-hold");
+}
 
-    // No pair, no pair row.
-    let _ = compare(
-        &dir,
-        &implementation(&dir, "a", RIGHT, ""),
-        &["--lock", &lock_arg],
+/// A check reads the definition's side only through its subjects' views, so where the definition
+/// has no end (here cut by `[budget]`) the specification stands beside the classes (`no-end`) and
+/// each implementation subject of a check with two or more implementation subjects is asked, its
+/// views' rows staying the definition's `not-compared`. One beside the specification alone is not
+/// asked there, where it could decide nothing; a subject that spends its own budget
+/// (`exhausted`) gives no value.
+#[test]
+fn a_check_compares_its_implementations_where_the_definition_has_no_end() {
+    let dir = scratch("check-no-end");
+    let other = Answers {
+        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
+        ..RIGHT
+    };
+    let exhausted = Answers {
+        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
+        ..RIGHT
+    };
+    let flow = format!(
+        "{}{}{}{}{}{}{}{}",
+        subject(&dir, "a", RIGHT, ""),
+        subject(&dir, "b", RIGHT, ""),
+        subject(&dir, "c", other, ""),
+        subject(&dir, "x", exhausted, ""),
+        subject(&dir, "lone", RIGHT, ""),
+        check(
+            "legs",
+            "out",
+            "[\"specification\", \"a\", \"b\", \"c\"]",
+            ""
+        ),
+        check("tired", "accepts", "[\"a\", \"x\"]", ""),
+        check("alone", "out", "[\"specification\", \"lone\"]", ""),
+    );
+    let head = format!(
+        "{HEAD}{PROJECTIONS}[budget]\nmax_depth = 1\n\n[[observe.point]]\nname = \
+         \"added\"\nbefore = [\"CLAIMS.add\"]\nstutter = \"collapse\"\ncells = [\"seen\"]\n\n"
+    );
+    let (document, _) = compare_flow(&dir, &head, &flow, &[]);
+    assert_eq!(
+        class(&document, "seen"),
+        "comparable-prefix",
+        "{document:#}"
+    );
+    assert_eq!(
+        check_row(&document, "legs", "seen"),
+        json!([
+            "does-not-hold",
+            [["a", "b"], ["c"]],
+            [["specification", "no-end"]],
+            null,
+            1
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        entry(&document, "a", "seen", "out")["verdict"],
+        "not-compared"
+    );
+    assert!(row(&document, "c", "seen")["answer"].is_object());
+    assert!(row(&document, "lone", "seen")["answer"].is_null());
+    assert_eq!(
+        check_row(&document, "alone", "seen"),
+        json!([
+            "inconclusive",
+            [],
+            [["specification", "no-end"], ["lone", "no-answer"]],
+            "too-few-answers",
+            0
+        ])
+    );
+    assert_eq!(
+        check_row(&document, "tired", "seen"),
+        json!([
+            "inconclusive",
+            [["a"]],
+            [["x", "no-answer"]],
+            "too-few-answers",
+            0
+        ])
+    );
+}
+
+/// `[[end]] incomplete = true` says that a run ending there has no value yet: the specification
+/// and an implementation that refuse at that end stand beside the classes (`incomplete`), which
+/// splits nothing and is no failure (status 0). The lock records them (`incomplete`), since a
+/// subject that moves from incomplete to an answer moves the evidence.
+#[test]
+fn an_incomplete_end_gives_no_value() {
+    let dir = scratch("check-incomplete");
+    let lock = dir.join("kink.lock");
+    let lock_arg = lock.to_str().unwrap().to_owned();
+    let head = format!("{HEAD}{PROJECTIONS}").replace(
+        "function = \"failed\"\nreason = \"why\"\n",
+        "function = \"failed\"\nreason = \"why\"\nincomplete = true\n",
+    );
+    let flow = format!(
+        "{}{}{}",
+        subject(&dir, "a", RIGHT, ""),
+        subject(&dir, "c", OTHER, ""),
+        check("acc", "accepts", "\"all\"", ""),
+    );
+    let (document, status) = compare_flow(&dir, &head, &flow, &["--lock", &lock_arg]);
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    assert_eq!(
+        check_row(&document, "acc", "fail"),
+        json!([
+            "inconclusive",
+            [],
+            [
+                ["specification", "incomplete"],
+                ["a", "incomplete"],
+                ["c", "incomplete"]
+            ],
+            "too-few-answers",
+            0
+        ]),
+        "{document:#}"
     );
     let section = fs::read_to_string(&lock).unwrap();
-    assert!(!section.contains("compare.pair"), "{section}");
+    assert!(
+        section.contains(
+            "[[compare.check]]\ncheck = \"acc\"\nprogram = \"fail\"\nverdict = \
+             \"inconclusive\"\nclasses = []\nincomplete = [\"specification\", \"a\", \"c\"]\n\
+             reason = \"too-few-answers\"\n"
+        ),
+        "{section}"
+    );
+}
+
+/// What a manifest may not declare of a check, each refused at its key: a name twice, or one
+/// kink-flow answers itself; a projection that is not one, or one a value of two subjects is not
+/// compared under; a subject that is none, named twice, alone, without a view of the projection
+/// or omitting a cell it compares; another relation; a report-only check without its `reason`,
+/// or a `reason` beside a required one. A check waiver names a declared check, a program, and in
+/// `apart` subjects of the check, never `specification` and never all of its implementations;
+/// one partition is waived once. An implementation is never named `specification`, and
+/// `agrees_with` is refused with what replaces it.
+#[test]
+fn a_check_and_its_waivers_are_refused_at_their_keys() {
+    let dir = scratch("check-errors");
+    let two = format!(
+        "{PROJECTIONS}{}{}",
+        subject(&dir, "a", RIGHT, ""),
+        subject(&dir, "b", RIGHT, "")
+    );
+    let refusals = [
+        (
+            check("c", "out", "\"all\"", "") + &check("c", "out", "\"all\"", ""),
+            "check[1].name: `c` is declared twice (check[0] declares it first)",
+        ),
+        (
+            check("view", "out", "\"all\"", ""),
+            "check[0].name: `view` is a check kink-flow answers itself",
+        ),
+        (
+            check("subjects-equal", "out", "\"all\"", ""),
+            "check[0].name: `subjects-equal` is the name of a check kink-flow's documents answer",
+        ),
+        (
+            check("c", "nope", "\"all\"", ""),
+            "check[0].projection: `nope` is no projection of the flow (its projections: `out`, \
+             `accepts`)",
+        ),
+        (
+            check("c", "out", "[\"a\", \"z\"]", ""),
+            "check[0].subjects[1]: `z` is no subject of the flow",
+        ),
+        (
+            check("c", "out", "[\"a\", \"a\"]", ""),
+            "check[0].subjects[1]: `a` is named twice (check[0].subjects[0] names it first)",
+        ),
+        (
+            check("c", "out", "[\"a\"]", ""),
+            "check[0].subjects: names one subject: a check compares at least two",
+        ),
+        (
+            check("c", "out", "\"some\"", ""),
+            "check[0].subjects: expected \"all\", or an array of subjects",
+        ),
+        (
+            check("c", "out", "\"all\"", "relation = \"near\"\n"),
+            "check[0].relation: `near` is no relation a check takes: `equal`",
+        ),
+        (
+            check("c", "out", "\"all\"", "required = false\n"),
+            "check[0].reason: missing: `required = false` makes the check report-only",
+        ),
+        (
+            check("c", "out", "\"all\"", "reason = \"why\"\n"),
+            "check[0].reason: explains a check that is required",
+        ),
+        (
+            check("c", "out", "\"all\"", "zz = 1\n"),
+            "check[0].zz: unknown key; the table takes `name`, `projection`, `subjects`, \
+             `relation`, `required`, `reason`",
+        ),
+        (
+            check("c", "out", "\"all\"", "")
+                + "[[waiver]]\ncheck = \"d\"\nprogram = \"print\"\napart = [\"a\"]\ncites = \
+                   \"x\"\nreason = \"y\"\n",
+            "waiver[0].check: `d` is no check a waiver accepts: `expectation`, `obligation`, \
+             `view`, `mutation`, or a [[check]] of the flow (its checks: `c`)",
+        ),
+        (
+            check("c", "out", "\"all\"", "")
+                + "[[waiver]]\ncheck = \"c\"\nprogram = \"print\"\napart = [\"specification\"]\n\
+                   cites = \"x\"\nreason = \"y\"\n",
+            "waiver[0].apart[0]: names `specification`: the specification is never waived apart",
+        ),
+        (
+            check("c", "out", "\"all\"", "")
+                + "[[waiver]]\ncheck = \"c\"\nprogram = \"print\"\napart = [\"a\", \"b\"]\n\
+                   cites = \"x\"\nreason = \"y\"\n",
+            "waiver[0].apart: names every implementation of the check `c`: the specification \
+             would stand alone against them",
+        ),
+        (
+            check("c", "out", "[\"a\", \"b\"]", "")
+                + "[[waiver]]\ncheck = \"c\"\nprogram = \"print\"\napart = [\"a\", \"b\"]\n\
+                   cites = \"x\"\nreason = \"y\"\n",
+            "waiver[0].apart: names every subject of the check `c`",
+        ),
+        (
+            check("c", "out", "\"all\"", "")
+                + "[[waiver]]\ncheck = \"c\"\nprogram = \"nope\"\napart = [\"a\"]\ncites = \
+                   \"x\"\nreason = \"y\"\n",
+            "waiver[0].program: `nope` is no program of the flow",
+        ),
+        (
+            check("c", "out", "\"all\"", "")
+                + "[[waiver]]\ncheck = \"c\"\nprogram = \"print\"\napart = [\"a\"]\ncites = \
+                   \"x\"\nreason = \"y\"\n[[waiver]]\ncheck = \"c\"\nprogram = \"print\"\napart \
+                   = [\"b\"]\ncites = \"x\"\nreason = \"y\"\n",
+            "waiver[1]: the partition of `c` on `print` is waived twice",
+        ),
+        (
+            check("c", "out", "\"all\"", "")
+                + "[[waiver]]\ncheck = \"c\"\nprogram = \"print\"\napart = [\"a\"]\nview = \
+                   \"out\"\ncites = \"x\"\nreason = \"y\"\n",
+            "waiver[0].view: is no key of a waiver of `c`, which takes `program`, `apart`",
+        ),
+    ];
+    let waiver = |check: &str, apart: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"{check}\"\nprogram = \"print\"\n{apart}cites = \"x\"\nreason \
+             = \"y\"\n"
+        )
+    };
+    let more = [
+        (
+            "[[projection]]\nname = \"snap\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n"
+                .to_owned()
+                + &check("c", "snap", "\"all\"", ""),
+            "check[0].projection: `snap` is a snapshot projection, judged against an accepted \
+             value: a check compares under an `end` or `accepts` projection",
+        ),
+        (
+            check("c", "out", "\"all\"", "") + &waiver("c", ""),
+            "waiver[0].apart: missing",
+        ),
+        (
+            check("c", "out", "[\"specification\", \"a\"]", "") + &waiver("c", "apart = [\"b\"]\n"),
+            "waiver[0].apart[0]: `b` is no subject of the check `c` (its subjects: \
+             `specification`, `a`)",
+        ),
+        (
+            check("c", "out", "\"all\"", "") + &waiver("c", "apart = [\"a\", \"a\"]\n"),
+            "waiver[0].apart[1]: `a` is named twice (waiver[0].apart[0] names it first)",
+        ),
+        (
+            "[citations]\nform = \"kk\"\n\n".to_owned()
+                + &check("c", "out", "\"all\"", "")
+                + &waiver("c", "apart = [\"a\"]\n"),
+            "waiver[0].cites: `x` is no catalogue entry's id: under [citations] form = \"kk\" a \
+             waiver of the check `c` cites one in full",
+        ),
+    ];
+    for (declarations, expected) in refusals
+        .into_iter()
+        .chain(more.iter().map(|(d, e)| (d.clone(), *e)))
+    {
+        let error = refused(&dir, &format!("{two}{declarations}"));
+        assert!(error.starts_with(expected), "{error}\nexpected: {expected}");
+    }
+    let error = refused(
+        &dir,
+        &format!("{PROJECTIONS}{}", check("c", "out", "\"all\"", "")),
+    );
+    assert!(
+        error.starts_with(
+            "check[0].subjects: \"all\" is the specification alone, since the flow declares no \
+             implementation"
+        ),
+        "{error}"
+    );
+    // A subject without a view of the projection, or omitting a cell it compares.
+    let inline = format!(
+        "{PROJECTIONS}{}{}{}",
+        implementation(&dir, "a", RIGHT, ""),
+        subject(&dir, "b", RIGHT, ""),
+        check("c", "out", "[\"a\", \"b\"]", "")
+    );
+    assert!(
+        refused(&dir, &inline)
+            .starts_with("check[0].subjects[0]: `a` declares no view of the projection `out`"),
+        "{}",
+        refused(&dir, &inline)
+    );
+    let omits = format!(
+        "{PROJECTIONS}{}{}{}",
+        subject(&dir, "a", RIGHT, "omits = [\"seen\"]\n"),
+        subject(&dir, "b", RIGHT, ""),
+        check("c", "out", "[\"a\", \"b\"]", "")
+    );
+    assert!(
+        refused(&dir, &omits).starts_with(
+            "check[0].subjects[0]: `a` omits `seen`, which the projection `out` compares"
+        ),
+        "{}",
+        refused(&dir, &omits)
+    );
+    let error = refused(&dir, &subject(&dir, "specification", RIGHT, ""));
+    assert!(
+        error.starts_with("implementation[0].name: `specification` names the flow's specification"),
+        "{error}"
+    );
+    let error = refused(&dir, &subject(&dir, "a", RIGHT, "agrees_with = \"b\"\n"));
+    assert!(
+        error.starts_with("implementation[0].agrees_with: is `[[check]]`: name the specification"),
+        "{error}"
+    );
 }
 
 /// `compare ARGS...` on `dir`'s flow of `head` and `implementations`.
@@ -692,42 +991,6 @@ fn compare_flow(dir: &Path, head: &str, implementations: &str, args: &[&str]) ->
     let command = FlowCommand::parse("compare", CommandFiles::default(), &args).unwrap();
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     dispatch(manifest, command, FrontEnd::default()).expect("the command's thread does not panic")
-}
-
-/// `compare` on `dir`'s flow whose `[budget]` cuts the definition's run of `seen` (three steps)
-/// after its first, under an `[observe]` point the first passes: the definition has no end
-/// there, only a prefix (`comparable-prefix`), and no implementation here has a trace view.
-fn compare_cut(dir: &Path, implementations: &str) -> (Value, u8) {
-    let head = format!(
-        "{HEAD}[budget]\nmax_depth = 1\n\n[[observe.point]]\nname = \"added\"\nbefore = \
-         [\"CLAIMS.add\"]\nstutter = \"collapse\"\ncells = [\"seen\"]\n\n"
-    );
-    compare_flow(dir, &head, implementations, &[])
-}
-
-/// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power at
-/// a negative exponent, at which a strict run stops (the open point `int-pow-negative`), and
-/// `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind first)
-/// stops it on every host. Each implementation here answers both as it answers `fail 4`; its own
-/// clock is the default's.
-fn no_end_head(dir: &Path) -> String {
-    let k = CLAIMS_K
-        .replace(
-            "| \"fail\" Int [symbol(fail)]",
-            "| \"fail\" Int [symbol(fail)]\n                | \"pow\" Int \";\" \
-             [symbol(pow)]\n                | \"spin\" \";\" [symbol(spin)]",
-        )
-        .replace(
-            "  rule [add]:",
-            "  rule [pow]: <k> pow I ; => .K ... </k> <out> _ => 2 ^Int I </out>\n  rule [spin]: \
-             <k> spin ; => spin ; ... </k>\n  rule [add]:",
-        );
-    fs::write(dir.join("claims.k"), k).unwrap();
-    format!(
-        "{HEAD}[[program]]\nid = \"pow\"\ntext = \"pow -1 ;\"\n\n[[program]]\nid = \
-         \"spin\"\ntext = \"spin ;\"\n\n[budget]\ntime_ms = 500\nmax_depth = 1000000000\n\
-         work_factor = 1000000000000\n\n"
-    )
 }
 
 /// The class of the definition's run of `program` in `document`.
@@ -751,284 +1014,268 @@ fn row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Valu
         .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"))
 }
 
-/// Every pair verdict of `program` under `view`, as `[implementation, agrees_with, verdict]`, in
-/// the document's order.
-fn pairs_of(document: &Value, program: &str, view: &str) -> Value {
-    document["pairs"]
-        .as_array()
-        .unwrap_or_else(|| panic!("{document:#}"))
-        .iter()
-        .filter(|pair| pair["program"] == program && pair["view"] == view)
-        .map(|pair| json!([pair["implementation"], pair["agrees_with"], pair["verdict"]]))
-        .collect()
-}
+/// The slower runs of checks: the lock.
+mod kink_tier {
+    use super::*;
 
-/// M2a: `agrees_with` names several implementations as an array, so the pairs of N
-/// implementations each compared with each other are declared; a pair declared from both sides is
-/// one pair. A declaration of one name keeps the string it had in the document.
-///
-/// A pair reads no side of the definition, so it is compared where the definition's run has no
-/// end (here cut by `[budget]`): each implementation in a pair is asked there, its view rows stay
-/// the definition's `not-compared` as they were, and its answer is the pair's side. An
-/// implementation in no pair is not asked there, as before.
-#[test]
-fn pairs_of_several_implementations_are_compared_where_the_definition_has_no_end() {
-    let dir = scratch("pair-matrix");
-    let other = Answers {
-        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
-        ..RIGHT
-    };
-    let flow = format!(
-        "{}{}{}{}",
-        implementation(&dir, "a", RIGHT, "agrees_with = [\"b\", \"c\"]\n"),
-        implementation(&dir, "b", RIGHT, "agrees_with = [\"c\", \"a\"]\n"),
-        implementation(&dir, "c", other, ""),
-        implementation(&dir, "lone", RIGHT, ""),
-    );
-    let (document, _) = compare_cut(&dir, &flow);
-    assert_eq!(
-        class(&document, "seen"),
-        "comparable-prefix",
-        "{document:#}"
-    );
-    // The definition has no end on `seen`: every row's view says so, as the row of `lone`, in no
-    // pair, does.
-    let unpaired = entry(&document, "lone", "seen", "out");
-    assert_eq!(unpaired["verdict"], "not-compared", "{document:#}");
-    for name in ["a", "b", "c"] {
-        let out = entry(&document, name, "seen", "out");
+    /// The lock's `[compare]` section holds each check row (`[[compare.check]]`: the
+    /// determination before any waiver, its classes), and `--locked` checks them: a row that
+    /// moves while no row against the definition does is `stale`, also under `--only` naming
+    /// every implementation subject, with a line naming the two partitions. A row one of whose
+    /// subjects gave no answer keeps its recorded row where the record, restricted to the subjects
+    /// that answered, is the live partition. A section of a build before checks, which holds
+    /// `[[compare.pair]]`, is stale. A flow without a check has no check row.
+    #[test]
+    #[ignore = "kink"]
+    fn a_lock_records_and_checks_the_checks() {
+        let dir = scratch("check-lock");
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let flow = |b: Answers<'_>| {
+            format!(
+                "{}{}{}",
+                subject(&dir, "a", RIGHT, ""),
+                subject(&dir, "b", b, ""),
+                check("legs", "out", "[\"a\", \"b\"]", ""),
+            )
+        };
+        let (written, _) = checked(&dir, &flow(RIGHT), &["--lock", &lock_arg]);
+        assert_eq!(written["lock"]["status"], "created", "{written:#}");
+        let section = fs::read_to_string(&lock).unwrap();
+        assert!(
+            section.contains(
+                "[[compare.check]]\ncheck = \"legs\"\nprogram = \"print\"\nverdict = \
+                 \"holds\"\nclasses = [[\"a\", \"b\"]]\n"
+            ),
+            "{section}"
+        );
+        let (locked, _) = checked(&dir, &flow(RIGHT), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+
+        // `b` now differs on `print`: the check row moves.
+        for args in [
+            vec!["--lock", &lock_arg, "--locked"],
+            vec![
+                "--lock", &lock_arg, "--locked", "--only", "a", "--only", "b",
+            ],
+        ] {
+            let (stale, status) = checked(&dir, &flow(OTHER), &args);
+            assert_eq!(status, EXIT_NO, "{stale:#}");
+            assert_eq!(stale["lock"]["status"], "stale", "{args:?}: {stale:#}");
+            let change = stale["lock"]["check_changes"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{stale:#}"))
+                .iter()
+                .find(|change| change["program"] == "print")
+                .cloned()
+                .unwrap_or_else(|| panic!("{stale:#}"));
+            assert_eq!(
+                change,
+                json!({"check": "legs", "program": "print",
+                       "recorded": {"verdict": "holds", "classes": [["a", "b"]],
+                                    "incomplete": null, "reason": null},
+                       "now": {"verdict": "does-not-hold", "classes": [["a"], ["b"]],
+                               "incomplete": null, "reason": null}}),
+                "{args:?}"
+            );
+            let lines = kink_flow::lock::stale_lines(&stale);
+            assert!(
+                lines.iter().any(|line| line.ends_with(
+                    "legs print: check recorded holds {a, b}, now does-not-hold {a} | {b}"
+                )),
+                "{args:?}: {lines:#?}"
+            );
+        }
+
+        // `b` fails on `print`: the row there keeps its record, byte for byte.
+        let crash = Answers {
+            print: "not json",
+            ..RIGHT
+        };
+        let recorded = fs::read_to_string(&lock).unwrap();
+        let (_, _) = checked(&dir, &flow(crash), &["--lock", &lock_arg]);
+        assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
+        let (undecided, _) = checked(&dir, &flow(crash), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(undecided["lock"]["status"], "undecided", "{undecided:#}");
+
+        // A section a build before checks wrote holds pair rows: stale, also under `--only`.
+        fs::write(
+            &lock,
+            format!(
+                "{recorded}\n[[compare.pair]]\nimplementation = \"a\"\nagrees_with = \"b\"\n\
+                 program = \"print\"\nview = \"out\"\nverdict = \"holds\"\n"
+            ),
+        )
+        .unwrap();
+        for args in [
+            vec!["--lock", &lock_arg, "--locked"],
+            vec!["--lock", &lock_arg, "--locked", "--only", "a"],
+        ] {
+            let (stale, _) = checked(&dir, &flow(RIGHT), &args);
+            assert_eq!(stale["lock"]["status"], "stale", "{args:?}: {stale:#}");
+            let lines = kink_flow::lock::stale_lines(&stale);
+            assert!(
+                lines.iter().any(|line| line.ends_with(
+                    "[[compare.pair]] is replaced by [[compare.check]]; a run without --locked \
+                     rewrites the section"
+                )),
+                "{args:?}: {lines:#?}"
+            );
+        }
+
+        // `--only a` evaluates no check with another implementation subject.
+        let (only, _) = checked(&dir, &flow(RIGHT), &["--only", "a"]);
+        assert_eq!(only["checks"], json!([]), "{only:#}");
+
+        // No check, no check row.
+        let _ = checked(&dir, &subject(&dir, "a", RIGHT, ""), &["--lock", &lock_arg]);
+        let section = fs::read_to_string(&lock).unwrap();
+        assert!(!section.contains("compare.check"), "{section}");
+        assert!(!section.contains("compare.pair"), "{section}");
+    }
+
+    /// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power
+    /// at a negative exponent, at which a strict run stops (the open point `int-pow-negative`),
+    /// and `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind
+    /// first) stops it on every host. Each implementation here answers both as it answers
+    /// `fail 4`.
+    fn no_end_head(dir: &Path) -> String {
+        let k = CLAIMS_K
+            .replace(
+                "| \"fail\" Int [symbol(fail)]",
+                "| \"fail\" Int [symbol(fail)]\n                | \"pow\" Int \";\" \
+                 [symbol(pow)]\n                | \"spin\" \";\" [symbol(spin)]",
+            )
+            .replace(
+                "  rule [add]:",
+                "  rule [pow]: <k> pow I ; => .K ... </k> <out> _ => 2 ^Int I </out>\n  rule \
+                 [spin]: <k> spin ; => spin ; ... </k>\n  rule [add]:",
+            );
+        fs::write(dir.join("claims.k"), k).unwrap();
+        format!(
+            "{HEAD}{PROJECTIONS}[[program]]\nid = \"pow\"\ntext = \"pow -1 ;\"\n\n[[program]]\nid \
+             = \"spin\"\ntext = \"spin ;\"\n\n[budget]\ntime_ms = 500\nmax_depth = 1000000000\n\
+             work_factor = 1000000000000\n\n"
+        )
+    }
+
+    /// Where a strict run of the definition stops at an open point (`unknown`) or the clock stops
+    /// it (`timeout`), the specification stands beside the classes (`no-end`, and `no-answer` for
+    /// the clock, which gave no answer on this host) and the implementations of a check with two
+    /// of them are compared. In the lock a row resting on a run that gave no answer (the
+    /// definition's under the clock, or an implementation's that failed) keeps its record, but
+    /// where the subjects that answered now split against it: that is decided whatever another
+    /// host's runs give, and the section is stale.
+    #[test]
+    #[ignore = "kink"]
+    fn a_check_where_a_strict_run_stops_or_the_clock_does() {
+        let dir = scratch("check-stops");
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let head = no_end_head(&dir);
+        let flow = |answers: Answers<'_>| {
+            format!(
+                "{}{}{}",
+                subject(&dir, "a", RIGHT, "time_ms = 60000\n"),
+                subject(&dir, "b", answers, "time_ms = 60000\n"),
+                check("legs", "accepts", "\"all\"", ""),
+            )
+        };
+        let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
         assert_eq!(
-            json!([out["verdict"], out["reason"], out["detail"]]),
-            json!([unpaired["verdict"], unpaired["reason"], unpaired["detail"]]),
+            json!([class(&document, "pow"), class(&document, "spin")]),
+            json!(["unknown", "timeout"]),
             "{document:#}"
         );
-    }
-    assert!(
-        row(&document, "a", "seen")["answer"].is_object(),
-        "{document:#}"
-    );
-    assert!(
-        row(&document, "c", "seen")["answer"].is_object(),
-        "{document:#}"
-    );
-    assert!(
-        row(&document, "lone", "seen")["answer"].is_null(),
-        "{document:#}"
-    );
-    assert!(
-        row(&document, "lone", "seen")["request_sha256"].is_null(),
-        "{document:#}"
-    );
-    // Three pairs, each once, compared on `seen` by the answers alone.
-    assert_eq!(
-        pairs_of(&document, "seen", "out"),
-        json!([
-            ["a", "b", "holds"],
-            ["a", "c", "does-not-hold"],
-            ["b", "c", "does-not-hold"]
-        ]),
-        "{document:#}"
-    );
-    assert_eq!(
-        pairs_of(&document, "seen", "accepts"),
-        json!([
-            ["a", "b", "holds"],
-            ["a", "c", "holds"],
-            ["b", "c", "holds"]
-        ]),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["implementations"][0]["agrees_with"],
-        json!(["b", "c"])
-    );
-    let (one, _) = compare(
-        &dir,
-        &format!(
-            "{}{}",
-            implementation(&dir, "a", RIGHT, "agrees_with = \"b\"\n"),
-            implementation(&dir, "b", RIGHT, "")
-        ),
-        &[],
-    );
-    assert_eq!(one["implementations"][0]["agrees_with"], json!("b"));
-}
+        assert_eq!(
+            check_row(&document, "legs", "pow"),
+            json!([
+                "holds",
+                [["a", "b"]],
+                [["specification", "no-end"]],
+                null,
+                0
+            ])
+        );
+        assert_eq!(
+            check_row(&document, "legs", "spin"),
+            json!([
+                "holds",
+                [["a", "b"]],
+                [["specification", "no-answer"]],
+                null,
+                0
+            ])
+        );
 
-/// M2a: where the definition has no end, a pair one of whose sides spends its own budget
-/// (`exhausted`) is `not-compared` (`no-answer`), never `agree`, and so is a pair both of whose
-/// sides do.
-#[test]
-fn a_pair_with_an_exhausted_side_is_not_compared_where_the_definition_has_no_end() {
-    let dir = scratch("pair-exhausted");
-    let exhausted = Answers {
-        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
-        ..RIGHT
-    };
-    for (first, second) in [(RIGHT, exhausted), (exhausted, exhausted)] {
+        // `b` fails wherever it answers as on `fail 4`: its rows keep their records.
+        let broken = Answers {
+            fail: "not json",
+            ..RIGHT
+        };
+        let (failed, _) = compare_flow(
+            &dir,
+            &head,
+            &flow(broken),
+            &["--lock", &lock_arg, "--locked"],
+        );
+        assert_eq!(failed["lock"]["status"], "undecided", "{failed:#}");
+        assert!(
+            failed["lock"]["check_changes"]
+                .as_array()
+                .is_none_or(Vec::is_empty),
+            "{failed:#}"
+        );
+
+        // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
+        // split contradicts the record and replaces it.
+        let ends = Answers {
+            fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
+            ..RIGHT
+        };
+        let (moved, status) =
+            compare_flow(&dir, &head, &flow(ends), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(status, EXIT_NO, "{moved:#}");
+        assert_eq!(moved["lock"]["status"], "stale", "{moved:#}");
+        let spin = moved["lock"]["check_changes"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{moved:#}"))
+            .iter()
+            .find(|change| change["program"] == "spin")
+            .cloned()
+            .unwrap_or_else(|| panic!("{moved:#}"));
+        assert_eq!(
+            json!([spin["recorded"]["classes"], spin["now"]["classes"]]),
+            json!([[["a", "b"]], [["a"], ["b"]]]),
+            "{moved:#}"
+        );
+    }
+
+    /// `[[end]] incomplete` changes no run: the specification's digest and every cached record
+    /// are the same with and without it.
+    #[test]
+    #[ignore = "kink"]
+    fn an_incomplete_end_moves_no_digest() {
+        let dir = scratch("check-incomplete-digest");
         let flow = format!(
             "{}{}",
-            implementation(&dir, "a", first, "agrees_with = [\"b\"]\n"),
-            implementation(&dir, "b", second, "")
+            subject(&dir, "a", RIGHT, ""),
+            check("acc", "accepts", "[\"specification\", \"a\"]", "")
         );
-        let (document, _) = compare_cut(&dir, &flow);
-        for view in ["accepts", "out"] {
-            assert_eq!(
-                pair(&document, "seen", view),
-                json!(["not-compared", null, "no-answer"]),
-                "{document:#}"
-            );
-        }
+        let head = format!("{HEAD}{PROJECTIONS}");
+        let (before, _) = compare_flow(&dir, &head, &flow, &[]);
+        let marked = head.replace(
+            "function = \"failed\"\nreason = \"why\"\n",
+            "function = \"failed\"\nreason = \"why\"\nincomplete = true\n",
+        );
+        let (after, _) = compare_flow(&dir, &marked, &flow, &[]);
         assert_eq!(
-            row(&document, "b", "seen")["failure"]["kind"],
-            "exhausted",
-            "{document:#}"
+            after["spec"]["digest"], before["spec"]["digest"],
+            "{after:#}"
         );
-        assert_eq!(
-            entry(&document, "b", "seen", "out")["verdict"],
-            "not-compared",
-            "{document:#}"
-        );
-    }
-}
-
-/// M2a: an array `agrees_with` names each implementation once, each another implementation of
-/// the flow, and at least one; each mistake refuses the manifest at the item.
-#[test]
-fn an_agrees_with_array_names_other_implementations_once() {
-    let dir = scratch("pair-array-errors");
-    let b = implementation(&dir, "b", RIGHT, "");
-    for (keys, expected) in [
-        (
-            "agrees_with = []\n",
-            "implementation[0].agrees_with: names no implementation",
-        ),
-        (
-            "agrees_with = [\"b\", \"b\"]\n",
-            "implementation[0].agrees_with[1]: `b` is named twice",
-        ),
-        (
-            "agrees_with = [\"b\", \"a\"]\n",
-            "implementation[0].agrees_with[1]: `a` is this implementation",
-        ),
-        (
-            "agrees_with = [\"b\", \"z\"]\n",
-            "implementation[0].agrees_with[1]: `z` is no implementation of the flow",
-        ),
-        (
-            "agrees_with = [\"b\", 3]\n",
-            "implementation[0].agrees_with[1]: expected a string",
-        ),
-    ] {
-        let flow = format!("{}{b}", implementation(&dir, "a", RIGHT, keys));
-        let error = refused(&dir, &flow);
-        assert!(error.starts_with(expected), "{error}");
-    }
-}
-
-/// M2a: a pair is compared where a strict run of the definition stops at an open point (`unknown`)
-/// and where the clock stops it (`timeout`), as where its bounds cut it. In the lock, a pair whose
-/// definition run the clock stopped keeps its recorded row, as that run's rows do, but where it
-/// now disagrees, which no host's definition run changes; a run asked only for a pair that fails
-/// gave the pair no answer, and keeps its record.
-#[test]
-fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
-    let dir = scratch("pair-no-end");
-    let lock = dir.join("kink.lock");
-    let lock_arg = lock.to_str().unwrap().to_owned();
-    let head = no_end_head(&dir);
-    let flow = |answers: Answers<'_>| {
-        format!(
-            "{}{}{}",
-            implementation(&dir, "a", RIGHT, "agrees_with = [\"b\"]\ntime_ms = 60000\n"),
-            implementation(&dir, "b", answers, "time_ms = 60000\n"),
-            implementation(&dir, "lone", RIGHT, "time_ms = 60000\n"),
-        )
-    };
-    let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
-    assert_eq!(
-        json!([class(&document, "pow"), class(&document, "spin")]),
-        json!(["unknown", "timeout"]),
-        "{document:#}"
-    );
-    for program in ["pow", "spin"] {
-        for name in ["a", "b"] {
-            assert!(
-                row(&document, name, program)["answer"].is_object(),
-                "{document:#}"
-            );
-            assert_eq!(
-                entry(&document, name, program, "out")["reason"],
-                "definition",
-                "{document:#}"
-            );
+        for program in after["programs"].as_array().unwrap() {
+            assert_eq!(program["cached"], true, "{after:#}");
         }
-        assert!(
-            row(&document, "lone", program)["answer"].is_null(),
-            "{document:#}"
-        );
-        for view in ["accepts", "out"] {
-            assert_eq!(
-                pairs_of(&document, program, view),
-                json!([["a", "b", "holds"]]),
-                "{document:#}"
-            );
-        }
+        assert_eq!(check_row(&after, "acc", "fail")[3], "too-few-answers");
     }
-    assert_eq!(row(&document, "a", "spin")["clock_stopped"], "baseline");
-    let section = fs::read_to_string(&lock).unwrap();
-    assert!(
-        section.contains("program = \"spin\"\nview = \"accepts\"\nverdict = \"holds\"\n"),
-        "{section}"
-    );
-
-    // `b` fails wherever it answers as on `fail 4`: no pair has its answer, and the lock keeps
-    // every recorded pair row.
-    let broken = Answers {
-        fail: "not json",
-        ..RIGHT
-    };
-    let (failed, _) = compare_flow(
-        &dir,
-        &head,
-        &flow(broken),
-        &["--lock", &lock_arg, "--locked"],
-    );
-    assert_eq!(row(&failed, "b", "pow")["failure"]["kind"], "malformed");
-    assert_eq!(
-        pair(&failed, "pow", "accepts"),
-        json!(["not-compared", null, "no-answer"]),
-        "{failed:#}"
-    );
-    // Not confirmed either: the failed run decided nothing, so no recorded row moves.
-    assert_eq!(failed["lock"]["status"], "undecided", "{failed:#}");
-    assert_eq!(failed["lock"]["changes"], json!([]), "{failed:#}");
-    assert!(
-        failed["lock"]["pair_changes"]
-            .as_array()
-            .is_none_or(Vec::is_empty),
-        "{failed:#}"
-    );
-
-    // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
-    // pair's `disagree` replaces the record.
-    let ends = Answers {
-        fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
-        ..RIGHT
-    };
-    let (moved, status) =
-        compare_flow(&dir, &head, &flow(ends), &["--lock", &lock_arg, "--locked"]);
-    assert_eq!(status, EXIT_NO, "{moved:#}");
-    assert_eq!(moved["lock"]["status"], "stale", "{moved:#}");
-    let changed = moved["lock"]["pair_changes"]
-        .as_array()
-        .unwrap_or_else(|| panic!("{moved:#}"))
-        .iter()
-        .filter(|change| change["program"] == "spin" && change["view"] == "accepts")
-        .map(|change| json!([change["recorded"]["verdict"], change["now"]["verdict"]]))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        changed,
-        vec![json!(["holds", "does-not-hold"])],
-        "{moved:#}"
-    );
 }
