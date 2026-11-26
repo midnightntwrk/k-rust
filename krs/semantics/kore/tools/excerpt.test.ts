@@ -75,7 +75,7 @@ describe('check mode, frozen files', () => {
 
   test('the forms that are no excerpt are classified, never passed', () => {
     expect(checkEntry(b, manifest, base, 'texts/t398-hooked-algebraic-attribute', undefined).status).toBe('refused')
-    expect(checkEntry(b, manifest, base, 'texts/t408-syntactic-list', undefined).status).toBe('quote-form')
+    expect(checkEntry(b, manifest, base, 'texts/t406-ctor-algebraic-attribute', undefined).status).toBe('quote-form')
     expect(checkEntry(b, manifest, base, 'texts/t90-float-literal-forms', undefined).status).toBe('unmarked')
   })
 
@@ -106,11 +106,11 @@ describe('write mode', () => {
     expect(checkFrozen(b, form.seq, form.ns, selected)).toEqual({ status: 'pass', sentences: 54 })
   })
 
-  for (const id of ['t409-priority-not-numeral', 't411-rewrite-free-set-variable']) {
+  for (const [id, n] of [['t409-priority-not-numeral', 54], ['t411-rewrite-free-set-variable', 54], ['t408-syntactic-list', 59]] as const) {
     test(`${id}: its kore.txt is what write mode prints, byte for byte`, () => {
       const row = entryRow(manifest, id)
       expect(row.excerpt).toBe(WRITER)
-      expect(checkEntry(b, manifest, base, row.dir!, row)).toEqual({ status: 'pass', sentences: 54 })
+      expect(checkEntry(b, manifest, base, row.dir!, row)).toEqual({ status: 'pass', sentences: n })
     })
   }
 })
