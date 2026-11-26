@@ -3753,18 +3753,20 @@ module KORE-NATIVE
   // finds the one key of its map that is its key (the keys of a map value are pairwise two), else
   // an undecided pair's answer, else no value.
   //
-  // Where a value goes. A collection lives only inside the application that reads it, a lookup
-  // (HOOK-PLAN section 1, rule 5). A collection term with a value anywhere else would stand in a
-  // configuration, and so in an end, which needs one order of a collection's items (HOOK-PLAN 5 (a),
-  // design item D1, open): unsupported(ticketCollValue()), produced in one place (standing). One with
-  // no value has none there too. A value that is no collection term (a constructor at a collection
+  // Where a value goes. A collection term with a value outside a lookup stands in a configuration,
+  // and so in an end, which needs one order of a collection's items (HOOK-PLAN 5 (a), design item
+  // D1). D1-SORT wrote that order (section 13), so since INTEG-C (a8's ruling on D1-SORT x C1) such a
+  // term stands as its object term, its elements' arguments evaluated, in section 13's canonical
+  // form (standing, standTerm); before, it answered unsupported(ticketCollValue()), now retired (its
+  // function stays, produced by no rule of the run; native/TICKETS.toml). One with no value has none
+  // there too. A value that is no collection term (a constructor at a collection
   // sort, kk:t103-ctor-hooked-sort's question, or an unnamed value) is ticketCollArg's. A sentence of
   // the text that applies one of these symbols is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's
   // point, as for H1's hooks (eqTicket: KK-WAVE0-S2-HOOK-EQ). In an equation's premise or right side
   // these hooks are not read (KK-EQ-S1), as H1's are not.
 
   syntax String ::= ticketCollArg()   [function, total, symbol(ticketCollArg)]     // a collection read at a value no unit, element or concatenation term builds
-                  | ticketCollValue() [function, total, symbol(ticketCollValue)]   // a collection with a value outside a lookup (D1)
+                  | ticketCollValue() [function, total, symbol(ticketCollValue)]   // retired by INTEG-C: no rule of the run produces it
   rule ticketCollArg()   => "KK-WAVE0-S2-COLL-ARG"
   rule ticketCollValue() => "KK-WAVE0-S2-COLL-VALUE"
 
@@ -3847,21 +3849,44 @@ module KORE-NATIVE
   syntax EvRes ::= hookAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)   [function, total, symbol(hookAt)]
                  | collAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(collAt)]
                  | lookupAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(lookupAt)]
-                 | standing(Dec)                                                   [function, total, symbol(standing)]
+                 | standing(Dec, CollSort, Ctx, Map, List, Map, KorePattern)       [function, total, symbol(standing)]
+                 | standCanon(Canon)                                               [function, total, symbol(standCanon)]
   rule hookAt(false, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
-    => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps))) [owise]
+    => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
   rule lookupAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, `kore'Patterns`(K:KorePattern, .KorePatterns)))
     => lookupBy(cxFa(Cx), resultOf({cxSy(Cx)[F]}:>SymDecl), dec(collMap, Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
     requires F in_keys(cxSy(Cx))
   rule lookupAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
-  // A collection term outside a lookup: with a value, no end form for it yet (D1); with none, none.
-  rule standing(decItems(_)) => evStop(unsupported(ticketCollValue()))
-  rule standing(decNone) => vals(.List)
-  rule standing(decStop(E)) => E
+  // A collection term outside a lookup (INTEG-C, a8's ruling on D1-SORT x C1, 2026-11-27, which
+  // retires KK-WAVE0-S2-COLL-VALUE here): with a value, it stands as its object term, the unit,
+  // element and concatenation symbols as written and each element's arguments evaluated (standTerm),
+  // written in section 13's canonical form (canonP), so one value is one term in a configuration, in
+  // the seen set and in an end; a canonical form that stops answers its ticket. With none, none.
+  // The term is a value: t34 [ruling.kore] (2) makes each such term one element of its sort, and
+  // dec gave its items, so every key (item) pair was decided apart.
+  rule standing(decItems(_), K, Cx, Sg, Stk, Th, P:KorePattern) => standCanon(canonP(cxSy(Cx), cxAt(Cx), standTerm(K, Cx, Sg, Stk, Th, P)))
+  rule standing(decNone, _, _, _, _, _, _) => vals(.List)
+  rule standing(decStop(E), _, _, _, _, _, _) => E
+  rule standCanon(canonOk(Q:KorePattern)) => vals(ListItem(Q))
+  rule standCanon(canonStop(T)) => evStop(unsupported(T))
+  // The object term of a collection term dec read to items: the unit as written, an element applied
+  // to its arguments' values (as elemDec read them), a concatenation of its operands' terms.
+  syntax KorePattern ::= standTerm(CollSort, Ctx, Map, List, Map, KorePattern) [function, total, symbol(standTerm)]
+                       | standBy(CollRole, CollSort, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(standBy)]
+                       | standArgs(KoreSymbolId, EvArgs, KorePatterns) [function, total, symbol(standArgs)]
+  rule standTerm(K, Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => standBy(collRole(K, hookOf(cxAt(Cx), G)), K, Cx, Sg, Stk, Th, G, Ps)
+  rule standTerm(_, _, _, _, _, P:KorePattern) => P [owise]   // dec gave items: none is reached
+  rule standBy(roleElem, _, Cx, Sg, Stk, Th, G:KoreSymbolId, Ps:KorePatterns) => standArgs(G, evArgs(Cx, Sg, Stk, Th, Ps), Ps)
+  rule standBy(roleConcat, K, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => `kore'App`(G, .KoreSorts, `kore'Patterns`(standTerm(K, Cx, Sg, Stk, Th, A), `kore'Patterns`(standTerm(K, Cx, Sg, Stk, Th, B), .KorePatterns)))
+  rule standBy(_, _, _, _, _, _, G:KoreSymbolId, Ps:KorePatterns) => `kore'App`(G, .KoreSorts, Ps) [owise]   // the unit
+  rule standArgs(G:KoreSymbolId, argVals(Vs:KorePatterns), _) => `kore'App`(G, .KoreSorts, Vs)
+  rule standArgs(G:KoreSymbolId, _, Ps:KorePatterns) => `kore'App`(G, .KoreSorts, Ps) [owise]   // dec gave items, so the arguments have values: none is reached
 
   syntax CollSort ::= collKindOf(String) [function, total, symbol(collKindOf)]   // a unit, element or concatenation hook
   rule collKindOf("SET.unit")    => collSet

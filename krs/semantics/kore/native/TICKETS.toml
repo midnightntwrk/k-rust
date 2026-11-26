@@ -216,7 +216,7 @@ ticket = "KK-WAVE0-S2-COLL-VALUE"
 family = "KK-WAVE0-S2"
 construct = "collection value outside a lookup"
 function = "ticketCollValue"
-prose = "A Map or Set term of C1's hooks that has a value and stands anywhere but as a lookup's map (under a constructor, as a function's argument, as the start or a right side): it would stand in a configuration and so in an end, whose one order of a collection's items is design item D1, open (HOOK-PLAN.md section 5 (a); standing, kore.k section 12). One with no value (a key or item in common) has none there."
+prose = "RETIRED by INTEG-C (a8's ruling on D1-SORT x C1, 2026-11-27): no run answers it. It was answered where a Map or Set term of C1's hooks that has a value stood anywhere but as a lookup's map (under a constructor, as a function's argument, as the start or a right side), while the end's one order of a collection's items (design item D1) was open. D1-SORT wrote that order (kore.k section 13), so such a term now stands as its object term in canonical form (standing, standTerm, kore.k section 12), and c67-c69's values reach their ends. The function stays, total, for this row; no rule produces its answer."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-UNBUILT"
