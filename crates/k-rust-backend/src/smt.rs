@@ -16,7 +16,7 @@ use std::{
 use k_rust_kore::names::BuiltinSort;
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
     definition::BackendDefinition,
@@ -491,6 +491,11 @@ pub struct TranslationState {
     predicate_mappings: Vec<(Predicate, String)>,
     /// The names of `predicate_mappings`, for a lookup that does not scan them.
     predicate_mapping_names: FxHashMap<Predicate, String>,
+    /// The predicates of a query, each a known or checked predicate or a binding's equality,
+    /// that hold a term or binder of a sort named `SortInt` or `SortBool` that the query's
+    /// definition does not hook (`SmtPrelude::query`). `translate_predicate` abstracts each as
+    /// an opaque Boolean ([`Self::abstract_predicate`]) instead of translating it.
+    opaque_predicates: FxHashSet<Predicate>,
     /// Translate an atom as its reading alone, without its operands' domains: set by a reading
     /// that is related to another under those domains (the word plans' scalar fallback,
     /// `word::prepare`), never for a predicate the query asserts.
@@ -580,6 +585,7 @@ impl TranslationState {
             reading_macros: rustc_hash::FxHashSet::default(),
             predicate_mappings: Vec::new(),
             predicate_mapping_names: FxHashMap::default(),
+            opaque_predicates: FxHashSet::default(),
             atom_readings: false,
             opaque_domain_reads: 0,
             stated_defined: Vec::new(),
@@ -1522,6 +1528,9 @@ impl TranslationState {
         &mut self,
         predicate: &Predicate,
     ) -> Result<SExpr, TranslationError> {
+        if !self.opaque_predicates.is_empty() && self.opaque_predicates.contains(predicate) {
+            return Ok(self.abstract_predicate(predicate));
+        }
         let root = !self.has_domain_scope();
         // Source domain links may read exact value operands too. Keep one lexical
         // value scope for every definition-aware predicate so those links preserve
@@ -2732,13 +2741,6 @@ pub enum TranslationError {
         rule_id: String,
         variable: Variable,
     },
-    /// A term or variable of a sort named for K's integers or Booleans (`SortInt`, `SortBool`)
-    /// that the definition does not declare with that builtin's hook. The translation reads those
-    /// two names as SMT-LIB's `Int` and `Bool`, which is their meaning only where the hook states
-    /// it (kk:t405-hook-attribute D, [ruling.kore] (1)); a sort of that name without the hook is a
-    /// sort with domain values and no hook, which the translation has no reading of, so a query
-    /// holding one is not translated.
-    UnhookedBuiltinSort(Sort),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2757,11 +2759,22 @@ pub struct SmtPrelude {
     dropped_lemmas: Vec<String>,
     congruence: Option<Arc<CongruencePolicy>>,
     /// The sorts named `SortInt` and `SortBool` that the definition does not declare with the
-    /// hooks `INT.Int` and `BOOL.Bool` ([`unhooked_builtin_sorts`]): a query holding a term of
-    /// one is not translated ([`TranslationError::UnhookedBuiltinSort`]).
+    /// hooks `INT.Int` and `BOOL.Bool` ([`unhooked_builtin_sorts`]): a query's predicate holding
+    /// a term of one is posed as an opaque Boolean (`SmtPrelude::readable_part`).
     unhooked_builtin_sorts: Vec<Sort>,
     #[cfg(any(feature = "z3", test))]
     source: Option<summary::Source>,
+}
+
+/// A query without its predicates over a sort named `SortInt` or `SortBool` that the definition
+/// does not hook, and those predicates, which the translation abstracts
+/// (`SmtPrelude::readable_part`).
+#[cfg(any(feature = "z3", test))]
+struct ReadablePart {
+    known: Vec<Predicate>,
+    substitution: Substitution,
+    checked: Vec<Predicate>,
+    opaque: FxHashSet<Predicate>,
 }
 
 /// The sorts the SMT translation reads by their names as SMT-LIB's `Int` and `Bool`, `SortInt`
@@ -2945,14 +2958,72 @@ impl SmtPrelude {
         &self.dropped_lemmas
     }
 
-    /// The first sort named `SortInt` or `SortBool` that the definition does not hook and that a
-    /// term or variable of `predicates` has ([`TranslationError::UnhookedBuiltinSort`]).
-    pub(crate) fn unhooked_builtin_sort_in<'a>(
+    /// The part of a query the translation reads, apart from the predicates it abstracts: each
+    /// known or checked predicate, and each binding's equality `X = t`, that holds a term or
+    /// binder of a sort named `SortInt` or `SortBool` the definition does not hook
+    /// ([`unhooked_builtin_sorts`]). `None` when no predicate of the query holds one, so that the
+    /// whole query is read.
+    ///
+    /// The translation reads those two names as SMT-LIB's `Int` and `Bool`, which is their
+    /// meaning only where the hook states it (kk:t405-hook-attribute D, [ruling.kore] (1)): a
+    /// sort of that name without the hook is a sort with domain values and no hook, whose values
+    /// need not be integers or just `true` and `false`. Such a predicate is therefore no
+    /// statement the solver can read, and it is posed as an opaque Boolean
+    /// (`TranslationState::abstract_predicate`), each distinct predicate as its own one. That
+    /// keeps every answer resting on an unsatisfiable translation (`Valid`, `Refuted`, `Unsat`)
+    /// an answer about the predicates, since every valuation of them gives the opaque Booleans a
+    /// value; the abstraction records `Approximate`, so no model is read from it. A condition that
+    /// only such a predicate decides is thus undecided (`Contingent`), never untranslatable.
+    #[cfg(any(feature = "z3", test))]
+    fn readable_part(
         &self,
-        predicates: impl IntoIterator<Item = &'a Predicate>,
-        terms: impl IntoIterator<Item = &'a Term>,
-    ) -> Option<Sort> {
-        holds_unhooked_builtin_sort(&self.unhooked_builtin_sorts, predicates, terms)
+        known: &[Predicate],
+        substitution: &Substitution,
+        checked: &[Predicate],
+    ) -> Option<ReadablePart> {
+        if self.unhooked_builtin_sorts.is_empty() {
+            return None;
+        }
+        let mut opaque = FxHashSet::default();
+        let mut read = |predicate: &Predicate| {
+            let holds = holds_unhooked_builtin_sort(
+                &self.unhooked_builtin_sorts,
+                std::iter::once(predicate),
+                [],
+            )
+            .is_some();
+            if holds {
+                opaque.insert(predicate.clone());
+            }
+            !holds
+        };
+        let known = known
+            .iter()
+            .filter(|predicate| read(predicate))
+            .cloned()
+            .collect();
+        let checked = checked
+            .iter()
+            .filter(|predicate| read(predicate))
+            .cloned()
+            .collect();
+        // The binding's equality as `translate_query_in_state` translates it.
+        let substitution = substitution
+            .iter()
+            .filter(|(variable, term)| {
+                read(&Predicate::Equals(
+                    Term::variable((*variable).clone()),
+                    (*term).clone(),
+                ))
+            })
+            .map(|(variable, term)| (variable.clone(), term.clone()))
+            .collect();
+        (!opaque.is_empty()).then_some(ReadablePart {
+            known,
+            substitution,
+            checked,
+            opaque,
+        })
     }
 
     #[cfg(feature = "z3")]
@@ -2964,24 +3035,32 @@ impl SmtPrelude {
         filter_for_checked: bool,
     ) -> Stoppable<Result<TranslatedQuery, TranslationError>> {
         k_rust_kore::measure::bump(k_rust_kore::measure::Counter::SmtPreparedQueries);
-        let bound = substitution
-            .iter()
-            .flat_map(|(variable, term)| [term.clone(), Term::variable(variable.clone())])
-            .collect::<Vec<_>>();
-        if let Some(sort) = self.unhooked_builtin_sort_in(known.iter().chain(checked), &bound) {
-            return Ok(Err(TranslationError::UnhookedBuiltinSort(sort)));
-        }
         let mut translation = TranslationState::new();
         translation.congruence = self.congruence.clone();
+        // The predicates over a sort named `SortInt` or `SortBool` that the definition does not
+        // hook are abstracted (`TranslationState::opaque_predicates`), and the preparations,
+        // which read terms of those names as SMT-LIB's `Int` and `Bool`, see only the others.
+        let readable = self.readable_part(known, substitution, checked);
+        let (known_read, substitution_read, checked_read) = match &readable {
+            Some(readable) => {
+                translation.opaque_predicates = readable.opaque.clone();
+                (
+                    readable.known.as_slice(),
+                    &readable.substitution,
+                    readable.checked.as_slice(),
+                )
+            }
+            None => (known, substitution, checked),
+        };
         if let Some(source) = &self.source {
             let observations = observation::prepare(
                 source.definition(),
                 &mut translation,
-                known,
-                substitution,
-                checked,
+                known_read,
+                substitution_read,
+                checked_read,
             )?;
-            let preparation = known
+            let preparation = known_read
                 .iter()
                 .chain(&observations)
                 .cloned()
@@ -2990,21 +3069,21 @@ impl SmtPrelude {
                 source.definition(),
                 &mut translation,
                 &preparation,
-                substitution,
-                checked,
+                substitution_read,
+                checked_read,
             )?;
             if let Err(error) = summary::prepare(
                 source,
                 &mut translation,
                 &preparation,
-                substitution,
-                checked,
+                substitution_read,
+                checked_read,
             )? {
                 return Ok(Err(error));
             }
             observation::finish_summary_readings(&mut translation, &observations)?;
         }
-        if let Err(error) = word::prepare(&mut translation, known, checked)? {
+        if let Err(error) = word::prepare(&mut translation, known_read, checked_read)? {
             return Ok(Err(error));
         }
         Ok((|| {
@@ -3224,7 +3303,8 @@ pub enum LeftOutReason {
     /// can only abstract.
     AbstractedTerm,
     /// The lemma holds a term of this sort, named `SortInt` or `SortBool`, which the definition
-    /// does not declare with that builtin's hook ([`TranslationError::UnhookedBuiltinSort`]).
+    /// does not declare with that builtin's hook: stated, the lemma would read the sort as
+    /// SMT-LIB's `Int` or `Bool`, which is no reading of it (`SmtPrelude::readable_part`).
     UnhookedBuiltinSort(Sort),
 }
 
@@ -5568,11 +5648,13 @@ mod tests {
 
     /// The SMT translation reads `SortInt` and `SortBool` as SMT-LIB's `Int` and `Bool` only
     /// where the definition declares them with the hooks `INT.Int` and `BOOL.Bool`
-    /// (kk:t405-hook-attribute D): a query over either sort declared without its hook is not
-    /// translated, and the same query over the same text with the hooks added is. The two
-    /// definitions differ only in the hooks.
+    /// (kk:t405-hook-attribute D): a predicate over either sort declared without its hook is
+    /// posed as an opaque Boolean, not translated and not refused, and the same query over the
+    /// same text with the hooks added is read whole. The two definitions differ only in the
+    /// hooks. A binding `X = 7` is the same predicate as the checked `X = 7`, so both are one
+    /// opaque Boolean.
     #[test]
-    fn a_query_over_an_unhooked_builtin_named_sort_is_not_translated() {
+    fn a_predicate_over_an_unhooked_builtin_named_sort_is_posed_as_an_opaque_boolean() {
         let definition = |hooked: bool| {
             let (int, bool) = if hooked {
                 (
@@ -5599,17 +5681,65 @@ mod tests {
             Variable::new("B", bool),
             Arc::new(Predicate::Term(Term::variable(Variable::new("B", bool)))),
         );
-        let unhooked = SmtPrelude::from_definition(&definition(false)).unwrap();
-        let hooked = SmtPrelude::from_definition(&definition(true)).unwrap();
-        assert_eq!(unhooked.unhooked_builtin_sort_in([&seven], []), Some(int));
-        assert_eq!(unhooked.unhooked_builtin_sort_in([&truth], []), Some(bool));
-        assert_eq!(hooked.unhooked_builtin_sort_in([&seven], []), None);
-        assert_eq!(hooked.unhooked_builtin_sort_in([&truth], []), None);
-        // A query over neither sort is translated either way.
+        // A predicate over neither sort is read either way.
         let other = Predicate::Equals(
             Term::variable(Variable::new("Y", Sort::simple("SortOther"))),
             Term::variable(Variable::new("Z", Sort::simple("SortOther"))),
         );
-        assert_eq!(unhooked.unhooked_builtin_sort_in([&other], []), None);
+        let binding =
+            Substitution::from([(Variable::new("X", int), Term::raw_domain_value(int, "7"))]);
+        let known = [truth.clone(), other.clone()];
+        let checked = [seven.clone()];
+        let unhooked = SmtPrelude::from_definition(&definition(false)).unwrap();
+        let hooked = SmtPrelude::from_definition(&definition(true)).unwrap();
+
+        let readable = unhooked
+            .readable_part(&known, &binding, &checked)
+            .expect("the query holds predicates over the unhooked sorts");
+        assert_eq!(readable.known, [other.clone()]);
+        assert!(readable.substitution.is_empty());
+        assert!(readable.checked.is_empty());
+        assert_eq!(
+            readable.opaque,
+            FxHashSet::from_iter([seven.clone(), truth.clone()])
+        );
+        assert!(hooked.readable_part(&known, &binding, &checked).is_none());
+        assert!(
+            unhooked
+                .readable_part(&[other], &Substitution::new(), &[])
+                .is_none()
+        );
+
+        #[cfg(feature = "z3")]
+        {
+            let query = unhooked
+                .query(&known, &binding, &checked, false)
+                .map_err(crate::stop::Stop::into_cause)
+                .expect("the query does not stop")
+                .expect("the query is translated, not refused");
+            assert_eq!(query.exactness(), Exactness::Approximate);
+            let SExpr::List(conjuncts) = query.checked() else {
+                panic!(
+                    "the checked predicates are a conjunction: {}",
+                    query.checked()
+                );
+            };
+            let [_, SExpr::Atom(atom)] = conjuncts.as_slice() else {
+                panic!("one checked predicate: {}", query.checked());
+            };
+            assert!(atom.starts_with("SMT-"), "{}", query.checked());
+            assert!(
+                query
+                    .base()
+                    .contains(&format!("(declare-const {atom} Bool)")),
+                "{}",
+                query.base()
+            );
+            assert!(
+                query.base().contains(&format!("(assert {atom})")),
+                "the binding is the same opaque Boolean: {}",
+                query.base()
+            );
+        }
     }
 }

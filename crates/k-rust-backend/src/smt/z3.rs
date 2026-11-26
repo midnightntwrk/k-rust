@@ -2688,8 +2688,10 @@ mod tests {
     /// The model reader builds a value with the kind the definition gives its sort: an integer
     /// in canonical decimal (the solver's `(- 5)` is `-5`), the term `Term::int` builds. At a
     /// `SortInt` the definition declares without the hook `INT.Int`, which is no integer sort
-    /// (kk:t405-hook-attribute D), the query is not translated at all
-    /// ([`TranslationError::UnhookedBuiltinSort`]); the definitions differ only in that hook.
+    /// (kk:t405-hook-attribute D), no integer is built: the predicate over it is posed as an
+    /// opaque Boolean (`SmtPrelude::readable_part`), which leaves the translation approximate,
+    /// so the solver's model is no valuation and the answer is unknown, for that reason. The
+    /// definitions differ only in that hook.
     #[test]
     fn model_values_are_built_with_the_kind_of_their_sort() {
         let integer = Variable::new("X", Sort::simple("SortInt"));
@@ -2725,16 +2727,14 @@ mod tests {
         .unwrap();
         let without_integers = BackendDefinition::internalize(&syntax, "MAIN").unwrap();
         let solver = Z3Solver::new(&without_integers).unwrap();
-        let refused = cause(solver.get_model(&ModelQuery::for_solver_tests(
+        let unread = cause(solver.get_model(&ModelQuery::for_solver_tests(
             &predicates,
             &Substitution::new(),
         )))
         .expect("the query should not stop");
         assert_eq!(
-            refused,
-            Err(SmtError::Translation(
-                crate::smt::TranslationError::UnhookedBuiltinSort(Sort::simple("SortInt"))
-            ))
+            unread,
+            Ok(ModelResult::Unknown(APPROXIMATE_MODEL_REASON.into()))
         );
     }
 

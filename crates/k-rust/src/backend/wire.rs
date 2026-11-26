@@ -761,11 +761,6 @@ pub enum TranslationFailureOutput<K = Value> {
     ParametricSort {
         sort: String,
     },
-    /// A term of a sort named `SortInt` or `SortBool` that the definition declares without that
-    /// builtin's hook (`TranslationError::UnhookedBuiltinSort`).
-    UnhookedBuiltinSort {
-        sort: String,
-    },
     SmtLemmaSurplusMappings {
         rule: String,
         terms: Vec<K>,
@@ -1821,11 +1816,6 @@ fn translation_failure_output<K: WireKore>(
             TranslationFailureOutput::MissingSmtLemmaVariable {
                 rule: rule_id,
                 variable: encode_variable(&variable)?,
-            }
-        }
-        TranslationError::UnhookedBuiltinSort(sort) => {
-            TranslationFailureOutput::UnhookedBuiltinSort {
-                sort: externalize::sort(&sort).to_string(),
             }
         }
     })

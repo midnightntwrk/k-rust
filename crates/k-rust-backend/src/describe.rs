@@ -675,12 +675,6 @@ impl Display for TranslationError {
                 "the smt-lemma {rule_id} gives its variable {} no translation of its own",
                 printed_variable(variable)
             ),
-            Self::UnhookedBuiltinSort(sort) => write!(
-                formatter,
-                "the encoding has no translation of the sort {}, which the definition declares \
-                 without its builtin's hook",
-                printed_sort(sort)
-            ),
         }
     }
 }
