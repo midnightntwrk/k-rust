@@ -2,7 +2,7 @@
 """Run a test tier of the kink crates, check it against its budget, lint tier membership, and
 run Clippy over the portable profile's route.
 
-    kink/scripts/kink-tier.py run TIER [--portable] [--no-budget] [--and EXPR] [-- NEXTEST_ARGS...]
+    kink/scripts/kink-tier.py run TIER [--portable] [--no-budget] [--measure] [--and EXPR] [-- NEXTEST_ARGS...]
     kink/scripts/kink-tier.py budget TIER JUNIT
     kink/scripts/kink-tier.py lint [--portable]
     kink/scripts/kink-tier.py clippy
@@ -22,6 +22,10 @@ and k-rust-fuzz, whose code compiled only without the backend's `z3` feature no 
 with `--no-default-features` and `--all-targets`, which takes in each library's own build, where
 code that no caller reaches is dead, also of a package whose library no integration test or binary
 links (`--bins --tests` builds such a library with `cfg(test)` only).
+`--measure` (prototype, kink-budget-basis) runs each test under `perf stat` (kink/scripts/kink-measure,
+set as cargo's target runner for the host) and reports each test's user-mode instructions, CPU
+time and wall time beside the JUnit report (`counters-TIER[-portable].json`); it is refused where
+perf cannot count (an agent sandbox's seccomp filter drops perf_event_open).
 The JUnit report is read from nextest's store directory (`target/nextest` under the workspace root,
 which nextest keeps there even when `CARGO_TARGET_DIR` moves cargo's build output).
 The tiers, the module convention and the budgets are documented in kink/.config/kink-tiers.toml.
@@ -193,6 +197,65 @@ class LoadSampler:
         return self.samples
 
 
+# The target runner of a measured run ([`counters`]).
+MEASURE = ROOT / "scripts" / "kink-measure"
+
+
+def perf_counts():
+    """Whether `perf stat` can count this user's processes' user-mode instructions."""
+    try:
+        return subprocess.run(["perf", "stat", "-x,", "-e", "instructions:u", "--", "true"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    except OSError:
+        return False
+
+
+def runner_variable():
+    """Cargo's target-runner variable for the host triple, CARGO_TARGET_<TRIPLE>_RUNNER."""
+    out = subprocess.run(["rustc", "-vV"], check=True, stdout=subprocess.PIPE, text=True).stdout
+    host = next(l.split(":", 1)[1].strip() for l in out.splitlines() if l.startswith("host:"))
+    return "CARGO_TARGET_" + host.upper().replace("-", "_").replace(".", "_") + "_RUNNER"
+
+
+def counters(directory):
+    """Each measured test's counters from kink-measure's `perf stat` files, keyed as the JUnit
+    report names a test (`BINARY_ID TEST`): user-mode instructions, task-clock, user and system
+    CPU seconds, and wall seconds."""
+    out = {}
+    for path in sorted(directory.glob("*.perf")):
+        binary, _, test = path.stem.partition("$")
+        row = {}
+        for line in path.read_text().splitlines():
+            words = line.split()
+            if len(words) >= 2 and words[1] == "instructions:u":
+                row["instructions_u"] = int(words[0])
+            elif len(words) >= 3 and words[2] == "task-clock":
+                row["task_clock_s"] = float(words[0]) / 1e3
+            elif line.endswith("seconds time elapsed"):
+                row["wall_s"] = float(words[0])
+            elif line.endswith("seconds user"):
+                row["user_s"] = float(words[0])
+            elif line.endswith("seconds sys"):
+                row["sys_s"] = float(words[0])
+        if "instructions_u" in row:
+            out[f"{binary} {test}"] = row
+    return out
+
+
+def counter_report(tier, measured):
+    """Print the measured run's instruction summary: tier sums and the 20 largest tests."""
+    light = {n: r for n, r in measured.items() if tier_of(n.split(" ", 1)[1]) == "light"}
+    g = lambda rows: sum(r["instructions_u"] for r in rows.values()) / 1e9
+    cpu = lambda rows: sum(r.get("task_clock_s", 0) for r in rows.values())
+    print(f"kink-tier {tier} counters: {len(measured)} tests, {g(measured):.0f} G instructions:u, "
+          f"{cpu(measured):.0f} CPU s; light {len(light)} tests, {g(light):.0f} G instructions:u, "
+          f"{cpu(light):.0f} CPU s")
+    print("most instructions:u:")
+    for name, row in sorted(measured.items(), key=lambda kv: -kv[1]["instructions_u"])[:20]:
+        print(f"  {row['instructions_u'] / 1e9:8.1f} G  {row.get('task_clock_s', 0):7.1f} CPU s  "
+              f"{row.get('wall_s', 0):7.1f} s  {tier_of(name.split(' ', 1)[1]):5s}  {name}")
+
+
 def budget(tier, junit, cfg, loads):
     """Check a JUnit report against TIER's budget, given the other jobs' load sampled during the
     run (`loads`, [`LoadSampler`]); return the exit status. The budget is judged only when their
@@ -259,6 +322,18 @@ def run(argv):
     if len(positional) != 1:
         sys.exit(__doc__)
     tier, cfg = positional[0], config()
+    measure = "--measure" in own
+    env = dict(os.environ)
+    suffix = f"{tier}{'-portable' if portable else ''}"
+    measured_dir = junit().parent / f"counters-{suffix}"
+    if measure:
+        if not perf_counts():
+            sys.exit("kink-tier: --measure needs `perf stat -e instructions:u`, which cannot count "
+                     "here (perf missing, kernel.perf_event_paranoid > 1, or a seccomp filter)")
+        shutil.rmtree(measured_dir, ignore_errors=True)
+        measured_dir.mkdir(parents=True)
+        env[runner_variable()] = str(MEASURE)
+        env["KINK_MEASURE_DIR"] = str(measured_dir)
     command = ["cargo", "nextest", "run", "--profile", PROFILE, "--no-fail-fast"]
     command += selection(tier, portable, cfg, narrow) + extra
     print("+", " ".join(command), flush=True)
@@ -267,10 +342,16 @@ def run(argv):
     report = junit()
     if report.exists():
         report.unlink()
-    status = subprocess.call(command, cwd=WORKSPACE)
+    status = subprocess.call(command, cwd=WORKSPACE, env=env)
     loads = sampler.stop()
     print(f"kink-tier {tier}{' (portable)' if portable else ''}: exit {status}, "
           f"{time.monotonic() - began:.1f} s including the build", flush=True)
+    if measure:
+        measured = counters(measured_dir)
+        kept = junit().with_name(f"counters-{suffix}.json")
+        kept.write_text(json.dumps(measured, indent=1, sort_keys=True))
+        print(f"kink-tier: counters of {len(measured)} tests kept at {kept}")
+        counter_report(tier, measured)
     if not check or tier == "all":
         return status
     if report.exists():

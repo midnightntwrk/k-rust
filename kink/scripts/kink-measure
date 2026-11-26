@@ -1,0 +1,14 @@
+#!/bin/sh
+# Target runner of kink's measured tier runs (prototype, kink-budget-basis): runs one test process
+# under `perf stat` and writes its counters to $KINK_MEASURE_DIR/<binary id>$<test>.perf.
+# kink-tier.py sets it as CARGO_TARGET_<triple>_RUNNER, so nextest calls it as
+# `kink-measure <test-binary> <args...>` for every test binary invocation, and names the test in
+# NEXTEST_BINARY_ID, NEXTEST_TEST_NAME and NEXTEST_TEST_PHASE (`list` or `run`).
+# perf stat counts the test process and every thread and child process it starts (inherit).
+# A listing, or a run without KINK_MEASURE_DIR, runs the binary unwrapped.
+if [ -z "${KINK_MEASURE_DIR:-}" ] || [ "${NEXTEST_TEST_PHASE:-}" != run ]; then
+    exec "$@"
+fi
+exec perf stat --no-big-num -o "$KINK_MEASURE_DIR/$NEXTEST_BINARY_ID\$$NEXTEST_TEST_NAME.perf" \
+    -e task-clock,instructions,instructions:u,cycles \
+    -- "$@"
