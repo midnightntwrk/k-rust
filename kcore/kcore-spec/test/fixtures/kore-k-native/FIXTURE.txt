@@ -1,0 +1,14 @@
+Cache pin: k-7.1.337-4a46d1231473
+Cache key: 3058e50c2472a26eaeabde1bd65b44f9253852e899bbbd23f8d4f7f461ad4c9c
+Entry: native/kore.k
+Command: kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled
+
+Source SHA-256 (krs/semantics/kore/native/ on main at d98935014313971842280b0caf17d4ae098d9e3b):
+13f1efa16c324cb26697ff761f9f646da756d33ea788bc139cc87a824771b31e  kore.k
+c15a59410633518679cb4bb85ae615cbcc439325b5a91acf0202ff246b2c4333  kore-syntax.k
+
+Compiled file: kompiled/definition.kore
+SHA-256: f4364403d570446bcaeb92da1d475290d0cee2e6f8bc3e8792f19be6393a5b6b
+Bytes: 3070060
+
+kompiled.toml does not pin kore.k. This fixture is outside the kk- series, so check-kk.sh does not check it.
