@@ -3533,7 +3533,10 @@ module KORE-NATIVE
   //     out and its ticket does not bear (lazyRead). Any other stopped axiom bears: one whose head
   //     is an alias may be a rule at the start's sort, and a stated axiom may be an equation or a
   //     fact the run reads (an over-approximation: an unsupported answer, never a wrong end). The
-  //     start bears always.
+  //     start bears always. The lazy class holds only axioms stopped by an expansion ticket
+  //     (CAPTURE, the sugar head); an axiom stopped by a validity ticket (4C, decided in
+  //     checkModules before any axiom is expanded) or by REC (axiomRead tests recReached before the
+  //     lazy case) is never lazy, whatever its sort (k-rust-a8, KK-ALIAS-2).
   //   KK-WAVE0-S2-ALIAS-REC: an alias applied inside its own expansion, directly or through
   //     another alias. The text is valid (kk:t417 (2): the alias is declared in scope where its
   //     right side applies it), and what such an application denotes is kk:t481-recursive-alias's
