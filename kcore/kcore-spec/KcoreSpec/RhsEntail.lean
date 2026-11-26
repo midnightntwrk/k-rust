@@ -395,9 +395,212 @@ private theorem caseMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : 
           hr hv' (fun _ _ => Iff.rfl) (fun _ => Iff.rfl)).mp test
     exact ⟨fun h => (hempty h).elim, fun h => (falseEnsures hI hdecl hdecl hook e a (interp_sAnd.mp h).2).elim⟩
 
+
+/-- Sufficient sorting evidence for the operand of a rewritten ceil. An intersection
+is inside the carrier if its left operand is. -/
+private def boundedAtom (k : Kore.Definition) (s : String) (guards atom : P) : Bool :=
+  match atom with
+  | .application (.symbol (.symbol f)) (.evar x) =>
+    (conjChain acFuel guards).contains (x ∈∈ inhOf (named s)) &&
+    k.symbolDecls.any fun d => d.name == f && (arityItem d).pat ==
+      ((sym (.symbol f) ⬝ inhOf (named s)) ⊆⊆ inhOf (named s))
+  | _ => false
+
+private theorem boundedAtom_sound {k : Kore.Definition} {s : String} {guards atom : P}
+    (h : boundedAtom k s guards atom = true) {M : Type} {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) {e : Valuation M} {m : M} (hg : guards.interpret I e m)
+    (u : M) (hu : atom.interpret I e u) : (inhOf (named s)).interpret I e u := by
+  unfold boundedAtom at h
+  split at h <;> try contradiction
+  next f x =>
+    obtain ⟨hx, ds⟩ := Bool.and_eq_true_iff.mp h
+    obtain ⟨d, hd, h⟩ := List.any_eq_true.mp ds
+    have law := signatureLaw hI (arity_mem_sig hd)
+    rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp h).2] at law
+    apply ((interp_included (definedLaw hI)).mp (law e m)) u
+    obtain ⟨a,b, head, rfl, app⟩ := interp_app.mp hu
+    exact interp_app.mpr ⟨a, _, head, (interp_member (definedLaw hI)).mp
+      ((conjChain_interp m _ _).mp hg _ (List.contains_iff_mem.mp hx)), app⟩
+
+/-- The written pattern and the predicate testing a result witness in it. A copied
+predicate is evaluated at the result itself. A nested ceil opens a second witness. -/
+private inductive Membership where
+  | atom (p : P)
+  | predicate (p : P)
+  | inter (left right : Membership)
+  | union (left right : Membership)
+  | notCeil (y : EVar) (body : Membership)
+
+private def Membership.written (s : P) : Membership → P
+  | .atom p | .predicate p => p
+  | .inter l r => sAnd (l.written s) (r.written s)
+  | .union l r => sOr s (l.written s) (r.written s)
+  | .notCeil _ body => sNot s (sCeil s s (body.written s))
+
+private def Membership.condition (s : P) (x : EVar) : Membership → P
+  | .atom p => sIn s s (.evar x) p
+  | .predicate p => p
+  | .inter l r => sAnd (l.condition s x) (r.condition s x)
+  | .union l r => sOr s (l.condition s x) (r.condition s x)
+  | .notCeil y body => sNot s (sExists y s (sAnd (sCeil s s (.evar y)) (body.condition s y)))
+
+private def Membership.bound (k : Kore.Definition) (s : String) (guards : P) : Membership → Bool
+  | .inter l _ => l.bound k s guards
+  | .atom p => boundedAtom k s guards p
+  | _ => false
+
+private theorem Membership.bound_sound {k : Kore.Definition} {s : String} {guards : P}
+    {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k)
+    {e : Valuation M} {m : M} (hg : guards.interpret I e m) (u : M) :
+    ∀ f : Membership, f.bound k s guards = true → (f.written (named s)).interpret I e u →
+      (inhOf (named s)).interpret I e u
+  | .inter l _, h, hp => l.bound_sound hI hg u h (interp_sAnd.mp hp).1
+  | .atom _, h, hp => boundedAtom_sound h hI hg u hp
+  | .predicate _, h, _ | .union .., h, _ | .notCeil .., h, _ => by cases h
+
+private def Membership.valid (k : Kore.Definition) (s : String) (guards : P) (atWitness : Bool) :
+    Membership → Bool
+  | .atom _ => true
+  | .predicate _ => atWitness
+  | .inter l r | .union l r => l.valid k s guards atWitness && r.valid k s guards atWitness
+  | .notCeil y body => !guards.isFreeEvar y && !(body.written (named s)).isFreeEvar y &&
+      body.bound k s guards && body.valid k s guards false
+
+private theorem Membership.interp {k : Kore.Definition} {s : String} {guards : P} {σ : M}
+    {I : Interpretation KoreAML.Sym M} [Inhabited M] (hI : I ⊧ᴵP Spec.specFull k)
+    (hs : IsSort I σ) (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (form : Membership) :
+    ∀ {samePoint : Bool}, form.valid k s guards samePoint = true → ∀ (e : Valuation M) (m : M),
+      guards.interpret I e m → ∀ (x : EVar) (v : M), Inh I σ v → Inh I σ (e.evalEvar x) →
+      (samePoint = true → v = e.evalEvar x) →
+      ((form.condition (named s) x).interpret I e v ↔
+       (form.written (named s)).interpret I e (e.evalEvar x)) := by
+  induction form with
+  | atom p =>
+    intro _ _ e _ _ x v hv hx _
+    rw [condition, written, interp_sIn (S := named s) (S' := named s) (definedLaw hI) (ceilLaw hI)
+      hS hS hs hs (fun _ h => (interp_evar.mp h) ▸ hx)]
+    simp only [and_iff_left hv, interp_evar]
+    exact ⟨fun ⟨_, rfl, hp⟩ => hp, fun hp => ⟨_, rfl, hp⟩⟩
+  | predicate p =>
+    intro _ h e _ _ x v _ _ he
+    rw [he h]; rfl
+  | inter l r ihl ihr =>
+    intro _ h e m hg x v hv hx same
+    obtain ⟨hl, hr⟩ := Bool.and_eq_true_iff.mp h
+    exact interp_sAnd.trans ((and_congr (ihl hl e m hg x v hv hx same)
+      (ihr hr e m hg x v hv hx same)).trans interp_sAnd.symm)
+  | union l r ihl ihr =>
+    intro _ h e m hg x v hv hx same
+    obtain ⟨hl, hr⟩ := Bool.and_eq_true_iff.mp h
+    simp only [condition, written, interp_sOr, interp_inhOf_of (S := named s) hS, hv, hx, true_and]
+    exact or_congr (ihl hl e m hg x v hv hx same) (ihr hr e m hg x v hv hx same)
+  | notCeil y body ih =>
+    intro _ h e m hg x v hv hx _
+    simp only [valid, Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨⟨⟨hguard, hf⟩, hbound⟩, hbody⟩ := h
+    have inside := fun a ha => (interp_inhOf_of (S := named s) hS).mp
+      (body.bound_sound hI hg a hbound ha)
+    simp only [condition, written, interp_sNot, interp_inhOf_of (S := named s) hS, hv, hx, and_true]
+    apply not_congr
+    rw [interp_sCeil (S := named s) (S' := named s) (definedLaw hI) (ceilLaw hI) hS hS hs hs inside,
+      and_iff_left hx, existsAt (s := s) (definedLaw hI)]
+    apply exists_congr
+    intro w
+    let f := bindVal e y w
+    have wy : f.evalEvar y = w := Function.update_same ..
+    have iffAt (hw : Inh I σ w) : (body.condition (named s) y).interpret I f v ↔
+        (body.written (named s)).interpret I e w := by
+      rw [ih hbody f m ((fresh hguard e w m).mpr hg) y v hv (wy ▸ hw) (by simp), wy]
+      exact fresh hf e w w
+    constructor
+    · rintro ⟨hw, ht⟩
+      exact (iffAt ((interp_inhOf_of hS).mp hw)).mp (interp_sAnd.mp ht).2
+    · intro hp
+      have hw := inside w hp
+      refine ⟨(interp_inhOf_of hS).mpr hw, interp_sAnd.mpr ⟨?_, (iffAt hw).mpr hp⟩⟩
+      apply (interp_sCeil (S := named s) (S' := named s) (φ := .evar y) (e := f)
+        (definedLaw hI) (ceilLaw hI) hS hS hs hs ?_ v).mpr
+      · exact ⟨⟨w, wy.symm⟩, hv⟩
+      · intro a ha
+        exact ((interp_evar.mp ha).trans wy) ▸ hw
+
+/-- Read the membership proof suggested by the two trees. Its caller compares both
+reconstructed patterns and checks freshness before opening a binder. -/
+private def readMembership (s : P) (x : EVar) : Nat → P → P → Option Membership
+  | 0, _, _ => none
+  | n+1, p, g => do
+    if g == sIn s s (.evar x) p then return .atom p
+    if g == p then return .predicate p
+    if let some (.application _ inner, _) := notParts p then
+      if let some (.existential y t, _) := notParts g then
+        let (_, body) ← conjParts t
+        let (_, cond) ← conjParts body
+        return .notCeil y (← readMembership s y n inner cond)
+    if let some (_, l, r) := orParts p then
+      let (_, a, b) ← orParts g
+      return .union (← readMembership s x n l a) (← readMembership s x n r b)
+    let (l, r) ← conjParts p
+    let (a, b) ← conjParts g
+    return .inter (← readMembership s x n l a) (← readMembership s x n r b)
+
+private def witnessRhs (s : P) (x : EVar) (condition : P) :=
+  sAnd (sExists x s (sAnd (.evar x) (sAnd (sTop s) condition))) (sTop s)
+
+private def readWitness (s t : P) : Option (EVar × P) := do
+  let (.existential x inner, _) ← conjParts t | none
+  let (_, body) ← conjParts inner
+  let (_, post) ← conjParts body
+  let (_, cond) ← conjParts post
+  guard (t == witnessRhs s x cond)
+  return (x, cond)
+
+private def witnessMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) : Bool := Id.run do
+  let some (x, cond) := readWitness q.sort rhs | return false
+  let some (p, _) := conjParts q.rhs | return false
+  let some form := readMembership q.sort x acFuel p cond | return false
+  return pre == q.premise && declared k q.result && !q.guards.isFreeEvar x &&
+    !(form.written q.sort).isFreeEvar x && form.valid k q.result q.guards true &&
+    q.rhs == sAnd (form.written q.sort) (sTop q.sort) &&
+    rhs == witnessRhs q.sort x (form.condition q.sort x)
+
+private theorem witnessMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
+    (h : witnessMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) (src : I ⊧ᴵ q.pat) :
+    I ⊧ᴵ ({ q with premise := pre, rhs := rhs } : Equation).pat := by
+  unfold witnessMatch at h
+  dsimp only [Id.run, pure, Pure.pure] at h
+  split at h <;> try contradiction
+  rename_i x cond _
+  split at h <;> try contradiction
+  split at h <;> try contradiction
+  rename_i form _
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h
+  obtain ⟨⟨⟨⟨⟨⟨rfl, decl⟩, hg⟩, hf⟩, valid⟩, srcRhs⟩, rfl⟩ := h
+  apply replaceRhs (definedLaw hI) src (fun _ _ h => h)
+  intro e m hw _ _ _ a ha
+  obtain ⟨σ, hs, hS, _⟩ := carrier hI decl
+  let f := bindVal e x a
+  have hfx : f.evalEvar x = a := Function.update_same ..
+  have hi := (interp_inhOf_of (S := q.sort) hS).mp ha
+  have htop (u : Valuation M) : (sTop q.sort).interpret I u a :=
+    (interp_sTop (definedLaw hI) (by rfl) a).mpr ((interp_inhOf_of hS).mpr hi)
+  have equiv := form.interp hI hs hS valid f m ((fresh hg e a m).mpr hw) x a hi (hfx ▸ hi) (fun _ => hfx.symm)
+  rw [hfx] at equiv
+  have iffAt := equiv.trans (fresh hf e a a)
+  rw [srcRhs, witnessRhs, interp_sAnd, interp_sAnd, and_iff_left (htop e), and_iff_left (htop e),
+    existsAt (s := q.result) (definedLaw hI)]
+  constructor
+  · intro hp
+    exact ⟨a, ha, interp_sAnd.mpr ⟨hfx.symm, interp_sAnd.mpr ⟨htop f, iffAt.mpr hp⟩⟩⟩
+  · rintro ⟨w, _, hb⟩
+    obtain ⟨aw, post⟩ := interp_sAnd.mp hb
+    have : a = w := by simpa [interp_evar] using aw
+    subst w
+    exact iffAt.mp (interp_sAnd.mp post).2
+
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
   ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
-    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs)
+    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs || witnessMatch k s t.premise t.rhs)
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
@@ -426,8 +629,10 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   intro e m
   letI : Inhabited M := ⟨m⟩
   rw [← equation?_pat ht, ← heq]
-  rcases Bool.or_eq_true_iff.mp hm with hm | hm
+  simp only [Bool.or_eq_true] at hm
+  rcases hm with (hm | hm) | hm
   · exact emptyMatch_sound hm hI hsrc e m
   · exact caseMatch_sound hm hI hsrc e m
+  · exact witnessMatch_sound hm hI hsrc e m
 
 end KCore.RhsEntail
