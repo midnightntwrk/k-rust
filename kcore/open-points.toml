@@ -251,6 +251,14 @@ reason = "zero is the reading under which Bytes2Int's representation sentence (d
 status = "decided"
 lean = "KCore's frozen BYTES layer computes Bytes2Int at no byte as 0, in either byte order and signedness (StringDomain.lean:269-274, KBytes.toInt; Hooks.lean:650-653), and Γ's domains are hook's graph (Faithful.lean:353, ΓDomains), so the SchemaDomains hypothesis takes zero at .Bytes; under rest it would state more there than the text"
 
+[[parameter]]
+name = "replaceat-end-bound"
+entry = "kk:t178-replaceat-end-bound"
+default = "description"
+reason = "At 0 <= index with index + N the length of dest, the description (domains.md:2143-2144) names a value whose N replaced positions are each a valid index, and the letter of the #False sentence (2147) excludes it (kk:t178-replaceat-end-bound). description reads the #False sentence of the replaced positions, where it keeps content of its own: no value where a replaced position lies past dest's end. letter would deny by one position the value the defining sentence describes. The default is the reading under which the sentence that defines the operation states the value at the point. Both readings have models, and every model of description is one of rest. Under description a consumer computes dest with its last N bytes replaced; under letter and rest it computes no value there. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore's frozen BYTES layer computes replaceAtBytes wherever 0 <= index and index + N <= the length of dest, the end included (StringDomain.lean:242-246, KBytes.replaceAt; Hooks.lean:925-929), and Γ's domains are hook's graph (Faithful.lean:353, ΓDomains), so the SchemaDomains hypothesis takes description at the point; under letter it would state a value where the text states none"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
