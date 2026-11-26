@@ -109,7 +109,7 @@ consequence = "Every text with a cell of multiplicity * has no model under this 
 name = "one-cell-collection"
 statement = "A cell is below its collection: inj{XCell, XCellSet}(c) is the collection of the one instance c, XCellSetItem(c) (for a Map collection, the binding of the instance's key to the instance), as the K text's cell written where the collection stands is."
 answer = "The subsort sentence and the triangle hold: inj{XCell, KItem}(<x>(0)) is inj{XCellSet, KItem}(XCellSetItem(<x>(0))), and isXCellSet of it is true. The no-junk sentence of XCellSet is false at .XCellSet and at a collection of two instances."
-consequence = "The kompiled text has no model with the no-junk sentence of XCellSet, the one sentence the reading makes false. That sentence is excluded as kk:t446-cell-collection-nojunk-erratum's erratum, and with it excluded the text has a model, the K text's meaning."
+consequence = "The kompiled text has no model with the no-junk sentence of XCellSet, the one sentence the reading makes false. That sentence is excluded as kk:t446-cell-collection-nojunk-erratum's erratum, and no written sentence contradicts the reading once the erratum is excluded."
 
 [[note]]
 implementation = "kcore"
