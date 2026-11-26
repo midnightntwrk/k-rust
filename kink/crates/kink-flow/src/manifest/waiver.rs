@@ -10,13 +10,18 @@
 //! - `view`: `implementation`, `program` and `view`, a view's verdict on one program;
 //! - `mutation`: `mutation`, the row id `run` gives a mutation the corpus does not kill yet. The
 //!   list is `run`'s, not the flow's, so `run` checks the id against it
-//!   ([`crate::mutation::MutationList::check_waivers`]).
+//!   ([`crate::mutation::MutationList::check_waivers`]);
+//! - the name of a `[[check]]` of the flow: `program`, a program of the flow, and `apart`, the
+//!   check's implementation subjects that give one value there while its other subjects give
+//!   another: one two-class partition, its one spelling the side without the specification, which
+//!   `apart` never names, so that no waiver accepts the specification standing alone against
+//!   every implementation (`specification-apart`).
 //!
 //! Every waiver states `cites`, what it rests on, and `reason`, why, both nonblank, and may name
 //! `ticket`, the work that would make it lapse: one whole name, nonblank, which kink never parses
 //! and never reads as a citation, only carries beside the waiver's reason. Under
-//! `[citations] form = "kk"` an expectation or view waiver, which accepts a difference in meaning,
-//! and a mutation waiver, which accepts a gap of the corpus the catalogue rules on, cites a
+//! `[citations] form = "kk"` an expectation, view or check waiver, which accepts a difference in
+//! meaning, and a mutation waiver, which accepts a gap of the corpus the catalogue rules on, cites a
 //! catalogue entry by its full id (`kk:t241-layout-kitem`), and an obligation waiver,
 //! which argues from the specification's own structure, cites the coverage ids of the obligations
 //! its argument rests on, a string or an array, never the item it waives (`coverage` checks that
@@ -26,11 +31,13 @@
 //! Decoding distributes the waivers to what each check reads: an expectation waiver to its
 //! program ([`super::SpecGap`]), an obligation waiver to `coverage` ([`super::ArguedItem`]), a
 //! view waiver to its implementation ([`super::DifferenceSection`]), a mutation waiver to the
-//! manifest's own list ([`super::MutationWaiver`]).
+//! manifest's own list ([`super::MutationWaiver`]), a check waiver to its check
+//! ([`super::CheckWaiver`]).
 
 use super::{
-    ArguedItem, CoverageSection, DifferenceSection, ImplementationSection, ManifestError,
-    MutationWaiver, Program, SpecGap, join, known_keys, missing, table,
+    ArguedItem, CheckSection, CheckWaiver, CoverageSection, DifferenceSection,
+    ImplementationSection, ManifestError, MutationWaiver, Program, SPECIFICATION, SpecGap, join,
+    known_keys, missing, table,
 };
 use toml::{Table, Value};
 
@@ -112,13 +119,22 @@ pub fn is_catalogue_id(id: &str) -> bool {
         })
 }
 
-/// The checks a waiver may name, each with its own keys.
+/// The checks kink-flow answers itself that a waiver may name, each with its own keys.
 const CHECKS: &[(&str, &[&str])] = &[
     ("expectation", &["program", "reaches"]),
     ("obligation", &["item", "invariant"]),
     ("view", &["implementation", "program", "view"]),
     ("mutation", &["mutation"]),
 ];
+
+/// The keys of a waiver of a `[[check]]` of the flow.
+const CHECK_KEYS: &[&str] = &["program", "apart"];
+
+/// The names of the checks kink-flow answers itself that a waiver names by that word, which no
+/// `[[check]]` of the flow may take.
+pub(super) fn builtin_checks() -> Vec<&'static str> {
+    CHECKS.iter().map(|(name, _)| *name).collect()
+}
 
 fn nonblank(entry: &Table, prefix: &str, key: &str, why: &str) -> Result<String, ManifestError> {
     let at = join(prefix, key);
@@ -174,11 +190,17 @@ fn cites(
             return Err(ManifestError::new(key, format!("cites `{cite}` twice")));
         }
         if form == CitationForm::Kk && check != "obligation" && !is_catalogue_id(&cite) {
+            // A flow's check has a name of the flow's choosing, which reads as no adjective.
+            let waiver = if CHECKS.iter().any(|(name, _)| *name == check) {
+                format!("{check} waiver")
+            } else {
+                format!("waiver of the check `{check}`")
+            };
             return Err(ManifestError::new(
                 key,
                 format!(
                     "`{cite}` is no catalogue entry's id: under [citations] form = \"kk\" a \
-                     {check} waiver cites one in full, `kk:t<n>-<name>` or `kk:c<n>-<name>`"
+                     {waiver} cites one in full, `kk:t<n>-<name>` or `kk:c<n>-<name>`"
                 ),
             ));
         }
@@ -188,12 +210,14 @@ fn cites(
 }
 
 /// Decode `[[waiver]]` and give each waiver to what its check reads: `programs`' gaps,
-/// `coverage`'s argued items, `implementations`' differences, `mutations`.
+/// `coverage`'s argued items, `implementations`' differences, `checks`' expected partitions,
+/// `mutations`.
 pub(super) fn distribute(
     value: &Value,
     form: CitationForm,
     programs: &mut [Program],
     implementations: &mut [ImplementationSection],
+    checks: &mut [CheckSection],
     coverage: &mut CoverageSection,
     mutations: &mut Vec<MutationWaiver>,
 ) -> Result<(), ManifestError> {
@@ -217,6 +241,7 @@ pub(super) fn distribute(
                 "implementation",
                 "view",
                 "mutation",
+                "apart",
                 "cites",
                 "reason",
                 "ticket",
@@ -228,14 +253,32 @@ pub(super) fn distribute(
             Some(Value::String(check)) => check.clone(),
             Some(_) => return Err(ManifestError::new(check_key, "expected a string")),
         };
-        let Some((_, own)) = CHECKS.iter().find(|(name, _)| *name == check) else {
-            return Err(ManifestError::new(
-                check_key,
-                format!(
-                    "`{check}` is no check a waiver accepts: `expectation`, `obligation`, `view` or \
-                     `mutation`"
-                ),
-            ));
+        // The checks kink-flow answers itself first, then the flow's: decode refuses a flow check
+        // of a built-in's name, so the lookup is never ambiguous.
+        let own = match CHECKS.iter().find(|(name, _)| *name == check) {
+            Some((_, own)) => *own,
+            None if checks.iter().any(|declared| declared.name == check) => CHECK_KEYS,
+            None => {
+                return Err(ManifestError::new(
+                    check_key,
+                    format!(
+                        "`{check}` is no check a waiver accepts: `expectation`, `obligation`, \
+                         `view`, `mutation`, or a [[check]] of the flow ({})",
+                        if checks.is_empty() {
+                            "the flow declares no [[check]]".to_owned()
+                        } else {
+                            format!(
+                                "its checks: {}",
+                                checks
+                                    .iter()
+                                    .map(|check| format!("`{}`", check.name))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            )
+                        }
+                    ),
+                ));
+            }
         };
         if let Some(key) = entry.keys().find(|key| {
             !own.contains(&key.as_str())
@@ -272,7 +315,7 @@ pub(super) fn distribute(
             "expectation" => expectation(entry, &prefix, cites, reason, ticket, programs)?,
             "obligation" => obligation(entry, &prefix, cites, reason, ticket, form, coverage)?,
             "mutation" => mutation(entry, &prefix, cites, reason, ticket, mutations)?,
-            _ => view(
+            "view" => view(
                 entry,
                 &prefix,
                 cites,
@@ -281,8 +324,115 @@ pub(super) fn distribute(
                 programs,
                 implementations,
             )?,
+            _ => check_waiver(entry, &prefix, &check, cites, reason, ticket, programs, checks)?,
         }
     }
+    Ok(())
+}
+
+/// A waiver of the flow's check `name`: on `program`, `apart` against the check's other subjects.
+#[allow(clippy::too_many_arguments)]
+fn check_waiver(
+    entry: &Table,
+    prefix: &str,
+    name: &str,
+    cites: Vec<String>,
+    reason: String,
+    ticket: Option<String>,
+    programs: &[Program],
+    checks: &mut [CheckSection],
+) -> Result<(), ManifestError> {
+    let program = nonblank(entry, prefix, "program", "name a program of the flow")?;
+    if !programs.iter().any(|declared| declared.id == program) {
+        return Err(ManifestError::new(
+            join(prefix, "program"),
+            format!("`{program}` is no program of the flow"),
+        ));
+    }
+    let check = checks
+        .iter_mut()
+        .find(|check| check.name == name)
+        .expect("the lookup found the check");
+    let key = join(prefix, "apart");
+    let items = match entry.get("apart") {
+        None => return Err(missing(&key)),
+        Some(Value::Array(items)) if !items.is_empty() => items,
+        Some(_) => {
+            return Err(ManifestError::new(
+                key,
+                "expected a nonempty array of the check's subjects: those that stand apart from \
+                 the rest",
+            ));
+        }
+    };
+    let mut apart = Vec::<String>::new();
+    for (position, item) in items.iter().enumerate() {
+        let at = format!("{key}[{position}]");
+        let Some(subject) = item.as_str() else {
+            return Err(ManifestError::new(at, "expected a string"));
+        };
+        // The specification is always on the side of the rest: every two-class partition then
+        // has one spelling, and none states the specification alone against every leg.
+        if subject == SPECIFICATION {
+            return Err(ManifestError::new(
+                at,
+                "names `specification`: the specification is never waived apart; name the \
+                 implementations that stand apart from it",
+            ));
+        }
+        if !check.subjects.iter().any(|declared| declared == subject) {
+            return Err(ManifestError::new(
+                at,
+                format!(
+                    "`{subject}` is no subject of the check `{name}` (its subjects: {})",
+                    check
+                        .subjects
+                        .iter()
+                        .map(|subject| format!("`{subject}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            ));
+        }
+        if let Some(first) = apart.iter().position(|other| other == subject) {
+            return Err(ManifestError::new(
+                at,
+                format!("`{subject}` is named twice ({key}[{first}] names it first)"),
+            ));
+        }
+        apart.push(subject.to_owned());
+    }
+    if check.implementations().all(|subject| apart.iter().any(|named| named == subject)) {
+        return Err(ManifestError::new(
+            key,
+            if check.has_specification() {
+                format!(
+                    "names every implementation of the check `{name}`: the specification would \
+                     stand alone against them, which no waiver accepts (`specification-apart`); \
+                     a difference between the specification and one implementation is that \
+                     implementation's view's, waived by `check = \"view\"`"
+                )
+            } else {
+                format!(
+                    "names every subject of the check `{name}`: nothing would be left for them to \
+                     stand apart from"
+                )
+            },
+        ));
+    }
+    if check.waivers.iter().any(|other| other.program == program) {
+        return Err(ManifestError::new(
+            prefix,
+            format!("the partition of `{name}` on `{program}` is waived twice"),
+        ));
+    }
+    check.waivers.push(CheckWaiver {
+        program,
+        apart,
+        cites: cites.into_iter().next().unwrap_or_default(),
+        reason,
+        ticket,
+    });
     Ok(())
 }
 

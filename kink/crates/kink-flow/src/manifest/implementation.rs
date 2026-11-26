@@ -392,6 +392,14 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
+    // A subject's name means one thing in every flow, with or without a `[[check]]`.
+    if name == super::SPECIFICATION {
+        return Err(ManifestError::new(
+            join(prefix, "name"),
+            "`specification` names the flow's specification wherever a subject is named: give \
+             the implementation another name",
+        ));
+    }
     let command_key = join(prefix, "command");
     if !entry.contains_key("command") {
         return Err(missing(&command_key));

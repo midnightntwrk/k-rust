@@ -1,10 +1,16 @@
 //! `[[end]]`: the ends a K flow's definition declares, each by a K function the definition
 //! defines (README, "Declared ends of a K flow").
 //!
-//! Decoding checks the declaration's shape only: each entry is `{class, function, reason}`,
-//! `class` `finished` or `refused`, `function` the K label of the end's `Bool` function of the
-//! configuration, `reason` (a `refused` end only) the K label of its reason function, and no
-//! function is the end function of two entries. Whether the labels name functions of the
+//! Decoding checks the declaration's shape only: each entry is `{class, function, reason,
+//! incomplete}`, `class` `finished` or `refused`, `function` the K label of the end's `Bool`
+//! function of the configuration, `reason` (a `refused` end only) the K label of its reason
+//! function, `incomplete` (a `refused` end only) whether a run that ends there states that the
+//! definition gives the program no value yet, and no function is the end function of two
+//! entries.
+//!
+//! `incomplete` is a fact about the end, stated once on it, so every `[[check]]` reads it alike:
+//! a subject that ends there gives no value of a projection and splits nothing
+//! (`crate::compare::claims`). It changes no run, so it is in no digest or key. Whether the labels name functions of the
 //! definition, with the configuration as their one parameter, is admission's
 //! (`crate::admit`, stage `ends`), which needs the compiled definition.
 
@@ -45,6 +51,10 @@ pub struct EndDeclaration {
     /// `reason`: the K label of a `refused` end's reason function of the configuration; `None`
     /// for an end without one, and for every `finished` end.
     pub reason: Option<String>,
+    /// `incomplete`: a `refused` end at which the definition gives the program no value yet
+    /// (`unsupported`), read by checks between subjects only; false by default, and for every
+    /// `finished` end.
+    pub incomplete: bool,
 }
 
 /// `[[end]]`, in the order written.
@@ -56,7 +66,7 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
     for (index, entry) in entries.iter().enumerate() {
         let prefix = format!("end[{index}]");
         let entry = table(entry, &prefix)?;
-        known_keys(entry, &prefix, &["class", "function", "reason"])?;
+        known_keys(entry, &prefix, &["class", "function", "reason", "incomplete"])?;
         let class = match required_string(entry, &prefix, "class")?.as_str() {
             "finished" => EndClass::Finished,
             "refused" => EndClass::Refused,
@@ -75,6 +85,23 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
                 "a `finished` end has no reason: only a `refused` end states why it refuses",
             ));
         }
+        let incomplete = match entry.get("incomplete") {
+            None => false,
+            Some(Value::Boolean(incomplete)) => *incomplete,
+            Some(_) => {
+                return Err(ManifestError::new(
+                    join(&prefix, "incomplete"),
+                    "expected a boolean",
+                ));
+            }
+        };
+        if class == EndClass::Finished && incomplete {
+            return Err(ManifestError::new(
+                join(&prefix, "incomplete"),
+                "a `finished` end is no incomplete one: `incomplete` marks a refusal that says the \
+                 definition gives the program no value yet",
+            ));
+        }
         if let Some(first) = declared.iter().position(|end| end.function == function) {
             return Err(ManifestError::new(
                 join(&prefix, "function"),
@@ -88,6 +115,7 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
             class,
             function,
             reason,
+            incomplete,
         });
     }
     Ok(declared)
@@ -124,23 +152,26 @@ mod tests {
             decoded(
                 "[[end]]\nclass = \"finished\"\nfunction = \"isDone\"\n\
                  [[end]]\nclass = \"refused\"\nfunction = \"isStuck\"\nreason = \"why\"\n\
-                 [[end]]\nclass = \"refused\"\nfunction = \"isOut\"\n"
+                 [[end]]\nclass = \"refused\"\nfunction = \"isOut\"\nincomplete = true\n"
             ),
             Ok(vec![
                 EndDeclaration {
                     class: EndClass::Finished,
                     function: "isDone".into(),
                     reason: None,
+                    incomplete: false,
                 },
                 EndDeclaration {
                     class: EndClass::Refused,
                     function: "isStuck".into(),
                     reason: Some("why".into()),
+                    incomplete: false,
                 },
                 EndDeclaration {
                     class: EndClass::Refused,
                     function: "isOut".into(),
                     reason: None,
+                    incomplete: true,
                 },
             ])
         );
@@ -165,6 +196,14 @@ mod tests {
             "[[end]]\nclass = \"finished\"\nfunction = \"f\"\n\
              [[end]]\nclass = \"refused\"\nfunction = \"f\"\n",
             "end[1].function",
+        );
+        refused(
+            "[[end]]\nclass = \"finished\"\nfunction = \"f\"\nincomplete = true\n",
+            "end[0].incomplete",
+        );
+        refused(
+            "[[end]]\nclass = \"refused\"\nfunction = \"f\"\nincomplete = \"yes\"\n",
+            "end[0].incomplete",
         );
         refused("end = 1\n", "end");
     }
