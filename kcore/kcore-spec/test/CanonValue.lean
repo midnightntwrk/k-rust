@@ -129,4 +129,14 @@ private def certified (map unitBound : Bool) : List Bool :=
 #guard certified false true == [true,true,false,false]
 #guard certified true false == [true,false,false,false]
 
+private def hookCertified (map unitBound : Bool) : List Bool :=
+  let c := fixture map
+  c.colls.flatMap fun s =>
+    [Faithful.setElemAtomAx c s, Faithful.setDecompAx c s].map fun p =>
+      CellCollectionCert.hookCellCert [] [] (boundedText map unitBound) ⟨"", "Coll-Axiom", [], p⟩
+
+#guard hookCertified false true == [true,true]
+#guard hookCertified false false == [false,false]
+#guard hookCertified true true == [false,false]
+
 end CanonValueTest
