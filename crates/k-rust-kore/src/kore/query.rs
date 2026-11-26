@@ -1,6 +1,7 @@
 //! Questions about a KORE definition that a script asks in one call: its sentences by kind,
 //! module and attribute; its symbols by attribute or hook; its axioms by attribute or label; its
-//! claims; its cells; and its collection sorts.
+//! claims; its cells; and its collection sorts. And one question about a pattern alone: the heads
+//! it applies ([`applied_symbols`]).
 //!
 //! Every answer reads only the definition's written text: a declaration, its sorts and its
 //! attributes as KORE writes them. Nothing is inferred from how a frontend names things, and
@@ -227,6 +228,27 @@ pub fn attribute_string<'a>(attributes: &'a Attributes, key: &str) -> Option<&'a
         },
         _ => None,
     }
+}
+
+/// The distinct names of the heads `pattern` applies anywhere in it (plainly or as an associative
+/// application, under binders and in the operands of every connective), sorted. A head is a
+/// symbol or an alias: the pattern alone does not tell which a name declares. A domain value's
+/// text and a string literal apply nothing.
+#[must_use]
+pub fn applied_symbols(pattern: &Pattern) -> std::collections::BTreeSet<&str> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut pending = vec![pattern];
+    // Invariant: `names` holds the heads of every node popped so far, and `pending` holds the
+    // nodes not yet popped whose parents were; each node of `pattern` is popped once.
+    while let Some(pattern) = pending.pop() {
+        if let Pattern::Application { symbol, .. }
+        | Pattern::AssociativeApplication { symbol, .. } = pattern
+        {
+            names.insert(symbol.name.as_str());
+        }
+        pending.extend(super::walk::children(pattern));
+    }
+    names
 }
 
 /// The symbols declared with the attribute `cell`, the attribute that declares a cell's symbol

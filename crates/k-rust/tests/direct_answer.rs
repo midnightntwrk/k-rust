@@ -1,0 +1,553 @@
+//! krust's own answer to a native case (`k_rust::direct_answer`): the refusal-reason table and
+//! the strict `final` search behind it. The invalid texts are the catalogue's own malformed
+//! programs (`krs/semantics/kore/malformed`), each answered with the entry its `end.toml` states;
+//! the runs are of hand-written KORE texts whose symbols carry the attributes the backend
+//! executes, which no catalogue text has, and of a compiled K definition for a strict stop.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use k_rust::{
+    backend::{ReadingModeArg, SearchResponse},
+    builtin::embedded,
+    direct_answer::{
+        Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
+        search_answer, tickets,
+    },
+    kast::Sort,
+    kompile::{
+        CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
+        compile_loaded_definition,
+    },
+    kore::{ast::Pattern, parser::parse_pattern, printer::Printer},
+    outer::{LoadOptions, ResolvedSource, load_with_options},
+};
+use serde_json::{Value, json};
+
+const BUDGET: Budget = Budget {
+    max_depth: 100_000,
+    max_breadth: 1_000,
+};
+
+fn catalogue() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+}
+
+/// The three inputs of a case document `kore-k.toml`: DEF, PGM and MODULE.
+fn case_inputs(document: &Path) -> (String, String, String) {
+    let directory = document.parent().unwrap();
+    let case: toml::Table = fs::read_to_string(document).unwrap().parse().unwrap();
+    let inputs = case["inputs"].as_table().unwrap();
+    let text = |name: &str| match &inputs[name] {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Table(file) => {
+            fs::read_to_string(directory.join(file["$file"].as_str().unwrap())).unwrap()
+        }
+        other => panic!("{}: input {name} is {other}", document.display()),
+    };
+    (text("DEF"), text("PGM"), text("MODULE"))
+}
+
+fn answer(definition: &str, module: &str, start: &str) -> DirectAnswer {
+    direct_answer(definition, module, start, BUDGET).unwrap()
+}
+
+fn printed(finals: &[Pattern]) -> Vec<String> {
+    finals
+        .iter()
+        .map(|pattern| Printer::compact().print_pattern(pattern))
+        .collect()
+}
+
+fn compact(text: &str) -> String {
+    Printer::compact().print_pattern(&parse_pattern(text).unwrap())
+}
+
+/// Every malformed program of the native flow is refused naming the entry its `end.toml` states:
+/// the first entry, in the family's order, of a condition its text breaks
+/// (kk:t414-duplicate-declaration reason (5)). Five of them are refused first by a check of the
+/// load whose error names no entry (a duplicate module, a duplicate sort, an import of no module,
+/// an alias's repeated or ill-sorted left variables); the answer is still the entry, since
+/// validity is read from the text before the load's error decides anything.
+#[test]
+fn every_malformed_native_program_is_refused_naming_its_entry() {
+    let mut seen = 0;
+    let mut by_load_check = Vec::new();
+    for directory in fs::read_dir(catalogue().join("malformed")).unwrap() {
+        let directory = directory.unwrap().path();
+        let document = directory.join("kore-k.toml");
+        if !document.exists() {
+            continue;
+        }
+        let end: toml::Table = fs::read_to_string(directory.join("end.toml"))
+            .unwrap()
+            .parse()
+            .unwrap();
+        let expected = end["end"]["refused"].as_str().unwrap();
+        let (definition, start, module) = case_inputs(&document);
+        match answer(&definition, &module, &start) {
+            DirectAnswer::Refused { entry, cause } => {
+                assert_eq!(entry, expected, "{}: {cause}", directory.display());
+                if !cause.contains("kk:t4") {
+                    by_load_check.push(directory.file_name().unwrap().to_owned());
+                }
+            }
+            other => panic!("{}: {other:?}", directory.display()),
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 26, "the native flow's malformed programs");
+    by_load_check.sort();
+    assert_eq!(
+        by_load_check,
+        [
+            "n23-dup-module",
+            "n23-dup-sort",
+            "n24-import-undefined",
+            "n32-alias-lhs-repeated",
+            "n32-alias-lhs-sorts"
+        ],
+        "the programs a load check refuses before validity names an entry"
+    );
+}
+
+// The rewrite axioms write their left side as `\and(L, \top)`, the form the backend reads; a
+// bare left side, as the catalogue's texts write it, is refused (`a_bare_left_side_...`).
+const CONSTRUCTORS: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblc{}()) []
+endmodule []
+";
+
+const BARE_LEFT: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []
+";
+
+const PLAIN: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblc{}()) []
+endmodule []
+";
+
+const GROWING: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lblz{}() : SortS{} [constructor{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbls{}(X:SortS{}), \top{SortS{}}()), Lbls{}(Lbls{}(X:SortS{}))) []
+endmodule []
+";
+
+/// A valid text with constructors ends at both successors of its start.
+#[test]
+fn a_run_of_constructors_answers_its_finals() {
+    match answer(CONSTRUCTORS, "M", "Lbla{}()") {
+        DirectAnswer::Finals(finals) => {
+            let mut finals = printed(&finals);
+            finals.sort();
+            assert_eq!(finals, [compact("Lblb{}()"), compact("Lblc{}()")]);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A symbol with no attribute that gives the backend its kind is valid KORE the backend does not
+/// run: unsupported, never refused, since no validity condition names an attribute. The contrast
+/// is `CONSTRUCTORS`, which differs only in the attributes and answers finals.
+#[test]
+fn a_plain_symbol_is_unsupported_not_refused() {
+    match answer(PLAIN, "M", "Lbla{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::PLAIN_SYMBOL, "{cause}");
+            assert!(cause.contains("Lbla"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
+/// catalogue's hand-written texts is, is valid KORE the backend does not read: unsupported,
+/// never refused. The contrast, `CONSTRUCTORS`, writes the same rules as `\and(L, \top)` and
+/// answers finals.
+#[test]
+fn a_bare_left_side_is_unsupported_not_refused() {
+    match answer(BARE_LEFT, "M", "Lbla{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::AXIOM, "{cause}");
+            assert!(cause.contains("left-hand side"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
+/// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
+/// finals.
+#[test]
+fn a_module_the_text_lacks_is_refused_by_its_entry() {
+    match answer(CONSTRUCTORS, "N", "Lbla{}()") {
+        DirectAnswer::Refused { entry, cause } => {
+            assert_eq!(
+                entry,
+                k_rust::direct_answer::REQUESTED_MODULE_ABSENT,
+                "{cause}"
+            );
+            assert_eq!(entry, "kk:t462-requested-module-absent");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(
+        answer(CONSTRUCTORS, "M", "Lbla{}()"),
+        DirectAnswer::Finals(_)
+    ));
+}
+
+/// A start that applies a symbol the theory does not declare is no valid pattern of it; krust's
+/// search refuses it with an error it gives also to a start it cannot take, so the answer is the
+/// start ticket, not kore.k's unruled input. The contrast, a declared start, answers finals
+/// (`a_run_of_constructors_answers_its_finals`).
+#[test]
+fn a_start_the_search_refuses_answers_the_start_ticket() {
+    match answer(CONSTRUCTORS, "M", "Lbld{}()") {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::START, "{cause}");
+            assert!(cause.contains("Lbld"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A run that grows without end spends the depth budget: exhausted. The contrast, a start no
+/// rule applies to, is its own final, so the budget, not the text, decides the first.
+#[test]
+fn a_run_past_the_depth_budget_is_exhausted() {
+    match direct_answer(
+        GROWING,
+        "M",
+        r"Lbls{}(Lblz{}())",
+        Budget {
+            max_depth: 20,
+            ..BUDGET
+        },
+    )
+    .unwrap()
+    {
+        DirectAnswer::Exhausted { cause } => assert!(cause.contains("depth"), "{cause}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        direct_answer(
+            GROWING,
+            "M",
+            r"Lblz{}()",
+            Budget {
+                max_depth: 20,
+                ..BUDGET
+            }
+        )
+        .unwrap(),
+        DirectAnswer::Finals(vec![parse_pattern("Lblz{}()").unwrap()])
+    );
+}
+
+/// A frontier wider than the breadth budget answers exhausted, whatever the host: the start's two
+/// successors under a budget of one state. The contrast, the same text and start under a budget
+/// of two, finishes with both.
+#[test]
+fn a_run_past_the_breadth_budget_is_exhausted() {
+    let narrow = Budget {
+        max_breadth: 1,
+        ..BUDGET
+    };
+    match direct_answer(CONSTRUCTORS, "M", "Lbla{}()", narrow).unwrap() {
+        DirectAnswer::Exhausted { cause } => assert!(cause.contains("breadth"), "{cause}"),
+        other => panic!("{other:?}"),
+    }
+    let wide = Budget {
+        max_breadth: 2,
+        ..BUDGET
+    };
+    assert!(matches!(
+        direct_answer(CONSTRUCTORS, "M", "Lbla{}()", wide).unwrap(),
+        DirectAnswer::Finals(ref finals) if finals.len() == 2
+    ));
+}
+
+const HOOKS: &str = r"
+module MAIN
+  imports INT
+  imports STRING
+  syntax Pgm ::= chr(Int) | done(String)
+  configuration <k> $PGM:Pgm </k>
+  rule chr(N) => done(chrChar(N))
+endmodule
+";
+
+/// Compile `source` (main and syntax module `MAIN`) with the prelude, and print the initial
+/// configuration whose `$PGM` is `program` at sort `Pgm`.
+fn compile(source: &str, program: &str) -> (String, String) {
+    let mut resolver = |_: &str, required: &str| {
+        embedded(required).ok_or_else(|| format!("unexpected require {required}"))
+    };
+    let loaded = load_with_options(
+        ResolvedSource::new("test.k", source),
+        "MAIN",
+        &mut resolver,
+        &LoadOptions {
+            implicit_sources: vec![embedded("prelude.md").unwrap()],
+            ..CompilationBackend::Rust.load_options()
+        },
+    )
+    .unwrap();
+    let artifacts = compile_loaded_definition(&loaded, CompileOptions::default()).unwrap();
+    let frontend = loaded.into_definition();
+    let grammar = ProgramGrammar::new(&frontend).unwrap();
+    let mut assembler =
+        ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
+    assembler.program(&Sort::new("Pgm"), program).unwrap();
+    let start = Printer::compact().print_pattern(&assembler.finish().unwrap());
+    (artifacts.definition_kore, start)
+}
+
+/// A strict run stopped at an open point (chrChar off its range, the parameter
+/// chr-ord-off-range) answers the strict-stop ticket, never `open`: krust does not run the
+/// readings to compare their ends. The contrast, chrChar inside its range, answers finals.
+#[test]
+fn a_strict_stop_is_unsupported_until_the_readings_are_compared() {
+    let (definition, start) = compile(HOOKS, "chr(-1)");
+    match answer(&definition, "MAIN", &start) {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("chr-ord-off-range"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let (definition, start) = compile(HOOKS, "chr(65)");
+    assert!(
+        matches!(answer(&definition, "MAIN", &start), DirectAnswer::Finals(ref finals) if finals.len() == 1)
+    );
+}
+
+/// A search response over JSON values, its states and entries as given.
+fn response(states: Value, incomplete: Value, extra: Value) -> SearchResponse {
+    let mut document = json!({
+        "schemaVersion": 1,
+        "modality": "state-set",
+        "states": states,
+        "effects": [],
+        "incomplete": incomplete,
+    });
+    for (key, value) in extra.as_object().unwrap() {
+        document[key] = value.clone();
+    }
+    serde_json::from_value(document).unwrap()
+}
+
+fn state(term: &str) -> Value {
+    json!({"state": term, "depth": 1, "trace": []})
+}
+
+fn classify(response: &SearchResponse) -> Result<DirectAnswer<Value>, DirectFailure> {
+    search_answer(response, ReadingModeArg::Strict, |state| {
+        state != "conditioned"
+    })
+}
+
+fn open_point(parameter: &str) -> Value {
+    json!({"kind": "indeterminate", "state": state("s"),
+           "reason": {"kind": "open-point", "parameter": parameter}})
+}
+
+fn depth_bound() -> Value {
+    json!({"kind": "depth-bound", "state": state("s")})
+}
+
+fn unsupported_hook() -> Value {
+    json!({"kind": "simplification", "state": state("s"),
+           "error": {"kind": "unsupported-hook", "hook": "H", "reason": "r", "term": "t"}})
+}
+
+/// A start with no instance denotes no value, so the answer is no final configuration
+/// (kk:t07-undefined-initial-term). The contrast, the same empty result without the mark, is
+/// the same answer reached by a run, and a mark beside a state is a defect.
+#[test]
+fn a_start_with_no_instance_has_no_finals() {
+    let bottom = response(json!([]), json!([]), json!({"initialBottom": true}));
+    assert_eq!(classify(&bottom), Ok(DirectAnswer::Finals(Vec::new())));
+    let marked = response(
+        json!([state("a")]),
+        json!([]),
+        json!({"initialBottom": true}),
+    );
+    assert!(classify(&marked).is_err());
+}
+
+/// The answer of several reasons does not depend on their order: an unsupported reason beats a
+/// spent budget, and of two tickets the lesser in String order is answered.
+#[test]
+fn reasons_combine_whatever_their_order() {
+    let tickets_seen =
+        |incomplete: Value| match classify(&response(json!([]), incomplete, json!({}))).unwrap() {
+            DirectAnswer::Unsupported { ticket, .. } => ticket,
+            other => panic!("{other:?}"),
+        };
+    let both = [open_point("p"), unsupported_hook()];
+    let reversed = [unsupported_hook(), open_point("p")];
+    let lesser = tickets::STRICT_STOP.min(tickets::HOOK);
+    assert_eq!(tickets_seen(json!(both)), lesser);
+    assert_eq!(tickets_seen(json!(reversed)), lesser);
+    assert_eq!(
+        tickets_seen(json!([depth_bound(), open_point("p")])),
+        tickets::STRICT_STOP
+    );
+    assert_eq!(
+        tickets_seen(json!([open_point("p"), depth_bound()])),
+        tickets::STRICT_STOP
+    );
+    assert!(matches!(
+        classify(&response(json!([]), json!([depth_bound()]), json!({}))),
+        Ok(DirectAnswer::Exhausted { .. })
+    ));
+}
+
+/// A stop of the host gives no answer, whatever else the run met; the contrast, the same run
+/// without it, answers.
+#[test]
+fn a_stop_of_the_host_gives_no_answer() {
+    let cancelled = json!({"kind": "cancelled", "state": state("s")});
+    assert!(
+        classify(&response(
+            json!([]),
+            json!([cancelled, open_point("p")]),
+            json!({})
+        ))
+        .is_err()
+    );
+    assert!(classify(&response(json!([]), json!([open_point("p")]), json!({}))).is_ok());
+}
+
+/// A reading taken in a strict search is a defect, no answer; a value the definition leaves open
+/// that the run read, a contradicted claim and a final that is no term each answer their
+/// ticket. Each contrast is the same finals without the member, which answer finals.
+#[test]
+fn every_mark_of_the_response_has_its_answer() {
+    let plain = response(json!([state("a")]), json!([]), json!({}));
+    assert_eq!(classify(&plain), Ok(DirectAnswer::Finals(vec![json!("a")])));
+    let read = response(
+        json!([state("a")]),
+        json!([]),
+        json!({"readings": [{"parameter": "p", "reading": "r"}]}),
+    );
+    assert!(classify(&read).is_err());
+    assert_eq!(
+        search_answer(&read, ReadingModeArg::Default, |_| true),
+        Ok(DirectAnswer::Finals(vec![json!("a")])),
+        "a default search's readings are its record's, no reason"
+    );
+    let ticket = |extra: Value, finals: Value| match classify(&response(finals, json!([]), extra))
+        .unwrap()
+    {
+        DirectAnswer::Unsupported { ticket, .. } => ticket,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        ticket(
+            json!({"implementationChosenValues": [{"hook": "INT.tdiv", "class": "outside-domain"}]}),
+            json!([state("a")])
+        ),
+        tickets::CHOSEN_VALUE
+    );
+    let marked = json!([{"state": "a", "depth": 1, "trace": [],
+        "diagnostics": [{"kind": "implementation-chosen-value", "hook": "H", "class": "c"}]}]);
+    assert_eq!(ticket(json!({}), marked), tickets::CHOSEN_VALUE);
+    assert_eq!(
+        ticket(json!({}), json!([state("conditioned")])),
+        tickets::END_FORM
+    );
+}
+
+/// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
+/// record names it by its full id; the same text in strict mode stops there and the record
+/// names no reading.
+#[test]
+fn a_default_run_records_its_readings_and_a_strict_run_none() {
+    let (definition, start) = compile(HOOKS, "chr(-1)");
+    let default =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert_eq!(
+        default.readings,
+        ["kk:t174-chr-off-range#no-value"],
+        "{:?}",
+        default.answer
+    );
+    let strict =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
+    assert!(strict.readings.is_empty(), "{strict:?}");
+    assert!(
+        matches!(strict.answer, DirectAnswer::Unsupported { ticket, .. } if ticket == tickets::STRICT_STOP),
+        "{strict:?}"
+    );
+    assert_eq!(
+        strict.document().unwrap().readings,
+        Vec::<String>::new(),
+        "the document states the empty list"
+    );
+}
+
+/// A record document must state `readings`: one without it does not read, and the same document
+/// with the member reads.
+#[test]
+fn a_record_without_readings_does_not_read() {
+    let with = json!({"answer": "exhausted", "cause": "the depth bound", "readings": []});
+    let document = RecordDocument::from_json(&with.to_string()).unwrap();
+    assert!(document.readings.is_empty());
+    let without = json!({"answer": "exhausted", "cause": "the depth bound"});
+    let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
+    assert!(error.to_string().contains("readings"), "{error}");
+}
+
+/// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,
+/// native/tools/expect.ts), and no two are one: an `unsupported` answer always names one of them.
+#[test]
+fn every_ticket_is_a_named_ticket() {
+    let mut seen = std::collections::BTreeSet::new();
+    for ticket in tickets::ALL {
+        let mut parts = ticket.split('-');
+        let head = parts.next().unwrap();
+        let rest: Vec<_> = parts.collect();
+        assert!(
+            head.starts_with(|c: char| c.is_ascii_uppercase())
+                && head
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                && !rest.is_empty()
+                && rest.iter().all(|part| {
+                    !part.is_empty()
+                        && part
+                            .chars()
+                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                }),
+            "{ticket}"
+        );
+        assert!(seen.insert(ticket), "{ticket} twice");
+    }
+}
