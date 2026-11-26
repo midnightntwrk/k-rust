@@ -182,11 +182,6 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("one-value"),
     },
     Parameter {
-        name: "k-sequence-structure",
-        entry: "kk:t104-kseq-attributes",
-        choice: Choice::Default("free-sequences"),
-    },
-    Parameter {
         name: "rule-with-two-priorities",
         entry: "kk:t410-two-priority-attributes",
         choice: Choice::Default(SMALLER_PRIORITY),
