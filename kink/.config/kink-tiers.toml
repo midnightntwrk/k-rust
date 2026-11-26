@@ -37,10 +37,46 @@
 # A light test over its bound belongs to the kink tier or must be made cheaper; a protected
 # holding (a protected kill, a replay row, a drift pin) is made cheaper, never moved, and a bound
 # is never raised to admit a test.
+#
+# Instruction budgets. `kink/scripts/kink-tier.py run light|gate --measure` counts each test's
+# user-mode instructions retired (perf's `instructions:u`, summed over every thread and child
+# process of the test; kink/scripts/kink-measure) and judges every light test of the run against
+# them. The count is work, not time: across runs whose wall time other jobs' load stretched up to
+# 8.4x and whose CPU time it stretched up to 1.85x, a test's count moved by at most 0.016%
+# (kink-budget-basis, 2026-11-27). So these budgets are judged on every measured run, however
+# loaded the host is, and a light test over its budget fails the run as a wall-time budget does.
+# A light test the measured run ran but did not count fails it too: a measured run never passes a
+# test it did not see. Where perf cannot count (an agent sandbox's seccomp filter, a
+# kernel.perf_event_paranoid above 1), the run prints `instruction budgets NOT judged` and judges
+# the wall-time budgets as without `--measure`.
+# - `instructions_g`: every light test retires at most 76 G instructions:u, 8 s alone (above)
+#   at 9.5 G instructions:u per alone-second, this host's rate on the two protected replay rows
+#   of the one quiet measurement (run two at a time, other load 12.3: 9.53 and 9.84 G/s), rounded
+#   down, so the bound is the stricter one.
+# - `protected_instructions_g`: the rows of `protected`, the five replay rows named above, at most
+#   128 G, 13.5 s alone at the same rate (they measure 62.6 to 73.6 G). A row joins this list
+#   only by a measurement of its own cost, never by a claim of its kind.
+# - One budget for both solver profiles: the light tier's instructions under Z3 are 1.031 times
+#   the portable profile's (gate run of both profiles, 2026-11-27), under the 10% that would call
+#   for a budget per profile.
+# - No light instruction total is set yet (`instructions_total_g`, judged when present): the
+#   light tier's total stays `wall_s`, and a measured run prints the light sum.
+# The wall-time budgets above stay as they are, the check on blocking and scheduling that
+# instructions do not see. The instruction budgets are re-based only by an explicit commit that
+# cites the measured shift (a new rate, host or toolchain), never to admit a test.
 
 [tier.light]
 wall_s = 120
 per_test_s = 30
+instructions_g = 76
+protected_instructions_g = 128
+protected = [
+  "kink-campaign::replay counter_reproduces_in_first_kill",
+  "kink-campaign::replay counter_reproduces_from_files",
+  "kink-campaign::replay counter_reproduces_in_full",
+  "kink-campaign::replay counter_tampers_with_a_verdict_diverge",
+  "kink-campaign::replay counter_tampers_with_another_operator_version_are_refused",
+]
 
 [tier.kink]
 wall_s = 600

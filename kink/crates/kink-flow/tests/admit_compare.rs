@@ -220,179 +220,6 @@ fn without_compare(document: &Value) -> Value {
     document
 }
 
-/// Each implementation runs on each admitted candidate as compare runs it on a case: a candidate
-/// both implementations accept as the definition does is `equal` and its pair `agree`; one `run`
-/// rejects is `different` with no view waiver, though a `[[waiver]] check = "view"` names its id,
-/// and its pair `disagree`, and neither decides a
-/// status (exit 0). A refused candidate has no `compare`. The answers are cached and read back
-/// (`answer_source` `cache`), the committed records are neither read nor written, and nothing
-/// else under the flow changes. Without `--compare` the document is the same but for `compare`.
-#[test]
-fn admit_compare_runs_the_implementations_on_each_candidate() {
-    let dir = flow("both", &both());
-    // The corpus's compare records an answer of `print 3 ;` in `answers/`, and caches it.
-    let (corpus, _) = command(&dir, "compare", &[]);
-    assert!(
-        corpus["records"]["written"]
-            .as_array()
-            .is_some_and(|written| !written.is_empty()),
-        "{corpus:#}"
-    );
-    fs::remove_dir_all(dir.join(".kink-flow/implementation-answers")).unwrap();
-    let records = tree(&dir.join("answers"));
-    assert!(!records.is_empty());
-
-    let three = candidate(&dir, "three", "print 3 ;", "");
-    let four = dir.join("cand/four.toml").display().to_string();
-    let bad = candidate(&dir, "bad", "print x", "");
-    let args = [three.as_str(), four.as_str(), bad.as_str(), "--compare"];
-    let before = tree(&dir);
-    let (document, status) = command(&dir, "admit", &args);
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    // `print 3 ;`'s request is the corpus program's (a request names no program), and its record in
-    // `answers/` is not read: the implementation runs.
-    assert_eq!(
-        verdicts(&document, "cand/three.toml"),
-        [
-            json!(["run", "equal", "run"]),
-            json!(["twin", "equal", "run"])
-        ],
-        "{document:#}"
-    );
-    assert_eq!(
-        pairs(&document, "cand/three.toml"),
-        [json!(["holds", 0])],
-        "{document:#}"
-    );
-    let three_part = &row(&document, "cand/three.toml")["compare"];
-    assert_eq!(three_part["not_run"], Value::Null, "{document:#}");
-    assert_eq!(
-        three_part["summary"]["verdicts"]["equal"], 2,
-        "{document:#}"
-    );
-    assert_eq!(three_part["summary"]["pairs"]["holds"], 1, "{document:#}");
-    // `run` rejects `print 4 ;`, which the definition accepts: a plain difference.
-    assert_eq!(
-        verdicts(&document, "cand/four.toml"),
-        [
-            json!(["run", "different", "run"]),
-            json!(["twin", "equal", "run"])
-        ],
-        "{document:#}"
-    );
-    let four_part = &row(&document, "cand/four.toml")["compare"];
-    assert!(
-        four_part["rows"][0]["views"][0].get("waiver").is_none(),
-        "{document:#}"
-    );
-    assert_eq!(
-        four_part["summary"]["verdicts"]["different"], 1,
-        "{document:#}"
-    );
-    assert!(
-        four_part["summary"].get("waivers").is_none(),
-        "{document:#}"
-    );
-    assert_eq!(
-        pairs(&document, "cand/four.toml"),
-        [json!(["does-not-hold", EXIT_NO])],
-        "{document:#}"
-    );
-    let refused = row(&document, "cand/bad.toml");
-    assert_eq!(refused["outcome"], "refused", "{document:#}");
-    assert!(refused.get("compare").is_none(), "{document:#}");
-
-    // Only the answers' cache changed: the committed records are as they were.
-    let after = tree(&dir);
-    assert_eq!(tree(&dir.join("answers")), records);
-    let changed = after
-        .iter()
-        .filter(|(path, bytes)| before.get(*path) != Some(*bytes))
-        .map(|(path, _)| path.clone())
-        .collect::<Vec<_>>();
-    assert!(!changed.is_empty());
-    for path in &changed {
-        assert!(
-            path.starts_with(".kink-flow/implementation-answers"),
-            "{path:?} changed"
-        );
-    }
-    assert!(before.keys().all(|path| after.contains_key(path)));
-
-    // A second run reads every answer from the cache.
-    let (again, status) = command(&dir, "admit", &args);
-    assert_eq!(status, EXIT_YES, "{again:#}");
-    for id in ["cand/three.toml", "cand/four.toml"] {
-        for row in row(&again, id)["compare"]["rows"].as_array().unwrap() {
-            assert_eq!(
-                (&row["cached"], &row["answer_source"]),
-                (&json!(true), &json!("cache")),
-                "{id}: {again:#}"
-            );
-        }
-    }
-    assert_eq!(tree(&dir), after);
-
-    // Without `--compare`, the document has no `compare`, and is otherwise the same.
-    let (plain, status) = command(&dir, "admit", &args[..args.len() - 1]);
-    assert_eq!(status, EXIT_YES, "{plain:#}");
-    assert_eq!(plain, without_compare(&document));
-    assert_eq!(tree(&dir), after);
-
-    // A candidate that states it is rejected at parse is asked as compare asks such a case:
-    // `run` accepts what the definition rejects. One whose statement admission does not meet
-    // runs nothing, so nothing is asked of it (`not_run`), and its unmet statement is exit 1.
-    let met = candidate(
-        &dir,
-        "met",
-        "print y",
-        "expect = { rejected = \"parse\" }\n",
-    );
-    let unmet = candidate(
-        &dir,
-        "unmet",
-        "print 5 ;",
-        "expect = { rejected = \"parse\" }\n",
-    );
-    let (stated, status) = command(&dir, "admit", &[met.as_str(), unmet.as_str(), "--compare"]);
-    assert_eq!(status, EXIT_NO, "{stated:#}");
-    assert_eq!(row(&stated, "cand/met.toml")["outcome"], "rejected");
-    assert_eq!(
-        verdicts(&stated, "cand/met.toml"),
-        [
-            json!(["run", "different", "run"]),
-            json!(["twin", "different", "run"])
-        ],
-        "{stated:#}"
-    );
-    let unmet_part = &row(&stated, "cand/unmet.toml")["compare"];
-    assert_eq!(row(&stated, "cand/unmet.toml")["outcome"], "accepted");
-    assert_eq!(
-        unmet_part["not_run"]["reason"], "unmet-statement",
-        "{stated:#}"
-    );
-    assert_eq!(unmet_part["rows"], json!([]), "{stated:#}");
-    assert_eq!(unmet_part["pairs"], json!([]), "{stated:#}");
-    assert_eq!(unmet_part["summary"]["verdicts"]["equal"], 0, "{stated:#}");
-
-    // A command whose candidates compare asks nothing of is answered all the same: a refused
-    // candidate alone (exit 0, no `compare`), an unmet statement alone (exit 1, `not_run`).
-    let (alone, status) = command(&dir, "admit", &[bad.as_str(), "--compare"]);
-    assert_eq!(status, EXIT_YES, "{alone:#}");
-    assert!(alone.get("refusal").is_none(), "{alone:#}");
-    assert!(
-        row(&alone, "cand/bad.toml").get("compare").is_none(),
-        "{alone:#}"
-    );
-    let (alone, status) = command(&dir, "admit", &[unmet.as_str(), "--compare"]);
-    assert_eq!(status, EXIT_NO, "{alone:#}");
-    assert_eq!(
-        row(&alone, "cand/unmet.toml")["compare"],
-        *unmet_part,
-        "{alone:#}"
-    );
-}
-
 /// A verdict that is not decided joins the status: `run` answering `exhausted` is status 3,
 /// beside `twin`'s difference on the same candidate, which is an answer (`exhausted` is no
 /// finding hidden by a difference). An `exhausted` answer is cached as an answer is.
@@ -536,4 +363,182 @@ fn admit_compare_refuses_an_unreadable_identity_before_any_run() {
         !dir.join(kink_flow::results::CACHE_DIRECTORY).exists(),
         "{document:#}"
     );
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// Each implementation runs on each admitted candidate as compare runs it on a case: a candidate
+    /// both implementations accept as the definition does is `equal` and its pair `agree`; one `run`
+    /// rejects is `different` with no view waiver, though a `[[waiver]] check = "view"` names its id,
+    /// and its pair `disagree`, and neither decides a
+    /// status (exit 0). A refused candidate has no `compare`. The answers are cached and read back
+    /// (`answer_source` `cache`), the committed records are neither read nor written, and nothing
+    /// else under the flow changes. Without `--compare` the document is the same but for `compare`.
+    #[test]
+    #[ignore = "kink"]
+    fn admit_compare_runs_the_implementations_on_each_candidate() {
+        let dir = flow("both", &both());
+        // The corpus's compare records an answer of `print 3 ;` in `answers/`, and caches it.
+        let (corpus, _) = command(&dir, "compare", &[]);
+        assert!(
+            corpus["records"]["written"]
+                .as_array()
+                .is_some_and(|written| !written.is_empty()),
+            "{corpus:#}"
+        );
+        fs::remove_dir_all(dir.join(".kink-flow/implementation-answers")).unwrap();
+        let records = tree(&dir.join("answers"));
+        assert!(!records.is_empty());
+
+        let three = candidate(&dir, "three", "print 3 ;", "");
+        let four = dir.join("cand/four.toml").display().to_string();
+        let bad = candidate(&dir, "bad", "print x", "");
+        let args = [three.as_str(), four.as_str(), bad.as_str(), "--compare"];
+        let before = tree(&dir);
+        let (document, status) = command(&dir, "admit", &args);
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        // `print 3 ;`'s request is the corpus program's (a request names no program), and its record in
+        // `answers/` is not read: the implementation runs.
+        assert_eq!(
+            verdicts(&document, "cand/three.toml"),
+            [
+                json!(["run", "equal", "run"]),
+                json!(["twin", "equal", "run"])
+            ],
+            "{document:#}"
+        );
+        assert_eq!(
+            pairs(&document, "cand/three.toml"),
+            [json!(["holds", 0])],
+            "{document:#}"
+        );
+        let three_part = &row(&document, "cand/three.toml")["compare"];
+        assert_eq!(three_part["not_run"], Value::Null, "{document:#}");
+        assert_eq!(
+            three_part["summary"]["verdicts"]["equal"], 2,
+            "{document:#}"
+        );
+        assert_eq!(three_part["summary"]["pairs"]["holds"], 1, "{document:#}");
+        // `run` rejects `print 4 ;`, which the definition accepts: a plain difference.
+        assert_eq!(
+            verdicts(&document, "cand/four.toml"),
+            [
+                json!(["run", "different", "run"]),
+                json!(["twin", "equal", "run"])
+            ],
+            "{document:#}"
+        );
+        let four_part = &row(&document, "cand/four.toml")["compare"];
+        assert!(
+            four_part["rows"][0]["views"][0].get("waiver").is_none(),
+            "{document:#}"
+        );
+        assert_eq!(
+            four_part["summary"]["verdicts"]["different"], 1,
+            "{document:#}"
+        );
+        assert!(
+            four_part["summary"].get("waivers").is_none(),
+            "{document:#}"
+        );
+        assert_eq!(
+            pairs(&document, "cand/four.toml"),
+            [json!(["does-not-hold", EXIT_NO])],
+            "{document:#}"
+        );
+        let refused = row(&document, "cand/bad.toml");
+        assert_eq!(refused["outcome"], "refused", "{document:#}");
+        assert!(refused.get("compare").is_none(), "{document:#}");
+
+        // Only the answers' cache changed: the committed records are as they were.
+        let after = tree(&dir);
+        assert_eq!(tree(&dir.join("answers")), records);
+        let changed = after
+            .iter()
+            .filter(|(path, bytes)| before.get(*path) != Some(*bytes))
+            .map(|(path, _)| path.clone())
+            .collect::<Vec<_>>();
+        assert!(!changed.is_empty());
+        for path in &changed {
+            assert!(
+                path.starts_with(".kink-flow/implementation-answers"),
+                "{path:?} changed"
+            );
+        }
+        assert!(before.keys().all(|path| after.contains_key(path)));
+
+        // A second run reads every answer from the cache.
+        let (again, status) = command(&dir, "admit", &args);
+        assert_eq!(status, EXIT_YES, "{again:#}");
+        for id in ["cand/three.toml", "cand/four.toml"] {
+            for row in row(&again, id)["compare"]["rows"].as_array().unwrap() {
+                assert_eq!(
+                    (&row["cached"], &row["answer_source"]),
+                    (&json!(true), &json!("cache")),
+                    "{id}: {again:#}"
+                );
+            }
+        }
+        assert_eq!(tree(&dir), after);
+
+        // Without `--compare`, the document has no `compare`, and is otherwise the same.
+        let (plain, status) = command(&dir, "admit", &args[..args.len() - 1]);
+        assert_eq!(status, EXIT_YES, "{plain:#}");
+        assert_eq!(plain, without_compare(&document));
+        assert_eq!(tree(&dir), after);
+
+        // A candidate that states it is rejected at parse is asked as compare asks such a case:
+        // `run` accepts what the definition rejects. One whose statement admission does not meet
+        // runs nothing, so nothing is asked of it (`not_run`), and its unmet statement is exit 1.
+        let met = candidate(
+            &dir,
+            "met",
+            "print y",
+            "expect = { rejected = \"parse\" }\n",
+        );
+        let unmet = candidate(
+            &dir,
+            "unmet",
+            "print 5 ;",
+            "expect = { rejected = \"parse\" }\n",
+        );
+        let (stated, status) = command(&dir, "admit", &[met.as_str(), unmet.as_str(), "--compare"]);
+        assert_eq!(status, EXIT_NO, "{stated:#}");
+        assert_eq!(row(&stated, "cand/met.toml")["outcome"], "rejected");
+        assert_eq!(
+            verdicts(&stated, "cand/met.toml"),
+            [
+                json!(["run", "different", "run"]),
+                json!(["twin", "different", "run"])
+            ],
+            "{stated:#}"
+        );
+        let unmet_part = &row(&stated, "cand/unmet.toml")["compare"];
+        assert_eq!(row(&stated, "cand/unmet.toml")["outcome"], "accepted");
+        assert_eq!(
+            unmet_part["not_run"]["reason"], "unmet-statement",
+            "{stated:#}"
+        );
+        assert_eq!(unmet_part["rows"], json!([]), "{stated:#}");
+        assert_eq!(unmet_part["pairs"], json!([]), "{stated:#}");
+        assert_eq!(unmet_part["summary"]["verdicts"]["equal"], 0, "{stated:#}");
+
+        // A command whose candidates compare asks nothing of is answered all the same: a refused
+        // candidate alone (exit 0, no `compare`), an unmet statement alone (exit 1, `not_run`).
+        let (alone, status) = command(&dir, "admit", &[bad.as_str(), "--compare"]);
+        assert_eq!(status, EXIT_YES, "{alone:#}");
+        assert!(alone.get("refusal").is_none(), "{alone:#}");
+        assert!(
+            row(&alone, "cand/bad.toml").get("compare").is_none(),
+            "{alone:#}"
+        );
+        let (alone, status) = command(&dir, "admit", &[unmet.as_str(), "--compare"]);
+        assert_eq!(status, EXIT_NO, "{alone:#}");
+        assert_eq!(
+            row(&alone, "cand/unmet.toml")["compare"],
+            *unmet_part,
+            "{alone:#}"
+        );
+    }
 }

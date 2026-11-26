@@ -548,7 +548,7 @@ The tests of the kink crates are in three tiers (`kink/.config/kink-tiers.toml`)
 
 | tier | marked | runs | budget |
 |---|---|---|---|
-| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone; 13.5 s for the replay rows `kink/.config/kink-tiers.toml` names) |
+| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone; 13.5 s for the replay rows `kink/.config/kink-tiers.toml` names); in a `--measure` run, no test over 76 G user-mode instructions (128 G for those replay rows) |
 | kink | `#[ignore = "kink"]` inside a `kink_tier` module | a change to a kink crate, its test data or this gate | 600 s wall together with light |
 | heavy | `#[ignore = "heavy"]` inside a `heavy` module | nightly, before an integration merge, when a work package closes | 3,600 s wall |
 
@@ -566,6 +566,8 @@ A missing or ambiguous anchor or opening is refused, never resolved by the first
 checks the run against the tier's budget from nextest's JUnit report (`target/nextest/kink/junit.xml` under the workspace root, where nextest writes it even when `CARGO_TARGET_DIR` moves cargo's build output),
 and lints the tier markings: an ignored test outside a tier module would run in no tier, and a kink override of `.config/nextest.toml` that matches no test would stop applying.
 Budgets are judged on a run during which the other jobs' load (the host's running tasks less the tier's own, sampled every 5 s) averaged at most half the CPUs; on a busier host the run prints `time budgets NOT judged` and only reports them.
+`run light|gate --measure` also counts each test's user-mode instructions under `perf stat` (`kink/scripts/kink-measure`), keeps them in `target/nextest/kink/counters-TIER[-portable].json`, and judges every light test against its instruction budget, which another job's load does not move, so it is judged whatever the load; a light test over it, or one the run did not count, fails the run.
+Where perf cannot count (an agent sandbox), the run prints `instruction budgets NOT judged` and judges the time budgets alone; `kink-tier.py budget TIER JUNIT COUNTERS` judges a kept report and its counters again.
 
 Every commit to a kink crate must pass the gate tier in both solver profiles. From the root of k-rust's checkout:
 

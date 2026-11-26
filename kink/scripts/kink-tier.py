@@ -3,7 +3,7 @@
 run Clippy over the portable profile's route.
 
     kink/scripts/kink-tier.py run TIER [--portable] [--no-budget] [--measure] [--and EXPR] [-- NEXTEST_ARGS...]
-    kink/scripts/kink-tier.py budget TIER JUNIT
+    kink/scripts/kink-tier.py budget TIER JUNIT [COUNTERS]
     kink/scripts/kink-tier.py lint [--portable]
     kink/scripts/kink-tier.py clippy
 
@@ -22,10 +22,13 @@ and k-rust-fuzz, whose code compiled only without the backend's `z3` feature no 
 with `--no-default-features` and `--all-targets`, which takes in each library's own build, where
 code that no caller reaches is dead, also of a package whose library no integration test or binary
 links (`--bins --tests` builds such a library with `cfg(test)` only).
-`--measure` (prototype, kink-budget-basis) runs each test under `perf stat` (kink/scripts/kink-measure,
-set as cargo's target runner for the host) and reports each test's user-mode instructions, CPU
-time and wall time beside the JUnit report (`counters-TIER[-portable].json`); it is refused where
-perf cannot count (an agent sandbox's seccomp filter drops perf_event_open).
+`--measure` runs each test under `perf stat` (kink/scripts/kink-measure, set as cargo's target
+runner for the host), keeps each test's user-mode instructions, CPU time and wall time beside the
+JUnit report (`counters-TIER[-portable].json`), and judges every light test of a light or gate run
+against its instruction budget (kink/.config/kink-tiers.toml), whatever the host's load. Where perf
+cannot count (an agent sandbox's seccomp filter drops perf_event_open), the run says `instruction
+budgets NOT judged` and goes on unmeasured, with the wall-time budgets judged as without `--measure`.
+`budget TIER JUNIT COUNTERS` judges a kept report and its counters file again.
 The JUnit report is read from nextest's store directory (`target/nextest` under the workspace root,
 which nextest keeps there even when `CARGO_TARGET_DIR` moves cargo's build output).
 The tiers, the module convention and the budgets are documented in kink/.config/kink-tiers.toml.
@@ -257,11 +260,57 @@ def counter_report(tier, measured):
               f"{row.get('wall_s', 0):7.1f} s  {tier_of(name.split(' ', 1)[1]):5s}  {name}")
 
 
-def budget(tier, junit, cfg, loads):
+def instruction_budget(tier, names, measured, cfg):
+    """Judge the light tests among `names` (the tests a TIER run ran, keyed `BINARY_ID TEST` as
+    the JUnit report and the counters name them) against their instruction budgets, from the run's
+    counters (`measured`, [`counters`]); return the summary words and the over-budget lines.
+
+    Each light test retires at most `[tier.light] instructions_g` G user-mode instructions, the
+    rows of `[tier.light] protected` at most `protected_instructions_g`; and the light tests
+    together at most `instructions_total_g` where that is set. A light test without counters
+    escaped the measurement and is over budget: a measured run never passes a test it did not
+    count. Instructions are work, which another job's load does not stretch, so these budgets are
+    judged on every measured run."""
+    if tier not in ("light", "gate"):
+        return "instruction budgets not applicable", []
+    limits = cfg["tier"]["light"]
+    bound, protected_bound = limits["instructions_g"], limits["protected_instructions_g"]
+    protected = set(limits["protected"])
+    total_bound = limits.get("instructions_total_g")
+    light = [n for n in names if tier_of(n.split(" ", 1)[1]) == "light"]
+    over, total, largest = [], 0, (0, None)
+    for name in light:
+        row = measured.get(name)
+        if row is None:
+            over.append(f"light test without counters (not measured): {name}")
+            continue
+        g = row["instructions_u"] / 1e9
+        total += g
+        largest = max(largest, (g, name))
+        limit = protected_bound if name in protected else bound
+        if g > limit:
+            over.append(f"light test over {limit} G instructions:u: {name} ({g:.1f} G)")
+    if total_bound is None:
+        total_words = "total not judged (no instructions_total_g)"
+    else:
+        total_words = f"budget {total_bound} G"
+        if total > total_bound:
+            over.append(f"light tests' instructions:u {total:.0f} G over the total of "
+                        f"{total_bound} G")
+    words = (f"light instructions:u {total:.0f} G over {len(light)} tests ({total_words}), "
+             f"largest {largest[0]:.1f} G (bound {bound} G, {protected_bound} G for the "
+             f"{len(protected)} protected rows), instruction budgets judged")
+    return words, over
+
+
+def budget(tier, junit, cfg, loads, measured=None, unmeasured="instruction budgets not measured"):
     """Check a JUnit report against TIER's budget, given the other jobs' load sampled during the
-    run (`loads`, [`LoadSampler`]); return the exit status. The budget is judged only when their
-    mean is at most half the CPUs; otherwise the run says so on a line of its own, and its
-    summary says `NOT judged`, so that a gate whose budgets are rarely judged is seen."""
+    run (`loads`, [`LoadSampler`]) and the run's counters (`measured`, None for a run without
+    them, whose summary then says `unmeasured`); return the exit status. The time budgets are
+    judged only when the other jobs' mean load is at most half the CPUs; otherwise the run says
+    so on a line of its own, and its summary says `NOT judged`, so that a gate whose budgets are
+    rarely judged is seen. The instruction budgets ([`instruction_budget`]) are judged on every
+    measured run, whatever the load."""
     try:
         root = ET.parse(junit).getroot()
     except (OSError, ET.ParseError) as e:
@@ -285,25 +334,30 @@ def budget(tier, junit, cfg, loads):
         light = tier_of(name.split(" ", 1)[1]) == "light"
         if (tier in ("light", "gate", "all") and light) and seconds > bound:
             over.append(f"light test over {bound} s: {name} ({seconds:.1f} s)")
+    if measured is None:
+        instruction_words, instruction_over = unmeasured, []
+    else:
+        instruction_words, instruction_over = instruction_budget(
+            tier, [name for _, name in cases], measured, cfg)
     cases.sort(reverse=True)
     mean, peak, bound_load = sum(loads) / len(loads), max(loads), half_cpus()
     judged = mean <= bound_load
     print(f"kink-tier {tier}: {len(cases)} tests, wall {wall:.1f} s (budget {limits['wall_s']} s), "
           f"summed {sum(s for s, _ in cases):.0f} s, other jobs' running tasks mean {mean:.1f} "
           f"max {peak} over {len(loads)} samples, {os.cpu_count()} CPUs, time budgets "
-          f"{'judged' if judged else 'NOT judged'}")
+          f"{'judged' if judged else 'NOT judged'}; {instruction_words}")
     print("slowest:")
     for seconds, name in cases[:20]:
         print(f"  {seconds:8.1f} s  {name}")
-    for line in over:
+    for line in over + instruction_over:
         print(f"OVER BUDGET: {line}", file=sys.stderr)
     if not judged:
         line = (f"kink-tier {tier}: time budgets NOT judged: other jobs' mean load {mean:.1f} > "
                 f"{bound_load:.0f} (half the CPUs)")
         print(line)
         print(line, file=sys.stderr)
-        return 0
-    return 1 if over else 0
+        over = []
+    return 1 if over or instruction_over else 0
 
 
 def run(argv):
@@ -327,10 +381,15 @@ def run(argv):
     env = dict(os.environ)
     suffix = f"{tier}{'-portable' if portable else ''}"
     measured_dir = junit().parent / f"counters-{suffix}"
+    unmeasured = "instruction budgets not measured"
+    if measure and not perf_counts():
+        unmeasured = ("instruction budgets NOT judged: `perf stat -e instructions:u` cannot count "
+                      "here (perf missing, kernel.perf_event_paranoid > 1, or a seccomp filter)")
+        print(f"kink-tier {tier}: {unmeasured}")
+        print(f"kink-tier {tier}: {unmeasured}", file=sys.stderr)
+        measure = False
+    measured = None
     if measure:
-        if not perf_counts():
-            sys.exit("kink-tier: --measure needs `perf stat -e instructions:u`, which cannot count "
-                     "here (perf missing, kernel.perf_event_paranoid > 1, or a seccomp filter)")
         shutil.rmtree(measured_dir, ignore_errors=True)
         measured_dir.mkdir(parents=True)
         env[runner_variable()] = str(MEASURE)
@@ -359,7 +418,7 @@ def run(argv):
         kept = report.with_name(f"junit-{tier}{'-portable' if portable else ''}.xml")
         shutil.copyfile(report, kept)
         print(f"kink-tier: JUnit report kept at {kept}")
-    return status or budget(tier, report, cfg, loads)
+    return status or budget(tier, report, cfg, loads, measured, unmeasured)
 
 
 def lint(argv):
@@ -428,10 +487,11 @@ def main():
     command, argv = sys.argv[1], sys.argv[2:]
     if command == "run":
         return run(argv)
-    if command == "budget" and len(argv) == 2:
+    if command == "budget" and len(argv) in (2, 3):
         cfg = config()
+        measured = json.loads(Path(argv[2]).read_text()) if len(argv) == 3 else None
         # No run to sample: the load average now stands for the other jobs' load.
-        return budget(argv[0], Path(argv[1]), cfg, [os.getloadavg()[0]])
+        return budget(argv[0], Path(argv[1]), cfg, [os.getloadavg()[0]], measured)
     if command == "lint":
         return lint(argv)
     if command == "clippy":
