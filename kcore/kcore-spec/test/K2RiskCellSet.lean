@@ -14,8 +14,8 @@ open ConsEntail (sortConstPat arityPat)
 
 kore_term fixture from "f2-examples/starinit.kompile.kore"
 
-private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr, .cellSetDedup]
-private abbrev Cs : List Spec.ConvReading := [.appliedRuleBlocks, .kFreeSequences]
+private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr, .ctorsForSort, .cellSetDedup]
+private abbrev Cs : List Spec.ConvReading := [.appliedRuleBlocks]
 private abbrev Hs : List Spec.HookReadingId := [.cellCollHookCarries]
 
 /-- The cell Set's concatenation, element symbol, collection sort and key sort. -/
@@ -31,7 +31,7 @@ private abbrev K := "TCell"
   let c := d.sem
   let G := kgroups (groups Rs Cs k)
   if tieCheck Rs Cs k c then throw (IO.userError "starinit accepted")
-  unless (NoModelCheck.conflictScope? Cs k).isNone && detachedB c (detSorts k) (detSyms k) &&
+  unless (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) &&
       closurePass Rs Cs k c do throw (IO.userError "unexpected conflict, detachment or closure failure")
   for (part, label) in [("cons", "cons-dist inj SortTCell SortKItem / inj SortTCellSet SortKItem"),
       ("colls", "no-junk TCellSet")] do

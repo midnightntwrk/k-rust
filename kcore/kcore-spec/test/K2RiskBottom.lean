@@ -57,11 +57,11 @@ theorem bottom_noModel (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
   exact (interp_sNot.mp hbot).1 ((interp_sTop hD (by rfl) m).mpr hm)
 
 /-- `TieCount.defaultKeys` split with `specOf` and `convOf` (TieCount.lean:126–135). -/
-private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr]
-private abbrev Cs : List Spec.ConvReading := [.appliedRuleBlocks, .kFreeSequences]
+private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr, .ctorsForSort]
+private abbrev Cs : List Spec.ConvReading := [.appliedRuleBlocks]
 
-/-- The contradiction detector misses the kept bottom even with free sequences selected. -/
-theorem bottom_conflict_clear : NoModelCheck.conflictScope? Cs modified = none := by decide +kernel
+/-- The contradiction detector misses the kept bottom under the default readings. -/
+theorem bottom_conflict_clear : NoModelCheck.conflictScope? Rs Cs modified = none := by decide +kernel
 
 /-- The tiecount entry point needs a successful parse before calling the checker. -/
 def readAndCheck (k : Kore.Definition) : Bool :=
