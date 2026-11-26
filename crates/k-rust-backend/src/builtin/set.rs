@@ -847,21 +847,30 @@ mod tests {
         use crate::open_point::{HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope};
         let point = OpenPoint::HOOK_AT_DECLARED_SORT;
         let cells = CollectionMetadata::Set(cell_set_definition());
-        let overlap = || concat(&[cell_set(&["a", "b"]), cell_set(&["b", "c"])], into(&cells));
+        let overlap = || {
+            concat(
+                &[cell_set(&["a", "b"]), cell_set(&["b", "c"])],
+                into(&cells),
+            )
+        };
         let bottom = BuiltinResult::Bottom(Undefinedness::Stated);
         assert_reads(point, HOOK_CARRIES, &bottom, overlap);
         let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
         assert_reads(point, HOOK_CARRIES, &bottom, || {
-            evaluate("SET.size", std::slice::from_ref(&repeated), None, into(&lists()))
+            evaluate(
+                "SET.size",
+                std::slice::from_ref(&repeated),
+                None,
+                into(&lists()),
+            )
         });
         {
             let _withholding = ReadingScope::withholding();
             assert!(matches!(
                 overlap(),
-                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined: false,
-                    ..
-                }))
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: false, .. }
+                ))
             ));
         }
         for mode in [ReadingMode::Strict, ReadingMode::Default] {
