@@ -12,7 +12,7 @@ This document has for F2 the role F1-SPEC.md has for F1; every section it does n
 The Lean is `KcoreSpec/` (namespace `F2`), built by `lake build`. F0's and F1's modules, statements and proofs are unchanged; F1's three fixed texts are reused as F1's constants (`F1.fixedNone`, `F1.fixedBool`, `F1.fixedInt`). Drafted in `../m3-spec/` (history: ../findings/M3.0-spec-draft.md, ../findings/M3.1-theory-audit.md, ../findings/M3.2-f2-landing.md).
 Marks: [V] checked by running or by kernel proof; [I] inference or argument; CHOICE: a decision not forced by the KORE's meaning.
 
-Proved on landing (three axioms, guarded in `KcoreSpec/Checks.lean`):
+Proved on landing (three axioms, guarded in `test/Checks.lean`):
 - **`Exec.step_iff`** from `wf` alone (`StepIffWf.lean`), priorities included:
 
   ```lean

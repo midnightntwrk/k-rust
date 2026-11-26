@@ -10,7 +10,7 @@ Review documents:
 
 - [TRANSLATION.md](TRANSLATION.md): every rule with its source or marked CHOICE, the choices needing a decision, the gaps in the sources, and findings about kompile's theory.
 - [SAMPLE.md](SAMPLE.md): 15 KORE axioms (and the declarations and encoding axioms they rest on) beside their translation.
-- [GAMMA_D.txt](GAMMA_D.txt): all of Γ_D in the papers' notation (`lake exe gammad > GAMMA_D.txt`).
+- [GAMMA_D.txt](GAMMA_D.txt): all of Γ_D in the papers' notation (`lake exe gammad examples/peano/Peano/definition.kore > GAMMA_D.txt`).
 - [STATEMENTS.md](STATEMENTS.md) (M1.3): F0, Γ_cons, the closure axiom, the statements, choices and open questions.
 - [GAMMA_CONS.txt](GAMMA_CONS.txt) (M1.3): for the subject, the F0 verdict, Γ_cons, Γ_closure and the simplification lemmas (`lake exe gammad --spec > GAMMA_CONS.txt`).
 
@@ -24,7 +24,7 @@ The table is of 2026-11-09 with later additions: its labels frozen, reviewed, un
 | `KcoreSpec/Kore/` (namespace `KoreAML`) | the KORE-to-matching-logic translation and the KORE helpers the core shares with it: `Signature`, `Translate` (`Theory.ofDefinition`), `Print`, `Import` (`kore_definition`), `Subject` (peano's KORE, `KoreAML.Peano.kore`), `Base` (locations, ids, `CtorSig`, generators), `Build` (KORE builders `emit` uses), `Read` (KORE readers `parse` uses), `Reorder` (`Reordered` and its permutation-hint check `Tie`), `ReorderTheory` (reordering keeps the models), `Gamma` (Γ_cons's items, the closure disjunct), `Blocks` (a permutation of blocks checked a slice at a time), `Distinct` (distinct strings by sorted codes), `KoreTerm` (`kore_term`, the KORE in segments), `KernelRfl` |
 | `KcoreSpec/*.lean` (namespace `KCore`) | the core, as F2 had it (KCORE-SPEC.md): frozen `FixedSignature` (the registry), `Core`, `Value`, `Hooks`, `Evaluation`, `Step`; reviewed `Definition`, `DefinitionWf`, `Prelude` (the six fixed texts), `Emit`, `Tie` (`wf`, `Tied k`, and the tie from its parts), `Statements` (what the statements are built from, `Obligations`), `Sound` (`KCore.Sound`, `KCore.Complete`; `sound` and `complete` proved from `wf` and `Obligations`, no `sorry` in the library); unreviewed `Parse` (with `classify` and `Refusal`) and `Account` (the reading's account, compiled); checked `Exec`, `StepIff`/`StepIffWf` (`step_iff`), `SubjectReduction`, `NamesApart`, the matcher and evaluation proofs, `Determinism`/`DetSound`, `Params`, `Features`, `Invariant` (the invariant theorem kind), `Cert` (run certificates), `DataCmd`, `Checks`; `Examples` |
 | `KcoreSpec/ReviewCone.lean` | `#review_cone`, the review-cone meta program |
-| `GammaD.lean` | `lake exe gammad [file] [--axioms i,j,…] [--raw i,j,…]` |
+| `GammaD.lean` | `lake exe gammad FILE.kore [--axioms i,j,…] [--raw i,j,…]` |
 | `KcoreSpec/Tables.lean`, `TablesChecked.lean` | a definition's derived tables as an argument of the checked decisions (A5, P2.1) |
 | `KcoreGen.lean`, `gen/` | the generator, `kcore gen definition.kore OUTDIR NAME [FLAG]`, FLAG one of `--tie`, `--wf`, `--core` (with `--core`, also `--no-syntax`) (`lake build kcore`; `gen/gen.sh`): the package without the tie, its tie with `--tie`; with `--wf`, no tie but `wf defn` decided in the kernel and soundness and completeness from it; with `--core`, neither the tie nor `wf` but `coreOK` decided by its conjuncts, and `sound_hyp`, `complete_hyp` (`--no-syntax`: without the `Syntax` module); it prints each sentence class's count and stops with the reader's refusals; and the generic build of a package (`gen/build.sh`) (P2.1) |
 | `examples/` | the example definitions' generated packages (`peano` with its tie; `prio`, `kink-imp`, `kimp`, `imp-sec`, `imp-sec-leaky`, `ph`, `kryp`, `proj-hook`, `vault`, `vault-leaky`, `colls-list`, `lazy`, `fprio`, `colls`, `ref-peano`, `ref-fprio`, `ref-kimp` with `--wf`; `ref-kk`, kore.k's text, with `--core`), each with its user's modules (`User/`), and kimp's noninterference over several packages (`kimp-ni`); `examples/run.sh` regenerates and builds them (`--build-only`: builds them as committed) |
@@ -36,7 +36,7 @@ The table is of 2026-11-09 with later additions: its labels frozen, reviewed, un
 
 ```sh
 test/lake-serial.sh                 # the library, one module at a time, each under a 12 GiB memory scope
-lake build gammad && lake exe gammad > GAMMA_D.txt
+lake build gammad && lake exe gammad examples/peano/Peano/definition.kore > GAMMA_D.txt
 test/integration.sh                 # once per merged batch (test/README.md)
 test/release.sh                     # the release run: integration, every example package built, their axioms
 examples/run.sh                     # the example packages (generated), peano's tie, their users' modules
@@ -47,12 +47,12 @@ lake env lean test/ReviewCone.lean  # the review cones
 
 ## Results of M1.2 (history; 2026-11-05, shared host, load average 50–98)
 
-The checks named here were those of `KcoreSpec/Checks.lean` at M1.2; the present `Checks.lean` holds none of them (`ΓD_noUntranslated` and `ΓD_sizes` among them).
+The checks named here were those of `test/Checks.lean` at M1.2; the present `Checks.lean` holds none of them (`ΓD_noUntranslated` and `ΓD_sizes` among them).
 
 - Γ_D: 343 axioms, 141 of the encoding (Γ^AML: 1 definedness, 18 sort, 18 nonempty, 1 sorts, 96 arity, 2 sorted definedness, 1 `•` arity, 4 `\dv` arity) and 202 translated axioms, one per KORE axiom.
   As a tree it has 154,838 AML pattern nodes for the KORE's 2,374: about 65 times as many, because KORE's connectives are expanded through the MmL notations they abbreviate and through AML's own derived connectives (TRANSLATION.md, "Shape of Γ_D").
 - Elaboration: `KcoreSpec/Subject.lean` (read the 107 kB KORE, parse, build the AST term, add and compile it, define Γ_D) takes 2.2 s and 1.67 GB peak, of which `import Lean` alone takes 1.0 s and 1.60 GB.
-  `KcoreSpec/Checks.lean` takes 2.7 s.
+  `test/Checks.lean` takes 2.7 s.
   A clean `lake build` of this package (including the C compilation of the dependencies for `gammad`) took 21 s.
 - `gammad`: parse 3–14 ms, translation under 1 ms, printing 20–56 ms.
 - Kernel: `decide +kernel` reduces the whole translation; `ΓD_noUntranslated` (no untranslated node anywhere in Γ_D) and `ΓD_sizes` check in 20–25 s and depend only on `propext`, `Classical.choice`, `Quot.sound`.
