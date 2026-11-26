@@ -82,9 +82,9 @@ struct Answers<'a> {
 
 /// The answers of an implementation that agrees with the definition everywhere.
 const RIGHT: Answers<'static> = Answers {
-    print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set"}}"#,
-    seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1) SetItem(2)"}}"#,
-    fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
+    print: r#"{"end": "final", "readings": [], "cells": {"out": "3", "seen": ".Set"}}"#,
+    seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(1) SetItem(2)"}}"#,
+    fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
 /// An implementation `name`, the script `<name>.sh` beside the flow
@@ -166,7 +166,7 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
     const OFF: &str = "[[waiver]]\ncheck = \"view\"\nimplementation = \"off\"\nprogram = \
                        \"print\"\nview = \"out\"\ncites = \"KC3-C\"\nreason = \"it prints one more\"\n";
     let wrong = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
         ..RIGHT
     };
     // Without the waiver, the difference is a finding.
@@ -246,7 +246,7 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
 
     // A comparison of nothing is `not-compared` (status 2), which the waiver leaves as it is.
     let empty = Answers {
-        print: r#"{"end": "final", "cells": {}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {}}"#,
         ..RIGHT
     };
     let inline = implementation(&dir, "off", empty, OFF).replace(
@@ -315,9 +315,9 @@ fn a_view_waiver_names_a_program_and_a_view_once() {
 fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
     let dir = scratch("pairs");
     let respelled = Answers {
-        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
-        seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
     };
     let flows = [
         format!(
@@ -392,9 +392,9 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
 
     // Each part that differs is the first difference, named by the pair's two sides.
     let other = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
-        seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
+        seen: r#"{"end": "final", "readings": [], "cells": {"out": "5", "seen": "SetItem(1)"}}"#,
+        fail: r#"{"end": "rejected", "readings": [], "refused": {"end": "failed", "reason": "\"fail 5\""}}"#,
     };
     let (document, status) = compare(
         &dir,
@@ -502,7 +502,7 @@ fn a_pair_with_no_answer_or_against_the_definition() {
     assert_eq!(pair(&document, "seen", "out")[0], "holds");
 
     let both = Answers {
-        print: r#"{"end": "final", "cells": {"out": "7", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "7", "seen": ".Set"}}"#,
         ..RIGHT
     };
     let (document, status) = compare(
@@ -590,7 +590,7 @@ fn a_lock_records_and_checks_the_pairs() {
     let lock_arg = lock.to_str().unwrap().to_owned();
     // Both differ from the definition at `<out>`, the first cell compared.
     let wrong = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": ".Set"}}"#,
         ..RIGHT
     };
     let flow = |answers: Answers<'_>| {
@@ -616,7 +616,7 @@ fn a_lock_records_and_checks_the_pairs() {
     // `b` now differs at `<seen>` too: its row's first difference is still `<out>`'s, so no row
     // moves, and the pair does.
     let worse = Answers {
-        print: r#"{"end": "final", "cells": {"out": "4", "seen": "SetItem(9)"}}"#,
+        print: r#"{"end": "final", "readings": [], "cells": {"out": "4", "seen": "SetItem(9)"}}"#,
         ..RIGHT
     };
     for args in [
@@ -775,7 +775,7 @@ fn pairs_of(document: &Value, program: &str, view: &str) -> Value {
 fn pairs_of_several_implementations_are_compared_where_the_definition_has_no_end() {
     let dir = scratch("pair-matrix");
     let other = Answers {
-        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
+        seen: r#"{"end": "final", "readings": [], "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
         ..RIGHT
     };
     let flow = format!(
@@ -861,7 +861,7 @@ fn pairs_of_several_implementations_are_compared_where_the_definition_has_no_end
 fn a_pair_with_an_exhausted_side_is_not_compared_where_the_definition_has_no_end() {
     let dir = scratch("pair-exhausted");
     let exhausted = Answers {
-        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
+        seen: r#"{"end": "exhausted", "readings": [], "reason": "out of fuel"}"#,
         ..RIGHT
     };
     for (first, second) in [(RIGHT, exhausted), (exhausted, exhausted)] {
@@ -1012,7 +1012,7 @@ fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
     // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
     // pair's `disagree` replaces the record.
     let ends = Answers {
-        fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
+        fail: r#"{"end": "final", "readings": [], "cells": {"out": "0", "seen": ".Set"}}"#,
         ..RIGHT
     };
     let (moved, status) =

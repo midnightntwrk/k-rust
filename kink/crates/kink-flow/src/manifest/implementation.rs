@@ -1012,7 +1012,7 @@ mod tests {
     #[test]
     fn the_protocol_key_is_refused_naming_the_one_protocol() {
         let error = decoded(&x(
-            "protocol = \"kink-implementation/5\"\n",
+            "protocol = \"kink-implementation/6\"\n",
             "{ name = \"end\" }",
         ))
         .unwrap_err()
@@ -1020,7 +1020,7 @@ mod tests {
         assert_eq!(
             error,
             "implementation[0].protocol: removed: kink speaks one protocol, \
-             `kink-implementation/5`; remove the key"
+             `kink-implementation/6`; remove the key"
         );
     }
 

@@ -3852,7 +3852,7 @@ A session whose specification is refused, or that a corpus error stops, refuses 
 Every session runs in the scratch cache with no lock and stores no report, so the flow's outcome records are read and none is written (the krs front end checks the list without its judge cache); each session admits the specification again, and a corpus program whose baseline timed out runs live again in each, as in any `run`.
 A grammar mutation's cell is judged as a cell asked alone is ("Grammar edits"): its `direction` is the cell's under each projection (the row's in a flow that declares none).
 
-With `--compare`, every `[[implementation]]` of the flow is run on each admitted candidate as `compare` runs it on a corpus program ("Comparing implementations: `kink-flow compare`"): the same request (under `kink-implementation/5` it names no `program`, so a candidate's request is the one a corpus case of the same inputs sends), the same views and domains, the same reading of the answer, `exhausted` and the failure kinds included.
+With `--compare`, every `[[implementation]]` of the flow is run on each admitted candidate as `compare` runs it on a corpus program ("Comparing implementations: `kink-flow compare`"): the same request (under `kink-implementation/6` it names no `program`, so a candidate's request is the one a corpus case of the same inputs sends), the same views and domains, the same reading of the answer, `exhausted` and the failure kinds included.
 It is one run of compare's own over an overlay that holds the candidates alone, so a candidate's verdicts depend on no corpus case and no other candidate.
 A candidate is no corpus case: the committed answer records (`[[implementation]] answers`, "Committed answer records") are neither read nor written, and no view waiver (`[[waiver]] check = "view"`) applies, since each names a corpus program, so a candidate's verdicts are plain; `agrees_with` pairs apply, and each pair's verdict on the candidate is given.
 The answers are cached in the cache (`--cache DIR`, else `.kink-flow/`) and read from it as `compare` caches them (an implementation that declares `identity`), so a second run of the same candidate reads its answers (`cached: true`, `answer_source: "cache"`).
@@ -3920,21 +3920,22 @@ kink-flow's own front end reads K terms, so on a K flow `compare` compares an im
 
 ### The protocol
 
-The protocol is `kink-implementation/5`, the one contract between kink and every implementation: every request carries its name, so an adapter can refuse a request of another protocol, and every answer is read by it. FLOW.toml names no protocol: an `[[implementation]]` that writes `protocol` is refused at decode, naming the one protocol.
+The protocol is `kink-implementation/6`, the one contract between kink and every implementation: every request carries its name, so an adapter can refuse a request of another protocol, and every answer is read by it. FLOW.toml names no protocol: an `[[implementation]]` that writes `protocol` is refused at decode, naming the one protocol.
+`/6` replaced `/5` by requiring `readings` in every answer (below): an adapter learns what to answer only from the request's `protocol`, so a required member under the old name would have broken adapters with no signal, and an answer of `/5`, which has no `readings`, is `malformed`.
 kink runs the implementation's `command` once per program (in the manifest's directory), writes one JSON request on its stdin and closes it, and reads one JSON answer from its stdout.
 
 The request is an object:
 
 | Key | Meaning |
 | --- | --- |
-| `protocol` | `"kink-implementation/5"`. |
+| `protocol` | `"kink-implementation/6"`. |
 | `inputs` | The program's inputs as typed values, by input name: under krs, each typed input decoded at its parameter's declared type and written as its canonical document by the parameter's Rust name, and a program file bound to the main parameter as its value (a `Bytes` document, or `{"$text": ..}` for a text program), so the request is a function of the values, never of the files that hold them. |
 | `stop` | `{count}`, the program's stop count (its `stop_count`, else `[stop] count`), when the corpus has a `[stop]`: the implementation stops where the corpus's stop is, by its own meaning of it. |
 | `start` | Where `given = "start"`: the definition's start for the program, the state of its depth-0 run (its initializer evaluated), every cell stated, in the definition's cell vocabulary (krs: an end document's `cells`, by Rust field path, values as documents of the typed encoding). |
 
 A request names no program: an answer must be a function of what the request states, and a program's id is the corpus's name for it, not an input. So an answer and its cached record survive a rename of the case, and an implementation cannot answer by name.
 
-The answer is an object of `end` and the members its word takes, and no other key:
+The answer is an object of `end`, `readings` and the members its word takes, and no other key:
 
 | `end` | Meaning | Also |
 | --- | --- | --- |
@@ -3949,6 +3950,13 @@ The answer is an object of `end` and the members its word takes, and no other ke
 An implementation never names a rule label or states the computation (the `k` cell): those are the definition's internals, which no other implementation knows.
 kink names the definition's own end by the same words: an end some path of the program's baseline run reached at its last stop event is `stopped`, one every path reached on its own is `final`; without `[stop]` every end is `final`.
 An answer refuses every other key, so an implementation that writes one is told so rather than silently half-read.
+
+Every answer, whatever its `end`, has `readings`: a JSON array of the ids of the readings its run took, each `<entry>#<reading>`, its entry a catalogue entry's full id as a waiver cites one under `[citations] form = "kk"` (`kk:t440-hookless-token-dv#distinct-elements`) and its reading a nonblank name, each id once; `[]` says the run took none.
+An input-level hypothesis the request's document rests on is listed alike (`kk:t439-kompiled-start#start-counter`).
+It is required for every end word because each says what the answer rests on: the observed run of `stopped`, `final`, `horizon` and `rejected`; the judgement of `could-not-apply`, which a reading can decide; the run up to its budget of `exhausted`, which is cached as the build's answer; and, for `unavailable`, normally `[]`, so that an answer without it is always one of another protocol.
+A missing member, one that is not an array, or an element that is not such an id or repeats one makes the answer `malformed`, a failure (status 2), never a verdict.
+No comparison reads `readings`, and neither does the row's `answer` or a snapshot: no verdict changes with them.
+Where two subjects' answers differ and their lists differ too, the difference carries both, sorted: `readings: {definition, implementation}` for a view's `different` (the definition's side is the readings its baseline's ends state, those of the leaves of k-rust's result that reached them, which a strict-mode run, the one kink runs, never takes), `readings: {implementation, agrees_with}` for a pair's `does-not-hold`.
 
 One process runs per program: a failure is then a fact of one program, the protocol needs no framing, and the cost is one process start per program (milliseconds, against the definition's own run of the program).
 The programs run one after another, in corpus order, each implementation in manifest order.

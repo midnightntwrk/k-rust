@@ -90,7 +90,7 @@ const RENAMED_PROBES: &[(&str, &str, &str, &str)] = &[
         "implementation.protocol",
         "implementation[0].protocol",
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[implementation]]\nprotocol = \
-         \"kink-implementation/5\"\n",
+         \"kink-implementation/6\"\n",
     ),
     (
         "FLOW.toml",

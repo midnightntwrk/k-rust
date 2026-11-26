@@ -287,7 +287,15 @@ pub(super) fn program_pairs(
                     );
                 }
                 PairJudged::Agree => row["verdict"] = json!("holds"),
-                PairJudged::Disagree(difference) => {
+                PairJudged::Disagree(mut difference) => {
+                    if let (Some((one, _)), Some((other, _))) = (answered(first), answered(second))
+                    {
+                        super::with_readings(
+                            &mut difference,
+                            ["implementation", "agrees_with"],
+                            [&one.readings, &other.readings],
+                        );
+                    }
                     row["verdict"] = json!("does-not-hold");
                     row["difference"] = difference;
                     row["status"] = json!(EXIT_NO);
@@ -801,6 +809,7 @@ mod tests {
                 cells: Some(cells),
                 observations: None,
                 metrics: None,
+                readings: Default::default(),
             },
             None,
         )
@@ -816,6 +825,7 @@ mod tests {
                 cells: None,
                 observations: None,
                 metrics: None,
+                readings: Default::default(),
             },
             Some(refused),
         )
