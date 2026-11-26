@@ -1736,6 +1736,10 @@ fn located_sentence(error: &DefinitionError) -> Option<&SentenceKey> {
             | RulePatternError::NonBoolTermAsPredicate {
                 sentence: Some(sentence),
                 ..
+            }
+            | RulePatternError::UnhookedBoolTermWithoutTrue {
+                sentence: Some(sentence),
+                ..
             },
         ) => Some(sentence),
         _ => None,

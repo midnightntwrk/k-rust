@@ -1780,8 +1780,9 @@ pub enum UnstatedDefinedness {
     TermReadAsPredicate,
     /// A claim's side has a predicate the backend's reading refuses
     /// (`PredicateReading`): a connective over terms conjoined to a term
-    /// ([`RulePatternError::TermConnectiveInConjunction`]) or a term of another sort than Bool
-    /// read as a predicate ([`RulePatternError::NonBoolTermAsPredicate`]).
+    /// ([`RulePatternError::TermConnectiveInConjunction`]), a term of another sort than Bool
+    /// read as a predicate ([`RulePatternError::NonBoolTermAsPredicate`]), or one of a `SortBool`
+    /// with no hook and no value `true` ([`RulePatternError::UnhookedBoolTermWithoutTrue`]).
     RefusedReading(Box<RulePatternError>),
     /// Not a definedness: the pattern holds this set variable, as written, free
     /// ([`Admitted::refuse_set_variables`]). It denotes any set of elements, while the
