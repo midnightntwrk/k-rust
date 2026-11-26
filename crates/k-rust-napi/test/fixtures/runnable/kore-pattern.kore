@@ -1,0 +1,1 @@
+\and{SortInt{}}(\equals{SortInt{}, R}(\dv{SortString{}}("a\n\"\x41"), X:SortInt{}), Lbl'Unds'Set'Unds'{}(LblSetItem{}(@S:SortSet{}), Lbl'Stop'Set{}()), \exists{SortInt{}}(Y:SortInt{}, \not{SortInt{}}(\ceil{SortInt{}, SortInt{}}(f{S, SortList{SortInt{}}}()))))

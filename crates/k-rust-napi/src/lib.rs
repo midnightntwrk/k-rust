@@ -903,6 +903,17 @@ impl NativeRunnableDefinition {
         self.artifact.syntax_module.clone()
     }
 
+    /// The program parser of the syntax module, built on first use.
+    fn program_parser(&self) -> Result<&ProgramParser> {
+        self.parser
+            .get_or_init(|| {
+                ProgramParser::from_resolved(self.grammar.resolved(), &self.artifact.syntax_module)
+                    .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(napi_error)
+    }
+
     /// A program text at `sort`, parsed with the syntax module, as KAST.
     #[napi]
     pub fn parse_program(
@@ -911,14 +922,7 @@ impl NativeRunnableDefinition {
         sort: String,
         source_name: Option<String>,
     ) -> Result<NativeSerializedTerm> {
-        let parser = self
-            .parser
-            .get_or_init(|| {
-                ProgramParser::from_resolved(self.grammar.resolved(), &self.artifact.syntax_module)
-                    .map_err(|error| error.to_string())
-            })
-            .as_ref()
-            .map_err(napi_error)?;
+        let parser = self.program_parser()?;
         let sort = parse_sort(&sort).map_err(napi_error)?;
         let file = source_name.unwrap_or_else(|| PROGRAM_SOURCE.to_owned());
         let program = parser.present(parser.parse_file(&sort, &text, &file).map_err(napi_error)?);
@@ -926,6 +930,28 @@ impl NativeRunnableDefinition {
             text: program.to_kast_text(),
             json: program.to_kast_json().map_err(napi_error)?,
         })
+    }
+
+    /// The KORE pattern a KAST JSON v4 term at `sort` spells as text of the syntax module's
+    /// grammar (`k_rust::unparse::kore_pattern_of`): the term written back through that grammar's
+    /// productions, read back by the program parser as the same term, and parsed as KORE. For a
+    /// definition whose syntax module is `kore-syntax.k`'s, at `KorePattern`, this is the KORE
+    /// pattern a native kore.k answer's element encodes. Not the `$PGM` conversion
+    /// ([`Self::program_kore`]), which is the term's own KORE.
+    #[napi]
+    pub fn kore_pattern_of(
+        &self,
+        kast: String,
+        sort: String,
+        width: Option<u32>,
+    ) -> Result<NativeSerializedTerm> {
+        let parser = self.program_parser()?;
+        let sort = parse_sort(&sort).map_err(napi_error)?;
+        let term = kast_json::from_str(&kast).map_err(napi_error)?;
+        let pattern =
+            k_rust::unparse::kore_pattern_of(self.grammar.resolved(), parser, &term, &sort)
+                .map_err(napi_error)?;
+        serialized_kore(&pattern, width)
     }
 
     /// The KORE pattern a program text at `sort` denotes, typed and converted as krun converts
