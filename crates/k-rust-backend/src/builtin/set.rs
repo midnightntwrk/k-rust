@@ -852,7 +852,7 @@ mod tests {
         assert_reads(point, HOOK_CARRIES, &bottom, overlap);
         let repeated = Term::set(cell_set_definition(), vec![item("a"), item("a")], None);
         assert_reads(point, HOOK_CARRIES, &bottom, || {
-            evaluate("SET.size", &[repeated.clone()], None, into(&lists()))
+            evaluate("SET.size", std::slice::from_ref(&repeated), None, into(&lists()))
         });
         {
             let _withholding = ReadingScope::withholding();
