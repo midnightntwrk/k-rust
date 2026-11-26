@@ -69,8 +69,9 @@
 //! A pair is compared only where `compare` runs both of its implementations (`--only` selecting
 //! one leaves it out), and a view outside its projection's domain is no pair's. The lock's
 //! `[compare]` section holds each pair verdict as a `[[compare.pair]]` row after its
-//! `[[compare.verdict]]` rows ([`pair_rows`]); a pair whose side's run gave no answer keeps its
-//! recorded row, as the rows of that run do ([`kept_pairs`]).
+//! `[[compare.verdict]]` rows ([`pair_rows`]); a pair whose side's run gave no answer, or whose
+//! definition run the clock stopped, keeps its recorded row, as the rows of that run do, but where
+//! it now disagrees, which no host can change ([`kept_pairs`]).
 
 use super::{
     AnswerRefusals, AnswersQuestion, Judged, NotCompared, PAIR_DIFFERENCE_FORMAT, RefusalJudged,
@@ -545,7 +546,10 @@ fn recorded_pairs(recorded: Option<&toml::Table>) -> Vec<Value> {
 /// The pair rows the lock section holds after a run: each live row ([`pair_rows`]), but the
 /// recorded row of a pair one of whose (implementation, program) rows rests on a run that gave no
 /// answer (`undecided`, [`super::keep`]): no verdict of it was decided on this host, so none can
-/// contradict the record. A pair with no recorded row has its live row.
+/// contradict the record. A live `disagree` is the exception: both sides answered and differ,
+/// which holds against any side of the definition another host's run gives (that side only turns
+/// an `agree` into `both-differ-from-definition`), so it is decided and replaces the record. A
+/// pair with no recorded row has its live row.
 pub(super) fn kept_pairs(
     recorded: Option<&toml::Table>,
     document: &Value,
@@ -562,7 +566,12 @@ pub(super) fn kept_pairs(
                     program.clone(),
                 ))
             });
-            if rests && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live)) {
+            // A live `disagree` is decided whatever the host: both sides answered, and two answers
+            // that differ differ against every definition side, so it is never kept over.
+            if rests
+                && live["verdict"] != "disagree"
+                && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live))
+            {
                 let mut row = row.clone();
                 if let Some(members) = row.as_object_mut() {
                     members.retain(|key, _| live.get(key).is_some());
