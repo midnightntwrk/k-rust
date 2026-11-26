@@ -30,15 +30,17 @@ inductive HexBytes : List Char → List Char → Prop where
 
 /-- The conversions between Bytes and String on KCore's byte and code-point carriers. -/
 structure BytesConvLaws (H : HookParams) : Prop where
-  /-- Copying bytes into a string preserves each byte's code point (domains.md:2087–2094). -/
-  bytes2String : ∀ (bs : List Char), (∀ c ∈ bs, c.toNat < 256) → H.app 307 [bytesV bs] = some (strV bs)
+  /-- Bytes2String returns a String for every Bytes value (domains.md:2087–2094).
+  K's text leaves the encoding unspecified, and no catalogue entry has ruled on it yet. -/
+  bytes2String : ∀ (bs : List Char), (∀ c ∈ bs, c.toNat < 256) → ∃ cs,
+    H.app 307 [bytesV bs] = some (strV cs)
   /-- Each byte has its two-digit hexadecimal encoding (domains.md:2089–2095). -/
   bytes2Hex : ∀ (bs : List Char), (∀ c ∈ bs, c.toNat < 256) → ∃ digits,
     H.app 308 [bytesV bs] = some (strV digits) ∧ HexBytes bs digits
-  /-- String2Bytes returns Bytes for every string and copies its contents when each code point fits a byte
-  (domains.md:2087–2096). -/
+  /-- String2Bytes returns a Bytes value for every String (domains.md:2087–2096).
+  K's text leaves the encoding unspecified, and no catalogue entry has ruled on it yet. -/
   string2Bytes : ∀ cs, ∃ bs, H.app 309 [strV cs] = some (bytesV bs) ∧
-    (∀ c ∈ bs, c.toNat < 256) ∧ ((∀ c ∈ cs, c.toNat < 256) → bs = cs)
+    ∀ c ∈ bs, c.toNat < 256
 
 /-- Ground application of Int2BytesNoLen at one of the two byte orders and signednesses. -/
 def int2BytesNoLenApp (H : HookParams) (i : Int) (bigEndian signed : Bool) : Option GroundTerm :=
@@ -115,7 +117,7 @@ private theorem stringBufferLaws_witness : StringBufferLaws bytesWitness where
   copy _ := rfl
 
 private theorem bytesConvLaws_witness : BytesConvLaws bytesWitness where
-  bytes2String _ _ := rfl
+  bytes2String bs _ := ⟨bs, rfl⟩
   bytes2Hex bs _ := by
     refine ⟨hexDigits bs, ?_, hexDigits_spec bs⟩
     change some (strV (hexDigits (String.ofList bs).toList)) = _
@@ -125,8 +127,8 @@ private theorem bytesConvLaws_witness : BytesConvLaws bytesWitness where
       then (String.ofList cs).toList else [])) = some (bytesV bs) ∧ _
     rw [String.toList_ofList]
     by_cases h : ∀ c ∈ cs, c.toNat < 256
-    · exact ⟨cs, by rw [ite_eq_left h], h, fun _ => rfl⟩
-    · exact ⟨[], by rw [ite_eq_right h], by simp, fun hc => (h hc).elim⟩
+    · exact ⟨cs, by rw [ite_eq_left h], h⟩
+    · exact ⟨[], by rw [ite_eq_right h], by simp⟩
 
 private theorem int2BytesNoLenApp_witness (i : Int) (be signed : Bool) :
     int2BytesNoLenApp bytesWitness i be signed = intBytesValue i be signed := by
