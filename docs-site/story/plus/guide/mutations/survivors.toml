@@ -10,6 +10,7 @@ misunderstanding = "passes one instead of n to the recursive call"
 [[mutation]]
 id = "swap"
 misunderstanding = "swaps the arguments of the recursive call; plus is commutative, so this is an equivalent mutant"
+expect = "survive"
 
   [[mutation.edit]]
   rule = "plus_succ"

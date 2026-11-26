@@ -4482,7 +4482,8 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
     }
 
     /// With every program's result cached, `check` warns of an edited rule no comparable
-    /// program witnesses; `run` exits 2 when a selected mutation is invalid. Under Z3 the result
+    /// program witnesses; `run` exits 2 when a selected mutation is invalid, and 1 without it,
+    /// since the unwitnessed rule's mutation is an unaccounted survivor. Under Z3 the result
     /// cache is off, so no program has a record and the warning is never given.
     #[test]
     #[ignore = "kink"]
@@ -4534,7 +4535,14 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 ..RunOptions::default()
             },
         );
-        assert_eq!(status, EXIT_YES, "{document:#}");
+        // Without the invalid mutation the run is judged: the unwitnessed rule's mutation
+        // survives, and nothing accounts for it (1).
+        assert_eq!(status, EXIT_NO, "{document:#}");
+        assert_eq!(
+            document["expectations"]["unaccounted"],
+            serde_json::json!(["mul-becomes-add"]),
+            "{document:#}"
+        );
     }
 
     /// The check document of the test above once every program's result is cached: the coverage

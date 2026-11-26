@@ -579,6 +579,8 @@ fn a_run_reports_its_progress_on_stderr() {
     let binary = env!("CARGO_BIN_EXE_kink-flow");
     let run = |test: &str, progress: bool| {
         let dir = fixture("calc", test);
+        // The list's one survivor is a control: the run exits 0 and stderr holds progress alone.
+        flow_support::calc_control(&dir);
         let mut command = Command::new(binary);
         command
             .arg("run")

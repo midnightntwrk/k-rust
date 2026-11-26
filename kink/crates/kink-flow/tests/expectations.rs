@@ -606,6 +606,9 @@ mod kink_tier {
                     "holds": [],
                     "does-not-hold": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                     "inconclusive": [],
+                    "unaccounted": [],
+                    "waived": [],
+                    "lapsed": [],
                     "unchecked": ["add-unbound"],
                 }),
                 "{round}"
@@ -713,6 +716,9 @@ mod kink_tier {
                 "holds": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                 "does-not-hold": [],
                 "inconclusive": [],
+                "unaccounted": [],
+                "waived": [],
+                "lapsed": [],
                 "unchecked": [],
             })
         );
@@ -750,7 +756,8 @@ mod kink_tier {
 
     /// Every expectation of the list is right: `run` exits 0 and prints no expectation line, the
     /// control's `survived` row asks nothing, the equivalent control is met and vacuous, and the lock
-    /// is byte for byte the lock of the same list without any `expect`.
+    /// is byte for byte the lock of the same list without any `expect` (whose survivor is
+    /// unaccounted, so that run exits 1).
     #[test]
     #[ignore = "kink"]
     fn met_expectations_leave_the_run_and_its_lock_unchanged() {
@@ -781,6 +788,9 @@ mod kink_tier {
                 "holds": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                 "does-not-hold": [],
                 "inconclusive": [],
+                "unaccounted": [],
+                "waived": [],
+                "lapsed": [],
                 "unchecked": [],
             })
         );
@@ -796,10 +806,29 @@ mod kink_tier {
             "{}",
             rows[2]
         );
+        // Without `expect` every mutation is held to be killed: the survivor is unaccounted and
+        // the run exits 1 on it, the equivalent mutant's implied expectation holds, and neither
+        // moves the lock.
         let (status, document, stderr, _) =
             binary(&dir, "run", &["PLAIN.toml", "--lock", "plain.lock"]);
-        assert_eq!(status, code(EXIT_YES), "{stderr}");
-        assert_eq!(document["mutations"][1]["expectation"], Value::Null);
+        assert_eq!(status, code(EXIT_NO), "{stderr}");
+        assert!(
+            stderr.contains(
+                "kink-flow: mutation add-commutes: survived, and no expectation or waiver accounts \
+                 for it: "
+            ),
+            "{stderr}"
+        );
+        assert_eq!(
+            document["expectations"]["unaccounted"],
+            json!(["add-commutes"])
+        );
+        assert_eq!(document["mutations"][1]["expectation"]["implied"], true);
+        assert_eq!(
+            document["mutations"][1]["expectation"]["verdict"],
+            "does-not-hold"
+        );
+        assert_eq!(document["mutations"][2]["expectation"]["verdict"], "holds");
         assert_eq!(
             fs::read(dir.join("expect.lock")).unwrap(),
             fs::read(dir.join("plain.lock")).unwrap()

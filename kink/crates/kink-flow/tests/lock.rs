@@ -589,6 +589,8 @@ mod kink_tier {
     #[ignore = "kink"]
     fn full_and_first_kill_write_one_lock() {
         let manifest = calc("one-lock", &CALC);
+        // The list's one survivor is a control, so a run's status is its lock's.
+        flow_support::calc_control(manifest.parent().unwrap());
         let lock = lock_of(&manifest);
         fs::write(&lock, lock_with(&[("add-becomes-sub", "nested")])).unwrap();
         let first = locked_run(&manifest);
@@ -707,6 +709,8 @@ mod kink_tier {
     #[ignore = "kink"]
     fn locked() {
         let manifest = calc("locked", &CALC);
+        // The list's one survivor is a control, so an unchanged lock exits 0 and a stale one 1.
+        flow_support::calc_control(manifest.parent().unwrap());
         let lock = lock_of(&manifest);
         let locked = || RunOptions {
             locked: true,

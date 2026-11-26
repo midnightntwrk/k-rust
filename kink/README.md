@@ -352,12 +352,13 @@ misunderstanding = "correlated: + multiplies and * adds"
 
 Run the kill search:
 
-<!-- example: run -->
+<!-- example: run 1 -->
 ```sh
 kink-flow run FLOW.toml MUTATIONS.toml
 ```
 
-Three mutations are killed; `2 * 2` equals `2 + 2`, and the one product `operands` computes is `2 * 2` too, so `mul-becomes-add` survives:
+Three mutations are killed; `2 * 2` equals `2 + 2`, and the one product `operands` computes is `2 * 2` too, so `mul-becomes-add` survives.
+It exits 1: the survivor is unaccounted; kill it, mark it equivalent with `expect = "survive"`, or waive it with a citation (kink-flow README, "Every survivor is accounted for"):
 
 <!-- example: output /survivors -->
 ```json
@@ -396,9 +397,9 @@ Every program agreed with the baseline on both oracle slots, the exit stop and t
  "slots": {"exit-stop": {"outcome": "agree"}, "whole-term": {"outcome": "agree"}}}
 ```
 
-`kink-flow report` prints the same document again, from `.kink-flow/report.json`:
+`kink-flow report` prints the same document again, from `.kink-flow/report.json`, and exits as the run did (1):
 
-<!-- example: run -->
+<!-- example: run 1 -->
 ```sh
 kink-flow report FLOW.toml
 ```

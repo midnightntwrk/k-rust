@@ -116,6 +116,9 @@ On the introduction's four cases, two of the guide's mutations survive:
 // [!include ~/snippets/outputs/mutation-testing-run-before.txt]
 ```
 
+`run` exits 1: `survivors/one` is unaccounted, a survivor that no expectation and no waiver explains. Kill it, mark it equivalent with `expect = "survive"`, or waive it with a citation (step 4).
+`survivors/swap` survives too, as its `expect = "survive"` claims, so it is accounted for.
+
 `--full` names every case that kills a mutation (`killed_by`).
 Without it each killed mutation names one killer, the one `kink.lock` records while it still kills, else the first killing case in the search's order (the cases that reach an edited rule first, then the rest, each in `FLOW.toml`'s order), and `run` stops there; `--full` names that same killer.
 The rendering gives each mutation's `id`, `status`, a killed mutation's `killer` and, with `--full`, its `killed_by`; the JSON document, the default output, also gives each mutation's `witnesses`, `reason` and `action` (`mutations[].witnesses`, `mutations[].reason`, `mutations[].action`), and each case's outcome on the mutant with its `cause` (`mutations[].executed[].cause`).
@@ -147,7 +150,8 @@ In your own package, add the case to the corpus you ran: a run again then reuses
 `survivors/swap` swaps the arguments of the recursive call.
 `plus` is commutative, so the mutant computes the same sum on every input, and no case can kill it.
 Its status stays `survived`: the status `equivalent` is only that of a mutant kink shows to be the specification, by its compiling to the specification's own executable definition or by its edits adding only conditions that hold of every value, and kink shows neither here.
-Drop it, or keep it with that argument written in its `misunderstanding`, as the guide's file does.
+Drop it, or keep it with that argument written in its `misunderstanding` and `expect = "survive"`, as the guide's file does: it is then a control, which accounts for its survival, so once `t5` kills `survivors/one` the run exits 0.
+A survivor the corpus should kill but cannot yet, for a reason the catalogue rules on, is waived instead, in `FLOW.toml`: `[[waiver]] check = "mutation"`, naming the mutation, citing what the waiver rests on, with its reason and optionally the `ticket` that will kill it. The waiver lapses, and `run` exits 1 asking you to drop it, once a case kills the mutation.
 
 ### 5. Commit, and check in CI
 
@@ -253,8 +257,8 @@ A constant used in several places means every sentence that uses it is edited.
 
 One misunderstanding can have more than one K text, for example swapping two patterns or swapping their results.
 kink judges behavior, so either form is right.
-A mutation that no case can kill, such as `survivors/swap`, survives every case, and its status stays `survived`: say why in its `misunderstanding`, or drop it.
-To keep it as a control, also give it `expect = "survive"`: `run` then exits 1 and names it on stderr when a case kills it, and 3 when its status is `timeout` or `unknown`, which does not confirm it; `expect = "kill"` states the opposite claim, that the corpus must kill the mutation.
+A mutation that no case can kill, such as `survivors/swap`, survives every case, and its status stays `survived`; until it is accounted for, `run` exits 1 on it. Say why in its `misunderstanding` and give it `expect = "survive"`, or drop it.
+With `expect = "survive"` the mutation is a control: `run` exits 1 and names it on stderr when a case kills it, and 3 when its status is `timeout` or `unknown`, which does not confirm it; `expect = "kill"` states the opposite claim, that the corpus must kill the mutation.
 The status `equivalent` is narrower: it is that of a mutant kink shows to be the specification.
 krs's and kink's `no-change` refuse at `check` an edit whose rule loads to the same sentence (a renamed variable, added brackets, a literal `requires true`).
 A `requires` that holds of every value but is written otherwise loads to another sentence, so `check` accepts it.
@@ -313,9 +317,9 @@ kink refuses it rather than guess another anchor, since a respelled text need no
 
 | status | meaning | what to do | exit status |
 | --- | --- | --- | --- |
-| `killed` | some case's result differs on the mutant | nothing; under `expect = "survive"`, fix the definition or the expectation | 0 (1 under `expect = "survive"`) |
-| `survived` | every case ran to a comparable result and agreed | write a case that reaches the edited rule and whose result the edit changes (the row's `witnesses` are the cases whose coverage reaches a rule the mutation edits, whatever the mutant then does; a definedness claim kink drops from the mutant, such as `plus`'s `total` in `removed_claims`, adds none through coverage; an edit of an equation's pattern or of one of its attributes is witnessed by every case, and `witnesses_global` says so, since a changed pattern can match terms no case's run tried), or argue that no case can kill it, which leaves it `survived`, and keep it as a control with `expect = "survive"` | 0 (1 under `expect = "kill"`) |
-| `equivalent` | kink shows the mutant to be the specification: it compiles to the specification's own executable definition, or each edit only adds to an equation's `requires` a condition that holds of every value, such as `isNat ( N:Nat )` (reason `valid-condition`) | drop or change the mutation | 0 |
+| `killed` | some case's result differs on the mutant | nothing; under `expect = "survive"`, fix the definition or the expectation; under a mutation waiver, drop the waiver | 0 (1 under `expect = "survive"`, or a mutation waiver, which has lapsed) |
+| `survived` | every case ran to a comparable result and agreed | write a case that reaches the edited rule and whose result the edit changes (the row's `witnesses` are the cases whose coverage reaches a rule the mutation edits, whatever the mutant then does; a definedness claim kink drops from the mutant, such as `plus`'s `total` in `removed_claims`, adds none through coverage; an edit of an equation's pattern or of one of its attributes is witnessed by every case, and `witnesses_global` says so, since a changed pattern can match terms no case's run tried), or argue that no case can kill it, which leaves it `survived`, and keep it as a control with `expect = "survive"`; or, where the corpus should kill it and cannot yet, waive it (`[[waiver]] check = "mutation"`) | 1 while unaccounted; 0 under `expect = "survive"` or a mutation waiver |
+| `equivalent` | kink shows the mutant to be the specification: it compiles to the specification's own executable definition, or each edit only adds to an equation's `requires` a condition that holds of every value, such as `isNat ( N:Nat )` (reason `valid-condition`) | drop or change the mutation | 0 (1 under `expect = "kill"`, or a mutation waiver, which has lapsed) |
 | `unkillable` | the edit only weakens the specification: it deletes equations, or narrows an equation's pattern or `requires`, such as `plus ( s ( M:Nat ) , s ( N:Nat ) ) => s ( plus ( M:Nat , s ( N:Nat ) ) )` for `plus_succ`; narrowing a rewrite rule is no weakening, since a configuration no rule rewrites is an end, so such a mutation runs and can be killed | nothing is run; to test the misunderstanding, write what it gives on the inputs the narrowed equation no longer covers, as a replacement | 0 |
 | `invalid-mutation` | the mutation does not resolve, or krs refuses it (in `check`'s document, `outcome` `refused`) | `check` names the reason and the next step | 2 |
 | `not-admitted` | kink cannot judge the mutant: it does not compile, or its equations are inconsistent (`inconsistent-mutant`) | fix the edit | 2 |

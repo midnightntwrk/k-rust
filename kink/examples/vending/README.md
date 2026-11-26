@@ -237,11 +237,12 @@ kink-flow check FLOW.toml --mutations MUTATIONS.toml
 
 ## 4. `run --full`: the kill matrix, under each projection
 
-<!-- example: run -->
+<!-- example: run 1 -->
 ```sh
 kink-flow run FLOW.toml MUTATIONS.toml --full
 ```
 
+It exits 1: one mutation, `refund-keeps-credit`, survives, and nothing accounts for it (see the rows below).
 `--full` runs every comparable case on every mutation instead of stopping at the first kill, so each row lists every killer (`killed_by`) and the document holds the matrix.
 A row's own status is the search's, which compares the union of the cells the projections need: `till` names `<credit>` and `<vended>`, and `session` needs every cell, since a run's acceptance is the class of its end, which the declared ends' functions read from the end's cells. So the search compares the whole configuration (`whole-term`):
 
@@ -304,7 +305,7 @@ Row by row, from the edit and the cases:
 - `buy-forgets-count` leaves `<vended>` at 0 after a sale. Every session still ends where it did, so `session` agrees on every case of its domain (survived), and `till` sees `<vended>` 0 against 1 in `cases/exact.toml` (killed).
 - `refund-needs-credit` gives a refund of no credit no rule, so `cases/exact.toml` (`refund` at a credit of 0) ends at `refund`. That end is of neither declared class, a gap, and since the flow declares a `finished` end a gap is a rejection: the specification accepts the session and the mutant rejects it (killed under `session`). Its credit and items sold are those of the specification's end, so `till` survives.
 - `buy-needs-surplus` and `buy-guard-dropped` move both the acceptance and the till: killed under both.
-- `refund-keeps-credit` survives: the only refund of the corpus is of a credit of 0, where clearing the credit and keeping it agree. Step 5 finds a case that kills it.
+- `refund-keeps-credit` survives: the only refund of the corpus is of a credit of 0, where clearing the credit and keeping it agree. It states no `expect` and no waiver names it, so it is unaccounted, and that is why the run exits 1 (kink-flow's README, "Every survivor is accounted for"). To account for it, kill it with a case, mark it equivalent with `expect = "survive"`, or waive it with a citation. Step 5 finds a case that kills it.
 - `slug-always-returned` deletes the rule that keeps a slug, so `cases/slug.toml` has only its refused end. That case is the only one that runs a slug, and `session`'s domain leaves it out, so no case of that domain can tell the mutant apart (survived under `session`); `till` compares the sets of ends and sees one end where the specification has two (killed).
 - The grammar row is killed by the parse negative, direction `mutant-accepts`: the mutant's grammar parses `coin 2 buy 2` (as `coin 2 ; buy 2`), and the mutant's run alone of it (`killer_source` `alone`; the specification has no run of a text it does not parse) ends at an end where `served` holds, so the mutant accepts a text the specification rejects. A verdict decided by acceptance alone holds under every projection whose domain holds the case.
 
@@ -320,7 +321,8 @@ expect = { session = "survive", till = "kill" }
 <!-- example: output /expectations -->
 ```json
 {"holds": ["buy-forgets-count", "refund-needs-credit", "buy-needs-surplus"],
- "does-not-hold": [], "inconclusive": [], "unchecked": []}
+ "does-not-hold": [], "inconclusive": [], "unaccounted": ["refund-keeps-credit"],
+ "waived": [], "lapsed": [], "unchecked": []}
 ```
 
 The counts per projection, and the matrix of the comparable cases (a case is the sole killer of a mutation no other case kills):

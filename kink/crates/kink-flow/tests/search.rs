@@ -390,6 +390,8 @@ mod kink_tier {
     #[ignore = "kink"]
     fn a_program_rejected_before_it_runs_is_never_run_on_a_mutant() {
         let dir = fixture("calc", "rejected");
+        // The list's one survivor is a control, so the run's status is its verdicts' (0).
+        flow_support::calc_control(&dir);
         let manifest = dir.join("FLOW.toml");
         let text = fs::read_to_string(&manifest).unwrap();
         let (head, programs) = text.split_once("[[program]]").unwrap();
