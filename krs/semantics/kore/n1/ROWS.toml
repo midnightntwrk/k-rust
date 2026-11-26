@@ -1,0 +1,610 @@
+# N1's hand rows (README.md beside this file): the grammar rows and the validity rows of the universe
+# ledger, written from haskell-backend/docs/kore-syntax.md (K 7.1.337), and the attribute names of
+# user_manual.md's Attribute Index. The attribute-key rows are not here: n1.ts generates them.
+#
+# A row: `id`, `group` (grammar | validity), `family`, `construct` (a label, not a pattern),
+# `locator` (kore-syntax.md:LINES), and what ties entries to it:
+#   tags        the binding's JSON tags (kore::json) whose occurrence in an entry's sentences ties it;
+#   kinds       sentence kinds: the binding's sentence tag, with Sort and Symbol split by `hooked`
+#               into HookedSort and HookedSymbol;
+#   structure   "definition", "module" or "attributes": a hand-written KORE text has the first two;
+#               "attributes" ties an entry any of whose sentences carries an attribute;
+#   conditions  the binding's validity condition names (validity()'s `condition`) of this row;
+#   entries     hand ties, by entry id, where no computed fact ties the row. No entry.toml is edited.
+# A validity row's `state` is "ruled refusal": its entries rule that a text failing it is refused.
+# Every other row's state is computed by n1.ts (README.md, "State").
+
+# Pattern forms, kore-syntax.md:161-213.
+[[row]]
+id = "g-pattern-element-variable"
+group = "grammar"
+family = "pattern"
+construct = "element variable"
+locator = "kore-syntax.md:171-176"
+tags = ["EVar"]
+
+[[row]]
+id = "g-pattern-set-variable"
+group = "grammar"
+family = "pattern"
+construct = "set variable"
+locator = "kore-syntax.md:171-179"
+tags = ["SVar"]
+
+[[row]]
+id = "g-pattern-application"
+group = "grammar"
+family = "pattern"
+construct = "application"
+locator = "kore-syntax.md:181-182"
+tags = ["App"]
+
+[[row]]
+id = "g-pattern-string-literal"
+group = "grammar"
+family = "pattern"
+construct = "string literal"
+locator = "kore-syntax.md:166, 17-29"
+tags = ["String"]
+
+[[row]]
+id = "g-pattern-top"
+group = "grammar"
+family = "pattern"
+construct = "top"
+locator = "kore-syntax.md:187"
+tags = ["Top"]
+
+[[row]]
+id = "g-pattern-bottom"
+group = "grammar"
+family = "pattern"
+construct = "bottom"
+locator = "kore-syntax.md:188"
+tags = ["Bottom"]
+
+[[row]]
+id = "g-pattern-not"
+group = "grammar"
+family = "pattern"
+construct = "not"
+locator = "kore-syntax.md:189"
+tags = ["Not"]
+
+[[row]]
+id = "g-pattern-and"
+group = "grammar"
+family = "pattern"
+construct = "and"
+locator = "kore-syntax.md:190"
+tags = ["And"]
+
+[[row]]
+id = "g-pattern-or"
+group = "grammar"
+family = "pattern"
+construct = "or"
+locator = "kore-syntax.md:191"
+tags = ["Or"]
+
+[[row]]
+id = "g-pattern-implies"
+group = "grammar"
+family = "pattern"
+construct = "implies"
+locator = "kore-syntax.md:192"
+tags = ["Implies"]
+
+[[row]]
+id = "g-pattern-iff"
+group = "grammar"
+family = "pattern"
+construct = "iff"
+locator = "kore-syntax.md:193"
+tags = ["Iff"]
+
+[[row]]
+id = "g-pattern-exists"
+group = "grammar"
+family = "pattern"
+construct = "exists"
+locator = "kore-syntax.md:195"
+tags = ["Exists"]
+
+[[row]]
+id = "g-pattern-forall"
+group = "grammar"
+family = "pattern"
+construct = "forall"
+locator = "kore-syntax.md:196-197"
+tags = ["Forall"]
+
+[[row]]
+id = "g-pattern-mu"
+group = "grammar"
+family = "pattern"
+construct = "mu"
+locator = "kore-syntax.md:199"
+tags = ["Mu"]
+
+[[row]]
+id = "g-pattern-nu"
+group = "grammar"
+family = "pattern"
+construct = "nu"
+locator = "kore-syntax.md:200"
+tags = ["Nu"]
+
+[[row]]
+id = "g-pattern-ceil"
+group = "grammar"
+family = "pattern"
+construct = "ceil"
+locator = "kore-syntax.md:202"
+tags = ["Ceil"]
+
+[[row]]
+id = "g-pattern-floor"
+group = "grammar"
+family = "pattern"
+construct = "floor"
+locator = "kore-syntax.md:203"
+tags = ["Floor"]
+
+[[row]]
+id = "g-pattern-equals"
+group = "grammar"
+family = "pattern"
+construct = "equals"
+locator = "kore-syntax.md:204"
+tags = ["Equals"]
+
+[[row]]
+id = "g-pattern-in"
+group = "grammar"
+family = "pattern"
+construct = "in"
+locator = "kore-syntax.md:205"
+tags = ["In"]
+
+[[row]]
+id = "g-pattern-next"
+group = "grammar"
+family = "pattern"
+construct = "next"
+locator = "kore-syntax.md:207"
+tags = ["Next"]
+
+[[row]]
+id = "g-pattern-rewrites"
+group = "grammar"
+family = "pattern"
+construct = "rewrites"
+locator = "kore-syntax.md:208"
+tags = ["Rewrites"]
+
+[[row]]
+id = "g-pattern-dv"
+group = "grammar"
+family = "pattern"
+construct = "domain value"
+locator = "kore-syntax.md:210"
+tags = ["DV"]
+
+[[row]]
+id = "g-pattern-left-assoc"
+group = "grammar"
+family = "pattern"
+construct = "left-assoc"
+locator = "kore-syntax.md:212, 216-219"
+tags = ["LeftAssoc"]
+
+[[row]]
+id = "g-pattern-right-assoc"
+group = "grammar"
+family = "pattern"
+construct = "right-assoc"
+locator = "kore-syntax.md:213, 216-219"
+tags = ["RightAssoc"]
+
+# Sorts, kore-syntax.md:140-157.
+[[row]]
+id = "g-sort-variable"
+group = "grammar"
+family = "sort"
+construct = "sort variable"
+locator = "kore-syntax.md:146, 152-156"
+tags = ["SortVar"]
+
+[[row]]
+id = "g-sort-application"
+group = "grammar"
+family = "sort"
+construct = "sort constructor applied to sort parameters"
+locator = "kore-syntax.md:147-150"
+tags = ["SortApp"]
+
+# Sentences, kore-syntax.md:239-282.
+[[row]]
+id = "g-sentence-import"
+group = "grammar"
+family = "sentence"
+construct = "import"
+locator = "kore-syntax.md:246, 255-256"
+kinds = ["Import"]
+
+[[row]]
+id = "g-sentence-sort"
+group = "grammar"
+family = "sentence"
+construct = "sort"
+locator = "kore-syntax.md:247, 258-259"
+kinds = ["Sort"]
+
+[[row]]
+id = "g-sentence-hooked-sort"
+group = "grammar"
+family = "sentence"
+construct = "hooked-sort"
+locator = "kore-syntax.md:248, 261-262"
+kinds = ["HookedSort"]
+
+[[row]]
+id = "g-sentence-symbol"
+group = "grammar"
+family = "sentence"
+construct = "symbol"
+locator = "kore-syntax.md:249, 264-265"
+kinds = ["Symbol"]
+
+[[row]]
+id = "g-sentence-hooked-symbol"
+group = "grammar"
+family = "sentence"
+construct = "hooked-symbol"
+locator = "kore-syntax.md:250, 267-268"
+kinds = ["HookedSymbol"]
+
+[[row]]
+id = "g-sentence-alias"
+group = "grammar"
+family = "sentence"
+construct = "alias"
+locator = "kore-syntax.md:251, 270-271"
+kinds = ["Alias"]
+
+[[row]]
+id = "g-sentence-axiom"
+group = "grammar"
+family = "sentence"
+construct = "axiom"
+locator = "kore-syntax.md:252, 273-274"
+kinds = ["Axiom"]
+
+[[row]]
+id = "g-sentence-claim"
+group = "grammar"
+family = "sentence"
+construct = "claim"
+locator = "kore-syntax.md:253, 276-277"
+kinds = ["Claim"]
+
+# Attributes, definition and modules, kore-syntax.md:221-237, 284-297.
+[[row]]
+id = "g-attributes"
+group = "grammar"
+family = "attributes"
+construct = "attribute list"
+locator = "kore-syntax.md:231-237"
+structure = "attributes"
+
+[[row]]
+id = "g-definition"
+group = "grammar"
+family = "definition"
+construct = "definition"
+locator = "kore-syntax.md:286-290, 295-296"
+structure = "definition"
+
+[[row]]
+id = "g-module"
+group = "grammar"
+family = "definition"
+construct = "module"
+locator = "kore-syntax.md:292-293"
+structure = "module"
+
+# String-literal escapes, kore-syntax.md:31-77. The binding gives a literal's decoded value, so no
+# computed fact sees an escape; hand ties were not sought, so each row is untied.
+[[row]]
+id = "g-escape-tab"
+group = "grammar"
+family = "lexical"
+construct = "escape \\t"
+locator = "kore-syntax.md:42-43"
+
+[[row]]
+id = "g-escape-line-feed"
+group = "grammar"
+family = "lexical"
+construct = "escape \\n"
+locator = "kore-syntax.md:46-47"
+
+[[row]]
+id = "g-escape-form-feed"
+group = "grammar"
+family = "lexical"
+construct = "escape \\f"
+locator = "kore-syntax.md:50-51"
+
+[[row]]
+id = "g-escape-carriage-return"
+group = "grammar"
+family = "lexical"
+construct = "escape \\r"
+locator = "kore-syntax.md:54-55"
+
+[[row]]
+id = "g-escape-double-quote"
+group = "grammar"
+family = "lexical"
+construct = "escape \\\""
+locator = "kore-syntax.md:58-59"
+
+[[row]]
+id = "g-escape-backslash"
+group = "grammar"
+family = "lexical"
+construct = "escape \\\\"
+locator = "kore-syntax.md:62-63"
+
+[[row]]
+id = "g-escape-8-bit"
+group = "grammar"
+family = "lexical"
+construct = "escape \\xhh"
+locator = "kore-syntax.md:66-67"
+
+[[row]]
+id = "g-escape-utf-16"
+group = "grammar"
+family = "lexical"
+construct = "escape \\uhhhh"
+locator = "kore-syntax.md:70-71, 33"
+
+[[row]]
+id = "g-escape-utf-32"
+group = "grammar"
+family = "lexical"
+construct = "escape \\Uhhhhhhhh"
+locator = "kore-syntax.md:74-75, 33-34"
+
+# Comments, kore-syntax.md:7-15. Hand ties: t106's text holds both forms (its lines 2 and 7-9).
+[[row]]
+id = "g-comment-line"
+group = "grammar"
+family = "lexical"
+construct = "line comment"
+locator = "kore-syntax.md:11"
+entries = ["t106-kore-comments"]
+
+[[row]]
+id = "g-comment-block"
+group = "grammar"
+family = "lexical"
+construct = "block comment (non-nested)"
+locator = "kore-syntax.md:12"
+entries = ["t106-kore-comments"]
+
+# Validity, kore-syntax.md:299-331: 13 definition conditions (condition 3 as two: one name per
+# declaration, and no name shared between categories) and 6 pattern conditions. The hand ties are
+# native/README.md:72-87's map.
+[[row]]
+id = "v-definition-1a"
+group = "validity"
+family = "definition"
+construct = "a sort variable used in a sentence appears in its sort variable list"
+locator = "kore-syntax.md:303-304"
+conditions = ["UnlistedSortVariable"]
+entries = ["t418-variable-binding"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-1b"
+group = "validity"
+family = "definition"
+construct = "a sentence's sort variable list has no duplicate"
+locator = "kore-syntax.md:303, 305"
+conditions = ["RepeatedSortVariable"]
+entries = ["t414-duplicate-declaration"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-2a"
+group = "validity"
+family = "definition"
+construct = "a symbol's or alias's sort parameters are distinct sort variables"
+locator = "kore-syntax.md:306-307"
+conditions = ["DeclarationParameters"]
+entries = ["t414-duplicate-declaration"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-2b"
+group = "validity"
+family = "definition"
+construct = "a symbol's or alias's argument and result sorts are declared in scope"
+locator = "kore-syntax.md:306, 308, 320"
+conditions = ["DeclarationSortNotInScope"]
+entries = ["t416-undeclared-in-scope"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-3-unique"
+group = "validity"
+family = "definition"
+construct = "no sort, symbol or alias is declared more than once"
+locator = "kore-syntax.md:309"
+conditions = ["DifferingDuplicate", "IdenticalDuplicate"]
+entries = ["t414-duplicate-declaration"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-3-categories"
+group = "validity"
+family = "definition"
+construct = "no name is shared between categories"
+locator = "kore-syntax.md:309"
+conditions = ["NameSharedAcrossCategories", "NameSharedBySymbolAndAlias"]
+entries = ["t414-duplicate-declaration"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-4a"
+group = "validity"
+family = "definition"
+construct = "an alias's left-hand variables are distinct"
+locator = "kore-syntax.md:310-311"
+conditions = ["AliasLeftVariables"]
+entries = ["t419-alias-sentence"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-4b"
+group = "validity"
+family = "definition"
+construct = "an alias's left-hand variables agree in number and sort with its declaration"
+locator = "kore-syntax.md:310, 312"
+conditions = ["AliasLeftSignature"]
+entries = ["t419-alias-sentence"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-4c"
+group = "validity"
+family = "definition"
+construct = "an alias's pattern is valid and of its declared result sort"
+locator = "kore-syntax.md:310, 313"
+conditions = ["AliasResultSort"]
+entries = ["t419-alias-sentence"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-4d"
+group = "validity"
+family = "definition"
+construct = "an alias's pattern has no free variable but the declared ones"
+locator = "kore-syntax.md:310, 314"
+conditions = ["AliasFreeVariable"]
+entries = ["t419-alias-sentence"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-5"
+group = "validity"
+family = "definition"
+construct = "module names are unique"
+locator = "kore-syntax.md:315"
+conditions = ["DuplicateModule"]
+entries = ["t414-duplicate-declaration"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-6a"
+group = "validity"
+family = "definition"
+construct = "an imported module appears earlier in the definition"
+locator = "kore-syntax.md:316-317"
+conditions = ["ImportUndefined", "ImportNotEarlier"]
+entries = ["t415-import-order"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-definition-6b"
+group = "validity"
+family = "definition"
+construct = "an import precedes every non-import sentence of its module"
+locator = "kore-syntax.md:316, 318"
+conditions = ["ImportAfterDeclaration"]
+entries = ["t415-import-order"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-pattern-1a"
+group = "validity"
+family = "pattern"
+construct = "an application's number of sort parameters agrees with the declaration"
+locator = "kore-syntax.md:325-326"
+conditions = ["SortArgumentCount"]
+entries = ["t412-ill-sorted-application"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-pattern-1b"
+group = "validity"
+family = "pattern"
+construct = "an application's arguments agree in number and sort with the declaration"
+locator = "kore-syntax.md:325, 327"
+conditions = ["ArgumentCount", "ArgumentSort"]
+entries = ["t412-ill-sorted-application"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-pattern-2"
+group = "validity"
+family = "pattern"
+construct = "an occurrence of a sort has its declaration's number of parameters"
+locator = "kore-syntax.md:328"
+conditions = ["SortArity"]
+entries = ["t412-ill-sorted-application"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-pattern-3"
+group = "validity"
+family = "pattern"
+construct = "every sort, symbol and alias is declared before it is used"
+locator = "kore-syntax.md:329"
+conditions = ["UndeclaredSort", "UndeclaredHead"]
+entries = ["t417-undeclared-use"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-pattern-4"
+group = "validity"
+family = "pattern"
+construct = "a matching-logic pattern's arguments have its argument sort"
+locator = "kore-syntax.md:330"
+conditions = ["OperandSort"]
+entries = ["t412-ill-sorted-application"]
+state = "ruled refusal"
+
+[[row]]
+id = "v-pattern-5"
+group = "validity"
+family = "pattern"
+construct = "a binder's variable agrees in sort with its free occurrences in the body"
+locator = "kore-syntax.md:331"
+conditions = ["BinderSort"]
+entries = ["t418-variable-binding"]
+state = "ruled refusal"
+
+# The attribute names of user_manual.md's Attribute Index (:3031-3100) and Internal Attribute Index
+# (:3109-3123), each once, without its argument marker. n1.ts joins each by whole-value equality to
+# the binding's decoding (decodeKoreLabelNative) of the attribute keys it lists; a name no compiled
+# text carries goes to the uncovered list (frontend-only attributes such as bracket land there too).
+[manual]
+locator = "docs/user_manual.md:3024-3123 (K 7.1.337)"
+attributes = [
+  "alias-rec", "alias", "all-path", "anywhere", "applyPriority", "avoid", "binder", "bracket",
+  "color", "colors", "concrete", "context", "deprecated", "exit", "format", "freshGenerator",
+  "function", "group", "hook", "hybrid", "klabel", "left", "locations", "macro-rec", "macro", "memo",
+  "multiplicity", "non-assoc", "one-path", "overload", "owise", "prec", "prefer", "priority",
+  "private", "public", "result", "right", "seqstrict", "simplification", "smt-hook", "smtlib",
+  "smt-lemma", "strict", "symbolic", "symbol", "terminator-symbol", "token", "total", "trusted",
+  "type", "unboundVariables", "unused", "stream",
+]
+internal = [
+  "assoc", "comm", "digest", "idem", "unit", "userList", "predicate", "element", "bracketLabel",
+  "injective", "internal", "cool", "heat",
+]
