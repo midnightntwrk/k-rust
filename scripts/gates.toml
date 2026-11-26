@@ -590,7 +590,9 @@ command = "krs/semantics/kore/native/check-documents.sh"
 paths = [
   "@krust",
   '^crates/k-rust-napi/',
-  '^crates/k-rust-fuzz/(src/|Cargo\.toml$)',
+  # The binding's path dependencies outside [path-set.krust] (cargo tree -p k-rust-napi).
+  '^crates/k-rust-fuzz/(src/|build\.rs$|Cargo\.toml$)',
+  '^krs/crates/krs-unparse/(src/|Cargo\.toml$)',
   '^krs/semantics/kore/native/check-documents\.sh$',
   '^krs/semantics/kore/native/(controls|tools|n3)/',
   '^krs/semantics/kore/native/(MUTATIONS|PREMISES|kompiled)\.toml$',

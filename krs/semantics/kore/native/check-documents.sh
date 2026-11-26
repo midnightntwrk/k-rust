@@ -109,9 +109,15 @@ napi=("$binding/node_modules/.bin/napi" build --platform --manifest-path "$crate
   --js native.js --dts native.d.ts "${napi_z3[@]}")
 if [[ -n ${K_RUST_NAPI_NIXPKGS:-} ]]; then
   nixpkgs=$K_RUST_NAPI_NIXPKGS
-  glibc=$(nix eval --raw "$nixpkgs#glibc.outPath")
-  libstdcxx=$(nix eval --raw "$nixpkgs#stdenv.cc.cc.lib.outPath")
-  nix build --no-link "$nixpkgs#glibc" "$nixpkgs#stdenv.cc.cc.lib"
+  if ! glibc=$(nix eval --raw "$nixpkgs#glibc.outPath"); then
+    build_failed "nix eval of $nixpkgs's glibc"
+  fi
+  if ! libstdcxx=$(nix eval --raw "$nixpkgs#stdenv.cc.cc.lib.outPath"); then
+    build_failed "nix eval of $nixpkgs's libstdc++"
+  fi
+  if ! nix build --no-link "$nixpkgs#glibc" "$nixpkgs#stdenv.cc.cc.lib"; then
+    build_failed "nix build of $nixpkgs's glibc and libstdc++"
+  fi
   if ! (cd "$binding" && nix shell "$nixpkgs#gcc" -c env CC=cc CXX=c++ \
     RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-Wl,-rpath,$glibc/lib:$libstdcxx/lib" \
     "${napi[@]}"); then
