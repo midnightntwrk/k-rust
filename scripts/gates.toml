@@ -575,6 +575,32 @@ host = "human-uid"
 command = "krs/tests/gates.sh kwasm"
 paths = ["@krust", "@krs-native", "@krs-harness", "@krs-ports", '^krs/semantics/kwasm/', '^krs/tests/kwasm/']
 
+# The native kore.k flow's document checks (krs/semantics/kore/native/check-documents.sh): every
+# case document is the one its stated end and krust's kcompile of kore.k give (tools/expect.ts,
+# under bun and node), every mutation's premises are listed and every premise is broken
+# (tools/premises.ts), and N3.json and N1.json are current (n3.ts, n1.ts). It builds krust and a
+# debug napi binding into target/kore-native-documents, so krust's sources, the binding's crates,
+# and the documents and tools the checks read owe it. n1 and n3 also read the kompiled caches
+# under /artifacts (their READMEs), which no commit holds. A bun or node packaged by Nix needs
+# K_RUST_NAPI_NIXPKGS (the script's header).
+[[gate]]
+name = "kore-native-documents"
+run = "certification"
+command = "krs/semantics/kore/native/check-documents.sh"
+paths = [
+  "@krust",
+  '^crates/k-rust-napi/',
+  '^crates/k-rust-fuzz/(src/|Cargo\.toml$)',
+  '^krs/semantics/kore/native/check-documents\.sh$',
+  '^krs/semantics/kore/native/(controls|tools|n3)/',
+  '^krs/semantics/kore/native/(MUTATIONS|PREMISES|kompiled)\.toml$',
+  '^krs/semantics/kore/native/kore(-syntax)?\.k$',
+  '^krs/semantics/kore/n1/',
+  '^krs/semantics/kore/(texts|cases|malformed)/',
+  '^krs/semantics/kore/kompiled\.toml$',
+  '^krs/semantics/kore/tools/excerpt\.ts$',
+]
+
 # kink's test tiers (kink/scripts/kink-tier.py, kink/.config/kink-tiers.toml), in both solver
 # profiles: the Z3 profile (the kink packages' default features; Z3 acquired as for the other
 # gates, `KRUST_GATE_Z3=system` linking the Z3 the build environment provides) and the portable
