@@ -1,4 +1,4 @@
-import KcoreSpec.SpecConv
+import KcoreSpec.OwiseEntail
 import KcoreSpec.FaithfulTr
 import KcoreSpec.Kore.Build
 
@@ -41,5 +41,45 @@ theorem numericPremisesOverlap {M : Type} {I : Interpretation KoreAML.Sym M} (hD
   exact ⟨hw, fun h => (interp_sNot.mp (interp_sAnd.mp h).2).1 hw⟩
 
 #print axioms numericPremisesOverlap
+
+#check OwiseEntail.owiseEntailed_sound
+#print axioms OwiseEntail.owiseEntailed_sound
+
+private def conditional (predicate varName : String) : Kore.Pattern :=
+  let x := ev varName (srt "S")
+  .and R [.equals (srt "Bool") R (ap predicate [x]) (dv "Bool" "true"), argsConj 0 [("S", x)]]
+
+private def exclusionOf (predicate varName : String) : Kore.Pattern :=
+  .exist R (evar varName (srt "S")) (conditional predicate varName)
+
+/-- Two smaller clauses have different requires. In the owise case their exclusions
+are also in the written premise. Γ always generates them using its own binders. -/
+private def priorityText (owise : Bool) : Kore.Definition :=
+  let eqn := fun p attrs => equationAx "f" ["S"] "S" p (ap "v" []) (.top (srt "S")) attrs
+  let own := conditional "eligible" "X"
+  let xs := ["p", "q"].map fun pred => exclusionOf pred "Y"
+  let prem := if owise then .and R [.not R (anyOf xs), own] else own
+  let decl := fun n => symbolDecl n ["S"] "Bool" []
+  ⟨[], [⟨⟨⟨"M"⟩⟩, [.sort ⟨⟨⟨"SortS"⟩⟩, [], []⟩, .sort ⟨⟨⟨"SortBool"⟩⟩, [], []⟩,
+    symbolDecl "v" [] "S" [], symbolDecl "f" ["S"] "S" [attr "function"],
+    decl "p", decl "q", decl "eligible",
+    eqn (conditional "p" "X") [attrStr "priority" "40"],
+    eqn (conditional "q" "X") [attrStr "priority" "40"],
+    eqn prem (if owise then [attr "owise"] else [])], []⟩]⟩
+
+private def clauseItem (competitors : List String) : Item :=
+  let guard := Kore.Pattern.not R (anyOf (competitors.map fun pred => exclusionOf pred "V"))
+  let prem := Kore.Pattern.and R [guard, conditional "eligible" "V"]
+  match equationAx "f" ["S"] "S" prem (ap "v" []) (.top (srt "S")) [] with
+  | .axiom ax => trAxiom [] [] ⟨0, "kernel", ax⟩
+  | _ => ⟨"", "", [], .bottom⟩
+
+#eval show IO Unit from do
+  for owise in [true, false] do
+    let k := priorityText owise
+    unless OwiseEntail.owiseEntailed k (clauseItem ["q", "p"]) do
+      throw (IO.userError s!"missing certificate for owise={owise}")
+    if OwiseEntail.owiseEntailed k (clauseItem ["p"]) then
+      throw (IO.userError s!"accepted an exclusion missing q for owise={owise}")
 
 end OwiseEntailTest
