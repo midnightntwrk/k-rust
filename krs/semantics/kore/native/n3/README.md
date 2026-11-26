@@ -9,13 +9,14 @@ Its consumers are KCore's must-be-complete set (K7 and K9) and family 1 of HP an
 
 ## Source
 
-- **Text of record:** native/kompiled.toml's row `kore-k`, at pin `k-7.1.337-4a46d1231473`, key `3058e50c2472a26eaeabde1bd65b44f9253852e899bbbd23f8d4f7f461ad4c9c`.
+- **Text of record:** native/kompiled.toml's current row: the one row with id `kore-k` whose key is the file's top-level `current`. The table may also hold rows of earlier kore.k builds that a consumer pins by key; n3.ts reads none of them. N3.json's `source` records `selected = "current"`, the pin, the key and the definition's sha256.
+  Since L0-K9 (2026-11-26) that is pin `k-7.1.337-4a46d1231473`, key `90a4c0e3cfad4673023722d6f1ec313d7cd4400dceb63db47936dbc7a264dcd5`.
 - **Where it is read:** the reference kompile's `kompiled/definition.kore` in the kompiled cache, at `<root>/<pin>/<key>/`.
   `<root>` is the cache root, resolved as tools/excerpt.ts resolves it; `KK_KOMPILED` moves it.
-- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`f4364403…`).
-- **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` is cut from the same key (definition sha256 `f4364403…`).
-  N3 does not check the fixture: that it stays the text of record is KCore's check, so a KCore re-cut never turns N3's `--check` red.
-- **A new build:** when a new kore.k build gives the row a new key, `--check` fails until `N3.json` is regenerated.
+- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`9d426c13…`).
+- **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` was cut from the earlier key `3058e50c…` (definition sha256 `f4364403…`), whose row the table keeps; it follows that key until KCore re-cuts it.
+  N3 does not check the fixture: that it matches its row is KCore's check (`check-kk.sh`), so a KCore re-cut never turns N3's `--check` red.
+- **A new build:** when a new kore.k build becomes the current row, `--check` fails until `N3.json` is regenerated.
 
 ## Regenerate and check
 
@@ -60,7 +61,7 @@ Deciding "from kore.k" from that string would mean matching an attribute string,
 So sentences are grouped by the exact string, used only as an opaque key. Groups are numbered by first appearance, with 0 for no Source.
 The strings are never written out, because they hold host paths.
 N3 does not say which group is kore.k's.
-The counts identify it: on this key, group 4 is the one with 483 symbols and 1039 axioms.
+The counts identify it: on key `90a4c0e3…`, group 4 is the one with 484 symbols and 1040 axioms (483 and 1039 on `3058e50c…`).
 A field such as the Source path, or the file a sentence's Source names, would let N3 name the group.
 
 ## Cross-check against the survey (key 3058e50c…)
@@ -71,5 +72,7 @@ A field such as the Source path, or the file a sentence's Source names, would le
 | 1039 axioms from kore.k | Group 4's axioms. Group 1 has 111 axioms; the other 1910 have no Source. |
 | 121 declared hooks | 121 distinct hook strings, carried by 8 hooked sorts and 113 hooked symbols (`counts`). |
 | 41 applied | 41 hooked symbols are applied by group 4's axioms. Counting sort hooks too, 47 hook strings are applied there (`counts.appliedByGroup`). |
+
+On key `90a4c0e3…` (L0-K9: kore.k's `answerUnsupported`, and `answerRefused` one rule fewer) KORE-NATIVE holds 98 sorts, 873 symbols and 3059 axioms, and the whole definition 100, 877 and 3062. Group 4 has 484 symbols and 1040 axioms, and the axioms with no Source are 1911. The hook counts are unchanged.
 
 N3 gives no per-family hook tallies: a hook's family is not a binding field.

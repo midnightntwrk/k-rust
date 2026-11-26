@@ -10,8 +10,9 @@
 // K_RUST_NAPI names (a crates/k-rust-napi whose native module is built), else this checkout's
 // crates/k-rust-napi; only its native functions (native.js) are called. It never kompiles.
 //
-// Input. native/kompiled.toml's row `kore-k` gives the pin, the key and definition_kore_sha256.
-// The definition is <root>/<pin>/<key>/kompiled/definition.kore, where <root> is the cache root
+// Input. native/kompiled.toml's current row gives the pin, the key and definition_kore_sha256: the
+// one row with id `kore-k` whose key is the file's top-level `current` (the table may hold rows of
+// earlier kore.k builds that a consumer pins by key). The definition is <root>/<pin>/<key>/kompiled/definition.kore, where <root> is the cache root
 // as tools/excerpt.ts resolves it (KK_KOMPILED moves it). Its sha256 must be the row's, else the
 // script refuses. N3.json records the row's key and sha, so a new kore.k build (a new row key)
 // shows as a --check difference until N3.json is regenerated.
@@ -73,9 +74,10 @@ function loadBinding(): Native {
 type Row = { id: string; key: string; exit: number; definition_kore_sha256: string }
 
 // kompiled.toml is plumbing data (no KORE): Bun's TOML reader, else Python's tomllib as tools/expect.ts reads TOML.
-function readToml(file: string): { pin: string; entry: Row[] } {
+type Table = { pin: string; current?: unknown; entry: Row[] }
+function readToml(file: string): Table {
   const bun = (globalThis as { Bun?: { TOML: { parse(text: string): unknown } } }).Bun
-  if (bun) return bun.TOML.parse(readFileSync(file, 'utf8')) as { pin: string; entry: Row[] }
+  if (bun) return bun.TOML.parse(readFileSync(file, 'utf8')) as Table
   const script = 'import json, sys, tomllib\nwith open(sys.argv[1], "rb") as f:\n    json.dump(tomllib.load(f), sys.stdout)\n'
   return JSON.parse(execFileSync('python3', ['-I', '-c', script, file], { encoding: 'utf8' }))
 }
@@ -84,8 +86,9 @@ const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 function readDefinition(): { pin: string; row: Row; text: string } {
   const doc = readToml(join(NATIVE, 'kompiled.toml'))
-  const rows = doc.entry.filter(r => r.id === ROW)
-  if (rows.length !== 1) throw new Error(`native/kompiled.toml: ${rows.length} rows with id ${ROW}, not 1`)
+  if (typeof doc.current !== 'string') throw new Error('native/kompiled.toml: no top-level current key')
+  const rows = doc.entry.filter(r => r.id === ROW && r.key === doc.current)
+  if (rows.length !== 1) throw new Error(`native/kompiled.toml: ${rows.length} rows with id ${ROW} and the current key ${doc.current}, not 1`)
   const row = rows[0]
   if (row.exit !== 0) throw new Error(`native/kompiled.toml row ${ROW}: exit ${row.exit}, no definition`)
   // excerpt.ts's path is <root>/<pin>/<key>/definition.kore; a native row keeps it under kompiled/.
@@ -263,7 +266,7 @@ function generate(b: Native): Obj {
 
   return {
     n3: 'the sorts, symbols, aliases, attribute keys and hooks of native kore.k\'s compiled KORE (native/n3/README.md)',
-    source: { row: ROW, pin, key: row.key, definition_kore_sha256: row.definition_kore_sha256 },
+    source: { row: ROW, selected: 'current', pin, key: row.key, definition_kore_sha256: row.definition_kore_sha256 },
     modules,
     counts: {
       sentences: byKind,
