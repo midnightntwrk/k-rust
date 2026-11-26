@@ -109,3 +109,14 @@ private def singletonDist := ConsDatum.singletonDist "A" "B" "wide" "narrow" "un
 #guard_msgs in
 #eval (accepts singletonDist singletonDist.premises, accepts singletonDist
   (singletonDist.premises.filter (· != (KoreAML.Cons.noJunkItem "A" [.ctor ⟨"unit", [], "A"⟩]).pat)))
+
+#check unaryOverload_entailed
+#print axioms unaryOverload_entailed
+
+private def unaryEq := ConsDatum.unaryOverload "A" "B" "wide" "narrow" (by decide)
+
+/-- info: (true, false) -/
+#guard_msgs in
+#eval (accepts unaryEq unaryEq.premises, consEntailed
+  [("spec", unaryEq.premises.map kp), (Spec.ConvReading.overloadDistinct.key, [])]
+  (({} : ConsIndex).insert unaryEq.item.label [unaryEq]) unaryEq.item)

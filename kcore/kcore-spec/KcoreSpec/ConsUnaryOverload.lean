@@ -134,4 +134,28 @@ theorem singletonDist_entailed (hD : KoreAML.DefOK I) {A B f g z : String}
       change _ ↔ (injAp A B (.evar ⟨3⟩)).interpret I _ a
       simpa [KoreAML.interp_evar, interp_injAp, Function.update, arg] using (hyu a).symm
 
+/-- The written unary overload equation gives the ordinary equality at every sorted input. -/
+theorem unaryOverload_entailed (hD : KoreAML.DefOK I) {A B f g : String} (hne : A ≠ B)
+    (h : ∀ p ∈ unaryOverloadPremises A B f g, I ⊧ᴵ p) :
+    I ⊧ᴵ (KoreAML.Cons.ovlEqItem (endoSig B f) (endoSig A g)).pat := by
+  intro e m
+  unfold KoreAML.Cons.ovlEqItem
+  dsimp only
+  apply guarded_intro
+  intro guards
+  have hx : InS I A (e.evalEvar ⟨1⟩) := (inS_iff _).mp ((KoreAML.interp_member hD).mp (guards _ (.head _)))
+  obtain ⟨u, v, _, _, hxu, hxv, comm⟩ := unaryCommutes hD h hx
+  have ev (a : M) : (Pattern.evar ⟨1⟩ : KoreAML.P).interpret I e a ↔ a = e.evalEvar ⟨1⟩ := Iff.rfl
+  have lifted (a : M) : (injAp A B (.evar ⟨1⟩)).interpret I e a ↔ a = u := by
+    simpa only [interp_injAp, ev, exists_eq_left] using hxu a
+  have narrow (a : M) : (ap g (.evar ⟨1⟩)).interpret I e a ↔ a = v := (apAt ev A g a).trans (hxv a)
+  apply (KoreAML.interp_equal hD).mpr
+  intro a
+  have lift (p : KoreAML.P) :
+      (if A == B then p else injAp A B p) = injAp A B p := by simp [hne]
+  change (ap f (if A == B then .evar ⟨1⟩ else injAp A B (.evar ⟨1⟩))).interpret I e a ↔
+    (if A == B then ap g (.evar ⟨1⟩) else injAp A B (ap g (.evar ⟨1⟩))).interpret I e a
+  rw [lift, lift, apAt lifted B f, interp_injAp]
+  simpa only [narrow, exists_eq_left] using comm a
+
 end KCore.ConsEntail
