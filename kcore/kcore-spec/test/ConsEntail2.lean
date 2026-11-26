@@ -62,3 +62,13 @@ private def underReading (r : KCore.Spec.ConvReading) : Bool :=
 #guard_msgs in
 #eval consEntailed [(Spec.ReadingId.functionalAttr.key, guardedFn.premises.map kp)]
   (({} : ConsIndex).insert guardedFn.item.label [guardedFn]) guardedFn.item
+
+#check injUnc_entailed
+#print axioms injUnc_entailed
+
+private def guardedInj := ConsDatum.injUnc "E" wide [["I", "I"]]
+
+/-- info: (true, false) -/
+#guard_msgs in
+#eval (accepts guardedInj guardedInj.premises,
+  accepts guardedInj (guardedInj.premises.filter (· != injPrem "E" wide)))

@@ -583,6 +583,7 @@ inductive ConsDatum where
   | fn (N : String) (g : KoreAML.Gen)
   | inj (N : String) (g : KoreAML.Gen)
   | dist (N : String) (g g' : KoreAML.Gen) (swap : Bool)
+  | injUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | funUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | distUnc (N : String) (g g' : KoreAML.Gen) (ug ug' : Option (List (List String))) (swap : Bool)
   | overlap (N A B : String) (lbs branches : List String) (swap : Bool)
@@ -596,6 +597,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .fn N g => KoreAML.Cons.funItem N g
   | .inj N g => KoreAML.Cons.injItem N g
   | .dist N g g' _ => KoreAML.Cons.distItem N g g'
+  | .injUnc N g covs => KoreAML.Cons.injUncItem N g covs
   | .funUnc N g covs => KoreAML.Cons.funUncItem N g covs
   | .distUnc N g g' ug ug' _ => KoreAML.Cons.distUncItem N g g' ug ug'
   | .overlap N A B lbs _ _ => distLbItem N A B lbs
@@ -610,6 +612,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .fn N g => ConsEntail.funPremises N g
   | .inj N g => ConsEntail.injPremises N g
   | .dist N g g' swap => ConsEntail.distPremises N g g' swap
+  | .injUnc N g _ => ConsEntail.injPremises N g
   | .funUnc N g _ => ConsEntail.funPremises N g
   | .distUnc N g g' _ _ swap => ConsEntail.distPremises N g g' swap
   | .overlap N A B lbs branches swap => ConsEntail.overlapPremises N A B lbs branches swap
@@ -625,6 +628,7 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .fn _ _, h => ConsEntail.funItem_entailed hD h
   | .inj _ _, h => ConsEntail.injItem_entailed hD h
   | .dist _ _ _ _, h => ConsEntail.distItem_entailed hD h
+  | .injUnc _ _ covs, h => ConsEntail.injUnc_entailed hD covs h
   | .funUnc _ _ covs, h => ConsEntail.funUnc_entailed hD covs h
   | .distUnc _ _ _ ug ug' _, h => ConsEntail.distUnc_entailed hD ug ug' h
   | .overlap .., h => ConsEntail.overlap_entailed hD h
@@ -649,8 +653,10 @@ def consData (c : Semantics) : List ConsDatum :=
     let fr := (c.gens N).filter (!c.isOpenGen ·)
     let ks := fr.map (Gen.toK c)
     let genPairs := pairs fr
-    let guardedFun := (fr.filter c.fnOvl).map fun g =>
-      ConsDatum.funUnc (n N) (Gen.toK c g) ((covs g).getD [])
+    let guardedUnary := (fr.filter c.fnOvl).flatMap fun g =>
+      let k := Gen.toK c g
+      let covers := (covs g).getD [];
+      [ConsDatum.funUnc (n N) k covers, .injUnc (n N) k covers]
     let guardedDist := genPairs.flatMap fun (g, g') =>
       if c.distGuarded g g' then [false, true].map fun swap =>
         ConsDatum.distUnc (n N) (Gen.toK c g) (Gen.toK c g') (covs g) (covs g') swap
@@ -662,7 +668,7 @@ def consData (c : Semantics) : List ConsDatum :=
         if lbs.isEmpty then return none
         return some (.overlap (n N) (n a) (n b) (lbs.map n) [] false)
       | _ => none
-    guardedFun ++ guardedDist ++ overlaps ++ ks.map (.fn (n N)) ++ ks.map (.inj (n N)) ++
+    guardedUnary ++ guardedDist ++ overlaps ++ ks.map (.fn (n N)) ++ ks.map (.inj (n N)) ++
       (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
   let triangles := c.subsorts.flatMap fun (a, b) =>
     (c.subsorts.filter (·.1 == b)).map fun (_, e) => (n a, n b, n e)
@@ -718,6 +724,7 @@ private def consCandidates (G : List (String × List KP)) (X : ConsIndex) (label
         match writtenCoverage? A s.pat with
         | some ds => [.overlap N A B lbs ds false, .overlap N A B lbs ds true]
         | none => []
+    | d@(.injUnc N g _) => if hasWritten G (ConsEntail.injPrem N g) then [d] else []
     | d@(.funUnc N g _) => if hasWritten G (ConsEntail.funPrem N g) then [d] else []
     | d@(.distUnc N g g' _ _ swap) =>
       -- Both equal readings restrict or drop the written unconditional no-confusion.
