@@ -53,6 +53,7 @@ import KcoreSpec.RegistryIteArity
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
+import KcoreSpec.FreeSequenceCheck
 import KcoreSpec.ConsEntail
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
@@ -894,25 +895,25 @@ def closureWitness (G : List (String × List KP)) (X : ConsIndex) (Cs : List Spe
     if closureEntailed k then some ("spec", .closureEntailed)
     else if closureMatched Cs k c then some (closureSource k c, .closureMatched) else none
 
-/-- **The forward tie's checker**, under the chosen finite readings `Rs` and `Cs`: the detached
+/-- **The forward tie's checker**, under the chosen finite readings `Rs` and `Cs`: the contradiction check is clear, the detached
 names are detached (`detachedB`), every own item of the finite part but the closure is certified by
 family 1 from the text's finite sentences, keyed once, or, a constructor item, entailed by premises
 family 1 certifies (`consEntailed`), and the closure's item passes (`closurePass`). -/
 def tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
   let G := kgroups (groups Rs Cs k)
-  detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c) &&
+  (NoModelCheck.conflictScope? Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c) &&
     closurePass Rs Cs k c
 
 /-! ### The sound check, the closure's check and the complete check -/
 
-/-- **The sound part's checker**: the detached names are detached (`detachedB`), and every own item
+/-- **The sound part's checker**: the contradiction check is clear, the detached names are detached (`detachedB`), and every own item
 of `itemsSound c` is certified by family 1 from the text's finite sentences, or by `consEntailed`.
 It reads neither the closure's item nor a fallback premise. -/
 def tieCheckSound (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
   let G := kgroups (groups Rs Cs k)
-  detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c)
+  (NoModelCheck.conflictScope? Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c)
 
 /-- **The complete checker**: the sound part and the closure. It is `tieCheck`
 (`tieCheckComplete_eq`). -/
@@ -927,7 +928,7 @@ theorem tieCheckComplete_eq (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadi
 /-- `tieCheckSound` part by part, through the witnesses `tiecount` reports. -/
 theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
-    tieCheckSound Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
+    tieCheckSound Rs Cs k c = ((NoModelCheck.conflictScope? Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
         (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c it).isSome) := by
   simp only [tieCheckSound, itemsSound, List.all_flatMap, witnessItem_isSome]
@@ -946,7 +947,7 @@ theorem closurePass_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvRe
 `witnessItem`, the closure's by `closureWitness`. -/
 theorem tieCheck_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
-    tieCheck Rs Cs k c = (detachedB c (detSorts k) (detSyms k) && ((partsSound c).all fun p =>
+    tieCheck Rs Cs k c = ((NoModelCheck.conflictScope? Cs k).isNone && detachedB c (detSorts k) (detSyms k) && ((partsSound c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
         (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c it).isSome) &&
       (!own k c (stepClosureItem c).pat ||
@@ -958,7 +959,7 @@ theorem detachedB_of_tieCheckSound {Rs : List Spec.ReadingId} {Cs : List Spec.Co
     {k : Kore.Definition} {c : Semantics} (ht : tieCheckSound Rs Cs k c = true) :
     detachedB c (detSorts k) (detSyms k) = true := by
   simp only [tieCheckSound, Bool.and_eq_true] at ht
-  exact ht.1
+  exact ht.1.2
 
 /-- An own item that passes holds in every model of the text's theory, whatever the index `X` of
 generator data: family 1 is sound (`certify1_sound`), and so is `consEntailed`

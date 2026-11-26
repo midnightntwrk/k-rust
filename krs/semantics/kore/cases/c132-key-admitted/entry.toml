@@ -1,0 +1,103 @@
+id = "c132-key-admitted"
+kind = "case"
+subject = "c39-tokens-preds with the token of Key at a text its regular expression admits: tokens of two sorts with one text, $k of Id and $k of Key, are two values under ==K; a token literal in a left side matches only that token; isS holds of a value of S and of a sort below S, and not of a value of another sort."
+rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t16-match-inj", "kk:t19-token-sort-pred", "kk:t32-keq-ite", "kk:t231-generated-symbol-definition", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start", "kk:t440-hookless-token-dv"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["r(true, false, true, false, false, false)", "z"]
+reason = """
+(1) Id and Key are token sorts: their elements are their tokens (user_manual.md:610-612; kk:t19-token-sort-pred). Id's regular expression [$]?[a-z][a-z0-9]* admits x, y, z and $k, and Key's [$][a-z]+ admits $k: every token the case writes is one its sort's productions parse, so each is an element of its sort (kk:t19-token-sort-pred (1)), given by its sort and its text (kk:t19-token-sort-pred (4)), and the point kk:t443-hookless-token-beyond-regex leaves open is not met. Int and Id are subsorts of Val, and Val of S. The program go(x, 3) holds the token x of Id, which Key's regular expression, requiring a leading $, does not admit, and the Int 3, each injected into Val (kk:t16-match-inj).
+(2) The three rules for go have priority 50 and no requires (user_manual.md:1748-1749). The first matches go(x, 3) with V = x and W = 3. The second's left side holds the token x of Id and matches. The third's holds the token y of Id, another token than x, and does not match. So go(x, 3) has two successors (kk:t02-step-successors).
+(3) The first rule's right side: isId(x) is true and isInt(x) false, x being an Id and no Int; isVal(x) is true, Id being below Val; isId(3) is false, 3 being an Int and no Id (user_manual.md:1372-1374; kk:t19-token-sort-pred). #token("$k", "Id") ==K #token("$k", "Key") compares the token $k of Id with the token $k of Key: they are tokens of two sorts neither of which is below the other, different elements at KItem (kk:t19-token-sort-pred (5)), so ==K is false (domains.md:2312-2313; kk:t32-keq-ite). x ==K 3 is false likewise, x being no Int. So the successor is r(true, false, true, false, false, false).
+(4) The second rule's successor is the token z of Id, at S through Val.
+(5) No rule's left side matches r(...) or z, the rules for go matching go terms only; both are final (kk:t06-final-configuration). The final configurations are those two: 0 would need the third rule to match, which (2) excludes.
+(6) This is kk:c39-tokens-preds with the token of Key written at a text Key's regular expression admits, and compared with the token of Id of the same text: where c39 turns on kk:t443-hookless-token-beyond-regex, this case's K text settles every step."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1372-1374 (K 7.1.337)"
+quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`,"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2312-2313 (K 7.1.337)"
+quote = "`==K` - the equality between two terms. Returns `true` if they are equal and `false` if they are not equal."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[ruling.kore]
+statement = '''(1) The written axioms. The three rules are rewrite axioms at SortGeneratedTopCell{}, of priority 50, with no requires, each carrying the counter cell _DotVar0 from its left side to its right (kore.txt:131-136, 140-145, 149-154). The token x of Id is \dv{SortId{}}("x"), in the program (pgm.kore:1) and in the second rule's left side (kore.txt:142); y and z of Id are \dv{SortId{}}("y") and \dv{SortId{}}("z") (kore.txt:151, 145); the tokens $k of Id and $k of Key are \dv{SortId{}}("$k") and \dv{SortKey{}}("$k"), the arguments of ==K in the first rule's right side (kore.txt:136). Id and Key are declared with hasDomainValues{}() and no hook{}() (kore.txt:6, 8), so what each of these domain values denotes, and whether two of different strings are apart, is kk:t440-hookless-token-dv's open point: the written text holds no regular expression, so that each text here is one its sort's productions parse, which settles [ruling], carries nothing to it (kk:t440-hookless-token-dv [ruling.kore] (3)).
+(2) The theory, under the conventions of kk:t02-step-successors [ruling.kore]. No rule has a number below 50, so each axiom's guard (1) is \bottom; the result restriction (3) keeps an instance where its right side has a value; the closure (2) gives a state no successor outside the right sides of the instances that hold it. The start is <generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(P), dotk)), C), P the program (pgm.kore:1), with its counter C its one open point (kk:t439-kompiled-start [ruling.kore] (5)); it writes no domain value of KConfigVar ((4) there), and each rule carries C unchanged, so the readings of t439 differ in each final's counter only ((6) there).
+(3) What tells the states apart, under every reading of the entries of (4). The sentences cited by definition.kore are kk:c39-tokens-preds's kompiled text's, which this text holds unchanged (equal as sentences, Source and Location aside, at the same index and lines).
+  - project:KItem is declared function{}() (definition.kore:201), and its one equation gives project:KItem(X0) = K wherever X0 is in kseq(K, dotk) (definition.kore:2794-2809). A projection's equation states by itself that its pattern denotes no element at two values of K (kk:t231-generated-symbol-definition [ruling.kore] (2)(b)), so no element of SortK is in both kseq(a, d) and kseq(b, d') for different elements a and b of KItem. That holds where the theory keeps that equation; kk:t231-generated-symbol-definition [ruling.kore] (5) also admits a theory that leaves a projection no sentence applies out, with what its equation states, and project:KItem is one.
+  - The injections compose (kk:t399-inj-coherence-convention). The written subsort axioms (kore.txt:30, 32, 36, 40, 42) give Id, Int and Key no common lower sort, so their injected elements at KItem share none pairwise (kk:t401-inj-ctor-distinct [ruling.kore] (6)); by its first sentence there go(X0, X1) shares no element with the injection of Id into S, and the written no-confusion axioms make go distinct from r (kore.txt:96) and the cells injective (definition.kore:251, 255). project:S's equation (kore.txt:428-443) gives the injection of S into KItem one argument at each element.
+  - So at elements: isId, isInt and isVal of the sequence of the injected x are true, false and true, and isId of that of the injected 3 is false, by their equations (kore.txt:212-227 and 176-209; definition.kore:1898-1913 and 1862-1895; kore.txt:374-389), each one value (kore.txt:98, 104; definition.kore:316). ==K is hooked KEQUAL.eq (definition.kore:128), whose value at two arguments of one element each is true where they are one and false where they are not (kk:t405-hook-attribute (A), with kk:t32-keq-ite), true and false being two elements (kk:t405-hook-attribute (D)): ==K of the sequences of the injected x of Id and the injected 3 is false, and so is ==K of those of an element of \dv{SortId{}}("$k") and an element of \dv{SortKey{}}("$k"). No state of the right sides is in a rule's left side: the k cell of each holds the sequence of an injected r(...), of z of Id or of 0, none of which is an injected go(...).
+(4) What the end turns on, id by id, each tested by SCHEMA.md 2.3's pair of assignments that differ only at it.
+  - kk:t440-hookless-token-dv bears. Under distinct-elements, with kk:t397-functional-attribute-alone's functional-axiom, kk:t03-applied-rule-blocks's applied-blocks and kk:t439-kompiled-start's initializer-value, every domain value is one element and x and y of Id are two. The start is one state, the first rule gives it the state P1 whose k cell holds r(true, false, true, false, false, false), the second the state P2 whose k cell holds z of Id, the third does not apply, and both are final: the end is P1 and P2 in every model. Under every-string-one-element with the same other three, \dv{SortId{}}("x") and \dv{SortId{}}("y") may be one element: in such a model the third rule applies too, and the state holding 0 is a third final; where they are two the end is P1 and P2. So that assignment fixes no list of ends, and the two differ.
+  - kk:t397-functional-attribute-alone bears. The run reaches sequences its start does not hold, of r(...) and of z (SCHEMA.md 2.3, "Which end"). Under functional-axiom with the other three as above the end is P1 and P2 in every model. Under stated-laws-only, where dotk denotes two elements, P1 may denote two states while the closure lets the start reach only one of them, so no list of patterns is the end in every model.
+  - kk:t03-applied-rule-blocks bears. No rule competes with one of a larger number, so its readings part only where every rule that applies at a state has a right side with no value: under applied-blocks such a state is no end, under undefined-rhs-does-not-block it is final (SCHEMA.md 2.3, the finals row and "Where a point bears"). Take kk:t440-hookless-token-dv's unconstrained, functional-axiom and initializer-value, and a model where \dv{SortId{}}("x") is one element and \dv{SortId{}}("y"), \dv{SortId{}}("z") and \dv{SortKey{}}("$k") denote nothing, which no written sentence excludes. The start is one state; the first rule applies with a right side of no value, an argument of ==K having none (introduction-to-matching-logic.tex:704-715); the second applies, its right side holding the injection of nothing; the third does not apply. Under applied-blocks the start has no successor and is no end, and the run has none; under undefined-rhs-does-not-block the start is final, the one end.
+  - kk:t439-kompiled-start bears: every final holds the start's counter, <generatedCounter>(\dv{SortInt{}}("0")) under initializer-value and the quantified C under counter-unstated (its [ruling.kore] (6)), so the end above is two different lists of patterns under the two.
+  - Not bearing. kk:t396-ctor-attribute-alone: its readings add injectivity, distinctness and a no junk of kseq and dotk and state no value count (its reason (5)); (3) uses none of them, and the models that make the end vary above remain under each of its readings, with the same ends; in a theory that leaves project:KItem's equation out ((3)) it would bear, as at kk:c39-tokens-preds. kk:t104-kseq-attributes: no reading of it adds a sentence to the written text (its [ruling.kore]). kk:t400-ctor-functional: go and r have written functional axioms (kore.txt:92, 114), and so do the cells (definition.kore:250, 254). kk:t443-hookless-token-beyond-regex: K's text's point, not met here ([ruling] (1)), and no sentence of the written text.
+So [ruling.kore].end is open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start and kk:t440-hookless-token-dv, and the case rests on them at the KORE level only: [ruling], from K's text, holds under each of their readings.
+(5) The default-mode end ([ruling.kore.default_end]) takes the registry's defaults for the three that have one: functional-axiom, applied-blocks and initializer-value. kk:t440-hookless-token-dv has no registry row, so it has no default and default mode answers open on it (SCHEMA.md 2.4); under those three, (4)'s first pair still parts the end. So the default-mode end is open on kk:t440-hookless-token-dv. It is execution's default, not the ruling.'''
+rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t32-keq-ite", "kk:t231-generated-symbol-definition", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start", "kk:t440-hookless-token-dv"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:6"
+quote = '''sort SortKey{} [hasDomainValues{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:136"
+quote = '''Lbl'UndsEqlsEqls'K'Unds'{}(kseq{}(inj{SortId{}, SortKItem{}}(\dv{SortId{}}("$k")),dotk{}()),kseq{}(inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("$k")),dotk{}()))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:151"
+quote = '''Lblgo'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Val'Unds'Val{}(inj{SortId{}, SortVal{}}(\dv{SortId{}}("y")),Var'Unds'Gen0:SortVal{})'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/5427230bff24c4412dc0e20d93b52d45113dff213a80b4a52991b82a36e8d30d/definition.kore:201 (K 7.1.337)"
+quote = '''symbol Lblproject'Coln'KItem{}(SortK{}) : SortKItem{} [function{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/5427230bff24c4412dc0e20d93b52d45113dff213a80b4a52991b82a36e8d30d/definition.kore:2798-2807 (K 7.1.337)"
+quote = '''\in{SortK{}, R} ( X0:SortK{}, kseq{}(VarK:SortKItem{},dotk{}()) ), ... \equals{SortKItem{},R} ( Lblproject'Coln'KItem{}(X0:SortK{}), \and{SortKItem{}} ( VarK:SortKItem{},'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/5427230bff24c4412dc0e20d93b52d45113dff213a80b4a52991b82a36e8d30d/definition.kore:128 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'UndsEqlsEqls'K'Unds'{}(SortK{}, SortK{}) : SortBool{} [function{}(), functional{}(), hook{}("KEQUAL.eq"),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:96"
+quote = '''axiom{}\not{SortS{}} (\and{SortS{}} (Lblgo'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Val'Unds'Val{}(X0:SortVal{}, X1:SortVal{}), Lblr'LParUnds'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-715 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. ... We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
+
+[ruling.kore.end]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start", "kk:t440-hookless-token-dv"]
+
+[ruling.kore.default_end]
+open = "kk:t440-hookless-token-dv"
+readings = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks", start-counter = "initializer-value" }

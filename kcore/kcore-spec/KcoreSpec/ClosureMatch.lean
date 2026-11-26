@@ -257,7 +257,7 @@ theorem tieForwardOwn_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
   intro k c ht
   have hd : detachedB c (detSorts k) (detSyms k) = true := by
     simp only [tieCheck, Bool.and_eq_true] at ht
-    exact ht.1.1
+    exact ht.1.1.2
   exact ⟨detSorts k, detSyms k, hd, fun M _ I hI =>
     own_of_tieCheck ht (hdv k c ht) (hdom k c ht) (hfb k c ht) M I hI⟩
 

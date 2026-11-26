@@ -155,14 +155,14 @@ type = "attribute"
 item = "hasDomainValues"
 status = "covered"
 rules = ["ev-tok", "m-tok"]
-cases = ["c39-tokens-preds"]
+cases = ["c39-tokens-preds", "c132-key-admitted"]
 
 [[row]]
 type = "attribute"
 item = "token"
 status = "covered"
 rules = ["ev-tok", "m-tok"]
-cases = ["c39-tokens-preds"]
+cases = ["c39-tokens-preds", "c132-key-admitted"]
 
 [[row]]
 type = "attribute"
