@@ -1045,14 +1045,14 @@ module KORE-NATIVE
 
   // One priority attribute's argument: the number it states, or why it states none.
   syntax Num ::= priorityArg(KoreSorts, KorePatterns) [function, total, symbol(priorityArg)]
-               | priorityText(String)               [function, total, symbol(priorityText)]
+               | priorityText(String)               [function, total, symbol(priorityText)] | priorityEsc(Bool, String) [function, total, symbol(priorityEsc)]   // whether a backslash stands, the text
   rule priorityArg(.KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns)) => priorityText(unquote(kstring(S)))
   rule priorityArg(_, _) => badNum [owise]
-  rule priorityText(S) => unreadNum requires findString(S, "\\", 0) >=Int 0
-  rule priorityText(S) => nums(SetItem(String2Int(S)), 1, span(String2Int(S), String2Int(S)))
-    requires findString(S, "\\", 0) <Int 0 andBool digitsOnly(S)
-  rule priorityText(S) => badNum
-    requires findString(S, "\\", 0) <Int 0 andBool notBool digitsOnly(S)
+  rule priorityEsc(true, _) => unreadNum   // an escape
+  rule priorityText(S) => badNum requires S ==String ""   // H0b: tested before findString, not applied at index 0 of an empty text; "" is no digits, as before
+  rule priorityEsc(false, S) => nums(SetItem(String2Int(S)), 1, span(String2Int(S), String2Int(S))) requires digitsOnly(S)
+  rule priorityText(S) => priorityEsc(findString(S, "\\", 0) >=Int 0, S) requires S =/=String ""
+  rule priorityEsc(false, S) => badNum requires notBool digitsOnly(S)
 
   // The marks of an attribute list, gathered: the priority numbers, a bad or unread one, owise.
   syntax Marks ::= marks(Num, Bool) [symbol(marks)]   // the priority attributes, owise{}()
