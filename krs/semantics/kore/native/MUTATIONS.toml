@@ -3,11 +3,11 @@
 #
 # The invariant this list is written for, which kink.lock records (native/README.md "The kink
 # flow"): every mutation is killed by a program of FLOW.toml, or is
-# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
-# with `[premise: NAME, ...]`: the rulings kore.k reads (README.md) that the mutation breaks.
-# native/PREMISES.toml is authoritative for the premise list and each mutation's premises
-# (checked by native/tools/premises.ts); the prose `[premise: ...]` tags are commentary, unchecked,
-# and go at the next native re-record (a8's ruling, 2026-11-27).
+# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. The
+# premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
+# carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
+# (a8's ruling, 2026-11-27). The prose `[premise: ...]` tags the misunderstandings once ended with
+# went with H1's re-record.
 #
 #   validity: a text that fails a validity condition of kore-syntax.md:299-331 is no valid KORE
 #     definition and is refused, naming the entry that rules the condition: kk:t412 (pattern 1a,
@@ -70,7 +70,7 @@
 
 [[mutation]]
 id = "validity-unchecked"
-misunderstanding = "an application's arguments are read at no sort: an argument of another sort than the declared one is accepted (pattern condition 1b, the sorts, off) [premise: validity]"
+misunderstanding = "an application's arguments are read at no sort: an argument of another sort than the declared one is accepted (pattern condition 1b, the sorts, off)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -82,7 +82,7 @@ rule argSorts(Ns, Th, `kore'Sorts`(_:KoreSort, As:KoreSorts), `kore'Patterns`(P:
 
 [[mutation]]
 id = "validity-1b-count-unchecked"
-misunderstanding = "an application may have more or fewer arguments than its symbol declares (pattern condition 1b, the number, off) [premise: validity]"
+misunderstanding = "an application may have more or fewer arguments than its symbol declares (pattern condition 1b, the number, off)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule argCount(.KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)) => ill"
@@ -94,7 +94,7 @@ misunderstanding = "an application may have more or fewer arguments than its sym
 
 [[mutation]]
 id = "validity-1a-unchecked"
-misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown [premise: validity]"
+misunderstanding = "an application's sort parameters need not be as many as its symbol declares (pattern condition 1a off): the application is read with its sort unknown"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))"
@@ -102,7 +102,7 @@ misunderstanding = "an application's sort parameters need not be as many as its 
 
 [[mutation]]
 id = "validity-2-unchecked"
-misunderstanding = "a sort named in a pattern need not have as many sort parameters as its declaration (pattern condition 2 off) [premise: validity]"
+misunderstanding = "a sort named in a pattern need not have as many sort parameters as its declaration (pattern condition 2 off)"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> ill &&C sortsKnown(names(So, Sy), Ss)  // 2"
@@ -110,7 +110,7 @@ misunderstanding = "a sort named in a pattern need not have as many sort paramet
 
 [[mutation]]
 id = "validity-4-unchecked"
-misunderstanding = "the operands of \\equals are read at no sort: an operand of another sort than the connective's first sort parameter is accepted (pattern condition 4 off for \\equals) [premise: validity]"
+misunderstanding = "the operands of \\equals are read at no sort: an operand of another sort than the connective's first sort parameter is accepted (pattern condition 4 off for \\equals)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -122,7 +122,7 @@ rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePa
 
 [[mutation]]
 id = "names-unchecked"
-misunderstanding = "a name may be given twice where the text asks for one (a sort, symbol or module declared twice, a sort variable repeated in a list): the later declaration replaces the earlier [premise: validity]"
+misunderstanding = "a name may be given twice where the text asks for one (a sort, symbol or module declared twice, a sort variable repeated in a list): the later declaration replaces the earlier"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M)"
@@ -130,7 +130,7 @@ misunderstanding = "a name may be given twice where the text asks for one (a sor
 
 [[mutation]]
 id = "bindings-unchecked"
-misunderstanding = "a sentence may use a sort variable it does not list, and a binder's variable may stand at another sort than its free occurrences in the body (definition condition 1a, pattern condition 5 off) [premise: validity]"
+misunderstanding = "a sentence may use a sort variable it does not list, and a binder's variable may stand at another sort than its free occurrences in the body (definition condition 1a, pattern condition 5 off)"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> bindingsChecked(bindingsFail(Ms), Ms, M)"
@@ -138,7 +138,7 @@ misunderstanding = "a sentence may use a sort variable it does not list, and a b
 
 [[mutation]]
 id = "imports-unchecked"
-misunderstanding = "an import may name a module the text does not have earlier, or come after another sentence (definition condition 6 off) [premise: validity]"
+misunderstanding = "an import may name a module the text does not have earlier, or come after another sentence (definition condition 6 off)"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> importsChecked(importsMisordered(Ms, .Set), Ms, M)"
@@ -146,7 +146,7 @@ misunderstanding = "an import may name a module the text does not have earlier, 
 
 [[mutation]]
 id = "declaration-scope-unchecked"
-misunderstanding = "a symbol sentence's argument and result sorts need no declaration in its module's scope (definition condition 2b off) [premise: validity]"
+misunderstanding = "a symbol sentence's argument and result sorts need no declaration in its module's scope (definition condition 2b off)"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
@@ -154,7 +154,7 @@ misunderstanding = "a symbol sentence's argument and result sorts need no declar
 
 [[mutation]]
 id = "undeclared-use-unchecked"
-misunderstanding = "a symbol applied or a sort named in a pattern needs no declaration in its module's scope (pattern condition 3 off): an undeclared name is read as of no known sort [premise: validity]"
+misunderstanding = "a symbol applied or a sort named in a pattern needs no declaration in its module's scope (pattern condition 3 off): an undeclared name is read as of no known sort"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> unsorted(undeclared &&C sortsKnown(names(So, Sy), Ss) &&C checkAll(names(So, Sy), Ps))"
@@ -166,7 +166,7 @@ misunderstanding = "a symbol applied or a sort named in a pattern needs no decla
 
 [[mutation]]
 id = "alias-unchecked"
-misunderstanding = "an alias sentence's left side and right side are not checked against its declaration (definition conditions 4a to 4d off) [premise: validity]"
+misunderstanding = "an alias sentence's left side and right side are not checked against its declaration (definition conditions 4a to 4d off)"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), patternsOf(Ss)), aliasesFail(names(So, Sy), Ss))"
@@ -176,7 +176,7 @@ misunderstanding = "an alias sentence's left side and right side are not checked
 
 [[mutation]]
 id = "inj-subsort-required"
-misunderstanding = "an injection inj{From, To}(..) is well sorted only along a subsort From < To the text states, so a text that applies inj at a pair with no stated subsort is refused (the retired kore.k's injSubsort reading). Slice 1 reads no subsort axiom, and none of its texts states one, so the mutant refuses every application of inj; on these texts the two coincide [premise: t413]"
+misunderstanding = "an injection inj{From, To}(..) is well sorted only along a subsort From < To the text states, so a text that applies inj at a pair with no stated subsort is refused (the retired kore.k's injSubsort reading). Slice 1 reads no subsort axiom, and none of its texts states one, so the mutant refuses every application of inj; on these texts the two coincide"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> withCheck(declSort(names(So, Sy), {Sy[F]}:>SymDecl, Ss, Ps), sortsKnown(names(So, Sy), Ss))"
@@ -184,7 +184,7 @@ misunderstanding = "an injection inj{From, To}(..) is well sorted only along a s
 
 [[mutation]]
 id = "equals-axiom-refused"
-misunderstanding = "an \\equals pattern is a construct this definition does not read, so a text that writes one is unsupported instead of being read as written: a one-value fact (kk:t397-functional-attribute-alone basis), an equation axiom (kk:t12-eq-priority-owise [ruling.kore]) or an equality that is a sentence as written [premise: t413]. Restated for KORE-K-EQUATIONS: the step evaluates equation axioms, so the mutant no longer reads as 'the step does not execute an equation'; it reads no \\equals at all. Restated for H0b, the same misunderstanding: KK-WAVE0-S2 is a family of construct tickets and no answer, so the mutant answers the ticket of another form not read, ticketSide()"
+misunderstanding = "an \\equals pattern is a construct this definition does not read, so a text that writes one is unsupported instead of being read as written: a one-value fact (kk:t397-functional-attribute-alone basis), an equation axiom (kk:t12-eq-priority-owise [ruling.kore]) or an equality that is a sentence as written. Restated for KORE-K-EQUATIONS: the step evaluates equation axioms, so the mutant no longer reads as 'the step does not execute an equation'; it reads no \\equals at all. Restated for H0b, the same misunderstanding: KK-WAVE0-S2 is a family of construct tickets and no answer, so the mutant answers the ticket of another form not read, ticketSide()"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -198,7 +198,7 @@ rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePa
 
 [[mutation]]
 id = "priority-compared-as-text"
-misunderstanding = "the least number among the rules that match a term is found by comparing the numbers as text, so \"100\" comes before \"50\" [premise: numbers]. The edit is at leastMatched, the comparison that picks the applying rules, and not at numLess, which also orders each axiom's candidates (lesser and greater, the span; before KK-POSTL6, leastFrom's Set fold), so that an edit there would misread more than the one comparison"
+misunderstanding = "the least number among the rules that match a term is found by comparing the numbers as text, so \"100\" comes before \"50\". The edit is at leastMatched, the comparison that picks the applying rules, and not at numLess, which also orders each axiom's candidates (lesser and greater, the span; before KK-POSTL6, leastFrom's Set fold), so that an edit there would misread more than the one comparison"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> leastMatched(Rs, least(I)) requires numLess(I, J)"
@@ -206,7 +206,7 @@ misunderstanding = "the least number among the rules that match a term is found 
 
 [[mutation]]
 id = "priority-leading-zero-unread"
-misunderstanding = "a priority numeral with a leading zero (\"060\") is no numeral, so the attribute states no number [premise: numbers]"
+misunderstanding = "a priority numeral with a leading zero (\"060\") is no numeral, so the attribute states no number"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule digitsOnly(S) => S =/=String \"\" andBool allDigits(S)"
@@ -214,7 +214,7 @@ misunderstanding = "a priority numeral with a leading zero (\"060\") is no numer
 
 [[mutation]]
 id = "rule-priority-ignored"
-misunderstanding = "the priority attribute is ignored: every rule has the number 50, and all rules that apply at a term give its successors [premise: numbers]. Restated for KK-POSTL6, the same misunderstanding: 50's span beside it"
+misunderstanding = "the priority attribute is ignored: every rule has the number 50, and all rules that apply at a term give its successors. Restated for KK-POSTL6, the same misunderstanding: 50's span beside it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOf(As) => numOfMarks(marksOf(As, marks(nums(.Set, 0, noSpan), false)))"
@@ -222,7 +222,7 @@ misunderstanding = "the priority attribute is ignored: every rule has the number
 
 [[mutation]]
 id = "priority-duplicate-is-clash"
-misunderstanding = "two priority attributes on one axiom never state one number, even where both spell the same number (\"40\" and \"040\"), so the axiom is t410's open point, wherever it stands at the start's sort [premise: numbers]. Restated for t410's narrowed open (KK-FOLLOWUP): an axiom whose two attributes are taken for two numbers of one value orders as that one number, so the misunderstanding is observable only with t410's former reach, open wherever the form stands; the first edit makes such an axiom of t410's form, the second opens t410's form whatever the order (the reading t410 held before not-a-rule was dropped). Restated again for KK-POSTL6, the same misunderstanding: nums carries its span as a third argument, which the edit leaves as it is"
+misunderstanding = "two priority attributes on one axiom never state one number, even where both spell the same number (\"40\" and \"040\"), so the axiom is t410's open point, wherever it stands at the start's sort. Restated for t410's narrowed open (KK-FOLLOWUP): an axiom whose two attributes are taken for two numbers of one value orders as that one number, so the misunderstanding is observable only with t410's former reach, open wherever the form stands; the first edit makes such an axiom of t410's form, the second opens t410's form whatever the order (the reading t410 held before not-a-rule was dropped). Restated again for KK-POSTL6, the same misunderstanding: nums carries its span as a third argument, which the edit leaves as it is"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule ofForm(nums(N, _, _), twoNumbers) => size(N) >=Int 2"
@@ -236,7 +236,7 @@ misunderstanding = "two priority attributes on one axiom never state one number,
 
 [[mutation]]
 id = "final-stutters"
-misunderstanding = "a configuration to which no rule applies steps to itself, so it is no final configuration and its run never ends [premise: final]. Restated for KORE-K-EQUATIONS, the same misunderstanding: the search carries the context, the readings and the finals as a List beside the Set"
+misunderstanding = "a configuration to which no rule applies steps to itself, so it is no final configuration and its run never ends. Restated for KORE-K-EQUATIONS, the same misunderstanding: the search carries the context, the readings and the finals as a List beside the Set"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>"
@@ -246,7 +246,7 @@ misunderstanding = "a configuration to which no rule applies steps to itself, so
 
 [[mutation]]
 id = "priority-smaller-wins"
-misunderstanding = "of two numbers one axiom states, the smaller is its number (t410's reading priority-smaller taken as the ruling), where t410 leaves the point open [premise: t410]. Restated for t410's narrowed open (KK-FOLLOWUP): the edit is at ofForm, the test of t410's form, as numbersFixed is no longer a fold over the rules' numbers; no axiom is of the form, and ruleList gives it the least of its numbers. Restated for KK-POSTL6, the same misunderstanding: nums carries its span as a third argument, and ruleList reads the least from it"
+misunderstanding = "of two numbers one axiom states, the smaller is its number (t410's reading priority-smaller taken as the ruling), where t410 leaves the point open. Restated for t410's narrowed open (KK-FOLLOWUP): the edit is at ofForm, the test of t410's form, as numbersFixed is no longer a fold over the rules' numbers; no axiom is of the form, and ruleList gives it the least of its numbers. Restated for KK-POSTL6, the same misunderstanding: nums carries its span as a third argument, and ruleList reads the least from it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule ofForm(nums(N, _, _), twoNumbers) => size(N) >=Int 2"
@@ -254,7 +254,7 @@ misunderstanding = "of two numbers one axiom states, the smaller is its number (
 
 [[mutation]]
 id = "priority-larger-wins"
-misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]. The edit makes the two numbers the larger alone where the attributes are read, so the axiom states one number. Restated for KK-POSTL6, the same misunderstanding: the larger is the span's largest, which the edit makes the one number and the whole span (before, the Set less its least, leastOf over the Set). Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches an equation with two priority attributes (native/controls/c9-t425-two-priorities) too"
+misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open. The edit makes the two numbers the larger alone where the attributes are read, so the axiom states one number. Restated for KK-POSTL6, the same misunderstanding: the larger is the span's largest, which the edit makes the one number and the whole span (before, the Set less its least, leastOf over the Set). Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches an equation with two priority attributes (native/controls/c9-t425-two-priorities) too"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), false)) => nums(N, K, span(Lo, Hi))"
@@ -264,7 +264,7 @@ misunderstanding = "of two numbers one axiom states, the larger is its number (t
 
 [[mutation]]
 id = "owise-pair-has-attribute-number"
-misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom the attribute's number (t424's reading priority-attribute taken as the ruling), where t424 leaves the point open [premise: t424]. Restated for KK-POSTL6, the same misunderstanding: the number keeps the attribute's span. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches kk:t425-eq-owise-beside-another-priority's form on equations too: the axiom has one number and no fork is made"
+misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom the attribute's number (t424's reading priority-attribute taken as the ruling), where t424 leaves the point open. Restated for KK-POSTL6, the same misunderstanding: the number keeps the attribute's span. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches kk:t425-eq-owise-beside-another-priority's form on equations too: the axiom has one number and no fork is made"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))"
@@ -272,7 +272,7 @@ misunderstanding = "owise{}() beside a priority attribute of another number give
 
 [[mutation]]
 id = "owise-pair-has-200"
-misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom owise's 200 (t424's reading priority-owise taken as the ruling), where t424 leaves the point open [premise: t424]. Restated for KK-POSTL6, the same misunderstanding: the number's span is 200's. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches kk:t425-eq-owise-beside-another-priority's form on equations too"
+misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom owise's 200 (t424's reading priority-owise taken as the ruling), where t424 leaves the point open. Restated for KK-POSTL6, the same misunderstanding: the number's span is 200's. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches kk:t425-eq-owise-beside-another-priority's form on equations too"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))"
@@ -280,7 +280,7 @@ misunderstanding = "owise{}() beside a priority attribute of another number give
 
 [[mutation]]
 id = "owise-200-not-a-candidate-beside-two"
-misunderstanding = "owise{}() beside priority attributes that state two or more numbers adds no candidate: the axiom's candidates are the stated numbers only, without owise's 200, so it is kk:t410-two-priority-attributes's point over [least, largest] of the stated numbers and steps beside a number between the largest and 200. That holds a priority attribute's number over owise's, t424's reading priority-attribute, which t424 reason (6) rules out (\"Leaving 200 out would hold that a priority attribute's number holds over owise's ... which no sentence settles\") [premise: t424]. The edit drops 200 from both the Set and the span of numOfMarks's owise-beside-two-or-more rule; native/controls/c6-t424-6-inside (a number in (60, 200] beside owise, 40 and 60) kills it. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches equations whose marks are owise beside two or more priorities; their fork's candidates are read from the attributes (candList), which the edit leaves"
+misunderstanding = "owise{}() beside priority attributes that state two or more numbers adds no candidate: the axiom's candidates are the stated numbers only, without owise's 200, so it is kk:t410-two-priority-attributes's point over [least, largest] of the stated numbers and steps beside a number between the largest and 200. That holds a priority attribute's number over owise's, t424's reading priority-attribute, which t424 reason (6) rules out (\"Leaving 200 out would hold that a priority attribute's number holds over owise's ... which no sentence settles\"). The edit drops 200 from both the Set and the span of numOfMarks's owise-beside-two-or-more rule; native/controls/c6-t424-6-inside (a number in (60, 200] beside owise, 40 and 60) kills it. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches equations whose marks are owise beside two or more priorities; their fork's candidates are read from the attributes (candList), which the edit leaves"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))"
@@ -290,7 +290,7 @@ misunderstanding = "owise{}() beside priority attributes that state two or more 
 
 [[mutation]]
 id = "opens-wherever-the-form-stands"
-misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves the closure at its sort open wherever it stands at the start's sort, alone or beside numbers outside its interval only: the narrowed open predicates (badBears for t409, formMeets for t410's and t424's orderVaries and numbersFixed) replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading each entry once had [premise: t409, t410, t424]. Each of the controls c1 to c5 of native/controls/ has one such axiom where it does not bear, so each kills it under the form it holds; c6's axiom bears (t424 reason (6)), so c6 is open under it too and does not kill it"
+misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves the closure at its sort open wherever it stands at the start's sort, alone or beside numbers outside its interval only: the narrowed open predicates (badBears for t409, formMeets for t410's and t424's orderVaries and numbersFixed) replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading each entry once had. Each of the controls c1 to c5 of native/controls/ has one such axiom where it does not bear, so each kills it under the form it holds; c6's axiom bears (t424 reason (6)), so c6 is open under it too and does not kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"
@@ -304,7 +304,7 @@ misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves th
 
 [[mutation]]
 id = "eq-restriction-ignored"
-misunderstanding = "every equation axiom whose premise holds states its value, whatever the numbers: the priority restriction of equations is not read (the written axioms taken as the theory, kk:t426-eq-owise-beside-numbered-sibling (4)'s rejected reading). The edit judges, at the least number with an applying equation, every equation of that number or more [premise: equations]"
+misunderstanding = "every equation axiom whose premise holds states its value, whatever the numbers: the priority restriction of equations is not read (the written axioms taken as the theory, kk:t426-eq-owise-beside-numbered-sibling (4)'s rejected reading). The edit judges, at the least number with an applying equation, every equation of that number or more"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule eqsNumbered(ListItem(E:EqAx) Es, Sg, N) => ListItem(E) eqsNumbered(Es, Sg, N) requires eqNumber(E, Sg) ==Int N"
@@ -312,7 +312,7 @@ misunderstanding = "every equation axiom whose premise holds states its value, w
 
 [[mutation]]
 id = "eq-owise-last"
-misunderstanding = "an owise equation is tried after every other equation of its function, whatever their numbers (owise-last, which kk:t426-eq-owise-beside-numbered-sibling (2) rules no reading): the edit gives owise{}() a number above every other [premise: equations]"
+misunderstanding = "an owise equation is tried after every other equation of its function, whatever their numbers (owise-last, which kk:t426-eq-owise-beside-numbered-sibling (2) rules no reading): the edit gives owise{}() a number above every other"
   [[mutation.edit]]
   file = "kore.k"
   find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
@@ -320,7 +320,7 @@ misunderstanding = "an owise equation is tried after every other equation of its
 
 [[mutation]]
 id = "eq-larger-number-first"
-misunderstanding = "the equations of a function are tried in decreasing number, so the larger number holds where two apply (against kk:t12-eq-priority-owise [ruling.kore]: an equation holds only where none of a smaller number applies) [premise: equations]"
+misunderstanding = "the equations of a function are tried in decreasing number, so the larger number holds where two apply (against kk:t12-eq-priority-owise [ruling.kore]: an equation holds only where none of a smaller number applies)"
   [[mutation.edit]]
   file = "kore.k"
   find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
@@ -328,7 +328,7 @@ misunderstanding = "the equations of a function are tried in decreasing number, 
 
 [[mutation]]
 id = "eq-owise-premise-dropped"
-misunderstanding = "owise{}() replaces an equation's written premise by 'where no sibling applies', so the premise kompile writes for an owise equation is not read (against kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 and nothing else, and a convention never drops a conjunct of a written premise) [premise: equations]. native/controls/c10-t211-owise-premise kills it: there the written owise premise excludes the sibling's applications"
+misunderstanding = "owise{}() replaces an equation's written premise by 'where no sibling applies', so the premise kompile writes for an owise equation is not read (against kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 and nothing else, and a convention never drops a conjunct of a written premise). native/controls/c10-t211-owise-premise kills it: there the written owise premise excludes the sibling's applications"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
@@ -338,7 +338,7 @@ misunderstanding = "owise{}() replaces an equation's written premise by 'where n
 
 [[mutation]]
 id = "eq-priority-attribute-taken"
-misunderstanding = "owise{}() beside a priority attribute on an equation gives it the attribute's number (kk:t425-eq-owise-beside-another-priority's reading priority-attribute taken as the ruling), where t425 leaves the point open: the edit leaves owise's 200 out of the candidates read from the attributes [premise: ends]"
+misunderstanding = "owise{}() beside a priority attribute on an equation gives it the attribute's number (kk:t425-eq-owise-beside-another-priority's reading priority-attribute taken as the ruling), where t425 leaves the point open: the edit leaves owise's 200 out of the candidates read from the attributes"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, addInt(Acc, 200))"
@@ -346,7 +346,7 @@ misunderstanding = "owise{}() beside a priority attribute on an equation gives i
 
 [[mutation]]
 id = "eq-priority-owise-taken"
-misunderstanding = "owise{}() beside a priority attribute on an equation gives it owise's 200 (kk:t425-eq-owise-beside-another-priority's reading priority-owise taken as the ruling), where t425 leaves the point open [premise: ends]"
+misunderstanding = "owise{}() beside a priority attribute on an equation gives it owise's 200 (kk:t425-eq-owise-beside-another-priority's reading priority-owise taken as the ruling), where t425 leaves the point open"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)"
@@ -354,7 +354,7 @@ misunderstanding = "owise{}() beside a priority attribute on an equation gives i
 
 [[mutation]]
 id = "open-wherever-a-parameter-forks"
-misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end [premise: ends]. native/controls/c7-t425-disjoint (a disjoint sibling) and c8-t425-ends-agree (values that differ, ends that agree) kill it"
+misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. native/controls/c7-t425-disjoint (a disjoint sibling) and c8-t425-ends-agree (values that differ, ends that agree) kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E"
@@ -362,7 +362,7 @@ misunderstanding = "an open point is open wherever its form stands and the run r
 
 [[mutation]]
 id = "eq-false-ensures-unblocks"
-misunderstanding = "an equation whose ensures empties its value has not applied, so the equations of a larger number are tried (against kk:t15-eq-ensures (3): the equation applied, and the owise one gives no value there) [premise: equations]. native/controls/c12-t03-false-ensures kills it"
+misunderstanding = "an equation whose ensures empties its value has not applied, so the equations of a larger number are tried (against kk:t15-eq-ensures (3): the equation applied, and the owise one gives no value there). native/controls/c12-t03-false-ensures kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule levelValue(_, _, _, _, _, _, _, vals(.List)) => vals(.List)"
@@ -370,7 +370,7 @@ misunderstanding = "an equation whose ensures empties its value has not applied,
 
 [[mutation]]
 id = "eq-closure-none-taken"
-misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open [premise: ends]. native/controls/c13-t13-uncovered kills it. Restated for KK-EQ-SILENT, the same misunderstanding: uncoveredBy carries the application and its arguments' values first"
+misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open. native/controls/c13-t13-uncovered kills it. Restated for KK-EQ-SILENT, the same misunderstanding: uncoveredBy carries the application and its arguments' values first"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule uncoveredBy(_, _, false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))"
@@ -378,7 +378,7 @@ misunderstanding = "an application at arguments no equation applies to denotes n
 
 [[mutation]]
 id = "eq-simplification-read"
-misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor) [premise: equations]. native/controls/c15-simplification-claim kills it"
+misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
@@ -389,7 +389,7 @@ misunderstanding = "a simplification axiom of the equation form is an equation a
 
 [[mutation]]
 id = "eq-nonexec-in-order"
-misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-nonexec-owise's reading in-order taken as the ruling), where t214 leaves the point open [premise: ends]. native/controls/c16-t214-nonexec kills it"
+misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-nonexec-owise's reading in-order taken as the ruling), where t214 leaves the point open. native/controls/c16-t214-nonexec kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))"
@@ -397,7 +397,7 @@ misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-non
 
 [[mutation]]
 id = "eq-undefined-premise-holds"
-misunderstanding = "an equality of an undefined side with a value holds, so an equation whose premise is undefined applies (against kk:c14-fn-undef-requires and introduction-to-matching-logic.tex:880-885: the sides denote different sets) [premise: equations]. native/controls/c18-undefined-premise kills it"
+misunderstanding = "an equality of an undefined side with a value holds, so an equation whose premise is undefined applies (against kk:c14-fn-undef-requires and introduction-to-matching-logic.tex:880-885: the sides denote different sets). native/controls/c18-undefined-premise kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(valuesIn(Fa, V))"
@@ -405,7 +405,7 @@ misunderstanding = "an equality of an undefined side with a value holds, so an e
 
 [[mutation]]
 id = "start-not-evaluated"
-misunderstanding = "the start is the configuration as written, its function applications kept as terms (against kk:t10-fn-innermost and kk:t07-undefined-initial-term: a start with no value has no final configuration) [premise: equations]. native/controls/c17-t07-start-empty kills it"
+misunderstanding = "the start is the configuration as written, its function applications kept as terms (against kk:t10-fn-innermost and kk:t07-undefined-initial-term: a start with no value has no final configuration). native/controls/c17-t07-start-empty kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, .Map, P)) ... </k>"
@@ -413,7 +413,7 @@ misunderstanding = "the start is the configuration as written, its function appl
 
 [[mutation]]
 id = "t03-applied-blocks-taken"
-misunderstanding = "a rule whose right side has no value applies and blocks (kk:t03-applied-rule-blocks's reading applied-blocks taken as the ruling), where t03 leaves the point open [premise: ends]. native/controls/c12-t03-false-ensures kills it"
+misunderstanding = "a rule whose right side has no value applies and blocks (kk:t03-applied-rule-blocks's reading applied-blocks taken as the ruling), where t03 leaves the point open. native/controls/c12-t03-false-ensures kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
@@ -423,7 +423,7 @@ misunderstanding = "a rule whose right side has no value applies and blocks (kk:
 
 [[mutation]]
 id = "eq-self-application-is-cycle"
-misunderstanding = "an equation whose right side is exactly the application evaluated is a cycle with no reading (against kk:t13-fn-no-equation (6), widened 2026-11-25: it applies, fixes no value, and the point is t13's) [premise: equations]. native/controls/c24-self-equation kills it"
+misunderstanding = "an equation whose right side is exactly the application evaluated is a cycle with no reading (against kk:t13-fn-no-equation (6), widened 2026-11-25: it applies, fixes no value, and the point is t13's). native/controls/c24-self-equation kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule memberValBy(true, _, _, _, _, _) => evNoMember"
@@ -431,7 +431,7 @@ misunderstanding = "an equation whose right side is exactly the application eval
 
 [[mutation]]
 id = "eq-equality-not-read"
-misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\equals) states nothing (against kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: it is a sentence of the theory as written) [premise: equations]. native/controls/c22-bare-equals-conflict and c23-bare-equals-value kill it"
+misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\equals) states nothing (against kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: it is a sentence of the theory as written). native/controls/c22-bare-equals-conflict and c23-bare-equals-value kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
@@ -443,7 +443,7 @@ misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\
 
 [[mutation]]
 id = "unnamed-value-uninspected"
-misunderstanding = "an unnamed value (an uncovered application whose one-value fact is written, kept as the application itself) is apart from every term no fact equates it with, so a match that reads which element it is gives apart and the end holds the application even where the run inspects it (against ../SCHEMA.md 2.3, 'A value the text names none of', and NORTH-STAR's silent point: where the run inspects the value the end is conditioned, kk:t423-unstated-fact-conditional-end) [premise: silent]. native/controls/c14-t14-silent (d matched against f(c)), c26-t14-inspected (g(b) against g(f(c))), c27-and-silent-first and c28-and-total-first (f(c) = b in a premise) kill it"
+misunderstanding = "an unnamed value (an uncovered application whose one-value fact is written, kept as the application itself) is apart from every term no fact equates it with, so a match that reads which element it is gives apart and the end holds the application even where the run inspects it (against ../SCHEMA.md 2.3, 'A value the text names none of', and NORTH-STAR's silent point: where the run inspects the value the end is conditioned, kk:t423-unstated-fact-conditional-end). native/controls/c14-t14-silent (d matched against f(c)), c26-t14-inspected (g(b) against g(f(c))), c27-and-silent-first and c28-and-total-first (f(c) = b in a premise) kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule unnamedApart(why(_)) => undecided(silentAnswer())"
@@ -451,7 +451,7 @@ misunderstanding = "an unnamed value (an uncovered application whose one-value f
 
 [[mutation]]
 id = "unnamed-value-without-one-value-fact"
-misunderstanding = "an uncovered application is kept as an unnamed value whether or not a one-value fact is written for its function, so it stands for one element where the text states none (against NORTH-STAR's silent point and kk:t13-fn-no-equation: with no one-value fact the application may denote nothing, t13's point, not a silent point) [premise: silent]. native/controls/c13-t13-uncovered and c24-self-equation kill it"
+misunderstanding = "an uncovered application is kept as an unnamed value whether or not a one-value fact is written for its function, so it stands for one element where the text states none (against NORTH-STAR's silent point and kk:t13-fn-no-equation: with no one-value fact the application may denote nothing, t13's point, not a silent point). native/controls/c13-t13-uncovered and c24-self-equation kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,"
@@ -459,7 +459,7 @@ misunderstanding = "an uncovered application is kept as an unnamed value whether
 
 [[mutation]]
 id = "match-keeps-first-ticket"
-misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches) [premise: commute]. native/controls/c26-t14-inspected (a rule whose verdict needs a missing apart fact written before one that inspects an unnamed value) kills it"
+misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c26-t14-inspected (a rule whose verdict needs a missing apart fact written before one that inspects an unnamed value) kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1"
@@ -467,7 +467,7 @@ misunderstanding = "of two unsupported verdicts that meet in the matcher's facts
 
 [[mutation]]
 id = "and-keeps-first-ticket"
-misunderstanding = "of two unsupported answers of commuting operands (the conjuncts of a premise, the disjuncts of a right side, the arguments of an application) the first is kept, so the answer depends on the order of the operands (against NORTH-STAR, canonical forms: \\and and \\or commute, introduction-to-matching-logic.tex:732-736) [premise: commute]. native/controls/c28-and-total-first (c27-and-silent-first's premise with its conjuncts swapped) kills it"
+misunderstanding = "of two unsupported answers of commuting operands (the conjuncts of a premise, the disjuncts of a right side, the arguments of an application) the first is kept, so the answer depends on the order of the operands (against NORTH-STAR, canonical forms: \\and and \\or commute, introduction-to-matching-logic.tex:732-736). native/controls/c28-and-total-first (c27-and-silent-first's premise with its conjuncts swapped) kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1"
@@ -477,7 +477,7 @@ misunderstanding = "of two unsupported answers of commuting operands (the conjun
 
 [[mutation]]
 id = "int-value-signed-spelling"
-misunderstanding = "an Int value is written back with a + before a non-negative integer, \\dv(\"+42\"): the literal facts make it one element with \"42\", so the spelling is taken as free (against the one spelling of a value, Int2String's, which writes the sign only where the integer is negative, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends) [premise: hooks]. native/controls/c29-h0-int-add kills it"
+misunderstanding = "an Int value is written back with a + before a non-negative integer, \\dv(\"+42\"): the literal facts make it one element with \"42\", so the spelling is taken as free (against the one spelling of a value, Int2String's, which writes the sign only where the integer is negative, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends). native/controls/c29-h0-int-add kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )'''
@@ -485,7 +485,7 @@ misunderstanding = "an Int value is written back with a + before a non-negative 
 
 [[mutation]]
 id = "int-literal-plus-unread"
-misunderstanding = "a + before an Int literal's digits makes it no literal, so \\dv(\"+007\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, and \"7\", \"07\", \"+7\" and \"+007\" write one integer) [premise: hooks]. native/controls/c29-h0-int-add kills it"
+misunderstanding = "a + before an Int literal's digits makes it no literal, so \\dv(\"+007\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, and \"7\", \"07\", \"+7\" and \"+007\" write one integer). native/controls/c29-h0-int-add kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(D, false) requires C ==String "+"'''
@@ -493,7 +493,7 @@ misunderstanding = "a + before an Int literal's digits makes it no literal, so \
 
 [[mutation]]
 id = "int-literal-minus-unread"
-misunderstanding = "a - before an Int literal's digits makes it no literal, so \\dv(\"-50\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, so \"-50\" writes the integer -50) [premise: hooks]. native/controls/c33-h0b-int-negative kills it"
+misunderstanding = "a - before an Int literal's digits makes it no literal, so \\dv(\"-50\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, so \"-50\" writes the integer -50). native/controls/c33-h0b-int-negative kills it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(D, true) requires C ==String "-"'''
