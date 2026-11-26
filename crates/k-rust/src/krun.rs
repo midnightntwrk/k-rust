@@ -54,8 +54,7 @@ use crate::{
     inner::UNNAMED_PROGRAM,
     kast::Sort as KastSort,
     kompile::{
-        ConfigurationAssembler, ConfigurationError, ContentReading, KompiledStart,
-        ProgramGrammar,
+        ConfigurationAssembler, ConfigurationError, ContentReading, KompiledStart, ProgramGrammar,
     },
     kore::{
         ast::{Definition as KoreDefinition, Pattern},

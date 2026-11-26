@@ -165,12 +165,15 @@ fn printed(definition: &BackendDefinition, source: &str) -> String {
     format!("{:?}", internal_term(definition, source))
 }
 
-/// The step from `start` rests on the point: a strict run stops before it, taking no reading,
-/// and a default-mode run reaches `end`, recording `distinct-elements`.
-fn assert_reads(definition: &BackendDefinition, start: &str, end: &str) {
+/// The value of the application `application` of a `total` hooked symbol, which the rule from
+/// `start` writes as `wrap(application)`, rests on the point. The application is defined in
+/// every reading, so the step applies in both modes: a strict run then stops when it simplifies
+/// the step's result, the application left as written, taking no reading, and a default-mode
+/// run reaches `end`, recording `distinct-elements`.
+fn assert_reads(definition: &BackendDefinition, start: &str, stopped: &str, end: &str) {
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Strict)),
-        [(printed(definition, start), vec![], Some(POINT))],
+        [(printed(definition, stopped), vec![], Some(POINT))],
         "{start}: strict"
     );
     assert_eq!(
@@ -197,9 +200,11 @@ fn assert_decided(definition: &BackendDefinition, start: &str, end: &str) {
 #[test]
 fn a_key_absent_among_hookless_keys_reads_the_point() {
     let definition = definition("");
+    let map = binding(&key("k1"), &int(0));
     assert_reads(
         &definition,
-        &format!("inK{{}}({}, {})", key("k2"), binding(&key("k1"), &int(0))),
+        &format!("inK{{}}({}, {map})", key("k2")),
+        &format!("done{{}}(inKeys{{}}({}, {map}))", key("k2")),
         r#"done{}(\dv{SortBool{}}("false"))"#,
     );
     assert_decided(
@@ -228,9 +233,21 @@ fn a_key_bound_syntactically_is_found_with_no_reading() {
 fn kequal_of_hookless_literals_reads_the_point_either_way() {
     let definition = definition("");
     let eq = |left: &str, right: &str| format!("eq{{}}({left}, {right})");
+    let stopped = |left: &str, right: &str| format!("done{{}}(eqK{{}}({left}, {right}))");
     let done = |value: &str| format!(r#"done{{}}(\dv{{SortBool{{}}}}("{value}"))"#);
-    assert_reads(&definition, &eq(&key("k1"), &key("k2")), &done("false"));
-    assert_reads(&definition, &eq(&key("k1"), &key("k1")), &done("true"));
+    let (k1, k2) = (key("k1"), key("k2"));
+    assert_reads(
+        &definition,
+        &eq(&k1, &k2),
+        &stopped(&k1, &k2),
+        &done("false"),
+    );
+    assert_reads(
+        &definition,
+        &eq(&k1, &k1),
+        &stopped(&k1, &k1),
+        &done("true"),
+    );
     assert_decided(&definition, &eq(&int(1), &int(2)), &done("false"));
     assert_decided(&definition, &eq(&int(1), &int(1)), &done("true"));
 }
@@ -244,7 +261,13 @@ fn a_reading_free_position_decides_before_a_hookless_one() {
     let eq = |left: &str, right: &str| format!("eq{{}}({left}, {right})");
     let done_false = r#"done{}(\dv{SortBool{}}("false"))"#;
     assert_decided(&definition, &eq(&pair(1, "k1"), &pair(2, "k2")), done_false);
-    assert_reads(&definition, &eq(&pair(1, "k1"), &pair(1, "k2")), done_false);
+    let (left, right) = (pair(1, "k1"), pair(1, "k2"));
+    assert_reads(
+        &definition,
+        &eq(&left, &right),
+        &format!("done{{}}(eqK{{}}({left}, {right}))"),
+        done_false,
+    );
 }
 
 /// A rule whose left side holds the literal `k1` attempted on `k2` fails only at the two
@@ -353,31 +376,33 @@ fn a_repeated_hookless_key_reads_the_point() {
     );
 }
 
-/// Work that must hold in every reading (a `Proof` evaluation) takes no reading of the point
-/// and does not stop: the comparison is left undecided. The contrast is the same comparison in
-/// an execution, which a default-mode run decides and records.
+/// A run in the `Proof` evaluation mode is still a run: it answers the point as an execution
+/// does, stopping in strict mode and reading `distinct-elements` in default mode. (Work that
+/// no run answers with, which withholds the point, is `builtin`'s unit test
+/// `kequal_of_hookless_literals_is_left_open_where_the_point_is_withheld`.)
 #[test]
-fn a_proof_evaluation_withholds_the_point() {
+fn a_proof_evaluation_answers_the_point_as_a_run() {
     let definition = definition("");
     let start = format!("eq{{}}({}, {})", key("k1"), key("k2"));
-    for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        let proof = leaves(&run_in(&definition, &start, mode, EvaluationMode::Proof));
-        assert!(
-            proof
-                .iter()
-                .all(|(term, readings, point)| readings.is_empty()
-                    && *point != Some(POINT)
-                    && *term != printed(&definition, r#"done{}(\dv{SortBool{}}("false"))"#)),
-            "{mode:?}: {proof:#?}"
-        );
-    }
+    let stopped = format!("done{{}}(eqK{{}}({}, {}))", key("k1"), key("k2"));
+    let end = r#"done{}(\dv{SortBool{}}("false"))"#;
     assert_eq!(
-        leaves(&run(&definition, &start, ReadingMode::Default)),
-        [(
-            printed(&definition, r#"done{}(\dv{SortBool{}}("false"))"#),
-            vec![DISTINCT],
-            None
-        )]
+        leaves(&run_in(
+            &definition,
+            &start,
+            ReadingMode::Strict,
+            EvaluationMode::Proof
+        )),
+        [(printed(&definition, &stopped), vec![], Some(POINT))]
+    );
+    assert_eq!(
+        leaves(&run_in(
+            &definition,
+            &start,
+            ReadingMode::Default,
+            EvaluationMode::Proof
+        )),
+        [(printed(&definition, end), vec![DISTINCT], None)]
     );
 }
 
@@ -393,7 +418,14 @@ fn a_strict_run_stops_after_a_default_one() {
     );
     assert_eq!(
         leaves(&run(&definition, &start, ReadingMode::Strict)),
-        [(printed(&definition, &start), vec![], Some(POINT))]
+        [(
+            printed(
+                &definition,
+                &format!("done{{}}(eqK{{}}({}, {}))", key("k1"), key("k2"))
+            ),
+            vec![],
+            Some(POINT)
+        )]
     );
 }
 
@@ -410,9 +442,11 @@ fn a_sort_with_an_unknown_hook_is_outside_the_point() {
         &eq(&odd("a"), &odd("b")),
         r#"done{}(\dv{SortBool{}}("false"))"#,
     );
+    let (a, b) = (key("a"), key("b"));
     assert_reads(
         &definition,
-        &eq(&key("a"), &key("b")),
+        &eq(&a, &b),
+        &format!("done{{}}(eqK{{}}({a}, {b}))"),
         r#"done{}(\dv{SortBool{}}("false"))"#,
     );
 }
@@ -443,4 +477,41 @@ fn a_hookless_domain_value_at_a_parametric_sort_is_refused() {
     assert!(
         internalized(r#"hooked-sort SortBox{S} [hasDomainValues{}(), hook{}("BOX.Box")]"#).is_ok()
     );
+}
+
+/// Two definitions alive in one process, `SortKey` hooked (`STRING.String`) in one and unhooked
+/// in the other: their domain values of one text are built with different marks, and the runs
+/// decide differently, interleaved so that a cache shared across definitions and keyed on the
+/// terms' text would serve one definition's decision to the other. In the hooked definition the
+/// literals `k1` and `k2` are different strings, so `KEQUAL` is `false` with no reading in both
+/// modes; in the unhooked one the same comparison reads the point (sentence (a)).
+#[test]
+fn equal_texts_at_a_sort_hooked_in_one_definition_only_are_not_conflated() {
+    let hooked = {
+        let unhooked = "sort SortKey{} [hasDomainValues{}()]";
+        assert!(PRELUDE.contains(unhooked));
+        let prelude = PRELUDE.replace(
+            unhooked,
+            r#"hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]"#,
+        );
+        let source = format!("[]\nmodule MAIN\n{prelude}\n{RULES}\nendmodule []\n");
+        BackendDefinition::internalize(
+            &parse_definition(&source).expect("the definition parses"),
+            "MAIN",
+        )
+        .expect("the definition loads")
+    };
+    let unhooked = definition("");
+    let literal = r#"\dv{SortKey{}}("k1")"#;
+    assert!(!internal_term(&hooked, literal).holds_hookless_literal());
+    assert!(internal_term(&unhooked, literal).holds_hookless_literal());
+    let (k1, k2) = (key("k1"), key("k2"));
+    let start = format!("eq{{}}({k1}, {k2})");
+    let stopped = format!("done{{}}(eqK{{}}({k1}, {k2}))");
+    let done_false = r#"done{}(\dv{SortBool{}}("false"))"#;
+    for _ in 0..2 {
+        assert_decided(&hooked, &start, done_false);
+        assert_reads(&unhooked, &start, &stopped, done_false);
+        assert_decided(&hooked, &start, done_false);
+    }
 }

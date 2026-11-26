@@ -2304,12 +2304,11 @@ impl<'a> Matcher<'a> {
             return self.repeated_key(reason);
         }
         let subject_binds_each_key_once = binds_each_key_once(subject);
-        if !subject_binds_each_key_once {
-            if let Err(reason) =
+        if !subject_binds_each_key_once
+            && let Err(reason) =
                 check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)
-            {
-                return self.repeated_key(reason);
-            }
+        {
+            return self.repeated_key(reason);
         }
 
         // More pattern entries than subject entries, against a subject without a rest that binds

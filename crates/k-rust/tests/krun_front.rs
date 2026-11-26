@@ -801,13 +801,17 @@ mod cli {
 }
 
 /// The final configurations and readings of a depth-0 run of `pattern`, an internalized start,
-/// in reading mode `mode`: each leaf's term and readings, and the open point it stopped at.
+/// in reading mode `mode`: each leaf's term and readings, and the parameter of the open point it
+/// stopped at, before a step or in the simplification of its state.
 fn depth_zero(
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     pattern: k_rust::k_rust_backend::rewrite::Pattern,
     mode: ReadingMode,
-) -> Vec<(String, Vec<&'static str>, bool)> {
-    use k_rust::k_rust_backend::rewrite::{ExecutionOptions, HaltReason, execute};
+) -> Vec<(String, Vec<&'static str>, Option<&'static str>)> {
+    use k_rust::k_rust_backend::rewrite::{
+        ExecutionOptions, HaltReason, IndeterminateReason, execute,
+    };
+    use k_rust::k_rust_backend::simplify::SimplificationError;
     execute(
         definition,
         pattern,
@@ -826,7 +830,13 @@ fn depth_zero(
                 .iter()
                 .map(|reading| reading.parameter)
                 .collect(),
-            matches!(leaf.halt_reason, HaltReason::Indeterminate(_)),
+            match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+                    Some(point.parameter)
+                }
+                _ => None,
+            },
         )
     })
     .collect()
@@ -888,16 +898,19 @@ fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
     let [(state, readings, stopped)] = strict.as_slice() else {
         panic!("{strict:#?}")
     };
-    assert!(readings.is_empty() && !stopped, "{strict:#?}");
+    assert!(readings.is_empty() && stopped.is_none(), "{strict:#?}");
     let evaluated = application(ReadingMode::Default);
     let [(evaluated_state, evaluated_readings, _)] = evaluated.as_slice() else {
         panic!("{evaluated:#?}")
     };
     assert_eq!(state, evaluated_state);
     assert_eq!(evaluated_readings, &["hookless-token-literal"]);
+    let strict_application = application(ReadingMode::Strict);
     assert!(
-        application(ReadingMode::Strict)
-            .iter()
-            .all(|(_, readings, stopped)| readings.is_empty() && *stopped)
+        !strict_application.is_empty()
+            && strict_application.iter().all(|(_, readings, stopped)| {
+                readings.is_empty() && *stopped == Some("hookless-token-literal")
+            }),
+        "{strict_application:#?}"
     );
 }

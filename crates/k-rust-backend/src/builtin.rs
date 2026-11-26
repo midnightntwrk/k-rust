@@ -1211,7 +1211,9 @@ fn evaluate_with_context(
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    evaluate_composed(
+    let unread = crate::hookless::unread_mark();
+    let stops = crate::open_point::stops();
+    let outcome = evaluate_composed(
         hook,
         arguments,
         &term.sort(),
@@ -1238,6 +1240,29 @@ fn evaluate_with_context(
             failure => Box::new(failure),
         }),
         stop => stop,
+    })?;
+    Ok(match outcome {
+        // An evaluator that reduced nothing because its result rests on what a hookless
+        // literal denotes, and took no reading of it (`crate::hookless`), did not leave the
+        // application unreduced for want of an evaluation: a strict run stops there, and work
+        // that withholds the point leaves the value open, as the text does.
+        BuiltinResult::NotApplicable if crate::hookless::unread_since(unread) => {
+            if let Some(point) = crate::open_point::stopped_since(stops) {
+                return Err(BuiltinError::OpenPoint {
+                    point,
+                    term: term.clone(),
+                }
+                .into());
+            }
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "the value rests on the open point {}, read by no reading",
+                    crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL
+                ),
+                defined: false,
+            })
+        }
+        outcome => outcome,
     })
 }
 
@@ -3341,8 +3366,8 @@ fn evaluate_hookless_equality(
     let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
     match (equal, hookless) {
         (Some(equal), false) => Some(equal),
-        (Some(_), true) | (None, true) => crate::hookless::decides().and(equal),
-        (None, false) => None,
+        (Some(_), true) => crate::hookless::decides().and(equal),
+        (None, _) => None,
     }
 }
 
@@ -3886,6 +3911,58 @@ mod tests {
                 "{hook}"
             );
         }
+    }
+
+    /// `KEQUAL` of two hookless literals of different texts rests on the point
+    /// hookless-token-literal (`crate::hookless`): a strict scope stops there, a default-mode
+    /// one reads `distinct-elements` and gives `false`, and work that withholds the point (a
+    /// load analysis, a proof's state match, a probe) leaves the value open, defined as the
+    /// symbol's declaration says, recording no reading and stopping nowhere. The contrast, two
+    /// `Int` literals, is `false` in every scope with no reading.
+    #[test]
+    fn kequal_of_hookless_literals_is_left_open_where_the_point_is_withheld() {
+        use crate::open_point::{
+            DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        use open_point_scopes::in_mode;
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let at = |left, right| hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right]);
+        let token =
+            |text: &str| Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text);
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let hookless = at(token("k1"), token("k2"));
+        let decided = at(Term::int(1), Term::int(2));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(&hookless)),
+            Err(point)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(&hookless)),
+            Ok((
+                BuiltinResult::Value(bool_term(false)),
+                vec![ParameterReading::of(point, DISTINCT_ELEMENTS)]
+            ))
+        );
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || evaluate(&decided)),
+                Ok((BuiltinResult::Value(bool_term(false)), Vec::new())),
+                "{mode:?}"
+            );
+        }
+        let withholding = ReadingScope::withholding();
+        assert!(matches!(
+            evaluate(&hookless),
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified { .. }
+            ))
+        ));
+        assert!(matches!(
+            evaluate(&decided),
+            Ok(BuiltinResult::Value(value)) if value == bool_term(false)
+        ));
+        assert_eq!(withholding.opened(), None);
+        assert!(withholding.readings().is_empty());
     }
 
     /// `K` values built from `dotk`, `kseq` and items of sort `KItem` (with or without an

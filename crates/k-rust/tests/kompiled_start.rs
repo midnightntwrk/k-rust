@@ -75,7 +75,7 @@ module MAIN
   axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())),
     \equals{SortModeCell{}, R}(LblinitModeCell{}(X0:SortMap{}),
       \and{SortModeCell{}}(Lbl'-LT-'mode'-GT-'{}(MODE_BODY), \top{SortModeCell{}}()))) []
-  axiom{R} \implies{R}(\top{R}(),
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()),
     \equals{SortGeneratedCounterCell{}, R}(LblinitGeneratedCounterCell{}(),
       \and{SortGeneratedCounterCell{}}(Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")),
         \top{SortGeneratedCounterCell{}}()))) []
@@ -240,8 +240,9 @@ fn a_lookup_at_another_key_is_refused() {
 /// A child initializer with a second equation: its equations do not fix it at every map.
 #[test]
 fn an_initializer_with_a_second_equation_is_refused() {
-    let second = r#"axiom{R} \implies{R}(\top{R}(),
-    \equals{SortModeCell{}, R}(LblinitModeCell{}(Lbl'Stop'Map{}()),
+    let second = r#"axiom{R} \implies{R}(\and{R}(\top{R}(),
+      \and{R}(\in{SortMap{}, R}(X0:SortMap{}, Lbl'Stop'Map{}()), \top{R}())),
+    \equals{SortModeCell{}, R}(LblinitModeCell{}(X0:SortMap{}),
       \and{SortModeCell{}}(Lbl'-LT-'mode'-GT-'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("9"))),
         \top{SortModeCell{}}()))) []"#;
     assert_refused(

@@ -49,7 +49,28 @@ pub(crate) struct Read(());
 /// The evidence of a reading where the work takes one ([`answer`] is [`Answer::Read`]); `None`
 /// where it stops there or withholds the decision, which the caller then leaves undecided.
 pub(crate) fn decides() -> Option<Read> {
-    (answer() == Answer::Read).then_some(Read(()))
+    let read = answer() == Answer::Read;
+    if !read {
+        UNREAD.set(UNREAD.get().wrapping_add(1));
+    }
+    read.then_some(Read(()))
+}
+
+thread_local! {
+    /// How many times work on this thread took no reading of the point where it asked
+    /// ([`decides`] gave `None`): it stopped there or withheld the decision.
+    static UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the unread answers on this thread so far ([`unread_since`]).
+pub(crate) fn unread_mark() -> u64 {
+    UNREAD.get()
+}
+
+/// Whether work on this thread took no reading of the point since `mark` ([`unread_mark`]):
+/// what it left undecided may then be decided by a reading of the point.
+pub(crate) fn unread_since(mark: u64) -> bool {
+    UNREAD.get() != mark
 }
 
 /// The variables of `rule` that one of its instances uses more than once outside its left side:
