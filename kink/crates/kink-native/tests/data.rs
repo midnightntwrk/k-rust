@@ -598,6 +598,30 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// ceil equation) are no part of the judgement and are not pinned: they find records, which the
 /// run-level exclusion reads. `ceil_theory_condition` is re-pinned and `ceil_theory_instance`
 /// pinned; the rest is byte-identical.
+///
+/// The hooks' silent points (k-rust G9, ticket `krust-hook-silent-points`, `65cab67b7` and
+/// `fc2d163b6`; re-pinned on the co-land head, which G9's own checks did not run):
+/// `int-pow-negative`, `int-powmod-negative` and `list-off-range` are open points read in the
+/// reading mode. `apply_ceil_equation` asks one new route after the list one,
+/// `power_domain_in_every_reading`: at `^Int` or `^%Int` whose ceil equations are k-rust's own
+/// AM-12 ones alone (known by their embedded `domains.md` source), it owes `E >=Int 0` (and `C`
+/// not 0 for `^%Int`), or the deferred atom `Predicate::Defined` of the application, which the
+/// walk never expands again. `value_production_ceil_equations` returns `None` at, and
+/// `ceil_theory_instance` passes over, a ceil equation `builtin::ceil_equation_may_state`
+/// refuses: k-rust's own ceil equation of a power at an exponent that may be negative, outside a
+/// default-mode scope, so under the walk's withholding scope (`reading_free`) every such one.
+/// `list_domain`'s element-index branch (`L[i]`) now owes the length bound or the same deferred
+/// atom, as GAP K2 made the `range(L, k, 0)` branch owe; both branches now read the bound from
+/// `length_bound`. Each change owes a `Term` condition or passes over an equation, and none
+/// answers `\top`: `E >= 0` (and `C` not 0) and `size(L) >= i + 1` are the definedness every
+/// reading of the point gives, and the atom is decided only by the predicate simplifier, outside
+/// the walk. Before, the AM-12 equation stated `E >= 0` as the whole domain, and `L[i]` owed the
+/// bound alone, so past them the walk refuted the application on the reading `no-value`; now it
+/// leaves it owed. So the change removes routes to `no` and adds none to `\top`; under the fixed
+/// scope kink's walks run in, each answer is still a function of the term and the definition,
+/// and `ground_defined` stays one-sided. The four are re-pinned, and the helpers whose condition
+/// a wrong `\top` could come from are pinned: `power_region`, whose `stated` is the owed
+/// condition, `power_domain_in_every_reading`, and `length_bound`. The rest is byte-identical.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -780,6 +804,22 @@ fn the_data_judgement_kink_reads_is_pinned() {
             method(OBSERVATION, "pub(crate) ", "project"),
             "selector_project",
         ),
+        (
+            between(DEFINEDNESS, "\nfn power_region(", "\n}\n"),
+            "power_region",
+        ),
+        (
+            between(
+                DEFINEDNESS,
+                "\npub(crate) fn power_domain_in_every_reading(",
+                "\n}\n",
+            ),
+            "power_domain_in_every_reading",
+        ),
+        (
+            between(LISTS, "\nfn length_bound(", "\n}\n"),
+            "length_bound",
+        ),
     ]
     .map(|(text, name)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -855,11 +895,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "apply_ceil_equation",
-                "0e9041cf3b6de533b7699ab7d9aa1cd5cb138e50a43fd157d89fe592e716f886"
+                "23a500e523850e6ca05fd14345f6e42c18fa2535d6db54640efb15206ddf55c3"
             ),
             (
                 "value_production_ceil_equations",
-                "677b8f40bc092fdeed2b51916ac7ee28bafebc8bdf94933c77480e8576ebc661"
+                "598695479062fe31242a62b02e1deafcda0a193fd5f1dde7225079f440425112"
             ),
             (
                 "ceil_theory_condition",
@@ -867,7 +907,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "d068c38158083a1dcdfc341000ac9b8013483829a9a5fc857e27892ad4579a49"
+                "a4336d1dbbc538985316ac0453ecf04d7a5e32bc0d09c412351b55d18d5857bc"
             ),
             (
                 "irreducible_application_is_defined",
@@ -907,7 +947,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "list_domain",
-                "b7b15bc7f7a0347ec2e086996614d92b6d3681710ec98ff6deb53d2fc6fd230e"
+                "f5fdd9d84c648314fb257d9441f1386b315463f774ad2fa815d84798b91a47ab"
             ),
             (
                 "sole_constructor_heads",
@@ -944,6 +984,18 @@ fn the_data_judgement_kink_reads_is_pinned() {
             (
                 "selector_project",
                 "ad07776891cb165c9efae9b7db8225efe1ddf806812487d367010a39b5cca88a"
+            ),
+            (
+                "power_region",
+                "6ef1a96e42276001a98c93d898896ead86ee06f2da2ceba21375344c2499bec9"
+            ),
+            (
+                "power_domain_in_every_reading",
+                "3cb9edc610719e6c7aa4cd250d2ca739bbfad71c5ec74a2c25edfa59c8df42fd"
+            ),
+            (
+                "length_bound",
+                "5b6536339e77a24ca227ad728a6cd97ec349ea69dd9c6d3628c932611c14a8a9"
             ),
         ]
         .map(|(name, digest)| (name, digest.to_owned()))

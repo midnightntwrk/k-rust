@@ -349,6 +349,18 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// right-hand-side alternative; a proof adds records and changes no leaf either. A-1's
 /// exclusions read the same: a run's list may gain `ceil-equation` records that a builtin
 /// refutes, which only refuses more runs. `13efdf2a` is re-pinned.
+///
+/// The hooks' silent points (k-rust G9, `65cab67b7`, `416426ca1`): one sentence of the mark
+/// passage changed. The matcher's refutation of a list-update pattern `_ [ I <- V ]` no longer
+/// notes an `outside-domain` mark: it rests on the reading `no-value` of `list-off-range`, which
+/// a default-mode run takes and records, and at which a strict run stops the step
+/// (`open(list-off-range)`, compatibility.md's `list-off-range` line). kink's runs are strict, so
+/// a run that met that refutation, which carried the mark and which A-1 excluded, now stops at
+/// that step with an open-point leaf and goes on past no reading of it: no leaf it gives rests on
+/// the refutation. The marks that go are those of a refutation strict mode no longer makes; the
+/// guarantee sentence for a run whose list is empty is unchanged and covers every leaf such a run
+/// still decides. What A-1 now admits beyond what it did is a run whose read of the point became
+/// an open-point leaf, which kink reads only as one-sided v8 says (kink `trust.md`).
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -376,7 +388,7 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "### Marks in executions",
         opening: "A mark is noted where the evaluator takes",
         lines: 26,
-        digest: "ec708dba158dbf3bc20be34541365aba7071755caf78c220632de200240560bb",
+        digest: "358b7f7d588587265b9572f0cc5914faa1aa5b73f4828a8fdc6094107acd7e6a",
     },
     passage::Passage {
         file: "docs/compatibility.md",
