@@ -121,29 +121,6 @@ cites = "kk:t463-start-not-valid-pattern"
 ticket = "KK-WAVE0-L2"
 reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
 
-# An Int value in a finals end, written in Int2String's spelling (README.md, "The interface", (c)),
-# whose leading zeros kk:t466-string-int-conversions-off-syntax's point (9) leaves open (readings
-# no-leading-zeros and rest; a8 via e1, INTEG-C). The strict end is open at t466; kore.k writes
-# the no-leading-zeros spelling in every run today, which is the end of the reading document
-# beside each control (kore-k.t466-string-int-conversions-off-syntax.no-leading-zeros.toml). A
-# GGAP-4 lane reads whether the manual's wording settles the spelling; if it does, the strict
-# finals end comes back and these waivers go.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c39-h1-int-add-02/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
-cites = "kk:t466-string-int-conversions-off-syntax"
-ticket = "KK-WAVE0-S2-INT-SPELLING"
-reason = "point (9) of the ruling leaves Int2String's leading zeros open; kore.k writes the no-leading-zeros spelling in the strict run"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c45-h1-int-bare-literal/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
-cites = "kk:t466-string-int-conversions-off-syntax"
-ticket = "KK-WAVE0-S2-INT-SPELLING"
-reason = "point (9) of the ruling leaves Int2String's leading zeros open; kore.k writes the no-leading-zeros spelling in the strict run"
-
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

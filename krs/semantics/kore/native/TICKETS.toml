@@ -242,7 +242,7 @@ ticket = "KK-READINGS-UNREAD"
 family = "KK-READINGS"
 construct = "hypothesis not read"
 function = "ticketReadingsUnread"
-prose = "A hypothesis in $READINGS that is none of the readings kore.k reads (slice 1: kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block; INTEG-C: kk:t466-string-int-conversions-off-syntax's no-leading-zeros; compared whole), or a $READINGS that is not readings{}(..) of string literals (readingsCheck). Never passed and ignored. expect.ts refuses such a hypothesis earlier, as unknown (native/READINGS.toml)."
+prose = "A hypothesis in $READINGS that is none of the readings kore.k reads (slice 1: kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block, compared whole), or a $READINGS that is not readings{}(..) of string literals (readingsCheck). Never passed and ignored. expect.ts refuses such a hypothesis earlier, as unknown (native/READINGS.toml)."
 
 [[ticket]]
 ticket = "KK-READINGS-INADMISSIBLE"
@@ -251,14 +251,15 @@ construct = "two readings of one open point"
 function = "ticketReadingsInadmissible"
 prose = "Two hypotheses in $READINGS of one open point: an assignment holds at most one reading per point (a8 with KCore, 2026-11-27), so the input is refused, not run (readingsCheck, hypsClash). expect.ts refuses such a set first, by native/READINGS.toml's `point` column."
 
-# INTEG-C: the ticket of a waiver, not an answer. No run answers it: it names the work that closes
-# native/FLOW.toml's expectation waivers of c39-h1-int-add-02 and c45-h1-int-bare-literal, whose
-# strict ends are open at kk:t466-string-int-conversions-off-syntax's point (9) while kore.k writes
-# the no-leading-zeros spelling in every run. `function` names where that spelling is written.
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-INT-SPELLING"
-family = "KK-WAVE0-S2"
-construct = "the leading zeros of an Int value written in an end"
-function = "intDv"
-prose = "An Int value in a finals end is written as \\dv{R}(\"<Int2String(I)>\"), with no leading 0; whether Int2String writes leading zeros is kk:t466-string-int-conversions-off-syntax's point (9), open between no-leading-zeros and rest, so a strict end holding such a value is open at t466, which kore.k does not answer yet. Under the hypothesis kk:t466-string-int-conversions-off-syntax#no-leading-zeros (section 14, pLeadZeros) the end kore.k computes is the reading's. Closed either by kore.k answering open at t466 in a strict run that writes an Int value, or by a ruling that settles the spelling (a GGAP-4 lane reads the manual's wording). Only c39 and c45 are waived; every other end holding an Int value written by intDv rests on the same point and is unchanged (INTEG-C's log)."
+# No row: KK-WAVE0-S2-INT-SPELLING (INTEG-C, the ticket of c39's and c45's waivers) is withdrawn by
+# INTEG-D (a8's ruling of 2026-11-27). kk:t466-string-int-conversions-off-syntax's point (9) bears
+# only where Int2String's or Base2String's result string is observed: in an end, or in a decision
+# that reads the string (a match, ==K, a requires). An Int value standing in an end is a value
+# (kk:t405-hook-attribute [ruling] (D): "03" and "3" write one integer), written in the end writer's
+# canonical form (intDv) and compared after canonicalization; so no end holding one is open at t466,
+# and no program of the flow applies either conversion.
+#
+# An open point of its own, no ticket (a8, 2026-11-27): whether a \dv whose text has leading zeros,
+# written in a definition or in a request (start), is accepted, and denotes the integer its digits
+# write (3 for "03"). It is neither t466's point (9) nor the end writer's form. kore.k reads such a
+# literal by t405's literal facts today (c39's "02", c45's "+007"); no run answers a ticket for it.

@@ -4343,8 +4343,7 @@ module KORE-NATIVE
   // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
   // gives under the readings it is handed.
   // Slice 1 reads kk:t03-applied-rule-blocks's two readings, which fix pBlocks:
-  // applied-blocks true, undefined-rhs-does-not-block false (section 8); INTEG-C adds t466's
-  // no-leading-zeros, which fixes pLeadZeros (below). A hypothesis is compared
+  // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
   // with these by whole-value String equality; nothing reads inside it.
   // An input kore.k does not read is never ignored: before the text is read (start), the run is
   // refused by a ticket, and no step runs.
@@ -4363,20 +4362,8 @@ module KORE-NATIVE
                   | hypRhsNoBlock()    [function, total, symbol(hypRhsNoBlock)]
   rule hypAppliedBlocks() => "kk:t03-applied-rule-blocks#applied-blocks"
   rule hypRhsNoBlock()    => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
-  // kk:t466-string-int-conversions-off-syntax#no-leading-zeros (INTEG-C; a8, 2026-11-27): the
-  // reading of t466's point (9), that Int2String and Base2String write a numeral with no leading 0.
-  // An Int value is written as \dv{R}("<Int2String(I)>") (intDv, section 9): the integer's digits
-  // with no leading 0, a sign only where it is negative, which is the value that reading states. So
-  // the hypothesis fixes a parameter of its own, pLeadZeros, which no rule reads, and the end under
-  // it is the end the run computes. The strict run writes the same spelling, though point (9) is
-  // open there: a strict end holding an Int value written by intDv is not yet open at t466 (the
-  // waivers of c39 and c45 in native/FLOW.toml; README.md, "The interface", (d)).
-  syntax Param ::= "pLeadZeros" [symbol(pLeadZeros)]
-  rule entryOf(pLeadZeros) => "kk:t466-string-int-conversions-off-syntax"
-  syntax String ::= hypNoLeadZeros() [function, total, symbol(hypNoLeadZeros)]
-  rule hypNoLeadZeros() => "kk:t466-string-int-conversions-off-syntax#no-leading-zeros"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
-  rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock() orBool T ==String hypNoLeadZeros()
+  rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
   syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
@@ -4384,8 +4371,6 @@ module KORE-NATIVE
   rule hypParam(T) => pBlocks requires T ==String hypRhsNoBlock()
   rule hypReading(T) => true requires T ==String hypAppliedBlocks()
   rule hypReading(T) => false requires T ==String hypRhsNoBlock()
-  rule hypParam(T) => pLeadZeros requires T ==String hypNoLeadZeros()
-  rule hypReading(T) => true requires T ==String hypNoLeadZeros()
 
   // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
   // hypothesis is told first, so that a clash is only looked for among readings read; either is
