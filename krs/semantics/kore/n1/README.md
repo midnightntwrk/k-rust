@@ -62,12 +62,12 @@ The cache directories of runs 1 and 2 stay with no row.
 | attribute key | 42 | one per attribute key in any compiled text: the universe, native `kore.k` and every catalogue entry's cached text, with where each was seen |
 
 A row is tied to an entry by a computed fact or, where none can be, by a hand tie in `ROWS.toml` (`entries = [...]`). The computed facts are:
-- a JSON tag of the binding's sentence JSON;
+- a JSON tag of the binding's sentence JSON, in a sentence's body (its attributes' tags are recorded apart and tie no row);
 - a sentence kind;
 - for a hand-written KORE text: its definition and modules, and the condition the binding's `validity()` names;
 - an attribute key.
 
-Hand ties are used only for the two comment forms (t106) and the validity rows. The escapes have no tie at all: the binding gives a literal's decoded value, so no computed fact sees an escape, and no entry states one.
+Hand ties are used only for the two comment forms (t106) and the validity rows. The escapes have no tie at all: the binding gives a literal's decoded value, so no computed fact sees an escape, and hand ties were not sought.
 
 ### State
 
@@ -85,7 +85,7 @@ Each entry gets one class:
 
 | class | what it means |
 | --- | --- |
-| `kompiled` | a cached text exists; the census reads its residue (below) |
+| `kompiled` | the entry's `kompiled.toml` row (which decides first, whatever its K file is named) has exit 0 and a cached text; the census reads its residue (below) |
 | `kore-text` | a hand-written KORE text; the census reads the whole file |
 | `rejected` | kompile refused the K text, so there is no compiled text |
 | `declaration` | the entry quotes a hook declaration and has no text; it waits for slice 2's hook rows |
@@ -113,7 +113,7 @@ The Source string is used only as an opaque key, by whole-value set membership. 
 - the manual's attribute names that no compiled text carries (decoded by the binding's `decodeKoreLabelNative`, joined by whole-value equality; frontend-only attributes such as `bracket` land here);
 - the entries not separated.
 
-At slice 1 the untied rows are `\iff`, `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, the claim sentence, the 9 escapes, and the attribute keys `freshGenerator`, `impure`, `smt-hook`, `smtlib`, `symbolic`, `topCellInitializer` and `update`. Those keys occur in compiled texts, but only in builtin or generated sentences, never in an entry's own.
+At slice 1 the untied rows are the string literal as a pattern (kore-syntax.md:166; a literal inside `\dv` is the domain-value row, and literals in attribute arguments are recorded as `attributeTags`, which tie no pattern row), `\iff`, `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, the claim sentence, the 9 escapes, and the attribute keys `freshGenerator`, `impure`, `smt-hook`, `smtlib`, `symbolic`, `topCellInitializer` and `update`. Those keys occur in compiled texts, but only in builtin or generated sentences, never in an entry's own.
 
 ## Relation to COVERAGE.toml
 

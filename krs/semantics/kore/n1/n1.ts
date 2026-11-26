@@ -167,6 +167,7 @@ type Facts = {
   sentences: number
   kinds: Set<string>
   tags: Set<string>
+  attributeTags: Set<string>
   attributeKeys: Set<string>
   hooksDeclared: Set<string>
   hooksApplied: Set<string>
@@ -176,10 +177,14 @@ type Facts = {
 
 /** What a list of sentences exercises. `hookOf` maps a declared name to its hook, over the whole text. */
 function factsOf(sentences: Located[], hookOf: Map<string, string>): Facts {
-  const f: Facts = { sentences: sentences.length, kinds: new Set(), tags: new Set(), attributeKeys: new Set(), hooksDeclared: new Set(), hooksApplied: new Set(), structure: new Set(), validity: null }
+  const f: Facts = { sentences: sentences.length, kinds: new Set(), tags: new Set(), attributeTags: new Set(), attributeKeys: new Set(), hooksDeclared: new Set(), hooksApplied: new Set(), structure: new Set(), validity: null }
   for (const s of sentences) {
     f.kinds.add(kindOf(s.sentence))
-    for (const key of Object.keys(s.sentence)) if (key !== 'tag') tagsOf(s.sentence[key], f.tags)
+    // A row of a pattern or sort form is tied by the sentence's body; the tags inside its
+    // attributes (application patterns, kore-syntax.md:232-233) are recorded apart.
+    for (const key of Object.keys(s.sentence)) {
+      if (key !== 'tag') tagsOf(s.sentence[key], key === 'attributes' ? f.attributeTags : f.tags)
+    }
     for (const k of attributeKeys(s.sentence.attributes)) f.attributeKeys.add(k)
     if (s.hook !== undefined) f.hooksDeclared.add(s.hook)
     const applied = new Set<string>()
@@ -284,12 +289,14 @@ function generate(b: Native): Obj {
       const dir = `${group}/${id}`
       const files = new Set(readdirSync(join(PACKAGE, dir)))
       const kind = group === 'cases' ? 'case' : 'text'
-      const kText = kind === 'case' ? files.has('def.k') : files.has(`${id}.k`)
-      const koreText = kind === 'text' && files.has(`${id}.kore`)
+      // A row decides first (a text's K file need not be named after the entry: t408's is lst.k).
       const row = rowByDir.get(dir)
+      if (row) rowByDir.delete(dir)
+      const kText = [...files].some(f => f.endsWith('.k'))
+      const koreText = kind === 'text' && files.has(`${id}.kore`)
       const e: Entry = { id, kind, dir, cls: '', facts: null }
       entries.push(e)
-      if (koreText) {
+      if (!row && koreText) {
         let p: Parsed
         try {
           p = parse(b, readFileSync(join(PACKAGE, dir, `${id}.kore`), 'utf8'))
@@ -311,10 +318,8 @@ function generate(b: Native): Obj {
         }
         for (const k of new Set([...attributeKeys(p.json.attributes), ...p.located.flatMap(s => attributeKeys(s.sentence.attributes)), ...outerKeys(p.json)])) seenRecord(k).koreTexts++
         e.facts = f
-      } else if (!kText) {
-        e.cls = 'declaration'
       } else if (!row) {
-        e.cls = 'no-row'
+        e.cls = kText ? 'no-row' : 'declaration'
       } else if (row.exit !== 0) {
         e.cls = 'rejected'
       } else {
@@ -344,6 +349,8 @@ function generate(b: Native): Obj {
       }
     }
   }
+
+  if (rowByDir.size > 0) throw new Error(`kompiled.toml rows of no entry directory: ${[...rowByDir.keys()].join(', ')}`)
 
   // The rows: hand rows, then one attribute-key row per key seen anywhere.
   const hand = readToml<HandRows>(join(HERE, 'ROWS.toml'))
@@ -417,6 +424,7 @@ function generate(b: Native): Obj {
       if (e.residueSources !== undefined) rec.separated = e.residueSources <= 1
       rec.kinds = sorted(e.facts.kinds)
       rec.tags = sorted(e.facts.tags)
+      rec.attributeTags = sorted(e.facts.attributeTags)
       rec.attributeKeys = sorted(e.facts.attributeKeys)
       rec.hooksDeclared = sorted(e.facts.hooksDeclared)
       rec.hooksApplied = sorted(e.facts.hooksApplied)

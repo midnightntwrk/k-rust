@@ -315,7 +315,7 @@ locator = "kore-syntax.md:292-293"
 structure = "module"
 
 # String-literal escapes, kore-syntax.md:31-77. The binding gives a literal's decoded value, so no
-# computed fact sees an escape, and no entry states one: each row is untied.
+# computed fact sees an escape; hand ties were not sought, so each row is untied.
 [[row]]
 id = "g-escape-tab"
 group = "grammar"
