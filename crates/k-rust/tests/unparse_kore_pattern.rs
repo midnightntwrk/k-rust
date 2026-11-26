@@ -12,7 +12,7 @@ use std::sync::LazyLock;
 use k_rust::{
     builtin::embedded,
     inner::ProgramParser,
-    kast::{Sort, Term},
+    kast::{Sort, Term, json},
     kompile::{CompilationBackend, ProgramGrammar, retain_runtime_frontend_sentences},
     kore::parser::parse_pattern,
     outer::{LoadOptions, ResolvedSource, load_with_options},
@@ -63,14 +63,25 @@ fn sort(name: &str) -> Sort {
     Sort::new(name)
 }
 
-/// kore.k's reading of `text` at `sort`, as the binding's `parseProgram` presents it.
-fn read(text: &str, at: &str) -> Term {
+/// kore.k's reading of `text` at `sort`, presented, as it is in memory: the term is wrapped in
+/// parser annotations (`Term::Annotated`, at least at its top), which `Term`'s `Debug` and
+/// equality do not show.
+fn read_annotated(text: &str, at: &str) -> Term {
     let kore = &*KORE;
     let parsed = kore
         .parser
         .parse(&sort(at), text)
         .unwrap_or_else(|error| panic!("kore.k reads {text:?} at {at}: {error}"));
     kore.parser.present(parsed).term().clone()
+}
+
+/// kore.k's reading of `text` at `sort` as the binding hands it on: `parseProgram` serializes
+/// the presented term as KAST JSON, which carries no annotation, and `korePatternOf` reads that
+/// JSON back. So an application is a top-level `Term::Apply` here, and not in
+/// [`read_annotated`].
+fn read(text: &str, at: &str) -> Term {
+    let json = json::to_string(&read_annotated(text, at)).unwrap();
+    json::from_str(&json).unwrap()
 }
 
 fn kore_of(term: &Term) -> Result<k_rust::kore::ast::Pattern, UnparseError> {
@@ -95,9 +106,14 @@ const ROUND_TRIPS: &[&str] = &[
     r#"X:SortInt{}"#,
     r#"@X:SortSet{}"#,
     r#"X':S"#,
-    // KoreString: plain and with each escape.
+    // KoreString: plain and with each escape. A raw character outside printable ASCII (`é`) is
+    // not a KORE <char> (kore-syntax.md, "String literals"), and kore.k's KoreString does not
+    // read it; it is written as an escape.
     r#""""#,
-    r#""a b\t\n\f\r\"\\\x41é\U0001F600""#,
+    r#""a b\t\n\f\r\"\\\x41\U0001F600""#,
+    // The four-digit escape at the edges of the surrogate gap and at U+00E9, and the eight-digit
+    // escape at the largest code point.
+    r#""\u00e9\uD7FF\uE000\U0010FFFF""#,
     // Connectives.
     r#"\top{SortBool{}}()"#,
     r#"\bottom{S}()"#,
@@ -124,7 +140,9 @@ const ROUND_TRIPS: &[&str] = &[
     r#"\rewrites{S}(X:S, Y:S)"#,
     // Domain values, with escapes.
     r#"\dv{SortString{}}("")"#,
-    r#"\dv{SortString{}}("q\"uote\\back\x7f ")"#,
+    // U+2028, which K's default layout reads as whitespace, is not a KORE <char> written raw;
+    // it is written as its escape.
+    r#"\dv{SortString{}}("q\"uote\\back\x7f \u2028")"#,
     // Sugar, kept as written by kore.k and read by the KORE parser from either text.
     r#"\left-assoc{}(f{}(a{}(), b{}(), c{}()))"#,
     r#"\right-assoc{}(f{}(a{}(), b{}(), c{}()))"#,
@@ -136,14 +154,19 @@ const ROUND_TRIPS: &[&str] = &[
 
 /// Every text read by kore.k and written back gives the pattern the KORE parser reads from the
 /// text itself; the comparison is equality of k-rust-kore's AST, which implies equality of any
-/// canonical form of it.
+/// canonical form of it. Both the term the binding hands on and the annotated term in memory
+/// are written.
 #[test]
 fn each_kore_pattern_round_trips_through_kore_k() {
     for text in ROUND_TRIPS {
-        let term = read(text, "KorePattern");
-        let written = kore_of(&term).unwrap_or_else(|error| panic!("{text:?}: {error}"));
         let expected = parse_pattern(text).unwrap_or_else(|error| panic!("{text:?}: {error}"));
-        assert_eq!(written, expected, "{text:?}");
+        for term in [
+            read(text, "KorePattern"),
+            read_annotated(text, "KorePattern"),
+        ] {
+            let written = kore_of(&term).unwrap_or_else(|error| panic!("{text:?}: {error}"));
+            assert_eq!(written, expected, "{text:?}");
+        }
     }
 }
 
@@ -204,10 +227,10 @@ fn a_k_variable_is_refused_as_not_grammar_text() {
 #[test]
 fn a_token_text_the_grammar_does_not_read_is_refused_by_the_read_back() {
     let with_symbol = |symbol: &str| {
-        let Term::Apply { label, arguments } = read("f{}()", "KorePattern") else {
+        let Term::Apply { label, arguments } = &read("f{}()", "KorePattern") else {
             panic!("an application")
         };
-        let mut arguments = arguments;
+        let (label, mut arguments) = (label.clone(), arguments.clone());
         arguments[0] = Term::Token {
             token: symbol.into(),
             sort: sort("KoreId"),
