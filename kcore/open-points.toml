@@ -223,9 +223,21 @@ lean = "Hooks.stringChr and stringOrd give a value only at a code point 0..0x10f
 name = "collection-order-and-choice"
 entry = "kk:t206-collection-order-choice"
 default = "empty-no-value"
-reason = "At choice of an empty Set or Map the text states neither a value nor that there is none, and empty-no-value chooses no KItem no sentence names; the order of Set2List, keys_list and values, the member choice gives at a collection of two or more, and the multiplicity of values stay as rest leaves them, open in default mode. A default names a hypothesis; it discharges nothing."
+reason = "At choice of an empty Set or Map the text states neither a value nor that there is none, and empty-no-value chooses no KItem no sentence names. The order of Set2List, keys_list and values, the member choice gives at a collection of two or more, and the multiplicity of values are kk:t451-collection-member-order's points, which its row collection-member-order decides. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "Set:choice and Map:choice are parameters (Parse.usedLibParams); at the default interpretation (HookParams.none, Evaluation.paramVal) Γ states choice ⊥ at every collection, non-empty ones included, which domains.md:386-390 and 797-801 refute; the certificate never reads the value (Cert.paramValC), and no accepted text applies either (lane LIBPARAM-EXISTENCE gives a member at a non-empty collection)"
+
+# value-order as k-rust computes it is the executor's statement (k-rust): its collection items are kept in
+# nondecreasing order of the canonical term, which is an order of values only on a closed collection whose
+# members or keys are all constructor-like; elsewhere default mode answers unsupported, and the seeded
+# choice_sampling mode records no value-order.
+[[parameter]]
+name = "collection-member-order"
+entry = "kk:t451-collection-member-order"
+default = "value-order"
+reason = "At a Set or Map of two or more members the text says that choice gives an arbitrarily chosen member, the same for the same collection (domains.md:388-390, 799-801), that Set2List generates some arbitrary ordering, the same for equal sets (1051-1059), and that keys_list and values hold all the keys and all the values (346, 362); it names no member, no order and no multiplicity (kk:t451-collection-member-order). value-order adds one total order on KItem, fixed once per interpretation for every collection: choice gives the least member, Set2List and keys_list list in increasing order, and values lists each key's value once, in keys_list's order. It names no particular order; least-first and greatest-first are among its instances on integers. Under rest a consumer computes no member and no listing there, although Set2List is declared total (1069); under value-order it computes with a total order of its own and names that order where it records the reading. The default is the reading under which a consumer computes these values while the registry picks no order. Every model of value-order is one of rest. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Set:choice, Map:choice, Set2List, keys_list and values are library parameters, as is every builtin hook outside the frozen layer (Hooks.lean:1-21; Parse.usedLibParams, Parse.lean:6060), and the checks read an interpretation only through sortOf (Cert.lean:228, Cert.paramValC), so KCore takes no order and its theorems hold under value-order's interpretations; at the default interpretation (HookParams.none) Γ states these applications ⊥, which the text and value-order refute at a non-empty collection, as at collection-order-and-choice"
 
 [[parameter]]
 name = "mint-division-by-zero"
