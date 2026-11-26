@@ -2,7 +2,7 @@ id = "c11-fn-no-equation"
 kind = "case"
 subject = "A partial function applied at an argument no equation applies to (half(3), half's one equation requiring an even argument), in the right side of the one rule: what the configuration a(3) steps to, and whether it is final."
 retro = ["F1", "R1"]
-rests_on = ["kk:t01-rule-applies", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t13-fn-no-equation"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t13-fn-no-equation", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -39,6 +39,43 @@ quote = "You can compute whether two integers are less than or equal to, less th
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
 quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[ruling.kore]
+statement = '''The written axioms. The one rule is a rewrite axiom at SortGeneratedTopCell{}, with no priority mark and \top: from the configuration whose k cell holds a(X) to the one whose k cell holds b(half(X)), the counter cell _DotVar0 carried through (kore.txt:91-97); its left side's k-cell sequence has the tail dotk (kore.txt:93). a and b are constructors of S with their written functional and no-confusion axioms (kore.txt:60-70). half is declared function{}() alone (kore.txt:8), and its one equation states half(X0) = X /Int 2 for X0 in X where X %Int 2 ==Int 0 is true (kore.txt:99-117). At 3, 3 %Int 2 is 1 and 1 ==Int 0 is false (kk:t405-hook-attribute (A); domains.md:1233-1234, 1324-1325), so the equation's premise holds at no X with X0 = 3, and it states nothing of half(3) (kk:t11-eq-applies); no other sentence the text adds applies half (kore.txt). By the bound of function{}() half(3) has at most one element (kk:t244-eq-many-valued-no-functional), and nothing written bounds it from below: what it denotes is kk:t13-fn-no-equation's point, at this very application.
+The theory under the conventions of kk:t02-step-successors [ruling.kore]. The axiom has number 50 and no competitor, so by (1) it is not guarded; by (3), the result restriction, it enters with \ceil of its right side; by (2), the closure, a state steps only by it, to its right side.
+- The start's item is inj{SortS{}, SortKItem{}}(a(3)) (initKCell's equation projects $PGM at S, kore.txt:133; pgm.kore). The rule's left side holds it at X = 3 (kore.txt:62). Its right side there is P, the configuration whose k cell holds kseq(inj{SortS{}, SortKItem{}}(b(half(3))), dotk) and whose counter cell is the start's.
+- No state of P is in the left side: the cells' written no-confusion axioms (in the kompiled definition; an empty module's text holds them too, so kore.txt leaves them out), project:S's one equation (kore.txt:191-207) and the bound of function{}() (kore.txt:12; t244) make b(half(3)) and some a(x) share an element, and a and b share none (kore.txt:64). So wherever P denotes a state, it has no successor (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(a(3)), dotk)), C), under each of its readings and of kk:t440-hookless-token-dv's, with its counter C its one open point (t439 [ruling.kore] (4), (5)): <generatedCounter>(0) under initializer-value, the second argument of initGeneratedTopCell's equation, initGeneratedCounterCell(), whose one equation states it (both equations in every kompiled text, so kore.txt leaves them out); every counter, C quantified, under counter-unstated. initGeneratedTopCell's application at the map from $PGM to the program is a second name for the start only where the key at which initKCell looks $PGM up denotes an element (t439 [ruling.kore] (3), (4)); the start does not rest on it, so t440 does not bear. The rewrite axiom carries the counter cell through unchanged.
+What the end turns on.
+- kk:t13-fn-no-equation. Under its closure-none half(3) denotes nothing, and so do b(half(3)) and P, whatever kseq and dotk denote: the restricted axiom asks nothing at the start, which stays a configuration with no successor. kk:t03-applied-rule-blocks then decides, as [ruling]'s readings state: under applied-blocks the rule applies at the start, which is no end, and the end is finals []; under undefined-rhs-does-not-block the rule has failed there, no rule applies, and the start is final, the end being the start's pattern. Under t13's any-member half(3) is one integer, which the text does not name; under kk:t397-functional-attribute-alone's functional-axiom P is then one state, final, and the end is P alone, a pattern holding the application half(3), which denotes b(n) at the one integer n that half(3) is in each model. Under functional-axiom and applied-blocks, closure-none gives finals [] and any-member gives P: t13 bears, whatever its reading rest gives.
+- kk:t03-applied-rule-blocks bears: under closure-none its two readings give finals [] and the start, as above.
+- kk:t397-functional-attribute-alone. P holds a sequence the start does not hold; kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t104-kseq-attributes, its note; t397 [ruling.kore] (1), reason (6)). Under any-member and its stated-laws-only the theory fixes no list of patterns as the end: where dotk denotes two elements P may denote two states while the closure lets the start reach only one of them, and where the sequence denotes nothing the right side has no value at the start and t03's readings part as above. Under functional-axiom the end is P alone, so t397 bears.
+- kk:t439-kompiled-start bears: under any-member and functional-axiom the final P holds the start's counter, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)); under closure-none and undefined-rhs-does-not-block so does the final start.
+- kk:t396-ctor-attribute-alone does not bear: the left side has the tail dotk, and the one apartness used, of a and b, is written (kore.txt:64), read through project:S's equation; kseq's attribute-only no-confusion is not used, and t396's readings state no value count (its reason (5)). Nor does kk:t104-kseq-attributes, no reading of which adds a sentence to the written theory (t104 [ruling.kore]).
+So [ruling.kore].end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation, kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on t397 and t439 at the KORE level only. The default-mode end ([ruling.kore.default_end]) is taken under the defaults of the three other ids, functional-axiom, applied-blocks and initializer-value. t13's registry parameter, function-application-without-equation, is undecided and has no default (kcore/open-points.toml). Under those three readings t13 still parts the end: closure-none gives finals [] and any-member gives P, as above. So the default-mode end is open on kk:t13-fn-no-equation alone, the one id of the strict end whose entry has no [default] that still bears there (SCHEMA.md 2.3, "The default-mode end"). That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:96"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(Lblhalf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(VarX:SortInt{}))),dotk{}())),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:103"
+quote = '''Lbl'UndsEqlsEqls'Int'Unds'{}(Lbl'UndsPerc'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("2")),\dv{SortInt{}}("0")),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:8"
+quote = '''symbol Lblhalf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int{}(SortInt{}) : SortInt{} [function{}()]'''
+
+[ruling.kore.end]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+open = "kk:t13-fn-no-equation"
+readings = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks", start-counter = "initializer-value" }
 
 [[reading]]
 name = "closure-none+applied-blocks"

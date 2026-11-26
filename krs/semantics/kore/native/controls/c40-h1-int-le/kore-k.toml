@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c40-h1-int-le.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"), a sort B declared with hook{}("BOOL.Bool"), a
+#   symbol le declared with hook{}("INT.le") at (N, N) : B, constants go and c of one argument at B, the
+#   one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))), and the rewrite
+#   axiom go => c(le(\dv{N}("+3"), \dv{N}("03"))). No name is read (kk:t405-hook-attribute [ruling.kore]
+#   (1) to (3)).
+#   The signature. K's text states INT.le at (Int, Int) : Bool (domains.md:1328); le's argument sorts are
+#   declared with INT.Int's sort hook and its result sort with BOOL.Bool's, so it passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds le(v1, v2) = whether v1 is less
+#   than or equal to v2 (domains.md:1324-1325), one element of B, at every two values.
+#   The literals. "+3" and "03" are literals of Int that write the one integer 3 (kk:t405-hook-attribute
+#   reason (11); [ruling.kore] (3): two literals of one integer are one element). 3 is less than or equal
+#   to 3, so le(\dv{N}("+3"), \dv{N}("03")) is true, the element \dv{B}("true") denotes (t405 [ruling]
+#   (D): Bool's values are true and false, each its literal's; domains.md:1084, 1093-1094).
+#   The step. go is go's left side, and the result c(true) denotes one element by c's one-value axiom,
+#   so go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
+#   element by the apart axiom, so c(true) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{B}("true")), Bool's one spelling of the value. No unsettled entry
+#   bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c40-h1-int-le.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C40-H1-INT-LE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

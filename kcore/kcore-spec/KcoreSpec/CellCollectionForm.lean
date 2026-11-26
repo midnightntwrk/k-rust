@@ -87,7 +87,12 @@ def CellErratum.key : CellErratum → String
   | .cellCollectionNoJunk => "kk:t446-cell-collection-nojunk-erratum"
 
 /-- The complete two-disjunct form of t446 (1), up to the binder's name, at the
-declared injection and the instance sort of the collection. Attributes play no role. -/
+declared injection and the instance sort of the collection. The axiom's own attributes play no role.
+The injection is identified by its declaration's `sortInjection` attribute. The test accepts any
+declaration of that name carrying it, which is the same as asking for exactly one, because
+declarations are unique by validity: a text declaring the symbol twice is refused as invalid
+(kk:t414-duplicate-declaration; `RefusalKind.ambiguousName` / `.duplicateDeclaration`) before any
+erratum is consulted. -/
 def cellNoJunkErratum (k : Kore.Definition) : Kore.Axiom → Bool
   | ⟨[], .or Y [.exist B v (.app n [C,D] [.var (.evar w)]), .bottom Z], _⟩ =>
     decide (Y = B ∧ Y = D ∧ Y = Z ∧ v = w ∧ v.sort = C) &&

@@ -1,0 +1,52 @@
+id = "t455-map-inclusion"
+kind = "text"
+subject = "<=Map (MAP.inclusion, total), described as \"strict subset\" with only keys bound to the same value counted equal: its value at two equal maps, at a key the second map binds to another value, and at every other pair of maps."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t32-keq-ite", "kk:t205-set-inclusion-equal"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:383 (K 7.1.337)", quote = '''syntax Bool ::= Map "<=Map" Map               [function, total, hook(MAP.inclusion)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MAP.inclusion"]
+statement = "M1 <=Map M2 is true where every pair of M1, a key and the value M1 binds it to, is a pair of M2, so that M2 binds each key of M1 to the same value, and false otherwise. A key of M1 that M2 binds to another value counts as a key M2 does not have: (1 |-> 2) <=Map (1 |-> 5) (3 |-> 4) is false. At two equal maps it is true: M <=Map M is true for every map M, (1 |-> 2) <=Map (1 |-> 2) among them."
+points = [
+  { at = "(1 |-> 2) <=Map (1 |-> 2) (3 |-> 4)", value = "true" },
+  { at = "(1 |-> 2) (3 |-> 4) <=Map (1 |-> 2)", value = "false" },
+  { at = "(1 |-> 2) <=Map (1 |-> 5) (3 |-> 4)", value = "false" },
+  { at = "(1 |-> 2) <=Map (1 |-> 2), M <=Map M for any map M", value = "true" },
+  { at = ".Map <=Map M, any map M", value = "true" },
+]
+reason = """
+(1) What the module says of the symbol. Four things: the heading Map inclusion (domains.md:376); the paragraph "You can determine whether a `Map` is a strict subset of another `Map` in O(N) time (where N is the size of the first map). Only keys that are bound to the same value are considered equal." (378-380); the name <=Map; and the declaration function and total, so one Bool value at every two maps (383; user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The O(N) clause speaks of time.
+(2) What a map is a subset of. A map is a finite set of key and value pairs with at most one pair for each key (kk:t34-collection-values (1); domains.md:223-225). The paragraph's second sentence says when a key of the first map is equal to one of the second: only where the two bind it to the same value. So a key of M1 that M2 binds to another value is not one of M2's keys for this comparison, and the subset is of the pairs: M1 is included in M2 where every pair of M1 is a pair of M2. Read as inclusion of the key sets alone, (1 |-> 2) <=Map (1 |-> 5) would be true, which the second sentence denies. The value two maps bind a key to is an element, and the same value is the same element, however the two are written, since an operation receives the elements its arguments denote (kk:t32-keq-ite (2)).
+(3) At two different maps. M1 is a strict subset of M2 exactly where every pair of M1 is one of M2: there the paragraph and inclusion agree and fix the value. (1 |-> 2) is a strict subset of (1 |-> 2) (3 |-> 4), true; (1 |-> 2) (3 |-> 4) has a pair the other lacks, false; (1 |-> 2) and (1 |-> 5) (3 |-> 4) share no pair, the key 1 being bound to two values, false. .Map has no pair, so it is included in every map, strictly in every other.
+(4) At two equal maps. The paragraph, which speaks of a map and another map, says nothing at one map and itself; inclusion, which the heading and the name state, is true of a map and itself, and total says there is one value: true. The value false would make the heading and the name false of the symbol under any reading of the paragraph; true makes all four true. So the text states true there. This is kk:t205-set-inclusion-equal's argument for <=Set (its reason (3)), whose paragraph has the same words (domains.md:782-783), restated here at maps; the second sentence on values does not reach this point, every key of M being bound to the same value in M and in M.
+(5) No other sentence. The MAP module (212-404) and MAP-KORE-SYMBOLIC (406-461) hold no rule of <=Map, and among the builtin files, docs/ and the tutorial only domains.md names <=Map or MAP.inclusion (located by file name only). Read: domains.md 200-493. RANGEMAP's inclusion, whose paragraph is worded alike, is not ruled here."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:376-380 (K 7.1.337)"
+quote = "### Map inclusion You can determine whether a `Map` is a strict subset of another `Map` in O(N) time (where N is the size of the first map). Only keys that are bound to the same value are considered equal."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:383 (K 7.1.337)"
+quote = '''syntax Bool ::= Map "<=Map" Map               [function, total, hook(MAP.inclusion)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:223-225 (K 7.1.337)"
+quote = "The `Map` sort represents a generalized associative array. Each key can be paired with an arbitrary value, and can be used to reference its associated value. Multiple bindings for the same key are not allowed."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:780-783 (K 7.1.337)"
+quote = "### Set inclusion You can determine whether a `Set` is a strict subset of another `Set` in O(N) time (where N is the size of the first set)."

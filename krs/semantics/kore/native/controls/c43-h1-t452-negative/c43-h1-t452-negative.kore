@@ -1,0 +1,21 @@
+[]
+module C43-H1-T452-NEGATIVE
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  // bnot, band, bxor and bor are INT.not, INT.and, INT.xor and INT.or by their hooks
+  hooked-symbol Lblbnot{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.not")]
+  hooked-symbol Lblband{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.and")]
+  hooked-symbol Lblbxor{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.xor")]
+  hooked-symbol Lblbor{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.or")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}))) []
+  // go steps to c(bnot(-6), bnot(5), band(-6, 3), bxor(-6, -3), bor(12, -8), bnot(2^70)), the points
+  // of kk:t452-int-bitwise-twos-complement
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblbnot{}(\dv{SortN{}}("-6")), Lblbnot{}(\dv{SortN{}}("5")), Lblband{}(\dv{SortN{}}("-6"), \dv{SortN{}}("3")), Lblbxor{}(\dv{SortN{}}("-6"), \dv{SortN{}}("-3")), Lblbor{}(\dv{SortN{}}("12"), \dv{SortN{}}("-8")), Lblbnot{}(\dv{SortN{}}("1180591620717411303424")))) []
+endmodule []

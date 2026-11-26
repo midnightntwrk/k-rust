@@ -2,6 +2,7 @@
 
 mod associate;
 mod bindings;
+mod cell_collection_no_junk;
 mod constructor_schemas;
 mod coverage;
 mod definedness;
