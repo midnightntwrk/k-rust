@@ -519,15 +519,17 @@ const PREMISE_PASSAGES: [passage::Passage; 13] = [
         lines: 15,
         digest: "6472d9e743f5b92c97437701a1aa3a225fc26ac68a675082392392714cdfd95d",
     },
-    // Re-pin (k-rust `b4879e4fb`, chr-ord-off-range; aa27c27c -> 11106c35): only the `chr` and
-    // `ord` arms changed, each now passing the declaration's `total` to its evaluator. The arms are
-    // the same hooks as before and none names `STRING.findChar`, which still has no builtin, so
-    // its equations are still its meaning here.
+    // Re-pin (k-rust `959040f550`, one total guard at every hook open point; 11106c35 ->
+    // aa27c27c): only the `chr` and `ord` arms changed, neither passing the declaration's `total`
+    // any more, since the guard now reads it at the open point itself. The arms are the same hooks
+    // as before and none names `STRING.findChar`, which still has no builtin; the guard acts only
+    // at an open point, which a hook without a builtin never reaches, so its equations are still
+    // its meaning here.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/string.rs",
         anchor: "pub(super) fn evaluate(",
         opening: "\"STRING.eq\" =>",
         lines: 24,
-        digest: "11106c35c1818f7eb76943b04a32e685b4e1960244fbe1996558d671fe81fa8f",
+        digest: "aa27c27c20f6aa66b6eb04b631df142950dc4a0ac3fb9298ea2af763d40e8e00",
     },
 ];
