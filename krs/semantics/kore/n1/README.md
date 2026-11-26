@@ -10,6 +10,7 @@ Hook rows are slice 2 (below).
 | --- | --- |
 | `ROWS.toml` | the hand rows: 48 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), their hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index |
 | `universe.k` | the universe text: one module importing every builtin module of K 7.1.337 a semantic module can import; its header lists the 32 modules left out and why |
+| `kompiled.toml` | N1's own build table: the universe text's one row, apart from the catalogue's index |
 | `n1.ts` | generates `N1.json`; `--check` regenerates and compares |
 | `N1.json` | the rows, the attribute keys, the census and the uncovered list, with counts |
 
@@ -22,17 +23,24 @@ node n1/n1.ts --check   # the same under Node (erasable TypeScript only)
 ```
 
 The binding is the directory `K_RUST_NAPI` names (a built `crates/k-rust-napi`), else this checkout's; only its native functions are called.
-The cache root is the one `tools/excerpt.ts` resolves (`KK_KOMPILED` moves it).
+The catalogue's cache root is the one `tools/excerpt.ts` resolves (`KK_KOMPILED` moves it); the universe build has a root of its own (below).
 It reads every compiled text of the catalogue, so a run takes about a minute and a half.
-It never kompiles. The binding loading, the TOML fallback, the sha refusal, the JSON comparison and the layout are copied from `native/n3/n3.ts`, which cannot be imported (it runs on import); a shared module for both would be an edit to `n3.ts`.
+It never kompiles. The binding loader, the TOML reader, the current kore-k reader, the JSON comparison and the layout are imported from `native/n3/n3.ts`, which runs only as the entry script.
+
+**What turns `--check` red.** N1.json records every key it reads, so it is stale, and `--check` fails, after:
+- every catalogue lane that adds an entry or re-kompiles one (a new or changed `kompiled.toml` row, a new entry directory);
+- every `kore.k` re-cut (a new current row in `native/kompiled.toml`);
+- an edit to `ROWS.toml` or `universe.k`.
+
+The one regeneration command, from `krs/semantics/kore`, is `bun n1/n1.ts`. Commit the regenerated `N1.json` with the change that made it stale.
 
 ## Sources and keys
 
 Every cache entry is refused unless its sha256 is its row's `definition_kore_sha256`, and `N1.json`'s `source` records each key, so a rebuilt text shows as a `--check` difference.
 
-- **The universe:** `kompiled.toml` row `universe`, its one file `n1/universe.k` (checked against `file_sha256` and the key rule).
-- **The empty module:** row `empty-module` (its `text` checked the same way).
-- **Native `kore.k`:** `native/kompiled.toml` row `kore-k` (N3's text).
+- **The universe:** `n1/kompiled.toml` row `universe`, its one file `n1/universe.k` (checked against `file_sha256` and the key rule). It is no catalogue entry, so it is not in the catalogue's index, and its build lives under N1's own cache root: `KK_KOMPILED_N1`, by default `/artifacts/kk-kompiled-n1`, at `<root>/<pin>/<key>/definition.kore`. Nothing that globs the catalogue's cache sees it.
+- **The empty module:** `kompiled.toml` row `empty-module` (its `text` checked the same way).
+- **Native `kore.k`:** `native/kompiled.toml`'s current `kore-k` row (N3's text), read by `n3.ts`.
 - **The catalogue:** one row per kompiled entry; the entry directories `cases/*` and `texts/*`, read by file name only (no `entry.toml` is parsed).
 
 ## The universe text and its kompile
@@ -46,12 +54,12 @@ Left out, each with the builtin text's reason in the file's header:
 - the two `-PROGRAM-PARSING` token modules;
 - the two `[concrete]` modules, which the haskell backend leaves out. So the BUFFER hooks are absent from this compile.
 
-It was kompiled by the census recipe: `kompile --backend haskell universe.k -o out` in the fixed run directory of `kompiled.toml`'s header, under a 24 GiB address-space limit, at nice 19. It took three runs; each rerun had a stated reason:
+It was kompiled by the census recipe: `kompile --backend haskell universe.k -o out` in the fixed run directory the catalogue's `kompiled.toml` header names, under a 24 GiB address-space limit, at nice 19. It took three runs; each rerun had a stated reason:
 1. Key `cd123fbf…`, exit 113, no definition. `DEFAULT-LAYOUT`'s three `#Layout` productions are regular expressions with neither `token` nor `symbol` (`kast.md:511-513`), so they became three symbols with one generated name (kore-syntax.md:309).
 2. Key `c883cae1…`, exit 113. The frontend wrote a definition (sha `7530704c…`), and the haskell backend's check refused it: "Cannot define constructor Lbl'Hash'location with variable result sort". Through the binding, `#location` and `amb` are its only constructors whose result sort is a sort variable. The binding's `validity()` finds the text valid by kore-syntax.md's conditions.
 3. Key `ee0af92d…`, exit 0, the row. Its compiled text: 37 sorts, 540 symbols, 3592 axioms, 3 aliases, 296 distinct hook strings, 32 attribute keys.
 
-The cache directories of runs 1 and 2 stay with no row.
+The builds of runs 1 and 2 were deleted from the cache. Run 3's build was first cached under the catalogue's root and then moved, unrebuilt, to N1's root.
 
 ## Rows
 

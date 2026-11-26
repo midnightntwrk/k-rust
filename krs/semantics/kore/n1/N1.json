@@ -3,6 +3,7 @@
  "source": {
   "pin": "k-7.1.337-4a46d1231473",
   "universe": {
+   "pin": "k-7.1.337-4a46d1231473",
    "key": "ee0af92df5fd5706f60b0208c2d700127a612fc0026507fd9cdca0f2e081ce51",
    "definition_kore_sha256": "3a4008b014375fda14995f0919f96554a8dc4014d5e85e6a8a9b7cf9f69b36b9"
   },
@@ -12,8 +13,8 @@
   },
   "koreK": {
    "pin": "k-7.1.337-4a46d1231473",
-   "key": "3058e50c2472a26eaeabde1bd65b44f9253852e899bbbd23f8d4f7f461ad4c9c",
-   "definition_kore_sha256": "f4364403d570446bcaeb92da1d475290d0cee2e6f8bc3e8792f19be6393a5b6b"
+   "key": "90a4c0e3cfad4673023722d6f1ec313d7cd4400dceb63db47936dbc7a264dcd5",
+   "definition_kore_sha256": "9d426c13bf0fba30de3d88ec223ef72396205bff0e7fc901446bc98d8b362f71"
   },
   "builtinSourceKeys": 8
  },
@@ -28,17 +29,17 @@
    "validity: ruled refusal": 19,
    "attribute-key: open": 42
   },
-  "entries": 307,
+  "entries": 308,
   "entryClasses": {
    "case kompiled": 67,
    "case no-row": 1,
    "text kompiled": 133,
    "text rejected": 31,
-   "text declaration": 56,
+   "text declaration": 57,
    "text kore-text": 19
   },
   "entriesTied": 219,
-  "entriesWithNoRow": 88,
+  "entriesWithNoRow": 89,
   "rowsTied": 86,
   "rowsWithNoEntry": 23,
   "manualAttributesInNoText": 43,
@@ -431,6 +432,10 @@
     "class": "declaration"
    },
    {
+    "id": "t445-bytes2int-empty",
+    "class": "declaration"
+   },
+   {
     "id": "t93-rhs-unbound-variable",
     "class": "rejected"
    }
@@ -594,7 +599,7 @@
   {"id":"a:update","group":"attribute-key","family":"attribute","construct":"update","locator":"compiled texts","entries":[],"byTie":{},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}}
  ],
  "attributeKeys": [
-  {"key":"UNIQUE'Unds'ID","decoded":"UNIQUE_ID","seenIn":{"universe":353,"koreK":1458,"entryTexts":200,"koreTexts":0},"entries":200},
+  {"key":"UNIQUE'Unds'ID","decoded":"UNIQUE_ID","seenIn":{"universe":353,"koreK":1459,"entryTexts":200,"koreTexts":0},"entries":200},
   {"key":"alias'Kywd'","decoded":"alias","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
   {"key":"alias-rec","decoded":"alias-rec","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
   {"key":"anywhere","decoded":"anywhere","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":6},
@@ -607,8 +612,8 @@
   {"key":"cool-like","decoded":"cool-like","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":6},
   {"key":"element","decoded":"element","seenIn":{"universe":8,"koreK":6,"entryTexts":200,"koreTexts":0},"entries":8},
   {"key":"freshGenerator","decoded":"freshGenerator","seenIn":{"universe":3,"koreK":1,"entryTexts":165,"koreTexts":0},"entries":0},
-  {"key":"function","decoded":"function","seenIn":{"universe":416,"koreK":687,"entryTexts":200,"koreTexts":2},"entries":200},
-  {"key":"functional","decoded":"functional","seenIn":{"universe":653,"koreK":1439,"entryTexts":200,"koreTexts":2},"entries":202},
+  {"key":"function","decoded":"function","seenIn":{"universe":416,"koreK":688,"entryTexts":200,"koreTexts":2},"entries":200},
+  {"key":"functional","decoded":"functional","seenIn":{"universe":653,"koreK":1441,"entryTexts":200,"koreTexts":2},"entries":202},
   {"key":"hasDomainValues","decoded":"hasDomainValues","seenIn":{"universe":9,"koreK":10,"entryTexts":200,"koreTexts":1},"entries":8},
   {"key":"hook","decoded":"hook","seenIn":{"universe":298,"koreK":121,"entryTexts":200,"koreTexts":1},"entries":14},
   {"key":"idem","decoded":"idem","seenIn":{"universe":2,"koreK":2,"entryTexts":200,"koreTexts":0},"entries":6},
@@ -618,9 +623,9 @@
   {"key":"macro","decoded":"macro","seenIn":{"universe":0,"koreK":0,"entryTexts":4,"koreTexts":0},"entries":4},
   {"key":"macro-rec","decoded":"macro-rec","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
   {"key":"non-executable","decoded":"non-executable","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","decoded":"org.kframework.attributes.Location","seenIn":{"universe":709,"koreK":1808,"entryTexts":200,"koreTexts":0},"entries":196},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","decoded":"org.kframework.attributes.Source","seenIn":{"universe":710,"koreK":1809,"entryTexts":200,"koreTexts":0},"entries":196},
-  {"key":"owise","decoded":"owise","seenIn":{"universe":37,"koreK":213,"entryTexts":200,"koreTexts":3},"entries":180},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","decoded":"org.kframework.attributes.Location","seenIn":{"universe":709,"koreK":1810,"entryTexts":200,"koreTexts":0},"entries":196},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","decoded":"org.kframework.attributes.Source","seenIn":{"universe":710,"koreK":1811,"entryTexts":200,"koreTexts":0},"entries":196},
+  {"key":"owise","decoded":"owise","seenIn":{"universe":37,"koreK":214,"entryTexts":200,"koreTexts":3},"entries":180},
   {"key":"preserves-definedness","decoded":"preserves-definedness","seenIn":{"universe":8,"koreK":4,"entryTexts":165,"koreTexts":0},"entries":1},
   {"key":"priority","decoded":"priority","seenIn":{"universe":0,"koreK":0,"entryTexts":37,"koreTexts":6},"entries":43},
   {"key":"simplification","decoded":"simplification","seenIn":{"universe":116,"koreK":66,"entryTexts":200,"koreTexts":0},"entries":165},
@@ -628,12 +633,12 @@
   {"key":"smtlib","decoded":"smtlib","seenIn":{"universe":24,"koreK":10,"entryTexts":200,"koreTexts":0},"entries":0},
   {"key":"sortInjection","decoded":"sortInjection","seenIn":{"universe":1,"koreK":1,"entryTexts":200,"koreTexts":2},"entries":2},
   {"key":"subsort","decoded":"subsort","seenIn":{"universe":48,"koreK":114,"entryTexts":200,"koreTexts":0},"entries":168},
-  {"key":"symbol'Kywd'","decoded":"symbol","seenIn":{"universe":202,"koreK":582,"entryTexts":200,"koreTexts":0},"entries":109},
+  {"key":"symbol'Kywd'","decoded":"symbol","seenIn":{"universe":202,"koreK":583,"entryTexts":200,"koreTexts":0},"entries":109},
   {"key":"symbol-overload","decoded":"symbol-overload","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":6},
   {"key":"symbolic","decoded":"symbolic","seenIn":{"universe":12,"koreK":12,"entryTexts":165,"koreTexts":0},"entries":0},
   {"key":"token","decoded":"token","seenIn":{"universe":3,"koreK":1,"entryTexts":200,"koreTexts":0},"entries":1},
   {"key":"topCellInitializer","decoded":"topCellInitializer","seenIn":{"universe":1,"koreK":1,"entryTexts":200,"koreTexts":0},"entries":0},
-  {"key":"total","decoded":"total","seenIn":{"universe":204,"koreK":532,"entryTexts":200,"koreTexts":0},"entries":178},
+  {"key":"total","decoded":"total","seenIn":{"universe":204,"koreK":533,"entryTexts":200,"koreTexts":0},"entries":178},
   {"key":"unit","decoded":"unit","seenIn":{"universe":16,"koreK":12,"entryTexts":200,"koreTexts":0},"entries":12},
   {"key":"update","decoded":"update","seenIn":{"universe":2,"koreK":2,"entryTexts":200,"koreTexts":0},"entries":0}
  ],
@@ -941,6 +946,7 @@
   {"id":"t442-float-nonpositive-format-field","kind":"text","class":"declaration","rows":[]},
   {"id":"t443-hookless-token-beyond-regex","kind":"text","class":"declaration","rows":[]},
   {"id":"t444-int2bytes-nolen-unsigned-negative","kind":"text","class":"declaration","rows":[]},
+  {"id":"t445-bytes2int-empty","kind":"text","class":"declaration","rows":[]},
   {"id":"t90-float-literal-forms","kind":"text","class":"kompiled","sentences":99,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","symbol'Kywd'","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","FLOAT.abs","FLOAT.atan","FLOAT.ceil","FLOAT.cos","FLOAT.exp","FLOAT.exponent","FLOAT.exponentBits","FLOAT.float2int","FLOAT.floor","FLOAT.isNaN","FLOAT.neg","FLOAT.precision","FLOAT.sign","FLOAT.sin","FLOAT.trunc","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys","MAP.lookup"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:symbol'Kywd'","a:total"]},
   {"id":"t91-set-variable-lemmas","kind":"text","class":"kompiled","sentences":35,"separated":true,"kinds":["Axiom","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","simplification"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.tmod","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:simplification"]},
   {"id":"t92-rule-ensures-axiom","kind":"text","class":"kompiled","sentences":48,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","total"],"hooksDeclared":[],"hooksApplied":["BOOL.and","BOOL.andThen","BOOL.eq","BOOL.implies","BOOL.ne","BOOL.not","BOOL.or","BOOL.orElse","BOOL.xor","INT.abs","INT.add","INT.and","INT.eq","INT.ge","INT.gt","INT.le","INT.lt","INT.max","INT.min","INT.mul","INT.ne","INT.not","INT.or","INT.sub","INT.xor","KEQUAL.eq","KEQUAL.ite","KEQUAL.ne","MAP.concat","MAP.element","MAP.in_keys"],"rows":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:total"]},
