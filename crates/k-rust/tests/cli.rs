@@ -15110,9 +15110,12 @@ endmodule
 /// `String2Base` off their syntax, either radix hook outside `2..36`, `decodeBytes` of an
 /// invalid sequence, a partial `String2Token` naming no element). So do the claims that hold
 /// only vacuously, from a `requires` that holds such an application, even under
-/// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index
-/// (kk:t447-replaceat-memset-negative-start, unsettled with no registry row) is refused, so its
-/// claims stay undecided too. `L[I <- V]` past the end, `range`, `updateList` past the end and
+/// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index is the open
+/// point bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose parameter is
+/// undecided: a proof stops at a step that depends on it in both modes, taking no reading, so
+/// its claims stay undecided too (moved: they stayed undecided because the application was
+/// refused as unsupported while the entry had no registry row). `L[I <- V]` past the end,
+/// `range`, `updateList` past the end and
 /// at a negative index, `L[I]` past the end and `makeList` of a negative length are the open
 /// point list-off-range (kk:t356-list-off-range), and `ordChar("ab")` and `chrChar(-1)` the open
 /// point chr-ord-off-range (kk:t174-chr-off-range): a default-mode proof takes their `no-value`

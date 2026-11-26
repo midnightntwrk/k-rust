@@ -1597,82 +1597,301 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
     }
 }
 
-/// The regions of `replaceAtBytes` whose entries are unsettled and have no row in KCore's
-/// registry, kk:t447-replaceat-memset-negative-start (`replaceAtBytes(abc, -1, xy)`) and
-/// kk:t448-replaceat-empty-off-range (`replaceAtBytes(abc, -1, "")`, `replaceAtBytes(abc, 4, "")`),
-/// are refused before the step in both modes, the refusal naming the entry, and no reading is
-/// taken; so is `BYTES.replaceAtMInt`, which has no evaluator. At `N >= 1` an end past the length
-/// has no value in both modes, taking no reading: the step has no successor.
+/// `replaceAtBytes(dest, index, src)` over the `Bytes` texts `dest` and `src`.
+fn replace_at_of(dest: &str, index: i64, source: &str) -> String {
+    format!(
+        "replaceAtBytes{{}}({}, {}, {})",
+        bytes(dest),
+        int(index),
+        bytes(source)
+    )
+}
+
+/// `lengthBytes`, beside [`REPLACE_AT`]: an `Int` that holds a `replaceAtBytes` application.
+const LENGTH_BYTES: &str = r#"
+  hooked-symbol lengthBytes{}(SortBytes{}) : SortInt{}
+    [function{}(), total{}(), hook{}("BYTES.length")]
+"#;
+
+/// The applications of `replaceAtBytes` at the points whose parameters KCore's registry leaves
+/// undecided, each with its point: a nonempty `src` at a negative index whose end is an index
+/// (kk:t447-replaceat-memset-negative-start, `replaceAtBytes(abcde, -1, XY)`), and an empty
+/// `src` past the length or below 0 (kk:t448-replaceat-empty-off-range, `replaceAtBytes(abcd, 5,
+/// "")`, `replaceAtBytes(abcd, -1, "")`).
+fn undecided_replacements() -> [(String, OpenPoint); 3] {
+    [
+        (
+            replace_at_of("abcde", -1, "XY"),
+            OpenPoint::BYTES_NEGATIVE_START,
+        ),
+        (
+            replace_at_of("abcd", 5, ""),
+            OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
+        ),
+        (
+            replace_at_of("abcd", -1, ""),
+            OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
+        ),
+    ]
+}
+
+/// At an undecided parameter's point no reading is taken in either mode: a step whose result
+/// holds the application depends on the parameter, so a strict run and a default-mode run alike
+/// stop before it at `open(<parameter>)`, recording no reading. (These regions were refused as
+/// unsupported, `ArgumentOutOfRange`, while their entries had no registry row.)
 #[test]
-fn a_replacement_in_an_unregistered_region_is_refused_in_both_modes() {
+fn a_replacement_at_an_undecided_point_stops_a_dependent_step_in_both_modes() {
+    for (application, point) in undecided_replacements() {
+        let definition = definition(&format!(
+            "{SCALARS}\n{REPLACE_AT}\n{}",
+            go("go{}()", "doneB", &application)
+        ));
+        let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(start.clone(), vec![], Some(point))],
+                "{application} {mode:?}"
+            );
+        }
+    }
+}
+
+/// Outside a run's reading scope (a `Proof` evaluation, a probe), work takes no reading and does
+/// not stop: the application simplifies, with no error, to itself, left unevaluated, and its
+/// `\ceil` is neither `\top` nor `\bottom`, in both evaluation modes.
+#[test]
+fn a_replacement_at_an_undecided_point_is_unevaluated_outside_a_run() {
+    let definition = definition(&format!("{SCALARS}\n{REPLACE_AT}"));
+    for (application, _) in undecided_replacements() {
+        let term = internal_term(&definition, &application);
+        for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            let simplified = k_rust_backend::evaluation::with_evaluation(evaluation, || {
+                crate::support::unstopped::simplify(
+                    &definition,
+                    &term,
+                    k_rust_backend::simplify::SimplificationOptions::default(),
+                )
+            })
+            .unwrap_or_else(|error| panic!("{application} {evaluation:?}: {error:?}"));
+            assert_eq!(simplified.term, term, "{application} {evaluation:?}");
+            let defined = definedness(&definition, &application, evaluation);
+            assert!(
+                !matches!(defined, Predicate::True | Predicate::False),
+                "{application} {evaluation:?}: {defined:?}"
+            );
+        }
+    }
+}
+
+/// The constant fold of kompile evaluates a hooked application over the definition's
+/// declarations alone (`evaluate_declared`), outside any reading scope, and folds only a value:
+/// here the evaluation gives none, and no error, so the application stays as written.
+#[test]
+fn a_replacement_at_an_undecided_point_is_not_folded() {
+    use k_rust_backend::builtin::{BuiltinResult, evaluate_declared};
+    use k_rust_backend::term::TermKind;
+    let definition = definition(&format!("{SCALARS}\n{REPLACE_AT}"));
+    for (application, _) in undecided_replacements() {
+        let term = internal_term(&definition, &application);
+        let TermKind::Application { arguments, .. } = term.kind() else {
+            panic!("{application} is no application");
+        };
+        for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            let folded = evaluate_declared(
+                "BYTES.replaceAt",
+                arguments,
+                &term.sort(),
+                false,
+                &definition,
+                evaluation,
+                None,
+            );
+            assert!(
+                matches!(
+                    folded,
+                    Ok(Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { defined: false, .. }
+                    )))
+                ),
+                "{application} {evaluation:?}: {folded:?}"
+            );
+        }
+    }
+}
+
+/// An operand a decided `#if` discards is still an argument of a hooked application, which is
+/// strict in it (`σ(…⊥…) = ⊥`), so whether the conditional has a value depends on the
+/// operand's definedness, on which the parameter's readings differ: bytes-negative-start's
+/// `no-value` and replaceat-empty-off-range's `letter` give the application no value, `rest`
+/// leaves it to the interpretation, and replaceat-empty-off-range's `description` gives `dest`.
+/// A run reads that definedness, so it stops there in both modes, recording no reading, as at a
+/// dependent step. Outside a run the definedness is read without a stop and stays unknown
+/// ([`a_replacement_at_an_undecided_point_is_unevaluated_outside_a_run`]).
+#[test]
+fn a_discarded_replacement_at_an_undecided_point_stops_in_both_modes() {
+    for (application, point) in undecided_replacements() {
+        let conditional = format!(
+            r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
+            int(7)
+        );
+        let definition = definition(&format!(
+            "{SCALARS}\n{REPLACE_AT}\n{LENGTH_BYTES}\n{}",
+            go("go{}()", "doneI", &conditional)
+        ));
+        let start = format!("{:?}", internal_term(&definition, "go{}()"));
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(start.clone(), vec![], Some(point))],
+                "{conditional} {mode:?}"
+            );
+        }
+    }
+}
+
+/// At a symbol declared `total`, the declaration excludes no reading of an undecided parameter
+/// (its choice takes none), so the point is answered as at a partial symbol but for the step's
+/// own definedness, which the declaration gives: the step applies, and a run, strict or
+/// default, stops at the point when it simplifies the step's result, which keeps the
+/// application as written, recording no reading. Discarded by a decided `#if`, the operand is
+/// defined by the declaration, so the conditional's value is the taken branch whatever the
+/// operand's value, and no run stops.
+#[test]
+fn a_total_replacement_at_an_undecided_point_stops_only_where_its_value_is_read() {
+    let application = format!(
+        "totalReplaceAtBytes{{}}({}, {}, {})",
+        bytes("abcde"),
+        int(-1),
+        bytes("XY")
+    );
+    let conditional = format!(
+        r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, lengthBytes{{}}({application}))"#,
+        int(7)
+    );
+    let point = OpenPoint::BYTES_NEGATIVE_START;
+    let read = definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{}",
+        go("go{}()", "doneB", &application)
+    ));
+    let discarded = definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{LENGTH_BYTES}\n{}",
+        go("go{}()", "doneI", &conditional)
+    ));
+    for mode in MODES {
+        assert_eq!(
+            strict_leaves(&run(&read, "go{}()", mode)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&read, &format!("doneB{{}}({application})"))
+                ),
+                vec![],
+                Some(point)
+            )],
+            "{application} {mode:?}"
+        );
+        assert_eq!(
+            strict_leaves(&run(&discarded, "go{}()", mode)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&discarded, &format!("doneI{{}}({})", int(7)))
+                ),
+                vec![],
+                None
+            )],
+            "{conditional} {mode:?}"
+        );
+    }
+}
+
+/// The regions beside the undecided points keep their answers: short of the end from a
+/// nonnegative index the replaced bytes, in both modes; up to the end from a nonnegative index
+/// the point replaceat-end-bound (a strict run stops, a default-mode run takes `description`);
+/// at `N >= 1` an end past the length, an end below 0, or a negative index whose end is the
+/// length, no value in both modes, taking no reading, so the step has no successor.
+/// `BYTES.replaceAtMInt` has no evaluator and is refused before the step in both modes.
+#[test]
+fn the_regions_beside_the_undecided_replacements_keep_their_answers() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
-    for (application, entry) in [
-        (
-            replace_at(-1, "xy"),
-            Some("kk:t447-replaceat-memset-negative-start"),
-        ),
-        (
-            replace_at(-1, ""),
-            Some("kk:t448-replaceat-empty-off-range"),
-        ),
-        (replace_at(4, ""), Some("kk:t448-replaceat-empty-off-range")),
-        (
-            format!(
-                "replaceAtBytesMInt{{}}({}, {}, {})",
-                bytes("abc"),
-                mint("1p8"),
-                bytes("x")
-            ),
-            None,
-        ),
+    let within = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", "doneB", &replace_at_of("abcde", 1, "XY"))
+    ));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&run(&within, "go{}()", mode)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&within, &format!("doneB{{}}({})", bytes("aXYde")))
+                ),
+                vec![],
+                None
+            )],
+            "{mode:?}"
+        );
+    }
+    assert_reads_beside(
+        &declarations,
+        "doneB",
+        &replace_at_of("abcd", 2, "XY"),
+        OpenPoint::REPLACEAT_END_BOUND,
+        "description",
+        Pick::Value(bytes("abXY")),
+    );
+    for application in [
+        replace_at(2, "xy"),
+        replace_at_of("abcd", 3, "XY"),
+        replace_at_of("abcd", -4, "XY"),
+        replace_at_of("abcd", -1, "XXXXX"),
     ] {
         let definition = definition(&format!(
             "{declarations}\n{}",
             go("go{}()", "doneB", &application)
         ));
         for mode in MODES {
-            let result = run(&definition, "go{}()", mode);
-            let [leaf] = result.leaves.as_slice() else {
-                panic!("{application} {mode:?}: {:#?}", result.leaves);
-            };
-            assert_eq!(leaf.depth, 0, "{application} {mode:?}");
-            let refused = match (&leaf.halt_reason, entry) {
-                (
-                    HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                        hook,
-                        reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
-                        ..
-                    }),
-                    Some(entry),
-                ) => hook == "BYTES.replaceAt" && detail.contains(entry),
-                (
-                    HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                        hook,
-                        reason: UnsupportedHookReason::NotImplemented,
-                        ..
-                    }),
-                    None,
-                ) => hook == "BYTES.replaceAtMInt",
-                _ => false,
-            };
-            assert!(refused, "{application} {mode:?}: {:#?}", leaf.halt_reason);
-            assert!(leaf.readings().is_empty(), "{application} {mode:?}");
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(
+                    format!("{:?}", internal_term(&definition, "go{}()")),
+                    vec![],
+                    None
+                )],
+                "{application} {mode:?}"
+            );
         }
     }
+    let mint_replacement = format!(
+        "replaceAtBytesMInt{{}}({}, {}, {})",
+        bytes("abc"),
+        mint("1p8"),
+        bytes("x")
+    );
     let definition = definition(&format!(
         "{declarations}\n{}",
-        go("go{}()", "doneB", &replace_at(2, "xy"))
+        go("go{}()", "doneB", &mint_replacement)
     ));
     for mode in MODES {
-        assert_eq!(
-            leaves(&run(&definition, "go{}()", mode)),
-            [(
-                format!("{:?}", internal_term(&definition, "go{}()")),
-                vec![],
-                None
-            )],
-            "{mode:?}"
+        let result = run(&definition, "go{}()", mode);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{mode:?}: {:#?}", result.leaves);
+        };
+        assert_eq!(leaf.depth, 0, "{mode:?}");
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                    hook,
+                    reason: UnsupportedHookReason::NotImplemented,
+                    ..
+                }) if hook == "BYTES.replaceAtMInt"
+            ),
+            "{mode:?}: {:#?}",
+            leaf.halt_reason
         );
+        assert!(leaf.readings().is_empty(), "{mode:?}");
     }
 }
 
