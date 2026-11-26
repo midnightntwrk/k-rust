@@ -64,3 +64,9 @@ name = "rest"
 statement = "The text does not say whether the range sentence states which inputs are accepted, nor which of its two sentences holds where it does: in each interpretation memsetBytes with v outside -128 to 127 takes some value or none (memsetBytes is not total), and the text holds of it only what holds under every choice."
 answer = 'memsetBytes(b"abcd", 0, 1, 200) and memsetBytes(b"abcd", 0, 1, -129) are what each interpretation gives: b"\xc8bcd" and b"\x7fbcd", other Bytes, or none'
 consequence = "A consumer may compute memsetBytes only with v within -128 to 127; outside it a value it computes is one interpretation's, not the text's."
+
+[default]
+parameter = "memset-value-range"
+reading = "letter"
+decided_by = "KCore"
+reason = "At a run the description names (0 <= index, count >= 1, index + count at most the length of dest) with v outside -128 to 127, the description (domains.md:2158-2160) names count bytes of Int2Bytes(1, v, E), v's low byte, and the range sentence (2162-2163), read by its letter, says such a v is not an input the operation accepts (kk:t450-memset-value-range). letter takes at its word the one sentence of the paragraph that bounds v, whose range is exactly the v that one byte gives back as a signed byte (the entry's reason (3)); description reads v modulo 256, a truncation no sentence of this paragraph asks for. The #False of the byte update (2103-2104) weighs against letter and does not decide the point (the entry's reason (5)). Under letter a consumer computes no value there, as rest's consequence permits; under description it computes dest with the run set to v's low byte, a value that under rest is one interpretation's and not the text's. The default is the reading under which a consumer computes nothing rest withholds. Both readings have models, and every model of letter is one of rest. A default names a hypothesis; it discharges nothing."
