@@ -451,6 +451,21 @@ The binding does not refuse an unknown symbol. `koreToKast` of t412's output ove
 - k-rust-a8 ruled (2026-11-25) that a one-sided name fails the leg unless it is pinned with its reason; `ONE_SIDED` pins these four (KK-POSTL6).
 - KORE-K-EQUATIONS added symbols to kore.k and did not recount the declarations; each of its 59 runs passed the adapter's identity check (no exit 3), so the one-sided names are still exactly the four of `ONE_SIDED`.
 
+### Frontend differs: `#Layout` below `KItem` (LAYOUT-KITEM, 2026-11-26)
+
+K's text and the compiled text of record (`kompiled.toml`'s `kore-k` row, key `3058e50c…`, `definition_kore_sha256` `f4364403…`) differ at the sort `#Layout`.
+
+- **K's text states `#Layout` < `KItem`.**
+  - For every sort S declared in a definition, K and KItem excepted, K inserts `syntax KItem ::= S` (tutorial `1_basic/13_rewrite_rules/README.md:58-68`, K 7.1.337).
+  - `kore-syntax.k:30` declares `#Layout` by a production. K's text calls it a sort: layout is given "by defining productions of the `#Layout` sort", and `syntax #Layout` is "a sort declaration for the `#Layout` sort" (`kast.md:501-507`). The manual's passage speaks of "Productions for the `#Layout` sort" (`user_manual.md:648-658`).
+  - That passage says what the scanner does with the strings the productions match: "The scanner removes tokens matching these productions so they are not even seen by the parser." It is about those strings, not about the sort's place among the sorts, and it does not set the layout sort apart from the sorts the tutorial's sentence covers. `kk:t241-kitem-nojunk-sort-left-out` reason (1) reads that sentence as covering a sort whose name begins with `#`.
+  - These passages don't set it apart. The manual was read to `:1118`, and its three occurrences of `#Layout` are all in `:648-658`. The tutorial's only other `#Layout` file, `3_advanced/1_parsing/1_layout/README.md`, holds a title only.
+  - That no term of a program has the sort does not take it out: a declared sort that no term denotes is below `KItem` all the same (t241's KBott).
+- **The compiled text writes no pair.** It declares `sort Sort'Hash'Layout{}`. No sentence carries `subsort{Sort'Hash'Layout{}, SortKItem{}}`, and `KItem`'s no-junk axiom has no disjunct `\exists{SortKItem{}} (Val:Sort'Hash'Layout{}, ..)` (KCore at 25d948079: 117 generators, its sentence 2507). It applies `inj{Sort'Hash'Layout{}, SortKItem{}}` all the same, in `kseq{}(inj{Sort'Hash'Layout{}, SortKItem{}}(Var'Hash'Layout:Sort'Hash'Layout{}),dotk{}())`, the argument of `is#Layout`'s equations (KCore's sentences 3152 and 3153). Each string was checked present or absent in that `definition.kore` by `grep -lF`, as t241 observes its own.
+- **What it is: t241's edge, with `#Layout` for X.** `frontend = "differs"`, by `kk:t241-kitem-nojunk-sort-left-out` [ruling.kore], settled. The conventions read the written subsort pairs (`kk:t399-inj-coherence-convention`, `kk:t401-inj-ctor-distinct` [ruling.kore] (4) and (6)), and the written text holds no pair `#Layout` < `KItem`, so no reading adds it and `KItem`'s no-junk axiom stands as written, no erratum. Against K's text that axiom is false at the injected elements of `#Layout`, as t241 rules for its X: `kore-syntax.k:30` is the one sentence of the two files that names `#Layout`, and no subsort production names it, so K's text puts it below `KItem` (and `K`) only; the compiled text has no subsort axiom from or into it. That is a consequence of the dropped pair, not a second finding.
+- **Only the edge is shared.** `#Layout` is neither of t241's two sorts: it has a production, a regex terminal without `token`, which the reference compiles to a symbol (`ONE_SIDED`'s first entry). The finding is the pair K's text states and the written text lacks, while it applies the injection.
+- **For KCore.** Reading the written subsort pairs only is t241's theory of the written text. It is not K's text, which states the pair; this section records the gap.
+
 ### Verdicts (kink-flow compare, KK-POSTL6, 2026-11-25)
 
 Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, the six controls among them.
