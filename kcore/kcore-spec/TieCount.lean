@@ -163,18 +163,66 @@ def eqRestricted (k : Kore.Definition) : List Nat :=
 def countsJson (ns : List String) : Json :=
   Json.mkObj (ns.eraseDups.map fun n => (n, toJson (ns.count n)))
 
+/-- Source labels in emission order. User clauses and rules retain their presentation
+ids. Generated sort predicates have no clause presentation, so read the source clause
+and compare it to the generated clause, including its priority. -/
+private def sourceLabels (k : Kore.Definition) (d : KCore.Definition) :
+    Array String × Array String := Id.run do
+  let decls := k.axiomDecls
+  let mut ids : Std.HashMap String (List Nat) := {}
+  let mut overloads : Std.HashMap (String × String) (List Nat) := {}
+  let mut predicates : Std.HashMap String (List (Nat × Parse.RawEqn)) := {}
+  let predNames := d.sem.sortPreds.map (d.sem.symName ·.label)
+  for ad in decls do
+    if ad.module == d.pres.moduleName then
+      if let some u := KoreAML.Parse.attrStr? ad.ax.attributes "UNIQUE'Unds'ID" then
+        if !u.isEmpty then ids := ids.insert u (ad.index :: ids.getD u [])
+      if let some pair := Parse.overloadSyms? ad.ax.attributes then
+        overloads := overloads.insert pair (ad.index :: overloads.getD pair [])
+    if let some eqn := Parse.rawEqn? ad.ax then
+      if predNames.contains eqn.fn then
+        predicates := predicates.insert eqn.fn ((ad.index, eqn) :: predicates.getD eqn.fn [])
+  let label (name : String) (ns : List Nat) :=
+    match ns with
+    | [] => name
+    | ns => name ++ "@" ++ ",".intercalate (ns.reverse.map toString)
+  let N := Parse.namesOf k
+  let mut fns := #[]
+  for (fn, i) in d.sem.allFns.zipIdx do
+    let name := d.sem.symName fn.label
+    for (cl, j) in fn.clauses.zipIdx do
+      let ns := match d.pres.fns[i]?.bind (·.clauses[j]?) with
+        | some cp => match cp.overload with
+          | some g => overloads.getD (name, g) []
+          | none => ids.getD cp.info.uid []
+        | none => (predicates.getD name []).filterMap fun (n, eqn) => do
+          let (read, _) ← (Parse.clause? N d.pres.source eqn none).toOption
+          guard (Parse.clauseSame read cl)
+          return n
+      fns := fns.push (label name ns)
+  let rules := d.sem.rules.zipIdx.map fun (r, i) =>
+    let name := match r.lhs with
+      | .app h _ => d.sem.symName h
+      | _ => "(pattern)"
+    label name ((d.pres.rules[i]?.map fun rp => ids.getD rp.info.uid []).getD [])
+  return (fns, rules.toArray)
+
 /-- A part's row, its number of uncertified own items, and its first uncertified own item, under
 the witness `w` of an item. Each own item's witness is computed once. -/
 def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option (String × Checker))
-    (p : String × List KoreAML.Item) : Json × Nat × Option (String × KoreAML.Item) :=
-  let ownIts := p.2.filter fun it => own k c it.pat
-  let ws := ownIts.map fun it => (it, w it)
+    (p : String × List KoreAML.Item) (labels : Array String := #[]) : Json × Nat × Option (String × KoreAML.Item) :=
+  let ownIts := p.2.zipIdx.filter fun (it, _) => own k c it.pat
+  let ws := ownIts.map fun (it, i) =>
+    let result := w it
+    let display := if let some label := labels[i]? then { it with label } else it
+    (display, result)
   let ok := ws.filterMap (·.2)
   let bad := (ws.filter (·.2.isNone)).map (·.1)
   (Json.mkObj [("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
     ("certified", toJson ok.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
+    ("owiseEntailed", toJson (ok.filter (·.2 == .owiseEntailed)).length),
     ("iteArity", toJson (ok.filter (·.2 == .iteArity)).length),
     ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("closureEntailed", toJson (ok.filter (·.2 == .closureEntailed)).length),
@@ -260,7 +308,10 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let X := consIndex c
     let det := detachedB c (detSorts k) (detSyms k)
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
-    let psS := (partsSound c).map fun p => (p.1, partJson k c (witnessItem G X k c) p)
+    let (fns, rules) := sourceLabels k d
+    let psS := (partsSound c).map fun p =>
+      let labels := if p.1 == "fns" then fns else if p.1 == "rules" then rules else #[]
+      (p.1, partJson k c (witnessItem G X k c) p labels)
     -- the closure's one item, by `closureWitness`
     let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X Cs k c) p)
     let ps := psS ++ psC

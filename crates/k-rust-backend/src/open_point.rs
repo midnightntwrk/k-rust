@@ -354,6 +354,11 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t442-float-nonpositive-format-field",
         choice: Choice::Default("no-value"),
     },
+    Parameter {
+        name: "int-to-bytes-unsigned-negative",
+        entry: "kk:t444-int2bytes-nolen-unsigned-negative",
+        choice: Choice::Default("length-bound"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
