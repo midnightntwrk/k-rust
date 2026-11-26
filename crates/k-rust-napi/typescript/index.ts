@@ -3336,6 +3336,22 @@ export class RunnableDefinition {
   }
 
   /**
+   * The KORE pattern `kast`, a term at `sort`, spells as text of the syntax module's grammar:
+   * the term written back through that grammar's own productions (terminals in order, injections
+   * as nothing, a user list as its elements and separators, the empty list as no text), read back
+   * by the program parser as the same term, and parsed as KORE. With the native kore.k's grammar
+   * at `KorePattern` this is the KORE pattern an element of a `done(S)` answer encodes. Not
+   * `programKore`, which is the term's own KORE. Throws, naming the cause, where the grammar
+   * cannot write the term (a variable, a label of no syntax-module production such as a main
+   * module function, a term not at `sort`, a text that reads back otherwise) or where the text is
+   * not a KORE pattern. `text` is printed at `width` (100 by default).
+   */
+  korePatternOf(kast: Kast, sort: string, width?: number): SerializedKore {
+    const pattern = this.native.korePatternOf(JSON.stringify(kast), sort, width)
+    return { text: pattern.text, kore: JSON.parse(pattern.json) as Kore }
+  }
+
+  /**
    * `kast`, a term of this definition, in the one form k-rust compares terms in: read into the
    * KORE pattern it denotes in the main module, its collections put in the canonical form of
    * `KoreDefinition.orderCollections` under the laws this definition's `definition.kore` declares

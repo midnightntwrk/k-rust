@@ -301,6 +301,18 @@ the content of `<answer>` as an answer's text is read there (kink's `read_cell`,
 into `KItem` and the `.K` that follows (`crates/k-rust/tests/canonical_answer_cell.rs`). That is
 `cell_kore`, the canonical bytes of an answer cell.
 
+`korePatternOf(kast, sort)` is the route back from a term of a grammar that spells KORE, such as
+the native kore.k's (`krs/semantics/kore/native/kore-syntax.k`), to the KORE pattern it spells:
+an element of a kore.k `done(S)` answer at `KorePattern` becomes the KORE pattern a direct leg
+compares with. The term is written back as text through the syntax module's own productions,
+with no label named by the route: each production's terminals and children in order, separated
+by one space, an injection as nothing, a user list as its elements and separators and the empty
+list as no text, a token as its text. The text must read back, with the program parser at `sort`,
+as the same term, and is then parsed as KORE (`k_rust::unparse::kore_pattern_of`). A term the
+grammar cannot write throws with its cause: a variable, a label no syntax-module production builds
+(a main-module function such as kore.k's `side`), a term whose sort is not `sort` or below it, or
+a text that reads back otherwise.
+
 The KAST functions need no definition. A path is one child step per level, as the term's
 children are stepped (annotations are not nodes):
 
