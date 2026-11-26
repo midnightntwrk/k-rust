@@ -762,17 +762,18 @@ theorem mapDisjoint_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (h
 /-- **`UnionLaws` at a map**, `clash` the same key, in a model of the premises: (b)'s
 commutativity, right unit and associativity, the element's one-value sentence, and
 kk:t36-map-concat `[ruling.kore]` (2) and (3). -/
-theorem unionLaws_map_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+theorem unionLaws_map_of_bound (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
     {K V u e : String} (L : Laws I S [K, V] u e cc) (hcomm : I ⊧ᴵ commPrem S cc)
     (hur : I ⊧ᴵ atR [mem 2 S] (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (symC u)) (.evar ⟨2⟩)))
-    (has : I ⊧ᴵ assocPrem S cc) (hf : I ⊧ᴵ funPrem S (.ctor ⟨e, [K, V], S⟩))
+    (has : I ⊧ᴵ assocPrem S cc) (bound : ∀ {xs i j}, All2 (fun T a => InS I T a) [K,V] xs →
+      SymE I e xs i → SymE I e xs j → i = j)
     (hsk : I ⊧ᴵ mapSharedKeyPrem S K V e cc) (hd : I ⊧ᴵ mapDisjointPrem S K V e cc) :
     UnionLaws I S [K, V] u e cc (fun zi zj => zi.head? = zj.head?) where
   clashRefl := fun _ => rfl
   comm := comm_of hD hc hS L.catS hcomm
   unitR := unitR_of hD hc hS hur
   assocR := assocR_of hD hc hS L.catS has
-  elemOne := elemOne_of hD hc hS L.elemS hf
+  elemOne := bound
   noValue := by
     intro zi zj i j A B p q x hzi hzj hcl hi hj hA hB hp hq hx
     cases hzi with
@@ -798,6 +799,14 @@ theorem unionLaws_map_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) 
         exact mapDisjoint_of hD hc hS L.elemS L.catS hd hk hv hi hA
           (fun ⟨w, j, B, hw, hj, hB, hjB⟩ => hno ⟨[_, w], j, B, .cons hk (.cons hw .nil), rfl, hj, hB, hjB⟩)
           hx hx'
+
+theorem unionLaws_map_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hS : I ⊧ᴵ sortConstPat S)
+    {K V u e : String} (L : Laws I S [K, V] u e cc) (hcomm : I ⊧ᴵ commPrem S cc)
+    (hur : I ⊧ᴵ atR [mem 2 S] (KoreAML.sEquals (sortP S) (.evar ⟨1⟩) (cat cc (.evar ⟨2⟩) (symC u)) (.evar ⟨2⟩)))
+    (has : I ⊧ᴵ assocPrem S cc) (hf : I ⊧ᴵ funPrem S (.ctor ⟨e, [K, V], S⟩))
+    (hsk : I ⊧ᴵ mapSharedKeyPrem S K V e cc) (hd : I ⊧ᴵ mapDisjointPrem S K V e cc) :
+    UnionLaws I S [K, V] u e cc (fun zi zj => zi.head? = zj.head?) :=
+  unionLaws_map_of_bound hD hc hS L hcomm hur has (elemOne_of hD hc hS L.elemS hf) hsk hd
 
 end Read
 

@@ -1,4 +1,6 @@
 import KcoreSpec.CanonValue
+import KcoreSpec.CellCollectionTheory
+import KcoreSpec.CellCollectionCert
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -41,7 +43,7 @@ private def written (map : Bool) : Kore.Definition := Id.run do
   return ⟨[], [⟨⟨⟨"M"⟩⟩, [decl, inj, KoreAML.symbolDecl "cell" ["Key"] "Cell" attr,
     KoreAML.symbolDecl "parent" ["Collection"] "Top" attr,
     KoreAML.symbolDecl "entry" (if map then ["Key","Cell"] else ["Cell"]) "Collection" [],
-    KoreAML.subsortAx "Cell" "Collection"], []⟩]⟩
+    KoreAML.subsortAx "Cell" "Collection", KoreAML.subsortAx "Collection" "KItem"], []⟩]⟩
 
 -- The declarations and generator checks admit actual rows of both kinds.
 #guard admit (written true) m ms
@@ -49,6 +51,23 @@ private def written (map : Bool) : Kore.Definition := Id.run do
 #guard !admit (written false) m ms
 #guard !admit (written true) m (ms ++ ms)
 #guard !admit (written true) { m with userSubsorts := (K,C) :: m.userSubsorts } ms
+
+-- Compare the emitted sentences to the two written-row schemas.
+#guard (Spec.convReadingAxioms (written false) .oneCellCollection) ==
+  [(0, Spec.cellSetAx "inj" "entry" (srtOf s C) (srtOf s Y))]
+#guard (Spec.convReadingAxioms (written true) .oneCellCollection) ==
+  [(0, Spec.cellMapAx "inj" "entry" "cell" (srtOf m C) (srtOf m Y) (srtOf m K) [])]
+#guard [true,false].all fun map => (Spec.convReadingAxioms (written map) .cellCollectionApart) ==
+  [(0, Spec.injApartAx "inj" (srtOf (fixture map) C) (srtOf (fixture map) Y) Spec.kItemSort)]
+
+#guard [true,false].all fun map =>
+  let k := written map
+  let a := srtOf s C
+  let b := srtOf s Y
+  let i := Spec.kItemSort
+  (Spec.writtenSubsort? k "inj" a b).isSome &&
+    [Spec.injectiveAx "inj" a b, Spec.injectiveAx "inj" a i, Spec.injectiveAx "inj" b i,
+     Spec.triangleAx "inj" a b i].all (Spec.injAxioms k).contains
 
 private def mx := GroundTerm.map Y [(k₀,x)]
 private def sx := GroundTerm.set Y [x]
@@ -81,5 +100,33 @@ private def singleton := GroundTerm.set Y [tagged]
 example : embed? lower ss K Y k₀ = some singleton ∧ embed lower ss Y I singleton = .inj K I k₀ ∧
     project lower ss C Y singleton = some tagged ∧ project lower ss Y I (.inj K I k₀) = some singleton := by
   decide +kernel
+
+-- Typed certificates read the t244 function bounds on the unit and Map entry.
+-- With the unit's bound absent only element-not-unit still passes.
+private def boundedText (map unitBound : Bool) : Kore.Definition :=
+  let dom := if map then "MAP" else "SET"
+  let attrs (op : String) (bound : Bool) :=
+    [KoreAML.attrStr "hook" (dom ++ "." ++ op)] ++ (if bound then [KoreAML.attr "function"] else [])
+  let sorts := ["SortCell","SortKey"].map fun n => Kore.Sentence.sort ⟨⟨⟨n⟩⟩, [], []⟩
+  let decls := [KoreAML.symbolDecl "unit" [] "Collection" (attrs "unit" unitBound),
+    KoreAML.symbolDecl "entry" (if map then ["Key","Cell"] else ["Cell"]) "Collection" (attrs "element" true),
+    KoreAML.symbolDecl "concat" ["Collection","Collection"] "Collection" (attrs "concat" true)]
+  let k := written map
+  { k with modules := k.modules.map fun m => { m with sentences := sorts ++ (m.sentences.filter fun
+    | .symbol d => d.symbol.ident.ident.name != "entry"
+    | _ => true) ++ decls } }
+
+private def certified (map unitBound : Bool) : List Bool :=
+  let c := fixture map
+  c.colls.flatMap fun s =>
+    let pats := if map then [Faithful.mapElemNotUnitAx c s, Faithful.mapUnitSplitAx c s,
+      Faithful.mapElemAtomAx c s, Faithful.mapDecompAx c s]
+      else [Faithful.setElemNotUnitAx c s, Faithful.setUnitSplitAx c s,
+        Faithful.setElemAtomAx c s, Faithful.setDecompAx c s]
+    pats.map fun p => CellCollectionCert.cellCert [] [] (boundedText map unitBound) ⟨"", "Coll-Axiom", [], p⟩
+
+#guard certified true true == [true,true,true,true]
+#guard certified false true == [true,true,false,false]
+#guard certified true false == [true,false,false,false]
 
 end CanonValueTest
