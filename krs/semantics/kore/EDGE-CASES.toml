@@ -423,7 +423,7 @@ subject = "String2Int, Base2String and String2Base (none total) off their descri
 found = "Ticket GGAP-2 (2026-11-27), for the STRING slice (native/HOOK-PLAN.md 6.1): gap G7"
 ruling = "kk:t466-string-int-conversions-off-syntax"
 reason = "A declaration entry with no K text of its own. A text applying one of the three hooks is refused by the encoder: STRING.string2int, STRING.base2string and STRING.string2base are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining the three hooks with an end off their descriptions (a refusal naming the open point in strict mode); then a native control at String2Int(\"abc\") whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, and one at Base2String(-5, 2) where signed (a string starting with -) parts from no-value. A control on Base2String's case asserts only what holds under both cases, as lengthString(Base2String(255, 16)) = 2."
+trigger = "Native kore.k gaining the three hooks with an end off their descriptions (a refusal naming the open point in strict mode); then a native control at String2Int(\"abc\") whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, and one at Base2String(-5, 2) where signed (a string starting with -) parts from no-value. A control on Base2String's case asserts only what holds under both cases and any leading zeros, as String2Base(Base2String(255, 16), 16) = 255."
 
 [[edge]]
 id = "t467-rangemap-inclusion"
