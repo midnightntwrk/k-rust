@@ -3473,6 +3473,166 @@ mod tests {
         }
     }
 
+    /// The solver reads `A ^%Int B C` as the evaluator does, the t-division remainder of the
+    /// power (kk:t203-int-powmod, krs/semantics/kore/texts/t203-int-powmod/entry.toml:15-20), not
+    /// as the declaration's `smt-hook` `(mod (^ #1 #2) #3)`, SMT-LIB's Euclidean remainder
+    /// (reason (5), entry.toml:28; `smt::power_remainder_encoding`). On a grid of negative and
+    /// positive bases, exponents from 0 and moduli of both signs, with the operands symbolic and
+    /// fixed by known equalities, the application equals the evaluator's value; with a numeral
+    /// exponent too. The Euclidean value at a negative power `C` does not divide is refuted, and
+    /// the contrast at a positive power, where the two remainders are one number, is valid; a
+    /// symbol without the hook carrying the same template is read as written, the Euclidean
+    /// remainder, so the answers are the solver's reading of the hook.
+    #[test]
+    fn reads_a_power_remainder_as_the_evaluator_does() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol powmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.powmod"), smt-hook{}("(mod (^ #1 #2) #3)")]
+                symbol euclidean{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), smt-hook{}("(mod (^ #1 #2) #3)")]
+                hooked-symbol le{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol eq{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol ne{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+                hooked-symbol bor{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                axiom{Q} \implies{Q}(\top{Q}(), \equals{Q, Q}(
+                    \ceil{SortInt{}, Q}(powmod{}(I1:SortInt{}, I2:SortInt{}, I3:SortInt{})),
+                    \and{Q}(\equals{SortBool{}, Q}(
+                        ne{}(I3:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")),
+                      \and{Q}(\equals{SortBool{}, Q}(
+                        bor{}(le{}(\dv{SortInt{}}("0"), I2:SortInt{}),
+                          bor{}(eq{}(I1:SortInt{}, \dv{SortInt{}}("1")),
+                            eq{}(I1:SortInt{}, \dv{SortInt{}}("-1")))),
+                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}()]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let solver = Z3Solver::new(&definition).unwrap();
+        let dv = |value: i64| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let int = |value: i64| {
+            Term::raw_domain_value(Sort::simple("SortInt"), value.to_string().as_str())
+        };
+        let variable = |name: &str| format!("{name}:SortInt{{}}");
+        let fixed = |name: &str, value: i64| {
+            Predicate::Equals(term(&definition, &variable(name)), int(value))
+        };
+        let evaluated = |base: i64, exponent: i64, modulus: i64| match crate::builtin::evaluate_hook(
+            "INT.powmod",
+            &[Term::int(base), Term::int(exponent), Term::int(modulus)],
+        ) {
+            Ok(Ok(crate::builtin::BuiltinResult::Value(value))) => value,
+            other => panic!("{base} ^%Int {exponent} {modulus}: {other:?}"),
+        };
+        let validity = |known: &[Predicate], application: &str, value: Term| {
+            solver.check_predicates(
+                known,
+                &Substitution::new(),
+                &[Predicate::Equals(term(&definition, application), value)],
+            )
+        };
+        let symbolic = format!(
+            "powmod{{}}({}, {}, {})",
+            variable("A"),
+            variable("B"),
+            variable("C")
+        );
+        let mut wrong = Vec::new();
+        for base in -3i64..=3 {
+            for exponent in 0i64..=3 {
+                for modulus in [-5i64, -2, 2, 5] {
+                    let value = evaluated(base, exponent, modulus);
+                    let known = [fixed("A", base), fixed("B", exponent), fixed("C", modulus)];
+                    let answer = validity(&known, &symbolic, value.clone());
+                    if answer != Ok(Ok(Validity::Valid)) {
+                        wrong.push(format!(
+                            "{base} ^%Int {exponent} {modulus} = {value:?}: {answer:?}"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        // t203's points, at a numeral exponent: the power is then `^` itself, not its cases.
+        for (base, exponent, modulus, expected) in [(2, 3, 5, 3), (-2, 3, 5, -3), (-2, 3, -5, -3)] {
+            assert_eq!(evaluated(base, exponent, modulus), Term::int(expected));
+            let application = format!(
+                "powmod{{}}({}, {}, {})",
+                variable("A"),
+                dv(exponent),
+                variable("C")
+            );
+            assert_eq!(
+                validity(
+                    &[fixed("A", base), fixed("C", modulus)],
+                    &application,
+                    int(expected)
+                ),
+                Ok(Ok(Validity::Valid)),
+                "{base} ^%Int {exponent} {modulus}"
+            );
+        }
+        // The numeral exponent 0, which the power reads as the constant `1.0`: the power 1, whose
+        // remainder by 5 is 1 and by -1 is 0.
+        for (modulus, expected) in [(5, 1), (-1, 0)] {
+            let application = format!(
+                "powmod{{}}({}, {}, {})",
+                variable("A"),
+                dv(0),
+                variable("C")
+            );
+            assert_eq!(
+                validity(
+                    &[fixed("A", -2), fixed("C", modulus)],
+                    &application,
+                    int(expected)
+                ),
+                Ok(Ok(Validity::Valid)),
+                "-2 ^%Int 0 {modulus}"
+            );
+        }
+        // The Euclidean remainder, 2 at `(-2) ^%Int 3 5`, is no value of the term; at `2 ^%Int 3 5`
+        // it is 3, the t-division remainder too.
+        let known = |base: i64| [fixed("A", base), fixed("B", 3), fixed("C", 5)];
+        assert_eq!(
+            validity(&known(-2), &symbolic, int(2)),
+            Ok(Ok(Validity::Refuted))
+        );
+        assert_eq!(
+            validity(&known(2), &symbolic, int(3)),
+            Ok(Ok(Validity::Valid))
+        );
+        // The contrast that differs only in the hook: a symbol without one, whose value is no
+        // evaluator's, carrying the same template, is read as written, the Euclidean remainder.
+        // So the answers above are the solver's reading of the hook, not an evaluation.
+        let unhooked = format!(
+            "euclidean{{}}({}, {}, {})",
+            variable("A"),
+            variable("B"),
+            variable("C")
+        );
+        assert_eq!(
+            validity(&known(-2), &unhooked, int(2)),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(
+            validity(&known(-2), &unhooked, int(-3)),
+            Ok(Ok(Validity::Refuted))
+        );
+        assert_eq!(
+            validity(&known(-2), &symbolic, int(-3)),
+            Ok(Ok(Validity::Valid))
+        );
+    }
+
     /// GAP K16 (the K15 review's pin of the power's answer where its domain is open): without
     /// AM-12's ceil equation, `^Int`'s domain is an uninterpreted domain function. Where no integer
     /// is the power (`2 ^Int B` with `B <Int 0`), `0 <Int 2 ^Int B` is not valid: the atom carries
