@@ -448,91 +448,6 @@ fn mutation_row<'d>(document: &'d Value, id: &str) -> &'d Value {
         .unwrap_or_else(|| panic!("{id}: {document:#}"))
 }
 
-/// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`
-/// ends `finished`, so the baseline accepts it, and the rule mutant `print-fails` ends it at
-/// `fail 3`, `refused`, so the `accepts` projection kills it, which over a
-/// definition with no `finished` end is `unknown` (`no-finished-end`). The parse negative
-/// `print 3` (no `;`), which the specification rejects at parse, kills the grammar mutant that
-/// makes the `;` optional: its run alone ends `finished`, accepted (`mutant-accepts`,
-/// `killer_source` `alone`). With the `finished` end removed, both read the missing class:
-/// `unknown` (`no-finished-end`), with the cache of the first run at hand.
-#[test]
-fn run_decides_acceptance_off_the_stop_by_the_declared_classes() {
-    let dir = flow(
-        "run",
-        &format!(
-            "{ENDS}\n{}{}[[program]]\nid = \"bad\"\ntext = \"print 3\"\n\
-             expect = {{ rejected = \"parse\" }}\n\n\
-             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n",
-            program("print", "print 3 ;"),
-            program("fail", "fail 4"),
-        ),
-    );
-    let mutations = dir.join("MUTATIONS.toml");
-    write(
-        &mutations,
-        "[[mutation]]\nid = \"print-fails\"\nmisunderstanding = \"print fails\"\n\n  \
-         [[mutation.edit]]\n  rule = \"run\"\n  find = \".K\"\n  replace = \"fail I\"\n\n\
-         [[mutation]]\nid = \"grammar\"\ngrammar = \"default\"\n",
-    );
-    let semicolon = "grammar/alternative-without-terminal/ENDS-SYNTAX/print/2";
-    let files = || CommandFiles {
-        mutations: Some(mutations.clone()),
-        ..CommandFiles::default()
-    };
-    let (document, _) = command(
-        &dir,
-        "run",
-        files(),
-        &["--only", "print-fails", "--only", semicolon],
-    );
-    let rule = mutation_row(&document, "print-fails");
-    let accepts = projection(rule, "accepts");
-    assert_eq!(
-        (&accepts["status"], &accepts["killer"]),
-        (&json!("killed"), &json!("print")),
-        "{rule:#}"
-    );
-    let grammar = mutation_row(&document, semicolon);
-    let accepts = projection(grammar, "accepts");
-    assert_eq!(
-        (
-            &accepts["status"],
-            &accepts["killer"],
-            &accepts["direction"]
-        ),
-        (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
-        "{grammar:#}"
-    );
-    assert_eq!(grammar["killer_source"], "alone", "{grammar:#}");
-
-    // The same flow and cache, its `finished` end removed: the declaration is in no key, and
-    // every verdict that reads a class is judged again from the ends the stores keep. Both
-    // verdicts read the missing class now: `print 3 ;` ends off the stop at no declared
-    // `refused` end, on the baseline's side and on the grammar mutant's run alone.
-    let manifest = dir.join("FLOW.toml");
-    let text = fs::read_to_string(&manifest).unwrap();
-    write(
-        &manifest,
-        &text.replace("[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n", ""),
-    );
-    assert!(!fs::read_to_string(&manifest).unwrap().contains("\"done\""));
-    let (document, _) = command(
-        &dir,
-        "run",
-        files(),
-        &["--only", "print-fails", "--only", semicolon],
-    );
-    for id in ["print-fails", semicolon] {
-        let accepts = projection(mutation_row(&document, id), "accepts");
-        assert_eq!(
-            (&accepts["status"], &accepts["reason"]),
-            (&json!("unknown"), &json!("no-finished-end")),
-            "{id}: {document:#}"
-        );
-    }
-}
-
 /// `admit` says of each candidate what the declared classes of its baseline's ends say: a
 /// program that ends `finished` is accepted, one that ends `refused` or in a gap (the definition
 /// declares a `finished` end) is rejected at its end.
@@ -1747,4 +1662,94 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
         "equal",
         "{document:#}"
     );
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`
+    /// ends `finished`, so the baseline accepts it, and the rule mutant `print-fails` ends it at
+    /// `fail 3`, `refused`, so the `accepts` projection kills it, which over a
+    /// definition with no `finished` end is `unknown` (`no-finished-end`). The parse negative
+    /// `print 3` (no `;`), which the specification rejects at parse, kills the grammar mutant that
+    /// makes the `;` optional: its run alone ends `finished`, accepted (`mutant-accepts`,
+    /// `killer_source` `alone`). With the `finished` end removed, both read the missing class:
+    /// `unknown` (`no-finished-end`), with the cache of the first run at hand.
+    #[test]
+    #[ignore = "kink"]
+    fn run_decides_acceptance_off_the_stop_by_the_declared_classes() {
+        let dir = flow(
+            "run",
+            &format!(
+                "{ENDS}\n{}{}[[program]]\nid = \"bad\"\ntext = \"print 3\"\n\
+             expect = {{ rejected = \"parse\" }}\n\n\
+             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n",
+                program("print", "print 3 ;"),
+                program("fail", "fail 4"),
+            ),
+        );
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            "[[mutation]]\nid = \"print-fails\"\nmisunderstanding = \"print fails\"\n\n  \
+         [[mutation.edit]]\n  rule = \"run\"\n  find = \".K\"\n  replace = \"fail I\"\n\n\
+         [[mutation]]\nid = \"grammar\"\ngrammar = \"default\"\n",
+        );
+        let semicolon = "grammar/alternative-without-terminal/ENDS-SYNTAX/print/2";
+        let files = || CommandFiles {
+            mutations: Some(mutations.clone()),
+            ..CommandFiles::default()
+        };
+        let (document, _) = command(
+            &dir,
+            "run",
+            files(),
+            &["--only", "print-fails", "--only", semicolon],
+        );
+        let rule = mutation_row(&document, "print-fails");
+        let accepts = projection(rule, "accepts");
+        assert_eq!(
+            (&accepts["status"], &accepts["killer"]),
+            (&json!("killed"), &json!("print")),
+            "{rule:#}"
+        );
+        let grammar = mutation_row(&document, semicolon);
+        let accepts = projection(grammar, "accepts");
+        assert_eq!(
+            (
+                &accepts["status"],
+                &accepts["killer"],
+                &accepts["direction"]
+            ),
+            (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
+            "{grammar:#}"
+        );
+        assert_eq!(grammar["killer_source"], "alone", "{grammar:#}");
+
+        // The same flow and cache, its `finished` end removed: the declaration is in no key, and
+        // every verdict that reads a class is judged again from the ends the stores keep. Both
+        // verdicts read the missing class now: `print 3 ;` ends off the stop at no declared
+        // `refused` end, on the baseline's side and on the grammar mutant's run alone.
+        let manifest = dir.join("FLOW.toml");
+        let text = fs::read_to_string(&manifest).unwrap();
+        write(
+            &manifest,
+            &text.replace("[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n", ""),
+        );
+        assert!(!fs::read_to_string(&manifest).unwrap().contains("\"done\""));
+        let (document, _) = command(
+            &dir,
+            "run",
+            files(),
+            &["--only", "print-fails", "--only", semicolon],
+        );
+        for id in ["print-fails", semicolon] {
+            let accepts = projection(mutation_row(&document, id), "accepts");
+            assert_eq!(
+                (&accepts["status"], &accepts["reason"]),
+                (&json!("unknown"), &json!("no-finished-end")),
+                "{id}: {document:#}"
+            );
+        }
+    }
 }

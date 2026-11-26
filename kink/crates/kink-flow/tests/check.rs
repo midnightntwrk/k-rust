@@ -2189,102 +2189,6 @@ fn a_grammar_set_form_with_no_row_says_why() {
     }
 }
 
-/// PJ-34 (U34h): `run` judges every row a generated set expands into by the grammar search, as
-/// a written grammar mutation (calc's three productions with a literal, each given an
-/// alternative without it, a macro of the production inserted after it): each row is a
-/// judged grammar row (`grammar`, its `generated` member), none refused, and the lock records each
-/// under its id, which a warm `--locked` run confirms. `--only` names the set (every row) or one
-/// row; the command line accepts both before the specification is admitted.
-#[test]
-fn run_judges_each_row_of_a_generated_grammar_set_and_locks_it() {
-    let dir = calc_copy("grammar-set-run");
-    let manifest = dir.join("FLOW.toml");
-    let mutations = dir.join("MUTATIONS.toml");
-    write(
-        &mutations,
-        &[one_edit("add-becomes-sub", ARITH), GRAMMAR_SET.to_owned()].concat(),
-    );
-    let expected = [
-        "grammar/alternative-without-terminal/CALC-SYNTAX/mul/1",
-        "grammar/alternative-without-terminal/CALC-SYNTAX/add/1",
-        "grammar/alternative-without-terminal/CALC-SYNTAX/sub/1",
-    ];
-    let lock = dir.join("kink.lock");
-    let (document, _) = locked_run(&manifest, &mutations, &lock, false);
-    assert_eq!(generated_ids(&document), expected, "{document:#}");
-    assert_eq!(
-        row(&document, "add-becomes-sub")["status"],
-        "killed",
-        "{document:#}"
-    );
-    // Each row reached the grammar search (its cases were parsed again), past the supplied
-    // generation an anchored insertion needs, and a verdict of its runs: an inserted
-    // constructor's affected labels that calc does not compile (the prelude's stream cells) are
-    // left out of the consistency check, not refused (FX2, U34h Q1).
-    for id in expected {
-        let generated = row(&document, id);
-        assert!(generated["grammar"].is_array(), "{generated:#}");
-        assert!(
-            matches!(
-                generated["status"].as_str(),
-                Some("killed" | "survived" | "unknown")
-            ),
-            "{generated:#}"
-        );
-        assert_eq!(generated["generated"]["set"], "grammar", "{generated:#}");
-    }
-    let text = std::fs::read_to_string(&lock).unwrap();
-    for id in expected {
-        assert!(text.contains(&format!("id = \"{id}\"")), "{id}: {text}");
-    }
-    let (warm, _) = locked_run(&manifest, &mutations, &lock, true);
-    assert_eq!(warm["lock"]["status"], "unchanged", "{warm:#}");
-    for id in expected {
-        assert_eq!(
-            grammar_verdict(row(&warm, id)),
-            grammar_verdict(row(&document, id)),
-            "{id}: {warm:#}"
-        );
-    }
-    let only = |ids: &[&str]| {
-        kink_flow::search::run(
-            &FlowManifest::read(&manifest).unwrap(),
-            &kink_flow::MutationList::read(&mutations).unwrap(),
-            &kink_flow::search::RunOptions {
-                only: ids.iter().map(|id| (*id).to_owned()).collect(),
-                cache: None,
-                compile_workers: None,
-                memo: kink_flow::memo::MemoUse::On,
-                schedule: kink_campaign::ScheduleMode::FirstKill,
-                lock: Some(lock.clone()),
-                locked: true,
-            },
-        )
-        .0
-    };
-    let set = only(&["grammar"]);
-    assert_eq!(generated_ids(&set), expected, "{set:#}");
-    assert_eq!(set["mutations"].as_array().unwrap().len(), 3, "{set:#}");
-    assert_eq!(set["lock"]["changes"], serde_json::json!([]), "{set:#}");
-    let one = only(&[expected[1]]);
-    assert_eq!(generated_ids(&one), [expected[1]], "{one:#}");
-    // The command line accepts the set's id and a row's id under it, and refuses another.
-    let parse = |only: &str| {
-        kink_flow::FlowCommand::parse(
-            "run",
-            kink_flow::cli::CommandFiles {
-                mutations: Some(mutations.clone()),
-                ..kink_flow::cli::CommandFiles::default()
-            },
-            &["--only".to_owned(), only.to_owned()],
-        )
-    };
-    for id in ["grammar", expected[0]] {
-        assert!(parse(id).is_ok(), "{id}");
-    }
-    assert!(parse("grammar-x").is_err());
-}
-
 /// PJ-34 (U34h): a generated token narrowing is killed as a written one would be. grammar.k's
 /// default set narrows `Num`'s regex `{Digit}+([.]{Digit}*)?` to `{Digit}+([.]{Digit}+)?`, so
 /// `print 1. ;`, which the specification parses (its run stops before `run`, an accepted end),
@@ -4896,6 +4800,103 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 "{id}: {verified:#}"
             );
         }
+    }
+
+    /// PJ-34 (U34h): `run` judges every row a generated set expands into by the grammar search, as
+    /// a written grammar mutation (calc's three productions with a literal, each given an
+    /// alternative without it, a macro of the production inserted after it): each row is a
+    /// judged grammar row (`grammar`, its `generated` member), none refused, and the lock records each
+    /// under its id, which a warm `--locked` run confirms. `--only` names the set (every row) or one
+    /// row; the command line accepts both before the specification is admitted.
+    #[test]
+    #[ignore = "kink"]
+    fn run_judges_each_row_of_a_generated_grammar_set_and_locks_it() {
+        let dir = calc_copy("grammar-set-run");
+        let manifest = dir.join("FLOW.toml");
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            &[one_edit("add-becomes-sub", ARITH), GRAMMAR_SET.to_owned()].concat(),
+        );
+        let expected = [
+            "grammar/alternative-without-terminal/CALC-SYNTAX/mul/1",
+            "grammar/alternative-without-terminal/CALC-SYNTAX/add/1",
+            "grammar/alternative-without-terminal/CALC-SYNTAX/sub/1",
+        ];
+        let lock = dir.join("kink.lock");
+        let (document, _) = locked_run(&manifest, &mutations, &lock, false);
+        assert_eq!(generated_ids(&document), expected, "{document:#}");
+        assert_eq!(
+            row(&document, "add-becomes-sub")["status"],
+            "killed",
+            "{document:#}"
+        );
+        // Each row reached the grammar search (its cases were parsed again), past the supplied
+        // generation an anchored insertion needs, and a verdict of its runs: an inserted
+        // constructor's affected labels that calc does not compile (the prelude's stream cells) are
+        // left out of the consistency check, not refused (FX2, U34h Q1).
+        for id in expected {
+            let generated = row(&document, id);
+            assert!(generated["grammar"].is_array(), "{generated:#}");
+            assert!(
+                matches!(
+                    generated["status"].as_str(),
+                    Some("killed" | "survived" | "unknown")
+                ),
+                "{generated:#}"
+            );
+            assert_eq!(generated["generated"]["set"], "grammar", "{generated:#}");
+        }
+        let text = std::fs::read_to_string(&lock).unwrap();
+        for id in expected {
+            assert!(text.contains(&format!("id = \"{id}\"")), "{id}: {text}");
+        }
+        let (warm, _) = locked_run(&manifest, &mutations, &lock, true);
+        assert_eq!(warm["lock"]["status"], "unchanged", "{warm:#}");
+        for id in expected {
+            assert_eq!(
+                grammar_verdict(row(&warm, id)),
+                grammar_verdict(row(&document, id)),
+                "{id}: {warm:#}"
+            );
+        }
+        let only = |ids: &[&str]| {
+            kink_flow::search::run(
+                &FlowManifest::read(&manifest).unwrap(),
+                &kink_flow::MutationList::read(&mutations).unwrap(),
+                &kink_flow::search::RunOptions {
+                    only: ids.iter().map(|id| (*id).to_owned()).collect(),
+                    cache: None,
+                    compile_workers: None,
+                    memo: kink_flow::memo::MemoUse::On,
+                    schedule: kink_campaign::ScheduleMode::FirstKill,
+                    lock: Some(lock.clone()),
+                    locked: true,
+                },
+            )
+            .0
+        };
+        let set = only(&["grammar"]);
+        assert_eq!(generated_ids(&set), expected, "{set:#}");
+        assert_eq!(set["mutations"].as_array().unwrap().len(), 3, "{set:#}");
+        assert_eq!(set["lock"]["changes"], serde_json::json!([]), "{set:#}");
+        let one = only(&[expected[1]]);
+        assert_eq!(generated_ids(&one), [expected[1]], "{one:#}");
+        // The command line accepts the set's id and a row's id under it, and refuses another.
+        let parse = |only: &str| {
+            kink_flow::FlowCommand::parse(
+                "run",
+                kink_flow::cli::CommandFiles {
+                    mutations: Some(mutations.clone()),
+                    ..kink_flow::cli::CommandFiles::default()
+                },
+                &["--only".to_owned(), only.to_owned()],
+            )
+        };
+        for id in ["grammar", expected[0]] {
+            assert!(parse(id).is_ok(), "{id}");
+        }
+        assert!(parse("grammar-x").is_err());
     }
 }
 
