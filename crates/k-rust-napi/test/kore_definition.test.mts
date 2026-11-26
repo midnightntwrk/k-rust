@@ -137,6 +137,26 @@ test("two prints of one Set end, in different element orders, print alike once t
   assert.notEqual(none.orderCollections(first), none.orderCollections(second))
 })
 
+test("a library collection sort is told by t405 (2)'s test, with its element symbol's own hook", () => {
+  const definition = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-collections.kore'))
+  assert.deepEqual(definition.libraryCollectionSort('SortSet'), {
+    hook: 'SET.Set',
+    element: 'LblSetItem',
+    elementHook: 'SET.element',
+  })
+  assert.equal(definition.libraryCollectionSort('SortMap')?.elementHook, 'MAP.element')
+  assert.equal(definition.libraryCollectionSort('SortList')?.elementHook, 'LIST.element')
+  // Passes (2) with an element symbol that carries no hook: the narrowing's case.
+  assert.deepEqual(definition.libraryCollectionSort('SortBareSet'), {
+    hook: 'SET.Set',
+    element: 'LblBareSetItem',
+    elementHook: null,
+  })
+  // An element at SortInt fails (2); a RANGEMAP sort is no LIST, SET or MAP sort.
+  assert.equal(definition.libraryCollectionSort('SortIntSet'), null)
+  assert.equal(definition.libraryCollectionSort('SortRangeMap'), null)
+})
+
 test('the collection hook table is exported', () => {
   const hooks = collectionHooks()
   assert.deepEqual(hooks.map(({ sort }) => sort), ['LIST.List', 'MAP.Map', 'RANGEMAP.RangeMap', 'SET.Set'])

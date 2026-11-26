@@ -207,9 +207,14 @@ Those laws reach a text only through its hook attributes (`kk:t405-hook-attribut
 (2), D at (3), and (5) at a cell collection's sort), so the step is keyed on them and reads the
 definition, which the pattern-only steps cannot. A sort qualifies when it is declared once, without
 sort parameters, with `hook{}("LIST.List")`, `hook{}("SET.Set")` or `hook{}("MAP.Map")`, and passes
-t405 (2)'s test: its `element{}()` symbol carries its domain's element hook and is declared at
-`SortKItem{}` (`SortKItem{}, SortKItem{}` for `MAP`), or, for `SET` and `MAP`, it is a cell
-collection's sort. Its concatenation is a symbol declared with its domain's concat hook at
+t405 (2)'s test: its `element{}()` symbol is declared at `SortKItem{}` (`SortKItem{}, SortKItem{}`
+for `MAP`), or, for `SET` and `MAP`, it is a cell collection's sort. The step asks one thing more
+than (2) at a library sort: the element symbol must also carry its domain's element hook
+(`LIST.element`, `SET.element`, `MAP.element`). Where a sort passes (2) without it, the step is not
+taken, so two ends equal by these laws can stay apart but never compare equal wrongly. No kompiled
+text met so far has such a sort: 607 sorts pass (2) across kore.k's current build and the
+catalogue's 201 kompiled texts, and each element symbol carries the hook, as
+`KoreDefinition.libraryCollectionSort` reports. Its concatenation is a symbol declared with its domain's concat hook at
 `(S, S) : S`, and its unit one declared with the unit hook at `() : S`. A symbol's name is never
 read, nor its `assoc`, `comm`, `idem` or `unit` attribute: kompile writes no `comm{}()` and `assoc`
 only as an axiom (`kk:t398-hooked-algebraic-attribute`, `kk:t406-ctor-algebraic-attribute`

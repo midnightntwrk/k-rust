@@ -619,6 +619,27 @@ impl NativeKoreDefinition {
         k_rust::json_tree::to_string(&query::collections_node(&answer), false)
     }
 
+    /// Where the sort declared as `sort` passes kk:t405-hook-attribute [ruling.kore] (2)'s test of
+    /// a library collection sort (`kore::query::library_collection_sort`), as JSON: its `hook`, the
+    /// encoded name of the symbol its `element{}()` attribute names (`element`), and that symbol's
+    /// own `hook` attribute string (`elementHook`, `null` where it writes none). `null` where the
+    /// sort fails the test.
+    #[napi]
+    pub fn library_collection_sort(&self, sort: String) -> Option<String> {
+        query::library_collection_sort(&self.definition, &sort).map(|answer| {
+            let element = match answer.element {
+                KoreSentence::SymbolDeclaration { symbol, .. } => Some(symbol.name.as_str()),
+                _ => None,
+            };
+            serde_json::json!({
+                "hook": answer.hook,
+                "element": element,
+                "elementHook": query::attribute_string(query::sentence_attributes(answer.element), "hook"),
+            })
+            .to_string()
+        })
+    }
+
     /// Whether the sort declared as `sort` is a cell collection's sort by kk:t405-hook-attribute
     /// [ruling.kore] (5)'s reader test (`kore::query::cell_collection_sort`).
     #[napi]

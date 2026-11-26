@@ -3000,6 +3000,16 @@ export class KoreDefinition {
     return JSON.parse(this.native.collections()) as KoreCollection[]
   }
 
+  /**
+   * Where the sort declared as `sort` passes kk:t405-hook-attribute [ruling.kore] (2)'s test of a
+   * library collection sort: its hook, the symbol its `element{}()` attribute names, and that
+   * symbol's own hook (`null` where it writes none). `null` where the sort fails the test.
+   */
+  libraryCollectionSort(sort: string): { hook: string; element: string; elementHook: string | null } | null {
+    const json = this.native.libraryCollectionSort(sort)
+    return json == null ? null : JSON.parse(json)
+  }
+
   /** Whether the sort declared as `sort` is a cell collection's sort by kk:t405-hook-attribute's reader test. */
   cellCollectionSort(sort: string): boolean {
     return this.native.cellCollectionSort(sort)
