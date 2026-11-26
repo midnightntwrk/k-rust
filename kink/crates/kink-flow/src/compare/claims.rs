@@ -199,6 +199,12 @@ pub(super) fn selected_checks<'m>(
         .collect()
 }
 
+/// An implementation's view row for an answer against the definition's side
+/// ([`Specification::judge`]): the implementation (declaring that one view), the answer and its
+/// canonical `refused`.
+pub(super) type JudgeView<'a> =
+    dyn Fn(&ImplementationSection, &Stated, Option<&Value>) -> Result<Value, String> + 'a;
+
 /// The specification's side of one program, as a check reads it.
 pub(super) struct Specification<'a> {
     pub definition: &'a Definition,
@@ -211,7 +217,7 @@ pub(super) struct Specification<'a> {
     /// An implementation's view row for an answer against the definition's side, as compare
     /// judges it: the view's own comparison, asked again for an answer cut to the common part.
     /// The implementation given declares that one view.
-    pub judge: &'a dyn Fn(&ImplementationSection, &Stated, Option<&Value>) -> Result<Value, String>,
+    pub judge: &'a JudgeView<'a>,
 }
 
 /// How a subject stands to a check's projection on one program.
@@ -461,7 +467,8 @@ fn implementation_standing(
 struct CommonPart {
     end: bool,
     reason: bool,
-    /// The compared cells some accepting implementation omits, which no comparison reads.
+    /// Under a projection without `compare`, the cells some accepting implementation omits or
+    /// does not state while another states them, which no comparison reads.
     cells: Vec<String>,
 }
 
@@ -882,16 +889,39 @@ pub(super) fn program_checks(
                     .clone()
                     .all(|(_, reading)| reading.reason.is_some()),
             cells: if end_projection && projection.compare.is_none() {
-                answering
+                // A projection without `compare` compares the cells an answer states: a cell one
+                // accepting implementation omits, or states where another does not, is no part
+                // every accepting subject states.
+                let stated = answering
                     .iter()
                     .filter(|(_, reading)| reading.accepted())
                     .filter_map(|(index, _)| match subjects[*index] {
-                        Subject::Implementation(_, implementation, _) => {
-                            Some(implementation.omits.iter().cloned())
+                        Subject::Implementation(position, implementation, _) => {
+                            let cells = sides[position]
+                                .as_ref()
+                                .and_then(|(stated, _)| stated.cells.as_ref())
+                                .and_then(Value::as_object)
+                                .map(|cells| cells.keys().cloned().collect::<BTreeSet<_>>())
+                                .unwrap_or_default();
+                            Some((cells, implementation.omits.iter().cloned()))
                         }
                         Subject::Specification => None,
                     })
-                    .flatten()
+                    .collect::<Vec<_>>();
+                let every = stated
+                    .iter()
+                    .map(|(cells, _)| cells.clone())
+                    .reduce(|every, cells| &every & &cells)
+                    .unwrap_or_default();
+                stated
+                    .into_iter()
+                    .flat_map(|(cells, omits)| {
+                        cells
+                            .into_iter()
+                            .filter(|cell| !every.contains(cell))
+                            .chain(omits)
+                            .collect::<Vec<_>>()
+                    })
                     .collect::<BTreeSet<_>>()
                     .into_iter()
                     .collect()
@@ -1154,11 +1184,15 @@ fn specification_against(
         }
     } else if spec.accepted()
         && answer.accepted()
-        && common
-            .cells
-            .iter()
-            .any(|cell| !implementation.omits.contains(cell))
         && let Some(side) = side
+        && common.cells.iter().any(|cell| {
+            !implementation.omits.contains(cell)
+                && side
+                    .0
+                    .cells
+                    .as_ref()
+                    .is_some_and(|cells| cells.get(cell).is_some())
+        })
     {
         return again(side);
     }

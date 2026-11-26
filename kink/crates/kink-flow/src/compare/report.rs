@@ -166,10 +166,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
                 "program": program,
                 "run": run,
             })),
-            // A crash its acceptance views judged decides them (README D1); the pair is undecided
-            // only where some other view has no verdict. Only such a row states `decided`: a run
-            // asked only for a pair on a program the definition gives no end keeps the
-            // definition's rows beside its failure, and its failure gave the pair no answer.
+            // A crash its acceptance views judged decides them (README D1); the (implementation,
+            // program) is undecided only where some other view has no verdict. Only such a row
+            // states `decided`: a run asked only for a check on a program the definition gives no
+            // end keeps the definition's rows beside its failure, and its failure gave the check
+            // no answer.
             None if row["failure"].is_object()
                 && row["failure"].get("decided").is_some()
                 && row["views"].as_array().is_some_and(|views| {

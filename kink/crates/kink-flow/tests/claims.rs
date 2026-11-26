@@ -593,6 +593,9 @@ fn a_check_flags_the_specification_apart_and_reads_its_waivers() {
 /// its own status). A pair the front end leaves undecided, which the closure does not decide, is
 /// `undecided` (status 3). A reason one rejecting subject does not state is compared by none:
 /// the refusals are compared on their end alone (`unstated`), so the relation stays an equality.
+/// Under a projection without `compare`, which compares the cells an answer states, a cell one
+/// answer leaves out is compared by none either: three answers that agree on `<out>` hold, though
+/// two of them state other `<seen>`s.
 #[test]
 fn a_check_is_inconclusive_or_compares_the_common_part() {
     let dir = scratch("check-inconclusive");
@@ -604,18 +607,47 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
         fail: r#"{"end": "rejected", "refused": {"end": "failed"}}"#,
         ..RIGHT
     };
+    let half = Answers {
+        print: r#"{"end": "final", "cells": {"out": "3"}}"#,
+        ..RIGHT
+    };
+    let wide = Answers {
+        print: r#"{"end": "final", "cells": {"out": "3", "seen": "SetItem(9)"}}"#,
+        ..RIGHT
+    };
+    // A subject with a view of the projection `cells` too.
+    let loose = |name: &str, answers: Answers<'_>| {
+        subject(&dir, name, answers, "").replace(
+            "{ projection = \"out\" }]",
+            "{ projection = \"out\" }, { projection = \"cells\" }]",
+        )
+    };
     let flow = format!(
-        "{}{}{}{}{}{}{}{}",
+        "{}{}{}{}{}{}{}{}{}{}{}{}",
         subject(&dir, "e", crash, ""),
         subject(&dir, "b", RESPELLED, ""),
         subject(&dir, "r", reasonless, ""),
         subject(&dir, "c", OTHER, ""),
+        loose("full", RIGHT),
+        loose("half", half),
+        loose("wide", wide),
         check("few", "out", "[\"specification\", \"e\"]", ""),
         check("open", "out", "[\"specification\", \"b\"]", ""),
         check("common", "accepts", "[\"specification\", \"r\", \"c\"]", ""),
         check("whole", "accepts", "[\"specification\", \"c\"]", ""),
+        check(
+            "stated",
+            "cells",
+            "[\"specification\", \"full\", \"half\", \"wide\"]",
+            ""
+        ),
     );
-    let (document, _) = checked(&dir, &flow, &[]);
+    let (document, _) = compare_flow(
+        &dir,
+        &format!("{HEAD}{PROJECTIONS}[[projection]]\nname = \"cells\"\n\n"),
+        &flow,
+        &[],
+    );
     assert_eq!(
         check_row(&document, "few", "print"),
         json!([
@@ -649,6 +681,12 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
     );
     // Where every rejection states its reason, the reasons are compared.
     assert_eq!(check_row(&document, "whole", "fail")[0], "does-not-hold");
+    let stated = full_row(&document, "stated", "print");
+    assert_eq!(
+        json!([stated["verdict"], stated["unstated"]]),
+        json!(["holds", ["seen"]]),
+        "{stated:#}"
+    );
 }
 
 /// A check reads the definition's side only through its subjects' views, so where the definition
@@ -656,8 +694,7 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
 /// each implementation subject of a check with two or more implementation subjects is asked, its
 /// views' rows staying the definition's `not-compared`. One beside the specification alone is not
 /// asked there, where it could decide nothing; a subject that spends its own budget
-/// (`exhausted`) gives no value. Under `--only` a check is evaluated only where every
-/// implementation subject is selected.
+/// (`exhausted`) gives no value.
 #[test]
 fn a_check_compares_its_implementations_where_the_definition_has_no_end() {
     let dir = scratch("check-no-end");
@@ -732,9 +769,6 @@ fn a_check_compares_its_implementations_where_the_definition_has_no_end() {
             0
         ])
     );
-    // `--only a` leaves out every check with another implementation subject.
-    let (only, _) = compare_flow(&dir, &head, &flow, &["--only", "a"]);
-    assert_eq!(only["checks"], json!([]), "{only:#}");
 }
 
 /// `[[end]] incomplete = true` says that a run ending there has no value yet: the specification
@@ -897,10 +931,59 @@ fn a_check_and_its_waivers_are_refused_at_their_keys() {
             "waiver[0].view: is no key of a waiver of `c`, which takes `program`, `apart`",
         ),
     ];
-    for (declarations, expected) in refusals {
+    let waiver = |check: &str, apart: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"{check}\"\nprogram = \"print\"\n{apart}cites = \"x\"\nreason \
+             = \"y\"\n"
+        )
+    };
+    let more = [
+        (
+            "[[projection]]\nname = \"snap\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n"
+                .to_owned()
+                + &check("c", "snap", "\"all\"", ""),
+            "check[0].projection: `snap` is a snapshot projection, judged against an accepted \
+             value: a check compares under an `end` or `accepts` projection",
+        ),
+        (
+            check("c", "out", "\"all\"", "") + &waiver("c", ""),
+            "waiver[0].apart: missing",
+        ),
+        (
+            check("c", "out", "[\"specification\", \"a\"]", "") + &waiver("c", "apart = [\"b\"]\n"),
+            "waiver[0].apart[0]: `b` is no subject of the check `c` (its subjects: \
+             `specification`, `a`)",
+        ),
+        (
+            check("c", "out", "\"all\"", "") + &waiver("c", "apart = [\"a\", \"a\"]\n"),
+            "waiver[0].apart[1]: `a` is named twice (waiver[0].apart[0] names it first)",
+        ),
+        (
+            "[citations]\nform = \"kk\"\n\n".to_owned()
+                + &check("c", "out", "\"all\"", "")
+                + &waiver("c", "apart = [\"a\"]\n"),
+            "waiver[0].cites: `x` is no catalogue entry's id: under [citations] form = \"kk\" a \
+             waiver of the check `c` cites one in full",
+        ),
+    ];
+    for (declarations, expected) in refusals
+        .into_iter()
+        .chain(more.iter().map(|(d, e)| (d.clone(), *e)))
+    {
         let error = refused(&dir, &format!("{two}{declarations}"));
         assert!(error.starts_with(expected), "{error}\nexpected: {expected}");
     }
+    let error = refused(
+        &dir,
+        &format!("{PROJECTIONS}{}", check("c", "out", "\"all\"", "")),
+    );
+    assert!(
+        error.starts_with(
+            "check[0].subjects: \"all\" is the specification alone, since the flow declares no \
+             implementation"
+        ),
+        "{error}"
+    );
     // A subject without a view of the projection, or omitting a cell it compares.
     let inline = format!(
         "{PROJECTIONS}{}{}{}",
@@ -1078,10 +1161,159 @@ mod kink_tier {
             );
         }
 
+        // `--only a` evaluates no check with another implementation subject.
+        let (only, _) = checked(&dir, &flow(RIGHT), &["--only", "a"]);
+        assert_eq!(only["checks"], json!([]), "{only:#}");
+
         // No check, no check row.
         let _ = checked(&dir, &subject(&dir, "a", RIGHT, ""), &["--lock", &lock_arg]);
         let section = fs::read_to_string(&lock).unwrap();
         assert!(!section.contains("compare.check"), "{section}");
         assert!(!section.contains("compare.pair"), "{section}");
+    }
+
+    /// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power
+    /// at a negative exponent, at which a strict run stops (the open point `int-pow-negative`),
+    /// and `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind
+    /// first) stops it on every host. Each implementation here answers both as it answers
+    /// `fail 4`.
+    fn no_end_head(dir: &Path) -> String {
+        let k = CLAIMS_K
+            .replace(
+                "| \"fail\" Int [symbol(fail)]",
+                "| \"fail\" Int [symbol(fail)]\n                | \"pow\" Int \";\" \
+                 [symbol(pow)]\n                | \"spin\" \";\" [symbol(spin)]",
+            )
+            .replace(
+                "  rule [add]:",
+                "  rule [pow]: <k> pow I ; => .K ... </k> <out> _ => 2 ^Int I </out>\n  rule \
+                 [spin]: <k> spin ; => spin ; ... </k>\n  rule [add]:",
+            );
+        fs::write(dir.join("claims.k"), k).unwrap();
+        format!(
+            "{HEAD}{PROJECTIONS}[[program]]\nid = \"pow\"\ntext = \"pow -1 ;\"\n\n[[program]]\nid \
+             = \"spin\"\ntext = \"spin ;\"\n\n[budget]\ntime_ms = 500\nmax_depth = 1000000000\n\
+             work_factor = 1000000000000\n\n"
+        )
+    }
+
+    /// Where a strict run of the definition stops at an open point (`unknown`) or the clock stops
+    /// it (`timeout`), the specification stands beside the classes (`no-end`, and `no-answer` for
+    /// the clock, which gave no answer on this host) and the implementations of a check with two
+    /// of them are compared. In the lock a row resting on a run that gave no answer (the
+    /// definition's under the clock, or an implementation's that failed) keeps its record, but
+    /// where the subjects that answered now split against it: that is decided whatever another
+    /// host's runs give, and the section is stale.
+    #[test]
+    #[ignore = "kink"]
+    fn a_check_where_a_strict_run_stops_or_the_clock_does() {
+        let dir = scratch("check-no-end");
+        let lock = dir.join("kink.lock");
+        let lock_arg = lock.to_str().unwrap().to_owned();
+        let head = no_end_head(&dir);
+        let flow = |answers: Answers<'_>| {
+            format!(
+                "{}{}{}",
+                subject(&dir, "a", RIGHT, "time_ms = 60000\n"),
+                subject(&dir, "b", answers, "time_ms = 60000\n"),
+                check("legs", "accepts", "\"all\"", ""),
+            )
+        };
+        let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
+        assert_eq!(
+            json!([class(&document, "pow"), class(&document, "spin")]),
+            json!(["unknown", "timeout"]),
+            "{document:#}"
+        );
+        assert_eq!(
+            check_row(&document, "legs", "pow"),
+            json!([
+                "holds",
+                [["a", "b"]],
+                [["specification", "no-end"]],
+                null,
+                0
+            ])
+        );
+        assert_eq!(
+            check_row(&document, "legs", "spin"),
+            json!([
+                "holds",
+                [["a", "b"]],
+                [["specification", "no-answer"]],
+                null,
+                0
+            ])
+        );
+
+        // `b` fails wherever it answers as on `fail 4`: its rows keep their records.
+        let broken = Answers {
+            fail: "not json",
+            ..RIGHT
+        };
+        let (failed, _) = compare_flow(
+            &dir,
+            &head,
+            &flow(broken),
+            &["--lock", &lock_arg, "--locked"],
+        );
+        assert_eq!(failed["lock"]["status"], "undecided", "{failed:#}");
+        assert!(
+            failed["lock"]["check_changes"]
+                .as_array()
+                .is_none_or(Vec::is_empty),
+            "{failed:#}"
+        );
+
+        // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
+        // split contradicts the record and replaces it.
+        let ends = Answers {
+            fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
+            ..RIGHT
+        };
+        let (moved, status) =
+            compare_flow(&dir, &head, &flow(ends), &["--lock", &lock_arg, "--locked"]);
+        assert_eq!(status, EXIT_NO, "{moved:#}");
+        assert_eq!(moved["lock"]["status"], "stale", "{moved:#}");
+        let spin = moved["lock"]["check_changes"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{moved:#}"))
+            .iter()
+            .find(|change| change["program"] == "spin")
+            .cloned()
+            .unwrap_or_else(|| panic!("{moved:#}"));
+        assert_eq!(
+            json!([spin["recorded"]["classes"], spin["now"]["classes"]]),
+            json!([[["a", "b"]], [["a"], ["b"]]]),
+            "{moved:#}"
+        );
+    }
+
+    /// `[[end]] incomplete` changes no run: the specification's digest and every cached record
+    /// are the same with and without it.
+    #[test]
+    #[ignore = "kink"]
+    fn an_incomplete_end_moves_no_digest() {
+        let dir = scratch("check-incomplete-digest");
+        let flow = format!(
+            "{}{}",
+            subject(&dir, "a", RIGHT, ""),
+            check("acc", "accepts", "[\"specification\", \"a\"]", "")
+        );
+        let head = format!("{HEAD}{PROJECTIONS}");
+        let (before, _) = compare_flow(&dir, &head, &flow, &[]);
+        let marked = head.replace(
+            "function = \"failed\"\nreason = \"why\"\n",
+            "function = \"failed\"\nreason = \"why\"\nincomplete = true\n",
+        );
+        let (after, _) = compare_flow(&dir, &marked, &flow, &[]);
+        assert_eq!(
+            after["spec"]["digest"], before["spec"]["digest"],
+            "{after:#}"
+        );
+        for program in after["programs"].as_array().unwrap() {
+            assert_eq!(program["cached"], true, "{after:#}");
+        }
+        assert_eq!(check_row(&after, "acc", "fail")[3], "too-few-answers");
     }
 }
