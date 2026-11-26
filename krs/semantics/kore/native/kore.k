@@ -1878,9 +1878,9 @@ module KORE-NATIVE
   rule <k> ended(E:RunEnd) ~> branch(Pm, ListItem(R) Rds, St, Es) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, Es ListItem(E)) ... </k>
   rule <k> ended(E:RunEnd) ~> branch(Pm, .List, St, Es) => ended(endsOf(cxFa(ctxOfState(St)), Pm, Es ListItem(E))) ... </k>
 
-  // The run's end is the answer.
-  rule <k> ended(E:RunEnd) => .K </k>
-       <answer> _ => endAnswer(E) </answer>
+  // The run's end is the answer, each final written in the canonical form (section 13, D1).
+  rule <k> ended(E:RunEnd) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
+       <answer> _ => endAnswer(endInOrder(Sy, At, E)) </answer>
 
   // ================================================================ equations (KORE-K-EQUATIONS)
   //
@@ -3495,5 +3495,299 @@ module KORE-NATIVE
   rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
   rule litMatch(why(A:Answer), _, _) => undecided(A)
   rule litMatch(noWhy, X:DvLit, Y:DvLit) => #if X ==K Y #then matched(.Map) #else apart #fi
+
+  // ================================================================ 13. canonical order of comm collections in ends (D1)
+  //
+  // An end is matched by meaning through the canonical form (../SCHEMA.md 2.3, "The patterns"), and
+  // SCHEMA 2.3 states that form for a library collection as a convention, not a ruling ("The normal
+  // form of a library collection"). A Set's or a Map's elements have no order of their own: two terms
+  // of the same items denote one set or one map, whatever the order (kk:t34-collection-values [ruling]
+  // and [ruling.kore] (2)(b)). So the form lists them in one fixed total order, the one SCHEMA 2.3
+  // states; any fixed total order is sound, as it changes no end's meaning, only which spelling
+  // stands for it. Each final of a finals end is written in that form here, once, where the end is
+  // written (ended, section 5: endInOrder). Nothing else reads this section: matching, evaluation and
+  // the comparison of two readings' ends (endsOf, section 8) read the finals as the run built them.
+  //
+  // Which collections, by attribute and never by a name (SCHEMA 2.3; kk:t405-hook-attribute
+  // [ruling.kore] (2)): an application of a symbol F with no sort parameter whose hook attribute is
+  // SET.concat, MAP.concat or LIST.concat (hookOf, section 11), declared at (S, S) : S, where S is a
+  // sort with no parameter declared with the sort hook SET.Set, MAP.Map or LIST.List (domainSort,
+  // section 11) whose element{}() attribute names a symbol declared at (SortKItem{}) : S, or
+  // (SortKItem{}, SortKItem{}) : S for MAP.Map (t405 [ruling.kore] (2) names SortKItem{} itself; collOf).
+  // A cell collection's sort (t405 [ruling.kore] (5)) is not read here, and a symbol whose K
+  // production says assoc or comm is no collection here (kompile writes no comm{}(): SCHEMA 2.3).
+  //
+  // The normal form, inside out, every child first (canonP):
+  //   - at all three, a nest of F is flattened, the operands that are S's unit (an application of a
+  //     symbol hooked SET.unit, MAP.unit or LIST.unit declared () : S) are dropped, and the rest is
+  //     rebuilt right-nested, F(o1, F(o2, ...)); one operand left is that operand; none left is the
+  //     unit, the least of the units dropped under the order below (every unit denotes the empty
+  //     collection, so the choice changes no meaning, and the least does not depend on the written
+  //     order);
+  //   - at Set and Map only, the operands are listed in the order below, by a stable insertion sort
+  //     that never merges or drops a repeated element or Map key (kk:t35-set-concat-overlap: whether
+  //     a repeat matters is what the end denotes, not its spelling); a rest variable comes after
+  //     every element, two in their written order. A List keeps its written order.
+  // The order (SCHEMA 2.3): two patterns compare by the first of these that differs: the variant's
+  // rank; the variant's own fields; the children, left to right; their number. SCHEMA's ranks are,
+  // from the least: string literal, variable, application, \top, \bottom, \and, \or, \not, \next,
+  // \implies, \iff, \rewrites, \exists, \forall, \mu, \nu, \ceil, \floor, \equals, \in, \dv, the
+  // associative application. A final is a ground tree of applications with no sort parameter whose
+  // leaves may be \dv (README.md, "The interface", (c)), so the application (rank 3) and the \dv
+  // (rank 21) are the variants ranked here, and a rest variable never meets the order (collSorted).
+  // An application's fields are its symbol's name, byte by byte, then its sort parameters; a \dv's
+  // its sort, then its string's code points. Sorts compare one by one, a sort variable before a sort
+  // application, then by name, then by the arguments left to right; then by their count. A name is
+  // ASCII (kore-syntax.k:33-35), so its bytes are its code points, and <String is the natural
+  // lexicographic order of strings (domains.md:1860-1862), a string being its sequence of code
+  // points (kk:t405-hook-attribute [ruling] (D)). A pattern of another variant is no final's, and
+  // meeting one in the order answers ticketUnbuilt. A \dv whose text holds a backslash holds an
+  // escape no decoder here reads, so its code points are not known: where the order reads the
+  // strings of two \dv that are not one token and one holds a backslash, the answer is ticketDv.
+  // Two stops met as commuting operands give the lesser ticket (lesserTicket), as everywhere.
+
+  // The names of symbols and sorts as Strings: STRING.token2string at any token sort
+  // (kk:t405-hook-attribute [ruling] (A); user_manual.md:620-625).
+  syntax String ::= idString(KoreId)         [function, total, hook(STRING.token2string), symbol(idString)]
+                  | slashString(KoreSlashId) [function, total, hook(STRING.token2string), symbol(slashString)]
+                  | symString(KoreSymbolId)  [function, total, symbol(symString)]
+  rule symString(F:KoreId) => idString(F)
+  rule symString(F:KoreSlashId) => slashString(F)
+
+  syntax String ::= lesserTicket(String, String) [function, total, symbol(lesserTicket)]
+  rule lesserTicket(T1, T2) => T1 requires notBool T2 <String T1
+  rule lesserTicket(T1, T2) => T2 requires T2 <String T1
+
+  // The collection a symbol concatenates, by its attributes: a Set or a Map (comm), a List (seq), or
+  // none; with the hook of its unit and its sort S.
+  syntax CollKind ::= commColl(String, KoreSort) [symbol(commColl)]
+                    | seqColl(String, KoreSort)  [symbol(seqColl)]
+                    | "noColl"                   [symbol(noColl)]
+  syntax CollKind ::= collOf(Map, Map, KoreSymbolId)          [function, total, symbol(collOf)]
+                    | collBy(Map, Map, String, SymDecl)        [function, total, symbol(collBy)]
+                    | collAt(Bool, String, Map, Map, KoreSort) [function, total, symbol(collAt)]
+                    | collIf(Bool, CollKind)                   [function, total, symbol(collIf)]
+  rule collOf(Sy, At, F:KoreSymbolId) => collBy(Sy, At, hookOf(At, F), {Sy[F]}:>SymDecl) requires F in_keys(Sy)
+  rule collOf(Sy, _, F:KoreSymbolId) => noColl requires notBool F in_keys(Sy)
+  rule collBy(Sy, At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => collAt(A ==K R andBool B ==K R, H, Sy, At, R)
+  rule collBy(_, _, _, _) => noColl [owise]
+  rule collAt(true, H, Sy, At, R:KoreSort) => collIf(collSort(Sy, At, R, "SET.Set", 1), commColl("SET.unit", R)) requires H ==String "SET.concat"
+  rule collAt(true, H, Sy, At, R:KoreSort) => collIf(collSort(Sy, At, R, "MAP.Map", 2), commColl("MAP.unit", R)) requires H ==String "MAP.concat"
+  rule collAt(true, H, Sy, At, R:KoreSort) => collIf(collSort(Sy, At, R, "LIST.List", 1), seqColl("LIST.unit", R)) requires H ==String "LIST.concat"
+  rule collAt(_, _, _, _, _) => noColl [owise]
+  rule collIf(true, K:CollKind) => K
+  rule collIf(false, _) => noColl
+
+  // S is a collection sort of the library's signature: no parameter, the sort hook D, and its
+  // element{}() attribute naming a symbol declared at N arguments of SortKItem{}, of result S.
+  syntax CollElem ::= collElemSym(KoreSymbolId) [symbol(collElemSym)]
+                    | "noCollElem"              [symbol(noCollElem)]
+  syntax CollElem ::= collElemOf(Map, KoreId) [function, total, symbol(collElemOf)]
+                    | collElemAttr(List)      [function, total, symbol(collElemAttr)]   // the sort's attributes
+  syntax Bool ::= collSort(Map, Map, KoreSort, String, Int)   [function, total, symbol(collSort)]
+                | collElem(Map, KoreSort, CollElem, Int)       [function, total, symbol(collElem)]
+                | collElemDecl(SymDecl, KoreSort, Int)         [function, total, symbol(collElemDecl)]
+  syntax KoreSorts ::= kitemSorts(Int) [function, total, symbol(kitemSorts)]
+  rule collSort(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D, K)
+    => domainSort(At, `kore'Sort'App`(N, .KoreSorts), D) andBool collElem(Sy, `kore'Sort'App`(N, .KoreSorts), collElemOf(At, N), K)
+  rule collSort(_, _, _, _, _) => false [owise]
+  rule collElemOf(At, N:KoreId) => collElemAttr({At[N]}:>List) requires N in_keys(At)
+  rule collElemOf(At, N:KoreId) => noCollElem requires notBool N in_keys(At)
+  rule collElemAttr(.List) => noCollElem
+  rule collElemAttr(ListItem(`kore'App`(A:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) _)
+    => collElemSym(E)
+    requires A ==K #token("element", "KoreId")
+  rule collElemAttr(ListItem(_) L) => collElemAttr(L) [owise]
+  rule collElem(Sy, S:KoreSort, collElemSym(E:KoreSymbolId), K) => collElemDecl({Sy[E]}:>SymDecl, S, K) requires E in_keys(Sy)
+  rule collElem(_, _, _, _) => false [owise]
+  rule collElemDecl(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), S:KoreSort, K) => R ==K S andBool As ==K kitemSorts(K)
+  rule collElemDecl(_, _, _) => false [owise]
+  rule kitemSorts(K) => .KoreSorts requires K <=Int 0
+  rule kitemSorts(K) => `kore'Sorts`(`kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts), kitemSorts(K -Int 1)) requires K >Int 0
+
+  // P is S's unit: an application, with no argument, of a symbol hooked UH (SET.unit, MAP.unit or
+  // LIST.unit) declared () : S. The declaration is read first, as ctorSym reads its lookup first.
+  syntax Bool ::= collIsUnit(Map, Map, String, KoreSort, KorePattern) [function, total, symbol(collIsUnit)]
+                | collUnitDecl(SymDecl, KoreSort)                     [function, total, symbol(collUnitDecl)]
+  rule collIsUnit(Sy, At, UH, S:KoreSort, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => collUnitDecl({Sy[U]}:>SymDecl, S) andBool hookOf(At, U) ==String UH
+    requires U in_keys(Sy)
+  rule collIsUnit(_, _, _, _, _) => false [owise]
+  rule collUnitDecl(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), S:KoreSort) => R ==K S
+  rule collUnitDecl(_, _) => false [owise]
+
+  // The canonical form of a pattern, or the ticket that stops it.
+  syntax Canon  ::= canonOk(KorePattern)   [symbol(canonOk)]
+                  | canonStop(String)      [symbol(canonStop)]
+  syntax Canons ::= canonsOk(KorePatterns) [symbol(canonsOk)]
+                  | canonsStop(String)     [symbol(canonsStop)]
+  syntax Ops    ::= opsOk(List)            [symbol(opsOk)]      // a List of KorePattern
+                  | opsStop(String)        [symbol(opsStop)]
+  syntax Canon  ::= canonP(Map, Map, KorePattern)                                  [function, total, symbol(canonP)]
+                  | canonApp(Map, Map, CollKind, KoreSymbolId, KoreSorts, Canons)  [function, total, symbol(canonApp)]
+                  | collForm(KoreSymbolId, Ops, Ops)                               [function, total, symbol(collForm)]   // F, the operands kept, the units dropped
+  syntax Canons ::= canonPs(Map, Map, KorePatterns) [function, total, symbol(canonPs)]
+                  | canonCons(Canon, Canons)        [function, total, symbol(canonCons)]
+  syntax KorePattern ::= collNest(KoreSymbolId, KorePattern, List) [function, total, symbol(collNest)]
+  rule canonP(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => canonApp(Sy, At, collOf(Sy, At, F), F, .KoreSorts, canonPs(Sy, At, Ps))
+  rule canonP(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
+    => canonApp(Sy, At, noColl, F, `kore'Sorts`(S, Ss), canonPs(Sy, At, Ps))
+  rule canonP(_, _, P:KorePattern) => canonOk(P) [owise]
+  rule canonPs(_, _, .KorePatterns) => canonsOk(.KorePatterns)
+  rule canonPs(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => canonCons(canonP(Sy, At, P), canonPs(Sy, At, Ps))
+  rule canonCons(canonOk(P:KorePattern), canonsOk(Ps:KorePatterns)) => canonsOk(`kore'Patterns`(P, Ps))
+  rule canonCons(canonStop(T), canonsOk(_)) => canonsStop(T)
+  rule canonCons(canonOk(_), canonsStop(T)) => canonsStop(T)
+  rule canonCons(canonStop(T1), canonsStop(T2)) => canonsStop(lesserTicket(T1, T2))
+  rule canonApp(_, _, _, _, _, canonsStop(T)) => canonStop(T)
+  rule canonApp(_, _, noColl, F:KoreSymbolId, Ss:KoreSorts, canonsOk(Ps:KorePatterns)) => canonOk(`kore'App`(F, Ss, Ps))
+  rule canonApp(Sy, At, commColl(UH, S:KoreSort), F:KoreSymbolId, _, canonsOk(Ps:KorePatterns))
+    => collForm(F, collSorted(collKept(Sy, At, UH, S, collFlat(F, Ps))), collSorted(collUnits(Sy, At, UH, S, collFlat(F, Ps))))
+  rule canonApp(Sy, At, seqColl(UH, S:KoreSort), F:KoreSymbolId, _, canonsOk(Ps:KorePatterns))
+    => collForm(F, opsOk(collKept(Sy, At, UH, S, collFlat(F, Ps))), collSorted(collUnits(Sy, At, UH, S, collFlat(F, Ps))))
+  rule collForm(_, opsStop(T), _) => canonStop(T)
+  rule collForm(F:KoreSymbolId, opsOk(ListItem(P:KorePattern) Os), _) => canonOk(collNest(F, P, Os))
+  rule collForm(_, opsOk(.List), opsOk(ListItem(U:KorePattern) _)) => canonOk(U)
+  rule collForm(_, opsOk(.List), opsStop(T)) => canonStop(T)
+  rule collForm(_, _, _) => canonStop(ticketUnbuilt()) [owise]   // no operand: a concatenation has two
+  rule collNest(_, P:KorePattern, .List) => P
+  rule collNest(F:KoreSymbolId, P:KorePattern, ListItem(Q:KorePattern) Os)
+    => `kore'App`(F, .KoreSorts, `kore'Patterns`(P, `kore'Patterns`(collNest(F, Q, Os), .KorePatterns)))
+  rule collNest(F:KoreSymbolId, P:KorePattern, ListItem(_) Os) => collNest(F, P, Os) [owise]
+
+  // The operands of a nest of F (its children already canonical), the units among them, the rest.
+  syntax List ::= collFlat(KoreSymbolId, KorePatterns)            [function, total, symbol(collFlat)]
+                | collKept(Map, Map, String, KoreSort, List)      [function, total, symbol(collKept)]
+                | collUnits(Map, Map, String, KoreSort, List)     [function, total, symbol(collUnits)]
+                | collRest(List, Bool)                            [function, total, symbol(collRest)]   // the rest variables (true) or the others
+  rule collFlat(_, .KorePatterns) => .List
+  rule collFlat(F:KoreSymbolId, `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Qs:KorePatterns), Ps:KorePatterns))
+    => collFlat(F, Qs) collFlat(F, Ps)
+    requires G ==K F
+  rule collFlat(F:KoreSymbolId, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ListItem(P) collFlat(F, Ps) [owise]
+  rule collKept(_, _, _, _, .List) => .List
+  rule collKept(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => ListItem(P) collKept(Sy, At, UH, S, L)
+    requires notBool collIsUnit(Sy, At, UH, S, P)
+  rule collKept(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => collKept(Sy, At, UH, S, L)
+    requires collIsUnit(Sy, At, UH, S, P)
+  rule collKept(Sy, At, UH, S:KoreSort, ListItem(_) L) => collKept(Sy, At, UH, S, L) [owise]
+  rule collUnits(_, _, _, _, .List) => .List
+  rule collUnits(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => ListItem(P) collUnits(Sy, At, UH, S, L)
+    requires collIsUnit(Sy, At, UH, S, P)
+  rule collUnits(Sy, At, UH, S:KoreSort, ListItem(_) L) => collUnits(Sy, At, UH, S, L) [owise]
+  syntax Bool ::= isRestVar(KorePattern) [function, total, symbol(isRestVar)]
+  rule isRestVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule isRestVar(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
+  rule isRestVar(_) => false [owise]
+  rule collRest(.List, _) => .List
+  rule collRest(ListItem(P:KorePattern) L, B) => ListItem(P) collRest(L, B) requires isRestVar(P) ==Bool B
+  rule collRest(ListItem(_) L, B) => collRest(L, B) [owise]
+
+  // The operands of a Set or a Map in the order: the elements by a stable insertion sort (an operand
+  // goes before the first that is not less than it), then the rest variables as written.
+  syntax Ops ::= collSorted(List)                           [function, total, symbol(collSorted)]
+               | opsAppend(Ops, List)                       [function, total, symbol(opsAppend)]
+               | opsSort(List)                              [function, total, symbol(opsSort)]
+               | opsInsertInto(KorePattern, Ops)            [function, total, symbol(opsInsertInto)]
+               | opsInsert(KorePattern, List)               [function, total, symbol(opsInsert)]
+               | opsInsertBy(KorePattern, KorePattern, List, Ord) [function, total, symbol(opsInsertBy)]
+               | opsCons(KorePattern, Ops)                  [function, total, symbol(opsCons)]
+  rule collSorted(L) => opsAppend(opsSort(collRest(L, false)), collRest(L, true))
+  rule opsAppend(opsOk(L1), L2) => opsOk(L1 L2)
+  rule opsAppend(opsStop(T), _) => opsStop(T)
+  rule opsSort(.List) => opsOk(.List)
+  rule opsSort(ListItem(P:KorePattern) L) => opsInsertInto(P, opsSort(L))
+  rule opsSort(ListItem(_) L) => opsSort(L) [owise]
+  rule opsInsertInto(_, opsStop(T)) => opsStop(T)
+  rule opsInsertInto(P:KorePattern, opsOk(L)) => opsInsert(P, L)
+  rule opsInsert(P:KorePattern, .List) => opsOk(ListItem(P))
+  rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))
+  rule opsInsert(P:KorePattern, ListItem(_) L) => opsInsert(P, L) [owise]
+  rule opsInsertBy(P:KorePattern, Q:KorePattern, L, ordGt) => opsCons(Q, opsInsert(P, L))
+  rule opsInsertBy(P:KorePattern, Q:KorePattern, L, ordLt) => opsOk(ListItem(P) ListItem(Q) L)
+  rule opsInsertBy(P:KorePattern, Q:KorePattern, L, ordEq) => opsOk(ListItem(P) ListItem(Q) L)
+  rule opsInsertBy(_, _, _, ordStop(T)) => opsStop(T)
+  rule opsCons(Q:KorePattern, opsOk(L)) => opsOk(ListItem(Q) L)
+  rule opsCons(_, opsStop(T)) => opsStop(T)
+
+  // SCHEMA 2.3's order of two patterns (above).
+  syntax Ord ::= "ordLt"         [symbol(ordLt)]
+               | "ordEq"         [symbol(ordEq)]
+               | "ordGt"         [symbol(ordGt)]
+               | ordStop(String) [symbol(ordStop)]
+  syntax Rank ::= ranked(Int) [symbol(ranked)]
+                | "unranked"  [symbol(unranked)]
+  syntax Rank ::= patRank(KorePattern) [function, total, symbol(patRank)]
+  syntax Ord ::= patOrder(KorePattern, KorePattern)       [function, total, symbol(patOrder)]
+               | patFields(KorePattern, KorePattern)      [function, total, symbol(patFields)]
+               | ordThen(Ord, Ord)                        [function, total, symbol(ordThen)]
+               | ordRank(Rank, Rank)                      [function, total, symbol(ordRank)]
+               | ordStr(String, String)                   [function, total, symbol(ordStr)]
+               | ordInt(Int, Int)                         [function, total, symbol(ordInt)]
+               | ordKids(KorePatterns, KorePatterns)      [function, total, symbol(ordKids)]
+               | ordSort(KoreSort, KoreSort)              [function, total, symbol(ordSort)]
+               | ordSorts(KoreSorts, KoreSorts)           [function, total, symbol(ordSorts)]
+               | ordText(KoreString, KoreString)          [function, total, symbol(ordText)]
+               | ordTextBy(Bool, Bool, String, String)    [function, total, symbol(ordTextBy)]   // one token, a backslash stands, the two texts
+  rule patRank(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => ranked(3)
+  rule patRank(\dv { _:KoreSort } ( _:KoreString )) => ranked(21)
+  rule patRank(_) => unranked [owise]
+  rule patOrder(P:KorePattern, Q:KorePattern) => ordThen(ordRank(patRank(P), patRank(Q)), patFields(P, Q))
+  rule ordRank(ranked(I), ranked(J)) => ordInt(I, J)
+  rule ordRank(_, _) => ordStop(ticketUnbuilt()) [owise]
+  rule patFields(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G:KoreSymbolId, Ts:KoreSorts, Qs:KorePatterns))
+    => ordThen(ordStr(symString(F), symString(G)), ordThen(ordSorts(Ss, Ts), ordKids(Ps, Qs)))
+  rule patFields(\dv { S:KoreSort } ( L:KoreString ), \dv { T:KoreSort } ( M:KoreString ))
+    => ordThen(ordSort(S, T), ordText(L, M))
+  rule patFields(_, _) => ordStop(ticketUnbuilt()) [owise]
+  rule ordThen(ordEq, O:Ord) => O
+  rule ordThen(O:Ord, _) => O [owise]
+  rule ordStr(A, B) => ordLt requires A <String B
+  rule ordStr(A, B) => ordGt requires B <String A
+  rule ordStr(_, _) => ordEq [owise]
+  rule ordInt(I, J) => ordLt requires I <Int J
+  rule ordInt(I, J) => ordGt requires J <Int I
+  rule ordInt(_, _) => ordEq [owise]
+  rule ordKids(.KorePatterns, .KorePatterns) => ordEq
+  rule ordKids(.KorePatterns, `kore'Patterns`(_:KorePattern, _:KorePatterns)) => ordLt
+  rule ordKids(`kore'Patterns`(_:KorePattern, _:KorePatterns), .KorePatterns) => ordGt
+  rule ordKids(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns))
+    => ordThen(patOrder(P, Q), ordKids(Ps, Qs))
+  rule ordSorts(.KoreSorts, .KoreSorts) => ordEq
+  rule ordSorts(.KoreSorts, `kore'Sorts`(_:KoreSort, _:KoreSorts)) => ordLt
+  rule ordSorts(`kore'Sorts`(_:KoreSort, _:KoreSorts), .KoreSorts) => ordGt
+  rule ordSorts(`kore'Sorts`(S:KoreSort, Ss:KoreSorts), `kore'Sorts`(T:KoreSort, Ts:KoreSorts))
+    => ordThen(ordSort(S, T), ordSorts(Ss, Ts))
+  rule ordSort(`kore'Sort'App`(A:KoreId, As:KoreSorts), `kore'Sort'App`(B:KoreId, Bs:KoreSorts))
+    => ordThen(ordStr(idString(A), idString(B)), ordSorts(As, Bs))
+  rule ordSort(A:KoreId, B:KoreId) => ordStr(idString(A), idString(B))
+  rule ordSort(_:KoreId, `kore'Sort'App`(_:KoreId, _:KoreSorts)) => ordLt
+  rule ordSort(`kore'Sort'App`(_:KoreId, _:KoreSorts), _:KoreId) => ordGt
+  rule ordText(L:KoreString, M:KoreString)
+    => ordTextBy(L ==K M, hasEsc(unquote(kstring(L))) orBool hasEsc(unquote(kstring(M))), unquote(kstring(L)), unquote(kstring(M)))
+  rule ordTextBy(true, _, _, _) => ordEq
+  rule ordTextBy(false, true, _, _) => ordStop(ticketDv())
+  rule ordTextBy(false, false, A, B) => ordStr(A, B)
+
+  // The end written: each final of a finals end in the canonical form, the Set and the List of the
+  // finals rebuilt from the List (no rule matches the Set, section 5); a stop answers its ticket.
+  // Every other end is written as it is.
+  syntax RunEnd ::= endInOrder(Map, Map, RunEnd) [function, total, symbol(endInOrder)]
+                  | orderedFinals(Ops)           [function, total, symbol(orderedFinals)]
+  syntax Ops ::= canonFinals(Map, Map, List)     [function, total, symbol(canonFinals)]
+               | canonFinalsCons(Canon, Ops)     [function, total, symbol(canonFinalsCons)]
+  rule endInOrder(Sy, At, finalsEnd(_, FL)) => orderedFinals(canonFinals(Sy, At, FL))
+  rule endInOrder(_, _, E:RunEnd) => E [owise]
+  rule orderedFinals(opsOk(L)) => finalsEnd(listSet(L), L)
+  rule orderedFinals(opsStop(T)) => stopEnd(unsupported(T))
+  rule canonFinals(_, _, .List) => opsOk(.List)
+  rule canonFinals(Sy, At, ListItem(P:KorePattern) L) => canonFinalsCons(canonP(Sy, At, P), canonFinals(Sy, At, L))
+  rule canonFinals(Sy, At, ListItem(_) L) => canonFinals(Sy, At, L) [owise]
+  rule canonFinalsCons(canonOk(P:KorePattern), opsOk(L)) => opsOk(ListItem(P) L)
+  rule canonFinalsCons(canonStop(T), opsOk(_)) => opsStop(T)
+  rule canonFinalsCons(canonOk(_), opsStop(T)) => opsStop(T)
+  rule canonFinalsCons(canonStop(T1), opsStop(T2)) => opsStop(lesserTicket(T1, T2))
 
 endmodule
