@@ -522,4 +522,28 @@ theorem value_laws (H : Admitted c es) (T : Trans c) : GraphLaw c es ∧ Triangl
     exact hz
   simp [embed, hy, hs, hz]
 
+private theorem rowAt_of_mem {e : Row} (unique : (es.map Row.coll).Nodup) (he : e ∈ es) :
+    rowAt es e.coll = some e := by
+  induction es with
+  | nil => cases he
+  | cons hd tl ih =>
+    rcases List.mem_cons.mp he with rfl | he
+    · simp [rowAt]
+    · have ne : hd.coll ≠ e.coll := fun eq =>
+        (List.nodup_cons.mp unique).1 (eq ▸ List.mem_map_of_mem (f := Row.coll) he)
+      simpa [rowAt, ne] using ih (List.nodup_cons.mp unique).2 he
+
+/-- On the admitted edge the embedding is the row's singleton, including
+the constructor's actual first field for a Map. -/
+theorem one_embed (H : Admitted c es) (T : Trans c) {e x} (he : e ∈ es)
+    (hx : sortOf c es x = some e.cell) :
+    one e x = some (embed c es e.cell e.coll x) := by
+  have ht := H.typed e he
+  have edge := OvlLaws.le_of_mem ht.1
+  have none : image es e.cell x = none := by simp [image, no_row H ht.2.1]
+  obtain ⟨_,hl,ho⟩ := ordinary_source H hx none
+  obtain ⟨y,hy,_⟩ := one_total H he hx
+  simp only [embed, embed?_present H T hx edge, origin, none, present, before_coll H T he hl,
+    ite_false, trans_le T hl edge, ite_true, rowAt_of_mem H.unique he, hl, ho, hy, Option.getD_some]
+
 end KCore.CellCollection

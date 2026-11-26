@@ -1,3 +1,4 @@
+import KcoreSpec.CellModel
 import KcoreSpec.CanonValue
 import KcoreSpec.CellCollectionTheory
 import KcoreSpec.CellCollectionCert
@@ -100,6 +101,14 @@ private def singleton := GroundTerm.set Y [tagged]
 example : embed? lower ss K Y k₀ = some singleton ∧ embed lower ss Y I singleton = .inj K I k₀ ∧
     project lower ss C Y singleton = some tagged ∧ project lower ss Y I (.inj K I k₀) = some singleton := by
   decide +kernel
+
+-- The curried application in the witnessed model follows the same graph.
+private def modelInj (c : Semantics) (es : List Row) (a b : Srt) (v w : GroundTerm) : Prop :=
+  (Faithful.Model.Witnessed.stdI_T c es (fun _ _ => False)).evalApp
+    (.app .inj [.srt a,.srt b]) (.val v) (.val w)
+
+example : modelInj m ms C Y x mx ∧ modelInj s ss C Y x sx ∧
+    modelInj m ms Y I mx (.inj C I x) := ⟨rfl,rfl,rfl⟩
 
 -- Typed certificates read the t244 function bounds on the unit and Map entry.
 -- With the unit's bound absent only element-not-unit still passes.
