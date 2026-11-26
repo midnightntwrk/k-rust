@@ -172,4 +172,10 @@ theorem paramLaws_witness : ParamLaws collectionWitness := by
 /-- There is an interpretation satisfying the collection parameter laws and the empty-choice reading. -/
 theorem exists_paramLaws : ∃ H, ParamLaws H := ⟨collectionWitness, paramLaws_witness⟩
 
+/-- On a singleton Set, choice must return its sole member. The everywhere-undefined interpretation fails here. -/
+theorem not_collectionParamLaws_none : ¬ CollectionParamLaws HookParams.none := by
+  intro h
+  obtain ⟨_, _, hchoice⟩ := h.choice.setChoice [kint 0] rfl (by simp)
+  cases hchoice
+
 end KCore
