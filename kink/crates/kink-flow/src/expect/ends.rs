@@ -759,8 +759,8 @@ impl EndMatcher {
     fn matched(&mut self, at: &MatchedEnd<'_>, lowered: &LoweredPattern) -> Matched {
         if let Some(cells) = self.ground_cells(lowered, at.recorded) {
             let matched = self.compare_ground(&cells);
-            if matched == Matched::No && self.searched(at, lowered) == Matched::Hit {
-                self.disagreement(&cells);
+            if matched != Matched::Hit && self.searched(at, lowered) == Matched::Hit {
+                self.disagreement(&cells, &matched);
             }
             return matched;
         }
@@ -796,10 +796,19 @@ impl EndMatcher {
         if one { Matched::Hit } else { Matched::No }
     }
 
-    /// The diagnostic of a ground comparison whose canonical forms differ where the backend's
-    /// matcher finds a match (module documentation, "Ground ends"): written to standard error
-    /// with both canonical forms of each differing cell, and no part of any verdict or record.
-    fn disagreement(&self, cells: &GroundCells<'_, '_>) {
+    /// The diagnostic of a ground comparison that is not a hit where the backend's matcher finds
+    /// a match (module documentation, "Ground ends"): written to standard error with both
+    /// canonical forms of each differing cell, or the function left unevaluated, and no part of
+    /// any verdict or record.
+    fn disagreement(&self, cells: &GroundCells<'_, '_>, matched: &Matched) {
+        if let Matched::Unevaluated { function, .. } = matched {
+            eprintln!(
+                "kink-flow: warning: a compared ground cell applies the function `{function}`, \
+                 unevaluated, where the backend's matcher matches the two sides; the comparison \
+                 evaluates nothing (it is different)"
+            );
+            return;
+        }
         let print = |terms: &[Pattern]| {
             terms
                 .iter()
@@ -1037,8 +1046,8 @@ impl EndMatcher {
     /// ([`Self::read_cell`]), both ground: a function either applies makes them different, the
     /// first's ([`Side::Pattern`]) before the second's ([`Side::End`]); else they are one where
     /// their contents have one canonical form (module documentation, "Ground ends"). Neither is
-    /// evaluated, so the question is the same in either order. Where the canonical forms differ,
-    /// the backend's matcher is asked too, `other` made an end of the configuration its own
+    /// evaluated, so the question is the same in either order. Where they are not one, the
+    /// backend's matcher is asked too, `other` made an end of the configuration its own
     /// reading completes, every other cell left out as a recorded end leaves out a cell (`\top`
     /// of its sort), and a match it finds is reported as a disagreement, which decides nothing.
     pub fn match_reading(
@@ -1055,7 +1064,7 @@ impl EndMatcher {
         };
         let cells = vec![(first, second)];
         let matched = self.compare_ground(&cells);
-        if matched != Matched::No {
+        if matched == Matched::Hit {
             return matched;
         }
         let body = match &other.target {
@@ -1083,9 +1092,9 @@ impl EndMatcher {
         });
         let at = MatchedEnd::of(&end);
         if self.searched(&at, lowered) == Matched::Hit {
-            self.disagreement(&cells);
+            self.disagreement(&cells, &matched);
         }
-        Matched::No
+        matched
     }
 }
 
