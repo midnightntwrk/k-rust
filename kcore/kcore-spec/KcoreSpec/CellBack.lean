@@ -47,6 +47,12 @@ theorem own_nil {M : Type} [Inhabited M] (c : Semantics) (I : Interpretation Kor
 def SoundIn (c : Semantics) (es : List Row) (T : Premises KoreAML.Sym) : Prop :=
   ∀ (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M), I ⊧ᴵP T → Own c es I (fun _ => True)
 
+theorem soundIn_nil (c : Semantics) (T : Premises KoreAML.Sym) :
+    SoundIn c [] T ↔ ∀ (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M),
+      I ⊧ᴵP T → OwnVals c I (fun _ => True) := by
+  exact ⟨fun h M _ I ht => (own_nil c I _).mp (h M I ht),
+    fun h M _ I ht => (own_nil c I _).mpr (h M I ht)⟩
+
 variable {M : Type} [Inhabited M] {c : Semantics} {es : List Row} {I : Interpretation KoreAML.Sym M}
   {O : Srt → Prop}
 
@@ -402,7 +408,7 @@ private theorem raw_flat (H : Admitted c es) {p : ParamSig} (hp : p ∈ c.params
   simp only [hr,Bool.not_true,Bool.false_or,Bool.and_eq_true,List.all_eq_true,bne_iff_ne] at flat
   exact ⟨fun k hk => (flat.1.1 k hk).1,fun k hk => (flat.1.2 k hk).1,flat.2⟩
 
-private theorem ctor_free (H : Admitted c es) {k : CtorSig} (mem : k ∈ c.ctorSigs ∨ k ∈ c.ovlSigs) :
+theorem ctor_free (H : Admitted c es) {k : CtorSig} (mem : k ∈ c.ctorSigs ∨ k ∈ c.ovlSigs) :
     c.isOpenGen (.ctor k) = false := by
   cases hp : c.lookupOpen k.name with
   | none => simp [Semantics.isOpenGen,hp]
@@ -463,18 +469,22 @@ private theorem back_ctor (H : Admitted c es) (hI : Own c es I O) [ov : OvlOK c]
 
 
 
+theorem cons_no_literal (H : Admitted c es) {s} (cons : s ∈ consSorts c) (l : Lit) :
+    dvOK c.lib s l = false := by
+  have hg := H.generators
+  simp only [genWf, Bool.and_eq_true, List.all_eq_true] at hg
+  have facts := hg.1.1.2 s cons
+  have car := carrier_of_consSorts cons
+  simp only [Bool.not_eq_true', bne_iff_ne] at facts
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_,hi⟩,hb⟩,hk⟩,ht⟩,hy⟩,_⟩,hf⟩,hs⟩,hbs⟩ := facts
+  cases l <;> simp only [dvOK, car, beq_eq_false_iff_ne.mpr hi, beq_eq_false_iff_ne.mpr hb,
+    beq_eq_false_iff_ne.mpr hk, beq_eq_false_iff_ne.mpr hf, beq_eq_false_iff_ne.mpr hs,
+    beq_eq_false_iff_ne.mpr hbs, ht, hy, Bool.false_and, Bool.false_or]
+
 private theorem literal_forbidden (H : Admitted c es) {a s} (edge : (a,s) ∈ c.subsorts) (l : Lit) :
     dvOK c.lib s l = false := by
   rcases target_cases H edge with cons | ⟨e,he,rfl⟩
-  · have hg := H.generators
-    simp only [genWf, Bool.and_eq_true, List.all_eq_true] at hg
-    have facts := hg.1.1.2 s cons
-    have car := carrier_of_consSorts cons
-    simp only [Bool.not_eq_true', bne_iff_ne] at facts
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_,hi⟩,hb⟩,hk⟩,ht⟩,hy⟩,_⟩,hf⟩,hs⟩,hbs⟩ := facts
-    cases l <;> simp only [dvOK, car, beq_eq_false_iff_ne.mpr hi, beq_eq_false_iff_ne.mpr hb,
-      beq_eq_false_iff_ne.mpr hk, beq_eq_false_iff_ne.mpr hf, beq_eq_false_iff_ne.mpr hs,
-      beq_eq_false_iff_ne.mpr hbs, ht, hy, Bool.false_and, Bool.false_or]
+  · exact cons_no_literal H cons l
   · exact no_literal (H.collSort e he) l
 
 private theorem row_kind (H : Admitted c es) {e k} (he : e ∈ es)

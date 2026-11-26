@@ -342,12 +342,12 @@ private theorem untag_base {s : Srt} {x : GroundTerm} (h : x.isInj = false) : un
   cases x <;> first | rfl | contradiction
 
 /-- A least origin carries a sorted term with neither a tag nor an image to peel. -/
-private structure Base (c : Semantics) (es : List Row) (p : Srt × GroundTerm) : Prop where
+structure Base (c : Semantics) (es : List Row) (p : Srt × GroundTerm) : Prop where
   sorted : sortOf c es p.2 = some p.1
   untagged : p.2.isInj = false
   outside : image es p.1 p.2 = none
 
-private theorem origin_base {p} (h : Base c es p) : origin es p.1 p.2 = p := by
+theorem origin_base {p} (h : Base c es p) : origin es p.1 p.2 = p := by
   simp [origin, h.outside, untag_base h.untagged]
 
 /-- At an ordinary sort, exposing a tag gives exactly the ordinary presentation
@@ -374,7 +374,7 @@ private theorem before_coll (H : Admitted c es) (T : Trans c) {d e} (he : e ∈ 
   · exact strict H (T _ _ _ h back) rfl
 
 /-- Each sorted value is the presentation of its uniquely computed origin. -/
-private theorem decompose (H : Admitted c es) (T : Trans c) {s x} (hx : sortOf c es x = some s) :
+theorem decompose (H : Admitted c es) (T : Trans c) {s x} (hx : sortOf c es x = some s) :
     let p := origin es s x
     Base c es p ∧ c.le p.1 s = true ∧ present c es p s = some x := by
   cases hi : image es s x with
@@ -411,7 +411,7 @@ private theorem ordinary_target {p s} (hp : Base c es p) (hl : c.le p.1 s = true
     exact inj_iff.mpr ⟨OvlLaws.mem_of_le hl eq, hp.untagged, hp.sorted, hr, hp.outside, rfl⟩
 
 /-- Presentation on an upper sort is total and preserves the least origin. -/
-private theorem present_total (H : Admitted c es) {p b} (hp : Base c es p) (hl : c.le p.1 b = true) :
+theorem present_total (H : Admitted c es) {p b} (hp : Base c es p) (hl : c.le p.1 b = true) :
     ∃ v, present c es p b = some v ∧ sortOf c es v = some b ∧ origin es b v = p := by
   by_cases eq : p.1 = b
   · subst b
@@ -443,7 +443,7 @@ theorem project_nil {a b v} (hv : c.sortOf v = some b) (hl : c.le a b = true) :
 
 /-- The empty-table fast path implements the same presentation on admitted
 semantics. This identifies the two implementations at their computed result. -/
-private theorem embed?_present (H : Admitted c es) (T : Trans c) {a b x}
+theorem embed?_present (H : Admitted c es) (T : Trans c) {a b x}
     (hx : sortOf c es x = some a) (hl : c.le a b = true) :
     embed? c es a b x = present c es (origin es a x) b := by
   cases es with
@@ -462,7 +462,7 @@ private theorem embed?_present (H : Admitted c es) (T : Trans c) {a b x}
       simp [present, origin, rowAt, image, untag, strict H hdb, OvlLaws.le_of_mem hdb, injNormal]
     | _ => simp [present, origin, rowAt, image, untag, eq, hl, injNormal]
 
-private theorem embed_origin (H : Admitted c es) (T : Trans c) {a b x} (hx : sortOf c es x = some a)
+theorem embed_origin (H : Admitted c es) (T : Trans c) {a b x} (hx : sortOf c es x = some a)
     (hl : c.le a b = true) :
     ∃ v, embed? c es a b x = some v ∧ sortOf c es v = some b ∧ origin es b v = origin es a x := by
   obtain ⟨hp, ha, _⟩ := decompose H T hx
@@ -573,5 +573,21 @@ theorem one_embed (H : Admitted c es) (T : Trans c) {e x} (he : e ∈ es)
   obtain ⟨y,hy,_⟩ := one_total H he hx
   simp only [embed, embed?_present H T hx edge, origin, none, present, before_coll H T he hl,
     ite_false, trans_le T hl edge, ite_true, rowAt_of_mem H.unique he, hl, ho, hy, Option.getD_some]
+
+theorem origin_embed (H : Admitted c es) (tr : Trans c) {a b v}
+    (hv : sortOf c es v = some a) (ab : c.le a b = true) :
+    origin es b (embed c es a b v) = origin es a v := by
+  obtain ⟨w,hw,_,ho⟩ := embed_origin H tr hv ab
+  simpa only [embed,hw,Option.getD_some] using ho
+
+theorem from_origin (H : Admitted c es) (tr : Trans c) {s v} (hv : sortOf c es v = some s) :
+    let p := origin es s v
+    embed c es p.1 s p.2 = v := by
+  obtain ⟨base,le,rebuild⟩ := decompose H tr hv
+  simp only [embed, embed?_present H tr base.sorted le, origin_base base, rebuild, Option.getD_some]
+
+theorem origin_ctor (s : Srt) (f : Sym) (vs : List GroundTerm) :
+    origin es s (.ctor f vs) = (s,.ctor f vs) := by
+  cases hr : rowAt es s <;> simp [origin,image,hr,member?,entry?,untag]
 
 end KCore.CellCollection

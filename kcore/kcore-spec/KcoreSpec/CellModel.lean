@@ -15,7 +15,7 @@ theorem hypModelCore_nil : HypModelCore c [] ↔ Model.HypModelCore c := by
   simp only [HypModelCore, CellCollection.genWf, rowAt, List.find?_nil, Option.any_none,
     Bool.or_false, Faithful.genWf]
 
-private def inSort (s : Srt) : Set Elem
+def inSort (s : Srt) : Set Elem
   | .val v => sortOf c es v = some s
   | _ => False
 
@@ -23,7 +23,7 @@ private def step (T : GroundTerm → GroundTerm → Prop) : Elem → Elem → Pr
   | .val x, .val y => sortOf c es x = some topCellSort ∧ sortOf c es y = some topCellSort ∧ T x y
   | _, _ => False
 
-private def paramAnswer (c : Semantics) (p : ParamSig) (f : Sym) (vs : List GroundTerm) :=
+def paramAnswer (c : Semantics) (p : ParamSig) (f : Sym) (vs : List GroundTerm) :=
   match p.impl with
   | some g => (c.hookRes g (c.libArgs g vs)).join.map (GroundTerm.asSort c.lib p.sig.result)
   | none => if p.raw then some ((c.hooks.app f vs).getD (.ctor f vs)) else c.hooks.app f vs
@@ -59,23 +59,25 @@ theorem openLaws_nil : OpenLaws c [] ↔ KCore.OpenLaws c := by
   simp only [OpenLaws, KCore.OpenLaws, openAssoc_nil, openIdem_nil]
 
 /-- The arguments of an overload at their declared sorts, when all project. -/
-private def projectArgs : List Srt → List Srt → List GroundTerm → Option (List GroundTerm)
+def projectArgs : List Srt → List Srt → List GroundTerm → Option (List GroundTerm)
   | [], [], [] => some []
   | a :: as, b :: bs, v :: vs => do
     return (← project c es a b v) :: (← projectArgs as bs vs)
   | _, _, _ => none
 
+def covered (o : OvlSig) (vs : List GroundTerm) :=
+  (c.ovlOver o).filterMap fun g => (projectArgs c es g.args o.sig.args vs).map (g, ·)
+
 /-- Interpret a generator along the finite overload order. A covering function
 takes precedence and contributes its sorted results at the projected arguments. -/
-private def ovlResult : Nat → CtorSig → List GroundTerm → Set Elem
+def ovlResult : Nat → CtorSig → List GroundTerm → Set Elem
   | 0, k, vs => fun m => m = .val (.ctor k.name vs)
   | n+1, k, vs =>
     let raw := fun m => m = Elem.val (.ctor k.name vs)
     match c.lookupOvl k.name with
     | none => raw
     | some o =>
-      let covered := (c.ovlOver o).filterMap fun g =>
-        (projectArgs c es g.args o.sig.args vs).map (g, ·)
+      let covered := covered c es o vs
       match covered.find? (fun (g,_) => c.ovlByFn g), covered.head? with
       | some (g,args), _ => fun m => ∃ v, Eval c g.name args (some v) ∧ sortOf c es v = some g.result ∧
           m = .val (embed c es g.result o.sig.result v)
@@ -83,7 +85,7 @@ private def ovlResult : Nat → CtorSig → List GroundTerm → Set Elem
           m = .val (embed c es g.result o.sig.result v)
       | none, none => raw
 
-private def result (k : CtorSig) (vs : List GroundTerm) : Set Elem := fun m =>
+def result (k : CtorSig) (vs : List GroundTerm) : Set Elem := fun m =>
   if c.isCtor k.name then m = .val (.ctor k.name vs)
   else if isHook k.name then ∃ v, c.hookRes k.name vs = some (some v) ∧
     sortOf c es v = some k.result ∧ m = .val v
@@ -99,7 +101,7 @@ def stdI_T (T : GroundTerm → GroundTerm → Prop) : Interpretation KoreAML.Sym
 
 variable {c es} {T : GroundTerm → GroundTerm → Prop}
 
-private theorem sort_name (hn : NamesApartK c) {s : Srt} (hs : s ∈ kernelSorts c)
+theorem sort_name (hn : NamesApartK c) {s : Srt} (hs : s ∈ kernelSorts c)
     (v : Valuation Elem) (m : Elem) :
     (KoreAML.Cons.sortP (c.sortName s)).interpret (stdI_T c es T) v m ↔ m = .srt s := by
   change (∃ n, sortOfName c _ = some n ∧ m = .srt n) ↔ _
@@ -241,7 +243,7 @@ private theorem fields_of_ctor {f key tail C K} (sources : MapSources c C K)
       obtain ⟨pm,raw,_,_⟩ := c.lookupOpen_spec lookup
       exact (sources.2.2.1 _ pm raw (Option.some.inj hx)).elim
 
-private theorem fields_inS (hn : NamesApartK c) {vs : List GroundTerm} {ss : List Srt}
+theorem fields_inS (hn : NamesApartK c) {vs : List GroundTerm} {ss : List Srt}
     (numbered : ∀ s ∈ ss, s ∈ kernelSorts c) (h : sortsOf c es vs = some ss) :
     All2 (fun s z => InS (stdI_T c es T) (c.sortName s) z) ss (vs.map Elem.val) := by
   induction vs generalizing ss with
