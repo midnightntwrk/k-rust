@@ -359,6 +359,11 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t444-int2bytes-nolen-unsigned-negative",
         choice: Choice::Default("length-bound"),
     },
+    Parameter {
+        name: "bytes-to-int-empty",
+        entry: "kk:t445-bytes2int-empty",
+        choice: Choice::Default("zero"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
