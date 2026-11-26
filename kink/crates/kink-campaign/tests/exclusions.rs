@@ -437,6 +437,15 @@ mod kink_tier {
     /// byte per code point (k-rust `docs/amendments.md` AM-1), so k-rust marks no value of it and
     /// the run's lists are empty again; the initial-state check, whose census still holds the hook,
     /// refuses the baseline as before K1 (`implementation-chosen-hook`).
+    ///
+    /// Re-pin for k-rust's collection-member-order (`58cf0652cf`): a listing of two keys is no
+    /// longer a class an execution marks (a strict run, as kink's are, stops at the open point
+    /// `collection-member-order` instead, which is no exclusion), so `implchosen`'s `start(1)` no
+    /// longer carries a run-level exclusion and leaves this test. The run-carried row is now
+    /// `r0c/base16`'s `start(255)`, which writes `Base2String(255, 16)` (`"ff"`, class
+    /// `letter-case`, which an execution still marks wherever it takes a value with a letter
+    /// digit): its baseline is refused for its run's `implementationChosenValues` list
+    /// (`implementation-chosen-value`), as `implchosen`'s was.
     #[test]
     #[ignore = "kink"]
     fn an_excluded_baseline_is_refused() {
@@ -445,22 +454,28 @@ mod kink_tier {
                 r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))))"#,
             )
             .unwrap();
-            for (name, program, reason) in [
-                (
-                    "implchosen",
-                    support::app("Lblstart", vec![support::int(1)]),
-                    Some("implementation-chosen-value"),
-                ),
-                (
-                    "rolerooted",
-                    support::app("Lblstart", vec![support::int(5)]),
-                    None,
-                ),
-                (
-                    "rolesimp",
-                    support::app("Lblstart", vec![support::int(5)]),
-                    None,
-                ),
+            // The run-carried exclusion: a letter digit's case.
+            let base16 = r0c_validator("base16");
+            let tests = [test("t", support::app("Lblstart", vec![support::int(255)]))];
+            let failure = run_campaign(
+                &campaign(&base16, "BASE16", &tests),
+                &no_mutant(base16.baseline()),
+                ScheduleMode::Full,
+            )
+            .expect_err("base16");
+            assert_eq!(
+                failure.kind(),
+                CampaignFailureKind::BaselineOracleFailed,
+                "base16"
+            );
+            assert!(
+                failure.to_string().contains("implementation-chosen-value"),
+                "base16: {failure}"
+            );
+            // Finding C-10's definition-level exclusions.
+            for (name, program) in [
+                ("rolerooted", support::app("Lblstart", vec![support::int(5)])),
+                ("rolesimp", support::app("Lblstart", vec![support::int(5)])),
             ] {
                 let validator = validator(name);
                 let module = name.to_ascii_uppercase();
@@ -474,9 +489,6 @@ mod kink_tier {
                     CampaignFailureKind::BaselineOracleFailed,
                     "{name}"
                 );
-                if let Some(reason) = reason {
-                    assert!(failure.to_string().contains(reason), "{name}: {failure}");
-                }
             }
             // A definition that only imports MAP is admitted, and so is an initial state that
             // lists the keys of one binding (no value is left open) or applies no `keys_list`.

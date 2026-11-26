@@ -824,6 +824,14 @@ mod kink_tier {
     /// the list is each run's exclusion; before, the census excluded every run
     /// (`implementation-chosen-hook`, ahead of the list), `one key` included, and this test emptied
     /// the census by hand to read the list.
+    ///
+    /// Re-pin for k-rust's collection-member-order (`58cf0652cf`): an execution no longer marks a
+    /// listing of two keys (`MAP.keys_list`, class `order`; a strict run, as kink's are, stops at
+    /// the open point `collection-member-order` instead, taking no reading of it, so no leaf goes
+    /// past such a listing). `marks.k` keeps its shapes but reads `Base2String(I, 16)`, class `letter-case`, which
+    /// an execution still marks wherever it takes a value with a letter digit (k-rust's own mark
+    /// tests moved to the same site): `cd`, `vk` and the seed's `hl` read the case of `"ff"` at 255,
+    /// and `e(hl(9))` reads `"9"`, a determined value (no mark), where `e(nk1(1))` listed one key.
     #[test]
     #[ignore = "kink"]
     fn an_open_value_on_the_run_list_excludes_the_run() {
@@ -831,14 +839,14 @@ mod kink_tier {
             let (side, module) = fixture("marks");
             let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
             assert_eq!(exclusions.definition_exclusion(), None);
-            let nested = |function: &str| {
-                support::app("Lble", vec![support::app(function, vec![support::int(1)])])
+            let nested = |argument: i64| {
+                support::app("Lble", vec![support::app("Lblhl", vec![support::int(argument)])])
             };
             for (name, program, marked, leaf) in [
-                ("diamond", call("a", 1), true, "Lbld"),
-                ("vanished", call("v", 1), true, "Lbldone"),
-                ("two keys", nested("Lblnk2"), true, "Lblval"),
-                ("one key", nested("Lblnk1"), false, "Lblval"),
+                ("diamond", call("a", 255), true, "Lbld"),
+                ("vanished", call("v", 255), true, "Lbldone"),
+                ("letter digit", nested(255), true, "Lblval"),
+                ("digit", nested(9), false, "Lblval"),
             ] {
                 let execution = run(&side, &module, program);
                 let listed = execution
@@ -848,7 +856,7 @@ mod kink_tier {
                     .map(|mark| (mark.hook.as_str(), mark.class.as_str()))
                     .collect::<Vec<_>>();
                 let expected: &[(&str, &str)] = if marked {
-                    &[("MAP.keys_list", "order")]
+                    &[("STRING.base2string", "letter-case")]
                 } else {
                     &[]
                 };
