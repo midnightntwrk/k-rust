@@ -397,6 +397,11 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("empty-no-value"),
     },
     Parameter {
+        name: "collection-member-order",
+        entry: "kk:t451-collection-member-order",
+        choice: Choice::Default("value-order"),
+    },
+    Parameter {
         name: "mint-division-by-zero",
         entry: "kk:t441-mint-division-by-zero",
         choice: Choice::Policy {
