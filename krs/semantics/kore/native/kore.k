@@ -86,18 +86,18 @@ module KORE-NATIVE
   rule answerReason(<kore> <answer> unsupported(T) </answer> ... </kore>) => T
 
   // The tickets of an unsupported answer.
-  //   KK-WAVE0-S2: a construct a later slice reads: \mu, \nu, \left-assoc, \right-assoc, a string
-  //     literal as a pattern, an alias sentence, a claim sentence; and what the step meets beyond
-  //     slice 1 ("the step", below).
+  //   KK-WAVE0-S2's tickets: a construct a later slice reads, each its own ticket (section 10,
+  //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc, a string literal as a pattern,
+  //     an alias sentence, a claim sentence; and what the step meets beyond slice 1 ("the step").
   //   KK-WAVE0-L2: an input no entry rules: $MODULE names no module of the text (every validity
   //     condition of kore-syntax.md has its entry; which theory a valid text has under a name it
   //     does not give a module is what no entry rules), or the start is not a valid pattern of
   //     the theory.
   //   KK-WAVE0-L3-UNSTATED: the step needs a fact of the symbols that no sentence of the text
   //     states and no entry names ("the step", below).
-  syntax String ::= ticketSlice2()  [function, total, symbol(ticketSlice2)]
-                  | ticketUnruled() [function, total, symbol(ticketUnruled)]
-  rule ticketSlice2()  => "KK-WAVE0-S2"
+  syntax String ::= ticketUnruled() [function, total, symbol(ticketUnruled)]
+  // KK-WAVE0-S2 is the family of section 10's tickets, and no answer: each construct answers its
+  // own whole name, compared as a whole (k-rust-a8, ticket H0b).
   rule ticketUnruled() => "KK-WAVE0-L2"
 
   // The entries whose rulings refuse a text, one per class of validity condition.
@@ -198,9 +198,9 @@ module KORE-NATIVE
   // fails condition 1a, 1b, 2 or 4, kk:t412), or partial(T) (no condition fails, but a construct of
   // ticket T was not read). A failing part makes the whole text fail, whatever else it holds
   // (kk:t412-ill-sorted-application, [ruling] (2): the text has no meaning, not the one sentence),
-  // and undeclared comes before ill ("the order of the checks", 5 and 6). Between two partial
-  // reasons KK-WAVE0-S2 wins: it names a construct, the other a name. The verdict does not depend
-  // on the order of sentences.
+  // and undeclared comes before ill ("the order of the checks", 5 and 6). Of two partial reasons a
+  // construct's ticket wins over KK-WAVE0-L2 (it names a construct, the other a name), and of two
+  // construct tickets the lesser: the verdict does not depend on the order of sentences.
 
   syntax Check ::= "pass"          [symbol(pass)]
                  | "undeclared"    [symbol(undeclared)]
@@ -218,9 +218,9 @@ module KORE-NATIVE
   rule partial(_)  &&C ill         => ill
   rule partial(T)  &&C pass        => partial(T)
   rule partial(T1) &&C partial(T2) => partial(T1)
-    requires T1 ==String ticketSlice2() orBool T2 =/=String ticketSlice2()
+    requires T2 ==String ticketUnruled() orBool (T1 =/=String ticketUnruled() andBool notBool T2 <String T1)
   rule partial(T1) &&C partial(T2) => partial(T2)
-    requires T1 =/=String ticketSlice2() andBool T2 ==String ticketSlice2()
+    requires T2 =/=String ticketUnruled() andBool (T1 ==String ticketUnruled() orBool T2 <String T1)
 
   // ---------------------------------------------------------------- 1. names (kk:t414)
   //
@@ -548,11 +548,11 @@ module KORE-NATIVE
     => sig(So, Sy[F <- sym(Vs, As, R, true)], Ax, C)
   rule readSentence(alias `kore'Head`(F:KoreSymbolId, Vs:KoreSortVars) ( As:KoreSorts ) : R:KoreSort where _:KoreApp := _:KorePattern _:KoreAttrs,
                     sig(So, Sy, Ax, C))
-    => sig(So, Sy[F <- ali(Vs, As, R)], Ax, C &&C partial(ticketSlice2()))
+    => sig(So, Sy[F <- ali(Vs, As, R)], Ax, C &&C partial(ticketAlias()))
   rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
     => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
   rule readSentence(`kore'Claim`(_:KoreSortVars, _:KorePattern, _:KoreAttrs), sig(So, Sy, Ax, C))
-    => sig(So, Sy, Ax, C &&C partial(ticketSlice2()))
+    => sig(So, Sy, Ax, C &&C partial(ticketClaim()))
 
   // ---------------------------------------------------------------- 4. declarations in scope (kk:t416)
   //
@@ -688,7 +688,7 @@ module KORE-NATIVE
   // pattern whose sort this definition does not read is unsorted, and an operand that is unsorted
   // is compared with nothing. The parts of a failing pattern are still checked, so that an
   // undeclared name inside an ill pattern is found. A sort variable is not looked up. An alias
-  // applied is checked as a symbol is, and is not read in slice 1 (KK-WAVE0-S2).
+  // applied is checked as a symbol is, and is not read in slice 1 (ticketAlias, section 10).
   //
   // sortOf(Ns, P) is sorted(S, C): P is of sort S, and C is the verdict on its parts; or
   // unsorted(C): P's sort is not read, C failing or partial. Ns holds the sorts and the symbols
@@ -750,7 +750,7 @@ module KORE-NATIVE
   rule sortOf(Ns, `kore'ElemVar`(_:KoreId, S:KoreSort)) => sorted(S, sortKnown(Ns, S))
   rule sortOf(Ns, `kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => sorted(S, sortKnown(Ns, S))
   // A string literal as a pattern (kore-syntax.md:166): its sort is not read.
-  rule sortOf(_, _:KoreString) => unsorted(partial(ticketSlice2()))
+  rule sortOf(_, _:KoreString) => unsorted(partial(ticketString()))
 
   // Applications: 1a, then 1b.
   rule sortOf(Ns, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => appSort(Ns, F, Ss, Ps)
@@ -763,7 +763,7 @@ module KORE-NATIVE
   rule declSort(Ns, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _), Ss:KoreSorts, Ps)
     => instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps)
   rule declSort(Ns, ali(Vs:KoreSortVars, As:KoreSorts, R:KoreSort), Ss:KoreSorts, Ps)
-    => withCheck(instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps), partial(ticketSlice2()))
+    => withCheck(instSort(Ns, instOf(Vs, Ss, .Map), As, R, Ps), partial(ticketAlias()))
   rule instSort(Ns, paramCount, _, _, Ps) => unsorted(ill &&C checkAll(Ns, Ps))              // 1a
   rule instSort(Ns, theta(Th), As:KoreSorts, R:KoreSort, Ps)
     => sorted(substSort(Th, R), argCount(As, Ps) &&C argSorts(Ns, Th, As, Ps))
@@ -801,9 +801,9 @@ module KORE-NATIVE
     => sorted(S, sortKnown(Ns, S) &&C sortKnown(Ns, T) &&C checkAt(Ns, P, S))
   // Fixpoints: not read in slice 1; their parts are still checked.
   rule sortOf(Ns, \mu { } ( _:KoreSetVar , P:KorePattern ))
-    => unsorted(partial(ticketSlice2()) &&C checkAny(Ns, P))
+    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
   rule sortOf(Ns, \nu { } ( _:KoreSetVar , P:KorePattern ))
-    => unsorted(partial(ticketSlice2()) &&C checkAny(Ns, P))
+    => unsorted(partial(ticketFixpoint()) &&C checkAny(Ns, P))
   // Predicates: the operand at the first sort parameter, the pattern at the second.
   rule sortOf(Ns, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern ))
     => sorted(S2, sortKnown(Ns, S1) &&C sortKnown(Ns, S2) &&C checkAt(Ns, P, S1))
@@ -822,9 +822,9 @@ module KORE-NATIVE
   // Syntactic sugar: not read in slice 1. The chain's application is no application of its symbol
   // at its own arity, so only its arguments are checked.
   rule sortOf(Ns, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
-    => unsorted(partial(ticketSlice2()) &&C checkAll(Ns, Ps))
+    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, Ps))
   rule sortOf(Ns, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
-    => unsorted(partial(ticketSlice2()) &&C checkAll(Ns, Ps))
+    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, Ps))
 
   // A sentence's patterns are checked each at no sort (checkPatterns). Attributes are not
   // patterns of the theory and are not checked: an attribute's symbol has no declaration
@@ -918,7 +918,7 @@ module KORE-NATIVE
   // function symbols, rules whose two sides are such terms with element variables (a side may be
   // written \and{S}(P, \top{S}())), a right side or a start that also applies function symbols
   // (evaluated, sections 6 to 8), and the attributes priority and owise. Anything else the step
-  // meets answers unsupported(KK-WAVE0-S2), or one of the equation slice's tickets (section 6).
+  // meets answers its construct's ticket (section 10), or one of the equation slice's (section 6).
   //
   // What a verdict of the step rests on. That a left side holds every element of a term it matches
   // syntactically needs nothing, except at a repeated variable, where the two matched subterms must
@@ -1005,7 +1005,7 @@ module KORE-NATIVE
   //   badNum: a priority attribute of any other form (not digits only, no argument or several, an
   //     argument that is no string literal, sort parameters): kk:t409-priority-not-numeral's point,
   //     which bears where another rewrite axiom stands at the axiom's sort (badBears, section 2).
-  //   unreadNum (KK-WAVE0-S2): a string literal with an escape, whose string this definition does
+  //   unreadNum (ticketAttr): a string literal with an escape, whose string this definition does
   //     not decode; owise in another form than owise{}(); and the axiom's standing as a rule, which
   //     the attributes simplification (a claim, kk:t217-simp-ens) and anywhere change.
   //   nums(Ns, K, Sp): Ns the numbers stated, K the number of priority attributes, Sp their span.
@@ -1132,7 +1132,7 @@ module KORE-NATIVE
   // Both entries rule one axiom of a form at a sort. Where the interval of one axiom of a form holds
   // a candidate of another such axiom and no single number, whether the two vary together is
   // ruled by neither entry (each reading of t410 is stated of an axiom, and t410's beside t424's
-  // would be a product): that is not read here, KK-WAVE0-S2. A single number q in an axiom's
+  // would be a product): that is not read here, ticketPrioPair. A single number q in an axiom's
   // interval makes the order of that pair differ under every reading, so the point is open there
   // whatever the other axioms of a form do.
   //   candsOf(M): the numbers an axiom may have; one for an axiom whose number is fixed. Only its
@@ -1212,7 +1212,7 @@ module KORE-NATIVE
   // The rules of the step at the start's sort S: the rewrite axioms of sort S (t02 (2): a rule of
   // another sort is no competitor and steps no element of S; every term the step reaches is of
   // sort S). A rewrite axiom whose sort holds a sort variable stands for its instances (t02 (2)),
-  // which slice 1 does not form: KK-WAVE0-S2.
+  // which slice 1 does not form: ticketSortVar.
 
   syntax NRule ::= nrule(Num, KorePattern, KorePattern) [symbol(nrule)]  // number, left, right
   syntax StepRule ::= rl(Int, KorePattern, KorePattern) [symbol(rl)]
@@ -1267,7 +1267,7 @@ module KORE-NATIVE
   // its left side's. A right side may also apply function symbols (fnTerm, section 6), whose
   // values the text's equation axioms state (section 7); a left side may not: no entry rules a KORE
   // left side that applies one (kk:t222-rule-lhs-fun-rejected and kk:t361-rule-lhs-ceil-fn-rejected
-  // are K-level entries with no KORE text), so such a rule stays unsupported(KK-WAVE0-S2).
+  // are K-level entries with no KORE text), so such a rule stays unsupported (ticketFnLhs).
   syntax KorePattern ::= side(KorePattern) [function, total, symbol(side)]
   rule side(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => P
   rule side(P:KorePattern) => P [owise]
@@ -1330,7 +1330,7 @@ module KORE-NATIVE
   //     order at S differs between the two (orderVaries); its form presupposes that the priority
   //     attributes state one number (t424 [ruling.kore], else t410's point), so t410 comes first;
   //   two rules of those forms whose candidates order each other, with no single number in an
-  //     interval: no entry rules it (numbersFixed above), unsupported(KK-WAVE0-S2);
+  //     interval: no entry rules it (numbersFixed above), unsupported (ticketPrioPair);
   //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
   //     of each rule of a larger number than this one, which reads the numbers, so it comes last.
   // Then the forms slice 1 reads (unsupported otherwise).
@@ -1340,9 +1340,9 @@ module KORE-NATIVE
                 | stopWith(Answer) [symbol(stopWith)]
   syntax Prep ::= prepare(Map, Map, List, KoreSort) [function, total, symbol(prepare)]
                 | prepareAt(Map, Map, List)         [function, total, symbol(prepareAt)]
-  rule prepare(_, _, Hs, _) => stopWith(unsupported(ticketSlice2())) requires anyParametric(Hs)
+  rule prepare(_, _, Hs, _) => stopWith(unsupported(ticketSortVar())) requires anyParametric(Hs)
   rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, rulesAt(Hs, S)) requires notBool anyParametric(Hs)
-  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSlice2()))
+  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(priorityNotNumeral())))
     requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
@@ -1353,14 +1353,14 @@ module KORE-NATIVE
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
              andBool orderVaries(Rs, owisePair)
-  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSlice2()))
+  rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketPrioPair()))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
              andBool notBool orderVaries(Rs, owisePair)
   rule prepareAt(_, _, Rs) => stopWith(open(SetItem(freeSetVariable())))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool numbersFixed(Rs) andBool anySetVar(Rs)
-  rule prepareAt(Sy, At, Rs) => stopWith(unsupported(ticketSlice2()))
+  rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool numbersFixed(Rs) andBool notBool anySetVar(Rs)
              andBool notBool allFormed(Sy, At, Rs)
@@ -1467,7 +1467,7 @@ module KORE-NATIVE
   //     (oneValueWhy, apartWhy, oneWayWhy) or of a match left undecided by one (undecided(A), whose
   //     A is one of those or unsupported(..)), so A is openAt(..) or unsupported(..). Two such
   //     others give one Why only where they are the same; otherwise the construct this definition
-  //     does not read, unsupported(KK-WAVE0-S2), in either order.
+  //     does not read, unsupported (ticketUnbuilt), in either order.
   syntax Why ::= worse(Why, Why) [function, total, symbol(worse)]
   rule worse(noWhy, W) => W
   rule worse(why(A:Answer), noWhy) => why(A)
@@ -1476,7 +1476,7 @@ module KORE-NATIVE
   rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A1) requires whyRank(why(A1)) >Int whyRank(why(A2))
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A2) requires whyRank(why(A1)) <Int whyRank(why(A2))
-  rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketSlice2())) #fi [owise]
+  rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketUnbuilt())) #fi [owise]
 
   syntax Why ::= oneValueWhy(Facts, KoreSymbolId)            [function, total, symbol(oneValueWhy)]
                | apartWhy(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartWhy)]
@@ -1584,7 +1584,7 @@ module KORE-NATIVE
     requires F =/=K G
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
-  rule match(_, _, _) => undecided(unsupported(ticketSlice2())) [owise]   // a form allFormed reads out
+  rule match(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]   // a \dv value, or a form allFormed reads out
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
   // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
@@ -1628,7 +1628,7 @@ module KORE-NATIVE
     requires B orBool C
   rule argsDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
   rule argsDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
-  rule argsDone(_, _, _) => undecided(unsupported(ticketSlice2())) [owise]
+  rule argsDone(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]
   // The symbols that must be one way for an apart argument (C false) or two apart occurrences (C
   // true) to make the head apart: the head alone, or every symbol of the head's subpattern. Before
   // KK-POSTL6 this was oneWayAll over SetItem(F) or over symsOf(P); oneWayAll of one symbol is
@@ -1642,7 +1642,7 @@ module KORE-NATIVE
   rule apartBelow(why(A:Answer), W) => undecidedOf(worse(why(A), W))
   syntax Match ::= undecidedOf(Why) [function, total, symbol(undecidedOf)]
   rule undecidedOf(why(A:Answer)) => undecided(A)
-  rule undecidedOf(noWhy) => undecided(unsupported(ticketSlice2()))
+  rule undecidedOf(noWhy) => undecided(unsupported(ticketUnbuilt()))
 
   syntax KorePattern  ::= subst(Map, KorePattern)    [function, total, symbol(subst)]
   syntax KorePatterns ::= substAll(Map, KorePatterns) [function, total, symbol(substAll)]
@@ -1744,7 +1744,7 @@ module KORE-NATIVE
 
   syntax Answer ::= whyAnswer(Why) [function, total, symbol(whyAnswer)]
   rule whyAnswer(why(A:Answer)) => A
-  rule whyAnswer(noWhy) => unsupported(ticketSlice2())
+  rule whyAnswer(noWhy) => unsupported(ticketUnbuilt())
 
   // A run's end, before it is an answer (endAnswer): the finals reached, as a Set and as a List in
   // the order they were reached (the List serves the comparison of two runs' ends, section 8, so
@@ -1807,8 +1807,8 @@ module KORE-NATIVE
        <answer> _ => unsupported(ticketUnruled()) </answer>
     [owise]
 
-  rule <k> groundChecked(false, _, _) => .K </k>
-       <answer> _ => unsupported(ticketSlice2()) </answer>
+  rule <k> groundChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
+       <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
   rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
@@ -2835,7 +2835,7 @@ module KORE-NATIVE
                 | classes(List)                 [function, total, symbol(classes)]
                 | between(List)                 [function, total, symbol(between)]
                 | asIntOf(List)                 [function, total, symbol(asIntOf)]
-                | signedInt(String)             [function, total, symbol(signedInt)]
+                | signedInt(String)             [function, total, symbol(signedInt)] | signedIntOf(String, String) [function, total, symbol(signedIntOf)]
                 | allInts(List, List)           [function, total, symbol(allInts)]
   rule numReadings(E:EqAx, Es, Sg) => numReadingsBy(eqNum(E) ==K badNum, E, Es, Sg)
   syntax List ::= numReadingsBy(Bool, EqAx, List, Map) [function, total, symbol(numReadingsBy)]
@@ -2879,11 +2879,11 @@ module KORE-NATIVE
     requires F ==K #token("priority", "KoreId")
   rule asIntOf(ListItem(_) L) => asIntOf(L) [owise]
   rule asIntOf(.List) => .List
-  rule signedInt(S) => #if lengthString(S) >=Int 2 andBool digitsOnly(substrString(S, 1, lengthString(S)))
-                       #then #if substrString(S, 0, 1) ==String "-" #then ListItem(0 -Int String2Int(substrString(S, 1, lengthString(S))))
-                             #else #if substrString(S, 0, 1) ==String "+" #then ListItem(String2Int(substrString(S, 1, lengthString(S))))
-                             #else .List #fi #fi
-                       #else .List #fi
+  rule signedInt(S) => signedIntOf(substrString(S, 0, 1), substrString(S, 1, lengthString(S))) requires lengthString(S) >=Int 2 andBool digitsOnly(substrString(S, 1, lengthString(S)))
+  rule signedInt(_) => .List [owise]   // H0b: one #if over the same tests before, dispatched by rule so no String2Int stands in an operand a backend may skip
+  rule signedIntOf(C, D) => ListItem(0 -Int String2Int(D)) requires C ==String "-"   // reached only from signedInt's guard, D digits only
+  rule signedIntOf(C, D) => ListItem(String2Int(D)) requires C ==String "+"
+  rule signedIntOf(_, _) => .List [owise]
 
   // The ends of the readings of one parameter Pm, in the order they ran, combined (Q3 of the
   // design note, as KCore and k-rust-a8 settled it: open stands only where the readings give
@@ -2987,10 +2987,10 @@ module KORE-NATIVE
   // native/HOOK-PLAN.md section 3 ("Family 1's first slice, H0") and section 4 (a). A right side or
   // the start may apply a symbol that is INT.add to two arguments each written as a \dv of Int's
   // domain. The application's value is the sum, written back as an Int \dv in its one spelling.
-  // Nothing else that a hook or a \dv gives is read, and each keeps the answer it had: a bare \dv, a
-  // \dv in a left side, any other hooked symbol, INT.add at an argument not written as a \dv
-  // (a variable, a nested application) and INT.add at a failing signature stay unsupported
-  // (KK-WAVE0-S2) at the gate (fnTerm, section 6); INT.add in an equation's premise or right side
+  // Nothing else that a hook or a \dv gives is read: a bare \dv, a \dv in a left side, any other
+  // hooked symbol, INT.add at an argument not written as a \dv (a variable, a nested application)
+  // and INT.add at a failing signature stay unsupported at the gate (fnTerm, section 6), each with
+  // its construct's ticket (section 10); INT.add in an equation's premise or right side
   // stays unsupported (KK-EQ-S1), as any hooked symbol there (ev, below: the hook is applied only
   // where Stk is empty, at the start or a right side; apply puts the application it evaluates on Stk
   // before any equation of it is judged).
@@ -3006,17 +3006,17 @@ module KORE-NATIVE
   // The signature, t405 [ruling.kore] (2)'s test: K's text states INT.add at (Int, Int) : Int, so the
   // declaration has no sort parameter and two arguments, and each argument sort and the result sort
   // is of Int's domain (intAddDecl). INT.add at other sorts is kk:t207-hook-result-sort's point; it
-  // keeps the answer any hooked symbol has (KK-WAVE0-S2, at the gate).
+  // keeps the answer of a construct not read (ticketAddSig, at the gate).
   // A sentence of the text that applies the symbol (an equation axiom, an equality, a sentence this
   // definition does not read: kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points) is not read
-  // beside the hook: the application is unsupported (KK-WAVE0-S2), and no sum is taken.
+  // beside the hook: the application is unsupported (ticketAddEq), and no sum is taken.
   //
   // A \dv{S}(L) of Int's domain is decoded (HOOK-PLAN 4 (a); t405 reason (11)), each step before any
   // host call:
   //   - kstring(L) is the literal's text, with its quotes (unquote);
-  //   - a backslash begins an escape, which no decoder here reads: unsupported (KK-WAVE0-S2);
+  //   - a backslash begins an escape, which no decoder here reads: unsupported (ticketAddLit);
   //   - the text must be a literal of Int, an optional + or - and then one or more of the digits 0
-  //     to 9. Any other text has no denotation that K's text states: unsupported (KK-WAVE0-S2);
+  //     to 9. Any other text has no denotation that K's text states: unsupported (ticketAddLit);
   //   - a literal writes its digits' value in base ten, negated after -: String2Int is read on the
   //     digits alone, inside the domain digitsOnly guards (section 1), as its prose states it
   //     (domains.md:1820-1822). So "7", "07", "+7" and "+007" are the one value 7
@@ -3063,7 +3063,7 @@ module KORE-NATIVE
                 | intAddTerm(Map, Map, KoreSymbolId, KorePatterns) [function, total, symbol(intAddTerm)]
   rule intSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookIs(At, N, "INT.Int")
   rule intSort(_, _) => false [owise]
-  rule intAddSym(Sy, At, F:KoreSymbolId) => hookIs(At, F, "INT.add") andBool intAddDecl(At, {Sy[F]}:>SymDecl)
+  rule intAddSym(Sy, At, F:KoreSymbolId) => intAddDecl(At, {Sy[F]}:>SymDecl) andBool hookIs(At, F, "INT.add")
     requires F in_keys(Sy)
   rule intAddSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule intAddDecl(At, sym(.KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort, _))
@@ -3088,11 +3088,11 @@ module KORE-NATIVE
                   | "noIntLit"   [symbol(noIntLit)]
   syntax IntLit ::= intLit(String)            [function, total, symbol(intLit)]
                   | signedLit(String, String) [function, total, symbol(signedLit)]   // the first character, the rest
-                  | digitsLit(String, Bool)   [function, total, symbol(digitsLit)]   // the digits, negated
-  rule intLit(S) => noIntLit requires findString(S, "\\", 0) >=Int 0    // an escape: no decoder yet
-  rule intLit(S) => noIntLit requires findString(S, "\\", 0) <Int 0 andBool S ==String ""
-  rule intLit(S) => signedLit(substrString(S, 0, 1), substrString(S, 1, lengthString(S)))
-    requires findString(S, "\\", 0) <Int 0 andBool S =/=String ""
+                  | digitsLit(String, Bool)   [function, total, symbol(digitsLit)] | escLit(Bool, String) [function, total, symbol(escLit)]   // the digits, negated; whether a backslash stands, the text
+  rule escLit(true, _) => noIntLit    // an escape: no decoder yet
+  rule intLit(S) => noIntLit requires S ==String ""   // H0b: tested before findString, whose index 0 is off an empty string's domain
+  rule escLit(false, S) => signedLit(substrString(S, 0, 1), substrString(S, 1, lengthString(S)))   // no escape
+  rule intLit(S) => escLit(findString(S, "\\", 0) >=Int 0, S) requires S =/=String ""   // escLit(B, S): S holds a backslash
   rule signedLit(C, D) => digitsLit(D, false) requires C ==String "+"
   rule signedLit(C, D) => digitsLit(D, true) requires C ==String "-"
   rule signedLit(C, D) => digitsLit(C +String D, false) requires C =/=String "+" andBool C =/=String "-"
@@ -3101,7 +3101,7 @@ module KORE-NATIVE
   rule digitsLit(D, _) => noIntLit requires notBool digitsOnly(D)
 
   // INT.add F at its two written arguments: the sum where no sentence of the text applies F and both
-  // are literals of Int; KK-WAVE0-S2 otherwise.
+  // are literals of Int; else ticketAddEq where a sentence applies F, and ticketAddLit otherwise.
   syntax EvRes ::= intAdd(Ctx, KoreSymbolId, KorePatterns)       [function, total, symbol(intAdd)]
                  | intAddBy(Bool, KoreSort, IntLit, IntLit)      [function, total, symbol(intAddBy)]
   syntax KoreSort ::= resultOf(SymDecl) [function, total, symbol(resultOf)]
@@ -3112,12 +3112,155 @@ module KORE-NATIVE
     => intAddBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
                 resultOf({cxSy(Cx)[F]}:>SymDecl), intLit(unquote(kstring(L1))), intLit(unquote(kstring(L2))))
     requires F in_keys(cxSy(Cx))
-  rule intAdd(_, _, _) => evStop(unsupported(ticketSlice2())) [owise]
+  rule intAdd(_, _, _) => evStop(unsupported(ticketAddArg())) [owise]
   rule intAddBy(true, R:KoreSort, intVal(I), intVal(J)) => vals(ListItem(intDv(R, I +Int J)))
-  rule intAddBy(_, _, _, _) => evStop(unsupported(ticketSlice2())) [owise]
-
+  rule intAddBy(true, _, _, _) => evStop(unsupported(ticketAddLit())) [owise]
+  rule intAddBy(false, _, _, _) => evStop(unsupported(ticketAddEq()))
   // An Int value written back: \dv{R}("<Int2String(I)>"), its one spelling.
   syntax KorePattern ::= intDv(KoreSort, Int) [function, total, symbol(intDv)]
   rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )
+
+  // ================================================================ 10. the tickets of a construct not read (H0b)
+  //
+  // A construct this definition does not read yet answers unsupported(T), with T the construct's
+  // own ticket (k-rust-a8, ticket H0b, decision 1): one whole name per construct, each produced
+  // here alone. Before H0b every one of them answered the one ticket KK-WAVE0-S2, which is now
+  // their family and no answer. native/TICKETS.toml declares each ticket's family, its construct
+  // and a line of prose; whatever groups tickets reads that table. A ticket is a whole String: it is
+  // compared only by ==String, and where two meet as commuting operands the lesser by <String is
+  // kept, one of the two whatever their order (andCheck, worse, worseEv, andGate below).
+  syntax String ::= ticketFixpoint()  [function, total, symbol(ticketFixpoint)]   // \mu, \nu
+                  | ticketAssoc()     [function, total, symbol(ticketAssoc)]      // \left-assoc, \right-assoc
+                  | ticketString()    [function, total, symbol(ticketString)]     // a string literal as a pattern
+                  | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias sentence, or an alias applied
+                  | ticketClaim()     [function, total, symbol(ticketClaim)]      // a claim sentence
+                  | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // a rewrite axiom whose sort holds a sort variable
+                  | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
+                  | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other
+                  | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv in a right side or the start, not INT.add's
+                  | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side
+                  | ticketHookLhs()   [function, total, symbol(ticketHookLhs)]    // a hooked symbol in a left side
+                  | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
+                  | ticketHook()      [function, total, symbol(ticketHook)]       // another hooked symbol than H0's INT.add
+                  | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
+                  | ticketSide()      [function, total, symbol(ticketSide)]       // another form in a side or the start
+                  | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
+                  | ticketNonGround() [function, total, symbol(ticketNonGround)]  // a start that is not ground
+                  | ticketAddArg()    [function, total, symbol(ticketAddArg)]     // INT.add at an argument not written as a \dv
+                  | ticketAddSig()    [function, total, symbol(ticketAddSig)]     // INT.add at a failing signature
+                  | ticketAddLit()    [function, total, symbol(ticketAddLit)]     // INT.add at a text with a backslash or no literal
+                  | ticketAddEq()     [function, total, symbol(ticketAddEq)]      // INT.add applied by a sentence of the text
+                  | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a match that reads a \dv value
+                  | ticketUnbuilt()   [function, total, symbol(ticketUnbuilt)]    // a case no rule builds
+  rule ticketFixpoint()  => "KK-WAVE0-S2-FIXPOINT"
+  rule ticketAssoc()     => "KK-WAVE0-S2-ASSOC"
+  rule ticketString()    => "KK-WAVE0-S2-STRING"
+  rule ticketAlias()     => "KK-WAVE0-S2-ALIAS"
+  rule ticketClaim()     => "KK-WAVE0-S2-CLAIM"
+  rule ticketSortVar()   => "KK-WAVE0-S2-SORTVAR"
+  rule ticketAttr()      => "KK-WAVE0-S2-ATTR"
+  rule ticketPrioPair()  => "KK-WAVE0-S2-PRIO-PAIR"
+  rule ticketDv()        => "KK-WAVE0-S2-DV"
+  rule ticketDvLhs()     => "KK-WAVE0-S2-DV-LHS"
+  rule ticketHookLhs()   => "KK-WAVE0-S2-HOOK-LHS"
+  rule ticketFnLhs()     => "KK-WAVE0-S2-FN-LHS"
+  rule ticketHook()      => "KK-WAVE0-S2-HOOK"
+  rule ticketParam()     => "KK-WAVE0-S2-PARAM"
+  rule ticketSide()      => "KK-WAVE0-S2-SIDE"
+  rule ticketRhsVar()    => "KK-WAVE0-S2-RHS-VAR"
+  rule ticketNonGround() => "KK-WAVE0-S2-NONGROUND"
+  rule ticketAddArg()    => "KK-WAVE0-S2-ADD-ARG"
+  rule ticketAddSig()    => "KK-WAVE0-S2-ADD-SIG"
+  rule ticketAddLit()    => "KK-WAVE0-S2-ADD-LIT"
+  rule ticketAddEq()     => "KK-WAVE0-S2-ADD-EQ"
+  rule ticketDvMatch()   => "KK-WAVE0-S2-DV-MATCH"
+  rule ticketUnbuilt()   => "KK-WAVE0-S2-UNBUILT"
+
+  // Which construct the gate reads out. allFormed (prepareAt, section 2) and fnTerm at the start
+  // (groundChecked, section 5) are Bool, and kore.k decides by them as before; on their false
+  // branch alone, this walk names the construct. It reads the forms the gate reads, the same way:
+  // a left side as ctorTerm (element variables, and applications of the symbols ctorSym reads), a
+  // right side and the start as fnTerm (those, the symbols fnSym reads, and H0's INT.add at two
+  // \dv; a variable only on a rule's side), and a right side's variables as its left side's.
+  // Where a symbol is read its arguments are walked; where it is not, its construct is named and
+  // its arguments are not walked. The constructs met in several rules, sides or arguments are
+  // combined as commuting operands (&&G, the lesser ticket), so the ticket does not depend on the
+  // order of the rules or of a term's arguments. formed: no construct met; notRead(T): T's.
+  syntax Gate ::= "formed"        [symbol(formed)]
+                | notRead(String) [symbol(notRead)]
+  syntax Gate ::= Gate "&&G" Gate [function, total, left, symbol(andGate)]
+  rule formed &&G G => G
+  rule notRead(T) &&G formed => notRead(T)
+  rule notRead(T1) &&G notRead(T2) => notRead(T1) requires notBool T2 <String T1
+  rule notRead(T1) &&G notRead(T2) => notRead(T2) requires T2 <String T1
+  // The gate's false branch has met some construct, so formed is no case the two build together.
+  syntax String ::= gateTicket(Gate) [function, total, symbol(gateTicket)]
+  rule gateTicket(notRead(T)) => T
+  rule gateTicket(formed) => ticketUnbuilt()
+
+  syntax Gate ::= rulesGate(Map, Map, List)                                   [function, total, symbol(rulesGate)]   // nrule items
+                | varsGate(Bool)                                              [function, total, symbol(varsGate)]
+                | lhsGate(Map, Map, KorePattern)                              [function, total, symbol(lhsGate)]
+                | lhsGates(Map, Map, KorePatterns)                            [function, total, symbol(lhsGates)]
+                | lhsAppGate(Bool, Map, Map, KoreSymbolId, KorePatterns)      [function, total, symbol(lhsAppGate)]
+                | rhsGate(Map, Map, KorePattern, Bool)                        [function, total, symbol(rhsGate)]     // variables allowed
+                | rhsGates(Map, Map, KorePatterns, Bool)                      [function, total, symbol(rhsGates)]
+                | rhsAppGate(Bool, Bool, Bool, Map, Map, KoreSymbolId, KorePatterns, Bool) [function, total, symbol(rhsAppGate)]
+                | addGate(Bool, Bool, Map, Map, KoreSymbolId)                 [function, total, symbol(addGate)]
+                | symGate(Map, Map, KoreSymbolId, String, String)             [function, total, symbol(symGate)]
+                | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
+  rule rulesGate(_, _, .List) => formed
+  rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
+    => lhsGate(Sy, At, side(L)) &&G rhsGate(Sy, At, side(R), true)
+       &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
+  rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]
+  rule varsGate(true) => formed
+  rule varsGate(false) => notRead(ticketRhsVar())
+
+  // A left side (ctorTerm, B true).
+  rule lhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => formed
+  rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => lhsAppGate(ctorSym(Sy, At, F), Sy, At, F, Ps)
+  rule lhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns)) => notRead(ticketParam())
+  rule lhsGate(_, _, \dv { _:KoreSort } ( _:KoreString )) => notRead(ticketDvLhs())
+  rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
+  rule lhsGates(_, _, .KorePatterns) => formed
+  rule lhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lhsGate(Sy, At, P) &&G lhsGates(Sy, At, Ps)
+  rule lhsAppGate(true, Sy, At, _, Ps:KorePatterns) => lhsGates(Sy, At, Ps)
+  rule lhsAppGate(false, Sy, At, F:KoreSymbolId, _) => symGate(Sy, At, F, ticketHookLhs(), ticketFnLhs())
+
+  // A right side, and the start with B false (fnTerm). The tests are the arguments of a dispatch
+  // by rule (rhsAppGate, addGate), so no test is left in an operand a backend may skip.
+  rule rhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), true) => formed
+  rule rhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), false) => notRead(ticketNonGround())
+  rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
+    => rhsAppGate(intAddTerm(Sy, At, F, Ps), ctorSym(Sy, At, F), fnSym(Sy, At, F), Sy, At, F, Ps, B)
+  rule rhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns), _) => notRead(ticketParam())
+  rule rhsGate(_, _, \dv { _:KoreSort } ( _:KoreString ), _) => notRead(ticketDv())
+  rule rhsGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  rule rhsGates(_, _, .KorePatterns, _) => formed
+  rule rhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B) => rhsGate(Sy, At, P, B) &&G rhsGates(Sy, At, Ps, B)
+  rule rhsAppGate(true, _, _, _, _, _, _, _) => formed   // H0's INT.add at two \dv
+  rule rhsAppGate(false, true, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
+  rule rhsAppGate(false, false, true, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
+  rule rhsAppGate(false, false, false, Sy, At, F:KoreSymbolId, _, _)
+    => addGate(hookIs(At, F, "INT.add"), intAddSym(Sy, At, F), Sy, At, F)
+  // INT.add by its attribute, not at two \dv: its signature passes t405 (2)'s test and an argument
+  // is no \dv, or it fails the test. Another symbol is named by its declaration (symGate).
+  rule addGate(true, true, _, _, _) => notRead(ticketAddArg())
+  rule addGate(true, false, _, _, _) => notRead(ticketAddSig())
+  rule addGate(false, _, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, ticketHook(), ticketParam())
+
+  // A symbol the gate does not read, by its declaration and attributes, the first that holds:
+  // hooked (the hooked-symbol keyword, or a hook attribute), H; carrying function, Fn; declared
+  // with sort parameters; an alias (which the reader answers before the step, ticketAlias).
+  rule symGate(Sy, At, F:KoreSymbolId, H, Fn)
+    => declGate(symHasNamed(At, F, #token("hook", "KoreId")), symHasNamed(At, F, #token("function", "KoreId")), {Sy[F]}:>SymDecl, H, Fn)
+    requires F in_keys(Sy)
+  rule symGate(Sy, _, F:KoreSymbolId, _, _) => notRead(ticketUnbuilt()) requires notBool F in_keys(Sy)
+  rule declGate(true, _, _, H, _) => notRead(H)
+  rule declGate(false, _, sym(_, _, _, true), H, _) => notRead(H)
+  rule declGate(false, true, sym(_, _, _, false), _, Fn) => notRead(Fn)
+  rule declGate(false, false, sym(_, _, _, false), _, _) => notRead(ticketParam())
+  rule declGate(false, _, ali(_, _, _), _, _) => notRead(ticketAlias())
 
 endmodule
