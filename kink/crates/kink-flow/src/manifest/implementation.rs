@@ -1,7 +1,7 @@
 //! `[[implementation]]`: another implementation of the corpus's system, which `compare` runs on
 //! every program and compares with the definition under each of its views ([`crate::compare`]).
 //!
-//! kink-flow reads the declaration's shape and its own keys (`name`, `protocol`, `command`,
+//! kink-flow reads the declaration's shape and its own keys (`name`, `command`,
 //! `given`, `omits`, `identity`, `answers`, `time_ms`, each view's `name`, `required` and
 //! `channels`); a
 //! view's `compare`, `views` and `observer` are the front end's, which only a front end that
@@ -12,11 +12,10 @@
 //! A view is an *end view*, which compares the implementation's end with the definition's, a
 //! *trace view* (`channels`), which compares the elements the implementation states for
 //! channels of the flow's `[observe]` with the definition's, or an *acceptance view*
-//! (`kind = "accepts"`), which compares whether each side accepts the program. Only an
-//! implementation of [`Protocol::V2`] or a later protocol is asked for a trace, only one of
-//! [`Protocol::V3`] or a later protocol can answer that it rejects a program, only one of
-//! [`Protocol::V4`] or [`Protocol::V5`] that it is not set up on the host, and only one of
-//! [`Protocol::V5`] that it spent its own budget (`exhausted`).
+//! (`kind = "accepts"`), which compares whether each subject accepts the program. Every
+//! implementation speaks the one protocol ([`crate::compare::PROTOCOL`]): it may be asked for a
+//! trace, and its answer may say that it rejects a program, that it is not set up on the host, or
+//! that it spent its own budget (`exhausted`).
 //!
 //! A view written inline is an anonymous projection. A view may instead name one of the flow's
 //! projections, `{ projection = NAME, required = BOOL }` ([`super::ProjectionSection`]): its
@@ -30,8 +29,7 @@
 //! What makes a declaration no declaration of any flow (a key of the wrong shape, a view with
 //! both a trace view's key and an end view's) fails decoding, as every key of the manifest does.
 //! What depends on the rest of the flow, or leaves the flow's other commands their meaning (a
-//! protocol this build does not speak, a trace view the protocol or `[observe]` does not
-//! support), is [`ImplementationSection::declaration`]'s, which only `compare` asks: an
+//! trace view `[observe]` does not support), is [`ImplementationSection::declaration`]'s, which only `compare` asks: an
 //! implementation is no input of `check`, `run` or `coverage`.
 
 use super::{
@@ -46,10 +44,6 @@ use toml::{Table, Value};
 pub struct ImplementationSection {
     /// `name`: unique among the manifest's implementations.
     pub name: String,
-    /// `protocol`: the protocol its requests and answers are of, as written;
-    /// [`Protocol::V1`]'s name where the key is absent. A name of no protocol decodes, and is
-    /// [`Self::declaration`]'s refusal; [`Self::protocol`] reads it.
-    pub protocol: String,
     /// `command`: the argv that runs the implementation on one program, its first word an
     /// executable: a path with a `/` relative to the manifest's directory, else a name the
     /// system looks up on `PATH`.
@@ -102,105 +96,6 @@ impl DifferenceSection {
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
         serde_json::json!({"program": self.program, "view": self.view, "reason": self.reason})
-    }
-}
-
-/// A protocol an implementation is run by: the shape of its requests and answers.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Protocol {
-    /// `kink-implementation/1`: a request of the program's inputs (and start), an answer of the
-    /// implementation's end.
-    V1,
-    /// `kink-implementation/2`: `/1`, where a request may also ask for the elements of
-    /// observation channels and an answer state them.
-    V2,
-    /// `kink-implementation/3`: `/2`, where an answer may also say that the implementation
-    /// rejects the program (`end: "rejected"`, with its `message` and the definition's refused
-    /// end it names, `refused`), and state metrics of its run (`metrics`).
-    V3,
-    /// `kink-implementation/4`: `/3`, where an answer may also say that the implementation is
-    /// not set up on the host it ran on (`end: "unavailable"`, with its `reason`): a toolchain
-    /// or an input it needs is missing there. Such an answer is no answer about the program.
-    V4,
-    /// `kink-implementation/5`: `/4`, where a request names no program (no `program`: an
-    /// answer is a function of what the request states, and a program's id is a corpus's name
-    /// for it, not an input), an answer may also say that the run spent a deterministic budget
-    /// of the implementation's own before it ended (`end: "exhausted"`, with its `reason`), and,
-    /// on a K flow, an answer states cells and a refusal's reason as K text
-    /// (`crate::own_vocabulary`).
-    V5,
-}
-
-impl Protocol {
-    /// Every protocol, in order.
-    pub const ALL: [Self; 5] = [Self::V1, Self::V2, Self::V3, Self::V4, Self::V5];
-
-    /// The protocol's name, as `protocol` and a request spell it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::V1 => "kink-implementation/1",
-            Self::V2 => "kink-implementation/2",
-            Self::V3 => "kink-implementation/3",
-            Self::V4 => "kink-implementation/4",
-            Self::V5 => "kink-implementation/5",
-        }
-    }
-
-    /// The protocol named `name`, if one is.
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|protocol| protocol.as_str() == name)
-    }
-
-    /// Whether a request of the protocol can ask for a trace, so an implementation of it may
-    /// declare a trace view.
-    #[must_use]
-    pub const fn has_traces(self) -> bool {
-        matches!(self, Self::V2 | Self::V3 | Self::V4 | Self::V5)
-    }
-
-    /// Whether an answer of the protocol can say that the implementation rejects the program.
-    #[must_use]
-    pub const fn has_rejections(self) -> bool {
-        matches!(self, Self::V3 | Self::V4 | Self::V5)
-    }
-
-    /// Whether an answer of the protocol can state metrics (`metrics`), which a view naming a
-    /// `metric` projection measures.
-    #[must_use]
-    pub const fn has_metrics(self) -> bool {
-        matches!(self, Self::V3 | Self::V4 | Self::V5)
-    }
-
-    /// Whether an answer of the protocol can say that the implementation is not set up on the
-    /// host (`end: "unavailable"`), which is a failure of the run, not a verdict.
-    #[must_use]
-    pub const fn has_unavailability(self) -> bool {
-        matches!(self, Self::V4 | Self::V5)
-    }
-
-    /// Whether an answer of the protocol can say that the run spent a deterministic budget of
-    /// the implementation's own (`end: "exhausted"`), which gives no verdict.
-    #[must_use]
-    pub const fn has_exhaustion(self) -> bool {
-        matches!(self, Self::V5)
-    }
-
-    /// Whether a request of the protocol names the program by its id (`program`): every
-    /// protocol before [`Self::V5`], whose request states only what the answer depends on.
-    #[must_use]
-    pub const fn names_program(self) -> bool {
-        !matches!(self, Self::V5)
-    }
-
-    /// Whether, on a K flow, an answer of the protocol states cells and a refusal's reason as K
-    /// text (`crate::own_vocabulary`).
-    #[must_use]
-    pub const fn has_k_text(self) -> bool {
-        matches!(self, Self::V5)
     }
 }
 
@@ -283,22 +178,15 @@ pub struct ViewSection {
 
 impl ImplementationSection {
     /// The declaration as documents name it: `{name, command, given, omits, identity, time_ms,
-    /// views: [{name, required, ..front end keys}]}`, with `protocol` where it is not
-    /// [`Protocol::V1`], `answers` where it is declared and a trace view's `channels`.
-    ///
-    /// The value is a function of what is declared, so the absent `protocol` and the written
-    /// `kink-implementation/1` have one value, the one a declaration had before the key existed:
-    /// a record made then still names its declaration. Any other protocol, and every trace
-    /// view's channels, are in the value, so a changed declaration has another.
+    /// views: [{name, required, ..front end keys}]}`, with `answers` where it is declared and a
+    /// trace view's `channels`. The value is a function of what is declared: every trace view's
+    /// channels are in it, so a changed declaration has another.
     ///
     /// `differences` and `agrees_with` are in the value only where they are declared, so a
     /// declaration without them has the value it had before they existed.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
-        let mut value = self.value_without_protocol();
-        if self.protocol != Protocol::V1.as_str() {
-            value["protocol"] = serde_json::json!(self.protocol);
-        }
+        let mut value = self.declared_keys();
         // Absent where undeclared, so a declaration without records has the value it had.
         if let Some(answers) = &self.answers {
             value["answers"] = serde_json::json!(answers);
@@ -320,7 +208,7 @@ impl ImplementationSection {
         value
     }
 
-    fn value_without_protocol(&self) -> serde_json::Value {
+    fn declared_keys(&self) -> serde_json::Value {
         serde_json::json!({
             "name": self.name,
             "command": self.command,
@@ -336,12 +224,6 @@ impl ImplementationSection {
     #[must_use]
     pub fn view(&self, name: &str) -> Option<&ViewSection> {
         self.views.iter().find(|view| view.name == name)
-    }
-
-    /// The protocol `protocol` names; `None` for a name of no protocol.
-    #[must_use]
-    pub fn protocol(&self) -> Option<Protocol> {
-        Protocol::parse(&self.protocol)
     }
 
     /// The trace views, in the order written.
@@ -368,35 +250,14 @@ impl ImplementationSection {
     ///
     /// # Errors
     ///
-    /// Why the declaration is none of this flow: a `protocol` that names no protocol; a trace
-    /// view under a protocol with no traces, in a flow with no `[observe]`, with no channel, or
-    /// naming a channel `[observe]` does not declare.
+    /// Why the declaration is none of this flow: a trace view in a flow with no `[observe]`,
+    /// with no channel, or naming a channel `[observe]` does not declare.
     pub fn declaration(&self, observe: Option<&ObserveSection>) -> Result<(), String> {
-        let Some(protocol) = self.protocol() else {
-            return Err(format!(
-                "protocol: `{}` is no protocol: {}",
-                self.protocol,
-                Protocol::ALL
-                    .iter()
-                    .map(|protocol| format!("`{}`", protocol.as_str()))
-                    .collect::<Vec<_>>()
-                    .join(" or ")
-            ));
-        };
         for (index, view) in self.views.iter().enumerate() {
             let Some(channels) = &view.channels else {
                 continue;
             };
             let key = format!("views[{index}].channels");
-            if !protocol.has_traces() {
-                return Err(format!(
-                    "{key}: the view `{}` compares a trace, which a request of `{}` cannot ask \
-                     for: declare `protocol = \"{}\"`",
-                    view.name,
-                    protocol.as_str(),
-                    Protocol::V2.as_str()
-                ));
-            }
             let Some(observe) = observe else {
                 return Err(format!(
                     "{key}: the view `{}` compares channels of [observe], and the flow declares \
@@ -508,7 +369,6 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         prefix,
         &[
             "name",
-            "protocol",
             "command",
             "given",
             "omits",
@@ -521,8 +381,6 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
-    let protocol = optional_string(entry, prefix, "protocol")?
-        .unwrap_or_else(|| Protocol::V1.as_str().to_owned());
     let command_key = join(prefix, "command");
     if !entry.contains_key("command") {
         return Err(missing(&command_key));
@@ -682,7 +540,6 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
     let agrees_with = agrees_with(entry, prefix)?;
     Ok(ImplementationSection {
         name,
-        protocol,
         command,
         given,
         omits,
@@ -1161,7 +1018,7 @@ fn nonblank(entry: &Table, prefix: &str, name: &str) -> Result<String, ManifestE
 
 #[cfg(test)]
 mod tests {
-    use super::{IdentitySection, ImplementationSection, Protocol};
+    use super::{IdentitySection, ImplementationSection};
     use crate::admit::InputFiles;
     use crate::compare::{
         CompareOptions, Judged, Question, TraceAnswer, TraceQuestion, Vocabulary, command,
@@ -1204,34 +1061,33 @@ mod tests {
         )
     }
 
-    const V2: &str = "protocol = \"kink-implementation/2\"\n";
+    /// No key: every implementation speaks the one protocol.
+    const V2: &str = "";
 
     #[test]
-    fn a_protocol_1_declaration_has_the_value_it_had() {
-        let absent = one(&format!("[[implementation]]\n{V1}"));
-        assert_eq!(absent.protocol(), Some(Protocol::V1));
-        assert_eq!(serde_json::to_string(&absent.value()).unwrap(), V1_VALUE);
-        // The written default is the same declaration, so it has the same value.
-        let written = one(&format!(
-            "[[implementation]]\nprotocol = \"kink-implementation/1\"\n{V1}"
-        ));
-        assert_eq!(written.protocol(), Some(Protocol::V1));
-        assert_eq!(serde_json::to_string(&written.value()).unwrap(), V1_VALUE);
-        assert!(absent.views.iter().all(|view| !view.is_trace()));
-        assert_eq!(absent.declaration(None), Ok(()));
+    fn a_declaration_without_a_trace_view_has_the_value_it_had() {
+        let declared = one(&format!("[[implementation]]\n{V1}"));
+        assert_eq!(serde_json::to_string(&declared.value()).unwrap(), V1_VALUE);
+        assert!(declared.views.iter().all(|view| !view.is_trace()));
+        assert_eq!(declared.declaration(None), Ok(()));
     }
 
     #[test]
-    fn a_protocol_and_a_trace_view_are_in_the_declared_value() {
+    fn the_protocol_key_is_refused_naming_the_one_protocol() {
+        let error = decoded(&x("protocol = \"kink-implementation/5\"\n", "{ name = \"end\" }"))
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            error,
+            "implementation[0].protocol: removed: kink speaks one protocol, \
+             `kink-implementation/5`; remove the key"
+        );
+    }
+
+    #[test]
+    fn a_trace_view_is_in_the_declared_value() {
         let end = "{ name = \"end\", required = true }";
         let trace = "{ name = \"t\", channels = [\"writes\", \"ticks\"], required = true }";
-        let v1 = one(&x("", end));
-        let v2 = one(&x(V2, end));
-        assert_eq!(v2.protocol(), Some(Protocol::V2));
-        let mut expected = v1.value();
-        assert!(expected.get("protocol").is_none());
-        expected["protocol"] = json!("kink-implementation/2");
-        assert_eq!(v2.value(), expected);
         let traced = one(&format!("{OBSERVE}{}", x(V2, &format!("{end}, {trace}"))));
         assert_eq!(
             traced.declaration(decoded(OBSERVE).unwrap().observe.as_ref()),
@@ -1404,10 +1260,6 @@ mod tests {
                 .to_string();
             assert!(error.starts_with(expected), "{views}\n{error}");
         }
-        let error = decoded(&x("protocol = 2\n", "{ name = \"end\" }"))
-            .unwrap_err()
-            .to_string();
-        assert!(error.starts_with("implementation[0].protocol: "), "{error}");
     }
 
     /// A front end that accepts every declaration and is asked nothing else: a refusal of the
@@ -1443,12 +1295,6 @@ mod tests {
         let trace = "{ name = \"t\", channels = [\"ticks\"] }";
         for (text, expected) in [
             (
-                format!("{OBSERVE}{}", x("", trace)),
-                "implementation `x`: views[0].channels: the view `t` compares a trace, which a \
-                 request of `kink-implementation/1` cannot ask for: declare `protocol = \
-                 \"kink-implementation/2\"`",
-            ),
-            (
                 x(V2, trace),
                 "implementation `x`: views[0].channels: the view `t` compares channels of \
                  [observe], and the flow declares none",
@@ -1467,15 +1313,6 @@ mod tests {
             (
                 format!("{OBSERVE}{}", x(V2, "{ name = \"t\", channels = [] }")),
                 "implementation `x`: views[0].channels: names no channel",
-            ),
-            (
-                x(
-                    "protocol = \"kink-implementation/6\"\n",
-                    "{ name = \"end\" }",
-                ),
-                "implementation `x`: protocol: `kink-implementation/6` is no protocol: \
-                 `kink-implementation/1` or `kink-implementation/2` or `kink-implementation/3` \
-                 or `kink-implementation/4` or `kink-implementation/5`",
             ),
         ] {
             let manifest = decoded(&text).unwrap();

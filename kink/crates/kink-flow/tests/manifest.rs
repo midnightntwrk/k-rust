@@ -1018,7 +1018,7 @@ fn a_snapshot_projection_is_decoded_and_named() {
         "{SPEC}[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
          [[projection]]\nname = \"end\"\nrelation = \"snapshot\"\n\n[[projection]]\nname = \
          \"acc\"\nkind = \"accepts\"\n\n[[implementation]]\nname = \"cli\"\ngiven = \
-         \"inputs\"\ncommand = [\"cli\"]\nprotocol = \"kink-implementation/3\"\nviews = [{{ projection = \"msg\" }}, \
+         \"inputs\"\ncommand = [\"cli\"]\nviews = [{{ projection = \"msg\" }}, \
          {{ projection = \"end\" }}, {{ projection = \"acc\" }}]\n"
     ))
     .unwrap();
@@ -1092,8 +1092,7 @@ fn a_snapshot_projection_is_decoded_and_named() {
 fn a_metric_projection_is_decoded_and_named() {
     let implementation = |views: &str| {
         format!(
-            "[[implementation]]\nname = \"cli\"\ngiven = \"inputs\"\ncommand = [\"cli\"]\nprotocol = \
-             \"kink-implementation/3\"\nviews = [{views}]\n"
+            "[[implementation]]\nname = \"cli\"\ngiven = \"inputs\"\ncommand = [\"cli\"]\nviews = [{views}]\n"
         )
     };
     let manifest = decode(&format!(
@@ -1637,7 +1636,7 @@ fn a_definition_metric_projection_is_decoded_and_named() {
         (
             format!(
                 "{OBSERVE}{counted}\n[[implementation]]\nname = \"cli\"\ngiven = \"inputs\"\n\
-                 command = [\"cli\"]\nprotocol = \"kink-implementation/3\"\nviews = [{{ \
+                 command = [\"cli\"]\nviews = [{{ \
                  projection = \"d\" }}]\n"
             ),
             "implementation[0].views[0].projection",

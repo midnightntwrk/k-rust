@@ -269,7 +269,9 @@ fn report_reprints_the_same_bytes() {
     let document: Value = serde_json::from_slice(&ran.stdout).unwrap();
     let stored: Value =
         serde_json::from_str(&fs::read_to_string(cache.join(REPORT_FILE)).unwrap()).unwrap();
-    assert_eq!(stored, document);
+    // The cache stores the document without `determination`, which printing derives from the
+    // words beside it.
+    assert_eq!(kink_flow::determination::annotated(&stored), document);
     assert_eq!(document["survivors"], json!(["add-swaps-operands"]));
     // CF-44: `report --output verdicts` renders the stored document, which is what `run
     // --output verdicts` prints.

@@ -767,7 +767,6 @@ mod tests {
     fn implementation(name: &str) -> ImplementationSection {
         ImplementationSection {
             name: name.to_owned(),
-            protocol: "kink-implementation/5".to_owned(),
             command: vec!["x".to_owned()],
             given: Given::Inputs,
             omits: Vec::new(),

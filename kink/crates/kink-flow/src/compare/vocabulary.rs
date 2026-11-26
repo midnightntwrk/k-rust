@@ -386,8 +386,8 @@ pub trait Vocabulary {
     }
 
     /// [`Self::read_refusal`] of an answer of `implementation`, for a front end whose reading
-    /// depends on the implementation's protocol (kink-flow's own: a K flow's `refused.reason`
-    /// under `kink-implementation/5`); by default, [`Self::read_refusal`].
+    /// depends on the implementation (kink-flow's own: a K flow's `refused.reason`, read as K
+    /// text); by default, [`Self::read_refusal`].
     ///
     /// # Errors
     ///
@@ -700,7 +700,7 @@ pub(super) fn definition_acceptance(
 ) -> Acceptance {
     match definition {
         Definition::Ends { .. } => row_acceptance(row, finished),
-        Definition::Prefix { .. } => Acceptance::NotCompared(NotCompared::NoEnd {
+        Definition::Prefix => Acceptance::NotCompared(NotCompared::NoEnd {
             detail: "the definition's run of the program is cut by its bounds before it ends \
                      (`comparable-prefix`): whether it accepts the program is not known yet"
                 .to_owned(),

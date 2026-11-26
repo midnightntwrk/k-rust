@@ -7,9 +7,9 @@ use super::*;
 pub struct Failure {
     /// `spawn` (the command cannot be started), `exit` (it exited other than with status 0, or
     /// was killed by a signal), `malformed` (its stdout is no answer the protocol reads),
-    /// `unavailable` (its answer says that it is not set up on this host, [`Protocol::V4`]; the
+    /// `unavailable` (its answer says that it is not set up on this host; the
     /// detail is its `reason`), `exhausted` (its answer says that the run spent a deterministic
-    /// budget of its own before it ended, [`Protocol::V5`]; the detail is its `reason`), or
+    /// budget of its own before it ended; the detail is its `reason`), or
     /// `timeout` (the clock cancelled it).
     pub kind: &'static str,
     pub detail: String,
@@ -58,85 +58,16 @@ impl Failure {
     }
 }
 
-/// An implementation's answer for one program, read ([`read_answer`]).
-#[derive(Clone, Debug, PartialEq)]
-pub enum Answer {
-    /// It ended, so: its word and its end's cells.
-    Ended { end: EndWord, cells: Value },
-    /// It could not apply the program as given, for this reason.
-    CouldNotApply { reason: String },
-}
-
-/// Read an answer document ([`PROTOCOL`]): a JSON object of `end`, `cells` (for `stopped` and
-/// `final`) and `reason` (for `could-not-apply`, a nonempty string), and no other key.
-///
-/// # Errors
-///
-/// Why the bytes are no answer.
-pub fn read_answer(bytes: &[u8]) -> Result<Answer, String> {
-    let document: Value = serde_json::from_slice(bytes)
-        .map_err(|error| format!("stdout is not one JSON document: {error}"))?;
-    let Value::Object(object) = document else {
-        return Err("the answer is not a JSON object".to_owned());
-    };
-    if let Some(key) = object
-        .keys()
-        .find(|key| !matches!(key.as_str(), "end" | "cells" | "reason"))
-    {
-        return Err(format!(
-            "the answer has the key `{key}`; an answer holds `end`, `cells` and `reason` only \
-             ({PROTOCOL})"
-        ));
-    }
-    let end = object
-        .get("end")
-        .and_then(Value::as_str)
-        .ok_or("the answer has no `end` string (`stopped`, `final` or `could-not-apply`)")?;
-    let word = match end {
-        "stopped" => EndWord::Stopped,
-        "final" => EndWord::Final,
-        "could-not-apply" => {
-            if object.contains_key("cells") {
-                return Err("a `could-not-apply` answer states no `cells`".to_owned());
-            }
-            let reason = object
-                .get("reason")
-                .and_then(Value::as_str)
-                .filter(|reason| !reason.trim().is_empty())
-                .ok_or("a `could-not-apply` answer gives its `reason`, a nonempty string")?;
-            return Ok(Answer::CouldNotApply {
-                reason: reason.to_owned(),
-            });
-        }
-        other => {
-            return Err(format!(
-                "`end` is `{other}`, not `stopped`, `final` or `could-not-apply`"
-            ));
-        }
-    };
-    if object.contains_key("reason") {
-        return Err(format!("a `{end}` answer gives no `reason`"));
-    }
-    match object.get("cells") {
-        Some(cells @ Value::Object(_)) => Ok(Answer::Ended {
-            end: word,
-            cells: cells.clone(),
-        }),
-        Some(_) => Err("`cells` is not a JSON object".to_owned()),
-        None => Err(format!("a `{end}` answer states its end's `cells`")),
-    }
-}
-
-/// How an answer of either protocol says the run ended.
+/// How an answer says the run ended.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StatedEnd {
     /// `stopped` or `final`.
     Ended(EndWord),
-    /// `horizon` ([`Protocol::V2`]): it stated the positions asked and has not ended.
+    /// `horizon`: it stated the positions asked and has not ended.
     Horizon,
     /// `could-not-apply`, with its reason.
     CouldNotApply(String),
-    /// `rejected` ([`Protocol::V3`]): the implementation rejects the program. `message` is its
+    /// `rejected`: the implementation rejects the program. `message` is its
     /// own text, reported and never compared; `refused` the definition's declared refused end
     /// it names (`{end, reason}`, as written), compared with the definition's where both state
     /// a part ([`Vocabulary::judge_refusal`]).
@@ -146,36 +77,17 @@ pub enum StatedEnd {
     },
 }
 
-/// An answer of either protocol, read ([`read_answer`], [`read_answer_2`]).
+/// An answer, read ([`read_answer`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stated {
     pub end: StatedEnd,
     /// Its end's cells, where it states them.
     pub cells: Option<Value>,
-    /// Its `observations` ([`Protocol::V2`]), where the request asked for them.
+    /// Its `observations`, where the request asked for them.
     pub observations: Option<Value>,
-    /// Its `metrics` ([`Protocol::V3`]), where it states them: each a count of its run
+    /// Its `metrics`, where it states them: each a count of its run
     /// ([`crate::metric`]).
     pub metrics: Option<Map<String, Value>>,
-}
-
-impl From<Answer> for Stated {
-    fn from(answer: Answer) -> Self {
-        match answer {
-            Answer::Ended { end, cells } => Self {
-                end: StatedEnd::Ended(end),
-                cells: Some(cells),
-                observations: None,
-                metrics: None,
-            },
-            Answer::CouldNotApply { reason } => Self {
-                end: StatedEnd::CouldNotApply(reason),
-                cells: None,
-                observations: None,
-                metrics: None,
-            },
-        }
-    }
 }
 
 impl Stated {
@@ -207,7 +119,7 @@ impl Stated {
     }
 }
 
-/// What a request asked that decides which members its answer holds ([`read_answer_2`]).
+/// What a request asked that decides which members its answer holds ([`read_answer`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Asked {
     /// The request has `observe`.
@@ -216,79 +128,46 @@ pub struct Asked {
     pub end_view: bool,
 }
 
-/// Read an answer document of [`Protocol::V2`]: a JSON object of `end`, `cells`, `reason` and
-/// `observations`, and no other key. `end` is `stopped`, `final`, `horizon` (only to a request
-/// with `observe`, and with no `cells`: it has no end) or `could-not-apply` (with a `reason`, a
-/// nonempty string, and neither `cells` nor `observations`). A `stopped` or `final` answer
-/// states its end's `cells` where the implementation declares an end view, and may state them
-/// otherwise. `observations`, an object, is there exactly when the request has `observe` and
-/// the answer is not `could-not-apply`: an answer that leaves a requested trace out is no answer
-/// to the request, and one that states a trace nobody asked for is of another request.
-///
-/// # Errors
-///
-/// Why the bytes are no answer.
-pub fn read_answer_2(bytes: &[u8], asked: Asked) -> Result<Stated, String> {
-    read_answer_of(Protocol::V2, bytes, asked).map(AnswerRead::stated)
-}
-
-/// Read an answer document of [`Protocol::V3`]: one of [`Protocol::V2`] ([`read_answer_2`]), or
-/// `end: "rejected"`, with an optional `message` (a string) and an optional `refused` (an
-/// object of `end`, a nonempty string, and optionally `reason`), no `cells` and no `reason`, and
-/// `observations` exactly as a `stopped` or `final` answer has them. `message` and `refused`
-/// belong to a `rejected` answer only. Any answer but `could-not-apply` may also state `metrics`,
-/// an object of metric names to counts of its run ([`crate::metric::read_metrics`]).
-///
-/// # Errors
-///
-/// Why the bytes are no answer.
-pub fn read_answer_3(bytes: &[u8], asked: Asked) -> Result<Stated, String> {
-    read_answer_of(Protocol::V3, bytes, asked).map(AnswerRead::stated)
-}
-
-/// The failure kind of an answer of [`Protocol::V4`] that says the implementation is not set up
-/// on the host ([`read_answer_4`]).
+/// The failure kind of an answer that says the implementation is not set up on the host
+/// ([`read_answer`]).
 pub const UNAVAILABLE: &str = "unavailable";
 
-/// Read an answer document of [`Protocol::V4`]: one of [`Protocol::V3`] ([`read_answer_3`]), or
-/// `end: "unavailable"` with a `reason` (a nonempty string) and no other key: the implementation
-/// is not set up on the host it ran on (a toolchain or an input it needs is missing there).
+/// The failure kind of an answer that says the run spent a deterministic budget of the
+/// implementation's own before it ended ([`read_answer`]).
+pub const EXHAUSTED: &str = "exhausted";
+
+/// Read an answer document ([`crate::compare::PROTOCOL`]): a JSON object of `end`, `cells`,
+/// `reason`, `observations`, `message`, `refused` and `metrics`, and no other key. `end` is:
+/// - `stopped` or `final`: the answer states its end's `cells` where the implementation declares
+///   an end view, and may state them otherwise;
+/// - `horizon`: only to a request with `observe`, with no `cells`: it has no end;
+/// - `rejected`: the implementation rejects the program, with an optional `message` (a string)
+///   and an optional `refused` (an object of `end`, a nonempty string, and optionally `reason`),
+///   no `cells` and no `reason`; `message` and `refused` belong to a `rejected` answer only;
+/// - `could-not-apply`, with a `reason` (a nonempty string), and neither `cells` nor
+///   `observations`;
+/// - `unavailable`, with a `reason` and no other key: the implementation is not set up on the
+///   host it ran on (a toolchain or an input it needs is missing there);
+/// - `exhausted`, with a `reason` and no other key: the run spent a budget of the
+///   implementation's own (fuel, steps) before it ended. The budget is the implementation's,
+///   fixed by its command and its build, so the answer is a function of the request and the
+///   build, as every answer is.
+///
+/// `observations`, an object, is there exactly when the request has `observe` and the answer
+/// ends or rejects: an answer that leaves a requested trace out is no answer to the request, and
+/// one that states a trace nobody asked for is of another request. Any answer but
+/// `could-not-apply`, `unavailable` and `exhausted` may state `metrics`, an object of metric
+/// names to counts of its run ([`crate::metric::read_metrics`]).
 ///
 /// # Errors
 ///
 /// The failure of the run where the answer is none to compare: `unavailable`, its detail the
 /// answer's `reason`, which says nothing of the program, so it is no verdict and, like every
-/// failure, never cached; `malformed`, with why the bytes are no answer.
-pub fn read_answer_4(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
-    match read_answer_of(Protocol::V4, bytes, asked) {
-        Ok(AnswerRead::Answer(stated)) => Ok(stated),
-        Ok(AnswerRead::Unavailable(reason)) => Err(Failure::new(UNAVAILABLE, reason)),
-        Ok(AnswerRead::Exhausted(_)) => {
-            unreachable!("only a protocol with exhaustion reads `exhausted`")
-        }
-        Err(detail) => Err(Failure::new("malformed", detail)),
-    }
-}
-
-/// The failure kind of an answer of [`Protocol::V5`] that says the run spent a deterministic
-/// budget of the implementation's own before it ended ([`read_answer_5`]).
-pub const EXHAUSTED: &str = "exhausted";
-
-/// Read an answer document of [`Protocol::V5`]: one of [`Protocol::V4`] ([`read_answer_4`]), or
-/// `end: "exhausted"` with a `reason` (a nonempty string) and no other key: the run spent a
-/// budget of the implementation's own (fuel, steps) before it ended, so it has no answer within
-/// that budget. That is neither a disagreement with the definition nor a fact of the host: the
-/// budget is the implementation's, fixed by its command and its build, so the answer is a
-/// function of the request and the build, as every answer is.
-///
-/// # Errors
-///
-/// The failure of the run where the answer is none to compare: `unavailable` as
-/// [`read_answer_4`]; `exhausted`, its detail the answer's `reason`, which gives no verdict on
-/// any view (status [`EXIT_UNANSWERED`] for a required one) and, unlike every other failure, is
-/// cached under its key as the answer it is; `malformed`, with why the bytes are no answer.
-pub fn read_answer_5(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
-    match read_answer_of(Protocol::V5, bytes, asked) {
+/// failure, never cached; `exhausted`, its detail the answer's `reason`, which gives no verdict
+/// on any view (status [`EXIT_UNANSWERED`] for a required one) and, unlike every other failure,
+/// is cached under its key as the answer it is; `malformed`, with why the bytes are no answer.
+pub fn read_answer(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
+    match read_answer_of(bytes, asked) {
         Ok(AnswerRead::Answer(stated)) => Ok(stated),
         Ok(AnswerRead::Unavailable(reason)) => Err(Failure::new(UNAVAILABLE, reason)),
         Ok(AnswerRead::Exhausted(reason)) => Err(Failure::new(EXHAUSTED, reason)),
@@ -297,66 +176,34 @@ pub fn read_answer_5(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
 }
 
 /// An answer document as [`read_answer_of`] reads it: an answer about the program, the
-/// implementation's word that it is not set up on the host ([`Protocol::V4`]), which is none, or
-/// its word that the run spent its own budget ([`Protocol::V5`]), which is no answer within it.
+/// implementation's word that it is not set up on the host, which is none, or its word that the
+/// run spent its own budget, which is no answer within it.
 enum AnswerRead {
     Answer(Stated),
     Unavailable(String),
     Exhausted(String),
 }
 
-impl AnswerRead {
-    /// The answer of a protocol without unavailability, which reads none.
-    fn stated(self) -> Stated {
-        match self {
-            Self::Answer(stated) => stated,
-            Self::Unavailable(_) | Self::Exhausted(_) => {
-                unreachable!("only a protocol with unavailability reads `unavailable`")
-            }
-        }
-    }
-}
-
-/// Read an answer of `protocol`, [`Protocol::V2`] or a later one ([`read_answer_2`],
-/// [`read_answer_3`], [`read_answer_4`], [`read_answer_5`]).
-fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
-    let rejections = protocol.has_rejections();
-    let metrics = protocol.has_metrics();
-    let unavailability = protocol.has_unavailability();
-    let exhaustion = protocol.has_exhaustion();
-    let protocol = protocol.as_str();
+/// Read an answer ([`read_answer`]).
+fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
     let document: Value = serde_json::from_slice(bytes)
         .map_err(|error| format!("stdout is not one JSON document: {error}"))?;
     let Value::Object(mut object) = document else {
         return Err("the answer is not a JSON object".to_owned());
     };
     if let Some(key) = object.keys().find(|key| {
-        !matches!(key.as_str(), "end" | "cells" | "reason" | "observations")
-            && !(rejections && matches!(key.as_str(), "message" | "refused"))
-            && !(metrics && key.as_str() == "metrics")
+        !matches!(
+            key.as_str(),
+            "end" | "cells" | "reason" | "observations" | "message" | "refused" | "metrics"
+        )
     }) {
-        return Err(if rejections {
-            format!(
-                "the answer has the key `{key}`; an answer holds `end`, `cells`, `reason`, \
-                 `observations`, `message`, `refused` and `metrics` only ({protocol})"
-            )
-        } else {
-            format!(
-                "the answer has the key `{key}`; an answer holds `end`, `cells`, `reason` and \
-                 `observations` only ({protocol})"
-            )
-        });
+        return Err(format!(
+            "the answer has the key `{key}`; an answer holds `end`, `cells`, `reason`, \
+             `observations`, `message`, `refused` and `metrics` only ({PROTOCOL})"
+        ));
     }
-    let words = if exhaustion {
-        "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply`, `unavailable` or \
-         `exhausted`"
-    } else if unavailability {
-        "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply` or `unavailable`"
-    } else if rejections {
-        "`stopped`, `final`, `horizon`, `rejected` or `could-not-apply`"
-    } else {
-        "`stopped`, `final`, `horizon` or `could-not-apply`"
-    };
+    let words = "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply`, `unavailable` or \
+                 `exhausted`";
     let end = object
         .get("end")
         .and_then(Value::as_str)
@@ -379,7 +226,7 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Answ
         "stopped" => StatedEnd::Ended(EndWord::Stopped),
         "final" => StatedEnd::Ended(EndWord::Final),
         "horizon" => StatedEnd::Horizon,
-        "rejected" if rejections => {
+        "rejected" => {
             let message = match object.remove("message") {
                 None => None,
                 Some(Value::String(message)) => Some(message),
@@ -431,7 +278,7 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Answ
             }));
         }
         // No answer about the program: it states nothing of a run, so nothing but its reason.
-        "unavailable" if unavailability => {
+        "unavailable" => {
             for key in ["cells", "observations", "metrics"] {
                 if object.contains_key(key) {
                     return Err(format!("an `unavailable` answer states no `{key}`"));
@@ -445,7 +292,7 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Answ
             return Ok(AnswerRead::Unavailable(reason.to_owned()));
         }
         // No answer within the implementation's own budget: nothing of a run but its reason.
-        "exhausted" if exhaustion => {
+        "exhausted" => {
             for key in ["cells", "observations", "metrics"] {
                 if object.contains_key(key) {
                     return Err(format!("an `exhausted` answer states no `{key}`"));

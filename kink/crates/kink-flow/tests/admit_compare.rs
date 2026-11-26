@@ -90,11 +90,11 @@ fn executable(path: &Path, text: &str) {
     }
 }
 
-/// One `/5` implementation `name`, the script `./<name>`, its answers recorded under `answers/`
+/// One implementation `name`, the script `./<name>`, its answers recorded under `answers/`
 /// and cached by the identity `pin`, with one required acceptance view and `keys` after it.
 fn implementation(name: &str, keys: &str) -> String {
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+        "[[implementation]]\nname = \"{name}\"\n\
          command = [\"./{name}\"]\ngiven = \"inputs\"\nidentity = {{ file = \"pin\" }}\n\
          answers = \"answers\"\ntime_ms = 5000\n\
          views = [{{ name = \"accepts\", kind = \"accepts\", required = true }}]\n{keys}\n"
@@ -251,7 +251,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     let before = tree(&dir);
     let (document, status) = command(&dir, "admit", &args);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    // `print 3 ;`'s request is the corpus program's (`/5` names no program), and its record in
+    // `print 3 ;`'s request is the corpus program's (a request names no program), and its record in
     // `answers/` is not read: the implementation runs.
     assert_eq!(
         verdicts(&document, "cand/three.toml"),

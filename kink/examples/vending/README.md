@@ -467,7 +467,6 @@ So the declared `finished` end is what lets a parse negative kill a grammar muta
 ```toml
 [[implementation]]
 name = "vending-sh"
-protocol = "kink-implementation/5"   # /4 (an answer `unavailable` where awk is missing), cells as K text
 command = ["sh", "vending.sh"]
 given = "inputs"
 identity = { file = "vending.sh" }   # its answers are cached under this file's digest
@@ -482,7 +481,7 @@ views = [
 It answers with one JSON document on its stdout, which it computes by its own reading of `vending.k`'s semantics: `final` where it ran every command, with the end's `<credit>` and `<vended>` as K text (`"cells": {"credit": "0", "vended": "1"}`); `rejected` where it stopped at a `buy` its credit does not cover, with its own `message` and the declared refused end it names (`refused`, `unpaid`); and `rejected` with a message and no `refused` where the text does not parse, since that rejection is no end of a run.
 Every such answer states a metric of its run, `commands`, the number of commands it executed.
 A slug is always returned: the definition lets the machine keep or return a worn coin, and `vending.sh` is the machine that returns it.
-Its protocol is the fifth, which, as the fourth, may also answer `{"end": "unavailable", "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
+Its protocol (`kink-implementation/5`, the one kink speaks) lets it answer `{"end": "unavailable", "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
 
 kink-flow's own front end gives `vending-sh` the inputs alone (`given = "inputs"`) and compares it under three views: an acceptance view, the `session` projection; an end view of K cells, the `till` projection (`compare = ["credit", "vended"]`), whose cells the answer states as K text, each read as the content of its cell as a case's `ends` pattern is and matched against the definition's end ([kink-flow's README](../../crates/kink-flow/README.md), "Comparing implementations on a K flow"); and a metric view, `commands`:
 

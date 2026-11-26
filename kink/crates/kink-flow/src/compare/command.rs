@@ -23,8 +23,7 @@ pub struct FrontEndRefusal {
 /// the declarations `compare` refuses. An end view compares cells in the vocabulary, a trace view
 /// asks channels in it and `start` is a document in it, so a front end with none compares only
 /// what kink-flow's own front end states in K text: on a K flow, an implementation given
-/// `inputs` that omits no cell and has acceptance and metric views and, under
-/// [`Protocol::V5`], end views of K cells (`crate::own_vocabulary::refusal`, which kink-flow's
+/// `inputs` that omits no cell and has acceptance and metric views and end views of K cells (`crate::own_vocabulary::refusal`, which kink-flow's
 /// own front end then compares); anything else is `unsupported-front-end`.
 ///
 /// # Errors
@@ -181,11 +180,7 @@ enum Subjects<'a> {
     Candidates { answers: &'a Path },
 }
 
-/// [`command`] without its lock. The document of a flow some selected implementation of which
-/// declares another protocol than [`PROTOCOL`] names the protocols of the selected
-/// implementations (`protocols`, in place of `protocol`) and says what its verdicts are
-/// (`evidence`, [`EVIDENCE`]); every other document is as it was before a second protocol
-/// existed.
+/// [`command`] without its lock.
 fn compared(
     manifest: &FlowManifest,
     options: &CompareOptions,
@@ -204,21 +199,7 @@ fn compared(
         Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
-    let mut document = compared_selected(manifest, options, vocabulary, subjects, observed);
-    let protocols = manifest
-        .implementations
-        .iter()
-        .filter(|i| options.only.is_empty() || options.only.contains(&i.name))
-        .map(|implementation| implementation.protocol.as_str())
-        .collect::<BTreeSet<_>>();
-    if protocols.iter().any(|protocol| *protocol != PROTOCOL)
-        && let Some(members) = document.as_object_mut()
-    {
-        members.remove("protocol");
-        members.insert("protocols".into(), json!(protocols));
-        members.insert("evidence".into(), json!(EVIDENCE));
-    }
-    document
+    compared_selected(manifest, options, vocabulary, subjects, observed)
 }
 
 /// Why a trace view of a program whose baseline has several paths is not compared.
@@ -415,7 +396,7 @@ enum Trouble {
     Command(&'static str, String),
 }
 
-/// [`compared`]'s document before its protocols are named; each value a snapshot view judged is
+/// [`compared`]'s document; each value a snapshot view judged is
 /// pushed on `observed_values`.
 fn compared_selected(
     manifest: &FlowManifest,
@@ -511,27 +492,6 @@ fn compared_selected(
                 manifest,
                 "declaration",
                 format!("implementation `{}`: {detail}", implementation.name),
-            );
-        }
-        // A metric is stated in `metrics`, which only a protocol with metrics has.
-        if let Some((index, view)) = implementation
-            .views
-            .iter()
-            .enumerate()
-            .find(|(_, view)| metric_of(manifest, view).is_some())
-            && !implementation.protocol().is_some_and(Protocol::has_metrics)
-        {
-            return refused(
-                manifest,
-                "declaration",
-                format!(
-                    "implementation `{}`: views[{index}]: the view `{}` measures a metric, which \
-                     an answer of `{}` cannot state: declare `protocol = \"{}\"`",
-                    implementation.name,
-                    view.name,
-                    implementation.protocol,
-                    Protocol::V3.as_str()
-                ),
             );
         }
         let front = without_metric_views(manifest, implementation);
@@ -633,9 +593,6 @@ fn compared_selected(
     // Whether the definition declares a `finished` end, without which an end off the stop of no
     // declared `refused` class decides no acceptance ([`ends_acceptance_of`]).
     let finished = vocabulary.declares_finished_end();
-    let second_protocol = selected
-        .iter()
-        .any(|implementation| implementation.protocol != PROTOCOL);
     let mut document = head(&record, Some(update.spec_digest.to_string()));
     let mut rows = Vec::new();
     let mut programs = Vec::new();
@@ -721,19 +678,11 @@ fn compared_selected(
                     class,
                     cause.as_deref()
                 ))),
-                // No trace view: nothing of the program is compared. An implementation of the
-                // first protocol is told so as it was before the second existed.
-                Definition::Prefix { cause } if shapes.is_none() => Some(
-                    if implementation.protocol().is_some_and(Protocol::has_traces) {
-                        json!(not_compared_rows(implementation, &no_end(implementation)))
-                    } else {
-                        json!(definition_rows(
-                            implementation,
-                            ResultClass::ComparablePrefix.as_str(),
-                            cause.as_deref()
-                        ))
-                    },
-                ),
+                // No trace view: nothing of the program is compared.
+                Definition::Prefix if shapes.is_none() => Some(json!(not_compared_rows(
+                    implementation,
+                    &no_end(implementation)
+                ))),
                 _ => None,
             };
             let mut held = None;
@@ -751,7 +700,7 @@ fn compared_selected(
             let ends = match &definition {
                 Definition::Ends { ends, words, .. } => Some((ends, words)),
                 Definition::None { .. }
-                | Definition::Prefix { .. }
+                | Definition::Prefix
                 | Definition::Rejected { .. } => None,
             };
             // The channels to ask for with their positions, or why the trace views are not
@@ -883,18 +832,9 @@ fn compared_selected(
                 end_view: end_views,
             };
             let answer = stdout.and_then(|stdout| {
-                // Each answer is read by its implementation's protocol, so an answer of the
-                // second is never read as one of the first, nor the reverse.
                 // An `unavailable` answer is a failure here, before the cache is written: it is a
                 // fact of this host, which a host where the implementation is set up must not read.
-                let malformed = |detail| Failure::new("malformed", detail);
-                let read = match implementation.protocol() {
-                    Some(Protocol::V5) => read_answer_5(&stdout, asks),
-                    Some(Protocol::V4) => read_answer_4(&stdout, asks),
-                    Some(Protocol::V3) => read_answer_3(&stdout, asks).map_err(malformed),
-                    Some(Protocol::V2) => read_answer_2(&stdout, asks).map_err(malformed),
-                    _ => read_answer(&stdout).map(Stated::from).map_err(malformed),
-                };
+                let read = read_answer(&stdout, asks);
                 // An `exhausted` answer is the build's answer to the request, its budget being
                 // the implementation's own: it is cached as every answer is, and gives no verdict.
                 if read
@@ -1075,15 +1015,12 @@ fn compared_selected(
                             out["answer"] = stated.value();
                             // The refusal's comparison, where the answer names one and the
                             // definition rejects the program.
-                            // What a snapshot stores of the answer: under `/5` on a K flow, its
+                            // What a snapshot stores of the answer: on a K flow, its
                             // refusal as kink read it, so that no spelling of one reason is
                             // another value; every other answer as written.
                             let observed_answer = match (&stated.end, &refused) {
                                 (StatedEnd::Rejected { message, .. }, Some(canonical))
-                                    if manifest.definition.is_none()
-                                        && implementation
-                                            .protocol()
-                                            .is_some_and(Protocol::has_k_text) =>
+                                    if manifest.definition.is_none() =>
                                 {
                                     Stated {
                                         end: StatedEnd::Rejected {
@@ -1220,7 +1157,6 @@ fn compared_selected(
     document["summary"] = summarized(
         manifest,
         &document["implementations"],
-        second_protocol,
         &rows,
         declares_pairs.then_some(pair_verdicts.as_slice()),
         (!differences.is_empty()).then_some(differences.as_slice()),
@@ -1247,7 +1183,6 @@ fn compared_selected(
 fn summarized(
     manifest: &FlowManifest,
     declared: &Value,
-    second_protocol: bool,
     rows: &[Value],
     pairs: Option<&[Value]>,
     differences: Option<&[Value]>,
@@ -1258,7 +1193,7 @@ fn summarized(
     });
     let snapshots = snapshot_views(&declarations);
     let metrics = metric_views(&declarations);
-    let mut summary = summary(rows, second_protocol, &snapshots, &metrics);
+    let mut summary = summary(rows, &snapshots, &metrics);
     let [pair_counts, difference_counts] = claims::counts(pairs, differences);
     if let Some(counts) = pair_counts {
         summary[claims::PAIRS] = counts;
@@ -1314,7 +1249,6 @@ pub(crate) fn program_part(manifest: &FlowManifest, document: &Value, program: &
     let summary = summarized(
         manifest,
         &document["implementations"],
-        document.get("protocols").is_some(),
         &rows,
         document.get(claims::PAIRS).map(|_| pairs.as_slice()),
         document.get("differences").map(|_| differences.as_slice()),
@@ -1408,12 +1342,10 @@ pub(super) fn no_start(stage: RejectedStage) -> NotCompared {
     ))
 }
 
-/// The request to `implementation` for `program`: `{protocol, program, inputs, stop, start,
-/// observe}`, `protocol` the implementation's, `program` the program's id but in a request of
-/// [`Protocol::V5`], which names no program, `stop` the corpus's count for the program where
-/// it has a `[stop]`, `start` where the implementation is given it, and `observe`
-/// ([`observe_value`]) where a trace is asked of it, which only a request of [`Protocol::V2`]
-/// is. A request of [`PROTOCOL`] is what it was before a second protocol existed.
+/// The request to `implementation` for `program`: `{protocol, inputs, stop, start, observe}`,
+/// `protocol` [`PROTOCOL`], `stop` the corpus's count for the program where it has a `[stop]`,
+/// `start` where the implementation is given it, and `observe` ([`observe_value`]) where a trace
+/// is asked of it. It names no program.
 pub(super) fn request(
     manifest: &FlowManifest,
     program: &Program,
@@ -1423,15 +1355,9 @@ pub(super) fn request(
     observe: Option<Value>,
 ) -> Result<Value, NotCompared> {
     let mut request = Map::new();
-    request.insert("protocol".into(), json!(implementation.protocol));
-    // A request of `/5` names no program: an answer is a function of what the request states,
-    // and the id is the corpus's name for the program, which no answer may depend on.
-    if implementation
-        .protocol()
-        .is_none_or(Protocol::names_program)
-    {
-        request.insert("program".into(), json!(program.id));
-    }
+    request.insert("protocol".into(), json!(PROTOCOL));
+    // A request names no program: an answer is a function of what the request states, and the
+    // id is the corpus's name for the program, which no answer may depend on.
     request.insert("inputs".into(), typed.clone());
     if let Some(stop) = &manifest.stop {
         request.insert(

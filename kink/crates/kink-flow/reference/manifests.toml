@@ -5,10 +5,13 @@
 # says so. `meaning` says what the table is for, in one sentence; the README's sections hold the
 # rest.
 #
-# Words follow kink/terminology.toml where a key is a term; a renamed key keeps its old name in
-# [renamed] (empty until the rename landing), whose rows the readers refuse naming the new key.
+# Words follow kink/terminology.toml where a key is a term. A key a table took before and takes no
+# more keeps a row in [renamed], per input file: its path with no array index, and what the reader
+# says in place of the unknown-key detail (the key's new name, or why it is gone). tests/reference.rs
+# checks that each row is refused with exactly its text.
 
-[renamed]
+[renamed."FLOW.toml"]
+"implementation.protocol" = "removed: kink speaks one protocol, `kink-implementation/5`; remove the key"
 
 [[table]]
 file = "FLOW.toml"
@@ -266,8 +269,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[]"
-meaning = "An implementation subject: its protocol, command, inputs, identity, views and declared differences."
-keys = ["name", "protocol", "command", "given", "omits", "identity", "answers", "time_ms", "views", "difference", "agrees_with"]
+meaning = "An implementation subject: its command, inputs, identity, views and declared differences."
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views", "difference", "agrees_with"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]

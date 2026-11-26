@@ -3,9 +3,8 @@
 //! implementations: `kink-flow compare`").
 //!
 //! An `[[implementation]]` ([`ImplementationSection`]) is a command kink runs once per program,
-//! one JSON request on its stdin ([`PROTOCOL`]: the program's id, which a request of
-//! [`Protocol::V5`] leaves out, its inputs as typed values, the corpus's stop count, and the
-//! definition's start when `given = "start"`), and whose
+//! one JSON request on its stdin ([`PROTOCOL`]: its inputs as typed values, the corpus's stop
+//! count, and the definition's start when `given = "start"`, never the program's id), and whose
 //! answer is one JSON document on its stdout: how its run ended, `stopped` (it reached the
 //! corpus's `[stop]`), `final` (it ended on its own) or `could-not-apply` (with a `reason`), and
 //! for the first two its end's cells in the definition's cell vocabulary. The definition's side
@@ -20,13 +19,13 @@
 //! cells by Rust field path, values as documents of the typed encoding) and views, functions of
 //! those values. kink-flow's own front end reads K terms ([`crate::own_vocabulary`]): on a K flow
 //! it compares an implementation given `inputs` (the program's K texts) by its acceptance views
-//! and its metric views and, under [`Protocol::V5`], by end views of K cells, each cell's content
+//! and its metric views and by end views of K cells, each cell's content
 //! stated as K text, read by the reader of a K flow's expectations and compared with the
 //! definition's end as an expectation is matched (so up to the definition's own structure), and a
 //! refusal's reason stated as K text, compared as a term. Every other implementation it selects
 //! refuses the command before anything runs (stage `implementation`, reason
 //! `unsupported-front-end`, naming what needs typed values: `given = "start"`, `omits`, a trace
-//! view, an end view under an earlier protocol, one of functions of values or of a snapshot);
+//! view, one of functions of values or of a snapshot);
 //! [`front_end_compares`] is that rule, by which `check` reports the same declarations refused.
 //!
 //! Each (implementation, program, view) has one verdict: `equal`, `different` (with the first
@@ -39,7 +38,7 @@
 //! an end reached at the corpus's stop or of a declared `finished` class, and rejects at one of a
 //! declared `refused` class or of none; an implementation accepts by `stopped` or `final` and
 //! rejects by `rejected`
-//! ([`Protocol::V3`], with its own `message` and the definition's refusal it names,
+//! (with its own `message` and the definition's refusal it names,
 //! `refused`, compared by the front end where both sides state a part,
 //! [`Vocabulary::judge_refusal`]). An end view of a program the definition refuses at every end
 //! is judged so too, and so is one of a program the definition rejects before it runs (its entry
@@ -47,10 +46,10 @@
 //! which has no end, no run and no start; a view that needs one of these is `not-compared`
 //! (`rejected-before-run`), and an implementation given `start` is not asked about it. A run of
 //! the implementation that exits non-zero, writes no answer the protocol reads, cannot be
-//! started, answers that it is not set up on this host (`unavailable`, [`Protocol::V4`]: a fact
+//! started, answers that it is not set up on this host (`unavailable`: a fact
 //! of the host, which says nothing of the program and is read as a command that cannot be
-//! started is), answers that its run spent a deterministic budget of its own (`exhausted`,
-//! [`Protocol::V5`]: no answer within that budget, which is a function of the request and the
+//! started is), answers that its run spent a deterministic budget of its own (`exhausted`:
+//! no answer within that budget, which is a function of the request and the
 //! build, so it is cached as an answer, and is status 3 for a required view), or that the clock
 //! cancels is a failure of the implementation, not a verdict: its row has `failure` and no verdicts, but for a crash (a
 //! failure of kind `exit`) on a program whose acceptance the definition states, which its
@@ -65,7 +64,7 @@
 //! states it. A program with no accepted value is `pending`, which is no answer, never a failure.
 //!
 //! A view naming a `metric` projection measures one metric the implementation's answer states
-//! (`metrics`, [`Protocol::V3`]; [`crate::metric`]) and reads no side of the definition
+//! (`metrics`; [`crate::metric`]) and reads no side of the definition
 //! ([`metric_rows`]): a deterministic metric is judged against the baseline a user accepted for
 //! the program (a snapshot, `{metric, value}`) in the projection's direction, `improved`,
 //! `regressed` or `stayed` with the change, or `pending` without a baseline; a regression beyond
@@ -77,15 +76,14 @@
 //! Only a required view decides the exit status ([`compare_status`]); every other verdict is
 //! reported.
 //!
-//! An implementation of `kink-implementation/2` ([`Protocol::V2`]) may also declare *trace
-//! views*, each over channels of the flow's `[observe]`. Its request then has `observe`: each
+//! An implementation may also declare *trace views*, each over channels of the flow's `[observe]`. Its request then has `observe`: each
 //! channel a trace view names, with its shape in the front end's vocabulary
 //! ([`Vocabulary::observe_request`]) and `positions`, the number of indices from 0 the answer is
 //! asked to state: the definition's channel has N elements, and `positions` is N where it is open
 //! after them and N + 1 where it is closed after them (its closure is a position, at which an
 //! implementation that goes on shows its element). Its answer has `observations`, the elements
 //! it states for those channels, and may end in `horizon`: it stated the positions asked and
-//! has not ended ([`read_answer_2`]). The definition's side is the values of the baseline run's
+//! has not ended ([`read_answer`]). The definition's side is the values of the baseline run's
 //! channels (`BaselineRunner::observed_values`, one more run of the baseline, shown to be the
 //! recorded one), so a program whose baseline its bounds cut (`comparable-prefix`) is compared
 //! by its trace views, and its end views are `not-compared` (`no-end`).
@@ -171,7 +169,7 @@ use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
     FlowManifest, Given, IdentitySection, ImplementationSection, Membership, MetricSection,
-    ObserveSection, Program, ProjectionDomain, ProjectionSection, Protocol, RejectedStage,
+    ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage,
     ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
@@ -201,9 +199,11 @@ use std::{
 
 /// The schema of the `compare` document.
 pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
-/// The protocol a request names (`protocol`) and its answer is read by, unless the
-/// implementation declares another ([`Protocol`]).
-pub const PROTOCOL: &str = "kink-implementation/1";
+/// The protocol every request names (`protocol`) and every answer is read by
+/// ([`read_answer`]): the one protocol kink speaks with implementations. An adapter checks the name
+/// to refuse a request of another build's protocol; it is also in every answer record's key, so a
+/// record of it stays valid while the protocol does.
+pub const PROTOCOL: &str = "kink-implementation/5";
 /// The format of a trace view's first difference ([`TraceDifference`]).
 pub const TRACE_DIFFERENCE_FORMAT: &str = "kink-trace/1";
 /// What a trace row's `correspondence` says: that the implementation's element k is its state

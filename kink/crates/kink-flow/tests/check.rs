@@ -5098,8 +5098,7 @@ fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\nprotocol = \
-         \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
+         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
     );
     write(
         &manifest,
@@ -5184,8 +5183,7 @@ fn accept_reads_its_projection_from_the_command_line() {
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\nprotocol = \
-         \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
+         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
     );
     fs::write(&manifest, text).unwrap();
     let accept = |extra: &[&str]| {

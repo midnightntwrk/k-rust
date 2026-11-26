@@ -1630,7 +1630,7 @@ fn in_assumed_totals(text: &str, at: usize) -> bool {
 /// (the version, profile and build lines and `[run.spec]`, with the comments before the rows), a
 /// coverage section's before its first family table or `[[coverage.flip]]` (the version, profile,
 /// build and `krs_annotation` lines, `[coverage.spec]` and `[coverage.settings]`), a compare
-/// section's before its first `[[compare.verdict]]` (the version, profile, build and `protocol`
+/// section's before its first `[[compare.verdict]]` (the version, profile, build and `evidence`
 /// lines and `[compare.spec]`), a query section's before its first `[[query.pattern]]` (the
 /// version, profile and build lines and `[query.spec]`).
 fn head(kind: LockKind, text: &str) -> &str {
@@ -2186,7 +2186,7 @@ mod tests {
         json!({
             "schema": crate::compare::COMPARE_SCHEMA,
             "profile": "no-z3",
-            "protocol": crate::compare::PROTOCOL,
+            "evidence": crate::compare::EVIDENCE,
             "spec": {"outcome": "admitted"},
             "refusal": null,
             "implementations": [{"name": "cpu", "identity": {"file": "bin/cpu", "sha256": "aa"}}],
@@ -2230,8 +2230,7 @@ mod tests {
                       implementation = \"cpu\"\nview = \"parity\"\nrequired = false\n\
                       compared = 2\nagreeing = 0\n";
         format!(
-            "[compare]\n{preamble}profile = \"no-z3\"\n\
-             protocols = [\"kink-implementation/1\"]\n\n[compare.spec]\noutcome = \
+            "[compare]\n{preamble}profile = \"no-z3\"\n\n[compare.spec]\noutcome = \
              \"admitted\"\n\n{legend}{rows}\n{counts_legend}{counts}"
         )
     }
@@ -2239,7 +2238,7 @@ mod tests {
     /// A compare section is one `[[compare.verdict]]` per (implementation, program, view) in
     /// the declarations' order, keyed by its three names, with `required`, the verdict, a
     /// different view's first difference as canonical JSON, and the request's and the
-    /// identity's digests; its header names the protocol. It renders the same bytes every time,
+    /// identity's digests; its header names no protocol. It renders the same bytes every time,
     /// decodes to its rows, and a write then `--locked` finds it unchanged.
     #[test]
     fn a_compare_section_renders_decodes_and_round_trips() {
@@ -2270,7 +2269,8 @@ mod tests {
                  \"path\":\"acc\"}"
             )
         );
-        assert_eq!(lock.header["protocols"], "[\"kink-implementation/1\"]");
+        assert!(!lock.header.contains_key("protocols"), "{:?}", lock.header);
+        assert!(!lock.header.contains_key("protocol"), "{:?}", lock.header);
         assert!(!lock.header.contains_key("version"), "{:?}", lock.header);
         // A row with no implementation, program or view does not decode.
         let broken = text.replacen("view = \"whole\"\n", "", 1);
@@ -2572,10 +2572,6 @@ request_sha256 = "r-p2"
 identity_sha256 = "aa"
 "#;
 
-    /// A section of implementations of the first protocol differs from the one version 28
-    /// wrote in its header, the `version` line, the line that names the protocol, now
-    /// `protocols`, and the comments, which say what a verdict is, and in the per-view counts
-    /// after its rows. Every verdict row is the bytes it was.
     /// A compare section written by a build before its `[[compare.view]]` counts, with another
     /// comment (Foldiboy round 2, R2-2): no verdict moved, so `--locked` finds it stale (the file
     /// is not what this build writes, exit 1) and says it differs only in how its values are
@@ -2633,8 +2629,12 @@ identity_sha256 = "aa"
         assert_eq!(value["rendering_only"], false, "{value:#}");
     }
 
+    /// A compare section differs from the one version 28 wrote in its header, the `version`
+    /// line and the line that names the protocol, which it lacks, and the comments, which say
+    /// what a verdict is, and in the per-view counts after its rows. Every verdict row is the
+    /// bytes it was.
     #[test]
-    fn a_first_protocol_compare_section_differs_from_version_28_in_its_header_only() {
+    fn a_compare_section_differs_from_version_28_in_its_header_only() {
         let document = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
         let section = lock_section(&document).unwrap();
         let parts = |text: &str| {
@@ -2648,27 +2648,20 @@ identity_sha256 = "aa"
                 .collect::<Vec<_>>();
             (stated, rows.to_owned())
         };
-        // The rendering no longer names a version: the old one's line is the one it lacks.
-        let (before, rows_before) = parts(&COMPARE_SECTION_28.replace("version = 28\n", ""));
+        // The rendering names neither a version nor a protocol: the old one's lines are the
+        // ones it lacks.
+        let (before, rows_before) = parts(
+            &COMPARE_SECTION_28
+                .replace("version = 28\n", "")
+                .replace("protocol = \"kink-implementation/1\"\n", ""),
+        );
         let (now, rows_now) = parts(&section);
         let (rows_now, counts) = rows_now
             .split_once("\n\n# Each [[compare.view]]")
             .expect("the section counts each view");
         assert_eq!(format!("{rows_now}\n"), rows_before);
         assert!(counts.contains("\n[[compare.view]]\n"), "{counts}");
-        let moved = before
-            .iter()
-            .zip(&now)
-            .filter(|(before, now)| before != now)
-            .collect::<Vec<_>>();
-        assert_eq!(before.len(), now.len());
-        assert_eq!(
-            moved,
-            [(
-                &"protocol = \"kink-implementation/1\"".to_owned(),
-                &"protocols = [\"kink-implementation/1\"]".to_owned()
-            ),]
-        );
+        assert_eq!(before, now);
         // The comments say that a verdict is a test, and of what.
         for said in [
             "# Each verdict is a test of one build of an implementation on this corpus's programs",
@@ -2701,22 +2694,12 @@ identity_sha256 = "aa"
         )
     }
 
-    /// A compare document of `cpu`, an implementation of the second protocol.
-    fn traced_document(rows: Vec<Value>) -> Value {
-        let mut document = compare_document(rows);
-        let members = document.as_object_mut().unwrap();
-        members.remove("protocol");
-        members.insert("protocols".into(), json!(["kink-implementation/2"]));
-        members.insert("evidence".into(), json!("testing"));
-        document
-    }
-
     /// A trace view's row holds its horizon, as canonical JSON in a literal string, and the
-    /// header names the section's protocols. The section decodes to it and `--locked` finds it
+    /// header names no protocol. The section decodes to it and `--locked` finds it
     /// unchanged; a horizon that moved, the verdict being the same, makes the section stale.
     #[test]
     fn a_moved_horizon_makes_the_compare_section_stale() {
-        let recorded = traced_document(vec![traced("p1", 6), answered("p2", "acc")]);
+        let recorded = compare_document(vec![traced("p1", 6), answered("p2", "acc")]);
         let text = lock_text(&recorded).unwrap();
         let horizon = |elements: u64| {
             format!(
@@ -2734,7 +2717,7 @@ identity_sha256 = "aa"
             "{text}"
         );
         assert!(
-            text.contains("\nprotocols = [\"kink-implementation/2\"]\n"),
+            !text.contains("\nprotocols = ") && !text.contains("\nprotocol = "),
             "{text}"
         );
         let lock = decoded(&text, LockKind::Compare);
@@ -2745,7 +2728,7 @@ identity_sha256 = "aa"
         let (value, _) = lock.settle(&store, &recorded, LOCKED);
         assert_eq!(value["status"], "unchanged", "{value:#}");
 
-        let moved = traced_document(vec![traced("p1", 5), answered("p2", "acc")]);
+        let moved = compare_document(vec![traced("p1", 5), answered("p2", "acc")]);
         let (value, _) = lock.settle(&store, &moved, LOCKED);
         assert_eq!(value["status"], "stale", "{value:#}");
         assert_eq!(
@@ -2775,7 +2758,7 @@ identity_sha256 = "aa"
             "equal",
             json!({"correspondence": "implementation-claim", "horizon": null}),
         );
-        let closed = traced_document(vec![closed, answered("p2", "acc")]);
+        let closed = compare_document(vec![closed, answered("p2", "acc")]);
         let (value, _) = lock.settle(&store, &closed, LOCKED);
         let mut with_lock = closed.clone();
         with_lock["lock"] = value;
@@ -2785,7 +2768,7 @@ identity_sha256 = "aa"
         );
         // A run of the implementation that gave no answer keeps the recorded row, its horizon
         // included: the section is undecided, not stale.
-        let failed = traced_document(vec![
+        let failed = compare_document(vec![
             compare_row(
                 "p1",
                 vec![],

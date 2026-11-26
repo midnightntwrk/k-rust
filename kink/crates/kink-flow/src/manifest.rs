@@ -78,7 +78,7 @@ use case_pattern::CasePattern;
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
-    DifferenceSection, Given, IdentitySection, ImplementationSection, Protocol, ViewSection,
+    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection,
     agreement_pairs, pairable, paired_views,
 };
 use kink_corpus::ProgramSource;
@@ -1933,6 +1933,44 @@ fn table<'a>(value: &'a Value, key: &str) -> Result<&'a Table, ManifestError> {
 /// The detail of a key a table does not take: `unknown key`, and the keys the table takes, in
 /// the order its reader declares them (kink-flow's `reference/manifests.toml` lists each table's,
 /// and a test checks the list against this detail).
+/// The rows of kink-flow's `reference/manifests.toml` `[renamed]`: per input file, a key that a
+/// table took before and takes no more (its path with no array index, `implementation.protocol`),
+/// and what the reader says in its place: the key's new name, or why it is gone.
+pub const RENAMED: &str = include_str!("../reference/manifests.toml");
+
+/// What the reader of `file` says of the key at `at` (`implementation[0].protocol`) that its
+/// table does not take: its `[renamed]` row where the key was renamed or removed, else
+/// [`unknown_key`] of the keys the table takes.
+///
+/// # Panics
+///
+/// When `reference/manifests.toml` does not decode, which tests/reference.rs rules out.
+pub(crate) fn refused_key(file: &str, at: &str, known: &[&str]) -> String {
+    static ROWS: std::sync::OnceLock<Table> = std::sync::OnceLock::new();
+    let rows = ROWS.get_or_init(|| {
+        let reference: Table = toml::from_str(RENAMED).expect("manifests.toml decodes");
+        reference
+            .get("renamed")
+            .and_then(Value::as_table)
+            .cloned()
+            .unwrap_or_default()
+    });
+    let mut path = String::new();
+    let mut index = false;
+    for character in at.chars() {
+        match character {
+            '[' => index = true,
+            ']' => index = false,
+            _ if !index => path.push(character),
+            _ => {}
+        }
+    }
+    rows.get(file)
+        .and_then(|rows| rows.get(&path))
+        .and_then(Value::as_str)
+        .map_or_else(|| unknown_key(known), str::to_owned)
+}
+
 pub(crate) fn unknown_key(known: &[&str]) -> String {
     let known = known
         .iter()
@@ -1946,7 +1984,7 @@ fn known_keys(table: &Table, prefix: &str, known: &[&str]) -> Result<(), Manifes
     match table.keys().find(|key| !known.contains(&key.as_str())) {
         Some(key) => Err(ManifestError::new(
             join(prefix, key),
-            crate::manifest::unknown_key(known),
+            refused_key("FLOW.toml", &join(prefix, key), known),
         )),
         None => Ok(()),
     }

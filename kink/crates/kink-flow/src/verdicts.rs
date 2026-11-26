@@ -518,28 +518,6 @@ fn section(
     {
         line(&mut text, "krs_annotation", &annotation.to_string());
     }
-    // The protocols the section's requests were written in and their answers read by: the
-    // document's `protocols`, or its one `protocol`.
-    if kind == "compare" {
-        let protocols = match document["protocols"].as_array() {
-            Some(protocols) => protocols.iter().filter_map(Value::as_str).collect(),
-            None => document["protocol"]
-                .as_str()
-                .into_iter()
-                .collect::<Vec<_>>(),
-        };
-        if !protocols.is_empty() {
-            let protocols = protocols
-                .iter()
-                .map(|protocol| string(protocol))
-                .collect::<Vec<_>>();
-            line(
-                &mut text,
-                "protocols",
-                &format!("[{}]", protocols.join(", ")),
-            );
-        }
-    }
     // A compare document refused before any run says so under `[compare.refusal]`.
     let tables: &[&str] = match kind {
         "compare" => &["spec", "refusal", "lock"],

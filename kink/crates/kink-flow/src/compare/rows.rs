@@ -14,7 +14,7 @@ pub(super) enum Definition {
     },
     /// The program's baseline was cut by its bounds before it ended (`comparable-prefix`): it
     /// has no end, and its channels' elements up to their horizons, which a trace view compares.
-    Prefix { cause: Option<String> },
+    Prefix,
     /// The program's baseline has no end to compare: its class, its cause.
     None {
         class: String,
@@ -53,9 +53,7 @@ pub(super) fn definition_side(
         cause,
     };
     if class == ResultClass::ComparablePrefix.as_str() {
-        return Definition::Prefix {
-            cause: row.row["cause"].as_str().map(str::to_owned),
-        };
+        return Definition::Prefix;
     }
     // Admission rejected the program at the stage its entry states (`rejected`): the definition
     // rejects it. One admission admitted (`accepted`, an unmet statement) runs nothing, so the
@@ -1228,7 +1226,7 @@ pub(super) fn head(record: &AdmissionRecord, digest: Option<String>) -> Value {
     let refusal = record.refusal.as_ref();
     crate::with_z3_build(json!({
         "schema": COMPARE_SCHEMA,
-        "protocol": PROTOCOL,
+        "evidence": EVIDENCE,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "kink_build": kink_campaign::kink_build().map_or(Value::Null, |b| json!(b.to_string())),

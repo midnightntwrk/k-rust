@@ -63,11 +63,10 @@ expect = { rejected = "parse" }
 # awk (README.md, "compare"). `compare` runs it once per case with one JSON request on its stdin,
 # the session's text as `inputs.PGM`, and compares its answer with the definition's ends. It is
 # given the inputs alone and compared by acceptance (`session`), by the metric it states
-# (`commands`), and, under kink-implementation/5, by `till`: an end view of the K cells
+# (`commands`), and by `till`: an end view of the K cells
 # `<credit>` and `<vended>`, which its answer states as K text, reported only.
 [[implementation]]
 name = "vending-sh"
-protocol = "kink-implementation/5"   # /4 (an answer `unavailable` where awk is missing), cells as K text
 command = ["sh", "vending.sh"]
 given = "inputs"
 identity = { file = "vending.sh" }   # its answers are cached under this file's digest

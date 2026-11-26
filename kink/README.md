@@ -451,7 +451,7 @@ for the whole final configuration it gives each side's number of final configura
 {"program": "product", "outcome": "distinguish", "cached": false,
  "slots": {"exit-stop": {"outcome": "agree"},
            "whole-term": {"outcome": "distinguish",
-                          "sides": {"baseline": {"final_configurations": 1},
+                          "subjects": {"baseline": {"final_configurations": 1},
                                     "mutant": {"final_configurations": 1, "kore": [{"truncated": false}]}}}}}
 ```
 
@@ -476,7 +476,7 @@ Every other row also carries:
 - `rules`: each edited rule's `file`, `start_line`, `end_line`, `label`, and its source text `before` and `after` the edit (`after` is null for a deleted rule);
 - `witnesses`: the comparable programs whose cached coverage witnesses an edited rule's edit: they applied the rule (k-rust `applied`) for an edit confined to its right-hand side or `ensures`, and matched it (`matched`) for any other site-local edit; a definedness claim kink withdraws from the mutant (`removed_claims`) adds no witness through coverage ([`trust.md`](trust.md#what-a-kill-trusts), "What a kill trusts", the paragraph on coverage); every program witnesses an edit that is not site-local, such as an edit of an equation's left-hand side, which can match terms no baseline run tried, and `witnesses_global` is then true;
 - `executed`: each program the mutant ran on, in order, with its `outcome` (`agree`, `distinguish`, `timeout`, `unknown`, `incomparable` or `error`) and, unless it agreed or distinguished, the `cause`; `cached: true` marks an outcome taken from the outcome cache (it comes first, and only agreements and kills are cached);
-  `slots` names each oracle slot's outcome (`exit-stop`, `whole-term`), and a distinguishing slot's `sides`:
+  `slots` names each oracle slot's outcome (`exit-stop`, `whole-term`), and a distinguishing slot's `subjects`:
   for the exit stop each side's kinds (for example `["normal"]` against `[]`: the mutant's start has no value, so it has no end, where the baseline ends; an undefined step later in a run ends at its pre-step configuration, classified as any end is),
   for the whole final configuration each side's number of final configurations and, on the killing program, the mutant's as KORE text (cut at 4000 characters, `truncated`);
   `wall_ms` is the mutant's run of the program and `baseline_ms` the program's baseline run, in milliseconds;

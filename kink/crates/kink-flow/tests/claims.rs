@@ -87,7 +87,7 @@ const RIGHT: Answers<'static> = Answers {
     fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
 };
 
-/// An implementation `name` of `kink-implementation/5`, the script `<name>.sh` beside the flow
+/// An implementation `name`, the script `<name>.sh` beside the flow
 /// answering `answers` by the program's text, with `keys` after its views (a
 /// `[[implementation.difference]]`, `agrees_with`).
 fn implementation(dir: &Path, name: &str, answers: Answers<'_>, keys: &str) -> String {
@@ -103,7 +103,7 @@ fn implementation(dir: &Path, name: &str, answers: Answers<'_>, keys: &str) -> S
     )
     .unwrap();
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\ngiven = \
+        "[[implementation]]\nname = \"{name}\"\ngiven = \
          \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{VIEWS}]\n{keys}\n"
     )
 }

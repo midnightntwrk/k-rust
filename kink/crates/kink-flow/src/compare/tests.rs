@@ -226,25 +226,36 @@ fn kink_flow_refuses_compare_without_a_vocabulary() {
 
 #[test]
 fn an_answer_is_read_by_the_protocol() {
+    let ended = Asked {
+        observe: false,
+        end_view: true,
+    };
+    let answer = |end: StatedEnd, cells: Option<Value>| Stated {
+        end,
+        cells,
+        observations: None,
+        metrics: None,
+    };
     assert_eq!(
-        read_answer(br#"{"end": "stopped", "cells": {"pc": 1}}"#),
-        Ok(Answer::Ended {
-            end: EndWord::Stopped,
-            cells: json!({"pc": 1})
-        })
+        read_answer(br#"{"end": "stopped", "cells": {"pc": 1}}"#, ended),
+        Ok(answer(
+            StatedEnd::Ended(EndWord::Stopped),
+            Some(json!({"pc": 1}))
+        ))
     );
     assert_eq!(
-        read_answer(b" {\"end\": \"final\", \"cells\": {}}\n"),
-        Ok(Answer::Ended {
-            end: EndWord::Final,
-            cells: json!({})
-        })
+        read_answer(b" {\"end\": \"final\", \"cells\": {}}\n", ended),
+        Ok(answer(StatedEnd::Ended(EndWord::Final), Some(json!({}))))
     );
     assert_eq!(
-        read_answer(br#"{"end": "could-not-apply", "reason": "late request"}"#),
-        Ok(Answer::CouldNotApply {
-            reason: "late request".into()
-        })
+        read_answer(
+            br#"{"end": "could-not-apply", "reason": "late request"}"#,
+            ended
+        ),
+        Ok(answer(
+            StatedEnd::CouldNotApply("late request".into()),
+            None
+        ))
     );
     for (bytes, expected) in [
         (&b"not json"[..], "stdout is not one JSON document"),
@@ -275,8 +286,9 @@ fn an_answer_is_read_by_the_protocol() {
             "`cells` is not a JSON object",
         ),
     ] {
-        let error = read_answer(bytes).unwrap_err();
-        assert!(error.starts_with(expected), "{error}");
+        let failure = read_answer(bytes, ended).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+        assert!(failure.detail.starts_with(expected), "{}", failure.detail);
     }
 }
 
@@ -370,17 +382,16 @@ fn only_a_required_view_decides_the_status() {
     }
 }
 
-// ---- `kink-implementation/2`: trace views ----
+// ---- trace views ----
 
 const OBSERVE: &str = "[[observe.point]]\nname = \"ticks\"\nbefore = [\"CALC.tick\"]\nstutter \
                            = \"count\"\ncells = [\"n\"]\n\n[[observe.log]]\nname = \
                            \"writes\"\ncell = \"bus\"\nat = [\"ticks\"]\n\n";
 
-/// An implementation `fake` of the second protocol with the views `views`.
+/// An implementation `fake` with the views `views`.
 fn second(views: &str) -> ImplementationSection {
     decoded(&format!(
-        "{OBSERVE}[[implementation]]\nname = \"fake\"\nprotocol = \
-             \"kink-implementation/2\"\ncommand = [\"fake\"]\ngiven = \"inputs\"\nviews = \
+        "{OBSERVE}[[implementation]]\nname = \"fake\"\ncommand = [\"fake\"]\ngiven = \"inputs\"\nviews = \
              [{views}]\n"
     ))
     .unwrap()
@@ -856,16 +867,16 @@ fn a_request_asks_for_the_channels_of_the_trace_views() {
 
 const PROGRAM: &str = "[[program]]\nid = \"p\"\ntext = \"1 + 2\"\n\n";
 
-/// A request of the first protocol and its cached answer's record are what they were before
-/// a second protocol existed; a request of the second names it and holds `observe`, and its
-/// answers are cached apart.
+/// A request names the protocol and holds `observe` where it asks for traces; it names no
+/// program, since no answer may depend on the corpus's name for it. Its cached answer's record
+/// names the protocol too.
 #[test]
-fn a_first_protocol_request_and_its_cache_record_are_unchanged() {
+fn a_request_and_its_cache_record_name_the_protocol() {
     let manifest = decoded(&format!("{PROGRAM}{ONE}")).unwrap();
-    let (program, first) = (&manifest.programs[0], &manifest.implementations[0]);
+    let (program, implementation) = (&manifest.programs[0], &manifest.implementations[0]);
     let start = Ok(json!({"pc": 0}));
     let typed = json!({"n": 3});
-    let request = |implementation, observe| {
+    let request = |observe| {
         request(
             &manifest,
             program,
@@ -877,58 +888,30 @@ fn a_first_protocol_request_and_its_cache_record_are_unchanged() {
         .map(|request| canonical_json(&request))
     };
     assert_eq!(
-        request(first, None).unwrap(),
-        r#"{"inputs":{"n":3},"program":"p","protocol":"kink-implementation/1","start":{"pc":0}}"#
+        request(None).unwrap(),
+        r#"{"inputs":{"n":3},"protocol":"kink-implementation/5","start":{"pc":0}}"#
     );
-    let key = AnswerKey::new(first, "aa", "bb");
     assert_eq!(
-        canonical_json(&key.record),
-        r#"{"command":["bin/cpu","--kink"],"identity_sha256":"aa","protocol":"kink-implementation/1","request_sha256":"bb","version":"kink-flow/implementation-answer/v1"}"#
-    );
-    assert_eq!(key.name, digest(canonical_json(&key.record).as_bytes()));
-
-    let second = ImplementationSection {
-        protocol: Protocol::V2.as_str().to_owned(),
-        ..first.clone()
-    };
-    assert_eq!(
-        request(&second, Some(json!({"channels": []}))).unwrap(),
-        r#"{"inputs":{"n":3},"observe":{"channels":[]},"program":"p","protocol":"kink-implementation/2","start":{"pc":0}}"#
-    );
-    let other = AnswerKey::new(&second, "aa", "bb");
-    assert_eq!(other.record["protocol"], "kink-implementation/2");
-    assert_ne!(other.name, key.name);
-
-    // A fifth protocol request names no program; every other key is as the fourth's.
-    let fourth = ImplementationSection {
-        protocol: Protocol::V4.as_str().to_owned(),
-        ..first.clone()
-    };
-    assert_eq!(
-        request(&fourth, None).unwrap(),
-        r#"{"inputs":{"n":3},"program":"p","protocol":"kink-implementation/4","start":{"pc":0}}"#
-    );
-    let fifth = ImplementationSection {
-        protocol: Protocol::V5.as_str().to_owned(),
-        ..first.clone()
-    };
-    assert_eq!(
-        request(&fifth, Some(json!({"channels": []}))).unwrap(),
+        request(Some(json!({"channels": []}))).unwrap(),
         r#"{"inputs":{"n":3},"observe":{"channels":[]},"protocol":"kink-implementation/5","start":{"pc":0}}"#
     );
+    let key = AnswerKey::new(implementation, "aa", "bb");
+    assert_eq!(
+        canonical_json(&key.record),
+        r#"{"command":["bin/cpu","--kink"],"identity_sha256":"aa","protocol":"kink-implementation/5","request_sha256":"bb","version":"kink-flow/implementation-answer/v1"}"#
+    );
+    assert_eq!(key.name, digest(canonical_json(&key.record).as_bytes()));
 }
 
-/// A fifth protocol answer may say that the run spent the implementation's own budget
-/// (`exhausted`, with its reason and nothing else): a failure of kind `exhausted`, status 3,
-/// never an answer compared; every fourth protocol answer reads as before; under the fourth
-/// protocol the word is no answer (`malformed`).
+/// An answer may say that the run spent the implementation's own budget (`exhausted`, with its
+/// reason and nothing else): a failure of kind `exhausted`, status 3, never an answer compared.
 #[test]
-fn a_fifth_protocol_answer_may_say_the_budget_is_exhausted() {
+fn an_answer_may_say_the_budget_is_exhausted() {
     let ended = Asked {
         observe: false,
         end_view: false,
     };
-    let failure = read_answer_5(
+    let failure = read_answer(
         br#"{"end": "exhausted", "reason": "out of fuel after 1000 steps"}"#,
         ended,
     )
@@ -938,16 +921,6 @@ fn a_fifth_protocol_answer_may_say_the_budget_is_exhausted() {
         (EXHAUSTED, "out of fuel after 1000 steps")
     );
     assert_eq!(failure.status(), EXIT_UNANSWERED);
-    let unavailable = br#"{"end": "unavailable", "reason": "no cc on PATH"}"#;
-    assert_eq!(
-        read_answer_5(unavailable, ended).unwrap_err(),
-        read_answer_4(unavailable, ended).unwrap_err()
-    );
-    let rejected = br#"{"end": "rejected", "message": "bad", "metrics": {"steps": 2}}"#;
-    assert_eq!(
-        read_answer_5(rejected, ended).unwrap(),
-        read_answer_4(rejected, ended).unwrap()
-    );
     for (bytes, expected) in [
         (
             &br#"{"end": "exhausted"}"#[..],
@@ -962,33 +935,26 @@ fn a_fifth_protocol_answer_may_say_the_budget_is_exhausted() {
             "an `exhausted` answer states no `refused`",
         ),
     ] {
-        let failure = read_answer_5(bytes, ended).unwrap_err();
+        let failure = read_answer(bytes, ended).unwrap_err();
         assert_eq!(failure.kind, "malformed", "{}", failure.detail);
         assert!(failure.detail.starts_with(expected), "{}", failure.detail);
     }
-    let failure = read_answer_4(br#"{"end": "exhausted", "reason": "x"}"#, ended).unwrap_err();
-    assert_eq!(failure.kind, "malformed");
-    assert!(
-        failure.detail.starts_with("`end` is `exhausted`, not"),
-        "{}",
-        failure.detail
-    );
     // A required view of a pair whose run is exhausted is undecided, never a finding.
     let row = json!({"required": true, "views": [],
                          "failure": {"kind": "exhausted", "detail": "x"}});
     assert_eq!(row_status(&row), EXIT_UNANSWERED);
 }
 
-/// A third protocol answer may be `rejected`, with its own `message` and the definition's
-/// refusal it names (`refused`), and states no `cells`; `message` and `refused` belong to a
-/// `rejected` answer alone, and the second protocol has no such word.
+/// An answer may be `rejected`, with its own `message` and the definition's refusal it names
+/// (`refused`), and states no `cells`; `message` and `refused` belong to a `rejected` answer
+/// alone.
 #[test]
-fn a_third_protocol_answer_may_reject_the_program() {
+fn an_answer_may_reject_the_program() {
     let ended = Asked {
         observe: false,
         end_view: true,
     };
-    let stated = read_answer_3(
+    let stated = read_answer(
         br#"{"end": "rejected", "message": "bad", "refused": {"end": "crate::trap", "reason": 1}}"#,
         ended,
     )
@@ -1007,7 +973,7 @@ fn a_third_protocol_answer_may_reject_the_program() {
                    "refused": {"end": "crate::trap", "reason": 1}})
     );
     assert_eq!(
-        read_answer_3(br#"{"end": "rejected"}"#, ended).unwrap().end,
+        read_answer(br#"{"end": "rejected"}"#, ended).unwrap().end,
         StatedEnd::Rejected {
             message: None,
             refused: None
@@ -1035,28 +1001,21 @@ fn a_third_protocol_answer_may_reject_the_program() {
             "`message` is not a string",
         ),
     ] {
-        let error = read_answer_3(bytes, ended).unwrap_err();
-        assert!(error.starts_with(expected), "{error}");
+        let failure = read_answer(bytes, ended).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+        assert!(failure.detail.starts_with(expected), "{}", failure.detail);
     }
-    let error = read_answer_2(br#"{"end": "rejected"}"#, ended).unwrap_err();
-    assert!(error.starts_with("`end` is `rejected`, not"), "{error}");
-    let error =
-        read_answer_2(br#"{"end": "final", "cells": {}, "message": "x"}"#, ended).unwrap_err();
-    assert!(
-        error.starts_with("the answer has the key `message`"),
-        "{error}"
-    );
 }
 
-/// A third protocol answer may state counts of its run (`metrics`, projections PJ-21), on any
-/// end but `could-not-apply`; its row's answer reports them; no other protocol has them.
+/// An answer may state counts of its run (`metrics`, projections PJ-21), on any end but
+/// `could-not-apply`; its row's answer reports them.
 #[test]
-fn a_third_protocol_answer_may_state_metrics() {
+fn an_answer_may_state_metrics() {
     let asked = Asked {
         observe: false,
         end_view: false,
     };
-    let stated = read_answer_3(br#"{"end": "final", "metrics": {"bytes": 12}}"#, asked).unwrap();
+    let stated = read_answer(br#"{"end": "final", "metrics": {"bytes": 12}}"#, asked).unwrap();
     assert_eq!(
         stated.metrics,
         Some(json!({"bytes": 12}).as_object().unwrap().clone())
@@ -1065,11 +1024,10 @@ fn a_third_protocol_answer_may_state_metrics() {
         stated.value(),
         json!({"end": "final", "reason": null, "metrics": {"bytes": 12}})
     );
-    let rejected =
-        read_answer_3(br#"{"end": "rejected", "metrics": {"bytes": 0}}"#, asked).unwrap();
+    let rejected = read_answer(br#"{"end": "rejected", "metrics": {"bytes": 0}}"#, asked).unwrap();
     assert_eq!(rejected.metrics.unwrap()["bytes"], 0);
     // No `metrics`: the row's answer is what it was.
-    let plain = read_answer_3(br#"{"end": "final"}"#, asked).unwrap();
+    let plain = read_answer(br#"{"end": "final"}"#, asked).unwrap();
     assert_eq!(plain.metrics, None);
     assert_eq!(plain.value(), json!({"end": "final", "reason": null}));
     for (bytes, expected) in [
@@ -1086,27 +1044,21 @@ fn a_third_protocol_answer_may_state_metrics() {
             "`metrics` is not a JSON object",
         ),
     ] {
-        let error = read_answer_3(bytes, asked).unwrap_err();
-        assert!(error.starts_with(expected), "{error}");
+        let failure = read_answer(bytes, asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+        assert!(failure.detail.starts_with(expected), "{}", failure.detail);
     }
-    let error = read_answer_2(br#"{"end": "final", "metrics": {}}"#, asked).unwrap_err();
-    assert!(
-        error.starts_with("the answer has the key `metrics`"),
-        "{error}"
-    );
 }
 
-/// A fourth protocol answer may say that the implementation is not set up on the host
-/// (`unavailable`, with its reason and nothing else): a failure of kind `unavailable`, never
-/// an answer; every third protocol answer reads as before; under the third protocol the word
-/// is no answer (`malformed`).
+/// An answer may say that the implementation is not set up on the host (`unavailable`, with
+/// its reason and nothing else): a failure of kind `unavailable`, never an answer.
 #[test]
-fn a_fourth_protocol_answer_may_say_the_implementation_is_unavailable() {
+fn an_answer_may_say_the_implementation_is_unavailable() {
     let traced = Asked {
         observe: true,
         end_view: true,
     };
-    let failure = read_answer_4(
+    let failure = read_answer(
         br#"{"end": "unavailable", "reason": "no cc on PATH"}"#,
         traced,
     )
@@ -1125,11 +1077,6 @@ fn a_fourth_protocol_answer_may_say_the_implementation_is_unavailable() {
         observe: false,
         end_view: false,
     };
-    let rejected = br#"{"end": "rejected", "message": "bad", "metrics": {"steps": 2}}"#;
-    assert_eq!(
-        read_answer_4(rejected, ended).unwrap(),
-        read_answer_3(rejected, ended).unwrap()
-    );
     for (bytes, expected) in [
         (
             &br#"{"end": "unavailable"}"#[..],
@@ -1156,12 +1103,10 @@ fn a_fourth_protocol_answer_may_say_the_implementation_is_unavailable() {
             "the answer has the key `why`",
         ),
     ] {
-        let failure = read_answer_4(bytes, ended).unwrap_err();
+        let failure = read_answer(bytes, ended).unwrap_err();
         assert_eq!(failure.kind, "malformed", "{}", failure.detail);
         assert!(failure.detail.starts_with(expected), "{}", failure.detail);
     }
-    let error = read_answer_3(br#"{"end": "unavailable", "reason": "x"}"#, ended).unwrap_err();
-    assert!(error.starts_with("`end` is `unavailable`, not"), "{error}");
 }
 
 /// A view judged by acceptance: equal where both sides accept, or both reject and agree on
@@ -1528,7 +1473,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
 }
 
 #[test]
-fn a_second_protocol_answer_is_read_by_what_its_request_asked() {
+fn an_answer_is_read_by_what_its_request_asked() {
     let traced = Asked {
         observe: true,
         end_view: false,
@@ -1543,7 +1488,7 @@ fn a_second_protocol_answer_is_read_by_what_its_request_asked() {
     };
     let observations = json!({"schema": "krs-observations/1", "channels": []});
     assert_eq!(
-            read_answer_2(
+            read_answer(
                 br#"{"end": "horizon", "observations": {"schema": "krs-observations/1", "channels": []}}"#,
                 traced
             ),
@@ -1555,7 +1500,7 @@ fn a_second_protocol_answer_is_read_by_what_its_request_asked() {
             })
         );
     assert_eq!(
-            read_answer_2(
+            read_answer(
                 br#"{"end": "final", "cells": {"pc": 1}, "observations": {"schema": "krs-observations/1", "channels": []}}"#,
                 both
             ),
@@ -1568,18 +1513,21 @@ fn a_second_protocol_answer_is_read_by_what_its_request_asked() {
         );
     // Without an end view the end's cells may be left out.
     assert!(
-        read_answer_2(br#"{"end": "stopped", "observations": {}}"#, traced)
+        read_answer(br#"{"end": "stopped", "observations": {}}"#, traced)
             .is_ok_and(|stated| stated.cells.is_none())
     );
-    // A request without `observe` is answered as the first protocol's is.
+    // A request without `observe` is answered without `observations`.
     assert_eq!(
-        read_answer_2(br#"{"end": "stopped", "cells": {}}"#, ended),
-        Ok(Stated::from(
-            read_answer(br#"{"end": "stopped", "cells": {}}"#).unwrap()
-        ))
+        read_answer(br#"{"end": "stopped", "cells": {}}"#, ended),
+        Ok(Stated {
+            end: StatedEnd::Ended(EndWord::Stopped),
+            cells: Some(json!({})),
+            observations: None,
+            metrics: None,
+        })
     );
     assert_eq!(
-        read_answer_2(br#"{"end": "could-not-apply", "reason": "late"}"#, both),
+        read_answer(br#"{"end": "could-not-apply", "reason": "late"}"#, both),
         Ok(Stated {
             end: StatedEnd::CouldNotApply("late".to_owned()),
             cells: None,
@@ -1639,15 +1587,9 @@ fn a_second_protocol_answer_is_read_by_what_its_request_asked() {
             "`end` is `stuck`",
         ),
     ] {
-        let error = read_answer_2(bytes, asked).unwrap_err();
-        assert!(error.starts_with(expected), "{error}");
-    }
-    // The first protocol's reader reads no answer of the second.
-    for bytes in [
-        &br#"{"end": "final", "cells": {}, "observations": {}}"#[..],
-        br#"{"end": "horizon", "observations": {}}"#,
-    ] {
-        assert!(read_answer(bytes).is_err());
+        let failure = read_answer(bytes, asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+        assert!(failure.detail.starts_with(expected), "{}", failure.detail);
     }
 }
 
@@ -1728,7 +1670,7 @@ fn stated(end: StatedEnd, cells: bool, observations: bool) -> Stated {
     }
 }
 
-/// The rows of an answer of the second protocol, view by view: a trace view by the front
+/// The rows of an answer, view by view: a trace view by the front
 /// end's comparison, an end view by the definition's ends, or `no-end` on a program whose
 /// baseline has none, where a required trace view carries the requirement (status 0) and
 /// nothing else does (status 3).
@@ -2150,7 +2092,7 @@ fn an_entry_reports_its_distance_and_each_view_its_agreement() {
         {"implementation": "fake", "view": "end", "required": true, "compared": 3, "agreeing": 1},
         {"implementation": "fake", "view": "ticks", "required": true, "compared": 3, "agreeing": 2},
     ]);
-    let summary = summary(&rows, true, &[], &[]);
+    let summary = summary(&rows, &[], &[]);
     assert_eq!(summary["views"], counts);
     let document = json!({"schema": COMPARE_SCHEMA, "rows": rows, "summary": summary,
                               "implementations": [{"name": "fake"}]});
@@ -2173,9 +2115,6 @@ fn an_entry_reports_its_distance_and_each_view_its_agreement() {
     assert_eq!(json!(from_lock), counts);
 }
 
-/// The rows, the summary and the text of an implementation of the first protocol are what
-/// they were before a second existed, but for each entry's `distance` and each view's
-/// agreement (version 5): no key and no word of a trace.
 /// D4 (kc2): the text prints a rejected answer's `message`, which the document holds whole, on
 /// one line of its row and cut, as it prints an `unavailable` answer's reason; a rejection
 /// without a message, or with a blank one, adds no line.
@@ -2228,8 +2167,11 @@ fn the_text_prints_a_rejection_s_message_on_one_line() {
     assert_eq!(document["rows"][0]["answer"]["message"], json!(long));
 }
 
+/// The rows and the text of an implementation of end views alone hold no key and no word of a
+/// trace but each entry's `distance` and each view's agreement (version 5); its summary counts
+/// `agree-up-to`, as every summary does, and its document says what its verdicts are.
 #[test]
-fn a_first_protocol_row_summary_and_text_are_unchanged() {
+fn an_end_view_row_summary_and_text_hold_no_trace() {
     let manifest = decoded(ONE).unwrap();
     let implementation = &manifest.implementations[0];
     let ends = BTreeSet::new();
@@ -2245,11 +2187,15 @@ fn a_first_protocol_row_summary_and_text_are_unchanged() {
         },
         ..Mock::judging(Vec::new())
     };
-    let answer = read_answer(br#"{"end": "stopped", "cells": {"pc": 1}}"#).unwrap();
+    let ended = Asked {
+        observe: false,
+        end_view: true,
+    };
+    let answer = read_answer(br#"{"end": "stopped", "cells": {"pc": 1}}"#, ended).unwrap();
     let rows = answered_rows(
         &mock,
         implementation,
-        &Stated::from(answer.clone()),
+        &answer,
         Some((&ends, &words)),
         &[],
         None,
@@ -2261,49 +2207,50 @@ fn a_first_protocol_row_summary_and_text_are_unchanged() {
         r#"[{"detail":null,"difference":{"format":"krs-difference/3","path":"acc"},"distance":{"compared_cells":2,"differing_cells":1},"omitted":["k"],"reason":null,"required":true,"status":null,"verdict":"different","view":"writes"},{"detail":null,"difference":{"format":"krs-difference/3","path":"acc"},"distance":{"compared_cells":2,"differing_cells":1},"omitted":["k"],"reason":null,"required":false,"status":null,"verdict":"different","view":"all"}]"#
     );
     assert_eq!(
-        Stated::from(answer).value().to_string(),
+        answer.value().to_string(),
         r#"{"end":"stopped","reason":null}"#
     );
-    // A program its bounds cut is told of as before, and nothing is asked.
+    // A program its bounds cut has no end to compare, no trace view carries it, and nothing is
+    // asked.
     assert_eq!(
-        serde_json::to_string(&definition_rows(implementation, "comparable-prefix", None)).unwrap(),
-        r#"[{"detail":"the definition's run of the program is `comparable-prefix`: it has no end to compare","difference":null,"distance":null,"omitted":[],"reason":"definition","required":true,"status":3,"verdict":"not-compared","view":"writes"},{"detail":"the definition's run of the program is `comparable-prefix`: it has no end to compare","difference":null,"distance":null,"omitted":[],"reason":"definition","required":false,"status":3,"verdict":"not-compared","view":"all"}]"#
+        serde_json::to_string(&not_compared_rows(implementation, &no_end(implementation))).unwrap(),
+        r#"[{"detail":"the definition's run of the program is cut by its bounds before it ends (`comparable-prefix`): it has no end to compare","difference":null,"distance":null,"omitted":[],"reason":"no-end","required":true,"status":3,"verdict":"not-compared","view":"writes"},{"detail":"the definition's run of the program is cut by its bounds before it ends (`comparable-prefix`): it has no end to compare","difference":null,"distance":null,"omitted":[],"reason":"no-end","required":false,"status":3,"verdict":"not-compared","view":"all"}]"#
     );
     let rows = vec![
         json!({"implementation": "cpu", "program": "p", "required": true,
                                "failure": null, "views": rows}),
     ];
-    let summary = summary(&rows, false, &[], &[]);
+    let summary = summary(&rows, &[], &[]);
     assert_eq!(
         summary.to_string(),
-        r#"{"failures":0,"required":{"could-not-apply":0,"different":1,"equal":0,"not-compared":0},"verdicts":{"could-not-apply":0,"different":2,"equal":0,"not-compared":0},"views":[{"agreeing":0,"compared":1,"implementation":"cpu","required":true,"view":"writes"},{"agreeing":0,"compared":1,"implementation":"cpu","required":false,"view":"all"}]}"#
+        r#"{"failures":0,"required":{"agree-up-to":0,"could-not-apply":0,"different":1,"equal":0,"not-compared":0},"verdicts":{"agree-up-to":0,"could-not-apply":0,"different":2,"equal":0,"not-compared":0},"views":[{"agreeing":0,"compared":1,"implementation":"cpu","required":true,"view":"writes"},{"agreeing":0,"compared":1,"implementation":"cpu","required":false,"view":"all"}]}"#
     );
     let document = json!({"schema": COMPARE_SCHEMA, "rows": rows, "summary": summary});
     assert_eq!(
         text(&document).unwrap(),
         "cpu p writes (required): different at acc\ncpu p all (reported): different at \
              acc\ncpu writes (required): 0 of 1 programs compared agree\ncpu all (reported): 0 \
-             of 1 programs compared agree\nverdicts: 0 equal, 2 different, 0 could-not-apply, 0 not-compared; required \
-             views: 0 equal, 1 different, 0 could-not-apply, 0 not-compared; failed runs: 0\n"
+             of 1 programs compared agree\nverdicts: 0 equal, 0 agree-up-to, 2 different, 0 \
+             could-not-apply, 0 not-compared; required views: 0 equal, 0 agree-up-to, 1 \
+             different, 0 could-not-apply, 0 not-compared; failed runs: 0\n"
     );
     assert!(
         verdict_rows(&json!({"implementations": [{"name": "cpu"}], "rows": document["rows"]}))
             .iter()
             .all(|row| row.get("horizon").is_none())
     );
-    // The document names its one protocol as before, and nothing more.
+    // The document says what its verdicts are, and names no protocol.
     let refused = command(
         &manifest,
         &CompareOptions::default(),
         None,
         "kink-flow compare",
     );
-    assert_eq!(refused["protocol"], "kink-implementation/1");
-    assert!(refused.get("protocols").is_none() && refused.get("evidence").is_none());
+    assert_eq!(refused["evidence"], "testing");
+    assert!(refused.get("protocol").is_none() && refused.get("protocols").is_none());
 }
 
-/// The document of a flow with an implementation of the second protocol says what its
-/// verdicts are: tests. Each trace line ends with what its verdict rests on, the summary
+/// A compare document says what its verdicts are: tests. Each trace line ends with what its verdict rests on, the summary
 /// counts `agree-up-to` apart from `equal`, a lock row holds the horizon, and no key or line
 /// relates two definitions.
 #[test]
@@ -2345,7 +2292,7 @@ fn a_trace_document_is_labelled_as_testing() {
                        "views": [view]})
         })
         .collect::<Vec<_>>();
-    let summary = summary(&rows, true, &[], &[]);
+    let summary = summary(&rows, &[], &[]);
     assert_eq!(
         summary["required"],
         json!({"equal": 0, "agree-up-to": 1, "different": 2, "could-not-apply": 0,
@@ -2399,10 +2346,9 @@ fn a_trace_document_is_labelled_as_testing() {
     assert_eq!(verdicts[0]["verdict"], "agree-up-to");
     assert!(verdicts[1..].iter().all(|row| row.get("horizon").is_none()));
 
-    // The document names the protocols of its implementations and its evidence.
+    // The document says what its verdicts are, and names no protocol.
     let manifest = decoded(&format!(
-        "{OBSERVE}{ONE}\n[[implementation]]\nname = \"fake\"\nprotocol = \
-             \"kink-implementation/2\"\ncommand = [\"fake\"]\ngiven = \"inputs\"\nviews = \
+        "{OBSERVE}{ONE}\n[[implementation]]\nname = \"fake\"\ncommand = [\"fake\"]\ngiven = \"inputs\"\nviews = \
              [{TICKS}]\n"
     ))
     .unwrap();
@@ -2412,20 +2358,16 @@ fn a_trace_document_is_labelled_as_testing() {
         None,
         "kink-flow compare",
     );
-    assert_eq!(
-        refused["protocols"],
-        json!(["kink-implementation/1", "kink-implementation/2"])
-    );
     assert_eq!(refused["evidence"], "testing");
-    assert!(refused.get("protocol").is_none());
-    // Selecting the first protocol's implementation alone gives its document.
+    assert!(refused.get("protocol").is_none() && refused.get("protocols").is_none());
+    // Selecting an implementation of end views alone says the same.
     let only = CompareOptions {
         only: vec!["cpu".to_owned()],
         ..CompareOptions::default()
     };
     let refused = command(&manifest, &only, None, "kink-flow compare");
-    assert_eq!(refused["protocol"], "kink-implementation/1");
-    assert!(refused.get("evidence").is_none());
+    assert_eq!(refused["evidence"], "testing");
+    assert!(refused.get("protocol").is_none() && refused.get("protocols").is_none());
 
     // Nothing relates two definitions: no key and no line names a standing, a relation or
     // a transfer.
@@ -2443,8 +2385,7 @@ fn a_trace_document_is_labelled_as_testing() {
 #[test]
 fn a_front_end_without_traces_refuses_a_trace_view() {
     let manifest = decoded(&format!(
-        "{OBSERVE}[[implementation]]\nname = \"fake\"\nprotocol = \
-             \"kink-implementation/2\"\ncommand = [\"fake\"]\ngiven = \"inputs\"\nviews = \
+        "{OBSERVE}[[implementation]]\nname = \"fake\"\ncommand = [\"fake\"]\ngiven = \"inputs\"\nviews = \
              [{TICKS}]\n"
     ))
     .unwrap();
