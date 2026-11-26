@@ -22,7 +22,9 @@ private def lastName (s : String) : String := ((s.splitOn ".").getLast?).getD s
 
 def RefusalReason.name (r : RefusalReason) : String := lastName (reprStr r)
 def InertReason.name (r : InertReason) : String := lastName (reprStr r)
-def UnreadReason.name (r : UnreadReason) : String := lastName (reprStr r)
+def UnreadReason.name : UnreadReason → String
+  | .erratum id => "erratum " ++ id.key
+  | r => lastName (reprStr r)
 def ReadingNote.name (r : ReadingNote) : String := lastName (reprStr r)
 
 def SentenceClass.name : SentenceClass → String

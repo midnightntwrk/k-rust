@@ -799,7 +799,7 @@ theorem collDistinct_image_mp [Inhabited M] (hD : KoreAML.DefOK I) (hc : I ⊧�
         (Spec.collDistinctAx c xs.length ys.length).pattern) k).interpret I ev m' := by
     intro k hk m'
     rcases List.mem_append.mp (List.mem_eraseDups.mp hk) with hk | hk
-    · simp [Spec.collDistinctAx] at hk
+    · simp [Spec.collDistinctAx, Spec.collDistinctAxAt] at hk
     · obtain ⟨nm, rfl⟩ := free_kItem c _ _ k hk
       rw [KoreAML.interp_guard_evar hD]
       simp only [Spec.kItemSort, Spec.namedSort, KoreAML.trSort_const]

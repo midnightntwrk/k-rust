@@ -33,7 +33,7 @@ import KcoreSpec.FaithOK
 import KcoreSpec.RightHeld
 import KcoreSpec.OvlHeldDefs
 import KcoreSpec.ParseAttr
-import KcoreSpec.RuleNumber
+import KcoreSpec.CellCollectionForm
 import KcoreSpec.ClausePlainEx
 import KoreParser.Validity
 
@@ -612,6 +612,8 @@ inductive InertReason where
 
 /-- Why a sentence that states something is deliberately not part of the reading. -/
 inductive UnreadReason where
+  /-- A ruled compiler erratum, excluded by its exact written form. -/
+  | erratum (id : Spec.CellErratum)
   /-- The subsort of a cell into its cell collection's sort (`XCell < XCellMap`, a set's or a
   list's), its subsort axiom, and the collection sort's no-junk axiom, which says every
   collection is some cell's injection; with the subsort read as the one-entry collection it is
@@ -1185,6 +1187,8 @@ structure Names where
   collection sort, by name. A subsort axiom, a no-junk axiom and an application of `inj` at such a
   pair are a cell collection's injection (`UnreadReason.cellCollectionInjection`) -/
   cellPairs : List (String × String) := []
+  /-- Declarations used by the t446 sentence-form test. -/
+  cellText : Option Kore.Definition := none
   /-- the declarations scanned give the sort Bool no value beside its literals (`boolLitsOf`): an
   equation is read by cases over a Bool variable (`exRead`) only where this holds, and `coreOf`
   refuses an equation so read in a definition whose `litSort Srt.bool` is false -/
@@ -7158,7 +7162,8 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     match attrFault? c r a.attributes with
     | some (r', _) => SentenceClass.refused r'
     | none => k
-  if (sortAboveKOf? a).isSome then .refused .sortAboveK
+  if N.cellText.any (fun k => Spec.cellNoJunkErratum k a) then .unread (.erratum .cellCollectionNoJunk)
+  else if (sortAboveKOf? a).isSome then .refused .sortAboveK
   -- a sentence of the library's, by its content (`kBuiltinModule?`)
   else if isLibrarySentence s then .read
   -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
@@ -7360,13 +7365,14 @@ declarations (`scanCtx`). -/
 structure ScanCtx where
   pairs : List (String × String)
   macros : List String
+  cellText : Option Kore.Definition := none
 
 /-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
 (`scanCtx`): what the scan reads to tell the read sentences from the others. It differs from
 `classify` at the definition's names only in the four notes of a rule that read the definition's
 symbols (`andCutTaken`, `connCutTaken`, `lhsAndTaken`, `keyCutFns`). -/
 def classifyShapeIn (P : ScanCtx) (s : Kore.Sentence) : SentenceClass :=
-  classify { Names.empty with cellPairs := P.pairs, macros := P.macros } s
+  classify { Names.empty with cellPairs := P.pairs, macros := P.macros, cellText := P.cellText } s
 
 def isReadIn (P : ScanCtx) (s : Kore.Sentence) : Bool :=
   match classifyShapeIn P s with
@@ -7487,7 +7493,11 @@ def Scan.append (a b : Scan) : Scan :=
 
 /-- The context of a module's sentences' classes (`ScanCtx`): its cell-collection pairs and its macro
 symbols. -/
-def scanCtx (l : List Kore.Sentence) : ScanCtx := ⟨cellCollPairs l, l.filterMap scanMacro⟩
+def scanText (l : List Kore.Sentence) : Kore.Definition :=
+  ⟨[], preludeModules ++ [⟨⟨⟨""⟩⟩, l, []⟩]⟩
+
+def scanCtx (l : List Kore.Sentence) : ScanCtx :=
+  ⟨cellCollPairs l, l.filterMap scanMacro, some (scanText l)⟩
 
 /-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
 def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
@@ -7949,6 +7959,7 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
   let N₀ : Names := { sorts := ownSortNames, macros := S.macros, carriers := S.carriers
                       own := libProjNames ++ (if unboxFn then [unboxName] else [])
                       cellPairs := cellCollPairs m.sentences
+                      cellText := some (scanText m.sentences)
                       boolLits := boolLitsOf S ovlDeclNames
                       syms := ownSortNames.map KoreAML.isLabel ++ RCell.symsList rconfig ++ ctorNames ++ fnNames ++
                         -- the generated functions after the productions' (`coreOf`), before the parameters
@@ -8162,8 +8173,8 @@ def namesOf (k : Kore.Definition) : Names :=
   match k.modules.getLast? with
   | none => Names.empty
   | some m => match envOf m (scan m.sentences) with
-    | .ok E => E.N
-    | .error _ => { Names.empty with cellPairs := cellCollPairs m.sentences, macros := m.sentences.filterMap scanMacro }
+    | .ok E => { E.N with cellText := some k }
+    | .error _ => { Names.empty with cellText := some k, cellPairs := cellCollPairs m.sentences, macros := m.sentences.filterMap scanMacro }
 /-- `symProdT`, its failures not yet placed. -/
 def symProdBody (E : Env) (eqs : List RawEqn) (ov : List (String × List (List (Clause × ClausePres))))
     (s : Kore.SentenceSymbol) : Rd Prod := do
