@@ -1,0 +1,21 @@
+{
+  "answer": {
+    "refused": "kk:t414-duplicate-declaration"
+  },
+  "case": "refused-dup-symbol",
+  "cell_k": "refused(#token(\"\\\"kk:t414-duplicate-declaration\\\"\",\"String\"))",
+  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lblrefused{}(\\dv{SortString{}}(\"kk:t414-duplicate-declaration\"))), dotk{}())",
+  "end": "rejected",
+  "format": "kink-k9-answer/1",
+  "program": "malformed/n23-dup-symbol/kore-k.toml",
+  "protocol": "kink-implementation/5",
+  "refused": {
+    "canonical": {
+      "end": "answerRefused",
+      "reason": "\"kk:t414-duplicate-declaration\""
+    },
+    "end": "answerRefused",
+    "reason_k": "#token(\"\\\"kk:t414-duplicate-declaration\\\"\",\"String\")",
+    "reason_kore": "\\dv{SortString{}}(\"kk:t414-duplicate-declaration\")"
+  }
+}

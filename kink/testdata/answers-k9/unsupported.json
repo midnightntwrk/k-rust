@@ -1,0 +1,21 @@
+{
+  "answer": {
+    "unsupported": "KK-EQ-SILENT"
+  },
+  "case": "unsupported",
+  "cell_k": "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))",
+  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lblunsupported{}(\\dv{SortString{}}(\"KK-EQ-SILENT\"))), dotk{}())",
+  "end": "rejected",
+  "format": "kink-k9-answer/1",
+  "program": "native/controls/c26-t14-inspected/kore-k.toml",
+  "protocol": "kink-implementation/5",
+  "refused": {
+    "canonical": {
+      "end": "answerUnsupported",
+      "reason": "\"KK-EQ-SILENT\""
+    },
+    "end": "answerUnsupported",
+    "reason_k": "#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\")",
+    "reason_kore": "\\dv{SortString{}}(\"KK-EQ-SILENT\")"
+  }
+}
