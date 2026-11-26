@@ -234,6 +234,14 @@ reason = "At a precision or exponent width that is not positive, roundFloat, Int
 status = "decided"
 lean = "KCore takes kk:t90-float-literal-forms's prose-form reading here (a zero field names no format): roundFloat, Int2Float, maxValueFloat and minValueFloat give no value at a precision or exponent width of 0, and at a negative one, which they read as 0 (Int.toNat; KFloat.spec? needs both fields ≥ 2, FloatThin.tnFormat both ≥ 1 with one of them 1); silentTable marks all four silent (Hooks.lean:975-976), so under HookParams.none ΓFallback states ⊥ there; precision or exponent 1 computes (thinHooks)"
 
+[[parameter]]
+name = "int-to-bytes-unsigned-negative"
+entry = "kk:t444-int2bytes-nolen-unsigned-negative"
+default = "length-bound"
+reason = "length-bound is the reading of domains.md:2077-2079's own words where they reach: a negative integer has a magnitude, so its highest set bit N bounds the length (at least one byte at -1, never .Bytes). rest instead confines those words to the round-trip sentence's scope through \"in other words\", a limit the sentence does not state (kk:t444-int2bytes-nolen-unsigned-negative (5)). As at int-pow-negative and mint-division-by-zero, the default is the reading under which a K sentence states something at the point. Both readings have models: Int2Bytes(I, E, Signed) meets the bound (kk:t444 (6)). Neither names the bytes, so execution is the same under both: no value is computed there. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore reads Int2BytesNoLen as a library parameter (Hooks.lean:23, BuiltinNames.lean:163); no length law enters Γ, and under HookParams.none it has no value at any argument"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
