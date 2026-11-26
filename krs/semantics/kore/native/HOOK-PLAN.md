@@ -111,7 +111,7 @@ The rest of the 41 are N3's to list, through the binding. N3's list is over comp
 - **Bool.** An object `\dv{S}(L)`, where S is declared with BOOL.Bool, is host `true` or `false` where the decoded string is "true" or "false". Any other string is no literal of Bool (t405 (13)). The way back is `\dv{S}("true")` or `\dv{S}("false")`.
 - **A `\dv` with no literal.** Such a `\dv` of Int or Bool ("7.0", "", "True") denotes nothing that K's text states. kore.k holds it as an opaque pattern with no stated fact. The step's existing answers for a missing fact then apply (README "The step", Matching).
 - **The facts of a `\dv`.** This is what the matcher needs. By t405 [ruling.kore] (3), each literal of a hooked sort is one value, two literals of different values are apart, and two literals of one value are one element. So `\dv{S}("07")` matches `\dv{S}("7")`. A hooked sort with a constructor of its own is kk:t103-ctor-hooked-sort's question and is not read in slice H1.
-- **K and KItem (KEQUAL's sorts).** `==K`, `=/=K` and `#if` take K arguments. In the written text these are `kseq`/`dotk` sequences with `inj` into KItem. t405 (2) names `SortK{}` and `SortKItem{}` directly. kast.md declares them with the sort hooks K.K and K.KItem (kast.md:27, 38), which t405 (D) does not rule (gap G2). A K value stays an object pattern; no host K value is built.
+- **K and KItem (KEQUAL's sorts).** `==K`, `=/=K` and `#if` take K arguments. In the written text these are `kseq`/`dotk` sequences with `inj` into KItem. t405 (2) names `SortK{}` and `SortKItem{}` directly. kast.md declares them with the sort hooks K.K and K.KItem (kast.md:27, 38), which t405 (D) does not rule (gap G2). kk:t453-k-kitem-sort-hooks rules G2 (settled): on K and KItem the two hooks add no sentence, and t405 (2)'s test reads `SortK{}` and `SortKItem{}` by whole name, the prelude's sorts, which carry no attribute (prelude.kore:2-3). A K value stays an object pattern; no host K value is built.
 
 ### (b) Per hook
 
@@ -178,9 +178,9 @@ Columns:
 
 | hook | K symbol | line | total | class | points K's text leaves | entries |
 | --- | --- | --- | --- | --- | --- | --- |
-| KEQUAL.eq | `==K` | 2325 | yes | P | none: true where both arguments denote one element, false where they denote different ones | t32; c39, c132 |
-| KEQUAL.ne | `=/=K` | 2326 | yes | P | none; rule 2355 | t32 |
-| KEQUAL.ite | `#if #then #else #fi` | 2330 | yes | P | none; sort-parametric (`{Sort}`); rules 2357-2358 | t32; t195, t335-t338 (own symbol or own hook at other sorts) |
+| KEQUAL.eq | `==K` | 2325 | yes | P | none: true where both arguments denote one element, false where they denote different ones | t32; c39, c132; t453 (its sorts: `SortK{}` by name, settled) |
+| KEQUAL.ne | `=/=K` | 2326 | yes | P | none; rule 2355 | t32; t453 (its sorts, settled) |
+| KEQUAL.ite | `#if #then #else #fi` | 2330 | yes | P | none; sort-parametric (`{Sort}`); rules 2357-2358 | t32; t195, t335-t338 (own symbol or own hook at other sorts); t454 (the test per instance, settled) |
 
 **`==K` and apartness.** kk:t32-keq-ite settles `==K` as identity of the elements denoted: `(1 |-> 2) (3 |-> 4) ==K (3 |-> 4) (1 |-> 2)` is true. So `false` needs an apart fact, exactly as a failed match does:
 - two `\dv` literals of a hooked sort with different values (t405 D);
@@ -191,7 +191,7 @@ Syntactic difference alone gives no verdict. Where no fact decides, the answer i
 
 ### (c) S1 gaps in family 2
 - **G1.** `~Int`, `&Int`, `xorInt` and `|Int` at negative arguments. The prose says "in twos-complement" of arbitrary-precision integers (domains.md:1227, 1243-1245). Settled by kk:t452-int-bitwise-twos-complement (2026-11-27): no sentence of K's text admits a width-dependent value, `~Int X = -X - 1` and the other three are bitwise over the width-free bits `(X >>Int k) modInt 2`, so H1's guard may widen to every Int.
-- **G2.** The sort hooks K.K and K.KItem (kast.md:27, 38) are not among t405 (D)'s domains. t405 (2) names `SortK{}` and `SortKItem{}` by name. Two questions are open: whether kore.k tells KEQUAL's argument sorts by those attributes (where the text writes them) or by name, and what the K.K and K.KItem hooks state.
+- **G2.** The sort hooks K.K and K.KItem (kast.md:27, 38) are not among t405 (D)'s domains. t405 (2) names `SortK{}` and `SortKItem{}` by name. Settled by kk:t453-k-kitem-sort-hooks (2026-11-27): on K and KItem the hooks add no sentence, and the test reads `SortK{}` and `SortKItem{}` by whole name, whatever their attributes, so H3 reads KEQUAL's sorts by name, as t405 (2) writes them; a sort of another name with those hooks is not ruled (a ticket).
 - **G3.** INT.rand and INT.srand have no entry. a8's ruling makes their values silent points. If KCore or k-rust want the parameter registered, a registry row is owed (R).
 
 ### (d) Host dependency
@@ -251,7 +251,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | MAP.in_keys | 357 | yes | none | t91 cites |
 | MAP.values | 365 | | the order; a value two keys share, once or twice | t451 (unsettled) |
 | MAP.size | 373 | yes | none | |
-| MAP.inclusion `<=Map` | 383 | yes | "strict subset" (378-380) at equal maps | none (G4) |
+| MAP.inclusion `<=Map` | 383 | yes | "strict subset" (378-380) at equal maps | t455 (settled: inclusion of the pairs, true at equal maps) |
 | MAP.choice | 393 | | which key; the empty map | t451 (which key), t206 (the empty map); both unsettled |
 | SET.Set (sort) | 700 | | the values: finite sets | t34, t405 D |
 | SET.concat `_Set_` | 721 | | an element in common: no value (nilpotent, 706-708); `idem` | t35; c131 (library and cell collection) |
@@ -272,20 +272,20 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | LIST.element `ListItem` | 946 | yes | none | t34 |
 | LIST.push `pushList` | 954 | yes | none; rule 955 | |
 | LIST.get | 968 | | an index out of range | t356 (unsettled) |
-| LIST.getMInt | 969 | | out of range; MInt widths (a backend remark) | none (G5) |
+| LIST.getMInt | 969 | | out of range; MInt widths (a backend remark) | t456 (unsettled); t454 (the test per instance) |
 | LIST.update | 978 | | out of range | t356; t238 |
-| LIST.updateMInt | 979 | | out of range | none (G5) |
+| LIST.updateMInt | 979 | | out of range; an index whose top bit is 1 (no reading of the index stated) | t456 (unsettled); t454 (the test per instance) |
 | LIST.make `makeList` | 988 | | a negative length | t356 |
 | LIST.updateAll `updateList` | 998 | | index + N > K: "an exception" | t356 |
 | LIST.fill `fillList` | 1007 | | out of range | t356 |
 | LIST.range | 1017 | | more elements removed than the list has | t356 |
 | LIST.in | 1026 | yes | none (an equality: apart facts, (a)) | |
 | LIST.size | 1039 | yes | none | |
-| LIST.sizeMInt | 1040 | | a size beyond the width's bound (1033-1036) | none (G5) |
+| LIST.sizeMInt | 1040 | | a size beyond the width's bound (1033-1036) | t456 (unsettled); t454 (the test per instance) |
 
 ### (c) S1 gaps in family 3
-- **G4.** MAP.inclusion's prose says "strict subset" and adds that only keys bound to the same value count (domains.md:378-380). This is the same wording as SET.inclusion's, which t205 rules; no entry names MAP.inclusion. RANGEMAP.inclusion has the same wording (G9).
-- **G5.** LIST.getMInt, LIST.updateMInt and LIST.sizeMInt. t356 names only the Int variants. The MInt variants also depend on MINT's unruled domain (G8).
+- **G4.** MAP.inclusion's prose says "strict subset" and adds that only keys bound to the same value count (domains.md:378-380). This is the same wording as SET.inclusion's, which t205 rules. Settled by kk:t455-map-inclusion (2026-11-27): inclusion of the pairs, a key bound to another value counting as absent, and true at two equal maps. RANGEMAP.inclusion has the same wording (G9).
+- **G5.** LIST.getMInt, LIST.updateMInt and LIST.sizeMInt. t356 names only the Int variants. The MInt variants also depend on MINT's unruled domain (G8). Unsettled by kk:t456-list-mint-variants-off-range (2026-11-27): the values are stated at an unsigned index in the list, an update index whose top bit is 0 and a size within the width's unsigned bound, at every width; off the list, at an update index whose top bit is 1 (a point the gap did not name) and beyond the bound the readings are no-value, unsigned-index and rest, the points stated at machine integers (MInt's elements are t427's).
 
 ### (d) Host dependency
 - **Collection hooks outside N3's used set.** Whether krust supports each is **E2**. COLLECTIONS's set2list and list2set are not imported at all.
@@ -366,7 +366,7 @@ The plan takes the ticket first, then the import, family by family, once E4 is a
   - Gaps (G10): encodeBytes and decodeBytes at an unknown encoding or invalid input (2012-2016); bytes2hex's letter case; memset at count 0 with 0 <= index < the length, and at count 0 with v outside -128..127, which no entry rules; the MInt variants, through G8. The *MInt variants need MINT.
 - **FLOAT (39 + rat2float).** t140-t147, t90, t247, t290, t296, t442 and t141. The per-hook map to those entries is left to the FLOAT slice. Float2Int(NaN) is t296's unnamed value.
 - **MINT (40).**
-  - Entries: t427 (values and literals), t441 (division by zero).
+  - Entries: t427 (values and literals), t441 (division by zero), t454 (settled: the hooks' sort parameter passes t405 (2)'s test per instance, at a `SortMInt{X}` whose X writes a width; which sorts write a width, and which width, is not ruled there).
   - Gap (G8): MInt2bytes and bytes2MInt at widths other than 256 ("Currently we only support ... 256", 2930-2931, a limitation that states no value elsewhere).
 
 ### 6.3 BUFFER (StringBuffer; pure by a8's ruling)
@@ -434,10 +434,10 @@ Classes and entries, by family:
 | gap | hooks | the point |
 | --- | --- | --- |
 | G1 | INT.not, and, xor, or | Two's complement at arbitrary precision, at negative arguments: settled by kk:t452-int-bitwise-twos-complement (no width; `~Int X = -X - 1`). |
-| G2 | the K.K and K.KItem sort hooks | Not in t405 (D). How KEQUAL's sorts are told: by the attribute, or by name as in t405 (2). |
+| G2 | the K.K and K.KItem sort hooks | Not in t405 (D). How KEQUAL's sorts are told: by the attribute, or by name as in t405 (2). Settled by kk:t453-k-kitem-sort-hooks: by whole name, `SortK{}` and `SortKItem{}`, the hooks adding no sentence there; a sort of another name with those hooks is left unruled. |
 | G3 | INT.rand, INT.srand, STRING.uuid | World-dependent; a registry row of the silent kind, if wanted. |
-| G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. |
-| G5 | LIST.getMInt, updateMInt, sizeMInt | Out of range, or a size beyond the width; t356 names only the Int variants. |
+| G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. Settled by kk:t455-map-inclusion: inclusion of the pairs, true at equal maps. |
+| G5 | LIST.getMInt, updateMInt, sizeMInt | Out of range, or a size beyond the width; t356 names only the Int variants. Unsettled by kk:t456-list-mint-variants-off-range (no-value, unsigned-index, rest), with an update index whose top bit is 1 among its points. |
 | G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. |
 | G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). |
 | G8 | MINT.MInt2bytes, MINT.bytes2MInt | Widths other than 256. (MInt's values and literals are t427's.) |
@@ -446,7 +446,7 @@ Classes and entries, by family:
 | G11 | BUFFER, all four | Which module a KORE text carries, and that the hooks are the in-K rules' operations. |
 | G12 | JSON.json2string, string2json | The spelling; invalid input. |
 | G13 | SUBSTITUTION.substOne, substMany | What is stated up to renaming. |
-| G14 | KEQUAL.ite, and every sort-parametric hook at the library's signature | How a sort parameter passes t405 (2)'s test. t32 rules ite's values and gives no KORE-level form for its sort variable; t336 and t337 (a text's own ite symbol or hook) were not read for this plan. |
+| G14 | KEQUAL.ite, and every sort-parametric hook at the library's signature | How a sort parameter passes t405 (2)'s test. t32 rules ite's values and gives no KORE-level form for its sort variable; t336 and t337 (a text's own ite symbol or hook) were not read for this plan. Settled by kk:t454-sort-parametric-hook-signature: per instance, where the instance's sorts are an instance of the library declaration's signature, with ite's graph at every instance; the width a KORE `SortMInt` argument writes is left unruled. |
 | (queued) | STRING.category, directionality; KREFLECTION.sort, getKLabel; unknown hook strings | HOOK-UNDESCRIBED. |
 
 **How the gaps were found.** Entries were found by `grep -l -F` over every `entry.toml` and `case.toml`, by hook name (`INT.tdiv`) and by K symbol (`String2Int`, `~Int`, `Bytes2String`, ...). Each "none" above means neither search found an entry. Read in full: t405. Read in part (subject and ruling head): t19, t31, t32, t33, t34, t35, t36, t37, t103, t170-t181, t200-t203, t205-t208, t238, t239, t240, t241, t242, t245, t296, t352, t355-t360, t427, t441-t443, c131. Mapped by name only, not read: t12, t91, t104, t140-t147, t193, t195, t232, t237, t247, t261, t290, t297, t298, t335-t338, t340, t341, t398, t90, c39, c132. (c131 matched `~Int`, `&Int` and `|Int` by its quoted text only; its subject is SET.concat's overlap.)

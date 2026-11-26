@@ -418,6 +418,38 @@ reason = "A declaration entry with no K text of its own. A text applying either 
 trigger = "Native kore.k gaining BYTES.bytes2string and BYTES.string2bytes with an end at a byte from 128 to 255 (a refusal naming the open point in strict mode); then a native control at Bytes2String of the bytes 0xc3, 0xa9 whose reading latin1 (\"\\xc3\\xa9\") is compared by its end and rest as reading:rest, and one at lengthString(Bytes2String(...)) of those bytes, 2 under latin1, which a map through UTF-8 fails."
 
 [[edge]]
+id = "t453-k-kitem-sort-hooks"
+subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
+found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
+ruling = "kk:t453-k-kitem-sort-hooks"
+reason = "A declaration entry with no K text of its own. KEQUAL.eq is on the encoder's hook list (tools/korek.py, HOOKS), and the encoded cases of ==K (c37, c39, c132) hold it at SortK{} as kompile writes it, with no attribute, which is the test's settled side; no catalogue text declares a sort of another name with hook{}(\"K.K\") or hook{}(\"K.KItem\"), and that side is unruled."
+trigger = "Native kore.k reading KEQUAL.eq and KEQUAL.ne at SortK{} by name (native/HOOK-PLAN.md 4(e), H3); then a native control on a hand-written text that declares SortK{} with no attribute, as the prelude does, and a symbol hooked KEQUAL.eq at (SortK{}, SortK{}) : SortBool{} applied in the start, ending in ==K's value, which a reader keyed on the sort hook attribute fails. A sort of another name carrying hook{}(\"K.K\") gets a control only once an entry rules it."
+
+[[edge]]
+id = "t454-sort-parametric-hook-signature"
+subject = "A sort-parametric hooked symbol (KEQUAL.ite, the LIST MInt variants, the MINT hooks) and t405 [ruling.kore] (2)'s test: passed per instance, where the instance's sorts are an instance of the library declaration's signature, ite's two branches and result one sort; so Lblite{S} passes at every S and a symbol hooked KEQUAL.ite at {S1, S2}(SortBool{}, S1, S2) : S1 passes only where S1 and S2 are one sort. The width a KORE SortMInt argument writes is left unruled."
+found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md section 9's gap G14"
+ruling = "kk:t454-sort-parametric-hook-signature"
+reason = "A declaration entry with no K text of its own. KEQUAL.ite is on the encoder's hook list (tools/korek.py, HOOKS), which reads the hook by its name (kk:t337-ite-pick-hook's kore.k note), and no catalogue text declares a hooked ite at a signature that is no instance of the library's; the LIST MInt variants and the MINT hooks are outside the hook list. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading sort parameters (the ticket KK-WAVE0-S2-PARAM lifted; native/HOOK-PLAN.md section 1 rule 3, H3); then a native control applying Lblite{SortInt{}} to \\dv{SortBool{}}(\"false\") and two Int \\dv, ending in the third, beside one whose text declares a symbol hooked KEQUAL.ite at {S1, S2}(SortBool{}, S1, S2) : S1 applied at two different sorts, answering kk:t207-hook-result-sort (7)'s ticket, which a position-by-position test fails."
+
+[[edge]]
+id = "t455-map-inclusion"
+subject = "<=Map (MAP.inclusion, total), described as strict subset with only keys bound to the same value counted equal: inclusion of the pairs, so (1 |-> 2) <=Map (1 |-> 5) (3 |-> 4) is false and M <=Map M is true, as t205 rules <=Set at the same wording."
+found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 5(c)'s gap G4"
+ruling = "kk:t455-map-inclusion"
+reason = "A declaration entry with no K text of its own. A text applying MAP.inclusion is refused by the encoder: the hook is outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading MAP.inclusion (native/HOOK-PLAN.md 5(e), C2); then a native control whose start applies <=Map at (1 |-> 2) and (1 |-> 5) (3 |-> 4), ending in false, which a reading by key sets alone fails, and at a map and itself, ending in true, which a strict-subset reading fails."
+
+[[edge]]
+id = "t456-list-mint-variants-off-range"
+subject = "LIST.getMInt, LIST.updateMInt and LIST.sizeMInt off their described values: an MInt index off the list (L[2p64]), an update index whose top bit is 1, where the update's sentence names no reading of it (L200[m8(150) <- 9]), and a list longer than the width's unsigned bound (size(makeList(256, 0)) at MInt{8}); the readings are no-value, unsigned-index and rest, the values in range stated at every width."
+found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 5(c)'s gap G5"
+ruling = "kk:t456-list-mint-variants-off-range"
+reason = "A declaration entry with no K text of its own. A text applying one of the three hooks is refused by the encoder: they are outside its hook list (tools/korek.py, HOOKS), and MINT is outside its domain values. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k importing MINT (native/HOOK-PLAN.md 10, E4), with the width a KORE SortMInt argument writes ruled (kk:t454-sort-parametric-hook-signature (4)); then a native control at L[1p8] ending in 2, and unsettled controls at L[2p64] and L200[m8(150) <- 9] answering open in strict mode, whose readings part at the second (index 150 under unsigned-index, no value under no-value)."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
