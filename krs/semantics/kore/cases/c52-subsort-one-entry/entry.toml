@@ -1,7 +1,7 @@
 id = "c52-subsort-one-entry"
 kind = "case"
 subject = "One stated subsort, Int < Val, and a sort Other with none: an Int in the <k> cell matches a variable of sort Val through that subsort, and does not match a variable of sort Other."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t16-match-inj"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t16-match-inj", "kk:t231-generated-symbol-definition", "kk:t397-functional-attribute-alone", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -30,3 +30,41 @@ quote = "There is one more rule by which priorities are assigned: a rule with no
 source = "manual"
 locator = "docs/user_manual.md:1372-1374 (K 7.1.337)"
 quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`,"
+
+[ruling.kore]
+statement = '''The written axioms. The text states one subsort between sorts of its own, inj{SortInt{}, SortVal{}} (kore.txt:32), and the injections of S, Other and Val into KItem (kore.txt:26, 28, 30): each subsort axiom gives its injection exactly one element at each argument. done (Val to S), o (Int to Other) and other (Other to S) are constructors with their written functional and no-confusion axioms (kore.txt:80-84, 102-108). The two rules are rewrite axioms at SortGeneratedTopCell{}, each carrying the counter cell _DotVar0 through, with no priority mark and \top (kore.txt:121-136). The first's left side's k cell holds kseq(inj{SortOther{}, SortKItem{}}(X), dotk), X of Other, and its right side other(X) (kore.txt:123-126); the second's holds kseq(inj{SortVal{}, SortKItem{}}(V), dotk), V of Val, and its right side done(V) (kore.txt:132-135). Both tails are dotk.
+The theory under the conventions of kk:t02-step-successors [ruling.kore]. Both axioms have number 50, so by (1) neither is guarded, and by (2) a state steps only by an axiom whose left side holds it, to its right side.
+- The start's item is inj{SortVal{}, SortKItem{}}(inj{SortInt{}, SortVal{}}(3)) (initKCell's equation, kore.txt:139-154, with pgm.kore): one element of KItem, each injection having one element at each argument (kore.txt:30, 32).
+- The second axiom's left side holds the start at V = inj{SortInt{}, SortVal{}}(3): under that valuation it is the start's own pattern. Its right side is P, the configuration whose k cell holds done(inj{SortInt{}, SortVal{}}(3)) (done's functional axiom, kore.txt:80) and whose counter cell is the start's.
+- The first axiom's left side holds no state of the start. A state in both lies in <k>(s) for some s in both kseq(a, dotk) and kseq(b, dotk), a the start's item and b = inj{SortOther{}, SortKItem{}}(x) for an element x of Other (the cells' written no-confusion axioms, in the kompiled definition, which an empty module's text holds too, so kore.txt leaves them out). a and b are different elements of KItem: injections into KItem from sorts of which neither is below the other are apart (kk:t401-inj-ctor-distinct), and Val and Other are such sorts, the one subsort the text states between its own sorts being Int < Val. project:KItem's equation, which every kompiled text holds, states that kseq(a, d) and kseq(b, d') share no element for different elements a and b of KItem and d, d' of dotk (kk:t231-generated-symbol-definition [ruling.kore] (2)(b), (5), as kk:t396-ctor-attribute-alone [ruling.kore] (1) records). Both tails here are dotk, so no such s exists. The closure gives the start no successor outside P.
+- At a state of P. Its item inj{SortS{}, SortKItem{}}(done(..)) is an element of KItem apart from every inj{SortOther{}, SortKItem{}}(x) and inj{SortVal{}, SortKItem{}}(v), S being below neither Other nor Val and neither below S (kk:t401-inj-ctor-distinct), and both left sides have the tail dotk, so by project:KItem's equation again neither left side holds it. No rule applies to it, and it has no successor (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortVal{}, SortKItem{}}(inj{SortInt{}, SortVal{}}(3)), dotk)), C), the program (pgm.kore) at Val, the sort initKCell projects $PGM to (kore.txt:152), under each of its readings and of kk:t440-hookless-token-dv's, with its counter C its one open point (t439 [ruling.kore] (4), (5)): <generatedCounter>(0) under initializer-value, the second argument of initGeneratedTopCell's equation, initGeneratedCounterCell(), whose one equation states it (both equations in every kompiled text, so kore.txt leaves them out); every counter, C quantified, under counter-unstated. initGeneratedTopCell's application at the map from $PGM to the program is a second name for the start only where the key at which initKCell looks $PGM up denotes an element (t439 [ruling.kore] (3), (4)); the start does not rest on it, so t440 does not bear. The rewrite axioms carry the counter cell through unchanged.
+What the end turns on. P holds kseq{}(inj{SortS{}, SortKItem{}}(done(inj{SortInt{}, SortVal{}}(3))), dotk{}()), a sequence the start does not hold. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t104-kseq-attributes, its note; kk:t397-functional-attribute-alone (6)).
+- Under kk:t397-functional-attribute-alone's reading functional-axiom the sequence is one element, and so are the start and P. The closure gives the start its one successor, the state of P, which is final: the end is P alone.
+- Under t397's stated-laws-only, the theory fixes no list of patterns as the end. Where dotk denotes two elements, P may denote two states while the closure lets the start reach only one of them. Where the sequence denotes nothing, P denotes nothing and the second axiom's right side has no value at the start. Then the two readings of kk:t03-applied-rule-blocks give that model different ends: under applied-blocks the second axiom applies at the start, which has no successor and is no end; under undefined-rhs-does-not-block it has failed there, the first does not hold the start, and the start is final.
+- kk:t396-ctor-attribute-alone does not bear. Every apartness the derivation uses has a written source whose stated domain covers the case: the cells' written no-confusion axioms, done's written axioms, t401's apartness of the injections, and project:KItem's equation, stated for sequences with dotk tails, which both left sides have (kore.txt:123, 132). kseq's attribute-only no-confusion is not used, and t396's readings state no value count (its reason (5)): under each of them the same models remain, with the same ends (SCHEMA.md 2.3, "Where a point bears"). Nor does kk:t104-kseq-attributes bear, no reading of which adds a sentence to the written theory (t104 [ruling.kore]).
+- kk:t439-kompiled-start's readings give the final different counters, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)), so t439 bears.
+So [ruling.kore].end is open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only. [ruling] holds under each of their readings, and K's text gives the final configuration done(3), the integer 3 at Val through its injection. The default-mode end ([ruling.kore.default_end]) is the end under functional-axiom, applied-blocks and initializer-value: P alone, with kompile's symbol names, the item done(inj{SortInt{}, SortVal{}}(3)) and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:123"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortOther{}, SortKItem{}}(VarX:SortOther{}),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:132"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortVal{}, SortKItem{}}(VarV:SortVal{}),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:32"
+quote = '''axiom{R} \exists{R} (Val:SortVal{}, \equals{SortVal{}, R} (Val:SortVal{}, inj{SortInt{}, SortVal{}} (From:SortInt{}))) [subsort{SortInt{}, SortVal{}}()] // subsort'''
+
+[ruling.kore.end]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lbldone'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Val{}(inj{SortInt{}, SortVal{}}(\dv{SortInt{}}("3")))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks", start-counter = "initializer-value" }

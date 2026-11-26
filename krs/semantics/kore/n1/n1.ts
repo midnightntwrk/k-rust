@@ -1,5 +1,6 @@
-// N1, slice 1: the universe ledger's grammar, validity and attribute-key rows, the census of what
-// each catalogue entry exercises, and the uncovered list (README.md beside this file), through the
+// N1, slices 1 and 2 (partial): the universe ledger's grammar, validity, attribute-key, hook and
+// declaration rows, the census of what each catalogue entry exercises, and the uncovered list
+// (README.md beside this file; hook families wait on the binding's hookParts), through the
 // k-rust napi binding. No KORE or K text is parsed, printed, compared or rewritten here: the binding
 // reads every text and decides every sentence equality, and this script selects, routes, counts
 // and joins (by whole-value equality) fields of the binding's JSON answers.
@@ -199,7 +200,23 @@ type HandRow = {
   id: string; group: string; family: string; construct: string; locator: string
   tags?: string[]; kinds?: string[]; structure?: string; conditions?: string[]; entries?: string[]; state?: string
 }
-type HandRows = { row: HandRow[]; manual: { locator: string; attributes: string[]; internal: string[] } }
+type HandRows = {
+  row: HandRow[]
+  manual: { locator: string; attributes: string[]; internal: string[] }
+  world: { locator: string; hooks: string[] }
+  hookValue: { entry: string; hooks: string[] }[]
+}
+
+type HookParts = { family: string; dispatched: boolean | 'unknown' }
+/**
+ * Each hook name's family (its namespace) and whether krust evaluates it. The family is keyed by
+ * hook namespace (a8's ruling), to come from one call per hook name of the binding's hookParts (e1:
+ * `{ namespace, name, dispatched } | null`), not on main yet; null will mean unknown. Until it lands
+ * every name is unknown. Never split a hook name to fill these.
+ */
+function hookParts(hooks: string[]): Map<string, HookParts> {
+  return new Map(hooks.map(h => [h, { family: 'unknown', dispatched: 'unknown' }]))
+}
 
 type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; facts: Facts | null; residueSources?: number; note?: string }
 
@@ -360,7 +377,7 @@ function generate(b: Native): Obj {
     try { return b.decodeKoreLabelNative(k) } catch { return null }
   }
 
-  type Ledger = { id: string; group: string; family: string; construct: string; locator: string; entries: string[]; byTie: Record<string, number>; cases: number; texts: number; state: string; done: Obj }
+  type Ledger = { id: string; group: string; family: string; construct: string; locator: string; entries: string[]; byTie: Record<string, number>; detail?: Obj; cases: number; texts: number; state: string; done: Obj }
   const ledger: Ledger[] = []
   const tiedRows = new Map<string, string[]>(entries.map(e => [e.id, []]))
   const finish = (r: Omit<Ledger, 'cases' | 'texts' | 'state' | 'done'>, handState: string | undefined): Ledger => {
@@ -397,6 +414,69 @@ function generate(b: Native): Obj {
     attributeRows.push({ key, decoded: name, seenIn: seen.get(key)! as unknown as Json, entries: ids.length })
   }
 
+  // Hook rows: one per hook name the universe's compile declares (a sort's or symbol's hook{}("H"),
+  // whole), with its declarations and whether each carries `total` (an attribute key whose
+  // decoding is "total"). An entry is tied by the census's hook facts (a hook its own sentences
+  // declare or apply) or by a hand tie: a hook-value entry whose `hook = [..]` lists the name.
+  const isTotal = (s: Obj) => attributeKeys(s.attributes).some(k => decode(k) === 'total')
+  const declarationsOf = new Map<string, Obj[]>()
+  for (const s of universe.located) {
+    if (s.hook === undefined) continue
+    const d: Obj = { kind: String(s.sentence.tag), name: String(s.sentence.name), total: isTotal(s.sentence) }
+    declarationsOf.set(s.hook, [...(declarationsOf.get(s.hook) ?? []), d])
+  }
+  const hookNames = sorted(declarationsOf.keys())
+  const world = new Set(hand.world.hooks)
+  for (const h of world) if (!declarationsOf.has(h)) throw new Error(`ROWS.toml [world]: ${h} is no hook name of the universe's compile`)
+  const handHooks = new Map<string, Set<string>>()
+  for (const t of hand.hookValue) {
+    if (!entryIds.has(t.entry)) throw new Error(`ROWS.toml [[hookValue]]: ${t.entry} names no entry`)
+    if (handHooks.has(t.entry)) throw new Error(`ROWS.toml [[hookValue]]: two tables for ${t.entry}`)
+    handHooks.set(t.entry, new Set(t.hooks))
+  }
+  const hookTie = (h: string, e: Entry): string | null => {
+    if (e.facts && (e.facts.hooksDeclared.has(h) || e.facts.hooksApplied.has(h))) return 'census'
+    if (handHooks.get(e.id)?.has(h)) return 'hand'
+    return null
+  }
+  const tiesOf = (hooks: string[]) => {
+    const byTie: Record<string, number> = {}
+    const ids: string[] = []
+    for (const e of entries) {
+      const t = hooks.map(h => hookTie(h, e)).find(x => x !== null) ?? null
+      if (t === null) continue
+      ids.push(e.id)
+      byTie[t] = (byTie[t] ?? 0) + 1
+    }
+    return { ids, byTie }
+  }
+  const parts = hookParts(hookNames)
+  for (const h of hookNames) {
+    const { ids, byTie } = tiesOf([h])
+    const p = parts.get(h)!
+    ledger.push(finish({
+      id: `h:${h}`, group: 'hook', family: p.family, construct: h, locator: 'the universe compile', entries: ids, byTie,
+      detail: { dispatched: p.dispatched, class: world.has(h) ? 'W' : 'P', declarations: declarationsOf.get(h)! },
+    }, undefined))
+  }
+
+  // Declaration rows: one per sort the universe's compile declares, with its sort hook if any, tied
+  // as its hook's row is.
+  const sortDeclarations = universe.located.filter(s => s.sentence.tag === 'Sort')
+  for (const s of sortDeclarations) {
+    const name = String(s.sentence.name)
+    const { ids, byTie } = s.hook === undefined ? { ids: [], byTie: {} } : tiesOf([s.hook])
+    ledger.push(finish({
+      id: `d:${name}`, group: 'declaration', family: 'sort', construct: name, locator: `the universe compile, module ${s.module}`, entries: ids, byTie,
+      detail: { hook: s.hook ?? null },
+    }, undefined))
+  }
+  const rowIds = new Set<string>()
+  for (const r of ledger) {
+    if (rowIds.has(r.id)) throw new Error(`two ledger rows ${r.id}`)
+    rowIds.add(r.id)
+  }
+
   // The census.
   const census: Obj[] = entries.map(e => {
     const rec: Obj = { id: e.id, kind: e.kind, class: e.cls }
@@ -422,6 +502,10 @@ function generate(b: Native): Obj {
   const entriesWithNoRow = entries.filter(e => tiedRows.get(e.id)!.length === 0).map(e => ({ id: e.id, class: e.cls }))
   const rowsWithNoEntry = ledger.filter(r => r.entries.length === 0).map(r => r.id)
   const notSeparated = entries.filter(e => e.residueSources !== undefined && e.residueSources > 1).map(e => e.id)
+  const hookValueHooksWithNoRow = hand.hookValue.flatMap(t => t.hooks.filter(h => !declarationsOf.has(h)).map(h => ({ entry: t.entry, hook: h })))
+  const censusHooksWithNoRow = entries.flatMap(e => e.facts === null ? [] : sorted(new Set([...e.facts.hooksDeclared, ...e.facts.hooksApplied])).filter(h => !declarationsOf.has(h)).map(h => ({ entry: e.id, hook: h })))
+  const allDeclarations = [...declarationsOf.values()].flat()
+  const groupOf = new Map(ledger.map(r => [r.id, r.group]))
 
   const count = <T>(xs: T[], f: (x: T) => string) => {
     const m: Record<string, number> = {}
@@ -429,7 +513,7 @@ function generate(b: Native): Obj {
     return m
   }
   return {
-    n1: 'the universe ledger, slice 1: grammar, validity and attribute-key rows, the census tie and the uncovered list (n1/README.md)',
+    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, the census tie and the uncovered list; hook families pending (n1/README.md)',
     source: {
       pin: manifest.pin,
       universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
@@ -446,15 +530,34 @@ function generate(b: Native): Obj {
       entriesWithNoRow: entriesWithNoRow.length,
       rowsTied: ledger.length - rowsWithNoEntry.length,
       rowsWithNoEntry: rowsWithNoEntry.length,
+      rowsWithNoEntryByGroup: count(ledger.filter(r => r.entries.length === 0), r => r.group),
+      entriesTiedOnlyByHookRows: entries.filter(e => {
+        const rs = tiedRows.get(e.id)!
+        return rs.length > 0 && rs.every(id => groupOf.get(id) === 'hook' || groupOf.get(id) === 'declaration')
+      }).length,
       manualAttributesInNoText: manualMissing.length,
       notSeparated: notSeparated.length,
-      universe: { sentences: count(universe.located, s => String(s.sentence.tag)), hooks: new Set(universe.located.flatMap(s => s.hook === undefined ? [] : [s.hook])).size, attributeKeys: keyCounts(universe).size },
+      universe: { sentences: count(universe.located, s => String(s.sentence.tag)), hooks: hookNames.length, attributeKeys: keyCounts(universe).size },
+      hooks: {
+        names: hookNames.length,
+        declarations: allDeclarations.length,
+        declarationsByKind: count(allDeclarations, d => String(d.kind)),
+        totalDeclarations: allDeclarations.filter(d => d.total === true).length,
+        namesWithMoreThanOneDeclaration: hookNames.filter(h => declarationsOf.get(h)!.length > 1),
+        classes: count(hookNames, h => (world.has(h) ? 'W' : 'P')),
+        families: 'pending: keyed by hook namespace through the binding\'s hookParts, not yet on main (n1/README.md)',
+      },
+      sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
+      hookValueHooksWithNoRow: hookValueHooksWithNoRow.length,
+      censusHooksWithNoRow: censusHooksWithNoRow.length,
     },
     uncovered: {
       rowsWithNoEntry,
       entriesWithNoRow: entriesWithNoRow as unknown as Json,
       manualAttributesInNoText: manualMissing,
       notSeparated,
+      hookValueHooksWithNoRow,
+      censusHooksWithNoRow,
     },
     rows: ledger as unknown as Json,
     attributeKeys: attributeRows,

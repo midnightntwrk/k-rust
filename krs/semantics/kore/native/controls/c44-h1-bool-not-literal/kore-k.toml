@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c44-h1-bool-not-literal.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BOOL.Bool"), constants go and c of one argument at B, the
+#   one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))), and the rewrite
+#   axiom go => c(\dv{B}("True")).
+#   At c's argument. "True" is no literal of Bool: Bool's literals are its two tokens true and false
+#   (domains.md:1093-1094), and K's text gives a \dv of a Bool sort whose string is neither no
+#   denotation; the convention states nothing of it (kk:t405-hook-attribute reason (13); [ruling.kore]
+#   (3)'s sentences at Bool name "true" and "false" only). So no sentence states that \dv{B}("True")
+#   denotes one element, or any.
+#   The step. go is go's left side. The result restriction asks that the result c(\dv{B}("True")) denote
+#   one element (kk:t02-step-successors [ruling.kore] (3)). c's one-value axiom states that c at one
+#   element is one element; at an argument that may denote none it states nothing, and no other sentence
+#   says whether \dv{B}("True") denotes an element. So the one-value fact the step needs of the result is
+#   written nowhere, and no reading of an entry states it (native/HOOK-PLAN.md section 4 (a), "A \dv with
+#   no literal": the step's answers for a missing fact apply; README.md, "The step", Matching).
+#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+#   unstated: kk:t423-unstated-fact-conditional-end (7) rules that such a text has no end of the
+#   conditioned kind, and no entry rules what it has. No catalogue end is stated for this point, so the
+#   ticket stands until one is.
+
+[inputs]
+DEF = { "$file" = "c44-h1-bool-not-literal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C44-H1-BOOL-NOT-LITERAL"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

@@ -1,6 +1,7 @@
 # N1's hand rows (README.md beside this file): the grammar rows and the validity rows of the universe
 # ledger, written from haskell-backend/docs/kore-syntax.md (K 7.1.337), and the attribute names of
-# user_manual.md's Attribute Index. The attribute-key rows are not here: n1.ts generates them.
+# user_manual.md's Attribute Index; the W hook names and the hook-value entries' hand ties (at the
+# end). The attribute-key, hook and declaration rows are not here: n1.ts generates them.
 #
 # A row: `id`, `group` (grammar | validity), `family`, `construct` (a label, not a pattern),
 # `locator` (kore-syntax.md:LINES), and what ties entries to it:
@@ -608,3 +609,90 @@ internal = [
   "assoc", "comm", "digest", "idem", "unit", "userList", "predicate", "element", "bracketLabel",
   "injective", "internal", "cool", "heat",
 ]
+
+# The world-dependent (W) hooks, by name, whole: native/HOOK-PLAN.md section 4 (b) (INT), 6.1
+# (STRING) and 7 (FFI, TIMER and UNIFICATION as whole families; IO and KREFLECTION by operation).
+# Where section 7 classes a whole family W, its names are those its builtin file declares (ffi.md
+# :85-206, timer.md:7-9, unification.k:6-18); IO's and KREFLECTION's are domains.md:2524-2690 and
+# :2380-2391. Every hook name not here is P (stated-pure). n1.ts refuses a name that is no hook
+# name of the universe's compile.
+[world]
+locator = "krs/semantics/kore/native/HOOK-PLAN.md sections 4 (b), 6.1, 7"
+hooks = [
+  "INT.rand", "INT.srand",
+  "STRING.uuid",
+  "FFI.call", "FFI.call_variadic", "FFI.address", "FFI.alloc", "FFI.bytes_address", "FFI.free",
+  "FFI.read", "FFI.write",
+  "TIMER.timerStart", "TIMER.timerStop",
+  "UNIFICATION.renameVariables", "UNIFICATION.variables", "UNIFICATION.metaVariables",
+  "UNIFICATION.variablesMap", "UNIFICATION.rename", "UNIFICATION.freezeVariables",
+  "UNIFICATION.unifiable",
+  "IO.open", "IO.tell", "IO.seek", "IO.seekEnd", "IO.getc", "IO.read", "IO.putc", "IO.write",
+  "IO.close", "IO.lock", "IO.unlock", "IO.accept", "IO.shutdownWrite", "IO.time", "IO.system",
+  "IO.mkstemp", "IO.remove",
+  "KREFLECTION.configuration", "KREFLECTION.fresh", "KREFLECTION.getenv",
+  "KREFLECTION.kompiledDir", "KREFLECTION.argv",
+]
+
+# Hand ties of the hook rows: each hook-value entry (`form = "hook-value"`) and its `hook = [..]`,
+# a list of whole names (a single string where the entry writes one), transcribed from its
+# entry.toml [ruling], read with Read. No entry.toml is edited.
+[[hookValue]]
+entry = "t200-int-shift-log2"
+hooks = ["INT.shl", "INT.shr", "INT.log2"]
+
+[[hookValue]]
+entry = "t201-int-bitrange"
+hooks = ["INT.bitRange", "INT.signExtendBitRange"]
+
+[[hookValue]]
+entry = "t203-int-powmod"
+hooks = ["INT.powmod"]
+
+[[hookValue]]
+entry = "t205-set-inclusion-equal"
+hooks = ["SET.inclusion"]
+
+[[hookValue]]
+entry = "t31-int-division"
+hooks = ["INT.tdiv", "INT.tmod", "INT.ediv", "INT.emod"]
+
+[[hookValue]]
+entry = "t32-keq-ite"
+hooks = ["KEQUAL.eq", "KEQUAL.ne", "KEQUAL.ite"]
+
+[[hookValue]]
+entry = "t33-string-bool-compare"
+hooks = ["STRING.eq", "STRING.lt", "BOOL.eq"]
+
+[[hookValue]]
+entry = "t35-set-concat-overlap"
+hooks = ["SET.concat"]
+
+[[hookValue]]
+entry = "t36-map-concat"
+hooks = ["MAP.concat"]
+
+[[hookValue]]
+entry = "t37-map-lookup-missing"
+hooks = ["MAP.lookup"]
+
+[[hookValue]]
+entry = "t180-int2bytes-length"
+hooks = ["BYTES.int2bytes"]
+
+[[hookValue]]
+entry = "t247-float-round-integral"
+hooks = ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"]
+
+[[hookValue]]
+entry = "t449-memset-end-bound"
+hooks = ["BYTES.memset"]
+
+[[hookValue]]
+entry = "t452-int-bitwise-twos-complement"
+hooks = ["INT.not", "INT.and", "INT.xor", "INT.or"]
+
+[[hookValue]]
+entry = "t455-map-inclusion"
+hooks = ["MAP.inclusion"]

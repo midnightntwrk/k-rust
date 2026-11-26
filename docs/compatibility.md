@@ -4031,12 +4031,14 @@ The individual step exclusions retain the observed oracle mismatch separately fr
 ## Literal integer operations in solver queries
 
 The portable SMT translator reads nonnegative literal `Int` shifts as multiplication or floor division by a power of two, and literal bit ranges as floor division followed by a nonnegative remainder.
-It reads a finite nonnegative mask by projecting its maximal runs of set bits and adding their weighted values.
-For every signed integer `X` and finite nonnegative mask `M`, with `A = X &Int M`, it also reads `X |Int M` as `X +Int M -Int A` and `X xorInt M` as `X +Int M -Int 2 *Int A`, in either operand order.
-These identities use K's unbounded two's-complement integer meaning, including negative `X`; they introduce no machine width.
+It reads `X &Int M` for a literal mask `M` of either sign by projecting the maximal runs of set bits of `M` and adding their weighted values.
+The bits are the width-free two's-complement bits of the settled reading `kk:t452-int-bitwise-twos-complement`: from some index `n` on, every bit of `M` equals its sign.
+A nonnegative mask's runs all lie below `n`; a negative mask also has its sign run, which starts at `n` and reads `2^n *Int (X /Int 2^n)` with floor division, the bits of `X` from `n` on.
+For every signed integer `X` and literal mask `M`, with `A = X &Int M`, it also reads `X |Int M` as `X +Int M -Int A` and `X xorInt M` as `X +Int M -Int 2 *Int A`, in either operand order.
+These identities use K's unbounded two's-complement integer meaning, including negative `X` and negative `M`; they introduce no machine width.
 
-Shift amounts, bit-range offsets and lengths are limited to 4096 in this reading; a mask has at most 4096 bit positions and 64 set-bit runs.
-A larger or unsupported literal, a symbolic amount, a negative mask or an incompatible application sort keeps its ordinary scalar or opaque reading.
+Shift amounts, bit-range offsets and lengths are limited to 4096 in this reading; a mask's sign starts at index 4096 or below, and it has at most 64 set-bit runs, a negative mask's sign run counted.
+A larger or unsupported literal, a symbolic amount or an incompatible application sort keeps its ordinary scalar or opaque reading.
 These limits bound translation work and output; they do not make an operation mathematically undefined.
 Repeated projections share a composite operand rather than duplicate its translated expression.
 

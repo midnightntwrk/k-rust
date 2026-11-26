@@ -10,10 +10,10 @@ Its consumers are KCore's must-be-complete set (K7 and K9) and family 1 of HP an
 ## Source
 
 - **Text of record:** native/kompiled.toml's current row: the one row with id `kore-k` whose key is the file's top-level `current`. The table may also hold rows of earlier kore.k builds that a consumer pins by key; n3.ts reads none of them. N3.json's `source` records `selected = "current"`, the pin, the key and the definition's sha256.
-  Since H0b's Addendum 1 (2026-11-26) that is pin `k-7.1.337-4a46d1231473`, key `dc17e60f7362346a9dfb1dda5ec4725e00afded824d9974831f7847b39eaa969` (before it, H0b's `62c99a87…`, H0's `1cfedcbb…`, and L0-K9's `90a4c0e3…`).
+  Since H1 (2026-11-27) that is pin `k-7.1.337-4a46d1231473`, key `53a8db6e382770f4f878c6c0192104ad1fd81ec2f973a80163b57eacec3f2e45` (before it, H0b Addendum 1's `dc17e60f…`, H0b's `62c99a87…`, H0's `1cfedcbb…`, and L0-K9's `90a4c0e3…`).
 - **Where it is read:** the reference kompile's `kompiled/definition.kore` in the kompiled cache, at `<root>/<pin>/<key>/`.
   `<root>` is the cache root, resolved as tools/excerpt.ts resolves it; `KK_KOMPILED` moves it.
-- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`25cc009b…`).
+- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`7bedca04…`).
 - **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` was cut from the earlier key `3058e50c…` (definition sha256 `f4364403…`), whose row the table keeps; it follows that key until KCore re-cuts it.
   N3 does not check the fixture: that it matches its row is KCore's check (`check-kk.sh`), so a KCore re-cut never turns N3's `--check` red.
 - **A new build:** when a new kore.k build becomes the current row, `--check` fails until `N3.json` is regenerated.
@@ -63,7 +63,7 @@ Deciding "from kore.k" from that string would mean matching an attribute string,
 So sentences are grouped by the exact string, used only as an opaque key. Groups are numbered by first appearance, with 0 for no Source.
 The strings are never written out, because they hold host paths.
 N3 does not say which group is kore.k's.
-The counts identify it: on key `dc17e60f…`, group 4 is the one with 543 symbols and 1149 axioms (542 and 1147 on `62c99a87…`, 503 and 1077 on `1cfedcbb…`, 484 and 1040 on `90a4c0e3…`, 483 and 1039 on `3058e50c…`).
+The counts identify it: on key `53a8db6e…`, group 4 is the one with 586 symbols and 1266 axioms (543 and 1149 on `dc17e60f…`, 542 and 1147 on `62c99a87…`, 503 and 1077 on `1cfedcbb…`, 484 and 1040 on `90a4c0e3…`, 483 and 1039 on `3058e50c…`).
 A field such as the Source path, or the file a sentence's Source names, would let N3 name the group.
 
 ## Cross-check against the survey (key 3058e50c…)
@@ -82,5 +82,7 @@ On key `1cfedcbb…` (H0: kore.k's section 9, INT.add on two Int literals) KORE-
 On key `62c99a87…` (H0b: kore.k's section 10, one ticket per construct and the gate's walk) KORE-NATIVE holds 100 sorts, 935 symbols and 3240 axioms, and the whole definition 102, 939 and 3243. Group 4 has 542 symbols and 1147 axioms. The hook counts are unchanged: 122 hook strings on 8 hooked sorts and 114 hooked symbols, of which group 4's axioms apply 50 hook strings and 44 hooked symbols.
 
 On key `dc17e60f…` (H0b's Addendum 1: `priorityText` guarded, `priorityEsc`) KORE-NATIVE holds 100 sorts, 936 symbols and 3243 axioms, and the whole definition 102, 940 and 3246. Group 4 has 543 symbols and 1149 axioms. The hook counts are unchanged.
+
+On key `53a8db6e…` (H1: kore.k's sections 9 and 11, the total INT and BOOL hooks, a `\dv` of Int or Bool as a value, the literal facts) KORE-NATIVE holds 104 sorts, 987 symbols and 3446 axioms, and the whole definition 106, 991 and 3449. Group 4 has 586 symbols and 1266 axioms. The definition still declares 122 hook strings on 8 hooked sorts and 114 hooked symbols; group 4's axioms now apply 63 hook strings (50 before), 57 hooked symbols (44 before) and 6 hooked sorts: the INT and BOOL operations kore.k's hook table applies.
 
 N3 gives no per-family hook tallies: a hook's family is not a binding field.
