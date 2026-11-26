@@ -15,8 +15,8 @@
 # It prints one line per check and exits 1 when any check fails, 2 when a build fails.
 #
 # n3 and n1 read the reference kompiles of the catalogue, of native kore.k and of N1's universe
-# from the kompiled caches (KK_KOMPILED, by default /artifacts/kk-kompiled, and KK_KOMPILED_N1),
-# which no commit holds; a missing or mismatched cache entry fails them (their READMEs). Nothing
+# from the kompiled caches (KK_KOMPILED and KK_KOMPILED_N1, defaults in their READMEs), which no
+# commit holds; a missing or mismatched cache entry fails them (their READMEs). Nothing
 # here runs reference K.
 #
 # KRUST_GATE_Z3 selects how both builds acquire Z3, as for the other gates: gh-release (the
