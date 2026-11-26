@@ -701,7 +701,10 @@ fn a_term_read_as_a_predicate_at_an_unhooked_sort_bool_is_its_equality_with_true
     );
     // The message names the cause: the sort has no domain values, so no `true` to compare with.
     let message = error.to_string();
-    assert!(message.contains("SortBool{} has no domain values"), "{message}");
+    assert!(
+        message.contains("SortBool{} has no domain values"),
+        "{message}"
+    );
     assert!(
         message.contains("there is no value true to compare the term with"),
         "{message}"
