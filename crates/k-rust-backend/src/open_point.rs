@@ -364,6 +364,11 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t445-bytes2int-empty",
         choice: Choice::Default("zero"),
     },
+    Parameter {
+        name: "replaceat-end-bound",
+        entry: "kk:t178-replaceat-end-bound",
+        choice: Choice::Default("description"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
