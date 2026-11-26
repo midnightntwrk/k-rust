@@ -28,6 +28,8 @@ Files of an entry:
 | `pgm.kore`, `kore.pgm`, `symbols.json` | `tools/case.py`, cases only | the initial term's KORE, the encoded program for `kore.k`, and the encoder's numbering |
 | `case.toml` | `tools/expect.py`, cases only | the kink case document: the program `kore.pgm` and `[expect] ends`, the ends of `kore.k`'s run the ruling admits (`ruling_canonical`, by `symbols.json`, and at an unsettled case each refusal whose reason names the open point of an unsettled entry it rests on) |
 
+A whole kompiled text an entry tracks (a definition a K tool wrote, such as c131's `definition.kompile-7.1.337-haskell.kore` and `definition.krust.kore`) is committed only in the form `krs-gate kore-canonicalize --source-root <dir> INPUT OUTPUT` writes, `<dir>` the directory the tool compiled the text in (for kompile, the fixed run directory of `kompiled.toml`'s header). In that form each `Source` attribute names `SOURCE-ROOT/<path below dir>` or K's own `NIX-STORE/<path below the store object>`; the command refuses a text with any other `Source` path, so the committed text names no host path; and its sentences are in the command's canonical order. The sha256 an entry records for such a text is that of the canonical text, and a note names the command. The canonical form is a rewrite of metadata and order only: `krs-gate kore-compare` reads it as it reads the text the tool wrote.
+
 
 ## 2. `entry.toml`
 
