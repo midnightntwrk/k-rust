@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c37-t425-ends-differ.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+#   owise{}() and priority{}("40"); e2, f(X0) = c where X0 is a, with priority{}("50"); the rewrite
+#   axiom d => f(a). Each constant denotes one element, and no two share one; e stands in no axiom
+#   but those facts. It is c8-t425-ends-agree's text without the rewrite axioms b => e and c => e,
+#   and kk:t425-eq-owise-beside-another-priority's text, its equations and its rewrite axiom.
+#   e1's form. owise{}() beside one priority attribute stating one number, 40, other than 200:
+#   kk:t425-eq-owise-beside-another-priority's form ([ruling.kore], "The form"), its candidates the
+#   stated numbers, 40 and 200 among them where owise{}() stands. It is not the form of two or more
+#   priority attributes (c9-t425-two-priorities), which t425 also covers.
+#   The point bears at f(a). e2 has 50 (kk:t12-eq-priority-owise [ruling.kore]: the number read from
+#   the marks as kk:t02-step-successors [ruling.kore] (1) reads a rule's, 50 for neither mark), a
+#   number in [40, 200], and its premise, X0 is a, holds together with e1's at a: t425's "Where it
+#   bears" is met at the application f(a), which the run reads at d's one step.
+#   The end. Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, as
+#   t425's two readings state: with 40 (priority-attribute), e1 is unchanged and restricts e2 at a,
+#   so f(a) = b; with 200 (priority-owise), e2 is unchanged and restricts e1 at a, so f(a) = c. Under
+#   kk:t02-step-successors's conventions, d steps to the element f(a) denotes, so to b under 40 and to
+#   c under 200. b and c have no successor, no rewrite axiom's left side holding either
+#   (kk:t06-final-configuration). The two candidates give the ends {b} and {c}, and b and c are apart
+#   (stated), so the ends differ: the end is t425's open point,
+#   open("kk:t425-eq-owise-beside-another-priority") (../SCHEMA.md 2.3, `open`).
+#   What this control tells. It is the case c8-t425-ends-agree's "What this control tells" contrasts
+#   with: the same point with the same values at f(a), and no later step that joins them, so the
+#   readings' ends differ and the point is open. It is the shape of an owise equation with one
+#   priority N other than 200 beside an overlapping sibling of a number between N and 200.
+
+[inputs]
+DEF = { "$file" = "c37-t425-ends-differ.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C37-T425-ENDS-DIFFER"
+
+[expect]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\")))" } }]

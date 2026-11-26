@@ -1,0 +1,61 @@
+# The premises the mutations of MUTATIONS.toml break, as data (k-rust-a8's ruling, 2026-11-27),
+# checked by tools/premises.ts (README.md, "The kink flow"). A premise is a ruling kore.k reads;
+# MUTATIONS.toml's header states each in prose. kink-flow's reader of MUTATIONS.toml admits no key
+# but its own, so the fields are kept here, keyed by mutation id. The `[premise: ..]` tag at the end
+# of a mutation's `misunderstanding` is commentary only, and no tool reads it.
+
+# The declared premises, in MUTATIONS.toml's header order.
+premises = ["validity", "t413", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks"]
+
+# A premise no mutation breaks, with the reason it is exempt. None: every premise is broken.
+[exempt]
+
+# Each mutation of MUTATIONS.toml, by id, in its order, and the premises it breaks.
+[mutations]
+validity-unchecked = ["validity"]
+validity-1b-count-unchecked = ["validity"]
+validity-1a-unchecked = ["validity"]
+validity-2-unchecked = ["validity"]
+validity-4-unchecked = ["validity"]
+names-unchecked = ["validity"]
+bindings-unchecked = ["validity"]
+imports-unchecked = ["validity"]
+declaration-scope-unchecked = ["validity"]
+undeclared-use-unchecked = ["validity"]
+alias-unchecked = ["validity"]
+inj-subsort-required = ["t413"]
+equals-axiom-refused = ["t413"]
+priority-compared-as-text = ["numbers"]
+priority-leading-zero-unread = ["numbers"]
+rule-priority-ignored = ["numbers"]
+priority-duplicate-is-clash = ["numbers"]
+final-stutters = ["final"]
+priority-smaller-wins = ["t410"]
+priority-larger-wins = ["t410"]
+owise-pair-has-attribute-number = ["t424"]
+owise-pair-has-200 = ["t424"]
+owise-200-not-a-candidate-beside-two = ["t424"]
+opens-wherever-the-form-stands = ["t409", "t410", "t424"]
+eq-restriction-ignored = ["equations"]
+eq-owise-last = ["equations"]
+eq-larger-number-first = ["equations"]
+eq-owise-premise-dropped = ["equations"]
+eq-priority-attribute-taken = ["ends"]
+eq-priority-owise-taken = ["ends"]
+open-wherever-a-parameter-forks = ["ends"]
+eq-false-ensures-unblocks = ["equations"]
+eq-closure-none-taken = ["ends"]
+eq-simplification-read = ["equations"]
+eq-nonexec-in-order = ["ends"]
+eq-undefined-premise-holds = ["equations"]
+start-not-evaluated = ["equations"]
+t03-applied-blocks-taken = ["ends"]
+eq-self-application-is-cycle = ["equations"]
+eq-equality-not-read = ["equations"]
+unnamed-value-uninspected = ["silent"]
+unnamed-value-without-one-value-fact = ["silent"]
+match-keeps-first-ticket = ["commute"]
+and-keeps-first-ticket = ["commute"]
+int-value-signed-spelling = ["hooks"]
+int-literal-plus-unread = ["hooks"]
+int-literal-minus-unread = ["hooks"]
