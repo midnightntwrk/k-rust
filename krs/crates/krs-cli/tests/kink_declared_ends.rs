@@ -645,14 +645,14 @@ fn subject(name: &str, mode: &str, omits: &str, views: &str) -> String {
     )
 }
 
-/// The projections the checks compare under: acceptance, every observable cell of an end, and
-/// the cell `n`.
+/// The projections the checks compare under: acceptance, and the cell `n` of an end. (A
+/// projection without `compare` compares every observable cell, `k` among them, which every
+/// implementation here omits.)
 const PROJECTIONS: &str = "[[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n\
-     [[projection]]\nname = \"whole\"\n\n[[projection]]\nname = \"n\"\ncompare = [\"n\"]\n\n";
+     [[projection]]\nname = \"n\"\ncompare = [\"n\"]\n\n";
 
-/// Views of the acceptance projection, of the whole end, and of `n`.
+/// Views of the acceptance projection and of `n`.
 const ACCEPTS: &str = "{ projection = \"accepts\" }";
-const WHOLE: &str = "{ projection = \"whole\" }";
 const N: &str = "{ projection = \"n\" }";
 
 /// A `[[check]]` `name` of `subjects` (as written) under `projection`.
@@ -667,7 +667,7 @@ fn check(name: &str, projection: &str, subjects: &str) -> String {
 /// `first` under each projection it has a view of, and the specification, `first` and `off`
 /// compared under `n`.
 fn checks() -> String {
-    let all = format!("{ACCEPTS}, {WHOLE}, {N}");
+    let all = format!("{ACCEPTS}, {N}");
     [
         PROJECTIONS.to_owned(),
         subject("first", "rejects", "[\"k\"]", &all),
@@ -675,10 +675,9 @@ fn checks() -> String {
         subject("off", "off", "[\"k\"]", &all),
         subject("reason", "wrong-reason", "[\"k\"]", ACCEPTS),
         check("same-accepts", "accepts", "[\"first\", \"same\"]"),
-        check("same-whole", "whole", "[\"first\", \"same\"]"),
         check("same-n", "n", "[\"first\", \"same\"]"),
         check("off-accepts", "accepts", "[\"first\", \"off\"]"),
-        check("off-whole", "whole", "[\"first\", \"off\"]"),
+        check("off-n", "n", "[\"first\", \"off\"]"),
         check("reason-accepts", "accepts", "[\"first\", \"reason\"]"),
         check("legs", "n", "[\"specification\", \"first\", \"off\"]"),
     ]
@@ -721,7 +720,7 @@ fn compare_compares_the_answers_of_a_check() {
     let document = json_of(&output);
 
     for case in ["halt", "trap"] {
-        for name in ["same-accepts", "same-whole", "same-n"] {
+        for name in ["same-accepts", "same-n"] {
             let row = check_row(&document, name, case);
             assert_eq!(row["verdict"], "holds", "{row:#}");
             assert_eq!(classes(row), json!([["first", "same"]]), "{row:#}");
@@ -741,7 +740,7 @@ fn compare_compares_the_answers_of_a_check() {
         check_row(&document, "off-accepts", "halt")["verdict"],
         "holds"
     );
-    let cell = check_row(&document, "off-whole", "halt");
+    let cell = check_row(&document, "off-n", "halt");
     assert_eq!(cell["verdict"], "does-not-hold", "{cell:#}");
     assert_eq!(cell["status"], 1, "{cell:#}");
     let difference = &cell["detail"]["difference"];
@@ -793,7 +792,7 @@ fn compare_compares_the_answers_of_a_check() {
     let record = package.read("kink/kink.lock");
     assert!(
         record.contains(
-            "[[compare.check]]\ncheck = \"off-whole\"\nprogram = \"cases/halt.toml\"\nverdict = \
+            "[[compare.check]]\ncheck = \"off-n\"\nprogram = \"cases/halt.toml\"\nverdict = \
              \"does-not-hold\"\nclasses = [[\"first\"], [\"off\"]]\n"
         ),
         "{record}"
@@ -882,12 +881,12 @@ fn files_under(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 /// in the cache (`.kink-flow/implementation-answers/`): no case file, no record.
 #[test]
 fn admit_compares_a_candidate_and_writes_only_the_answers() {
-    let views = format!("{ACCEPTS}, {WHOLE}");
+    let views = format!("{ACCEPTS}, {N}");
     let implementations = [
         PROJECTIONS.to_owned(),
         subject("first", "rejects", "[\"k\"]", &views),
         subject("off", "off", "[\"k\"]", &views),
-        check("off-whole", "whole", "[\"first\", \"off\"]"),
+        check("off-n", "n", "[\"first\", \"off\"]"),
     ]
     .concat();
     let package = Package::with_implementations(&CASES[..2], &implementations, None);
@@ -912,14 +911,14 @@ fn admit_compares_a_candidate_and_writes_only_the_answers() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|entry| entry["view"] == "whole")
+        .find(|entry| entry["view"] == "n")
         .unwrap_or_else(|| panic!("{row:#}"));
     assert_eq!(whole["verdict"], "different", "{row:#}");
     let disagreed = compare["checks"]
         .as_array()
         .unwrap_or_else(|| panic!("{candidate:#}"))
         .iter()
-        .find(|row| row["check"] == "off-whole")
+        .find(|row| row["check"] == "off-n")
         .unwrap_or_else(|| panic!("{candidate:#}"));
     assert_eq!(disagreed["verdict"], "does-not-hold", "{disagreed:#}");
 
