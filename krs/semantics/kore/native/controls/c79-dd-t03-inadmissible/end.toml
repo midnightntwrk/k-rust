@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c79-dd-t03-inadmissible (README.md, "Controls";
+# DD-S1): the module whose theory is read, the end, the hypotheses, and the argument for it.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts refuses its hypotheses
+# (READINGS_INADMISSIBLE) and writes no kore-k.toml beside it: it is no program of the flow, and
+# `--check` fails if a kore-k.toml stands beside it, if its readings become admissible, or if its
+# end is another.
+module = "C12-T03-FALSE-ENSURES"
+readings = ["kk:t03-applied-rule-blocks#applied-blocks", "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+argument = '''
+The text is c12-t03-false-ensures's, byte for byte, with its start d. Its `readings` name both of
+kk:t03-applied-rule-blocks's [[reading]]s, which native/READINGS.toml gives the one open point
+t03-applied-rule-blocks. An assignment holds at most one reading per open point (a8 with KCore,
+2026-11-27): one run takes one assignment, and the two readings give d different ends ({} and {d},
+c75 and c76), so no run is both. The input is refused as an input error, with the ticket
+KK-READINGS-INADMISSIBLE: it is not run and no end of the text is taken. kore.k answers the same
+ticket where such a $READINGS reaches it (section 14), before reading the text.
+'''
+
+[end]
+unsupported = "KK-READINGS-INADMISSIBLE"

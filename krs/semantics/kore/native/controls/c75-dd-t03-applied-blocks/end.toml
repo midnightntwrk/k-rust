@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c75-dd-t03-applied-blocks (README.md, "Controls";
+# DD-S1): the module whose theory is read, the end, the hypotheses it is taken under, and the
+# argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C12-T03-FALSE-ENSURES"
+readings = ["kk:t03-applied-rule-blocks#applied-blocks"]
+argument = '''
+The text is c12-t03-false-ensures's, byte for byte, with its start d; its strict end is t03's
+open point, open("kk:t03-applied-rule-blocks"), argued in c12's end.toml. Here it is taken under
+the hypothesis kk:t03-applied-rule-blocks#applied-blocks (`readings`): of that entry's two
+[[reading]]s, applied-blocks is assumed, and nothing else.
+The value of f(a). As in c12: e (number 50) applies at a and its ensures a = b is false, so its
+right side denotes nothing (kk:t15-eq-ensures, reason (2)); e applied, so it restricts e' (200) at a
+(reason (3)). So f(a) denotes nothing.
+The step at d. The one rule d => f(a) has a left side that holds d and a right side with no value:
+kk:t03-applied-rule-blocks's point. Under applied-blocks, whether a rule applies is decided by its
+left side and its requires (t03's [[reading]] applied-blocks, statement; user_manual.md:1156-1157):
+the rule applies at d and gives it no successor. A rule applies to d, so d is no final
+configuration (kk:t06-final-configuration; ../SCHEMA.md 2.3: a final configuration is one no rule
+applies to). No other configuration is reached.
+The end under that hypothesis is {}: done of the empty set. No other entry's reading is met.
+'''
+
+[end]
+finals = []

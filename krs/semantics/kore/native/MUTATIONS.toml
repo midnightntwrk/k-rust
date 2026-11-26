@@ -65,6 +65,10 @@
 #     "true" and "false" alone, and any other \dv text has no denotation; a value is written back in
 #     its one spelling, Int2String's (kk:t405-hook-attribute [ruling] (A), [ruling.kore] (2) and (3),
 #     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1")
+#   readings: a hypothesis kk:<entry>#<reading> in $READINGS assumes that reading of the entry's
+#     open point: the run takes it there and does not fork on it; a point no hypothesis names
+#     forks as in the strict run, and no hypothesis gives the strict answer (kore.k section 14;
+#     README.md, "The interface", (a), (b) and (d); DD-S1)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -540,3 +544,25 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
   file = "kore.k"
   find = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)'''
   replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
+
+# --- readings (DD-S1) ----------------------------------------------------------------------
+
+[[mutation]]
+id = "dd-assume-ignored"
+misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 forks as the strict run does and c12's text ends open(kk:t03-applied-rule-blocks) under it (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks and c76-dd-t03-rhs-not-block kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)'''
+  replace = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns)) => hypsMap(.List, .Map)'''
+
+[[mutation]]
+id = "dd-assume-t03-swapped"
+misunderstanding = "kk:t03-applied-rule-blocks's two readings are swapped: applied-blocks fixes the rule as tried and failed, and undefined-rhs-does-not-block as applied (against t03's [[reading]]s: under applied-blocks whether a rule applies is decided by its left side and requires, so it applies and blocks). native/controls/c75-dd-t03-applied-blocks and c76-dd-t03-rhs-not-block kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => true requires T ==String hypAppliedBlocks()'''
+  replace = '''rule hypReading(T) => false requires T ==String hypAppliedBlocks()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => false requires T ==String hypRhsNoBlock()'''
+  replace = '''rule hypReading(T) => true requires T ==String hypRhsNoBlock()'''
