@@ -66,6 +66,17 @@ The table follows the original 88.
 | (ii) Model of `Spec.specFull` constructed | 0 | The inline identity equation `f(X) = X`, by `SingletonFunctionModel.identity_model` |
 | (iii) Consistency not shown | 83, all still accepted | |
 
+**tieCheck acceptance does not certify a model of `specFull ∪ readings` (K2 pending).** The no-model
+detection (`NoModelCheck.conflictScope?`) recognises the contradictions above by their shape and is
+incomplete: test/K2RiskBottom.lean appends `axiom{} \bottom{S}()` to t105's text, proves that theory
+has no model under any readings (`bottom_noModel`), and shows `conflictScope?` clear on it
+(`bottom_conflict_clear`); the reader refuses the text (`axiomShape`, `bottom_reader_tie_refused`),
+but `tieCheck` given the original semantics returns true. test/K2RiskCellSet.lean proves
+kk:t207-hook-result-sort's dedup and hook-carries contradict at any realized cell singleton
+(`noModel_of_singleton`); tieCheck does not take the hook readings, so nothing excludes choosing
+both. An accepted text in class (iii) may therefore have no model, and its claims are then vacuous.
+At main 1f71ac473 the census accepts 91 of 201 (171 read); the table above is L32's.
+
 `NoModelCheck.contradiction_noModel` proves the specFull rejections sound. For t190 the
 written functional axiom demands a value of f even at −1, where the ensures
 condition is false. For t191 the function bound conflicts with two distinct
