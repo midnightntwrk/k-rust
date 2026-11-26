@@ -2510,6 +2510,11 @@ pub(crate) fn declared_total() -> bool {
 /// which leaves the application unevaluated with its definedness unknown); work that must hold
 /// in every reading leaves the application unevaluated with its definedness unknown; a strict
 /// run stops there ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`).
+/// An Explore run takes the reading its assignment gives the parameter (`readings`, as
+/// [`crate::open_point::chosen_reading`] gives it there), or stops where it assigns none; where
+/// the reading taken states nothing here (`outcome` is `None`), that is a gap of the run
+/// (`open_point::note_unanswered`), and the application is left as work that holds in every
+/// reading leaves it.
 ///
 /// At a symbol the definition declares `total` ([`declared_total`]), where the readings the
 /// choice takes give the application no value (`outcome` is `\bottom`): the declaration states
@@ -2519,7 +2524,9 @@ pub(crate) fn declared_total() -> bool {
 /// step depends on the parameter there. No reading is taken or recorded, and nothing stops, in
 /// every reading mode and scope; the point is not answered. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
-/// the point is answered as above.
+/// the point is answered as above. Under an Explore assignment of a reading that gives no value
+/// here, the declaration excludes the assigned reading: a gap of the run
+/// ([`crate::open_point::GapCause::ExcludedByTotal`]), with the same conclusion.
 fn at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[Option<&'static str>],
@@ -2530,6 +2537,9 @@ fn at_open_point(
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(BuiltinResult::Bottom(_)) = outcome {
+            // An Explore assignment of that reading is excluded here, which a comparison of the
+            // readings' ends does not yet read: it is a gap.
+            crate::open_point::note_gap(point, crate::open_point::GapCause::ExcludedByTotal);
             return Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: format!(
@@ -2560,7 +2570,11 @@ fn answered_at_open_point(
         })
     };
     match crate::open_point::answer_readings(point, readings) {
-        crate::open_point::Answer::Read => Ok(outcome().unwrap_or_else(unknown)),
+        crate::open_point::Answer::Read => Ok(outcome().unwrap_or_else(|| {
+            // Under an Explore assignment the reading it gives computes nothing here.
+            crate::open_point::note_unanswered(point);
+            unknown()
+        })),
         crate::open_point::Answer::Withhold => Ok(unknown()),
         crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
             point,
@@ -5200,6 +5214,9 @@ mod tests {
                         "{}: {result:?}",
                         case(hook, &arguments)
                     ),
+                    crate::open_point::ReadingMode::Explore(_) => {
+                        unreachable!("not among the modes tried")
+                    }
                 }
             }
         }
