@@ -124,16 +124,16 @@ mode=${1:-final}
 request=$(cat)
 n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
 if [ "$mode" = crash ]; then echo "fake: crashed" >&2; exit 3; fi
-if [ "$mode" = off ]; then printf '{"end":"final","cells":{"n":%s}}\n' "$((n + 1))"; exit 0; fi
+if [ "$mode" = off ]; then printf '{"end":"final","readings":[],"cells":{"n":%s}}\n' "$((n + 1))"; exit 0; fi
 if [ "$mode" = final ] || [ "$n" -le 0 ]; then
-  printf '{"end":"final","cells":{"n":%s}}\n' "$n"; exit 0
+  printf '{"end":"final","readings":[],"cells":{"n":%s}}\n' "$n"; exit 0
 fi
 case "$mode:$n" in
-  rejects:1) printf '{"end":"rejected","message":"trap at %s","refused":{"end":"crate::trapped","reason":1}}\n' "$n";;
-  wrong-reason:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":2}}\n';;
-  misnamed:1) printf '{"end":"rejected","refused":{"end":"crate::halted"}}\n';;
-  call:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":{"$call":{"Same":{"x":1}}}}}\n';;
-  *) printf '{"end":"rejected","message":"no rule for %s"}\n' "$n";;
+  rejects:1) printf '{"end":"rejected","readings":[],"message":"trap at %s","refused":{"end":"crate::trapped","reason":1}}\n' "$n";;
+  wrong-reason:1) printf '{"end":"rejected","readings":[],"refused":{"end":"crate::trapped","reason":2}}\n';;
+  misnamed:1) printf '{"end":"rejected","readings":[],"refused":{"end":"crate::halted"}}\n';;
+  call:1) printf '{"end":"rejected","readings":[],"refused":{"end":"crate::trapped","reason":{"$call":{"Same":{"x":1}}}}}\n';;
+  *) printf '{"end":"rejected","readings":[],"message":"no rule for %s"}\n' "$n";;
 esac
 "#;
 
@@ -1185,13 +1185,13 @@ request=$(cat)
 printf '%s\n' "$request" >> requests.log
 n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
 if [ "$n" -le 0 ]; then
-  printf '{"end":"final","cells":{"n":%s},"metrics":{"steps":1}}\n' "$n"
+  printf '{"end":"final","readings":[],"cells":{"n":%s},"metrics":{"steps":1}}\n' "$n"
 else
-  printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":1},"metrics":{"steps":2}}\n'
+  printf '{"end":"rejected","readings":[],"refused":{"end":"crate::trapped","reason":1},"metrics":{"steps":2}}\n'
 fi
 "#;
 
-/// Reply W5 (6b): a `kink-implementation/5` request carries `observe` only for a trace view, so an
+/// Reply W5 (6b): a `kink-implementation/6` request carries `observe` only for a trace view, so an
 /// implementation that declares none is never asked for a trace, even in a flow that declares
 /// `[observe]`, and its answers, which state no `observations`, are read and compared under its
 /// end, acceptance and metric views. A request names no program.
@@ -1226,7 +1226,7 @@ fn an_answer_with_no_trace_view_states_no_observations() {
         .collect::<Vec<_>>();
     assert_eq!(requests.len(), 2, "{requests:#?}");
     for request in &requests {
-        assert_eq!(request["protocol"], "kink-implementation/5", "{request:#}");
+        assert_eq!(request["protocol"], "kink-implementation/6", "{request:#}");
         assert_eq!(request.get("observe"), None, "{request:#}");
         assert_eq!(request.get("program"), None, "{request:#}");
     }
