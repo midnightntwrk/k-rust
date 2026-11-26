@@ -523,15 +523,17 @@ fn a_pattern_target_is_matched_with_its_requires() {
 
 #[test]
 fn a_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
-    // `Set2List` of a two-element set lists it in an order the definition leaves open; the
-    // execution-mode match reads k-rust's order, and the proof-mode match does not decide. The
-    // leaf itself (`listKeys(1, 1)`, one key) carries no mark.
+    // `Base2String(255, 16)` writes its letter digits in a case the definition leaves to the
+    // backend (`letter-case`), and its length is 2 in either case: the execution-mode match
+    // reads k-rust's `ff` and matches, and the proof-mode match does not decide. The leaf itself
+    // (`listKeys(1, 1)`, one key) carries no mark.
+    // Moved off `Set2List`'s order of two items: an open point, withheld in both match modes.
     let result = chosen().run_with(
         "listKeys(1, 1)",
         &CaseOptions::default(),
         &TargetNeeds::default(),
         &[
-            "<out> L </out> requires size(Set2List(List2Set(L ListItem(2)))) ==Int 2",
+            "<out> L </out> requires lengthString(Base2String(size(L) +Int 254, 16)) ==Int 2",
             "<out> L </out> requires size(L) ==Int 1",
         ],
     );
@@ -1290,17 +1292,19 @@ fn the_class_names_and_key_order_are_fixed() {
 
 #[test]
 fn a_no_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
-    // Review B1: `Set2List` of `{1, 2}` lists its items in an order the definition leaves
-    // open. Whichever order the target names, one mode decides and the other does not, so
-    // neither direction may give `NotMatched` (a `miss`) or `Matched`.
+    // Review B1: `Base2String(255, 16)` is `ff` or `FF`, a letter case the definition leaves to
+    // the backend. Whichever case the target names, execution mode decides (k-rust writes `ff`:
+    // `FF` is refuted, `ff` matched) and proof mode does not, so neither direction may give
+    // `NotMatched` (a `miss`) or `Matched`.
+    // Moved off `Set2List`'s order of two items: an open point, withheld in both match modes.
     for options in budgets() {
         let result = chosen().run_with(
             "listKeys(1, 1)",
             &options,
             &TargetNeeds::default(),
             &[
-                "<out> L </out> requires {Set2List(List2Set(L ListItem(2))) [ 0 ]}:>Int ==Int 2",
-                "<out> L </out> requires {Set2List(List2Set(L ListItem(2))) [ 0 ]}:>Int ==Int 1",
+                "<out> L </out> requires Base2String(size(L) +Int 254, 16) ==String \"FF\"",
+                "<out> L </out> requires Base2String(size(L) +Int 254, 16) ==String \"ff\"",
             ],
         );
         let leaf = only_leaf(&result);
@@ -1361,33 +1365,28 @@ fn a_leaf_of_an_initial_configuration_defined_only_under_obligations_is_undecide
 #[test]
 fn run_facts_on_no_leaf_are_found() {
     use k_rust::backend::{BackendDiagnosticOutput, ChosenValueOutput};
-    let chosen = |hook: &str| ChosenValueOutput {
+    let chosen = |hook: &str, class: &str| ChosenValueOutput {
         hook: hook.to_owned(),
-        class: "order".to_owned(),
+        class: class.to_owned(),
     };
-    let mark = |hook: &str| BackendDiagnosticOutput::<KorePattern>::ImplementationChosenValue {
-        hook: hook.to_owned(),
-        class: "order".to_owned(),
+    let mark = |hook: &str, class: &str| {
+        BackendDiagnosticOutput::<KorePattern>::ImplementationChosenValue {
+            hook: hook.to_owned(),
+            class: class.to_owned(),
+        }
     };
+    let letter_case = || chosen("STRING.base2string", "letter-case");
     let none: [BackendDiagnosticOutput<KorePattern>; 0] = [];
     assert!(!run::facts_off_leaves(&[], &[], || none.iter()));
-    let on_a_leaf = [mark("MAP.keys_list")];
-    assert!(!run::facts_off_leaves(
-        &[chosen("MAP.keys_list")],
+    let on_a_leaf = [mark("STRING.base2string", "letter-case")];
+    assert!(!run::facts_off_leaves(&[letter_case()], &[], || on_a_leaf.iter()));
+    // A vanished candidate read `STRING.substr` outside its domain; no leaf carries it.
+    assert!(run::facts_off_leaves(
+        &[letter_case(), chosen("STRING.substr", "outside-domain")],
         &[],
         || on_a_leaf.iter()
     ));
-    // A vanished candidate read `SET.set2list`; no leaf carries it.
-    assert!(run::facts_off_leaves(
-        &[chosen("MAP.keys_list"), chosen("SET.set2list")],
-        &[],
-        || on_a_leaf.iter()
-    ));
-    assert!(run::facts_off_leaves(
-        &[chosen("MAP.keys_list")],
-        &[],
-        || none.iter()
-    ));
+    assert!(run::facts_off_leaves(&[letter_case()], &[], || none.iter()));
 }
 
 #[test]
@@ -1420,9 +1419,15 @@ fn run_facts_on_no_leaf_block_miss_and_stuck_only() {
     );
     // The flag is not a determinism break.
     assert!(flagged(vec![natural()]).determinism_breaks().is_empty());
-    // Every fixture run in one path carries its facts on its leaf.
+    // Every fixture run in one path carries its facts on its leaf: `hex(10)`'s letter case.
+    // Moved off `listKeys(1, 2)`: an open point, where a strict run stops having read no value.
     for options in budgets() {
-        let one_path = chosen().run_with("listKeys(1, 2)", &options, &TargetNeeds::default(), &[]);
+        let one_path = chosen().run_with("hex(10)", &options, &TargetNeeds::default(), &[]);
+        assert!(
+            only_leaf(&one_path)
+                .unclean
+                .contains(&UncleanReason::ImplementationChosenValue)
+        );
         assert!(!one_path.run_facts_off_leaves);
     }
 }

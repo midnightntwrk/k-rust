@@ -1519,8 +1519,8 @@ fn an_internal_halt_beside_an_any_state_reach_is_internal_halt() {
 
 // ------------------------------------------------- UNNAMED-HOOK fix round (review S1)
 
-/// A dirty reach whose prefix read `SET.choice`'s item, beside the clean reach of `run` when
-/// `clean` holds.
+/// A dirty reach whose prefix read `Base2String`'s letter case, beside the clean reach of `run`
+/// when `clean` holds.
 fn dirty_reach(clean: bool) -> crate::exec::AnyStateRun {
     let mut run = clean_reach();
     let reach = run
@@ -1531,8 +1531,8 @@ fn dirty_reach(clean: bool) -> crate::exec::AnyStateRun {
     run.matches.first_dirty_reach = Some(k_rust::backend::StateMatchOutput {
         diagnostics: vec![
             k_rust::backend::BackendDiagnosticOutput::ImplementationChosenValue {
-                hook: "SET.choice".to_owned(),
-                class: "item".to_owned(),
+                hook: "STRING.base2string".to_owned(),
+                class: "letter-case".to_owned(),
             },
         ],
         ..reach
@@ -1547,7 +1547,7 @@ fn dirty_reach(clean: bool) -> crate::exec::AnyStateRun {
 /// The dirty reach's hooks are named only where the verdict read the reach: a run with no clean
 /// reach, inside the determinism contract. With a clean reach under `run-to-completion` the
 /// leaves' own chosen value decides the case, and outside the contract the leaves alone do, so
-/// neither names the reach's `SET.choice`.
+/// neither names the reach's `STRING.base2string`.
 #[test]
 fn an_any_state_case_names_the_dirty_reach_only_when_its_verdict_reads_it() {
     let target = any_state_target(true);
@@ -1575,7 +1575,10 @@ fn an_any_state_case_names_the_dirty_reach_only_when_its_verdict_reads_it() {
         judged(&marked, dirty_reach(false)),
         (
             chosen,
-            vec![crate::report::ReasonHook::chosen("SET.choice", "item")]
+            vec![crate::report::ReasonHook::chosen(
+                "STRING.base2string",
+                "letter-case"
+            )]
         )
     );
     let outside = CaseResult {

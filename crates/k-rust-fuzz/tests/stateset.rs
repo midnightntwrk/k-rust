@@ -679,18 +679,19 @@ fn a_committed_rule_on_a_run_that_never_ends_naturally_is_reached_unfinished() {
 }
 
 /// Design test 4 and its fuzz-level guard: a verdict that only execution mode gives is never a
-/// refutation. MERGE `go(5)`'s end against `<out> X </out> requires isFirst(X)`, whether `X`
-/// is the first key `keys_list` lists of a two-key map, which the definition leaves open:
-/// execution mode refutes it (5 is neither 1 nor 2), proof mode does not decide it, so the
-/// configuration is `undecided-match` and the case `unsupported`, never `miss`. (The base's
-/// two-mode match judged it the same way.)
+/// refutation. MERGE `go(5)`'s end against `<out> X </out> requires isUpperFF(X)`, whether
+/// `Base2String(X +Int 250, 16)` is `FF`, which at X = 5 rests on the letter case the definition
+/// leaves to the backend: execution mode refutes it (k-rust writes `ff`), proof mode does not
+/// decide it, so the configuration is `undecided-match` and the case `unsupported`, never
+/// `miss`. (The base's two-mode match judged it the same way.)
+/// Moved off the first key `keys_list` lists: an open point, which a match withholds in both modes.
 #[test]
 fn a_verdict_only_execution_mode_gives_is_never_a_miss() {
     let report = run(fixture_spec(
         &MERGE,
         "merge/go.pgm",
         ("go(5)", "5", 5),
-        any_state("<k> .K </k> <out> X </out> requires isFirst(X)"),
+        any_state("<k> .K </k> <out> X </out> requires isUpperFF(X)"),
         all_paths(None, None),
     ));
     assert_eq!(

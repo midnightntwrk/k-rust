@@ -41,10 +41,11 @@ module MERGE-SYNTAX
                | both(Int)  [symbol(both)]
                | stall(Int) [symbol(stall)]
 
-  // Whether `X` is the first key `keys_list` lists of a two-key map, which the definition
-  // leaves open: k-rust lists the keys in execution mode and leaves the listing unevaluated in
-  // proof mode (FZ-STATESET-MATCH).
-  syntax Bool ::= isFirst(Int) [function, symbol(isFirst)]
+  // Whether `Base2String(X +Int 250, 16)` is `FF`, which at X = 5 rests on the letter case the
+  // definition leaves to the backend: k-rust writes `ff` in execution mode and leaves the
+  // application unevaluated in proof mode (FZ-STATESET-MATCH).
+  // Moved off the first key `keys_list` lists: an open point, which a match withholds.
+  syntax Bool ::= isUpperFF(Int) [function, symbol(isUpperFF)]
 endmodule
 
 module MERGE
@@ -89,7 +90,7 @@ module MERGE
 
   rule [bm]: <k> both(N) => mark(5) ~> chain(N) ... </k>
 
-  rule isFirst(X) => X ==Int {keys_list((1 |-> 0) (2 |-> 0)) [ 0 ]}:>Int
+  rule isUpperFF(X) => Base2String(X +Int 250, 16) ==String "FF"
 
   rule [sa]: <k> stall(N) => y(N) ... </k>
   rule [sb]: <k> stall(N) => w(N) ... </k>

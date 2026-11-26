@@ -4,7 +4,9 @@
 // its reading `value-order` on both sides (no mark; on the anchor `listKeys(1, 2)` the ends
 // [1, 2] and [1, 2, 1]), and a strict run, as a campaign's, stops at the point on both sides, so
 // the case is not judged; for A == B neither side reads an open value, and the mutant's end
-// [A, A] is a kill. `hex` is chosen.k's.
+// [A, A] is a kill. `hex` also appends its argument: `hex(10)` ends with the marked digit
+// followed by 10, an end the baseline never reaches, so a case whose baseline end carries the
+// `letter-case` mark and whose ends differ.
 
 module CHOSEN-SYNTAX
   imports INT-SYNTAX
@@ -31,5 +33,5 @@ module CHOSEN
   rule [list-set]:  <k> listSet(A, B) => .K ... </k>
                     <out> _ => Set2List(List2Set(ListItem(A) ListItem(B))) </out>
   rule [hex]:       <k> hex(N) => .K ... </k>
-                    <out> _ => ListItem(Base2String(N, 16)) </out>
+                    <out> _ => ListItem(Base2String(N, 16)) ListItem(N) </out>
 endmodule
