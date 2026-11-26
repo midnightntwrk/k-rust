@@ -2615,15 +2615,35 @@ mod fixture_tests {
         // Moved off listKeys(1, 2): an open point, where a strict run stops on both sides unmarked.
         for paths in BOTH_MODES {
             let hex = support::CHOSEN.program("chosen/hex.pgm");
+            let options = options(paths);
+            let plan = plan(&options);
+            let baseline =
+                Side::new(&support::CHOSEN, &plan.baseline, &options).run(hex.file, hex.text);
+            let mutant =
+                Side::new(&support::CHOSEN_KILL, &plan.mutant, &options).run(hex.file, hex.text);
+            assert_ne!(
+                baseline.leaves[0].state, mutant.leaves[0].state,
+                "{paths:?}"
+            );
+            let (judgement, reason) =
+                judge_pair_explained(&baseline, &mutant, paths, false).expect("no engine defect");
             assert_eq!(
-                judge_on(
-                    &support::CHOSEN,
-                    &support::CHOSEN_KILL,
-                    hex.file,
-                    hex.text,
-                    &options(paths)
-                ),
+                judgement,
                 DifferentialJudgement::class(OutcomeClass::BaselineIncomplete),
+                "{paths:?}"
+            );
+            // The cause: the baseline end's `letter-case` mark.
+            assert_eq!(
+                reason,
+                Some(UnjudgedReason::ImplementationChosenValue),
+                "{paths:?}"
+            );
+            assert_eq!(
+                exec::hooks::reason_hooks(&baseline, UnjudgedReason::ImplementationChosenValue),
+                BTreeSet::from([crate::report::ReasonHook::chosen(
+                    "STRING.base2string",
+                    "letter-case"
+                )]),
                 "{paths:?}"
             );
             // listKeys(1, 1): one key, no mark; the mutant ends with [1, 1], the baseline [1].
@@ -2633,7 +2653,7 @@ mod fixture_tests {
                 &support::CHOSEN_KILL,
                 program.file,
                 "listKeys(1, 1)",
-                &options(paths),
+                &options,
             );
             assert_eq!(judgement.class, OutcomeClass::Hit, "{paths:?}");
             assert_eq!(judgement.killing_leaf, Some(0), "{paths:?}");

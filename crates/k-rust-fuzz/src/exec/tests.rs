@@ -538,14 +538,39 @@ fn a_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
         ],
     );
     let leaf = only_leaf(&result);
-    assert!(
-        leaf.unclean.contains(&UncleanReason::UndecidedMatch),
-        "{:?}",
-        leaf.unclean
-    );
+    // Undecided by the match alone: the leaf carries no mark of its own.
+    assert_eq!(leaf.unclean, [UncleanReason::UndecidedMatch]);
     assert_eq!(leaf.matches, [false, true]);
     assert!(!leaf.natural_end);
     assert_eq!(class(&result, &[false], false), OutcomeClass::Unsupported);
+    // The cause, as far as a run shows it (the match notes no facts of its own work): without a
+    // letter digit the same target is decided, ...
+    let decimal = chosen().run_with(
+        "listKeys(1, 1)",
+        &CaseOptions::default(),
+        &TargetNeeds::default(),
+        &["<out> L </out> requires lengthString(Base2String(size(L) +Int 8, 16)) ==Int 1"],
+    );
+    let leaf = only_leaf(&decimal);
+    assert!(leaf.is_clean(), "{:?}", leaf.unclean);
+    assert_eq!(leaf.matches, [true]);
+    // ... and the letter case is the `letter-case` mark where an execution reads it.
+    assert_letter_case_is_a_mark(&CaseOptions::default());
+}
+
+/// Where an execution reads `Base2String`'s letter case (`hex(10)` writes `a`), the leaf's
+/// `implementation-chosen-value` names `STRING.base2string [letter-case]`: a mark, not an open
+/// point, at which a strict run would stop unmarked. The undecided-match tests rest on it, since
+/// the matcher reports no facts of its own work.
+fn assert_letter_case_is_a_mark(options: &CaseOptions) {
+    let result = chosen().run_with("hex(10)", options, &TargetNeeds::default(), &[]);
+    assert_eq!(
+        hooks::reason_hooks(&result, UnjudgedReason::ImplementationChosenValue),
+        std::collections::BTreeSet::from([crate::report::ReasonHook::chosen(
+            "STRING.base2string",
+            "letter-case"
+        )])
+    );
 }
 
 #[test]
@@ -1313,6 +1338,23 @@ fn a_no_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
         for reached in [false, true] {
             assert_eq!(class(&result, &[reached], false), OutcomeClass::Unsupported);
         }
+        // The cause (the match notes no facts of its own work): over a decimal digit, the same
+        // in either case, both modes decide, so the refutation is a `miss` and the match a
+        // match; the letter case is the `letter-case` mark where an execution reads it.
+        let decimal = chosen().run_with(
+            "listKeys(1, 1)",
+            &options,
+            &TargetNeeds::default(),
+            &[
+                "<out> L </out> requires Base2String(size(L) +Int 8, 16) ==String \"8\"",
+                "<out> L </out> requires Base2String(size(L) +Int 8, 16) ==String \"9\"",
+            ],
+        );
+        let leaf = only_leaf(&decimal);
+        assert!(leaf.is_clean(), "{:?}", leaf.unclean);
+        assert_eq!(leaf.matches, [false, true]);
+        assert_eq!(class(&decimal, &[false], false), OutcomeClass::Miss);
+        assert_letter_case_is_a_mark(&options);
     }
 }
 
@@ -1427,6 +1469,13 @@ fn run_facts_on_no_leaf_block_miss_and_stuck_only() {
             only_leaf(&one_path)
                 .unclean
                 .contains(&UncleanReason::ImplementationChosenValue)
+        );
+        assert_eq!(
+            only_leaf(&one_path).hooks.chosen,
+            [crate::report::ReasonHook::chosen(
+                "STRING.base2string",
+                "letter-case"
+            )]
         );
         assert!(!one_path.run_facts_off_leaves);
     }

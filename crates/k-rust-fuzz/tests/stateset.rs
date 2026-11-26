@@ -700,6 +700,29 @@ fn a_verdict_only_execution_mode_gives_is_never_a_miss() {
         "{:?}",
         report.outcome
     );
+    // The configuration carries no mark of its own: the reason names no hook.
+    let totals = |report: &FuzzReport| serde_json::to_value(&report.totals).expect("serializes");
+    assert_eq!(
+        totals(&report)["unsupported-hooks"],
+        serde_json::Value::Null
+    );
+    // The cause, as far as a report shows it (a state match notes no facts of its own work):
+    // `Base2String(255, 16)`, which `isUpperFF(5)` compares, is the `letter-case` mark where an
+    // execution reads it, on `mark(5)`'s `ed` branch, not an open point.
+    let mark = run(fixture_spec(
+        &MERGE,
+        "merge/mark.pgm",
+        ("mark(5)", "5", 5),
+        final_pattern("<out> 5 </out>"),
+        all_paths(None, Some(10)),
+    ));
+    assert_eq!(
+        totals(&mark)["unsupported-hooks"],
+        serde_json::json!({"implementation-chosen-value": {
+            "hooks": [{"hook": "STRING.base2string", "class": "letter-case"}],
+            "cases": 1
+        }})
+    );
 }
 
 /// Regression guard (FZ-STATESET-MATCH). IMP primes with `m = 4`, all-paths `fired` on the right
