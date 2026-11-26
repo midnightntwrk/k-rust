@@ -58,6 +58,7 @@ import KcoreSpec.ConsEntail
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
 import KcoreSpec.CollAxEntail
+import KcoreSpec.OwiseEntail
 import KcoreSpec.ClosureCheck
 import Std.Data.HashMap
 
@@ -66,6 +67,8 @@ set_option autoImplicit false
 namespace KCore.TieCheck
 
 open ML Faithful
+
+export OwiseEntail (owiseEntailed owiseEntailed_sound)
 
 /-! ## The detached names -/
 
@@ -523,6 +526,7 @@ inductive Checker where
   | consEntailed
   | collAxEntailed
   | iteArity
+  | owiseEntailed
   | closureEntailed
   | closureMatched
   deriving Repr, DecidableEq
@@ -533,6 +537,7 @@ def Checker.name : Checker → String
   | .consEntailed => "consEntailed"
   | .collAxEntailed => "collAxEntailed"
   | .iteArity => "iteArity"
+  | .owiseEntailed => "owiseEntailed"
   | .closureEntailed => "closureEntailed"
   | .closureMatched => "closureMatched"
 
@@ -737,7 +742,7 @@ theorem collAxEntailed_sound {G : List (String × List KP)} {k : Kore.Definition
     · simp only [he, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hd
 
 /-- An item's witness: family 1's (`witness`), else `consEntailed`'s, with the sources its
-premises read, else the sorted conditional's arity, else `collAxEntailed`'s. -/
+premises read, else the sorted conditional's arity, the equation restriction or the collection axioms. -/
 def witnessItem (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Option (String × Checker) :=
   match witness G (kp it.pat) with
@@ -746,16 +751,19 @@ def witnessItem (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definit
     match consWitness G X it with
     | some s => some (s, .consEntailed)
     | none => if iteArity k c it then some ("KEQUAL.ite", .iteArity)
+      else if owiseEntailed k it then some ("conv", .owiseEntailed)
       else (collAxWitness G k c it).map (·, .collAxEntailed)
 
 /-- An item's witness exists exactly where one of its checkers certifies it. -/
 theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
     (c : Semantics) (it : KoreAML.Item) :
     (witnessItem G X k c it).isSome =
-      (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it) := by
+      (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it ||
+       owiseEntailed k it) := by
   rw [← witness_isSome]
   unfold witnessItem consEntailed collAxEntailed
-  cases witness G (kp it.pat) <;> cases consWitness G X it <;> cases iteArity k c it <;> simp
+  cases witness G (kp it.pat) <;> cases consWitness G X it <;> cases iteArity k c it <;>
+    cases owiseEntailed k it <;> simp
 
 /-! ## The text's theory -/
 
@@ -844,10 +852,11 @@ def SchemaFallback (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
 
 /-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
 it is a constructor item whose premises family 1 certifies (`consEntailed`), or a collection axiom
-item t34's sentences entail (`collAxEntailed`), or the verified arity of a conditional instance. -/
+item t34's sentences entail (`collAxEntailed`), the verified arity of a conditional instance,
+or a guarded equation entailed by its settled t12 sentence (`owiseEntailed`). -/
 def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Bool :=
-  !own k c it.pat || (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it)
+  !own k c it.pat || (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it || owiseEntailed k it)
 
 /-! ### The closure family's checker
 
@@ -973,7 +982,7 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     rw [certifyG_kgroups] at hφ
     exact certify1_sound hφ (sat_textSentences hI)
   simp only [itemOK, Bool.or_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | ((h | h) | h) | h
+  rcases h with h | (((h | h) | h) | h) | h
   · rw [own_of_clean hcl] at h; cases h
   · exact hG _ h
   · exact consEntailed_sound h (KoreAML.defOK_of (sat_definedness hI)) hG
@@ -982,6 +991,7 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     rintro φ (⟨ψ, hm, rfl⟩ | ⟨x, rfl⟩)
     · exact hI _ (.inl (specFull_of_mem (List.mem_append_left _ (List.mem_append_left _ hm))))
     · exact sat_definedness hI x
+  · exact owiseEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
 
 /-- **The sound part of the tie at one pair `tieCheckSound` accepts**: under `SchemaDvArity` and
 `SchemaDomains`, every model of the text's theory is a model of `ΓownSound` at the detached names.
