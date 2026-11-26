@@ -342,7 +342,8 @@ mod tests {
         assert!(
             g.notes
                 .iter()
-                .any(|n| n.contains("parameter of the library") && n.contains("kk:t207-hook-result-sort")),
+                .any(|n| n.contains("parameter of the library")
+                    && n.contains("kk:t207-hook-result-sort")),
             "{:?}",
             g.notes
         );

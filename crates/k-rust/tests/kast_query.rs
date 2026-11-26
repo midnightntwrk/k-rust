@@ -20,7 +20,10 @@ fn the_first_difference_is_the_first_differing_node_in_pre_order() {
     let left = term(r#"`f`(`g`(X), #token("1", "Int"), `h`(.KList))"#);
     assert_eq!(first_difference(&left, &left.clone()), None);
     let cases = [
-        (r#"`f`(`g`(Y), #token("1", "Int"), `h`(.KList))"#, vec![0, 0]),
+        (
+            r#"`f`(`g`(Y), #token("1", "Int"), `h`(.KList))"#,
+            vec![0, 0],
+        ),
         (r#"`f`(`g`(X), #token("2", "Int"), `k`(.KList))"#, vec![1]),
         (r#"`f`(`g`(X), #token("1", "Int"))"#, vec![]),
         (r#"`e`(`g`(X), #token("1", "Int"), `h`(.KList))"#, vec![]),
@@ -44,10 +47,16 @@ fn sequence_items_flatten_nested_computations() {
     ]);
     let items = sequence_items(&nested);
     assert_eq!(
-        items.iter().map(|item| item.term.to_string()).collect::<Vec<_>>(),
+        items
+            .iter()
+            .map(|item| item.term.to_string())
+            .collect::<Vec<_>>(),
         ["a(.KList)", "b(.KList)", "c(.KList)"]
     );
-    assert_eq!(paths(items.into_iter().map(|item| item.path)), [vec![0], vec![1, 0], vec![2]]);
+    assert_eq!(
+        paths(items.into_iter().map(|item| item.path)),
+        [vec![0], vec![1, 0], vec![2]]
+    );
     assert!(sequence_items(&term(".K")).is_empty());
     let single = term("`a`(.KList)");
     assert_eq!(sequence_items(&single).len(), 1);
@@ -56,14 +65,19 @@ fn sequence_items_flatten_nested_computations() {
 
 #[test]
 fn tokens_are_listed_in_pre_order_and_filtered_by_sort() {
-    let program = term(
-        r#"`f`(#token("1", "Int"), `g`(#token("x", "Id"), #token("2", "Int")))"#,
-    );
+    let program = term(r#"`f`(#token("1", "Int"), `g`(#token("x", "Id"), #token("2", "Int")))"#);
     let all = tokens(&program, None);
-    assert_eq!(paths(all.into_iter().map(|token| token.path)), [vec![0], vec![1, 0], vec![1, 1]]);
+    assert_eq!(
+        paths(all.into_iter().map(|token| token.path)),
+        [vec![0], vec![1, 0], vec![1, 1]]
+    );
     let int = parse_sort("Int").unwrap();
     assert_eq!(
-        paths(tokens(&program, Some(&int)).into_iter().map(|token| token.path)),
+        paths(
+            tokens(&program, Some(&int))
+                .into_iter()
+                .map(|token| token.path)
+        ),
         [vec![0], vec![1, 1]]
     );
 }
@@ -111,8 +125,7 @@ fn cells_are_the_applications_of_the_definitions_cell_labels() {
         attributes: Attributes::default(),
     };
     let catalog = CellCatalog::of(&definition);
-    let configuration =
-        term("`<T>`(`KCellLabel`(`<notACell>`(.KList)), `KCellLabel`(.K))");
+    let configuration = term("`<T>`(`KCellLabel`(`<notACell>`(.KList)), `KCellLabel`(.K))");
     let found = cells(&configuration, &catalog, None);
     assert_eq!(
         found

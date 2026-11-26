@@ -13,6 +13,19 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+use k_rust::definition::ResolvedDefinition;
+use k_rust::kast::{
+    Term as KastTerm,
+    convert::{Converter, sort_hooks},
+    query::{self as kast_query, CellCatalog},
+};
+use k_rust::kompile::{
+    CompileSearchPatternError, ConfigurationAssembler, ProgramGrammar, compile_search_pattern,
+    inline_pattern_attributes,
+};
+use k_rust::kore::ast::{Pattern as KorePattern, Sentence as KoreSentence};
+use k_rust::kore::query;
+use k_rust::native::{RunnableArtifact, load_runnable_artifact};
 use k_rust::{
     backend::{
         Backend, BackendOptions, ExecuteRequest, ImplicationRequest, ObservedRequest,
@@ -37,19 +50,6 @@ use k_rust::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
     },
 };
-use k_rust::definition::ResolvedDefinition;
-use k_rust::kast::{
-    Term as KastTerm,
-    convert::{Converter, sort_hooks},
-    query::{self as kast_query, CellCatalog},
-};
-use k_rust::kompile::{
-    CompileSearchPatternError, ConfigurationAssembler, ProgramGrammar, compile_search_pattern,
-    inline_pattern_attributes,
-};
-use k_rust::kore::ast::{Pattern as KorePattern, Sentence as KoreSentence};
-use k_rust::kore::query;
-use k_rust::native::{RunnableArtifact, load_runnable_artifact};
 use napi::{Error, Result};
 use napi_derive::napi;
 
@@ -993,7 +993,9 @@ impl NativeRunnableDefinition {
             .as_ref()
             .map_err(napi_error)?;
         let pattern = kore_json::from_str(&kore).map_err(napi_error)?;
-        let term = Converter::new(hooks).convert(&pattern).map_err(napi_error)?;
+        let term = Converter::new(hooks)
+            .convert(&pattern)
+            .map_err(napi_error)?;
         Ok(NativeConvertedKast {
             // A pattern's variables carry sorts, which textual KAST cannot spell.
             text: KastPrinter::new().try_print_term(&term).ok(),
@@ -1066,7 +1068,11 @@ pub fn kast_sequence_items_native(kast: String) -> Result<String> {
 #[napi]
 pub fn kast_tokens_native(kast: String, sort: Option<String>) -> Result<String> {
     let term = kast_json::from_str(&kast).map_err(napi_error)?;
-    let sort = sort.as_deref().map(parse_sort).transpose().map_err(napi_error)?;
+    let sort = sort
+        .as_deref()
+        .map(parse_sort)
+        .transpose()
+        .map_err(napi_error)?;
     let answer = kast_query::tokens(&term, sort.as_ref())
         .into_iter()
         .map(|found| {
@@ -1106,7 +1112,6 @@ fn definition_sort_hooks(
 fn kast_value(term: &KastTerm) -> Result<serde_json::Value> {
     serde_json::from_str(&kast_json::to_string(term).map_err(napi_error)?).map_err(napi_error)
 }
-
 
 fn serialized_kore(pattern: &KorePattern, width: Option<u32>) -> Result<NativeSerializedTerm> {
     Ok(NativeSerializedTerm {

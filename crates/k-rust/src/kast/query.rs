@@ -36,7 +36,11 @@ pub fn first_difference(left: &Term, right: &Term) -> Option<Vec<u32>> {
             return Some(path);
         }
         // Later siblings are pushed first so that the first child is compared next.
-        for (step, (left, right)) in left_children.into_iter().zip(right_children).enumerate().rev()
+        for (step, (left, right)) in left_children
+            .into_iter()
+            .zip(right_children)
+            .enumerate()
+            .rev()
         {
             pending.push((child_path(&path, step), left, right));
         }

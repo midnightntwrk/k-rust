@@ -38,7 +38,10 @@ fn round_trip(text: &str) {
     for pretty in [false, true] {
         let json = definition_to_string(&parsed, pretty);
         let read = definition_from_str(&json).unwrap();
-        assert_eq!(read, parsed, "the AST read back from the JSON (pretty: {pretty})");
+        assert_eq!(
+            read, parsed,
+            "the AST read back from the JSON (pretty: {pretty})"
+        );
         assert_eq!(
             Printer::pretty(100).print_definition(&read),
             Printer::pretty(100).print_definition(&parsed),

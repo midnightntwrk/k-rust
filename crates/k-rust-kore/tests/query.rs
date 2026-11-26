@@ -79,7 +79,11 @@ fn cells_report_only_what_their_declarations_write() {
         .collect::<Vec<_>>();
     assert_eq!(
         answer,
-        [(5, None, false), (6, Some("top"), true), (7, Some("account"), false)]
+        [
+            (5, None, false),
+            (6, Some("top"), true),
+            (7, Some("account"), false)
+        ]
     );
     let none = parse_definition("[]\nmodule M\n  sort SortK{} []\nendmodule []\n").unwrap();
     assert!(cells(&none).is_empty());
@@ -181,7 +185,12 @@ mod cell_collection {
         let parts = cell_collection_parts(&definition, "SortAcctCellMap").unwrap();
         assert!(parts.map && parts.passes());
         assert_eq!(
-            names(parts.collection_cells.iter().map(|cell| cell.located.sentence.clone())),
+            names(
+                parts
+                    .collection_cells
+                    .iter()
+                    .map(|cell| cell.located.sentence.clone())
+            ),
             ["Lbl'-LT-'accts'-GT-'"]
         );
         assert_eq!(
@@ -191,9 +200,17 @@ mod cell_collection {
         let instances = parts
             .instances
             .iter()
-            .map(|instance| (names([instance.cell.located.sentence.clone()]), instance.key_cell))
+            .map(|instance| {
+                (
+                    names([instance.cell.located.sentence.clone()]),
+                    instance.key_cell,
+                )
+            })
             .collect::<Vec<_>>();
-        assert_eq!(instances, [(vec!["Lbl'-LT-'acct'-GT-'".to_owned()], Some(true))]);
+        assert_eq!(
+            instances,
+            [(vec!["Lbl'-LT-'acct'-GT-'".to_owned()], Some(true))]
+        );
         assert!(cell_collection_sort(&definition, "SortAcctCellMap"));
     }
 
@@ -203,7 +220,12 @@ mod cell_collection {
         let parts = cell_collection_parts(&definition, "SortXCellSet").unwrap();
         assert!(!parts.map && parts.passes());
         assert_eq!(
-            names(parts.collection_cells.iter().map(|cell| cell.located.sentence.clone())),
+            names(
+                parts
+                    .collection_cells
+                    .iter()
+                    .map(|cell| cell.located.sentence.clone())
+            ),
             ["Lbl'-LT-'xs'-GT-'"]
         );
         assert_eq!(parts.instances.len(), 1);

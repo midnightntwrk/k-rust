@@ -211,112 +211,6 @@ fn on_stack(body: impl FnOnce() + Send + 'static) {
         .unwrap();
 }
 
-/// `check` is the loop's compile step: it fails when a fact known before any mutant runs makes a
-/// verdict impossible, and an unassumed finding makes every mutation `unknown`. Each repro's
-/// program is still judged (`ok`); `spec.baseline_findings` names each finding with its next step
-/// by verdict, `data` is the run document's. Fail at base: `check` exited 0 on all seven.
-#[test]
-fn check_fails_on_each_repro_until_its_findings_are_named() {
-    on_stack(|| {
-        for (name, names) in NAMES {
-            let dir = repro(name, "check", None);
-            let (document, status) = check(&dir.join("FLOW.toml"));
-            assert_eq!(status, EXIT_NO, "{name}: {document:#}");
-            assert_eq!(document["spec"]["outcome"], "admitted", "{name}");
-            assert_eq!(document["programs"][0]["outcome"], "ok", "{name}");
-            assert_eq!(document["data"]["has_data"], false, "{name}");
-            assert_eq!(named(&document["data"]["findings"]), expected(names));
-            let blocking = &document["spec"]["baseline_findings"];
-            assert_eq!(named(&blocking["findings"]), expected(names), "{name}");
-            assert!(blocking["incomplete"].is_null(), "{name}: {blocking:#}");
-            let detail = blocking["detail"].as_str().unwrap();
-            assert!(detail.contains("baseline-findings"), "{name}: {detail}");
-            for (finding, (written, verdict)) in blocking["findings"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .zip(names.iter())
-            {
-                assert!(detail.contains(&format!("`{written}`")), "{name}: {detail}");
-                let next = finding["next"].as_str().unwrap();
-                assert!(
-                    !finding["description"].as_str().unwrap().is_empty(),
-                    "{name}"
-                );
-                match *verdict {
-                    "genuine" => assert!(
-                        next.starts_with("fix the definition: a ground input of this pair"),
-                        "{name}: {next}"
-                    ),
-                    "undecided" => assert!(
-                        next.starts_with("review it:")
-                            && next.contains(&format!("name `{written}` in [spec] assume_joined"))
-                            && next.ends_with("otherwise fix the definition"),
-                        "{name}: {next}"
-                    ),
-                    other => panic!("{name}: no repro has a {other} finding"),
-                }
-            }
-
-            // With a mutation list too: the list resolves and no mutation is refused, and check
-            // still fails.
-            let options = CheckOptions {
-                mutations: Some(dir.join("MUTATIONS.toml")),
-                cache: None,
-                ..CheckOptions::default()
-            };
-            let (listed, status) = check_with(&dir.join("FLOW.toml"), &options);
-            assert_eq!(status, EXIT_NO, "{name}: {listed:#}");
-            assert_eq!(listed["mutation_list"]["outcome"], "ok", "{name}");
-            assert_eq!(
-                listed["mutations"][0]["outcome"], "ok",
-                "{name}: {listed:#}"
-            );
-            assert_eq!(listed["spec"]["baseline_findings"], *blocking, "{name}");
-
-            // Every finding named: the baseline has data and check passes, unless a finding is
-            // genuine, whose name is refused.
-            let premises = names.iter().map(|(name, _)| *name).collect::<Vec<_>>();
-            let dir = repro(name, "check-named", Some(&premises));
-            let (document, status) = check(&dir.join("FLOW.toml"));
-            if names.iter().any(|(_, verdict)| *verdict == "genuine") {
-                assert_ne!(status, EXIT_YES, "{name}: {document:#}");
-                assert_eq!(document["spec"]["outcome"], "refused", "{name}");
-                assert_eq!(document["spec"]["stage"], "assume-joined", "{name}");
-                assert_eq!(
-                    document["spec"]["reason"], "decided",
-                    "{name}: {document:#}"
-                );
-                continue;
-            }
-            assert_eq!(status, EXIT_YES, "{name}: {document:#}");
-            assert!(document["spec"]["baseline_findings"].is_null(), "{name}");
-            assert_eq!(document["data"]["has_data"], true, "{name}");
-            // The manifest keeps the names sorted.
-            let mut sorted = premises.clone();
-            sorted.sort_unstable();
-            assert_eq!(document["data"]["assume_joined"], json!(sorted), "{name}");
-            assert!(
-                document["data"]["findings"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .all(|finding| finding["assumed"] == true),
-                "{name}"
-            );
-            let (listed, status) = check_with(
-                &dir.join("FLOW.toml"),
-                &CheckOptions {
-                    mutations: Some(dir.join("MUTATIONS.toml")),
-                    cache: None,
-                    ..CheckOptions::default()
-                },
-            );
-            assert_eq!(status, EXIT_YES, "{name}: {listed:#}");
-        }
-    });
-}
-
 mod kink_tier {
     use super::*;
 
@@ -683,6 +577,114 @@ mod kink_tier {
                         "{bb:#}"
                     );
                 }
+            }
+        });
+    }
+
+    /// `check` is the loop's compile step: it fails when a fact known before any mutant runs makes a
+    /// verdict impossible, and an unassumed finding makes every mutation `unknown`. Each repro's
+    /// program is still judged (`ok`); `spec.baseline_findings` names each finding with its next step
+    /// by verdict, `data` is the run document's. Fail at base: `check` exited 0 on all seven.
+    #[test]
+    #[ignore = "kink"]
+    fn check_fails_on_each_repro_until_its_findings_are_named() {
+        on_stack(|| {
+            for (name, names) in NAMES {
+                let dir = repro(name, "check", None);
+                let (document, status) = check(&dir.join("FLOW.toml"));
+                assert_eq!(status, EXIT_NO, "{name}: {document:#}");
+                assert_eq!(document["spec"]["outcome"], "admitted", "{name}");
+                assert_eq!(document["programs"][0]["outcome"], "ok", "{name}");
+                assert_eq!(document["data"]["has_data"], false, "{name}");
+                assert_eq!(named(&document["data"]["findings"]), expected(names));
+                let blocking = &document["spec"]["baseline_findings"];
+                assert_eq!(named(&blocking["findings"]), expected(names), "{name}");
+                assert!(blocking["incomplete"].is_null(), "{name}: {blocking:#}");
+                let detail = blocking["detail"].as_str().unwrap();
+                assert!(detail.contains("baseline-findings"), "{name}: {detail}");
+                for (finding, (written, verdict)) in blocking["findings"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .zip(names.iter())
+                {
+                    assert!(detail.contains(&format!("`{written}`")), "{name}: {detail}");
+                    let next = finding["next"].as_str().unwrap();
+                    assert!(
+                        !finding["description"].as_str().unwrap().is_empty(),
+                        "{name}"
+                    );
+                    match *verdict {
+                        "genuine" => assert!(
+                            next.starts_with("fix the definition: a ground input of this pair"),
+                            "{name}: {next}"
+                        ),
+                        "undecided" => assert!(
+                            next.starts_with("review it:")
+                                && next
+                                    .contains(&format!("name `{written}` in [spec] assume_joined"))
+                                && next.ends_with("otherwise fix the definition"),
+                            "{name}: {next}"
+                        ),
+                        other => panic!("{name}: no repro has a {other} finding"),
+                    }
+                }
+
+                // With a mutation list too: the list resolves and no mutation is refused, and check
+                // still fails.
+                let options = CheckOptions {
+                    mutations: Some(dir.join("MUTATIONS.toml")),
+                    cache: None,
+                    ..CheckOptions::default()
+                };
+                let (listed, status) = check_with(&dir.join("FLOW.toml"), &options);
+                assert_eq!(status, EXIT_NO, "{name}: {listed:#}");
+                assert_eq!(listed["mutation_list"]["outcome"], "ok", "{name}");
+                assert_eq!(
+                    listed["mutations"][0]["outcome"], "ok",
+                    "{name}: {listed:#}"
+                );
+                assert_eq!(listed["spec"]["baseline_findings"], *blocking, "{name}");
+
+                // Every finding named: the baseline has data and check passes, unless a finding is
+                // genuine, whose name is refused.
+                let premises = names.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+                let dir = repro(name, "check-named", Some(&premises));
+                let (document, status) = check(&dir.join("FLOW.toml"));
+                if names.iter().any(|(_, verdict)| *verdict == "genuine") {
+                    assert_ne!(status, EXIT_YES, "{name}: {document:#}");
+                    assert_eq!(document["spec"]["outcome"], "refused", "{name}");
+                    assert_eq!(document["spec"]["stage"], "assume-joined", "{name}");
+                    assert_eq!(
+                        document["spec"]["reason"], "decided",
+                        "{name}: {document:#}"
+                    );
+                    continue;
+                }
+                assert_eq!(status, EXIT_YES, "{name}: {document:#}");
+                assert!(document["spec"]["baseline_findings"].is_null(), "{name}");
+                assert_eq!(document["data"]["has_data"], true, "{name}");
+                // The manifest keeps the names sorted.
+                let mut sorted = premises.clone();
+                sorted.sort_unstable();
+                assert_eq!(document["data"]["assume_joined"], json!(sorted), "{name}");
+                assert!(
+                    document["data"]["findings"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|finding| finding["assumed"] == true),
+                    "{name}"
+                );
+                let (listed, status) = check_with(
+                    &dir.join("FLOW.toml"),
+                    &CheckOptions {
+                        mutations: Some(dir.join("MUTATIONS.toml")),
+                        cache: None,
+                        ..CheckOptions::default()
+                    },
+                );
+                assert_eq!(status, EXIT_YES, "{name}: {listed:#}");
             }
         });
     }

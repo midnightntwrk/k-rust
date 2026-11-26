@@ -159,8 +159,14 @@ fn the_written_form_of_an_equation_axiom_is_kept() {
     let written = 2;
     // Bare, mirrored, and both together.
     for other in [3, 4, 5] {
-        assert!(!equal_modulo(&sentences[written], &sentences[other], &[]), "{other}");
-        assert!(!equal_modulo(&canonical(written), &canonical(other), &[]), "{other}");
+        assert!(
+            !equal_modulo(&sentences[written], &sentences[other], &[]),
+            "{other}"
+        );
+        assert!(
+            !equal_modulo(&canonical(written), &canonical(other), &[]),
+            "{other}"
+        );
         assert_ne!(canonical(written), canonical(other), "{other}");
     }
     // The canonical steps do identify a mere renaming, so the pins above are not vacuous.

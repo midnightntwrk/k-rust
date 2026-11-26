@@ -89,9 +89,7 @@ use crate::compare::{
 use crate::declared_ends::{KEnds, ReasonReading};
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
 use crate::expect::ends::{EndMatcher, K_CELL_FORMAT, Matched, cell_content};
-use crate::manifest::{
-    EndClass, FlowManifest, Given, ImplementationSection, Program, ViewSection,
-};
+use crate::manifest::{EndClass, FlowManifest, Given, ImplementationSection, Program, ViewSection};
 use crate::pattern::LoweredPattern;
 
 /// The format of the difference of a `rejected` answer's refusal from a K flow's declared class

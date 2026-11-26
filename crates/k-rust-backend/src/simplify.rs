@@ -87,7 +87,7 @@
 //!
 //! [[cost]]
 //! mode = "stated comparisons of the known predicates (with_stated_comparisons), on entry"
-//! bound = "one walk of the k known predicates' conjunctions, reading each conjunct's top node and, for a Boolean fact, the comparison under its BOOL.not chain; nothing is allocated where no conjunct states a (dis)equality; otherwise, per stated (dis)equality, containment tests against the known list (O(k) comparisons, each down to the first difference) and one copy of the k predicate handles"
+//! bound = "one walk of the k known predicates' conjunctions, reading each conjunct's top node and, for a Boolean fact, the comparison under its BOOL.not chain; nothing is allocated where no conjunct states a (dis)equality; otherwise, per Boolean fact, the (dis)equality it states and its converse (two predicates, the converse built from the two side handles after one comparison of the sides down to their first difference), per such predicate containment tests against the known list (O(k) comparisons, each down to the first difference), and one copy of the k predicate handles"
 //! ```
 //!
 //! ```toml algorithm
@@ -141,7 +141,8 @@ use crate::{
     builtin::{
         BuiltinEffect, BuiltinError, BuiltinResult, HookDefinedness, UnsupportedHookReason,
         evaluate_in_definition as evaluate_builtin,
-        evaluate_in_execution as evaluate_builtin_in_execution, k_sequence_item,
+        evaluate_in_execution as evaluate_builtin_in_execution, k_sequence_element,
+        k_sequence_item,
     },
     condition::{
         Condition, Conjunct, ConsumedDefinedness, DecidedEquation, DeferredVariables,
@@ -157,7 +158,7 @@ use crate::{
     evaluation::EvaluationMode,
     matching::{
         Bindings, CollectionMatches, DecidedSolutions, InjectionEquality, MatchFailed, MatchMode,
-        MatchResult, UndecidedReason, match_collection_remainders_all_in_definition,
+        MatchResult, SortGraph, UndecidedReason, match_collection_remainders_all_in_definition,
         match_equation_in_definition, match_injection_equality, match_term_pairs_in_definition,
     },
     path_facts::{FactSet, ReadingOutcome},
@@ -6856,23 +6857,24 @@ fn normalize_hooked_boolean_predicate(
             _ => {}
         }
     }
-    // Of the comparisons `value_comparison` reads as (dis)equalities, the goal side rewrites the
-    // `INT` and `KEQUAL` ones only. Reading the others here too would change the predicates the
-    // simplifier hands the solver wherever they occur, not only where a fact states one; the
-    // known facts read all of them (`with_stated_comparisons`), which only adds consequences.
+    // The goal side rewrites the comparisons `equation_comparison` reads, of operands
+    // `OperandReading::SequenceItems` reads.
     let Some((hook, equal_when_true)) = symbol
         .attributes
         .hook
         .as_deref()
-        .filter(|hook| matches!(*hook, "KEQUAL.eq" | "KEQUAL.ne" | "INT.eq" | "INT.ne"))
-        .and_then(|hook| Some((hook, value_comparison(hook)?)))
+        .and_then(|hook| Some((hook, equation_comparison(hook)?)))
     else {
         return boolean_literal_equality(definition, application, value, known)
             .unwrap_or(Predicate::Equals(left, right));
     };
     let negate = value != equal_when_true;
-    let Some((left_operand, right_operand)) = comparison_operands(definition, hook, arguments)
-    else {
+    let Some((left_operand, right_operand)) = comparison_operands(
+        definition.sort_graph(),
+        hook,
+        arguments,
+        OperandReading::SequenceItems,
+    ) else {
         return Predicate::Equals(left, right);
     };
     let equality = Predicate::Equals(left_operand.clone(), right_operand.clone());
@@ -6914,10 +6916,8 @@ fn normalize_hooked_boolean_predicate(
 ///   operands are the same element of `K`, however they are written, which is element equality
 ///   and not a comparison of spellings: the settled ruling kk:t32-keq-ite
 ///   (krs/semantics/kore/texts/t32-keq-ite/entry.toml:12-15; its own point:
-///   `(1 |-> 2) (3 |-> 4) ==K (3 |-> 4) (1 |-> 2)` is `true`). Only operands that are one-item sequences are read
-///   ([`comparison_operands`]): the sequence constructors are free and injections are
-///   injective, so two such sequences are equal exactly when their items are, compared at a
-///   common sort.
+///   `(1 |-> 2) (3 |-> 4) ==K (3 |-> 4) (1 |-> 2)` is `true`). [`comparison_operands`] says
+///   which operands are read, and as which terms.
 ///
 /// Left out:
 ///
@@ -6927,9 +6927,22 @@ fn normalize_hooked_boolean_predicate(
 ///   operands.
 /// - `Bytes`: K's `BYTES` module has no comparison hook of its own; two `Bytes` are compared
 ///   with `==K`, which the `KEQUAL` entry reads.
+/// - `MINT.eq`, `MINT.ne` (`==MInt`, `=/=MInt`): excluded because the entry that would rule
+///   what an `MInt{W}` domain value denotes, kk:t427-mint-literal-width
+///   (krs/semantics/kore/texts/t427-mint-literal-width/entry.toml), is unsettled (:11). Its
+///   reason (1) (:14) leaves open whether `MInt{W}` has an element besides the machine
+///   integers of `W` bits and whether the literal sentences hold at an `MInt` sort, as the
+///   ruling on hooked sorts leaves `MINT.MInt` out (kk:t405-hook-attribute,
+///   krs/semantics/kore/texts/t405-hook-attribute/entry.toml:65). With no ruled denotation of
+///   an `MInt` value, no (dis)equality of the operands can be read from these hooks' value.
+///   They come back with the cite of kk:t427 if it settles that.
+///
+/// This is the one table of the hooks that state a (dis)equality of their operands: the known
+/// facts read all of it (`with_stated_comparisons`), and the goal side and substitution
+/// extraction read the part [`equation_comparison`] keeps.
 ///
 /// No other hook is read.
-fn value_comparison(hook: &str) -> Option<bool> {
+pub(crate) fn value_comparison(hook: &str) -> Option<bool> {
     match hook {
         "INT.eq" | "BOOL.eq" | "STRING.eq" | "KEQUAL.eq" => Some(true),
         "INT.ne" | "BOOL.ne" | "STRING.ne" | "KEQUAL.ne" => Some(false),
@@ -6937,18 +6950,71 @@ fn value_comparison(hook: &str) -> Option<bool> {
     }
 }
 
-/// The operands of an application of the comparison `hook` ([`value_comparison`]) to
-/// `arguments`, as the two terms whose `\equals` it states, or `None` when they are not read.
+/// [`value_comparison`] of the `INT` and `KEQUAL` comparisons, `None` for the others: the
+/// comparisons that the goal side rewrites into the (dis)equation of their operands
+/// (`normalize_hooked_boolean_predicate`) and that substitution extraction reads as an equation
+/// (`crate::substitution`).
 ///
-/// A `KEQUAL` comparison's operands are read only when both are one-item K sequences, as their
-/// items, at their common sort (the smaller one injected into the larger); any other pair
-/// (operands of a function hooked `KEQUAL` on another sort, longer sequences, items of
-/// unrelated sorts) is not read. Every other comparison's operands are of its one declared
-/// sort and are read as they are.
-fn comparison_operands(
-    definition: &BackendDefinition,
+/// Reading the `BOOL` and `STRING` comparisons there too would be sound (each states the same
+/// (dis)equality as the `INT` ones), but it would change what those uses produce wherever such a
+/// comparison occurs, not only where a fact states one: on the goal side, the predicates the
+/// simplifier hands the solver; in extraction, the state term and the substitution that a
+/// rewrite step, a response, a claim's witness and an implication's carry. The known facts read
+/// every comparison of the table (`with_stated_comparisons`), which only adds consequences. One
+/// filter serves both uses, so a comparison is read as an equation by both or by neither.
+pub(crate) fn equation_comparison(hook: &str) -> Option<bool> {
+    if !matches!(hook, "INT.eq" | "INT.ne" | "KEQUAL.eq" | "KEQUAL.ne") {
+        return None;
+    }
+    value_comparison(hook)
+}
+
+/// Which operands of a `KEQUAL` comparison [`comparison_operands`] reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OperandReading {
+    /// Only two one-item K sequences of injected items, as the injected terms: the goal side and
+    /// the known facts.
+    SequenceItems,
+    /// Two one-item K sequences as their elements, the injected term or an item of sort `KItem`
+    /// itself, and two operands neither of which is a one-item sequence as they are: substitution
+    /// extraction.
+    SequenceItemsOrTerms,
+}
+
+/// The operands of an application of the comparison `hook` ([`value_comparison`]) to
+/// `arguments`, as the two terms whose `\equals` it states, at their common sort (the one of
+/// the smaller sort injected into the larger), or `None` when they are not read.
+///
+/// A `KEQUAL` comparison of two one-item K sequences is read as their elements
+/// ([`crate::builtin::k_sequence_element`]): the item, or the term an injected item injects.
+/// `kseq` is a free constructor and injections are injective, so two such sequences are equal
+/// exactly when their elements are. Every such reading is sound; the two modes differ in which
+/// pairs they read:
+///
+/// - [`OperandReading::SequenceItems`], the goal side's and the known facts': only sequences
+///   whose items are injections, as the injected terms. The goal side rewrites what it reads
+///   into an equation wherever the comparison occurs, which changes the predicates it hands the
+///   solver; it reads no more than these. The known facts read what the goal side reads, so
+///   that the lookups find what it produces.
+/// - [`OperandReading::SequenceItemsOrTerms`], extraction's: also an item of sort `KItem` as
+///   itself, and two operands neither of which is a one-item sequence (variables of `K`, longer
+///   sequences, the operands of a function hooked `KEQUAL` on another sort) as they are:
+///   `KEQUAL` is element equality at its operands' sort (`value_comparison`), so its value
+///   states the `\equals` of the two terms themselves. Extraction binds only where one operand
+///   is a variable, and the binding is equivalent to the equation.
+///
+/// A pair of one one-item sequence and a term that is none is not read under either. Where the
+/// other term is of `K`, the comparison states the equation of the two whole terms, which would
+/// bind a variable of `K` to a one-item sequence; extraction has not read that pair, and this
+/// reading does not add it. Where the other term is of another sort (a function hooked `KEQUAL`
+/// on `KItem` and `K`), the two operands are not of one sort, and no `\equals` of terms of one
+/// sort is stated. A pair whose sorts are unrelated is not read either. Every other
+/// comparison's operands are of its one declared sort and are read as they are.
+pub(crate) fn comparison_operands(
+    sorts: &SortGraph,
     hook: &str,
     arguments: &[Term],
+    reading: OperandReading,
 ) -> Option<(Term, Term)> {
     let [left, right] = arguments else {
         return None;
@@ -6956,7 +7022,17 @@ fn comparison_operands(
     if !matches!(hook, "KEQUAL.eq" | "KEQUAL.ne") {
         return Some((left.clone(), right.clone()));
     }
-    align_subsort_operands(definition, k_sequence_item(left)?, k_sequence_item(right)?)
+    let element = match reading {
+        OperandReading::SequenceItems => k_sequence_item,
+        OperandReading::SequenceItemsOrTerms => k_sequence_element,
+    };
+    match (element(left), element(right)) {
+        (Some(left), Some(right)) => align_subsort_operands(sorts, left, right),
+        (None, None) if reading == OperandReading::SequenceItemsOrTerms => {
+            align_subsort_operands(sorts, left, right)
+        }
+        _ => None,
+    }
 }
 
 /// `known` with, after its own predicates, the equality or disequality that each Boolean fact
@@ -7032,7 +7108,31 @@ fn collect_stated_comparisons(
     if matches!(comparison, Predicate::Equals(..)) {
         collect_stated_comparisons(definition, &comparison, stated);
     }
+    // `\equals` is symmetric, so the fact states the converse too. The lookups of a known
+    // (dis)equality compare it as it is written, and a goal states it in either order, so both
+    // are added. The stated form comes first: the path condition reads a variable or a scalar
+    // value on either side of an equality and keeps the first binding of a variable, so the
+    // converse binds nothing the stated form did not already bind.
+    let converse = converse_comparison(&comparison);
     stated.push(comparison);
+    stated.extend(converse);
+}
+
+/// The (dis)equality `comparison` with its two sides exchanged, where they differ: `b = a` of
+/// `a = b`, and `\not(b = a)` of `\not(a = b)`; `None` for any other predicate.
+fn converse_comparison(comparison: &Predicate) -> Option<Predicate> {
+    match comparison {
+        Predicate::Equals(left, right) if left != right => {
+            Some(Predicate::Equals(right.clone(), left.clone()))
+        }
+        Predicate::Not(inner) => match &**inner {
+            Predicate::Equals(left, right) if left != right => Some(Predicate::Not(Arc::new(
+                Predicate::Equals(right.clone(), left.clone()),
+            ))),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The (dis)equality that `term = value` states of the operands of the comparison under
@@ -7062,7 +7162,12 @@ fn stated_comparison(
             continue;
         }
         let equal_when_true = value_comparison(hook)?;
-        let (left, right) = comparison_operands(definition, hook, arguments)?;
+        let (left, right) = comparison_operands(
+            definition.sort_graph(),
+            hook,
+            arguments,
+            OperandReading::SequenceItems,
+        )?;
         let equality = match match_injection_equality(Some(definition.sort_graph()), &left, &right)
         {
             Some(
@@ -7122,7 +7227,7 @@ fn set_membership_equations(
     };
     let mut equations = Vec::with_capacity(candidates.len());
     for existing in candidates {
-        let (left, right) = align_subsort_operands(definition, element, existing)?;
+        let (left, right) = align_subsort_operands(definition.sort_graph(), element, existing)?;
         let equality =
             normalize_injection_equality(definition, Predicate::Equals(left, right), known);
         equations.push(if value {
@@ -7188,30 +7293,29 @@ fn without_conjuncts(predicate: Predicate, stated: &[Predicate]) -> Predicate {
     }
 }
 
-fn align_subsort_operands(
-    definition: &BackendDefinition,
-    left: &Term,
-    right: &Term,
-) -> Option<(Term, Term)> {
+/// `left` and `right` at their common sort: as they are where their sorts are one, else the one
+/// whose sort the order states below the other's injected into it; `None` where neither is
+/// stated below the other.
+fn align_subsort_operands(sorts: &SortGraph, left: &Term, right: &Term) -> Option<(Term, Term)> {
     let left_sort = left.sort();
     let right_sort = right.sort();
     if left_sort == right_sort {
         return Some((left.clone(), right.clone()));
     }
-    if definition
-        .sort_graph()
+    // A direction the order cannot answer (an unknown sort, a sort variable) is no subsort, and
+    // the other direction is still asked.
+    if sorts
         .check_subsort(&left_sort, &right_sort)
-        .ok()?
+        .unwrap_or(false)
     {
         return Some((
             Term::injection(left_sort, right_sort, left.clone()),
             right.clone(),
         ));
     }
-    if definition
-        .sort_graph()
+    if sorts
         .check_subsort(&right_sort, &left_sort)
-        .ok()?
+        .unwrap_or(false)
     {
         return Some((
             left.clone(),
