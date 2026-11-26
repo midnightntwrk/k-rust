@@ -103,7 +103,7 @@ ticket = "KK-WAVE0-S2-HOOK"
 family = "KK-WAVE0-S2"
 construct = "other hook"
 function = "ticketHook"
-prose = "A hooked symbol that is no H1 hook at a passing signature (another hook, an INT or BOOL hook other than INT.add at a failing signature, a hook string with an escape, a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add."
+prose = "A hooked symbol that is no H1 hook at a passing signature (another hook, an INT or BOOL hook other than INT.add at a failing signature, a hook string with an escape, a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add. Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, slice C3), still answer it."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PARAM"
@@ -187,7 +187,21 @@ ticket = "KK-WAVE0-S2-HOOK-EQ"
 family = "KK-WAVE0-S2"
 construct = "H1 hook applied by a sentence"
 function = "ticketHookEq"
-prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-EQ) where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (hookBy, eqTicket)."
+prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-EQ) where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (hookBy, eqTicket). Since C1 also a C1 collection hook so applied (lookupAt, decHead, eqTicket)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-COLL-ARG"
+family = "KK-WAVE0-S2"
+construct = "collection hook on a non-collection term"
+function = "ticketCollArg"
+prose = "MAP.concat, MAP.lookup or SET.concat (C1), at a passing signature, at a collection argument that is no term of its unit, element and concatenation symbols: a constructor at a collection sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (decVal, kore.k section 12)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-COLL-VALUE"
+family = "KK-WAVE0-S2"
+construct = "collection value outside a lookup"
+function = "ticketCollValue"
+prose = "A Map or Set term of C1's hooks that has a value and stands anywhere but as a lookup's map (under a constructor, as a function's argument, as the start or a right side): it would stand in a configuration and so in an end, whose one order of a collection's items is design item D1, open (HOOK-PLAN.md section 5 (a); standing, kore.k section 12). One with no value (a key or item in common) has none there."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-UNBUILT"
