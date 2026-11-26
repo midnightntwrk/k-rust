@@ -2,7 +2,9 @@
 # "A value stated by reference", the pin). No copy is committed. Each [[spec]] names a local copy
 # at `path` (relative to krs/semantics/kore, gitignored), the upstream file it holds, and the
 # SHA-256 of the copy as it was read. Entries quote the passages they rely on in `reason`, by
-# line numbers of the copy's text.
+# line numbers of the copy's text, or, for a PDF, by printed page and paragraph (SCHEMA.md 2.2,
+# "PDF locators"; such quotes are transcribed, unverified by tool). A row whose copy could not be
+# read says so (`read`), and no entry quotes it.
 
 [[spec]]
 name = "mpfr-manual-4.2.2"
@@ -29,4 +31,30 @@ regenerate = [
   "curl -L -o specs/local/n1570/n1570.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
 ]
 cited_as = "N1570 page:paragraph, the printed page number (the PDF page is 18 more), section 7.21.6.1"
+quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+
+[[spec]]
+name = "n2176"
+path = "specs/local/n2176/n2176.pdf"
+upstream = "WG14 N2176, the C17 draft of ISO/IEC 9899:2018, as open-std.org publishes it"
+sha256 = "da52749b2db9c0248793ad7029fea82b9a4079b75e460e9e0474681a97d70dd9"
+taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, fetched 2026-11-27 with the user's approval (HTTP 200, 3829417 bytes)"
+read = "no: the file is password-protected (the PDF reader asks a password and opens no page), so no page was read and no entry quotes it. Its title and identity as C17's draft are as the WG14 document number gives them, not read from the file. Not decrypted, and no other copy (a mirror, another draft) was taken in its place."
+edition = "C17, the edition between N1570's (C11) and N3220's (C23); while it is unread, a point t472 relies on is not shown the same across the three editions, and stays pending"
+regenerate = [
+  "curl -L -o specs/local/n2176/n2176.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf, then check sha256 against this row.",
+]
+quoted_by = []
+
+[[spec]]
+name = "n3220"
+path = "specs/local/n3220/n3220.pdf"
+upstream = "WG14 N3220, working draft of ISO/IEC 9899:2024 (the C23 edition), February 2024 (its cover: \"ISO/IEC 9899:2024 (en) — N3220 working draft\"), as open-std.org publishes it"
+sha256 = "bccd974cd9d0227c282c9557e12e29c90df115b403ea4269f58d69661acfc113"
+taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf, fetched 2026-11-27 with the user's approval (HTTP 200, 4045695 bytes, 759 PDF pages)"
+edition = "a working draft, not the published standard: its abstract says work on the next edition began after the C23 cycle, and lists one change made on or after the January 2024 meeting, an editorial one to a footnote of Annex K; read as C23's text for the passages of 7.23.6.1 compared with N1570"
+regenerate = [
+  "curl -L -o specs/local/n3220/n3220.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
+]
+cited_as = "N3220 page:paragraph, the printed page number (the PDF page is 13 more), section 7.23.6.1"
 quoted_by = ["kk:t472-floatformat-mpfr-precision"]
