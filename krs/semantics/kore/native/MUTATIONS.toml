@@ -54,6 +54,11 @@
 #   commute: the verdicts and answers kore.k combines come from commuting operands (the rules of
 #     the least number at a term, the arguments of a match, the operands of \and and \or), so the
 #     answer does not depend on the order the text writes them in (NORTH-STAR, canonical forms)
+#   hooks: a symbol declared hook{}("INT.add") at sorts declared with hook{}("INT.Int") is the sum
+#     at its arguments' values; an Int literal is an optional sign and decimal digits, and its
+#     spellings of one integer ("7", "07", "+7", "+007") are one element; the value is written back
+#     in its one spelling, Int2String's (kk:t405-hook-attribute [ruling.kore] (2) and (3), reason
+#     (11); domains.md:1822-1823; README.md, "H0")
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -461,3 +466,21 @@ misunderstanding = "of two unsupported answers of commuting operands (the conjun
   file = "kore.k"
   find = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1"
   replace = "rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires T2 <String T1"
+
+# --- hooks: INT.add on two Int literals (H0) ------------------------------------------------------
+
+[[mutation]]
+id = "int-value-signed-spelling"
+misunderstanding = "an Int value is written back with a + before a non-negative integer, \\dv(\"+42\"): the literal facts make it one element with \"42\", so the spelling is taken as free (against the one spelling of a value, Int2String's, which writes the sign only where the integer is negative, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends) [premise: hooks]. native/controls/c29-h0-int-add kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )'''
+  replace = '''rule intDv(R:KoreSort, I) => \dv { R } ( koreString(#if I >=Int 0 #then "\"+" #else "\"" #fi +String Int2String(I) +String "\"") )'''
+
+[[mutation]]
+id = "int-literal-plus-unread"
+misunderstanding = "a + before an Int literal's digits makes it no literal, so \\dv(\"+007\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, and \"7\", \"07\", \"+7\" and \"+007\" write one integer) [premise: hooks]. native/controls/c29-h0-int-add kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule signedLit(C, D) => digitsLit(D, false) requires C ==String "+"'''
+  replace = '''rule signedLit(C, _) => noIntLit requires C ==String "+"'''
