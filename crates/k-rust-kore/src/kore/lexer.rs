@@ -142,6 +142,31 @@ pub fn lex(input: &str) -> Result<Vec<Token<'_>>, LexError> {
 ///
 /// Returns the first lexical error, as [`lex`] does.
 pub fn lex_with_comments(input: &str) -> Result<(Vec<Token<'_>>, Vec<Range<usize>>), LexError> {
+    let (tokens, comments) = lex_with_comment_kinds(input)?;
+    Ok((
+        tokens,
+        comments.into_iter().map(|(range, _)| range).collect(),
+    ))
+}
+
+/// The two forms of a KORE comment (kore-syntax.md:7-14).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommentKind {
+    /// `//` up to the line's end.
+    Line,
+    /// `/*` through the first `*/` (comments do not nest).
+    Block,
+}
+
+/// A comment's byte range and form.
+pub type Comment = (Range<usize>, CommentKind);
+
+/// [`lex_with_comments`], with each comment's form beside its byte range.
+///
+/// # Errors
+///
+/// Returns the first lexical error, as [`lex`] does.
+pub fn lex_with_comment_kinds(input: &str) -> Result<(Vec<Token<'_>>, Vec<Comment>), LexError> {
     let mut lexer = Lexer {
         input,
         offset: 0,
@@ -154,8 +179,8 @@ pub fn lex_with_comments(input: &str) -> Result<(Vec<Token<'_>>, Vec<Range<usize
 struct Lexer<'a> {
     input: &'a str,
     offset: usize,
-    /// Each comment's byte range, when the caller asked for them.
-    comments: Option<Vec<Range<usize>>>,
+    /// Each comment's byte range and form, when the caller asked for them.
+    comments: Option<Vec<Comment>>,
 }
 
 impl<'a> Iterator for Lexer<'a> {
@@ -220,21 +245,23 @@ impl<'a> Lexer<'a> {
             }
 
             let start = self.offset;
-            if self.remaining().starts_with("//") {
+            let kind = if self.remaining().starts_with("//") {
                 self.offset += 2;
                 while self.peek().is_some_and(|character| character != '\n') {
                     self.bump();
                 }
+                CommentKind::Line
             } else if self.remaining().starts_with("/*") {
                 let Some(length) = self.remaining()[2..].find("*/") else {
                     return Err(error(start, "unterminated block comment"));
                 };
                 self.offset += 2 + length + 2;
+                CommentKind::Block
             } else {
                 return Ok(());
-            }
+            };
             if let Some(comments) = &mut self.comments {
-                comments.push(start..self.offset);
+                comments.push((start..self.offset, kind));
             }
         }
     }
