@@ -224,6 +224,7 @@ def counters(directory):
     out = {}
     for path in sorted(directory.glob("*.perf")):
         binary, _, test = path.stem.partition("$")
+        binary = binary.replace("+", "/")
         row = {}
         for line in path.read_text().splitlines():
             words = line.split()
