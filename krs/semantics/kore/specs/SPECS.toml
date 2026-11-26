@@ -17,3 +17,16 @@ regenerate = [
   "From the upstream release: take mpfr-4.2.2.tar.xz from the MPFR project's release page, check its signature, extract doc/mpfr.info into specs/local/mpfr-4.2.2/mpfr.info, and compare its sha256 with this row; a different hash means the line numbers the entries quote must be read again.",
 ]
 quoted_by = ["kk:t472-floatformat-mpfr-precision"]
+
+[[spec]]
+name = "n1570"
+path = "specs/local/n1570/n1570.pdf"
+upstream = "WG14 N1570, Committee Draft of ISO/IEC 9899:201x, April 12, 2011 (the C11 draft), as open-std.org publishes it"
+sha256 = "208969fec021e4f4ce87a1873765298c73e7bbb5209b1c5868967c7adfc8492e"
+taken_from = "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, fetched 2026-11-27 with the user's approval"
+edition = "a draft, not the published standard; MPFR's manual names no edition of printf, so a later draft or edition that differs at a point relied on makes that point a version point"
+regenerate = [
+  "curl -L -o specs/local/n1570/n1570.pdf https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf, then check sha256 against this row; a different hash means the pages the entries quote must be read again.",
+]
+cited_as = "N1570 page:paragraph, the printed page number (the PDF page is 18 more), section 7.21.6.1"
+quoted_by = ["kk:t472-floatformat-mpfr-precision"]
