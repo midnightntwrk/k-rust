@@ -64,7 +64,11 @@
 #     and its spellings of one integer ("7", "07", "+7", "+007") are one element; Bool's literals are
 #     "true" and "false" alone, and any other \dv text has no denotation; a value is written back in
 #     its one spelling, Int2String's (kk:t405-hook-attribute [ruling] (A), [ruling.kore] (2) and (3),
-#     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1")
+#     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1"); a partial
+#     INT hook (H2) is its operation only inside the domain its entry rules, has no value where the
+#     entry states none (kk:t31-int-division, kk:t200-int-shift-log2, kk:t201-int-bitrange), and
+#     answers its ticket where an unsettled entry leaves the point open (kk:t202-int-pow-negative);
+#     the host is called inside the domain alone
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -540,3 +544,55 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
   file = "kore.k"
   find = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)'''
   replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
+
+# --- hooks: the partial INT hooks (H2) ------------------------------------------------------------
+
+[[mutation]]
+id = "h2-tdiv-read-as-floor"
+misunderstanding = "A /Int B is floor division, the quotient rounded towards minus infinity, so -7 /Int 2 is -4 (against kk:t31-int-division: /Int is t-division, the quotient rounded towards zero, domains.md:1233-1234, so -7 /Int 2 is -3). native/controls/c47-h2-int-div-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)'''
+  replace = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(#if A %Int B =/=Int 0 andBool (A <Int 0) =/=Bool (B <Int 0) #then (A /Int B) -Int 1 #else A /Int B #fi)'''
+
+[[mutation]]
+id = "h2-zero-divisor-guard-dropped"
+misunderstanding = "the zero-divisor guard dropped, a division by zero read as having a value, here the quotient 0 a host may give, so tdiv(1, 0) is 0 and go steps to c(0) (against kk:t31-int-division: at B = 0 none of /Int, %Int, divInt and modInt has a value, domains.md:1233-1237, #False; HOOK-PLAN.md section 1, rule 2: every host call is guarded by the ruled domain, and the host's behaviour off it is never the meaning). The value is written out because a bare host call at 0 leaves the mutant's end undecided, kink's unknown, not a kill. native/controls/c46-h2-int-div-zero kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0'''
+  replace = '''rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2In requires B ==Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)'''
+  replace = '''rule h2Value(h2In, "INT.tdiv", ListItem(hInt(_)) ListItem(hInt(B))) => hInt(0) requires B ==Int 0
+  rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B) requires B =/=Int 0'''
+
+[[mutation]]
+id = "h2-emod-read-as-tmod"
+misunderstanding = "A modInt B is t-division's remainder, whose sign is A's, so -7 modInt 2 is -1 (against kk:t31-int-division: modInt is the remainder of Euclidean division, always in 0 to |B| - 1, domains.md:1235-1237, so -7 modInt 2 is 1). native/controls/c47-h2-int-div-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.emod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A modInt B)'''
+  replace = '''rule h2Value(h2In, "INT.emod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A %Int B)'''
+
+[[mutation]]
+id = "h2-shift-guard-dropped"
+misunderstanding = "the shift guard dropped, a shift by a negative quantity read as the opposite shift, so shr(1, -1) is 1 <<Int 1 = 2 and the start c(shr(1, -1)) is the final c(2) (against kk:t200-int-shift-log2: for N < 0 neither X >>Int N nor X <<Int N has a value, domains.md:1239-1242, #False; HOOK-PLAN.md section 1, rule 2). The value is written out because a bare host call at N < 0 leaves the mutant's end undecided, kink's unknown, not a kill. native/controls/c48-h2-int-shr-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires N <Int 0'''
+  replace = '''rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2In requires N <Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A >>Int N)'''
+  replace = '''rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A <<Int (0 -Int N)) requires N <Int 0
+  rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A >>Int N) requires N >=Int 0'''
+
+[[mutation]]
+id = "h2-pow-negative-guard-dropped"
+misunderstanding = "the B < 0 guard dropped, a negative exponent read as settled by one reading, no-value, so pow(2, -1) has no value and go meets t03's fork (against kk:t202-int-pow-negative, unsettled: K's text states no value of A ^Int B at B < 0 where |A| is not 1, and no absence of one; no-value is one of its readings, a candidate no sentence states, and rest leaves an unnamed choice, so the open set is known only from below; HOOK-PLAN.md section 4 (e), slice H4: the point answers its ticket until its readings are read). A bare host call at B < 0 instead leaves the mutant's end undecided at the registry's int-pow-negative, kink's unknown, not a kill. native/controls/c52-h2-int-pow-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0'''
+  replace = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B <Int 0'''
