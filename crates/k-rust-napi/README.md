@@ -234,7 +234,18 @@ beside an open end, a second record whose `assignment` is its `readings`. Each r
 end's `kind` (`finals`, `nomodel`, `open`, `refused` or `unsupported`), its `ids` (an open end's
 ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsupported`, none for
 `finals`) and `finals`, the number of patterns, each of which must parse as a KORE pattern. An
-entry with no `[ruling.kore.end]` gives `[]`; a malformed end throws, naming the entry.
+entry that states no `[ruling.kore.end]` gives `null`, never a list, so no end stated is told apart
+from every stated end: the empty end (`finals = []`) is one record with `finals` 0. A missing
+`entry.toml` or a malformed end throws, naming the entry.
+
+`controlExpectedEnd(controlDir)` reads, with the same reader, the end a native control states in
+its `end.toml` (`krs/semantics/kore/native/README.md`, "Controls"): one record of its `[end]`
+(the same forms, the same check of each final), with `hypotheses`, the ids of its optional
+`readings` key (`kk:<entry>#<reading>`, each whole, in written order), `null` where the key is
+absent; the end is the one under those hypotheses. An absent key and `readings = []` are kept apart
+as written (the native README reads both as the strict run). A missing `end.toml`, one with no
+`[end]`, a key other than `module`, `argument`, `end` and `readings`, or a malformed end or
+readings throws, naming the control.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
@@ -273,7 +284,12 @@ the term is read into the KORE pattern it denotes, its collections are put in th
 of `KoreDefinition.orderCollections` under the laws the definition's `definition.kore` declares by
 hook attribute (a Set's or Map's operands ordered, a List's kept, units dropped, nothing merged),
 and the pattern is read back as KAST. Two terms are equal by those laws exactly where their
-canonical `text`s are equal; `kore` is the canonical pattern, printed.
+canonical `text`s are equal; `kore` is the canonical pattern, printed. For an answer of the native
+`kore.k` (`krs/semantics/kore/native/kore.k`, `syntax Answer`), `kore` is the Answer-sorted term:
+the content of `<answer>` as an answer's text is read there (kink's `read_cell`, which compiles
+`<answer> TEXT </answer>` as `patternKore` does) less the computation around it, the injection
+into `KItem` and the `.K` that follows (`crates/k-rust/tests/canonical_answer_cell.rs`). That is
+`cell_kore`, the canonical bytes of an answer cell.
 
 The KAST functions need no definition. A path is one child step per level, as the term's
 children are stepped (annotations are not nodes):
@@ -286,6 +302,13 @@ children are stepped (annotations are not nodes):
   of a K label and a token of a K sort, so a script builds K terms by binding calls and never as
   text. `printKast` prints one; its text reads back as the same term, and as the cell content of a
   pattern it reads as the term written by hand in the definition's syntax.
+- `kastStringValue(token)`: the value of a K `String` token, its quotes removed and each escape
+  decoded by k-rust's decoder of K's `String` literals (the one by which a token of a sort hooked
+  `STRING.String` denotes its value), so a script never unquotes a token itself. The token must be
+  of K's prelude sort `String`: a term that is no token, a token of another sort (a user sort
+  hooked `STRING.String` included, since no definition is given), and a literal with an escape K
+  does not define throw, naming the cause (`not a String token: ...`, `the String token does not
+  decode: ...`).
 
 ## Fuzzing example
 

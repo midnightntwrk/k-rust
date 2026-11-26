@@ -10,12 +10,15 @@ use serde_json::{Value, json};
 
 fn ends(text: &str) -> Value {
     let ends = expected_ends::expected_ends("e", text).unwrap_or_else(|error| panic!("{error}"));
-    serde_json::from_str(&expected_ends::to_json(&ends)).unwrap()
+    serde_json::from_str(&expected_ends::to_json(ends.as_deref())).unwrap()
 }
 
 fn error(text: &str) -> String {
     match expected_ends::expected_ends("e", text) {
-        Ok(ends) => panic!("expected an error, got {}", expected_ends::to_json(&ends)),
+        Ok(ends) => panic!(
+            "expected an error, got {}",
+            expected_ends::to_json(ends.as_deref())
+        ),
         Err(error) => error,
     }
 }
@@ -113,15 +116,21 @@ readings = { first = "x" }
 }
 
 #[test]
-fn no_end_gives_no_record() {
-    assert_eq!(ends(""), json!([]));
+fn no_end_stated_is_null_and_the_empty_end_is_a_record() {
+    // No `[ruling.kore.end]`: no end, `null`, never a list.
+    assert_eq!(ends(""), Value::Null);
     assert_eq!(
         ends("[ruling]\nstatus = \"settled\"\nfinals = [\"a\"]\n"),
-        json!([])
+        Value::Null
     );
     assert_eq!(
         ends("[ruling.kore]\nstatement = \"s\"\nopen = [\"kk:t1-a\"]\n"),
-        json!([])
+        Value::Null
+    );
+    // Contrast, differing only in the stated end: the empty end, no final, is one strict record.
+    assert_eq!(
+        ends("[ruling.kore]\nstatement = \"s\"\n[ruling.kore.end]\nfinals = []\n"),
+        json!([strict("finals", &[], 0)])
     );
 }
 
@@ -299,7 +308,7 @@ fn catalogue_entries_give_their_ends() {
         ])
     );
     // c01's ruling states its finals in `def.k`'s syntax only; it has no `[ruling.kore.end]`.
-    assert_eq!(catalogue_ends("cases/c01-fn-prio"), json!([]));
+    assert_eq!(catalogue_ends("cases/c01-fn-prio"), Value::Null);
     assert_eq!(
         catalogue_ends("texts/t420-priority-numerals"),
         json!([strict("finals", &[], 1)])
@@ -323,11 +332,125 @@ fn every_catalogue_entry_reads() {
         for dir in dirs {
             let json =
                 expected_ends::read_entry_dir(&dir).unwrap_or_else(|error| panic!("{error}"));
-            if json != "[]" {
+            if json != "null" {
                 println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
                 with_end += 1;
             }
         }
     }
     assert!(with_end > 0);
+}
+
+fn control(text: &str) -> Value {
+    let end = expected_ends::control_end("c", text).unwrap_or_else(|error| panic!("{error}"));
+    serde_json::from_str(&expected_ends::control_end_json(&end)).unwrap()
+}
+
+fn control_error(text: &str, parts: &[&str]) {
+    let error = match expected_ends::control_end("c", text) {
+        Ok(end) => panic!(
+            "expected an error, got {}",
+            expected_ends::control_end_json(&end)
+        ),
+        Err(error) => error,
+    };
+    assert!(error.starts_with("c: "), "{error}");
+    for part in parts {
+        assert!(error.contains(part), "{error:?} does not contain {part:?}");
+    }
+}
+
+#[test]
+fn control_end_is_read_under_each_assignment_its_readings_name() {
+    let end = "module = \"M\"\nargument = \"a\"\n";
+    // No `readings`: the strict run's end, its hypotheses null.
+    assert_eq!(
+        control(&format!("{end}[end]\nfinals = ['Lblb{{}}()']\n")),
+        json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
+    );
+    // One hypothesis, then another: each end under the assignment its readings name, the ids
+    // whole and in written order.
+    assert_eq!(
+        control(&format!(
+            "{end}readings = [\"kk:t1-a#first\"]\n[end]\nfinals = []\n"
+        )),
+        json!({ "hypotheses": ["kk:t1-a#first"], "kind": "finals", "ids": [], "finals": 0 })
+    );
+    assert_eq!(
+        control(&format!(
+            "{end}readings = [\"kk:t2-b#y\", \"kk:t1-a#second\"]\n[end]\nfinals = ['Lbld{{}}()']\n"
+        )),
+        json!({ "hypotheses": ["kk:t2-b#y", "kk:t1-a#second"], "kind": "finals", "ids": [], "finals": 1 })
+    );
+    // An empty list is kept as written, apart from an absent key.
+    assert_eq!(
+        control(&format!("{end}readings = []\n[end]\nopen = \"kk:t1-a\"\n"))["hypotheses"],
+        json!([])
+    );
+}
+
+#[test]
+fn control_end_toml_is_refused_where_it_states_no_end_or_another_key() {
+    control_error("module = \"M\"\n", &["states no [end]"]);
+    control_error(
+        "module = \"M\"\n[end]\nfinals = []\n[default_end]\nfinals = []\n",
+        &["unknown key \"default_end\""],
+    );
+    control_error("[end]\nfinal = []\n", &["[end]", "unknown key \"final\""]);
+    control_error(
+        "[end]\nfinals = ['Lblb{}(']\n",
+        &["[end]", "finals[0]", "not a KORE pattern"],
+    );
+    control_error(
+        "readings = \"kk:t1-a#x\"\n[end]\nfinals = []\n",
+        &["readings", "not an array"],
+    );
+    control_error(
+        "readings = [1]\n[end]\nfinals = []\n",
+        &["readings[0]", "not a string"],
+    );
+    control_error(
+        "readings = [\"kk:t1-a#x\", \"kk:t1-a#x\"]\n[end]\nfinals = []\n",
+        &["\"kk:t1-a#x\" twice"],
+    );
+    let missing = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("no-such-control");
+    let error = expected_ends::read_control_dir(&missing).unwrap_err();
+    assert!(
+        error.contains("no-such-control") && error.contains("cannot read end.toml"),
+        "{error}"
+    );
+}
+
+fn control_dir_end(name: &str) -> Value {
+    let json = expected_ends::read_control_dir(&catalogue().join("native/controls").join(name))
+        .unwrap_or_else(|error| panic!("{error}"));
+    serde_json::from_str(&json).unwrap()
+}
+
+#[test]
+fn native_controls_give_their_ends() {
+    assert_eq!(
+        control_dir_end("c1-t409-alone"),
+        json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
+    );
+    assert_eq!(
+        control_dir_end("c19-two-open-points"),
+        json!({
+            "hypotheses": null,
+            "kind": "open",
+            "ids": ["kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"],
+            "finals": 0,
+        })
+    );
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(catalogue().join("native/controls"))
+        .unwrap()
+        .map(|dir| dir.unwrap().path())
+        .filter(|dir| dir.join("end.toml").is_file())
+        .collect();
+    dirs.sort();
+    assert!(!dirs.is_empty());
+    for dir in dirs {
+        let json = expected_ends::read_control_dir(&dir).unwrap_or_else(|error| panic!("{error}"));
+        println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
+    }
 }

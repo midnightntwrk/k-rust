@@ -16,6 +16,7 @@ const {
   KoreDefinition,
   collectionHooks,
   decodeKoreLabel,
+  controlExpectedEnd,
   entryExpectedEnds,
   hookParts,
   hookPartsAll,
@@ -278,8 +279,9 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
       finals: 0,
     },
   ])
-  // c01 states its finals in def.k's syntax only, under [ruling]; it has no [ruling.kore.end].
-  assert.deepEqual(entryExpectedEnds(entry('cases/c01-fn-prio')), [])
+  // c01 states its finals in def.k's syntax only, under [ruling]; it has no [ruling.kore.end], so
+  // no end: null. Contrast: c08's default-mode end above is a stated empty end, a record.
+  assert.equal(entryExpectedEnds(entry('cases/c01-fn-prio')), null)
   assert.deepEqual(entryExpectedEnds(entry('texts/t420-priority-numerals')), [
     { assignment: null, kind: 'finals', ids: [], finals: 1 },
   ])
@@ -288,6 +290,19 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
     { assignment: null, kind: 'refused', ids: ['kk:t412-ill-sorted-application'], finals: 0 },
   ])
   assert.throws(() => entryExpectedEnds(entry('cases/no-such-entry')), /no-such-entry/)
+})
+
+test('a native control gives the end its end.toml states, under the hypotheses it names', () => {
+  const control = (name: string): string =>
+    path.join(import.meta.dirname, '../../../krs/semantics/kore/native/controls', name)
+  assert.deepEqual(controlExpectedEnd(control('c1-t409-alone')), { hypotheses: null, kind: 'finals', ids: [], finals: 1 })
+  assert.deepEqual(controlExpectedEnd(control('c19-two-open-points')), {
+    hypotheses: null,
+    kind: 'open',
+    ids: ['kk:t03-applied-rule-blocks', 'kk:t425-eq-owise-beside-another-priority'],
+    finals: 0,
+  })
+  assert.throws(() => controlExpectedEnd(control('no-such-control')), /no-such-control/)
 })
 
 test('a hook string splits into the namespace and name krust dispatches by', () => {

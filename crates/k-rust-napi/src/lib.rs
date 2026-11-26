@@ -471,6 +471,16 @@ pub fn kast_token_native(text: String, sort: String) -> Result<String> {
     kast_json::to_string(&term).map_err(napi_error)
 }
 
+/// The value of a K `String` token given as KAST JSON v4, its escapes decoded by k-rust's decoder
+/// of K's `String` literals (`k_rust::kast::string::string_value`). A term that is no token, a
+/// token of another sort than K's `String`, and an undecodable literal throw, each naming its
+/// cause.
+#[napi]
+pub fn kast_string_value_native(token: String) -> Result<String> {
+    let term = kast_json::from_str(&token).map_err(napi_error)?;
+    k_rust::kast::string::string_value(&term).map_err(napi_error)
+}
+
 /// Convert KAST JSON v4 into canonical textual KAST.
 #[napi]
 pub fn print_kast_native(json: String) -> Result<String> {
@@ -754,10 +764,20 @@ pub fn parse_kore_sentences_native(source: String) -> Result<String> {
 /// (`krs/semantics/kore/SCHEMA.md` 2.3), as a JSON list: the strict end, `[ruling.kore.end]`,
 /// with `assignment` null, and where `[ruling.kore.default_end]` stands, the default-mode end with
 /// its readings as `assignment`. Each record has `kind`, `ids` and `finals`, the number of
-/// patterns, each parsed as a KORE pattern. An entry with no end gives `[]`.
+/// patterns, each parsed as a KORE pattern. An entry that states no `[ruling.kore.end]` gives
+/// `null`, never a list: a stated empty end (`finals = []`) is one record with `finals` 0.
 #[napi]
 pub fn entry_expected_ends_native(entry_dir: String) -> Result<String> {
     expected_ends::read_entry_dir(Path::new(&entry_dir)).map_err(napi_error)
+}
+
+/// The end the native control in `control_dir` states in its `end.toml`
+/// (`krs/semantics/kore/native/README.md`, "Controls"), read by the reader of
+/// `entry_expected_ends_native`, as a JSON record: `hypotheses`, the ids of its `readings` key in
+/// written order (`null` where it has none), and its `[end]`'s `kind`, `ids` and `finals`.
+#[napi]
+pub fn control_expected_end_native(control_dir: String) -> Result<String> {
+    expected_ends::read_control_dir(Path::new(&control_dir)).map_err(napi_error)
 }
 
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,

@@ -4,6 +4,7 @@ import {
   collectionHooksNative,
   compileBackendNative,
   compileDefinitionNative,
+  controlExpectedEndNative,
   createBackendNative,
   decodeKoreLabelNative,
   entryExpectedEndsNative,
@@ -12,6 +13,7 @@ import {
   kastApplyNative,
   kastFirstDifferenceNative,
   kastSequenceItemsNative,
+  kastStringValueNative,
   kastTokenNative,
   kastTokensNative,
   koreDefinitionFromJsonNative,
@@ -2932,6 +2934,17 @@ export function kastToken(text: string, sort: string): Kast {
   return JSON.parse(kastTokenNative(text, sort)) as Kast
 }
 
+/**
+ * The value a K `String` token denotes: its text's quotes removed and each escape decoded by
+ * k-rust's decoder of K's `String` literals (`\"`, `\\`, `\n`, `\x41`, `é`, an octal `\101`,
+ * ...), so a caller never unquotes a token itself. The token's sort must be K's `String`; a term
+ * that is no token, a token of another sort (`not a String token`), and a literal with an escape
+ * K does not define throw, naming the cause.
+ */
+export function kastStringValue(token: Kast): string {
+  return kastStringValueNative(JSON.stringify(token))
+}
+
 /** Parse textual KORE and return both canonical text and typed KORE JSON v1. */
 export function parseKore(source: string, width?: number): SerializedKore {
   const parsed = parseKoreNative(source, width)
@@ -3156,11 +3169,39 @@ export interface ExpectedEnd {
 
 /**
  * The expected ends the `entry.toml` of the catalogue entry directory `entryDir` states: the
- * strict end, then the default-mode end where one stands beside an open end; `[]` where the entry
- * has no `[ruling.kore.end]`. Throws where the file is missing or the end is malformed.
+ * strict end, then the default-mode end where one stands beside an open end; `null` where the
+ * entry states no `[ruling.kore.end]`. No end stated is never a list: a stated empty end
+ * (`finals = []`) is one record with `finals` 0. Throws where the file is missing or the end is
+ * malformed.
  */
-export function entryExpectedEnds(entryDir: string): ExpectedEnd[] {
-  return JSON.parse(entryExpectedEndsNative(entryDir)) as ExpectedEnd[]
+export function entryExpectedEnds(entryDir: string): ExpectedEnd[] | null {
+  return JSON.parse(entryExpectedEndsNative(entryDir)) as ExpectedEnd[] | null
+}
+
+/**
+ * The end a native control states in its `end.toml` (`krs/semantics/kore/native/README.md`,
+ * "Controls"): its `[end]`, of the forms of an entry's `[ruling.kore.end]`, under the hypotheses
+ * of its optional `readings` key.
+ */
+export interface ControlEnd {
+  /**
+   * The hypotheses of `readings` (`kk:<entry>#<reading>`), each whole, in written order; `null`
+   * where the key is absent. The native README reads both an absent key and `[]` as the strict
+   * run; the two are kept apart as written.
+   */
+  hypotheses: string[] | null
+  kind: ExpectedEnd['kind']
+  ids: string[]
+  finals: number
+}
+
+/**
+ * The end the `end.toml` of the native control directory `controlDir` states, read by the reader
+ * of `entryExpectedEnds`. Throws where the file is missing, states no `[end]`, holds a key other
+ * than `module`, `argument`, `end` and `readings`, or its end or readings are malformed.
+ */
+export function controlExpectedEnd(controlDir: string): ControlEnd {
+  return JSON.parse(controlExpectedEndNative(controlDir)) as ControlEnd
 }
 
 /**
