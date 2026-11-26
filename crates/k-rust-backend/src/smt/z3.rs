@@ -3633,6 +3633,125 @@ mod tests {
         );
     }
 
+    /// The definition of the power-remainder tests below: `powmod` hooked `INT.powmod` and
+    /// partial, with the domain its text states as a ceil equation (AM-12's form, `domains.md`:3083),
+    /// and `totalPowmod`, the same hook and template declared `total`, so with no domain to read.
+    fn power_remainder_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol powmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.powmod"), smt-hook{}("(mod (^ #1 #2) #3)")]
+                hooked-symbol totalPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.powmod"), smt-hook{}("(mod (^ #1 #2) #3)")]
+                hooked-symbol le{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol eq{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol ne{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+                hooked-symbol bor{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                axiom{Q} \implies{Q}(\top{Q}(), \equals{Q, Q}(
+                    \ceil{SortInt{}, Q}(powmod{}(I1:SortInt{}, I2:SortInt{}, I3:SortInt{})),
+                    \and{Q}(\equals{SortBool{}, Q}(
+                        ne{}(I3:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")),
+                      \and{Q}(\equals{SortBool{}, Q}(
+                        bor{}(le{}(\dv{SortInt{}}("0"), I2:SortInt{}),
+                          bor{}(eq{}(I1:SortInt{}, \dv{SortInt{}}("1")),
+                            eq{}(I1:SortInt{}, \dv{SortInt{}}("-1")))),
+                        \dv{SortBool{}}("true")), \top{Q}())))) [simplification{}()]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// At a negative exponent the solver decides no value of `A ^%Int B C` that the evaluator
+    /// does not give. The power there is the open point int-powmod-negative
+    /// (kk:t208-int-powmod-negative), whose `integer-power` reading gives `(-1) ^%Int -3 5` the
+    /// value -1 (t208 entry.toml:34); a translation does not know whether its query reaches that
+    /// region, so it takes no reading: `guard_powers` reads `^` as itself only where the exponent
+    /// is a numeral of digits (`numeral`), and any other exponent, a negative literal `-3` or a
+    /// variable the query fixes to -3, as `(ite (>= E 0) V (KRUST-POWER-OUTSIDE-THE-INTEGERS A E))`,
+    /// whose outside value is unconstrained. So at `(-1, -3, 5)` the term is the t-division
+    /// remainder of an unconstrained integer by 5: -1 is not refuted, 4 is not valid, and both are
+    /// `Contingent` (each side has a model). The contrast at the exponent 3, where the power is
+    /// read, decides -1 valid and 4 refuted.
+    #[test]
+    fn decides_no_power_remainder_at_a_negative_exponent() {
+        let definition = power_remainder_definition();
+        let solver = Z3Solver::new(&definition).unwrap();
+        let int = |value: i64| {
+            Term::raw_domain_value(Sort::simple("SortInt"), value.to_string().as_str())
+        };
+        let dv = |value: i64| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let validity = |known: &[Predicate], application: &str, value: i64| {
+            solver.check_predicates(
+                known,
+                &Substitution::new(),
+                &[Predicate::Equals(
+                    term(&definition, application),
+                    int(value),
+                )],
+            )
+        };
+        let e_is = |value: i64| Predicate::Equals(term(&definition, "E:SortInt{}"), int(value));
+        for exponent in [-3, 3] {
+            let literal = format!("powmod{{}}({}, {}, {})", dv(-1), dv(exponent), dv(5));
+            let symbolic = format!("powmod{{}}({}, E:SortInt{{}}, {})", dv(-1), dv(5));
+            for (known, application) in [(Vec::new(), &literal), (vec![e_is(exponent)], &symbolic)]
+            {
+                let (minus_one, four) = if exponent < 0 {
+                    (Validity::Contingent, Validity::Contingent)
+                } else {
+                    (Validity::Valid, Validity::Refuted)
+                };
+                assert_eq!(
+                    validity(&known, application, -1),
+                    Ok(Ok(minus_one)),
+                    "{application} = -1 under {known:?}"
+                );
+                assert_eq!(
+                    validity(&known, application, 4),
+                    Ok(Ok(four)),
+                    "{application} = 4 under {known:?}"
+                );
+            }
+        }
+    }
+
+    /// At `C = 0` `A ^%Int B C` has no value, for every `A` and `B`: the text states it
+    /// (kk:t203-int-powmod (4), krs/semantics/kore/texts/t203-int-powmod/entry.toml:27), and the
+    /// backend reads that domain in the form of AM-12's ceil equation (`domains.md`:3083), which
+    /// [`power_remainder_definition`] writes. SMT-LIB's `(mod P 0)` is total and unconstrained,
+    /// so the atom must carry `C =/= 0`: `2 ^%Int 3 C = 100` is refuted, since at a nonzero `C`
+    /// the t-division remainder of 8 is 8 or below `|C|`, never 100. The contrast differs only in
+    /// the domain: the same hook and encoding declared `total` reads no domain, and there `C = 0`
+    /// leaves the remainder free to be 100, so the atom is `Contingent`.
+    #[test]
+    fn a_power_remainder_at_a_zero_modulus_decides_nothing() {
+        let definition = power_remainder_definition();
+        let solver = Z3Solver::new(&definition).unwrap();
+        let hundred = Term::raw_domain_value(Sort::simple("SortInt"), "100");
+        let dv = |value: i64| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let validity = |head: &str| {
+            let application = format!("{head}{{}}({}, {}, C:SortInt{{}})", dv(2), dv(3));
+            solver.check_predicates(
+                &[],
+                &Substitution::new(),
+                &[Predicate::Equals(
+                    term(&definition, &application),
+                    hundred.clone(),
+                )],
+            )
+        };
+        assert_eq!(validity("powmod"), Ok(Ok(Validity::Refuted)));
+        assert_eq!(validity("totalPowmod"), Ok(Ok(Validity::Contingent)));
+    }
+
     /// GAP K16 (the K15 review's pin of the power's answer where its domain is open): without
     /// AM-12's ceil equation, `^Int`'s domain is an uninterpreted domain function. Where no integer
     /// is the power (`2 ^Int B` with `B <Int 0`), `0 <Int 2 ^Int B` is not valid: the atom carries
