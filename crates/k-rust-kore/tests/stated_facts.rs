@@ -2,7 +2,7 @@
 //! the variants that state a weaker one, each labelled in the fixture with the case it is.
 
 use k_rust_kore::kore::ast::{Definition, Sentence};
-use k_rust_kore::kore::errata::Declarations;
+use k_rust_kore::kore::errata::{Declarations, Erratum, matching_in};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{attribute_string, sentence_attributes};
 use k_rust_kore::kore::stated_facts::{StatedFact, stated_fact, stated_facts};
@@ -134,6 +134,54 @@ fn an_erratum_states_no_fact() {
         fact(&without, "f3-erratum"),
         Some(StatedFact::OneWay("plus".to_owned()))
     );
+}
+
+/// What the frontend's errata pass and the fact reader do with the sentence labelled `label` of
+/// errata-unit.kore, whose `Lblplus` carries `unit{}(Lbl'Stop'E{}())`: the erratum it matches
+/// (a matched sentence is left out of the text), and the fact it states.
+fn at_the_unit_symbol(label: &str) -> (Option<Erratum>, Option<StatedFact>) {
+    let definition = parse_definition(include_str!("fixtures/errata-unit.kore")).unwrap();
+    let declarations = Declarations::indexed(&definition);
+    let sentence = definition.modules[0]
+        .sentences
+        .iter()
+        .find(|sentence| attribute_string(sentence_attributes(sentence), "label") == Some(label))
+        .unwrap_or_else(|| panic!("{label} is a case of errata-unit.kore"));
+    (
+        matching_in(&declarations, sentence),
+        stated_fact(&declarations, sentence),
+    )
+}
+
+/// kk:t100-ctor-unit's erratum is its exact form, which writes the axiom with no sort parameter.
+/// The same apartness of `Lblplus` and `Lblx` written as an axiom with a sort parameter is
+/// outside that form: it is a sentence the text writes, kept and read as the fact it states. The
+/// exact form, differing from it only in the parameter, is the erratum: left out, it states no
+/// fact.
+#[test]
+fn a_unit_symbols_apartness_under_an_axiom_sort_parameter_is_read() {
+    assert_eq!(
+        at_the_unit_symbol("a-sort-parameter"),
+        (
+            None,
+            Some(StatedFact::Apart("Lblplus".to_owned(), "Lblx".to_owned()))
+        )
+    );
+    assert_eq!(at_the_unit_symbol("a"), (Some(Erratum::T100), None));
+}
+
+/// kk:t100-ctor-unit's erratum is its exact form, whose inner conjunctions pair the arguments in
+/// the order the outer one pairs the applications. The one-way sentence of `Lblplus` with one
+/// inner pair exchanged is outside that form: a sentence the text writes, the same one way up to
+/// `\and`'s operand order, so it is kept and read. The exact form, differing from it only in that
+/// pair, is the erratum: left out, it states no fact.
+#[test]
+fn a_unit_symbols_one_way_with_an_inner_pair_exchanged_is_read() {
+    assert_eq!(
+        at_the_unit_symbol("b-one-inner-pair-exchanged"),
+        (None, Some(StatedFact::OneWay("Lblplus".to_owned())))
+    );
+    assert_eq!(at_the_unit_symbol("b"), (Some(Erratum::T100), None));
 }
 
 /// The table of a module holds the facts of its sentences and of the modules it imports, and
