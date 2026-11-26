@@ -364,6 +364,11 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t445-bytes2int-empty",
         choice: Choice::Default("zero"),
     },
+    Parameter {
+        name: "hookless-token-literal",
+        entry: "kk:t440-hookless-token-dv",
+        choice: Choice::Default("distinct-elements"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
