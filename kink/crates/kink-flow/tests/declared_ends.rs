@@ -187,106 +187,6 @@ fn program_rows_carry_the_declared_class_of_each_end() {
     assert!(counts.get("declared_end").is_none(), "{counts:#}");
 }
 
-/// Ends of both classes are `overlap` (`end-classes-overlap`, coverage exits 2); a class that
-/// depends on a cell the slot leaves out (`printed` reads `<out>`, which the only projection does
-/// not compare) is `undecided` (`end-undecided`), since the cell's content is not known there.
-#[test]
-fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
-    let dir = flow("overlap", &format!("{ENDS}\n{}", program("both", "both")));
-    let (document, status) = coverage(&dir);
-    let both = program_row(&document, "both");
-    assert_eq!(
-        declared(both),
-        json!(["overlap", null, null, "end-classes-overlap"]),
-        "{document:#}"
-    );
-    assert_eq!(status, EXIT_UNASKED, "{document:#}");
-
-    // A refused end whose reason function has no value there leaves the class undecided; a
-    // function without `symbol(..)` is named by its generated label.
-    let dir = flow(
-        "silent",
-        &format!(
-            "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"silent\"\n\n\
-             [[end]]\nclass = \"finished\"\nfunction = \"unlabelled(_)_ENDS_Bool_TCell\"\n\n{}",
-            program("fail", "fail 4")
-        ),
-    );
-    let (document, _) = coverage(&dir);
-    let fail = program_row(&document, "fail");
-    assert_eq!(fail["ends"][0]["declared"], "undecided", "{document:#}");
-    let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
-    assert!(
-        detail.contains("`failed` holds, and the evaluation of its reason"),
-        "{detail}"
-    );
-    // A refused end with no reason function states no reason: `reason_text` is null, not the
-    // empty text, which a reason function could give.
-    let unexplained = flow(
-        "unexplained",
-        &format!(
-            "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n{}",
-            program("fail", "fail 4")
-        ),
-    );
-    let (unexplained, _) = coverage(&unexplained);
-    let end = &program_row(&unexplained, "fail")["ends"][0];
-    assert_eq!(
-        (&end["declared"], end.get("reason"), end.get("reason_text")),
-        (&json!("refused"), Some(&Value::Null), Some(&Value::Null)),
-        "{unexplained:#}"
-    );
-
-    let dir = flow(
-        "left-out",
-        &format!(
-            "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n\
-             [[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
-            program("print", "print 3 ;")
-        ),
-    );
-    let (document, _) = coverage(&dir);
-    let print = program_row(&document, "print");
-    assert_eq!(print["ends"][0]["declared"], "undecided", "{document:#}");
-    assert_eq!(
-        print["declared_end"]["finding"], "end-undecided",
-        "{document:#}"
-    );
-    let detail = print["ends"][0]["declared_detail"].as_str().unwrap();
-    assert!(detail.contains("`printed`"), "{detail}");
-    assert!(detail.contains("leaves cells out"), "{detail}");
-    // A class that does not depend on the left-out cell is decided whatever it holds.
-    let dir = flow(
-        "left-out-decided",
-        &format!(
-            "{ENDS}\n[[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
-            program("print", "print 3 ;")
-        ),
-    );
-    let (document, _) = coverage(&dir);
-    assert_eq!(
-        declared(program_row(&document, "print")),
-        json!(["finished", "done", null, null]),
-        "{document:#}"
-    );
-
-    // Where the slot keeps `<out>`, the whole configuration decides it.
-    let dir = flow(
-        "whole",
-        &format!(
-            "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n{}",
-            program("print", "print 3 ;")
-        ),
-    );
-    let (document, status) = coverage(&dir);
-    assert_eq!(
-        declared(program_row(&document, "print")),
-        json!(["finished", "printed", null, null]),
-        "{document:#}"
-    );
-    assert_eq!(status, EXIT_YES, "{document:#}");
-}
-
 /// Admission refuses a declaration the definition does not hold, stage `ends`: an unknown label,
 /// a constructor, a function of another arity, of a parameter that is not the configuration, an
 /// end's function that is not `Bool`; and `[[end]]` in a flow a front end binds.
@@ -446,91 +346,6 @@ fn mutation_row<'d>(document: &'d Value, id: &str) -> &'d Value {
         .iter()
         .find(|row| row["id"] == id)
         .unwrap_or_else(|| panic!("{id}: {document:#}"))
-}
-
-/// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`
-/// ends `finished`, so the baseline accepts it, and the rule mutant `print-fails` ends it at
-/// `fail 3`, `refused`, so the `accepts` projection kills it, which over a
-/// definition with no `finished` end is `unknown` (`no-finished-end`). The parse negative
-/// `print 3` (no `;`), which the specification rejects at parse, kills the grammar mutant that
-/// makes the `;` optional: its run alone ends `finished`, accepted (`mutant-accepts`,
-/// `killer_source` `alone`). With the `finished` end removed, both read the missing class:
-/// `unknown` (`no-finished-end`), with the cache of the first run at hand.
-#[test]
-fn run_decides_acceptance_off_the_stop_by_the_declared_classes() {
-    let dir = flow(
-        "run",
-        &format!(
-            "{ENDS}\n{}{}[[program]]\nid = \"bad\"\ntext = \"print 3\"\n\
-             expect = {{ rejected = \"parse\" }}\n\n\
-             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n",
-            program("print", "print 3 ;"),
-            program("fail", "fail 4"),
-        ),
-    );
-    let mutations = dir.join("MUTATIONS.toml");
-    write(
-        &mutations,
-        "[[mutation]]\nid = \"print-fails\"\nmisunderstanding = \"print fails\"\n\n  \
-         [[mutation.edit]]\n  rule = \"run\"\n  find = \".K\"\n  replace = \"fail I\"\n\n\
-         [[mutation]]\nid = \"grammar\"\ngrammar = \"default\"\n",
-    );
-    let semicolon = "grammar/alternative-without-terminal/ENDS-SYNTAX/print/2";
-    let files = || CommandFiles {
-        mutations: Some(mutations.clone()),
-        ..CommandFiles::default()
-    };
-    let (document, _) = command(
-        &dir,
-        "run",
-        files(),
-        &["--only", "print-fails", "--only", semicolon],
-    );
-    let rule = mutation_row(&document, "print-fails");
-    let accepts = projection(rule, "accepts");
-    assert_eq!(
-        (&accepts["status"], &accepts["killer"]),
-        (&json!("killed"), &json!("print")),
-        "{rule:#}"
-    );
-    let grammar = mutation_row(&document, semicolon);
-    let accepts = projection(grammar, "accepts");
-    assert_eq!(
-        (
-            &accepts["status"],
-            &accepts["killer"],
-            &accepts["direction"]
-        ),
-        (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
-        "{grammar:#}"
-    );
-    assert_eq!(grammar["killer_source"], "alone", "{grammar:#}");
-
-    // The same flow and cache, its `finished` end removed: the declaration is in no key, and
-    // every verdict that reads a class is judged again from the ends the stores keep. Both
-    // verdicts read the missing class now: `print 3 ;` ends off the stop at no declared
-    // `refused` end, on the baseline's side and on the grammar mutant's run alone.
-    let manifest = dir.join("FLOW.toml");
-    let text = fs::read_to_string(&manifest).unwrap();
-    write(
-        &manifest,
-        &text.replace("[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n", ""),
-    );
-    assert!(!fs::read_to_string(&manifest).unwrap().contains("\"done\""));
-    let (document, _) = command(
-        &dir,
-        "run",
-        files(),
-        &["--only", "print-fails", "--only", semicolon],
-    );
-    for id in ["print-fails", semicolon] {
-        let accepts = projection(mutation_row(&document, id), "accepts");
-        assert_eq!(
-            (&accepts["status"], &accepts["reason"]),
-            (&json!("unknown"), &json!("no-finished-end")),
-            "{id}: {document:#}"
-        );
-    }
 }
 
 /// `admit` says of each candidate what the declared classes of its baseline's ends say: a
@@ -773,7 +588,10 @@ fn declared_ends_and_k_pattern_expectations_read_one_flow() {
         json!(["refused", "failed", "\"fail 4\"", null]),
         "{document:#}"
     );
-    assert_eq!(fail["expectation"]["verdict"], "does-not-hold", "{document:#}");
+    assert_eq!(
+        fail["expectation"]["verdict"], "does-not-hold",
+        "{document:#}"
+    );
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
 
@@ -1134,7 +952,7 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     assert_eq!(request["protocol"], "kink-implementation/5", "{requests}");
 
     // Of a snapshot projection, an end view is still refused.
-    for (name, declaration) in [(
+    let (name, declaration) = (
         "snapshot",
         format!(
             "[[projection]]\nname = \"outs\"\nrelation = \"snapshot\"\n\n{}",
@@ -1146,26 +964,25 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
                 REJECTS
             )
         ),
-    )] {
-        write(
-            &dir.join("FLOW.toml"),
-            &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
-        );
-        let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
-        let refusal = &document["refusal"];
-        assert_eq!(
-            (&refusal["stage"], &refusal["reason"]),
-            (&json!("implementation"), &json!("unsupported-front-end")),
-            "{name}: {document:#}"
-        );
-        assert!(
-            refusal["detail"]
-                .as_str()
-                .unwrap()
-                .contains(&format!("`{name}`")),
-            "{name}: {document:#}"
-        );
-    }
+    );
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    let refusal = &document["refusal"];
+    assert_eq!(
+        (&refusal["stage"], &refusal["reason"]),
+        (&json!("implementation"), &json!("unsupported-front-end")),
+        "{name}: {document:#}"
+    );
+    assert!(
+        refusal["detail"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("`{name}`")),
+        "{name}: {document:#}"
+    );
 }
 
 /// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
@@ -1482,20 +1299,19 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
                "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""}}),
         "{document:#}"
     );
-    for (name, expected) in [(
+    let (name, expected) = (
         "sorted",
         "`refused`: `refused.reason` does not read as a ground term of `String`, the sort of `why`: ",
-    )] {
-        let row = compare_row(&document, name, "fail");
-        assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
-        assert!(
-            row["failure"]["detail"]
-                .as_str()
-                .unwrap()
-                .starts_with(expected),
-            "{name}: {row:#}"
-        );
-    }
+    );
+    let row = compare_row(&document, name, "fail");
+    assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
+    assert!(
+        row["failure"]["detail"]
+            .as_str()
+            .unwrap()
+            .starts_with(expected),
+        "{name}: {row:#}"
+    );
 }
 
 /// R14 (kc3) on the shape vending's `till` has: a view naming a projection with `compare`, on a
@@ -1747,4 +1563,195 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
         "equal",
         "{document:#}"
     );
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`
+    /// ends `finished`, so the baseline accepts it, and the rule mutant `print-fails` ends it at
+    /// `fail 3`, `refused`, so the `accepts` projection kills it, which over a
+    /// definition with no `finished` end is `unknown` (`no-finished-end`). The parse negative
+    /// `print 3` (no `;`), which the specification rejects at parse, kills the grammar mutant that
+    /// makes the `;` optional: its run alone ends `finished`, accepted (`mutant-accepts`,
+    /// `killer_source` `alone`). With the `finished` end removed, both read the missing class:
+    /// `unknown` (`no-finished-end`), with the cache of the first run at hand.
+    #[test]
+    #[ignore = "kink"]
+    fn run_decides_acceptance_off_the_stop_by_the_declared_classes() {
+        let dir = flow(
+            "run",
+            &format!(
+                "{ENDS}\n{}{}[[program]]\nid = \"bad\"\ntext = \"print 3\"\n\
+             expect = {{ rejected = \"parse\" }}\n\n\
+             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n",
+                program("print", "print 3 ;"),
+                program("fail", "fail 4"),
+            ),
+        );
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            "[[mutation]]\nid = \"print-fails\"\nmisunderstanding = \"print fails\"\n\n  \
+         [[mutation.edit]]\n  rule = \"run\"\n  find = \".K\"\n  replace = \"fail I\"\n\n\
+         [[mutation]]\nid = \"grammar\"\ngrammar = \"default\"\n",
+        );
+        let semicolon = "grammar/alternative-without-terminal/ENDS-SYNTAX/print/2";
+        let files = || CommandFiles {
+            mutations: Some(mutations.clone()),
+            ..CommandFiles::default()
+        };
+        let (document, _) = command(
+            &dir,
+            "run",
+            files(),
+            &["--only", "print-fails", "--only", semicolon],
+        );
+        let rule = mutation_row(&document, "print-fails");
+        let accepts = projection(rule, "accepts");
+        assert_eq!(
+            (&accepts["status"], &accepts["killer"]),
+            (&json!("killed"), &json!("print")),
+            "{rule:#}"
+        );
+        let grammar = mutation_row(&document, semicolon);
+        let accepts = projection(grammar, "accepts");
+        assert_eq!(
+            (
+                &accepts["status"],
+                &accepts["killer"],
+                &accepts["direction"]
+            ),
+            (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
+            "{grammar:#}"
+        );
+        assert_eq!(grammar["killer_source"], "alone", "{grammar:#}");
+
+        // The same flow and cache, its `finished` end removed: the declaration is in no key, and
+        // every verdict that reads a class is judged again from the ends the stores keep. Both
+        // verdicts read the missing class now: `print 3 ;` ends off the stop at no declared
+        // `refused` end, on the baseline's side and on the grammar mutant's run alone.
+        let manifest = dir.join("FLOW.toml");
+        let text = fs::read_to_string(&manifest).unwrap();
+        write(
+            &manifest,
+            &text.replace("[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n", ""),
+        );
+        assert!(!fs::read_to_string(&manifest).unwrap().contains("\"done\""));
+        let (document, _) = command(
+            &dir,
+            "run",
+            files(),
+            &["--only", "print-fails", "--only", semicolon],
+        );
+        for id in ["print-fails", semicolon] {
+            let accepts = projection(mutation_row(&document, id), "accepts");
+            assert_eq!(
+                (&accepts["status"], &accepts["reason"]),
+                (&json!("unknown"), &json!("no-finished-end")),
+                "{id}: {document:#}"
+            );
+        }
+    }
+
+    /// Ends of both classes are `overlap` (`end-classes-overlap`, coverage exits 2); a class that
+    /// depends on a cell the slot leaves out (`printed` reads `<out>`, which the only projection does
+    /// not compare) is `undecided` (`end-undecided`), since the cell's content is not known there.
+    #[test]
+    #[ignore = "kink"]
+    fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
+        let dir = flow("overlap", &format!("{ENDS}\n{}", program("both", "both")));
+        let (document, status) = coverage(&dir);
+        let both = program_row(&document, "both");
+        assert_eq!(
+            declared(both),
+            json!(["overlap", null, null, "end-classes-overlap"]),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_UNASKED, "{document:#}");
+
+        // A refused end whose reason function has no value there leaves the class undecided; a
+        // function without `symbol(..)` is named by its generated label.
+        let dir = flow(
+            "silent",
+            &format!(
+                "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"silent\"\n\n\
+                 [[end]]\nclass = \"finished\"\nfunction = \"unlabelled(_)_ENDS_Bool_TCell\"\n\n{}",
+                program("fail", "fail 4")
+            ),
+        );
+        let (document, _) = coverage(&dir);
+        let fail = program_row(&document, "fail");
+        assert_eq!(fail["ends"][0]["declared"], "undecided", "{document:#}");
+        let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
+        assert!(
+            detail.contains("`failed` holds, and the evaluation of its reason"),
+            "{detail}"
+        );
+        // A refused end with no reason function states no reason: `reason_text` is null, not the
+        // empty text, which a reason function could give.
+        let unexplained = flow(
+            "unexplained",
+            &format!(
+                "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n{}",
+                program("fail", "fail 4")
+            ),
+        );
+        let (unexplained, _) = coverage(&unexplained);
+        let end = &program_row(&unexplained, "fail")["ends"][0];
+        assert_eq!(
+            (&end["declared"], end.get("reason"), end.get("reason_text")),
+            (&json!("refused"), Some(&Value::Null), Some(&Value::Null)),
+            "{unexplained:#}"
+        );
+
+        let dir = flow(
+            "left-out",
+            &format!(
+                "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n\
+                 [[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, _) = coverage(&dir);
+        let print = program_row(&document, "print");
+        assert_eq!(print["ends"][0]["declared"], "undecided", "{document:#}");
+        assert_eq!(
+            print["declared_end"]["finding"], "end-undecided",
+            "{document:#}"
+        );
+        let detail = print["ends"][0]["declared_detail"].as_str().unwrap();
+        assert!(detail.contains("`printed`"), "{detail}");
+        assert!(detail.contains("leaves cells out"), "{detail}");
+        // A class that does not depend on the left-out cell is decided whatever it holds.
+        let dir = flow(
+            "left-out-decided",
+            &format!(
+                "{ENDS}\n[[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, _) = coverage(&dir);
+        assert_eq!(
+            declared(program_row(&document, "print")),
+            json!(["finished", "done", null, null]),
+            "{document:#}"
+        );
+
+        // Where the slot keeps `<out>`, the whole configuration decides it.
+        let dir = flow(
+            "whole",
+            &format!(
+                "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, status) = coverage(&dir);
+        assert_eq!(
+            declared(program_row(&document, "print")),
+            json!(["finished", "printed", null, null]),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
+    }
 }

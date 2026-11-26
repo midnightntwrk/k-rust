@@ -467,7 +467,10 @@ endmodule
         // explored, so its side is not complete.
         let whole = &executed["slots"]["whole-term"];
         assert_eq!(whole["outcome"], "distinguish", "{executed:#}");
-        assert_eq!(whole["subjects"]["mutant"]["complete"], false, "{executed:#}");
+        assert_eq!(
+            whole["subjects"]["mutant"]["complete"], false,
+            "{executed:#}"
+        );
         assert_eq!(executed["difference"]["outside"], "mutant", "{executed:#}");
         assert_eq!(
             executed["difference"]["mutant"]["complete"], false,

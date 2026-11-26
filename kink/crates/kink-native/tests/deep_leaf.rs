@@ -301,11 +301,9 @@ fn judge_the_deep_leaf() {
             let log = log_content(&raw).expect("the leaf has a <log> cell");
             let (exists, shared, bridged, related) = decider
                 .host_refusal_during(|| {
-                    let bridged = paths_from_execution_values(
-                        &execution,
-                        &context,
-                        &|term| decider.terminal_value(term),
-                    );
+                    let bridged = paths_from_execution_values(&execution, &context, &|term| {
+                        decider.terminal_value(term)
+                    });
                     // A pattern slot binding the list and reading it as a payload: the relation
                     // decision admits both on a stack sized for them.
                     let related = bridged.as_ref().ok().map(|bridged| {

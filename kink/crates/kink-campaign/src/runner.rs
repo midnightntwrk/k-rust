@@ -5690,8 +5690,7 @@ impl Runtime {
                     // infrastructure, never as an answer about its leaves.
                     let (bridged, one_sided) = decider
                         .host_refusal_during(|| {
-                            let bridged =
-                                paths_from_execution_values(execution, &context, &value);
+                            let bridged = paths_from_execution_values(execution, &context, &value);
                             // Re-pin L1-2: kept below only when the run is judged into sides.
                             let one_sided = if one_sided {
                                 work_bound_stuck_terminals(execution, &context, &value)

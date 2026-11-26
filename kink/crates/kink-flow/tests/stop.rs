@@ -802,54 +802,6 @@ fn fuzz_fires_only_the_steps_before_the_stop() {
     assert!(fragment.contains("stop_count = 2"), "{fragment}");
 }
 
-/// A kill job compares the two sides' ends of the truncated system: `tick-twice` ends at
-/// another state before the first frame, a cut-point end, and `run` confirms the kill. A
-/// mutant that deletes `frame` has no rule the stop names, so the job is refused as `run`
-/// does not admit it; an edit of only `frame`'s right-hand side is hidden from a template whose
-/// runs end before its step, which the document warns.
-#[test]
-fn fuzz_kills_at_a_stops_end_and_its_mutant_must_resolve_the_stop() {
-    let dir = fixture("fuzz-kill", &[]);
-    let flow = dir.join("FLOW.toml");
-    let kill = |mutation: &str| FuzzJobRequest::Kill {
-        mutation: mutation.into(),
-        mutations: dir.join("mutations/clock.toml"),
-    };
-    let (document, status) = fuzz(&flow, "t", kill("tick-twice"));
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    let confirmation = &document["attempts"][0]["confirmation"];
-    assert_eq!(confirmation["confirmed"], true, "{confirmation:#}");
-    assert_eq!(confirmation["status"], "killed", "{confirmation:#}");
-    let (document, status) = fuzz(&flow, "t", kill("frame-deleted"));
-    assert_eq!(status, EXIT_UNASKED, "{document:#}");
-    assert_eq!(
-        (&document["job"]["status"], &document["job"]["reason"]),
-        (&json!("not-admitted"), &json!("stop-unresolved")),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["job"]["refusal"]["stage"], "mutant",
-        "{document:#}"
-    );
-    let (document, _) = fuzz(&flow, "t", kill("frame-jump"));
-    assert!(
-        warning_kinds(&document).contains(&"stop-hides-edit"),
-        "{document:#}"
-    );
-    // At count 2 the template's runs take the first frame's step, so the edit shows at their
-    // end: no warning, and a kill.
-    let (document, status) = fuzz(&flow, "twice", kill("frame-jump"));
-    assert_eq!(status, EXIT_YES, "{document:#}");
-    assert!(
-        !warning_kinds(&document).contains(&"stop-hides-edit"),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["attempts"][0]["confirmation"]["status"], "killed",
-        "{document:#}"
-    );
-}
-
 /// The kinds of a fuzz document's warnings.
 fn warning_kinds(document: &Value) -> Vec<&str> {
     document["warnings"]
@@ -914,47 +866,6 @@ fn fuzz_covers_and_hits_only_before_the_stop() {
     );
     let (document, status) = fuzz(&flow, "t", pattern("past-stop"));
     unreached(&document, status);
-}
-
-/// The last run document is read only when it judged the runs the corpus states: the stop is
-/// part of every program's meaning, so a run under another count is stale, and its kill is not
-/// reported again.
-#[test]
-fn fuzz_reads_no_last_run_of_another_stop() {
-    let dir = fixture("fuzz-last-run", &[]);
-    let flow = dir.join("FLOW.toml");
-    let (document, _) = run(
-        &FlowManifest::read(&flow).unwrap(),
-        &MutationList::read(&dir.join("mutations/clock.toml")).unwrap(),
-        &RunOptions::default(),
-    );
-    assert_eq!(status(&document, "tick-twice").0, "killed", "{document:#}");
-    let kill = || FuzzJobRequest::Kill {
-        mutation: "tick-twice".into(),
-        mutations: dir.join("mutations/clock.toml"),
-    };
-    let (document, _) = fuzz(&flow, "t", kill());
-    assert_eq!(
-        document["template"]["last_run"]["current"], true,
-        "{document:#}"
-    );
-    assert!(
-        warning_kinds(&document).contains(&"already-killed"),
-        "{document:#}"
-    );
-    fs::write(
-        &flow,
-        stopped("[stop]\nbefore = [\"CLOCK.frame\"]\ncount = 2\n"),
-    )
-    .unwrap();
-    let (document, _) = fuzz(&flow, "t", kill());
-    assert_eq!(
-        document["template"]["last_run"]["current"], false,
-        "{document:#}"
-    );
-    let kinds = warning_kinds(&document);
-    assert!(kinds.contains(&"stale-run-document"), "{document:#}");
-    assert!(!kinds.contains(&"already-killed"), "{document:#}");
 }
 
 /// k-rust-fuzz runs its cases on the wire route, which asks no stop condition, so `fuzz`
@@ -1316,5 +1227,96 @@ mod kink_tier {
             row(&three, "clock/tick-twice")["killer_source"],
             "outcome-cache"
         );
+    }
+
+    /// A kill job compares the two sides' ends of the truncated system: `tick-twice` ends at
+    /// another state before the first frame, a cut-point end, and `run` confirms the kill. A
+    /// mutant that deletes `frame` has no rule the stop names, so the job is refused as `run`
+    /// does not admit it; an edit of only `frame`'s right-hand side is hidden from a template whose
+    /// runs end before its step, which the document warns.
+    #[test]
+    #[ignore = "kink"]
+    fn fuzz_kills_at_a_stops_end_and_its_mutant_must_resolve_the_stop() {
+        let dir = fixture("fuzz-kill", &[]);
+        let flow = dir.join("FLOW.toml");
+        let kill = |mutation: &str| FuzzJobRequest::Kill {
+            mutation: mutation.into(),
+            mutations: dir.join("mutations/clock.toml"),
+        };
+        let (document, status) = fuzz(&flow, "t", kill("tick-twice"));
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        let confirmation = &document["attempts"][0]["confirmation"];
+        assert_eq!(confirmation["confirmed"], true, "{confirmation:#}");
+        assert_eq!(confirmation["status"], "killed", "{confirmation:#}");
+        let (document, status) = fuzz(&flow, "t", kill("frame-deleted"));
+        assert_eq!(status, EXIT_UNASKED, "{document:#}");
+        assert_eq!(
+            (&document["job"]["status"], &document["job"]["reason"]),
+            (&json!("not-admitted"), &json!("stop-unresolved")),
+            "{document:#}"
+        );
+        assert_eq!(
+            document["job"]["refusal"]["stage"], "mutant",
+            "{document:#}"
+        );
+        let (document, _) = fuzz(&flow, "t", kill("frame-jump"));
+        assert!(
+            warning_kinds(&document).contains(&"stop-hides-edit"),
+            "{document:#}"
+        );
+        // At count 2 the template's runs take the first frame's step, so the edit shows at their
+        // end: no warning, and a kill.
+        let (document, status) = fuzz(&flow, "twice", kill("frame-jump"));
+        assert_eq!(status, EXIT_YES, "{document:#}");
+        assert!(
+            !warning_kinds(&document).contains(&"stop-hides-edit"),
+            "{document:#}"
+        );
+        assert_eq!(
+            document["attempts"][0]["confirmation"]["status"], "killed",
+            "{document:#}"
+        );
+    }
+
+    /// The last run document is read only when it judged the runs the corpus states: the stop is
+    /// part of every program's meaning, so a run under another count is stale, and its kill is not
+    /// reported again.
+    #[test]
+    #[ignore = "kink"]
+    fn fuzz_reads_no_last_run_of_another_stop() {
+        let dir = fixture("fuzz-last-run", &[]);
+        let flow = dir.join("FLOW.toml");
+        let (document, _) = run(
+            &FlowManifest::read(&flow).unwrap(),
+            &MutationList::read(&dir.join("mutations/clock.toml")).unwrap(),
+            &RunOptions::default(),
+        );
+        assert_eq!(status(&document, "tick-twice").0, "killed", "{document:#}");
+        let kill = || FuzzJobRequest::Kill {
+            mutation: "tick-twice".into(),
+            mutations: dir.join("mutations/clock.toml"),
+        };
+        let (document, _) = fuzz(&flow, "t", kill());
+        assert_eq!(
+            document["template"]["last_run"]["current"], true,
+            "{document:#}"
+        );
+        assert!(
+            warning_kinds(&document).contains(&"already-killed"),
+            "{document:#}"
+        );
+        fs::write(
+            &flow,
+            stopped("[stop]\nbefore = [\"CLOCK.frame\"]\ncount = 2\n"),
+        )
+        .unwrap();
+        let (document, _) = fuzz(&flow, "t", kill());
+        assert_eq!(
+            document["template"]["last_run"]["current"], false,
+            "{document:#}"
+        );
+        let kinds = warning_kinds(&document);
+        assert!(kinds.contains(&"stale-run-document"), "{document:#}");
+        assert!(!kinds.contains(&"already-killed"), "{document:#}");
     }
 }

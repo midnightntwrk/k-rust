@@ -169,6 +169,99 @@ pub fn status(check: &str, command: &str, word: &str) -> Option<u8> {
     ))
 }
 
+/// The determination the word at `key` of `object` carries as an answer of `check`, written
+/// beside it as `determination`. A not-run word, or one the table does not list, carries none.
+fn array(value: Option<&mut serde_json::Value>) -> impl Iterator<Item = &mut serde_json::Value> {
+    value
+        .and_then(serde_json::Value::as_array_mut)
+        .into_iter()
+        .flatten()
+}
+
+fn mark(object: &mut serde_json::Value, check: &str, key: &str) {
+    let determination = object
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .and_then(|word| checks().get(check)?.words.get(word).copied());
+    if let (Some(determination), Some(object)) = (determination, object.as_object_mut()) {
+        object.insert("determination".to_owned(), determination.as_str().into());
+    }
+}
+
+/// `document` with `determination` beside each word of a check whose words carry more than a
+/// determination (`rename = false` in the table), in the object that holds the word:
+/// - `programs[]`, beside `class` (the baseline check), and `programs[].declared_end`;
+/// - `mutations[]`, beside `status` (the kill check);
+/// - `families.<family>.items[]`, beside `status`: the flip check in `flips`, the obligation
+///   check elsewhere;
+/// - `rows[]`, beside a pattern's `answer`, and `rows[].views[]`, beside `verdict`;
+/// - `lock`, beside `status`.
+///
+/// A view's `agree-up-to` holds where its status is [`EXIT_YES`] (the definition limits every
+/// horizon) and is inconclusive where the implementation limits one; a `different` a view
+/// waiver covers (`waiver.outcome = "waived"`) is waived. The lock records the words, which the table maps, and no
+/// determination.
+#[must_use]
+pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
+    let mut document = document.clone();
+    for program in array(document.get_mut("programs")) {
+        mark(program, "baseline", "class");
+        if let Some(end) = program
+            .get_mut("declared_end")
+            .filter(|end| end.is_object())
+        {
+            mark(end, "declared-end", "finding");
+        }
+    }
+    for mutation in array(document.get_mut("mutations")) {
+        mark(mutation, "kill", "status");
+    }
+    if let Some(families) = document
+        .get_mut("families")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        for (name, family) in families {
+            let check = if name == "flips" {
+                "flip"
+            } else {
+                "obligation"
+            };
+            for item in array(family.get_mut("items")) {
+                mark(item, check, "status");
+            }
+        }
+    }
+    for row in array(document.get_mut("rows")) {
+        if row.get("answer").is_some() {
+            mark(row, "pattern", "answer");
+        }
+        for view in array(row.get_mut("views")) {
+            mark(view, "view", "verdict");
+            let determination = match view["verdict"].as_str() {
+                Some("agree-up-to") => Some(if view["status"] == EXIT_YES {
+                    Determination::Holds
+                } else {
+                    Determination::Inconclusive
+                }),
+                Some("different")
+                    if view["waiver"]["outcome"]
+                        == crate::manifest::WaiverOutcome::Waived.as_str() =>
+                {
+                    Some(Determination::Waived)
+                }
+                _ => None,
+            };
+            if let (Some(determination), Some(view)) = (determination, view.as_object_mut()) {
+                view.insert("determination".to_owned(), determination.as_str().into());
+            }
+        }
+    }
+    if let Some(lock) = document.get_mut("lock").filter(|lock| lock.is_object()) {
+        mark(lock, "lock", "status");
+    }
+    document
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,97 +394,4 @@ mod tests {
             assert!(refusal.contains(error), "{text:?}: {refusal}");
         }
     }
-}
-
-/// The determination the word at `key` of `object` carries as an answer of `check`, written
-/// beside it as `determination`. A not-run word, or one the table does not list, carries none.
-fn array(value: Option<&mut serde_json::Value>) -> impl Iterator<Item = &mut serde_json::Value> {
-    value
-        .and_then(serde_json::Value::as_array_mut)
-        .into_iter()
-        .flatten()
-}
-
-fn mark(object: &mut serde_json::Value, check: &str, key: &str) {
-    let determination = object
-        .get(key)
-        .and_then(serde_json::Value::as_str)
-        .and_then(|word| checks().get(check)?.words.get(word).copied());
-    if let (Some(determination), Some(object)) = (determination, object.as_object_mut()) {
-        object.insert("determination".to_owned(), determination.as_str().into());
-    }
-}
-
-/// `document` with `determination` beside each word of a check whose words carry more than a
-/// determination (`rename = false` in the table), in the object that holds the word:
-/// - `programs[]`, beside `class` (the baseline check), and `programs[].declared_end`;
-/// - `mutations[]`, beside `status` (the kill check);
-/// - `families.<family>.items[]`, beside `status`: the flip check in `flips`, the obligation
-///   check elsewhere;
-/// - `rows[]`, beside a pattern's `answer`, and `rows[].views[]`, beside `verdict`;
-/// - `lock`, beside `status`.
-///
-/// A view's `agree-up-to` holds where its status is [`EXIT_YES`] (the definition limits every
-/// horizon) and is inconclusive where the implementation limits one; a `different` a view
-/// waiver covers (`waiver.outcome = "waived"`) is waived. The lock records the words, which the table maps, and no
-/// determination.
-#[must_use]
-pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
-    let mut document = document.clone();
-    for program in array(document.get_mut("programs")) {
-        mark(program, "baseline", "class");
-        if let Some(end) = program
-            .get_mut("declared_end")
-            .filter(|end| end.is_object())
-        {
-            mark(end, "declared-end", "finding");
-        }
-    }
-    for mutation in array(document.get_mut("mutations")) {
-        mark(mutation, "kill", "status");
-    }
-    if let Some(families) = document
-        .get_mut("families")
-        .and_then(serde_json::Value::as_object_mut)
-    {
-        for (name, family) in families {
-            let check = if name == "flips" {
-                "flip"
-            } else {
-                "obligation"
-            };
-            for item in array(family.get_mut("items")) {
-                mark(item, check, "status");
-            }
-        }
-    }
-    for row in array(document.get_mut("rows")) {
-        if row.get("answer").is_some() {
-            mark(row, "pattern", "answer");
-        }
-        for view in array(row.get_mut("views")) {
-            mark(view, "view", "verdict");
-            let determination = match view["verdict"].as_str() {
-                Some("agree-up-to") => Some(if view["status"] == EXIT_YES {
-                    Determination::Holds
-                } else {
-                    Determination::Inconclusive
-                }),
-                Some("different")
-                    if view["waiver"]["outcome"]
-                        == crate::manifest::WaiverOutcome::Waived.as_str() =>
-                {
-                    Some(Determination::Waived)
-                }
-                _ => None,
-            };
-            if let (Some(determination), Some(view)) = (determination, view.as_object_mut()) {
-                view.insert("determination".to_owned(), determination.as_str().into());
-            }
-        }
-    }
-    if let Some(lock) = document.get_mut("lock").filter(|lock| lock.is_object()) {
-        mark(lock, "lock", "status");
-    }
-    document
 }

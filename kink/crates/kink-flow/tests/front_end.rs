@@ -415,79 +415,6 @@ fn a_fuzz_kill_job_of_a_refused_mutation_is_refused() {
     );
 }
 
-#[test]
-fn a_refused_mutation_leaves_the_other_rows_as_without_it() {
-    let refused_dir = calc("refused-list");
-    let plain_dir = calc("plain-list");
-    // The list's one survivor is a control, so the plain run's status is its verdicts' (0).
-    flow_support::calc_control(&refused_dir);
-    flow_support::calc_control(&plain_dir);
-    let options: [&str; 0] = [];
-    let (with, status) = command(
-        &refused_dir,
-        "run",
-        mutations(&refused_dir),
-        &options,
-        refusing("sub-off-by-one"),
-    );
-    assert_eq!(status, EXIT_UNASKED, "{with:#}");
-    let (without, status) = command(
-        &plain_dir,
-        "run",
-        mutations(&plain_dir),
-        &options,
-        FrontEnd::default(),
-    );
-    assert_eq!(status, EXIT_YES, "{without:#}");
-    let key = |row: &Value| {
-        (
-            row["status"].clone(),
-            row["reason"].clone(),
-            row["killer"].clone(),
-            row["executed"].as_array().map(|executed| {
-                executed
-                    .iter()
-                    .map(|e| e["program"].clone())
-                    .collect::<Vec<_>>()
-            }),
-        )
-    };
-    for plain in without["mutations"].as_array().unwrap() {
-        let id = plain["id"].as_str().unwrap();
-        if id == "sub-off-by-one" {
-            assert_eq!(plain["status"], "killed");
-            assert_eq!(row(&with, id)["status"], "invalid-mutation");
-            continue;
-        }
-        assert_eq!(key(row(&with, id)), key(plain), "{id}");
-    }
-    // `check --mutations` refuses it too, with the front end's reason and next step.
-    let (checked, status) = command(
-        &refused_dir,
-        "check",
-        mutations(&refused_dir),
-        &[],
-        refusing("sub-off-by-one"),
-    );
-    assert_eq!(status, EXIT_UNASKED, "{checked:#}");
-    let checked_row = row(&checked, "sub-off-by-one");
-    assert_eq!(checked_row["outcome"], "refused", "{checked_row:#}");
-    assert_eq!(checked_row["refusals"][0]["reason"], "generated-only");
-    assert_eq!(
-        checked_row["refusals"][0]["next"],
-        "edit the authored node instead"
-    );
-    assert_eq!(row(&checked, "add-becomes-sub")["outcome"], "ok");
-    let (_, status) = command(
-        &refused_dir,
-        "check",
-        mutations(&refused_dir),
-        &[],
-        FrontEnd::default(),
-    );
-    assert_eq!(status, EXIT_YES);
-}
-
 /// Every object of `document` with a string `module` and an unsigned `index`, by its JSON
 /// pointer.
 fn rule_objects(value: &Value, pointer: &str, into: &mut BTreeSet<String>) {
@@ -576,81 +503,6 @@ fn assert_every_rule_visited_once(
         marked_documents.push((name.to_owned(), document));
     }
     marked_documents
-}
-
-/// The rules of every document visited; in a flagged definition's documents, every compiled
-/// sentence a short-circuit cause names (the rule, each function link's equation) carries the
-/// baseline sentences it was compiled from, and each of them is visited.
-#[test]
-fn every_rule_a_document_names_is_visited_once() {
-    let dir = calc("names");
-    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
-    let loaded = load_source(&corpus_source(&manifest)).unwrap();
-    let (coverage, _) = command(
-        &dir,
-        "coverage",
-        CommandFiles::default(),
-        &[],
-        FrontEnd::default(),
-    );
-    let (run, _) = command(&dir, "run", mutations(&dir), &[], FrontEnd::default());
-    let (check, _) = command(&dir, "check", mutations(&dir), &[], FrontEnd::default());
-    assert_every_rule_visited_once(
-        &loaded,
-        vec![("coverage", coverage), ("run", run), ("check", check)],
-    );
-
-    let dir = scfetch("names-exclusion");
-    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
-    let loaded = load_source(&corpus_source(&manifest)).unwrap();
-    let (check, status) = command(
-        &dir,
-        "check",
-        CommandFiles::default(),
-        &[],
-        FrontEnd::default(),
-    );
-    // A flagged rule is no definition exclusion: each run is judged by its own readings, so
-    // `check` makes no program `excluded` for it and passes.
-    assert_eq!(status, EXIT_YES, "{check:#}");
-    let (coverage, _) = command(
-        &dir,
-        "coverage",
-        CommandFiles::default(),
-        &[],
-        FrontEnd::default(),
-    );
-    for (name, document) in
-        assert_every_rule_visited_once(&loaded, vec![("check", check), ("coverage", coverage)])
-    {
-        assert!(document["spec"]["exclusion"].is_null(), "{name}");
-        let exclusion = &document["spec"]["short_circuit"];
-        let causes = exclusion["causes"].as_array().unwrap();
-        assert_eq!(causes.len(), 2, "{name}: {exclusion:#}");
-        for cause in causes {
-            let equations = cause["links"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|link| link["link"] == "function")
-                .map(|link| &link["equation"]);
-            for sentence in std::iter::once(&cause["rule"]).chain(equations) {
-                let authors = sentence["authors"].as_array().unwrap();
-                assert_eq!(authors.len(), 1, "{name}: {sentence:#}");
-                let author = &authors[0];
-                assert!(
-                    author["visit"].is_u64(),
-                    "{name}: not visited: {sentence:#}"
-                );
-                // The baseline sentence is the one the compiled sentence's position names.
-                assert_eq!(author["module"], sentence["module"], "{name}: {sentence:#}");
-                assert_eq!(
-                    author["start_line"], sentence["location"]["start_line"],
-                    "{name}: {sentence:#}"
-                );
-            }
-        }
-    }
 }
 
 /// An annotation as a front end writes it: the sentence's name in the front end's terms.
@@ -802,104 +654,6 @@ fn reverse_programs(dir: &Path) {
         programs.reverse();
     }
     fs::write(&manifest, toml::to_string(&value).unwrap()).unwrap();
-}
-
-#[test]
-fn verdicts_do_not_depend_on_the_cache_or_the_order() {
-    let corpus = calc("verdicts-corpus");
-    let reversed = calc("verdicts-reversed");
-    let document = |dir: &Path, verb: &str, options: &[&str]| {
-        let files = if verb == "run" {
-            mutations(dir)
-        } else {
-            CommandFiles::default()
-        };
-        command(dir, verb, files, options, FrontEnd::default()).0
-    };
-    let render =
-        |dir: &Path, verb: &str, options: &[&str]| verdicts(&document(dir, verb, options)).unwrap();
-    let cold_coverage = render(&corpus, "coverage", &[]);
-    let cold_document = document(&corpus, "run", &[]);
-    let cold = verdicts(&cold_document).unwrap();
-    let warm = render(&corpus, "run", &[]);
-    let warm_coverage = render(&corpus, "coverage", &[]);
-    // The programs in reverse order, on a cache with result records and no outcome record or
-    // hint.
-    document(&reversed, "coverage", &[]);
-    reverse_programs(&reversed);
-    let reversed_document = document(&reversed, "run", &[]);
-    let executed = |document: &Value| {
-        document["mutations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| {
-                row["executed"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|entry| entry["program"].clone())
-                    .collect::<Vec<_>>()
-            })
-            .collect::<Vec<_>>()
-    };
-    assert_ne!(
-        executed(&cold_document),
-        executed(&reversed_document),
-        "the reversed manifest ran the programs in another order"
-    );
-    let other_order = verdicts(&reversed_document).unwrap();
-    assert_eq!(cold, warm);
-    // The order of `FLOW.toml` is an input of the killer (the first killing program in the search's
-    // order, with no lock), never of a status: the renderings differ in `killer` lines only.
-    let without_killers = |text: &str| {
-        text.lines()
-            .filter(|line| !line.starts_with("killer = "))
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    assert_eq!(without_killers(&cold), without_killers(&other_order));
-    assert_ne!(
-        cold, other_order,
-        "the reversed manifest names other killers"
-    );
-    assert_eq!(cold_coverage, warm_coverage);
-    // Version 6 names the solver profile, and no schedule; version 8 the Z3 build under Z3.
-    assert!(
-        cold.starts_with(&format!(
-            "{}{}\n[run.spec]\noutcome = \"admitted\"\n",
-            flow_support::heading("run"),
-            flow_support::run_lines()
-        )),
-        "{cold}"
-    );
-    // A first-kill rendering writes each killed mutation's killer, a function of the inputs, and
-    // no `killed_by`, which first-kill does not establish.
-    assert!(!cold.contains("killed_by"), "{cold}");
-    assert!(
-        cold.contains("\n[[run.mutation]]\nid = \"add-swaps-operands\"\nstatus = \"survived\"\n"),
-        "{cold}"
-    );
-    assert!(
-        cold.contains(
-            "\n[[run.mutation]]\nid = \"add-becomes-sub\"\nstatus = \"killed\"\nkiller = \"add\"\n"
-        ),
-        "{cold}"
-    );
-    // calc's authored rules all fire; its corpus never heats a right operand.
-    assert!(
-        cold_coverage.contains(
-            "\n[coverage.rules]\nopen = [\n  \"rule:mul:heat:2\",\n  \"rule:add:heat:2\",\n  \
-             \"rule:sub:heat:2\",\n]\n"
-        ),
-        "{cold_coverage}"
-    );
-    // A document that is neither is refused, naming what it is.
-    assert!(
-        verdicts(&json!({"schema": "kink-flow-check"}))
-            .unwrap_err()
-            .contains("kink-flow-check")
-    );
 }
 
 /// Under the Z3 profile a document names the Z3 build its verdicts were decided on (`z3`, k-rust's
@@ -1086,4 +840,260 @@ fn the_command_line_prints_verdicts() {
         detail.starts_with("spec.krs: a KRS corpus: run `krs kink"),
         "{detail}"
     );
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// The rules of every document visited; in a flagged definition's documents, every compiled
+    /// sentence a short-circuit cause names (the rule, each function link's equation) carries the
+    /// baseline sentences it was compiled from, and each of them is visited.
+    #[test]
+    #[ignore = "kink"]
+    fn every_rule_a_document_names_is_visited_once() {
+        let dir = calc("names");
+        let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+        let loaded = load_source(&corpus_source(&manifest)).unwrap();
+        let (coverage, _) = command(
+            &dir,
+            "coverage",
+            CommandFiles::default(),
+            &[],
+            FrontEnd::default(),
+        );
+        let (run, _) = command(&dir, "run", mutations(&dir), &[], FrontEnd::default());
+        let (check, _) = command(&dir, "check", mutations(&dir), &[], FrontEnd::default());
+        assert_every_rule_visited_once(
+            &loaded,
+            vec![("coverage", coverage), ("run", run), ("check", check)],
+        );
+
+        let dir = scfetch("names-exclusion");
+        let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+        let loaded = load_source(&corpus_source(&manifest)).unwrap();
+        let (check, status) = command(
+            &dir,
+            "check",
+            CommandFiles::default(),
+            &[],
+            FrontEnd::default(),
+        );
+        // A flagged rule is no definition exclusion: each run is judged by its own readings, so
+        // `check` makes no program `excluded` for it and passes.
+        assert_eq!(status, EXIT_YES, "{check:#}");
+        let (coverage, _) = command(
+            &dir,
+            "coverage",
+            CommandFiles::default(),
+            &[],
+            FrontEnd::default(),
+        );
+        for (name, document) in
+            assert_every_rule_visited_once(&loaded, vec![("check", check), ("coverage", coverage)])
+        {
+            assert!(document["spec"]["exclusion"].is_null(), "{name}");
+            let exclusion = &document["spec"]["short_circuit"];
+            let causes = exclusion["causes"].as_array().unwrap();
+            assert_eq!(causes.len(), 2, "{name}: {exclusion:#}");
+            for cause in causes {
+                let equations = cause["links"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|link| link["link"] == "function")
+                    .map(|link| &link["equation"]);
+                for sentence in std::iter::once(&cause["rule"]).chain(equations) {
+                    let authors = sentence["authors"].as_array().unwrap();
+                    assert_eq!(authors.len(), 1, "{name}: {sentence:#}");
+                    let author = &authors[0];
+                    assert!(
+                        author["visit"].is_u64(),
+                        "{name}: not visited: {sentence:#}"
+                    );
+                    // The baseline sentence is the one the compiled sentence's position names.
+                    assert_eq!(author["module"], sentence["module"], "{name}: {sentence:#}");
+                    assert_eq!(
+                        author["start_line"], sentence["location"]["start_line"],
+                        "{name}: {sentence:#}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "kink"]
+    fn verdicts_do_not_depend_on_the_cache_or_the_order() {
+        let corpus = calc("verdicts-corpus");
+        let reversed = calc("verdicts-reversed");
+        let document = |dir: &Path, verb: &str, options: &[&str]| {
+            let files = if verb == "run" {
+                mutations(dir)
+            } else {
+                CommandFiles::default()
+            };
+            command(dir, verb, files, options, FrontEnd::default()).0
+        };
+        let render = |dir: &Path, verb: &str, options: &[&str]| {
+            verdicts(&document(dir, verb, options)).unwrap()
+        };
+        let cold_coverage = render(&corpus, "coverage", &[]);
+        let cold_document = document(&corpus, "run", &[]);
+        let cold = verdicts(&cold_document).unwrap();
+        let warm = render(&corpus, "run", &[]);
+        let warm_coverage = render(&corpus, "coverage", &[]);
+        // The programs in reverse order, on a cache with result records and no outcome record or
+        // hint.
+        document(&reversed, "coverage", &[]);
+        reverse_programs(&reversed);
+        let reversed_document = document(&reversed, "run", &[]);
+        let executed = |document: &Value| {
+            document["mutations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    row["executed"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|entry| entry["program"].clone())
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_ne!(
+            executed(&cold_document),
+            executed(&reversed_document),
+            "the reversed manifest ran the programs in another order"
+        );
+        let other_order = verdicts(&reversed_document).unwrap();
+        assert_eq!(cold, warm);
+        // The order of `FLOW.toml` is an input of the killer (the first killing program in the search's
+        // order, with no lock), never of a status: the renderings differ in `killer` lines only.
+        let without_killers = |text: &str| {
+            text.lines()
+                .filter(|line| !line.starts_with("killer = "))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(without_killers(&cold), without_killers(&other_order));
+        assert_ne!(
+            cold, other_order,
+            "the reversed manifest names other killers"
+        );
+        assert_eq!(cold_coverage, warm_coverage);
+        // Version 6 names the solver profile, and no schedule; version 8 the Z3 build under Z3.
+        assert!(
+            cold.starts_with(&format!(
+                "{}{}\n[run.spec]\noutcome = \"admitted\"\n",
+                flow_support::heading("run"),
+                flow_support::run_lines()
+            )),
+            "{cold}"
+        );
+        // A first-kill rendering writes each killed mutation's killer, a function of the inputs, and
+        // no `killed_by`, which first-kill does not establish.
+        assert!(!cold.contains("killed_by"), "{cold}");
+        assert!(
+            cold.contains(
+                "\n[[run.mutation]]\nid = \"add-swaps-operands\"\nstatus = \"survived\"\n"
+            ),
+            "{cold}"
+        );
+        assert!(
+        cold.contains(
+            "\n[[run.mutation]]\nid = \"add-becomes-sub\"\nstatus = \"killed\"\nkiller = \"add\"\n"
+        ),
+        "{cold}"
+    );
+        // calc's authored rules all fire; its corpus never heats a right operand.
+        assert!(
+            cold_coverage.contains(
+                "\n[coverage.rules]\nopen = [\n  \"rule:mul:heat:2\",\n  \"rule:add:heat:2\",\n  \
+             \"rule:sub:heat:2\",\n]\n"
+            ),
+            "{cold_coverage}"
+        );
+        // A document that is neither is refused, naming what it is.
+        assert!(
+            verdicts(&json!({"schema": "kink-flow-check"}))
+                .unwrap_err()
+                .contains("kink-flow-check")
+        );
+    }
+
+    #[test]
+    #[ignore = "kink"]
+    fn a_refused_mutation_leaves_the_other_rows_as_without_it() {
+        let refused_dir = calc("refused-list");
+        let plain_dir = calc("plain-list");
+        // The list's one survivor is a control, so the plain run's status is its verdicts' (0).
+        flow_support::calc_control(&refused_dir);
+        flow_support::calc_control(&plain_dir);
+        let options: [&str; 0] = [];
+        let (with, status) = command(
+            &refused_dir,
+            "run",
+            mutations(&refused_dir),
+            &options,
+            refusing("sub-off-by-one"),
+        );
+        assert_eq!(status, EXIT_UNASKED, "{with:#}");
+        let (without, status) = command(
+            &plain_dir,
+            "run",
+            mutations(&plain_dir),
+            &options,
+            FrontEnd::default(),
+        );
+        assert_eq!(status, EXIT_YES, "{without:#}");
+        let key = |row: &Value| {
+            (
+                row["status"].clone(),
+                row["reason"].clone(),
+                row["killer"].clone(),
+                row["executed"].as_array().map(|executed| {
+                    executed
+                        .iter()
+                        .map(|e| e["program"].clone())
+                        .collect::<Vec<_>>()
+                }),
+            )
+        };
+        for plain in without["mutations"].as_array().unwrap() {
+            let id = plain["id"].as_str().unwrap();
+            if id == "sub-off-by-one" {
+                assert_eq!(plain["status"], "killed");
+                assert_eq!(row(&with, id)["status"], "invalid-mutation");
+                continue;
+            }
+            assert_eq!(key(row(&with, id)), key(plain), "{id}");
+        }
+        // `check --mutations` refuses it too, with the front end's reason and next step.
+        let (checked, status) = command(
+            &refused_dir,
+            "check",
+            mutations(&refused_dir),
+            &[],
+            refusing("sub-off-by-one"),
+        );
+        assert_eq!(status, EXIT_UNASKED, "{checked:#}");
+        let checked_row = row(&checked, "sub-off-by-one");
+        assert_eq!(checked_row["outcome"], "refused", "{checked_row:#}");
+        assert_eq!(checked_row["refusals"][0]["reason"], "generated-only");
+        assert_eq!(
+            checked_row["refusals"][0]["next"],
+            "edit the authored node instead"
+        );
+        assert_eq!(row(&checked, "add-becomes-sub")["outcome"], "ok");
+        let (_, status) = command(
+            &refused_dir,
+            "check",
+            mutations(&refused_dir),
+            &[],
+            FrontEnd::default(),
+        );
+        assert_eq!(status, EXIT_YES);
+    }
 }

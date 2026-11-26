@@ -15,9 +15,7 @@ use k_rust::backend::{Backend, BackendError, BackendOptions};
 use k_rust::kore::{ast::Pattern, parser::parse_definition};
 use kink_campaign::{ExecutionFailureKind, OracleOutcome, TestRun};
 use kink_native::ValidatedDefinition;
-use kink_native::bridge::{
-    BridgeContext, paths_from_execution_values, work_bound_stuck_terminals,
-};
+use kink_native::bridge::{BridgeContext, paths_from_execution_values, work_bound_stuck_terminals};
 use kink_native::exclusion::DefinitionExclusions;
 use kink_native::execution::{
     AdaptedLeaf, ExecutionAdapter, ExecutionBudget, HaltClass, ResultModality, ResultRun,
