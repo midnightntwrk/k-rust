@@ -117,7 +117,7 @@ check = "expectation"
 program = "cases/c60-eq-owise-prio250/case.toml"
 reaches = { ends = [{ cells = { k = "refused ( owisePriority )" } }] }
 cites = "kk:t211-eq-owise-prio250"
-reason = "kore.k refuses the program with owisePriority, its refusal of an [owise] equation beside an equation of priority above 200: the encoder carries the [owise] equation's written premise only through its attribute, so kore.k could compute only K's order and not the written premise's; the refusal stands until the owner decides the K flow's level"
+reason = "kore.k refuses the program with owisePriority, its refusal of an [owise] equation beside an equation of priority above 200: the encoder carries the [owise] equation's written premise only through its attribute, so kore.k could compute only K's order and not the written premise's; the refusal is final for this retired flow (a8's ruling, 2026-11-27: NORTH-STAR's D1 fixes the level, and the native kore.k reads the written premise, native/controls/c10-t211-owise-premise)"
 
 # KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
 # the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
