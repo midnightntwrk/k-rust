@@ -5824,16 +5824,7 @@ impl Runtime {
                                 // reports that a path took one.
                                 undefined_steps |= path.stop == PathStop::UndefinedStep;
                                 crashed |= terminal.kind == ExecutionTerminalKind::SemanticCrash;
-                                // The readings of the leaf the path is of; a path no key
-                                // names a leaf of rests on at most every leaf's.
-                                let took = match path
-                                    .path_key
-                                    .as_ref()
-                                    .and_then(|key| readings.get(key))
-                                {
-                                    Some(readings) => readings.iter().collect::<Vec<_>>(),
-                                    None => readings.values().copied().flatten().collect(),
-                                };
+                                let took = path_readings(&readings, path.path_key.as_ref());
                                 if !took.is_empty() {
                                     end_readings
                                         .entry(terminal.state.clone())
@@ -6530,6 +6521,19 @@ const fn collection_stop_side(stop: CollectionStop) -> Option<OracleSide> {
 /// a baseline whose start has no value computes no expected result,
 /// so its run stays a failed side, which admission refuses
 /// (kink-flow `admit`, `initial-undefined`).
+/// The readings a path of a run rests on ([`TestEvidence::end_readings`]): those of the leaf its
+/// key names (`leaves`, each leaf's readings by its key, kink-native `leaf_keys`); a path whose
+/// key names no leaf, or that has none, rests on at most what the run took, so on every leaf's.
+fn path_readings<'r>(
+    leaves: &BTreeMap<String, &'r Vec<String>>,
+    key: Option<&String>,
+) -> Vec<&'r String> {
+    match key.and_then(|key| leaves.get(key)) {
+        Some(readings) => readings.iter().collect(),
+        None => leaves.values().copied().flatten().collect(),
+    }
+}
+
 fn no_start(test: &TestCase, executed: &Executed, evidence: &mut TestEvidence) {
     let Ok(execution) = &executed.execution else {
         return;
@@ -6802,6 +6806,32 @@ mod input_test_support;
 mod tests {
     use super::*;
     use kink_native::execution::RecordedRun;
+
+    /// A path's readings are its leaf's, by the key that names the leaf; a path whose key names
+    /// no leaf gets every leaf's, at most what the run took.
+    #[test]
+    fn a_path_rests_on_the_readings_of_its_leaf() {
+        let (first, second, none) = (
+            vec!["kk:t1-a#x".to_owned()],
+            vec!["kk:t1-a#x".to_owned(), "kk:t2-b#y".to_owned()],
+            Vec::new(),
+        );
+        let leaves = BTreeMap::from([
+            ("leaf:0".to_owned(), &first),
+            ("leaf:1".to_owned(), &second),
+            ("leaf:2".to_owned(), &none),
+        ]);
+        let key = |key: &str| Some(key.to_owned());
+        assert_eq!(path_readings(&leaves, key("leaf:0").as_ref()), [&first[0]]);
+        assert_eq!(
+            path_readings(&leaves, key("leaf:1").as_ref()),
+            [&second[0], &second[1]]
+        );
+        assert!(path_readings(&leaves, key("leaf:2").as_ref()).is_empty());
+        let every = [&first[0], &second[0], &second[1]];
+        assert_eq!(path_readings(&leaves, key("mark:0").as_ref()), every);
+        assert_eq!(path_readings(&leaves, None), every);
+    }
 
     thread_local! {
         /// Whether the backend refuses every judgement kink makes of a run on this thread
