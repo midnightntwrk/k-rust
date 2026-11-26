@@ -1,0 +1,17 @@
+{
+  "answer": {
+    "open": [
+      "kk:t03-applied-rule-blocks",
+      "kk:t425-eq-owise-beside-another-priority"
+    ]
+  },
+  "case": "open-two",
+  "cell_kore": "Lblopen{}(Lbl'Unds'Set'Unds'{}(LblSetItem{}(inj{SortString{}, SortKItem{}}(\\dv{SortString{}}(\"kk:t03-applied-rule-blocks\"))), LblSetItem{}(inj{SortString{}, SortKItem{}}(\\dv{SortString{}}(\"kk:t425-eq-owise-beside-another-priority\")))))",
+  "cell_text": "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\"))))",
+  "checked_against_run": true,
+  "end": "final",
+  "format": "kink-k9-answer/1",
+  "program": "native/controls/c19-two-open-points/kore-k.toml",
+  "protocol": "kink-implementation/5",
+  "refused": null
+}

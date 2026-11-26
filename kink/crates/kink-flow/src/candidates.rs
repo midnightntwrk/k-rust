@@ -74,17 +74,18 @@
 //! domains, the same reading of the answer, `exhausted` and the failure kinds included. A
 //! candidate is no corpus case, so the committed answer records (`[[implementation]] answers`)
 //! are neither read nor written, and no view waiver (`[[waiver]] check = "view"`) applies, since each names
-//! a corpus program: a candidate's verdicts are plain. `agrees_with` pairs apply. The answers are
+//! a corpus program: a candidate's verdicts are plain. The flow's `[[check]]`s apply, their waivers
+//! not, since each names a corpus program. The answers are
 //! cached in the flow's cache (`--cache`) and read from it, as `compare` caches them: an answer
 //! is a function of the request and the build, so a later run of the same request reads it.
 //!
-//! Each admitted candidate's row has `compare: {rows, pairs, summary, not_run}`, compare's rows
-//! and pair verdicts of that candidate and compare's summary counted over them
+//! Each admitted candidate's row has `compare: {rows, checks, summary, not_run}`, compare's rows
+//! and check rows of that candidate and compare's summary counted over them
 //! ([`crate::compare::program_part`]), `not_run` null. A candidate that states that the
 //! definition rejects it before it runs, and that admission admits (its statement unmet), runs
-//! nothing, so no implementation is asked of it: its part has no row and no pair, and `not_run`
+//! nothing, so no implementation is asked of it: its part has no row and no check row, and `not_run`
 //! says why (`{reason: "unmet-statement", detail}`). A refused candidate has no `compare`, as it
-//! has no `kills`. A `different` or `could-not-apply` verdict and a `disagree` pair are answers
+//! has no `kills`. A `different` or `could-not-apply` verdict and a check that does not hold are answers
 //! about the candidate and decide no status; a verdict that could not be asked (status 2: a
 //! failure such as `spawn` or `unavailable`) or was not decided (status 3: `exhausted`, an
 //! undecided reason) joins the command's status ([`crate::compare::answered_status`]), but for a
@@ -1146,11 +1147,11 @@ const UNMET_NOT_RUN: &str = "the candidate states that the definition rejects it
 type CompareRefusal = (&'static str, Option<String>, String);
 
 /// What compare says of each candidate it asks about, by id, with its status (module docs,
-/// "Comparing implementations"): `{rows, pairs, summary, not_run}`, its part of one compare run
+/// "Comparing implementations"): `{rows, checks, summary, not_run}`, its part of one compare run
 /// of the flow's implementations on every candidate whose baseline row (`rows`, by id) is neither
 /// refused nor an unmet statement ([`crate::compare::candidates`], [`crate::compare::program_part`]),
 /// over the scratch cache `scratch` and caching the answers in the flow's cache. An unmet
-/// statement's part has no row and no pair, and `not_run` says why; every other's `not_run` is
+/// statement's part has no row and no check row, and `not_run` says why; every other's `not_run` is
 /// null.
 fn candidates_compared(
     manifest: &FlowManifest,
