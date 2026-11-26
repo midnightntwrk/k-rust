@@ -234,12 +234,12 @@ fn check(
                 ),
             ));
         }
-        if let Some(cell) = projection.compare.iter().flatten().find(|cell| {
-            implementation
-                .omits
-                .iter()
-                .any(|omitted| omitted == *cell)
-        }) {
+        if let Some(cell) = projection
+            .compare
+            .iter()
+            .flatten()
+            .find(|cell| implementation.omits.iter().any(|omitted| omitted == *cell))
+        {
             return Err(ManifestError::new(
                 key,
                 format!(
@@ -256,7 +256,9 @@ fn check(
         Some(Value::String(relation)) => {
             return Err(ManifestError::new(
                 join(prefix, "relation"),
-                format!("`{relation}` is no relation a check takes: `equal`, the one relation today"),
+                format!(
+                    "`{relation}` is no relation a check takes: `equal`, the one relation today"
+                ),
             ));
         }
         Some(_) => {
@@ -360,9 +362,7 @@ fn projection<'p>(
     if let Some(kind) = kind {
         return Err(ManifestError::new(
             key,
-            format!(
-                "`{name}` is {kind}: a check compares under an `end` or `accepts` projection"
-            ),
+            format!("`{name}` is {kind}: a check compares under an `end` or `accepts` projection"),
         ));
     }
     Ok(projection)

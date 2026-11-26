@@ -77,11 +77,11 @@ mod waiver;
 use crate::admit::InputDecoder;
 use crate::evidence::{EndRenderer, Renderer};
 use case_pattern::CasePattern;
+pub use check::{CheckRelation, CheckSection, CheckWaiver, SPECIFICATION};
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
-    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection, agreement_pairs,
-    pairable, paired_views,
+    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection,
 };
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
@@ -98,7 +98,6 @@ use std::{
     sync::Arc,
 };
 use toml::{Table, Value};
-pub use check::{CheckRelation, CheckSection, CheckWaiver, SPECIFICATION};
 pub use waiver::{CitationForm, WaiverOutcome, is_catalogue_id};
 
 /// Default wall-clock budget of one program run, in milliseconds.
@@ -1383,10 +1382,6 @@ impl ManifestFile {
             )?;
         }
         projection::domains_hold(&projections, &programs)?;
-        implementation::claims_hold(
-            &implementations,
-            &effective_projections(&projections, observe.as_ref()),
-        )?;
         Ok(Self {
             directory: directory.to_path_buf(),
             corpus,

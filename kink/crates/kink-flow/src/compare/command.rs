@@ -35,18 +35,9 @@ pub fn front_end_compares(
     vocabulary: Option<&dyn Vocabulary>,
 ) -> Result<(), FrontEndRefusal> {
     match vocabulary {
-        // A pair's end view needs a comparison of two answers' cells (`claims`).
-        Some(vocabulary) => {
-            match claims::pair_refusal(manifest, implementation, vocabulary.compares_answer_cells())
-            {
-                None => Ok(()),
-                Some(detail) => Err(FrontEndRefusal {
-                    reason: "unsupported-front-end",
-                    detail,
-                }),
-            }
-        }
-        // kink-flow's own front end compares two answers' K cells.
+        // A front end's vocabulary compares an answer with the definition's side; what a
+        // comparison of two answers needs is the checks' (`checks_compare`).
+        Some(_) => Ok(()),
         None => match crate::own_vocabulary::refusal(manifest, [implementation]) {
             None => Ok(()),
             Some(detail) => Err(FrontEndRefusal {
@@ -54,6 +45,31 @@ pub fn front_end_compares(
                 detail,
             }),
         },
+    }
+}
+
+/// Whether the front end whose cell vocabulary is `vocabulary` (`None`: kink-flow's own, which
+/// compares two answers' K cells) can compare the subjects of `checks` of `manifest` with each
+/// other: the one rule `compare` and `check` both apply, at stage `check`. A check with two
+/// implementation subjects under an `end` projection needs a comparison of two answers' cells
+/// ([`Vocabulary::compares_answer_cells`]): without one it would compare nothing between them and
+/// report no difference ([`claims::check_refusal`]).
+///
+/// # Errors
+///
+/// The refusal, naming the check.
+pub fn checks_compare<'c>(
+    manifest: &FlowManifest,
+    checks: impl IntoIterator<Item = &'c CheckSection>,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Result<(), FrontEndRefusal> {
+    let compares_cells = vocabulary.is_none_or(Vocabulary::compares_answer_cells);
+    match claims::check_refusal(manifest, checks, compares_cells) {
+        None => Ok(()),
+        Some(detail) => Err(FrontEndRefusal {
+            reason: "unsupported-front-end",
+            detail,
+        }),
     }
 }
 
@@ -438,6 +454,12 @@ fn compared_selected(
     {
         return refused(manifest, refusal.reason, refusal.detail);
     }
+    // The checks whose implementation subjects are all selected (`claims`), and whether the
+    // front end compares what they compare.
+    let checks = claims::selected_checks(manifest, &selected);
+    if let Err(refusal) = checks_compare(manifest, checks.iter().copied(), vocabulary) {
+        return refused_at(manifest, "check", refusal.reason, refusal.detail);
+    }
     // `front_end_compares` admits an implementation without a vocabulary only on a K flow, where
     // kink-flow's own front end compares it.
     let front_end_given = vocabulary.is_some();
@@ -455,9 +477,28 @@ fn compared_selected(
         Ok(cases) => cases,
         Err(refusal) => return refused(manifest, "manifest-directory", refusal.detail),
     };
-    // The pairs `agrees_with` declares whose two implementations are selected (`claims`).
-    let pairs = claims::selected_pairs(manifest, &selected);
-    let mut pair_verdicts = Vec::new();
+    // Per selected implementation: whether a check reads its answer, and whether it is asked
+    // where the definition gives no end, which it is as a subject of a check with two or more
+    // implementation subjects: there the check can still split them, while one implementation
+    // beside the specification would give `too-few-answers` and cost a run that decides nothing.
+    let in_check = selected
+        .iter()
+        .map(|implementation| {
+            checks
+                .iter()
+                .any(|check| check.subjects.contains(&implementation.name))
+        })
+        .collect::<Vec<_>>();
+    let asked_without_end = selected
+        .iter()
+        .map(|implementation| {
+            checks.iter().any(|check| {
+                check.implementations().count() >= 2
+                    && check.subjects.contains(&implementation.name)
+            })
+        })
+        .collect::<Vec<_>>();
+    let mut checked = Vec::new();
     let mut declared = Vec::new();
     // Per selected implementation with a trace view: the channels its requests ask for and
     // their shapes, which no program changes.
@@ -619,7 +660,7 @@ fn compared_selected(
         // selected implementation; per pair, the rows of its views outside their domain.
         let first = rows.len();
         let mut outside = Vec::new();
-        // Each selected implementation's answer on the program, where a pair compares it.
+        // Each selected implementation's answer on the program, where a check reads it.
         let mut sides: Vec<claims::Side> = vec![None; selected.len()];
         for (((implementation, declaration), shapes), domains) in
             selected.iter().zip(&declared).zip(&traced).zip(&domains)
@@ -654,15 +695,12 @@ fn compared_selected(
                 rows.push(out);
                 continue;
             }
-            // Whether a pair (`agrees_with`) compares this implementation's answer with another's:
-            // it is then asked where the definition has no end, since a pair reads no side of
-            // the definition (`claims`, "Pairs").
+            // Whether a check compares this implementation's answer with another's where the
+            // definition has no end (`claims`, "Who is asked").
             let position = rows.len() - first;
-            let paired = pairs
-                .iter()
-                .any(|&(one, other)| one == position || other == position);
+            let asked_for_checks = asked_without_end[position];
             // Where the definition has no end, the rows of the implementation's views: they say
-            // why, and nothing is asked but for a pair, whose answer leaves these rows as they
+            // why, and nothing is asked but for a check, whose answer leaves these rows as they
             // are (`held`).
             let no_end_rows = match &definition {
                 Definition::None { class, cause } => Some(json!(definition_rows(
@@ -682,7 +720,7 @@ fn compared_selected(
                 if baseline_stopped {
                     out["clock_stopped"] = json!("baseline");
                 }
-                if !paired {
+                if !asked_for_checks {
                     out["views"] = views;
                     rows.push(out);
                     continue;
@@ -695,7 +733,7 @@ fn compared_selected(
             };
             // The channels to ask for with their positions, or why the trace views are not
             // compared on this program; `None` for an implementation without a trace view.
-            // An implementation asked only for a pair is asked for no channel: nothing compares
+            // An implementation asked only for a check is asked for no channel: nothing compares
             // its trace views on a program whose definition has no end, or no trace.
             let trace = shapes.as_ref().filter(|_| held.is_none()).map(|(channels, _)| {
                 if let Some(stage) = rejected_before_run {
@@ -863,7 +901,7 @@ fn compared_selected(
                 Ok((stated, refused))
             });
             match answer {
-                // Asked only for a pair: its answer is the pair's side, its failure the row's,
+                // Asked only for a check: its answer is the check's, its failure the row's,
                 // and its views keep the rows the definition's side gives them.
                 Err(failure) if held.is_some() => {
                     if failure.kind == "timeout" && out["clock_stopped"].is_null() {
@@ -920,7 +958,7 @@ fn compared_selected(
                     }
                 }
                 Ok((stated, refused)) => {
-                    if paired {
+                    if in_check[position] {
                         sides[position] = Some((stated.clone(), refused.clone()));
                     }
                     // The trace views' side: the front end's comparison of the answer's
@@ -1101,25 +1139,80 @@ fn compared_selected(
                 with_outside_rows(row, implementation, &outside);
             }
             // A view whose domain membership the clock left undecided rests on a run the clock
-            // stopped: the pair's rows are not decided on this host (`keep`).
+            // stopped: the row is not decided on this host (`keep`).
             if row["clock_stopped"].is_null()
                 && let Some(clock) = domain_clock(domains, program)
             {
                 row["clock_stopped"] = json!(clock);
             }
         }
-        if !pairs.is_empty() {
-            match claims::program_pairs(
+        if !checks.is_empty() {
+            let ends = match &definition {
+                Definition::Ends { ends, words, .. } => Some((ends, words)),
+                Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => None,
+            };
+            // An answer's view row against the definition's side, judged as above: the
+            // refusal's comparison where the answer names one and the definition rejects the
+            // program, then the view's.
+            let judge = |implementation: &ImplementationSection,
+                         stated: &Stated,
+                         canonical: Option<&Value>|
+             -> Result<Value, String> {
+                let refusal = match (&stated.end, canonical, ends) {
+                    (
+                        StatedEnd::Rejected {
+                            refused: Some(written),
+                            ..
+                        },
+                        Some(canonical),
+                        Some((ends, _)),
+                    ) if acceptance == Acceptance::Rejected => Some((
+                        canonical.clone(),
+                        vocabulary.judge_refusal(&RefusalQuestion {
+                            refused: written,
+                            ends,
+                            not_compared: &not_compared,
+                        })?,
+                    )),
+                    _ => None,
+                };
+                answered_rows(
+                    vocabulary,
+                    implementation,
+                    stated,
+                    ends,
+                    &not_compared,
+                    None,
+                    Some(&AcceptanceSide {
+                        definition: &acceptance,
+                        refused_everywhere,
+                        refusal: refusal.as_ref(),
+                    }),
+                )?
+                .into_iter()
+                .next()
+                .ok_or_else(|| format!("the view of `{}` was not judged", implementation.name))
+            };
+            let specification = claims::Specification {
+                definition: &definition,
+                acceptance: &acceptance,
+                baseline_stopped,
+                summaries: row.row["ends"].as_array().map_or(&[][..], Vec::as_slice),
+                judge: &judge,
+            };
+            match claims::program_checks(
                 manifest,
                 vocabulary,
-                &pairs,
+                &checks,
                 &selected,
-                &program.id,
+                program,
                 &rows[first..],
                 &sides,
+                &specification,
                 &not_compared,
+                corpus,
             ) {
-                Ok(verdicts) => pair_verdicts.extend(verdicts),
+                Ok(verdicts) => checked.extend(verdicts),
                 Err(detail) => {
                     document["refusal"] = json!({
                         "stage": "compare",
@@ -1130,9 +1223,12 @@ fn compared_selected(
             }
         }
     }
-    // Each view waiver read against its verdict (`claims`); none names a candidate.
+    // Each view waiver read against its verdict, and each check waiver against its row
+    // (`claims`); none names a candidate.
     let waivers = if corpus {
-        claims::with_waivers(&selected, &mut rows)
+        let mut waivers = claims::with_waivers(&selected, &mut rows);
+        waivers.extend(claims::check_waivers(&checks, &checked));
+        waivers
     } else {
         Vec::new()
     };
@@ -1142,17 +1238,25 @@ fn compared_selected(
         document["stop"] = stop;
     }
     document["result"] = json!({"not_compared": not_compared});
-    // A flow without a selected pair or a view waiver has neither member.
-    let declares_pairs = !pairs.is_empty();
+    // A flow without a `[[check]]` or a waiver of a view or a check has neither member, so its
+    // document is the one it was before checks existed.
+    let declares_checks = !manifest.checks.is_empty();
     document["summary"] = summarized(
         manifest,
         &document["implementations"],
         &rows,
-        declares_pairs.then_some(pair_verdicts.as_slice()),
+        declares_checks.then_some(checked.as_slice()),
         (!waivers.is_empty()).then_some(waivers.as_slice()),
     );
-    if declares_pairs {
-        document[claims::PAIRS] = json!(pair_verdicts);
+    if declares_checks {
+        document[claims::CHECK_DECLARATIONS] = json!(
+            manifest
+                .checks
+                .iter()
+                .map(CheckSection::value)
+                .collect::<Vec<_>>()
+        );
+        document[claims::CHECKS] = json!(checked);
     }
     if !waivers.is_empty() {
         document["waivers"] = json!(waivers);
@@ -1169,12 +1273,12 @@ fn compared_selected(
 
 /// A compare document's `summary` over `rows`, the rows of the implementations `declared`
 /// (`implementations`, their declarations as the document states them), with the counts of
-/// `pairs` and `waivers` where the document has those members (`None`: it has not).
+/// `checks` and `waivers` where the document has those members (`None`: it has not).
 fn summarized(
     manifest: &FlowManifest,
     declared: &Value,
     rows: &[Value],
-    pairs: Option<&[Value]>,
+    checks: Option<&[Value]>,
     waivers: Option<&[Value]>,
 ) -> Value {
     let declarations = json!({
@@ -1184,9 +1288,9 @@ fn summarized(
     let snapshots = snapshot_views(&declarations);
     let metrics = metric_views(&declarations);
     let mut summary = summary(rows, &snapshots, &metrics);
-    let [pair_counts, waiver_counts] = claims::counts(pairs, waivers);
-    if let Some(counts) = pair_counts {
-        summary[claims::PAIRS] = counts;
+    let [check_counts, waiver_counts] = claims::counts(checks, waivers);
+    if let Some(counts) = check_counts {
+        summary[claims::CHECKS] = counts;
     }
     if let Some(counts) = waiver_counts {
         summary["waivers"] = counts;
@@ -1219,10 +1323,10 @@ pub(crate) fn candidates(
     )
 }
 
-/// What `document`, a compare document of `manifest`, says of `program`: `{rows, pairs,
-/// summary}`, its rows and its pair verdicts as the document states them (`pairs` empty where
-/// the document has none), and the document's `summary` counted over them alone. No verdict of
-/// a program depends on another's, so the part is what a compare of `program` alone gives.
+/// What `document`, a compare document of `manifest`, says of `program`: `{rows, checks,
+/// summary}`, its rows and its check rows as the document states them (`checks` empty where the
+/// document has none), and the document's `summary` counted over them alone. No verdict of a
+/// program depends on another's, so the part is what a compare of `program` alone gives.
 pub(crate) fn program_part(manifest: &FlowManifest, document: &Value, program: &str) -> Value {
     let of = |member: &str| {
         document[member]
@@ -1234,16 +1338,16 @@ pub(crate) fn program_part(manifest: &FlowManifest, document: &Value, program: &
             .collect::<Vec<_>>()
     };
     let rows = of("rows");
-    let pairs = of(claims::PAIRS);
+    let checks = of(claims::CHECKS);
     let waivers = of("waivers");
     let summary = summarized(
         manifest,
         &document["implementations"],
         &rows,
-        document.get(claims::PAIRS).map(|_| pairs.as_slice()),
+        document.get(claims::CHECKS).map(|_| checks.as_slice()),
         document.get("waivers").map(|_| waivers.as_slice()),
     );
-    json!({"rows": rows, "pairs": pairs, "summary": summary})
+    json!({"rows": rows, "checks": checks, "summary": summary})
 }
 
 /// Whether a program's record could not be written (its row's `cache_error`), which fails the

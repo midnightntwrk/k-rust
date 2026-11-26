@@ -66,7 +66,11 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
     for (index, entry) in entries.iter().enumerate() {
         let prefix = format!("end[{index}]");
         let entry = table(entry, &prefix)?;
-        known_keys(entry, &prefix, &["class", "function", "reason", "incomplete"])?;
+        known_keys(
+            entry,
+            &prefix,
+            &["class", "function", "reason", "incomplete"],
+        )?;
         let class = match required_string(entry, &prefix, "class")?.as_str() {
             "finished" => EndClass::Finished,
             "refused" => EndClass::Refused,

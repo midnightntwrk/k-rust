@@ -1,6 +1,7 @@
-//! What a flow declares of an `[[implementation]]`'s verdicts beside its views: the programs on
-//! which it is waived to differ from the definition (`[[waiver]] check = "view"`), and the other
-//! implementation it computes the same function as (`agrees_with`).
+//! What a flow declares of its subjects' verdicts beside the views: the programs on which an
+//! implementation is waived to differ from the definition (`[[waiver]] check = "view"`), and the
+//! checks between subjects (`[[check]]`), each of which compares the values its subjects give of
+//! one projection.
 //!
 //! # Waived views
 //!
@@ -21,68 +22,82 @@
 //! The document lists every view waiver of a selected implementation with its outcome
 //! (`waivers`, each `check = "view"`), so a waiver whose row has no verdict entry is reported too.
 //!
-//! # Pairs
+//! # Checks between subjects
 //!
-//! `agrees_with = "<other>"` says that the two implementations compute the same function, and
-//! `agrees_with = ["<other>", ...]` says it of each implementation named, so the implementations
-//! of one function are each paired with each other. The relation is symmetric: a pair declared on
-//! both sides is one pair, its first the implementation declared first
-//! ([`crate::manifest::agreement_pairs`]). For every program and every view both
-//! declare alike that compares an answer with the definition's (an acceptance view or an end view,
-//! [`crate::manifest::paired_views`]), the two answers are compared with each other
-//! ([`program_pairs`]) by the comparisons that compare an answer with the definition's side:
+//! `[[check]] {name, projection, subjects, relation = "equal", required}` claims that on every
+//! case of the projection's domain the subjects (`specification` and implementations) give one
+//! value of the projection. `equal` asks whether two readings are one value, so it is reflexive,
+//! symmetric and transitive, and on each (check, program) the subjects that give a value fall into
+//! classes: two agree exactly when they share one. One row per (check, program)
+//! ([`program_checks`]) states the classes, so no pairwise row is needed; the pairs are a function
+//! of it.
 //!
-//! - whether each accepts the program (an end word `stopped` or `final` accepts, `rejected`
-//!   rejects), as an acceptance view compares;
-//! - for two rejections, the parts of their refusals both state
-//!   ([`super::Vocabulary::judge_answer_refusals`]), as an acceptance view compares a refusal
-//!   with the definition's ends;
-//! - for an end view of two answers that accept, the words of their ends, then the view's cells
-//!   ([`super::Vocabulary::compare_answers`]), as an end view compares an answer's cells with the
-//!   definition's end.
+//! **Standings.** A subject that gives no value of the projection says nothing about which value
+//! is right, so it splits nothing: it stands `beside` the classes with its reason (`no-answer`: a
+//! failed run, a run not asked, a `horizon`, or a definition run the clock stopped; `could-not-
+//! apply`; `incomplete`: an end the flow declares `incomplete`, at which the definition gives the
+//! program no value yet; `several-ends`: a definition run with ends the projection tells apart;
+//! `no-end`: a definition run cut by its bounds or with no end). Counting one of them as a class
+//! would turn incompleteness into a difference in meaning.
 //!
-//! The definition's side of each of those comparisons is a reading of the definition; the pair's
-//! is a second answer, read by the same reader as the first (its cells and its refusal accepted by
-//! [`super::Vocabulary::read_answer`] and [`super::Vocabulary::read_refusal_of`]), and each
-//! comparison asks whether two readings are one value, which does not depend on which is
-//! called the first. The verdict per (pair, program, view) is `agree`, `disagree` (status 1, the
-//! first difference of format [`super::PAIR_DIFFERENCE_FORMAT`]), `not-compared` (`no-answer`,
-//! status 0, where a side gave no answer or answered `could-not-apply` or `horizon`, that side's
-//! own row carrying its status; else the reason of a comparison both answered that did not
-//! conclude, with a definition row's status for it, [`super::NotCompared::status`]), or
-//! `both-differ-from-definition` (status 0): the two agree and both are `different` from the
-//! definition there (a waived one included). That
-//! verdict is the finding of the claim's fixed point: two implementations that agree while the
-//! definition differs point at the definition's side, which two independent `different` rows
-//! cannot show; the rows carry the definition's verdicts, and their statuses.
+//! **The common part.** Today's comparisons compare two refusals on the parts both state, and an
+//! end without `compare` on the cells both answers state. Those are tolerances, not equalities: a
+//! refusal stating no reason agrees with refusals of any reason, so A~B and B~C would not give
+//! A~C. A check therefore compares, on each (check, program), only the parts every answering
+//! subject that has such parts states: the refused end and its reason among the subjects that
+//! reject, the compared cells among those that accept. What is left out is named (`unstated`).
+//! On that fixed part each side's comparison is equality of values, so the classes are well
+//! defined. Acceptance itself is stated by every answer, and splits the subjects first.
+//!
+//! **Comparisons.** The specification against an implementation is that implementation's view of
+//! the projection, made again on the common part where a part is left out (an end view's row of
+//! the stripped answer); two implementations are compared by [`judge`], the comparisons a view
+//! makes of an answer and the definition's side with a second answer in the definition's place.
+//! Every pair of answering subjects is compared, since comparisons run nothing. Classes are the
+//! transitive closure of the agreements; a difference between two classes separates every member
+//! of one from every member of the other. A pair a comparison left undecided that the closure
+//! does not decide leaves the row `inconclusive` (`undecided`). Where the decided comparisons
+//! contradict transitivity (a=b, b=c, a≠c) the front end's comparison is no equality, and no
+//! determination stands on it: the command is refused (stage `compare`, reason `front-end`).
+//!
+//! **Determination.** No row outside the projection's domain; `inconclusive` where the domain's
+//! membership is undecided (`domain-undecided`), fewer than two subjects answered
+//! (`too-few-answers`), the common part compares nothing (`compared-nothing`) or a pair is
+//! undecided (`undecided`); `holds` for one class and `does-not-hold` for several, flagged
+//! `specification_apart` where the specification answered alone against one class of two or more
+//! implementations. A waiver of the (check, program) (`[[waiver]] check = "<name>", apart`)
+//! states one two-class partition, `apart` against the check's other subjects: it is `waived`
+//! where the classes are that partition among the subjects that answered (never a
+//! `specification_apart` row), `lapsed` where the check holds with both sides answering, and
+//! `not-waived` otherwise. The status is the check's own, gated by `required` as a view's is
+//! ([`check_status`]).
+//!
+//! **Who is asked.** A check reads the specification's side only through views, so where the
+//! definition gives no end each implementation subject of a check with two or more implementation
+//! subjects is asked (for no channel), its views' rows staying the definition's `not-compared`.
+//! Under `--only` a check is evaluated only where every implementation subject is selected: a
+//! check over part of its subjects would be another check.
 //!
 //! A front end that compares no two answers' cells
-//! ([`super::Vocabulary::compares_answer_cells`]) refuses a pair that shares an end view before
-//! anything runs ([`pair_refusal`], read by [`super::front_end_compares`], so `check` reports it
-//! too): such a pair would compare nothing there and report no difference. A pair of acceptance
-//! views compares no cell, so every front end compares it.
+//! ([`super::Vocabulary::compares_answer_cells`]) refuses, before anything runs, a check with two
+//! implementation subjects under an `end` projection ([`check_refusal`], stage `check`), since
+//! the check would compare nothing there and report no difference.
 //!
-//! A pair reads no side of the definition, so it is compared where the definition gives no end
-//! to compare (a run cut by its bounds or the clock, an `unknown`): each implementation in a pair
-//! is asked there, for no channel, its views' rows stay the definition's `not-compared`, and its
-//! answer is the pair's side (`super::command`). An implementation in no pair is not asked there.
-//!
-//! A pair is compared only where `compare` runs both of its implementations (`--only` selecting
-//! one leaves it out), and a view outside its projection's domain is no pair's. The lock's
-//! `[compare]` section holds each pair verdict as a `[[compare.pair]]` row after its
-//! `[[compare.verdict]]` rows ([`pair_rows`]); a pair whose side's run gave no answer, or whose
-//! definition run the clock stopped, keeps its recorded row, as the rows of that run do, but where
-//! it now disagrees, which no host can change ([`kept_pairs`]).
+//! The lock's `[compare]` section holds each row as a `[[compare.check]]` row after its
+//! `[[compare.verdict]]` rows ([`check_rows`]): the determination before any waiver applies, its
+//! `classes`, the subjects that stand `incomplete`, and an inconclusive row's `reason`. A row one
+//! of whose subjects rests on a run that gave no answer keeps its recorded row where the recorded
+//! classes, restricted to the subjects that answered, are the live ones ([`kept_checks`]).
 
 use super::{
-    AnswerRefusals, AnswersQuestion, Judged, NotCompared, PAIR_DIFFERENCE_FORMAT, RefusalJudged,
-    Stated, StatedEnd, Vocabulary,
+    ANSWERS_DIFFERENCE_FORMAT, Acceptance, AnswerRefusals, AnswersQuestion, Definition, Judged,
+    NotCompared, RefusalJudged, Stated, StatedEnd, Vocabulary,
 };
-use crate::cli::{EXIT_NO, EXIT_YES};
+use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES};
 use crate::manifest::{
-    FlowManifest, ImplementationSection, ViewSection, WaiverOutcome, agreement_pairs,
+    CheckSection, FlowManifest, ImplementationSection, Membership, Program, ProjectionKind,
+    SPECIFICATION, ViewSection, WaiverOutcome,
 };
-use kink_patch::canonical_json;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -90,224 +105,1061 @@ use std::collections::BTreeSet;
 /// `refused`; `None` where its run gave none.
 pub(super) type Side = Option<(Stated, Option<Value>)>;
 
-/// The member of a document, and of a lock section, that holds the pairs' verdicts.
-pub(super) const PAIRS: &str = "pairs";
+/// The member of a document that holds the checks' rows, one per (check, program).
+pub(super) const CHECKS: &str = "checks";
 
-/// The lock section's table of a pair row (`[[compare.pair]]`).
+/// The member of a compare document that states the flow's checks, as written.
+pub(super) const CHECK_DECLARATIONS: &str = "check_declarations";
+
+/// The lock section's table of a check row (`[[compare.check]]`).
+pub const CHECK_ROW: &str = "check";
+
+/// The table of a pair row (`[[compare.pair]]`), which a lock written before checks replaced
+/// pairs holds: such a section is read as one whose rows moved.
 pub const PAIR_ROW: &str = "pair";
 
-/// The pair verdicts, in the order a summary counts them.
-pub(super) const PAIR_VERDICTS: [&str; 4] = [
-    "holds",
-    "does-not-hold",
-    "both-differ-from-definition",
-    "not-compared",
-];
+/// A check row's verdicts, in the order a summary counts them.
+pub(super) const CHECK_VERDICTS: [&str; 4] = ["holds", "does-not-hold", "inconclusive", "waived"];
 
-/// The outcomes of a view waiver, in the order a summary counts them.
+/// The outcomes of a waiver, in the order a summary counts them.
 pub(super) const WAIVER_OUTCOMES: [&str; 3] = [
     WaiverOutcome::Waived.as_str(),
     WaiverOutcome::Lapsed.as_str(),
     WaiverOutcome::NotWaived.as_str(),
 ];
 
-/// The reason of a pair view one side of which gave no answer to compare.
+/// The reasons of an `inconclusive` check row.
+const DOMAIN_UNDECIDED: &str = "domain-undecided";
+const TOO_FEW_ANSWERS: &str = "too-few-answers";
+const COMPARED_NOTHING: &str = "compared-nothing";
+const UNDECIDED: &str = "undecided";
+
+/// The reasons a subject stands beside the classes: it gives no value of the projection.
 const NO_ANSWER: &str = "no-answer";
+const COULD_NOT_APPLY: &str = "could-not-apply";
+const INCOMPLETE: &str = "incomplete";
+const SEVERAL_ENDS: &str = "several-ends";
+const NO_END: &str = "no-end";
 
 /// What a front end that compares no two answers' cells says when asked to
-/// ([`super::Vocabulary::compare_answers`]); [`pair_refusal`] refuses the declarations that would
+/// ([`super::Vocabulary::compare_answers`]); [`check_refusal`] refuses the declarations that would
 /// ask it.
 pub(super) const NO_ANSWER_COMPARISON: &str = "this front end compares an answer's cells with \
      the definition's ends only, not with another implementation's answer \
      (`Vocabulary::compare_answers`)";
 
-/// Why `implementation` of `manifest` is a declaration a front end cannot compare, where the
-/// front end compares no two answers' cells (`compares_cells` false): the first end view a pair
-/// it is in (`agrees_with`, either side's) is compared under, which would compare nothing and be
-/// reported as no difference. `None` where it is in no such pair, or the front end compares
-/// cells. An acceptance view compares no cell, so a pair of acceptance views is compared by every
-/// front end.
-pub(super) fn pair_refusal(
+/// Why `checks` of `manifest` are declarations a front end cannot compare, where the front end
+/// compares no two answers' cells (`compares_cells` false): the first check with two
+/// implementation subjects under an `end` projection, which would compare nothing between them
+/// and report no difference. `None` where there is none, or the front end compares cells. An
+/// `accepts` projection compares no cell, so every front end compares such a check.
+pub(super) fn check_refusal<'c>(
     manifest: &FlowManifest,
-    implementation: &ImplementationSection,
+    checks: impl IntoIterator<Item = &'c CheckSection>,
     compares_cells: bool,
 ) -> Option<String> {
     if compares_cells {
         return None;
     }
-    let projections = manifest.projections();
-    let implementations = &manifest.implementations;
-    agreement_pairs(implementations)
-        .into_iter()
-        .filter(|&(first, second)| {
-            implementations[first].name == implementation.name
-                || implementations[second].name == implementation.name
-        })
-        .find_map(|(first, second)| {
-            let (first, second) = (&implementations[first], &implementations[second]);
-            crate::manifest::paired_views(first, second, &projections)
-                .into_iter()
-                .find(|view| !view.accepts)
-                .map(|view| {
-                    format!(
-                        "implementation `{}`: the pair `{}` ~ `{}` (`agrees_with`) compares the \
-                         end view `{}`, and {NO_ANSWER_COMPARISON}: compare the pair under its \
-                         acceptance views alone, or with a front end that compares two answers",
-                        implementation.name, first.name, second.name, view.name
-                    )
-                })
-        })
+    checks.into_iter().find_map(|check| {
+        let projection = manifest.projection(&check.projection)?;
+        if projection.kind != ProjectionKind::End {
+            return None;
+        }
+        let implementations = check.implementations().collect::<Vec<_>>();
+        let [first, second, ..] = implementations.as_slice() else {
+            return None;
+        };
+        Some(format!(
+            "check `{}`: compares the answers of `{first}` and `{second}` under the end projection \
+             `{}`, and {NO_ANSWER_COMPARISON}: compare them under an acceptance projection, or \
+             with a front end that compares two answers",
+            check.name, check.projection
+        ))
+    })
 }
 
-/// The pairs of `selected` (the implementations compare runs, in the declaration's order) that
-/// `agrees_with` declares, by their positions in `selected`; a pair one of whose sides is not
-/// selected is none.
-pub(super) fn selected_pairs(
-    manifest: &FlowManifest,
+/// The checks `compare` evaluates when it runs `selected` (the implementations, in the
+/// declaration's order): those whose every implementation subject is selected. A check over part
+/// of its subjects would be another check, with another partition.
+pub(super) fn selected_checks<'m>(
+    manifest: &'m FlowManifest,
     selected: &[&ImplementationSection],
-) -> Vec<(usize, usize)> {
-    let position = |index: usize| {
-        selected
-            .iter()
-            .position(|implementation| implementation.name == manifest.implementations[index].name)
-    };
-    agreement_pairs(&manifest.implementations)
-        .into_iter()
-        .filter_map(|(first, second)| Some((position(first)?, position(second)?)))
+) -> Vec<&'m CheckSection> {
+    manifest
+        .checks
+        .iter()
+        .filter(|check| {
+            check.implementations().all(|name| {
+                selected
+                    .iter()
+                    .any(|implementation| implementation.name == name)
+            })
+        })
         .collect()
 }
 
-/// The entry of `view` in an (implementation, program) row.
-fn entry<'r>(row: &'r Value, view: &str) -> Option<&'r Value> {
-    row["views"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|entry| entry["view"] == view)
+/// The specification's side of one program, as a check reads it.
+pub(super) struct Specification<'a> {
+    pub definition: &'a Definition,
+    pub acceptance: &'a Acceptance,
+    /// Whether the clock stopped the program's baseline run on this host.
+    pub baseline_stopped: bool,
+    /// The program row's end summaries (`ends`: `halt`, and `declared`, `declared_by` and
+    /// `reason` where the definition declares ends, `crate::evidence`).
+    pub summaries: &'a [Value],
+    /// An implementation's view row for an answer against the definition's side, as compare
+    /// judges it: the view's own comparison, asked again for an answer cut to the common part.
+    /// The implementation given declares that one view.
+    pub judge: &'a dyn Fn(&ImplementationSection, &Stated, Option<&Value>) -> Result<Value, String>,
 }
 
-/// A pair view's comparison.
-enum PairJudged {
+/// How a subject stands to a check's projection on one program.
+#[derive(Clone, Debug)]
+enum Standing {
+    /// It gives a value of the projection.
+    Value(Reading),
+    /// It gives none: the reason and its detail.
+    Beside(&'static str, String),
+}
+
+/// A subject's value of the projection, as far as a check reads it beside the comparisons.
+#[derive(Clone, Debug)]
+struct Reading {
+    /// Whether it accepts the program; `None` where that is not known (the definition's
+    /// acceptance undecided), so that each comparison with it says why.
+    accepts: Option<bool>,
+    /// A rejection's refused end, where it states one.
+    end: Option<String>,
+    /// A rejection's reason, where it states one.
+    reason: Option<Value>,
+    /// The value, as the row reports it (informative, never locked).
+    value: Value,
+}
+
+impl Reading {
+    const fn rejects(&self) -> bool {
+        matches!(self.accepts, Some(false))
+    }
+
+    const fn accepted(&self) -> bool {
+        matches!(self.accepts, Some(true))
+    }
+}
+
+/// One subject of a check, as compare runs it.
+#[derive(Clone, Copy)]
+enum Subject<'s> {
+    Specification,
+    /// An implementation, by its position among the selected ones, and its view of the
+    /// projection.
+    Implementation(usize, &'s ImplementationSection, &'s ViewSection),
+}
+
+/// The comparison of two answering subjects.
+#[derive(Clone, Debug, PartialEq)]
+enum Compared {
     Agree,
-    Disagree(Value),
-    /// A side gave no answer to compare (reason `no-answer`, status 0: that side's own row
-    /// carries the status of its failure, or of its answer).
-    NoAnswer(String),
-    /// Both sides answered and the comparison did not conclude: the reason, whose status is a
-    /// definition row's for it ([`NotCompared::status`]).
-    NotCompared(NotCompared),
+    /// They differ, first here (the comparison's document).
+    Differ(Value),
+    /// The comparison did not conclude: why.
+    Undecided(String),
+    /// The comparison compared nothing: why.
+    Nothing(String),
 }
 
-/// The verdicts of every pair of `pairs` on one program (module documentation, "Pairs"): `rows`
-/// and `sides` are the program's rows and answers, one per implementation of `selected`.
+/// The specification's standing on a program (module documentation, "Standings"). `incomplete`
+/// lists the ends the flow declares incomplete; `end_projection` whether the projection compares
+/// an end's word and cells (else only acceptance and refusals).
+fn specification_standing(
+    specification: &Specification<'_>,
+    incomplete: &[&str],
+    end_projection: bool,
+) -> Standing {
+    if specification.baseline_stopped {
+        return Standing::Beside(
+            NO_ANSWER,
+            "the clock (budget.time_ms) stopped the definition's run of the program: it gave no \
+             answer on this host"
+                .to_owned(),
+        );
+    }
+    match specification.definition {
+        Definition::None { class, .. } => Standing::Beside(
+            NO_END,
+            format!("the definition's run of the program is `{class}`: it has no end"),
+        ),
+        Definition::Prefix => Standing::Beside(
+            NO_END,
+            "the definition's run of the program is cut by its bounds before it ends \
+             (`comparable-prefix`)"
+                .to_owned(),
+        ),
+        // Rejected before it runs: no end, so no refused end or reason is stated.
+        Definition::Rejected { .. } => Standing::Value(Reading {
+            accepts: Some(false),
+            end: None,
+            reason: None,
+            value: json!({"rejects": {"end": null, "reason": null}}),
+        }),
+        Definition::Ends { words, .. } => match specification.acceptance {
+            Acceptance::Accepted => {
+                if end_projection && words.len() > 1 {
+                    return Standing::Beside(
+                        SEVERAL_ENDS,
+                        "the definition's run ends both at the stop and on its own, which an end \
+                         projection tells apart"
+                            .to_owned(),
+                    );
+                }
+                let word = words.iter().next().copied().unwrap_or_default();
+                Standing::Value(Reading {
+                    accepts: Some(true),
+                    end: None,
+                    reason: None,
+                    value: json!({"accepts": {"end": word}}),
+                })
+            }
+            Acceptance::Rejected => specification_refusal(specification.summaries, incomplete),
+            Acceptance::NotCompared(NotCompared::SeveralEnds(detail)) => {
+                Standing::Beside(SEVERAL_ENDS, detail.clone())
+            }
+            // Its acceptance is not decided: every comparison with it is the view's, which says
+            // why it is not compared.
+            Acceptance::NotCompared(_) => Standing::Value(Reading {
+                accepts: None,
+                end: None,
+                reason: None,
+                value: Value::Null,
+            }),
+        },
+    }
+}
+
+/// The standing of a definition run that refuses the program at every end, from its end
+/// summaries: one refusal (its refused end and reason, where its summaries state them); several
+/// that the projection tells apart; or `incomplete` where every end is one the flow declares so.
+fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
+    let refusals = summaries
+        .iter()
+        .map(|summary| {
+            let end = summary["declared_by"]
+                .as_str()
+                .filter(|_| summary["declared"] == "refused")
+                .map(str::to_owned);
+            let reason = Some(&summary["reason"])
+                .filter(|reason| !reason.is_null())
+                .cloned();
+            (end, reason)
+        })
+        .collect::<Vec<_>>();
+    let incomplete_ends = refusals
+        .iter()
+        .filter(|(end, _)| end.as_deref().is_some_and(|end| incomplete.contains(&end)))
+        .count();
+    if incomplete_ends > 0 && incomplete_ends == refusals.len() {
+        let end = refusals[0].0.clone().unwrap_or_default();
+        return Standing::Beside(
+            INCOMPLETE,
+            format!(
+                "the definition's run ends at `{end}`, an end the flow declares incomplete: the \
+                 definition gives the program no value yet"
+            ),
+        );
+    }
+    let mut distinct = Vec::new();
+    for refusal in refusals {
+        if !distinct.contains(&refusal) {
+            distinct.push(refusal);
+        }
+    }
+    if incomplete_ends > 0 || distinct.len() > 1 {
+        return Standing::Beside(
+            SEVERAL_ENDS,
+            "the definition's run refuses the program at several ends the projection tells apart \
+             (other refused ends, or other reasons)"
+                .to_owned(),
+        );
+    }
+    let (end, reason) = distinct.pop().unwrap_or((None, None));
+    Standing::Value(Reading {
+        accepts: Some(false),
+        value: json!({"rejects": {"end": end, "reason": reason}}),
+        end,
+        reason,
+    })
+}
+
+/// An implementation's standing on a program, from its answer (`side`) and its row's failure,
+/// never from its view's verdict: a run that failed gives no value, whatever an acceptance view
+/// says of a crash. `cells`: the cells its value reports, `None` under a projection that compares
+/// no cell.
+fn implementation_standing(
+    implementation: &ImplementationSection,
+    row: &Value,
+    side: &Side,
+    incomplete: &[&str],
+    cells: Option<&dyn Fn(&Value) -> Value>,
+) -> Standing {
+    let name = &implementation.name;
+    if let Some(kind) = row["failure"]["kind"].as_str() {
+        return Standing::Beside(NO_ANSWER, format!("`{name}`'s run failed ({kind})"));
+    }
+    let Some((stated, canonical)) = side else {
+        return Standing::Beside(NO_ANSWER, format!("`{name}` was not asked"));
+    };
+    match &stated.end {
+        StatedEnd::Horizon => Standing::Beside(
+            NO_ANSWER,
+            format!("`{name}` answered `horizon`: its run did not end"),
+        ),
+        StatedEnd::CouldNotApply(reason) => Standing::Beside(COULD_NOT_APPLY, reason.clone()),
+        StatedEnd::Rejected { refused, .. } => {
+            let canonical = canonical.as_ref().filter(|_| refused.is_some());
+            let end = canonical
+                .and_then(|canonical| canonical["end"].as_str())
+                .map(str::to_owned);
+            if let Some(end) = end.as_deref().filter(|end| incomplete.contains(end)) {
+                return Standing::Beside(
+                    INCOMPLETE,
+                    format!(
+                        "`{name}` refuses the program at `{end}`, an end the flow declares \
+                         incomplete: it gives the program no value yet"
+                    ),
+                );
+            }
+            let reason = canonical
+                .map(|canonical| canonical["reason"].clone())
+                .filter(|reason| !reason.is_null());
+            Standing::Value(Reading {
+                accepts: Some(false),
+                value: json!({"rejects": {"end": end, "reason": reason}}),
+                end,
+                reason,
+            })
+        }
+        StatedEnd::Ended(word) => {
+            let mut value = json!({"end": word.as_str()});
+            if let (Some(cells), Some(stated)) = (cells, &stated.cells) {
+                value["cells"] = cells(stated);
+            }
+            Standing::Value(Reading {
+                accepts: Some(true),
+                end: None,
+                reason: None,
+                value: json!({ "accepts": value }),
+            })
+        }
+    }
+}
+
+/// The parts every answering subject states, on one (check, program): the refused end and its
+/// reason among those that reject, the compared cells among those that accept.
+struct CommonPart {
+    end: bool,
+    reason: bool,
+    /// The compared cells some accepting implementation omits, which no comparison reads.
+    cells: Vec<String>,
+}
+
+impl CommonPart {
+    /// `side` cut to the common part: a refused end no other rejection states removed, a reason
+    /// likewise, and the cells some answer omits.
+    fn cut(&self, side: &(Stated, Option<Value>)) -> (Stated, Option<Value>) {
+        let (mut stated, mut canonical) = side.clone();
+        if let StatedEnd::Rejected { refused, .. } = &mut stated.end {
+            if !self.end {
+                *refused = None;
+                canonical = None;
+            } else if !self.reason {
+                if let Some(Value::Object(refused)) = refused {
+                    refused.remove("reason");
+                }
+                if let Some(canonical) = &mut canonical {
+                    canonical["reason"] = Value::Null;
+                }
+            }
+        }
+        if let Some(Value::Object(cells)) = &mut stated.cells {
+            for cell in &self.cells {
+                cells.remove(cell);
+            }
+        }
+        (stated, canonical)
+    }
+
+    /// `implementation` with `view` as its one view, omitting the cells left out too.
+    fn declaration(
+        &self,
+        implementation: &ImplementationSection,
+        view: &ViewSection,
+    ) -> ImplementationSection {
+        let mut omits = implementation.omits.clone();
+        for cell in &self.cells {
+            if !omits.contains(cell) {
+                omits.push(cell.clone());
+            }
+        }
+        ImplementationSection {
+            omits,
+            views: vec![view.clone()],
+            ..implementation.clone()
+        }
+    }
+}
+
+/// What a view entry's verdict says of the specification against the implementation `name`.
+fn entry_compared(name: &str, entry: Option<&Value>) -> Compared {
+    let Some(entry) = entry else {
+        return Compared::Undecided(format!("`{name}` has no verdict of its view"));
+    };
+    let detail = entry["detail"].as_str().unwrap_or_default();
+    match (entry["verdict"].as_str(), entry["reason"].as_str()) {
+        (Some("equal"), _) => Compared::Agree,
+        (Some("different"), _) => Compared::Differ(entry["difference"].clone()),
+        (Some("not-compared"), Some(COMPARED_NOTHING)) => Compared::Nothing(detail.to_owned()),
+        (verdict, reason) => Compared::Undecided(format!(
+            "`{name}`'s view `{}` is {}{}{}",
+            entry["view"].as_str().unwrap_or_default(),
+            verdict.unwrap_or("without a verdict"),
+            reason
+                .map(|reason| format!(" ({reason})"))
+                .unwrap_or_default(),
+            if detail.is_empty() {
+                String::new()
+            } else {
+                format!(": {detail}")
+            }
+        )),
+    }
+}
+
+/// The classes of `count` answering subjects from every pairwise comparison `compared` (module
+/// documentation, "Comparisons").
+#[derive(Debug, PartialEq)]
+struct Partition {
+    /// The classes, each by its subjects' indices in order, ordered by their first.
+    classes: Vec<Vec<usize>>,
+    /// The first pair a comparison left undecided that the closure does not decide, with why.
+    undecided: Option<(usize, usize, String)>,
+    /// Why a comparison compared nothing, where one did.
+    nothing: Option<String>,
+}
+
+/// Where the decided comparisons contradict transitivity: two subjects that differ while the
+/// agreements put them in one class (its members).
+#[derive(Debug, PartialEq)]
+struct Contradiction {
+    pair: (usize, usize),
+    class: Vec<usize>,
+}
+
+/// The transitive closure of the agreements among `count` subjects (a=b and b=c give a=c), each
+/// difference separating two classes (a=b and b≠c give a≠c).
+fn partition(
+    count: usize,
+    compared: &[(usize, usize, Compared)],
+) -> Result<Partition, Contradiction> {
+    let mut parent = (0..count).collect::<Vec<_>>();
+    fn root(parent: &mut [usize], mut index: usize) -> usize {
+        while parent[index] != index {
+            parent[index] = parent[parent[index]];
+            index = parent[index];
+        }
+        index
+    }
+    for (a, b, judged) in compared {
+        if *judged == Compared::Agree {
+            let (ra, rb) = (root(&mut parent, *a), root(&mut parent, *b));
+            parent[ra.max(rb)] = ra.min(rb);
+        }
+    }
+    let roots = (0..count)
+        .map(|index| root(&mut parent, index))
+        .collect::<Vec<_>>();
+    let members = |of: usize| {
+        (0..count)
+            .filter(|index| roots[*index] == roots[of])
+            .collect::<Vec<_>>()
+    };
+    let differ = compared
+        .iter()
+        .filter(|(_, _, judged)| matches!(judged, Compared::Differ(_)))
+        .map(|(a, b, _)| (*a, *b))
+        .collect::<Vec<_>>();
+    if let Some(&(a, b)) = differ.iter().find(|(a, b)| roots[*a] == roots[*b]) {
+        return Err(Contradiction {
+            pair: (a, b),
+            class: members(a),
+        });
+    }
+    let separated = |a: usize, b: usize| {
+        differ.iter().any(|(x, y)| {
+            (roots[*x] == roots[a] && roots[*y] == roots[b])
+                || (roots[*x] == roots[b] && roots[*y] == roots[a])
+        })
+    };
+    let mut undecided = None;
+    let mut nothing = None;
+    for (a, b, judged) in compared {
+        let why = match judged {
+            Compared::Undecided(why) => why,
+            Compared::Nothing(why) => {
+                nothing.get_or_insert_with(|| why.clone());
+                why
+            }
+            Compared::Agree | Compared::Differ(_) => continue,
+        };
+        if undecided.is_none() && roots[*a] != roots[*b] && !separated(*a, *b) {
+            undecided = Some((*a, *b, why.clone()));
+        }
+    }
+    let mut classes: Vec<Vec<usize>> = Vec::new();
+    for index in 0..count {
+        if !classes.iter().any(|class| class.contains(&index)) {
+            classes.push(members(index));
+        }
+    }
+    Ok(Partition {
+        classes,
+        undecided,
+        nothing,
+    })
+}
+
+/// The status of a check row (module documentation, "Determination"): its pre-waiver `verdict`
+/// and an inconclusive row's `reason`, the waiver's `outcome` where one names the row, and
+/// whether the check is `required`. A lapsed waiver is 1 whether or not the check is required; a
+/// waived split is 0; a split nothing accounts for is 1, `undecided` and `domain-undecided` 3 and
+/// `compared-nothing` 2 where the check is required, 0 where it is reported only;
+/// `too-few-answers` is 0, since each subject that gave no value carries its own status (a failed
+/// run its row's, the definition's no end its views'), and an `incomplete` one is open, not a run
+/// to retry.
+fn check_status(
+    verdict: &str,
+    reason: Option<&str>,
+    outcome: Option<WaiverOutcome>,
+    required: bool,
+) -> u8 {
+    match outcome {
+        Some(WaiverOutcome::Lapsed) => return EXIT_NO,
+        Some(WaiverOutcome::Waived) => return EXIT_YES,
+        _ => {}
+    }
+    if !required {
+        return EXIT_YES;
+    }
+    match (verdict, reason) {
+        ("does-not-hold", _) => EXIT_NO,
+        ("inconclusive", Some(UNDECIDED | DOMAIN_UNDECIDED)) => EXIT_UNANSWERED,
+        ("inconclusive", Some(COMPARED_NOTHING)) => EXIT_UNASKED,
+        _ => EXIT_YES,
+    }
+}
+
+/// The outcome of a waiver stating that `apart` stand apart from the check's other `subjects`,
+/// against a row of `verdict` whose `classes` are the subjects that answered
+/// (`specification_apart` its flag): `waived` where the classes are exactly that partition among
+/// the subjects that answered (never where the specification stands apart, which no waiver
+/// absorbs), `lapsed` where the check holds with both sides answering, `not-waived` otherwise (no
+/// evidence either way, or another split).
+fn waiver_outcome(
+    verdict: &str,
+    classes: &[Vec<&str>],
+    specification_apart: bool,
+    apart: &[String],
+    subjects: &[String],
+) -> WaiverOutcome {
+    let answered = classes.iter().flatten().copied().collect::<BTreeSet<_>>();
+    let apart_answered = apart
+        .iter()
+        .map(String::as_str)
+        .filter(|subject| answered.contains(subject))
+        .collect::<BTreeSet<_>>();
+    let rest_answered = subjects
+        .iter()
+        .filter(|subject| !apart.contains(subject))
+        .map(String::as_str)
+        .filter(|subject| answered.contains(subject))
+        .collect::<BTreeSet<_>>();
+    let both = !apart_answered.is_empty() && !rest_answered.is_empty();
+    match verdict {
+        "holds" if both => WaiverOutcome::Lapsed,
+        "does-not-hold" if both && !specification_apart && classes.len() == 2 => {
+            let classes = classes
+                .iter()
+                .map(|class| class.iter().copied().collect::<BTreeSet<_>>())
+                .collect::<Vec<_>>();
+            if classes.contains(&apart_answered) && classes.contains(&rest_answered) {
+                WaiverOutcome::Waived
+            } else {
+                WaiverOutcome::NotWaived
+            }
+        }
+        _ => WaiverOutcome::NotWaived,
+    }
+}
+
+/// The rows of every check of `checks` on one program (module documentation, "Checks between
+/// subjects"): `rows` and `sides` are the program's rows and answers, one per implementation of
+/// `selected`; `specification` its definition's side. A row is `{check, program, projection,
+/// required, verdict, specification_apart, classes: [{subjects, value}], beside: [{subject,
+/// reason, detail}], unstated, reason, detail, status}`, with `waiver` where a waiver names it
+/// (`corpus`: only a corpus program has waivers).
 ///
 /// # Errors
 ///
-/// A failure of a front end's comparison, which fails the command.
+/// A failure of a front end's comparison, or comparisons that contradict transitivity, which
+/// fail the command.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn program_pairs(
+pub(super) fn program_checks(
     manifest: &FlowManifest,
     vocabulary: &dyn Vocabulary,
-    pairs: &[(usize, usize)],
+    checks: &[&CheckSection],
     selected: &[&ImplementationSection],
-    program: &str,
+    program: &Program,
     rows: &[Value],
     sides: &[Side],
+    specification: &Specification<'_>,
     not_compared: &[String],
+    corpus: bool,
 ) -> Result<Vec<Value>, String> {
-    let projections = manifest.projections();
-    let mut verdicts = Vec::new();
-    for &(first, second) in pairs {
-        let implementations = [selected[first], selected[second]];
-        for view in
-            crate::manifest::paired_views(implementations[0], implementations[1], &projections)
-        {
-            let entries = [
-                entry(&rows[first], &view.name),
-                entry(&rows[second], &view.name),
-            ];
-            // A view outside its projection's domain, or whose membership is not decided, asks
-            // nothing: it is no pair's.
-            if entries.iter().flatten().any(|entry| {
-                entry["reason"] == super::OUTSIDE_DOMAIN_REASON
-                    || entry["reason"] == super::DOMAIN_UNDECIDED_REASON
-            }) {
+    let incomplete = manifest
+        .ends
+        .iter()
+        .filter(|end| end.incomplete)
+        .map(|end| end.function.as_str())
+        .collect::<Vec<_>>();
+    let mut checked = Vec::new();
+    for check in checks {
+        let Some(projection) = manifest.projection(&check.projection) else {
+            continue;
+        };
+        let mut row = json!({
+            "check": check.name,
+            "program": program.id,
+            "projection": check.projection,
+            "required": check.required,
+            "verdict": null,
+            "specification_apart": false,
+            "classes": [],
+            "beside": [],
+            "unstated": [],
+            "reason": null,
+            "detail": null,
+            "status": EXIT_YES,
+        });
+        let waiver = check
+            .waivers
+            .iter()
+            .find(|waiver| waiver.program == program.id)
+            .filter(|_| corpus);
+        // Outside the domain a check is not run, and that is no failure.
+        match projection.membership(program) {
+            Membership::Outside => continue,
+            Membership::Undecided { detail, .. } => {
+                row["verdict"] = json!("inconclusive");
+                row["reason"] = json!(DOMAIN_UNDECIDED);
+                row["detail"] = json!(format!(
+                    "whether the domain of the projection `{}` holds the program is not decided: \
+                     {detail}",
+                    projection.name
+                ));
+                let outcome = waiver.map(|_| WaiverOutcome::NotWaived);
+                row["status"] = json!(check_status(
+                    "inconclusive",
+                    Some(DOMAIN_UNDECIDED),
+                    outcome,
+                    check.required
+                ));
+                if let (Some(waiver), Some(outcome)) = (waiver, outcome) {
+                    row["waiver"] = waiver_value(waiver, outcome);
+                }
+                checked.push(row);
                 continue;
             }
-            let answered = |position: usize| {
-                sides[position]
-                    .as_ref()
-                    .filter(|_| !rows[position]["failure"].is_object())
-            };
-            let judged = match (answered(first), answered(second)) {
-                (Some(one), Some(other)) => judge(
-                    vocabulary,
-                    view,
-                    implementations,
-                    [one, other],
-                    not_compared,
-                )?,
-                _ => {
-                    let silent = [first, second]
-                        .into_iter()
-                        .zip(implementations)
-                        .filter(|(position, _)| answered(*position).is_none())
-                        .map(|(position, implementation)| {
-                            match rows[position]["failure"]["kind"].as_str() {
-                                Some(kind) => {
-                                    format!("`{}`'s run failed ({kind})", implementation.name)
-                                }
-                                None => format!("`{}` was not asked", implementation.name),
-                            }
-                        })
-                        .collect::<Vec<_>>();
-                    PairJudged::NoAnswer(format!("{}: no answer to compare", silent.join(" and ")))
-                }
-            };
-            let definition =
-                entries.map(|entry| entry.map_or(Value::Null, |e| e["verdict"].clone()));
-            let mut row = json!({
-                "implementation": implementations[0].name,
-                "agrees_with": implementations[1].name,
-                "program": program,
-                "view": view.name,
-                "verdict": null,
-                "difference": null,
-                "reason": null,
-                "detail": null,
-                "status": EXIT_YES,
-                "definition": definition,
-            });
-            match judged {
-                PairJudged::Agree if definition.iter().all(|verdict| *verdict == "different") => {
-                    row["verdict"] = json!("both-differ-from-definition");
-                    row["detail"] = json!(
-                        "the two answers agree, and both differ from the definition: the \
-                         definition's side, or both implementations, is wrong here"
-                    );
-                }
-                PairJudged::Agree => row["verdict"] = json!("holds"),
-                PairJudged::Disagree(difference) => {
-                    row["verdict"] = json!("does-not-hold");
-                    row["difference"] = difference;
-                    row["status"] = json!(EXIT_NO);
-                }
-                PairJudged::NoAnswer(detail) => {
-                    row["verdict"] = json!("not-compared");
-                    row["reason"] = json!(NO_ANSWER);
-                    row["detail"] = json!(detail);
-                }
-                PairJudged::NotCompared(reason) => {
-                    row["verdict"] = json!("not-compared");
-                    row["reason"] = json!(reason.reason());
-                    row["detail"] = json!(reason.detail());
-                    row["status"] = json!(reason.status());
-                }
-            }
-            verdicts.push(row);
+            Membership::Held => {}
         }
+        let end_projection = projection.kind == ProjectionKind::End;
+        let subjects = check
+            .subjects
+            .iter()
+            .filter_map(|name| {
+                if name == SPECIFICATION {
+                    return Some(Subject::Specification);
+                }
+                let position = selected
+                    .iter()
+                    .position(|implementation| implementation.name == *name)?;
+                let implementation = selected[position];
+                let view = implementation
+                    .views
+                    .iter()
+                    .find(|view| view.projection.as_deref() == Some(check.projection.as_str()))?;
+                Some(Subject::Implementation(position, implementation, view))
+            })
+            .collect::<Vec<_>>();
+        fn subject_name<'s>(subject: &Subject<'s>) -> &'s str {
+            match subject {
+                Subject::Specification => SPECIFICATION,
+                Subject::Implementation(_, implementation, _) => implementation.name.as_str(),
+            }
+        }
+        let name = subject_name;
+        // The cells a value reports: the projection's compared cells where it names them.
+        let reported = |cells: &Value| match (&projection.compare, cells.as_object()) {
+            (Some(compared), Some(stated)) => Value::Object(
+                stated
+                    .iter()
+                    .filter(|(cell, _)| compared.contains(cell))
+                    .map(|(cell, value)| (cell.clone(), value.clone()))
+                    .collect(),
+            ),
+            _ => cells.clone(),
+        };
+        let entry_of = |position: usize, view: &ViewSection| {
+            rows[position]["views"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|entry| entry["view"] == view.name.as_str())
+        };
+        let mut standings = subjects
+            .iter()
+            .map(|subject| match subject {
+                Subject::Specification => {
+                    specification_standing(specification, &incomplete, end_projection)
+                }
+                Subject::Implementation(position, implementation, _) => implementation_standing(
+                    implementation,
+                    &rows[*position],
+                    &sides[*position],
+                    &incomplete,
+                    end_projection.then_some(&reported as &dyn Fn(&Value) -> Value),
+                ),
+            })
+            .collect::<Vec<_>>();
+        // The definition's ends the projection tells apart, as an answering implementation's view
+        // of it found them: one answer against several ends is inclusion, so the specification
+        // gives no one value.
+        if let Some(index) = subjects
+            .iter()
+            .position(|subject| matches!(subject, Subject::Specification))
+            && matches!(standings[index], Standing::Value(_))
+            && let Some(detail) = subjects
+                .iter()
+                .zip(&standings)
+                .find_map(|(subject, standing)| {
+                    let Subject::Implementation(position, _, view) = subject else {
+                        return None;
+                    };
+                    let entry = entry_of(*position, view)?;
+                    (matches!(standing, Standing::Value(_))
+                        && entry["verdict"] == "not-compared"
+                        && entry["reason"] == SEVERAL_ENDS)
+                        .then(|| entry["detail"].as_str().unwrap_or_default().to_owned())
+                })
+        {
+            standings[index] = Standing::Beside(SEVERAL_ENDS, detail);
+        }
+        let answering = standings
+            .iter()
+            .enumerate()
+            .filter_map(|(index, standing)| match standing {
+                Standing::Value(reading) => Some((index, reading)),
+                Standing::Beside(..) => None,
+            })
+            .collect::<Vec<_>>();
+        let rejecting = answering.iter().filter(|(_, reading)| reading.rejects());
+        let end = rejecting.clone().all(|(_, reading)| reading.end.is_some());
+        let common = CommonPart {
+            end,
+            reason: end
+                && rejecting
+                    .clone()
+                    .all(|(_, reading)| reading.reason.is_some()),
+            cells: if end_projection && projection.compare.is_none() {
+                answering
+                    .iter()
+                    .filter(|(_, reading)| reading.accepted())
+                    .filter_map(|(index, _)| match subjects[*index] {
+                        Subject::Implementation(_, implementation, _) => {
+                            Some(implementation.omits.iter().cloned())
+                        }
+                        Subject::Specification => None,
+                    })
+                    .flatten()
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect()
+            } else {
+                Vec::new()
+            },
+        };
+        // The parts left out of every comparison: of a refusal where some subject rejects, the
+        // cells where some subject accepts.
+        let mut unstated = Vec::new();
+        if answering.iter().any(|(_, reading)| reading.rejects()) {
+            if !common.end {
+                unstated.push("end".to_owned());
+            }
+            if !common.reason {
+                unstated.push("reason".to_owned());
+            }
+        }
+        if answering.iter().any(|(_, reading)| reading.accepted()) {
+            unstated.extend(common.cells.iter().cloned());
+        }
+        // Every pair of answering subjects, in subject order: N is small, and a comparison runs
+        // nothing.
+        let mut compared = Vec::new();
+        for (first, (a, ra)) in answering.iter().enumerate() {
+            for (second, (b, rb)) in answering.iter().enumerate().skip(first + 1) {
+                let judged = match (subjects[*a], subjects[*b]) {
+                    (
+                        Subject::Specification,
+                        Subject::Implementation(position, implementation, view),
+                    )
+                    | (
+                        Subject::Implementation(position, implementation, view),
+                        Subject::Specification,
+                    ) => {
+                        let (spec, answer) = if matches!(subjects[*a], Subject::Specification) {
+                            (ra, rb)
+                        } else {
+                            (rb, ra)
+                        };
+                        specification_against(
+                            specification,
+                            &common,
+                            (spec, answer),
+                            implementation,
+                            view,
+                            sides[position].as_ref(),
+                            entry_of(position, view),
+                        )?
+                    }
+                    (
+                        Subject::Implementation(one, first_implementation, view),
+                        Subject::Implementation(other, second_implementation, _),
+                    ) => {
+                        let (Some(one), Some(other)) = (&sides[one], &sides[other]) else {
+                            continue;
+                        };
+                        let declarations = [
+                            common.declaration(first_implementation, view),
+                            common.declaration(second_implementation, view),
+                        ];
+                        let cut = [common.cut(one), common.cut(other)];
+                        match judge(
+                            vocabulary,
+                            view,
+                            [&declarations[0], &declarations[1]],
+                            [&cut[0], &cut[1]],
+                            not_compared,
+                        )? {
+                            Judgement::Agree => Compared::Agree,
+                            Judgement::Disagree(difference) => Compared::Differ(difference),
+                            Judgement::NoAnswer(detail) => Compared::Undecided(detail),
+                            Judgement::NotCompared(NotCompared::ComparedNothing(detail)) => {
+                                Compared::Nothing(detail)
+                            }
+                            Judgement::NotCompared(reason) => Compared::Undecided(reason.detail()),
+                        }
+                    }
+                    (Subject::Specification, Subject::Specification) => continue,
+                };
+                compared.push((first, second, judged));
+            }
+        }
+        let partition = partition(answering.len(), &compared).map_err(|contradiction| {
+            let (a, b) = contradiction.pair;
+            format!(
+                "check `{}`, program `{}`: the front end's comparison is no equality: `{}` and \
+                 `{}` differ, while the comparisons that agree put them in one class ({})",
+                check.name,
+                program.id,
+                name(&subjects[answering[a].0]),
+                name(&subjects[answering[b].0]),
+                contradiction
+                    .class
+                    .iter()
+                    .map(|index| format!("`{}`", name(&subjects[answering[*index].0])))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })?;
+        let class_names = partition
+            .classes
+            .iter()
+            .map(|class| {
+                class
+                    .iter()
+                    .map(|index| name(&subjects[answering[*index].0]))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        row["classes"] = json!(
+            partition
+                .classes
+                .iter()
+                .zip(&class_names)
+                .map(|(class, names)| json!({
+                    "subjects": names,
+                    "value": answering[class[0]].1.value,
+                }))
+                .collect::<Vec<_>>()
+        );
+        row["beside"] = json!(
+            subjects
+                .iter()
+                .zip(&standings)
+                .filter_map(|(subject, standing)| match standing {
+                    Standing::Beside(reason, detail) => Some(json!({
+                        "subject": name(subject),
+                        "reason": reason,
+                        "detail": detail,
+                    })),
+                    Standing::Value(_) => None,
+                })
+                .collect::<Vec<_>>()
+        );
+        row["unstated"] = json!(unstated);
+        let (verdict, reason, detail) = if answering.len() < 2 {
+            (
+                "inconclusive",
+                Some(TOO_FEW_ANSWERS),
+                json!("fewer than two subjects gave a value of the projection"),
+            )
+        } else if let Some(nothing) = &partition.nothing {
+            (
+                "inconclusive",
+                Some(COMPARED_NOTHING),
+                json!(format!(
+                    "the parts every answering subject states compare nothing: {nothing}"
+                )),
+            )
+        } else if let Some((a, b, why)) = &partition.undecided {
+            (
+                "inconclusive",
+                Some(UNDECIDED),
+                json!(format!(
+                    "`{}` and `{}`: {why}",
+                    name(&subjects[answering[*a].0]),
+                    name(&subjects[answering[*b].0])
+                )),
+            )
+        } else if partition.classes.len() == 1 {
+            ("holds", None, Value::Null)
+        } else {
+            // The first difference between the first two classes, which the row's text names.
+            let (first, second) = (&partition.classes[0], &partition.classes[1]);
+            let difference = compared.iter().find_map(|(a, b, judged)| match judged {
+                Compared::Differ(difference)
+                    if (first.contains(a) && second.contains(b))
+                        || (first.contains(b) && second.contains(a)) =>
+                {
+                    Some(json!({
+                        "subjects": [
+                            name(&subjects[answering[*a].0]),
+                            name(&subjects[answering[*b].0])
+                        ],
+                        "difference": difference,
+                    }))
+                }
+                _ => None,
+            });
+            ("does-not-hold", None, difference.unwrap_or(Value::Null))
+        };
+        // The specification answered alone against legs that agree with each other: two or more,
+        // since one leg's difference from the specification is that leg's view's finding.
+        let specification_apart = verdict == "does-not-hold"
+            && class_names.len() == 2
+            && class_names
+                .iter()
+                .any(|class| class.as_slice() == [SPECIFICATION])
+            && class_names.iter().any(|class| class.len() >= 2);
+        row["verdict"] = json!(verdict);
+        row["reason"] = json!(reason);
+        row["detail"] = detail;
+        row["specification_apart"] = json!(specification_apart);
+        let outcome = waiver.map(|waiver| {
+            waiver_outcome(
+                verdict,
+                &class_names,
+                specification_apart,
+                &waiver.apart,
+                &check.subjects,
+            )
+        });
+        row["status"] = json!(check_status(verdict, reason, outcome, check.required));
+        if let (Some(waiver), Some(outcome)) = (waiver, outcome) {
+            if outcome == WaiverOutcome::Waived {
+                row["verdict"] = json!(WaiverOutcome::Waived.as_str());
+            }
+            row["waiver"] = waiver_value(waiver, outcome);
+        }
+        checked.push(row);
     }
-    Ok(verdicts)
+    Ok(checked)
+}
+
+/// A row's `waiver`: `{cites, reason, ticket, outcome}`.
+fn waiver_value(waiver: &crate::manifest::CheckWaiver, outcome: WaiverOutcome) -> Value {
+    json!({
+        "cites": waiver.cites,
+        "reason": waiver.reason,
+        "ticket": waiver.ticket,
+        "outcome": outcome.as_str(),
+    })
+}
+
+/// The specification against the implementation `implementation` on one program, by the
+/// implementation's view of the projection (`view`, whose row entry is `entry`): its verdict
+/// where the common part leaves nothing out of the two answers, else the view's comparison made
+/// again on the answer cut to the common part (`readings`: the specification's, the answer's).
+fn specification_against(
+    specification: &Specification<'_>,
+    common: &CommonPart,
+    (spec, answer): (&Reading, &Reading),
+    implementation: &ImplementationSection,
+    view: &ViewSection,
+    side: Option<&(Stated, Option<Value>)>,
+    entry: Option<&Value>,
+) -> Result<Compared, String> {
+    let name = &implementation.name;
+    let again = |side: &(Stated, Option<Value>)| -> Result<Compared, String> {
+        let (stated, canonical) = common.cut(side);
+        let entry = (specification.judge)(
+            &common.declaration(implementation, view),
+            &stated,
+            canonical.as_ref(),
+        )?;
+        Ok(entry_compared(name, Some(&entry)))
+    };
+    if spec.rejects() && answer.rejects() {
+        // The refused ends are left out of every comparison: two rejections agree.
+        if !common.end {
+            return Ok(Compared::Agree);
+        }
+        if !common.reason
+            && spec.reason.is_some()
+            && answer.reason.is_some()
+            && let Some(side) = side
+        {
+            return again(side);
+        }
+    } else if spec.accepted()
+        && answer.accepted()
+        && common
+            .cells
+            .iter()
+            .any(|cell| !implementation.omits.contains(cell))
+        && let Some(side) = side
+    {
+        return again(side);
+    }
+    Ok(entry_compared(name, entry))
 }
 
 /// Whether an answer accepts (`stopped`, `final`) or rejects the program; `None` for one that
@@ -320,26 +1172,40 @@ const fn accepts(stated: &Stated) -> Option<&'static str> {
     }
 }
 
-/// The comparison of two answers under `view` (module documentation, "Pairs").
+/// The comparison of two implementations' answers.
+enum Judgement {
+    Agree,
+    Disagree(Value),
+    /// A side states nothing to compare: why.
+    NoAnswer(String),
+    /// The comparison did not conclude: the reason.
+    NotCompared(NotCompared),
+}
+
+/// The comparison of two answers under `view` (module documentation, "Comparisons"): the
+/// comparisons a view makes of an answer and the definition's side, a second answer in the
+/// definition's place. Each asks whether two readings are one value, which does not depend on
+/// which is called the first; the difference's sides are `first` and `second`, in that order
+/// ([`ANSWERS_DIFFERENCE_FORMAT`]).
 fn judge(
     vocabulary: &dyn Vocabulary,
     view: &ViewSection,
     implementations: [&ImplementationSection; 2],
     sides: [&(Stated, Option<Value>); 2],
     not_compared: &[String],
-) -> Result<PairJudged, String> {
+) -> Result<Judgement, String> {
     let difference = |at: &str, first: Value, second: Value| {
-        PairJudged::Disagree(json!({
-            "format": PAIR_DIFFERENCE_FORMAT,
+        Judgement::Disagree(json!({
+            "format": ANSWERS_DIFFERENCE_FORMAT,
             "at": at,
-            "implementation": first,
-            "agrees_with": second,
+            "first": first,
+            "second": second,
         }))
     };
     let mut words = [""; 2];
     for (position, (stated, _)) in sides.iter().enumerate() {
         let Some(word) = accepts(stated) else {
-            return Ok(PairJudged::NoAnswer(format!(
+            return Ok(Judgement::NoAnswer(format!(
                 "`{}` answered `{}`, which neither accepts nor rejects the program",
                 implementations[position].name,
                 stated.word()
@@ -365,27 +1231,27 @@ fn judge(
                     written: [first, second],
                     canonical: [one, other],
                 })? {
-                    RefusalJudged::Agree => PairJudged::Agree,
-                    RefusalJudged::Different(difference) => PairJudged::Disagree(difference),
+                    RefusalJudged::Agree => Judgement::Agree,
+                    RefusalJudged::Different(difference) => Judgement::Disagree(difference),
                     RefusalJudged::SeveralEnds(detail) | RefusalJudged::Undecided(detail) => {
-                        PairJudged::NotCompared(NotCompared::Undecided(detail))
+                        Judgement::NotCompared(NotCompared::Undecided(detail))
                     }
                 }
             }
-            // A refusal one side does not state is compared with nothing.
-            _ => PairJudged::Agree,
+            // No refused end is compared: the common part leaves it out of every rejection.
+            _ => Judgement::Agree,
         });
     }
     if view.accepts {
-        return Ok(PairJudged::Agree);
+        return Ok(Judgement::Agree);
     }
     let ends = sides.map(|(stated, _)| stated.word());
     if ends[0] != ends[1] {
         return Ok(difference("end", json!(ends[0]), json!(ends[1])));
     }
     let (Some(first), Some(second)) = (sides[0].0.cells.as_ref(), sides[1].0.cells.as_ref()) else {
-        return Ok(PairJudged::NoAnswer(
-            "an answer an end view compares states no `cells`".to_owned(),
+        return Ok(Judgement::NoAnswer(
+            "an answer an end projection compares states no `cells`".to_owned(),
         ));
     };
     Ok(
@@ -397,14 +1263,14 @@ fn judge(
         })? {
             Judged::Equal {
                 compared_cells: 0, ..
-            } => PairJudged::NotCompared(NotCompared::ComparedNothing(
-                "the view compares no cell both answers state: a comparison of nothing is no \
-                 agreement"
+            } => Judgement::NotCompared(NotCompared::ComparedNothing(
+                "the projection compares no cell both answers state: a comparison of nothing is \
+                 no agreement"
                     .to_owned(),
             )),
-            Judged::Equal { .. } => PairJudged::Agree,
-            Judged::Different { difference, .. } => PairJudged::Disagree(difference),
-            Judged::NotCompared(reason) => PairJudged::NotCompared(reason),
+            Judged::Equal { .. } => Judgement::Agree,
+            Judged::Different { difference, .. } => Judgement::Disagree(difference),
+            Judged::NotCompared(reason) => Judgement::NotCompared(reason),
         },
     )
 }
@@ -462,6 +1328,36 @@ pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Valu
     waivers
 }
 
+/// The document's `waivers` of the evaluated `checks`, read off their rows (`checked`): one per
+/// waiver, `{check, program, apart, cites, reason, ticket, outcome, verdict, classes}`, `verdict`
+/// and `classes` (each class's subjects) null where the check has no row on the program (outside
+/// the projection's domain), which is no evidence either way (`not-waived`).
+pub(super) fn check_waivers(checks: &[&CheckSection], checked: &[Value]) -> Vec<Value> {
+    let mut waivers = Vec::new();
+    for check in checks {
+        for waiver in &check.waivers {
+            let row = checked.iter().find(|row| {
+                row["check"] == check.name.as_str() && row["program"] == waiver.program.as_str()
+            });
+            let outcome = row
+                .and_then(|row| row["waiver"]["outcome"].as_str())
+                .unwrap_or(WaiverOutcome::NotWaived.as_str());
+            waivers.push(json!({
+                "check": check.name,
+                "program": waiver.program,
+                "apart": waiver.apart,
+                "cites": waiver.cites,
+                "reason": waiver.reason,
+                "ticket": waiver.ticket,
+                "outcome": outcome,
+                "verdict": row.map_or(Value::Null, |row| row["verdict"].clone()),
+                "classes": row.map_or(Value::Null, |row| json!(class_subjects(row))),
+            }));
+        }
+    }
+    waivers
+}
+
 /// The status a view entry's `waiver` gives it, beside its verdict's: `Some(0)` for a waived
 /// `different` (in place of the verdict's), `Some(1)` for a lapsed waiver (joined with the
 /// verdict's, whether or not the view is required), `None` otherwise (the verdict's own).
@@ -476,9 +1372,10 @@ pub(super) fn waiver_status(entry: &Value) -> Option<u8> {
     }
 }
 
-/// The counts of a summary: each pair verdict over `pairs`, and each outcome over `waivers`;
-/// `None` for a member a document does not have.
-pub(super) fn counts(pairs: Option<&[Value]>, waivers: Option<&[Value]>) -> [Option<Value>; 2] {
+/// The counts of a summary: each check verdict over `checks`, with `specification_apart` the
+/// rows so flagged, and each outcome over `waivers`; `None` for a member a document does not
+/// have.
+pub(super) fn counts(checks: Option<&[Value]>, waivers: Option<&[Value]>) -> [Option<Value>; 2] {
     let count = |rows: &[Value], key: &str, values: &[&str]| {
         let mut counts = serde_json::Map::new();
         for value in values {
@@ -487,68 +1384,92 @@ pub(super) fn counts(pairs: Option<&[Value]>, waivers: Option<&[Value]>) -> [Opt
                 json!(rows.iter().filter(|row| row[key] == *value).count()),
             );
         }
-        Value::Object(counts)
+        counts
     };
     [
-        pairs.map(|pairs| count(pairs, "verdict", &PAIR_VERDICTS)),
-        waivers.map(|waivers| count(waivers, "outcome", &WAIVER_OUTCOMES)),
+        checks.map(|checks| {
+            let mut counts = count(checks, "verdict", &CHECK_VERDICTS);
+            counts.insert(
+                "specification_apart".into(),
+                json!(
+                    checks
+                        .iter()
+                        .filter(|row| row["specification_apart"] == true)
+                        .count()
+                ),
+            );
+            Value::Object(counts)
+        }),
+        waivers.map(|waivers| Value::Object(count(waivers, "outcome", &WAIVER_OUTCOMES))),
     ]
 }
 
-/// The id of a pair row: its (implementation, agrees_with, program, view) as one JSON array.
-fn pair_id(row: &Value) -> String {
-    let field = |key: &str| row[key].as_str().unwrap_or_default();
-    json!([
-        field("implementation"),
-        field("agrees_with"),
-        field("program"),
-        field("view")
-    ])
-    .to_string()
-}
-
-/// The pair rows of a compare document's lock section, in the document's order: `{implementation,
-/// agrees_with, program, view, verdict, reason, difference}`, `reason` a `not-compared` verdict's
-/// and `difference` canonical JSON, as a verdict row's are. A pair's `detail` is words, never
-/// recorded. The rows are `pair_verdicts` where a lock set them ([`kept_pairs`]), else the live
-/// ones.
-#[must_use]
-pub fn pair_rows(document: &Value) -> Vec<Value> {
-    if let Some(rows) = document["pair_verdicts"].as_array() {
-        return rows.clone();
-    }
-    document[PAIRS]
+/// Each class's subjects of a check row, in order.
+fn class_subjects(row: &Value) -> Vec<Value> {
+    row["classes"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|pair| {
+        .map(|class| class["subjects"].clone())
+        .collect()
+}
+
+/// The id of a check row: its (check, program) as one JSON array.
+fn check_id(row: &Value) -> String {
+    let field = |key: &str| row[key].as_str().unwrap_or_default();
+    json!([field("check"), field("program")]).to_string()
+}
+
+/// The check rows of a compare document's lock section, in the document's order: `{check,
+/// program, verdict, classes, incomplete, reason}`, `verdict` the determination before any waiver
+/// applies (a waiver enters no lock), `classes` each class's subjects, `incomplete` the subjects
+/// that stand `incomplete` (null where none does) and `reason` an inconclusive row's. A failure
+/// and a `could-not-apply` are never recorded, and neither is a difference between classes or a
+/// row's `detail`. The rows are `check_verdicts` where a lock set them ([`kept_checks`]), else the
+/// live ones.
+#[must_use]
+pub fn check_rows(document: &Value) -> Vec<Value> {
+    if let Some(rows) = document["check_verdicts"].as_array() {
+        return rows.clone();
+    }
+    document[CHECKS]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| {
+            let incomplete = row["beside"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|beside| beside["reason"] == INCOMPLETE)
+                .map(|beside| beside["subject"].clone())
+                .collect::<Vec<_>>();
             json!({
-                "implementation": pair["implementation"],
-                "agrees_with": pair["agrees_with"],
-                "program": pair["program"],
-                "view": pair["view"],
-                "verdict": pair["verdict"],
-                "reason": if pair["verdict"] == "not-compared" { pair["reason"].clone() } else { Value::Null },
-                "difference": if pair["difference"].is_null() {
-                    Value::Null
+                "check": row["check"],
+                "program": row["program"],
+                "verdict": if row["verdict"] == WaiverOutcome::Waived.as_str() {
+                    json!("does-not-hold")
                 } else {
-                    json!(canonical_json(&pair["difference"]))
+                    row["verdict"].clone()
                 },
+                "classes": class_subjects(row),
+                "incomplete": if incomplete.is_empty() { Value::Null } else { json!(incomplete) },
+                "reason": if row["verdict"] == "inconclusive" { row["reason"].clone() } else { Value::Null },
             })
         })
         .collect()
 }
 
-/// The recorded pair rows of `recorded` (a lock's `[compare]` section), each as JSON.
-fn recorded_pairs(recorded: Option<&toml::Table>) -> Vec<Value> {
+/// The recorded check rows of `recorded` (a lock's `[compare]` section), each as JSON.
+fn recorded_checks(recorded: Option<&toml::Table>) -> Vec<Value> {
     recorded
-        .and_then(|table| table.get(PAIR_ROW))
+        .and_then(|table| table.get(CHECK_ROW))
         .and_then(toml::Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|row| serde_json::to_value(row).ok())
         .map(|mut row| {
-            for key in ["reason", "difference"] {
+            for key in ["incomplete", "reason"] {
                 if row.get(key).is_none() {
                     row[key] = Value::Null;
                 }
@@ -558,70 +1479,119 @@ fn recorded_pairs(recorded: Option<&toml::Table>) -> Vec<Value> {
         .collect()
 }
 
-/// The pair rows the lock section holds after a run: each live row ([`pair_rows`]), but the
-/// recorded row of a pair one of whose (implementation, program) rows rests on a run that gave no
-/// answer (`undecided`, [`super::keep`]): no verdict of it was decided on this host, so none can
-/// contradict the record. A live `disagree` is the exception: both sides answered and differ,
-/// which holds against any side of the definition another host's run gives (that side only turns
-/// an `agree` into `both-differ-from-definition`), so it is decided and replaces the record. A
-/// pair with no recorded row has its live row.
-pub(super) fn kept_pairs(
+/// Whether `recorded` (a lock's `[compare]` section) holds `[[compare.pair]]` rows, which a
+/// build before checks wrote: the section's rows moved, and a run without `--locked` rewrites it.
+#[must_use]
+pub fn holds_pairs(recorded: Option<&toml::Table>) -> bool {
+    recorded.is_some_and(|table| table.contains_key(PAIR_ROW))
+}
+
+/// The check rows the lock section holds after a run: each live row ([`check_rows`]), but the
+/// recorded row of a (check, program) one of whose subjects rests on a run that gave no answer
+/// on this host (an implementation in `undecided`, [`super::keep`]; a specification whose
+/// baseline the clock stopped) where the recorded classes, restricted to the subjects that
+/// answered now, are the live classes: nothing decided on this host contradicts it. A live
+/// determination that contradicts the record (two subjects the record puts in one class now in
+/// two, or the reverse) is decided whatever the host, and replaces it. A row with no recorded row
+/// has its live row.
+pub(super) fn kept_checks(
     recorded: Option<&toml::Table>,
     document: &Value,
     undecided: &BTreeSet<(String, String)>,
 ) -> Vec<Value> {
-    let recorded = recorded_pairs(recorded);
-    pair_rows(document)
+    let recorded = recorded_checks(recorded);
+    let declared = |check: &Value| {
+        document[CHECK_DECLARATIONS]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|declaration| declaration["name"] == *check)
+            .and_then(|declaration| declaration["subjects"].as_array())
+            .cloned()
+            .unwrap_or_default()
+    };
+    let live_rows = document[CHECKS].as_array().cloned().unwrap_or_default();
+    check_rows(document)
         .into_iter()
-        .map(|live| {
+        .zip(live_rows)
+        .map(|(live, row)| {
             let program = live["program"].as_str().unwrap_or_default().to_owned();
-            let rests = ["implementation", "agrees_with"].iter().any(|key| {
-                undecided.contains(&(
-                    live[*key].as_str().unwrap_or_default().to_owned(),
-                    program.clone(),
-                ))
-            });
-            // A live `disagree` is decided whatever the host: both sides answered, and two answers
-            // that differ differ against every definition side, so it is never kept over.
-            if rests
-                && live["verdict"] != "does-not-hold"
-                && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live))
-            {
-                let mut row = row.clone();
-                if let Some(members) = row.as_object_mut() {
-                    members.retain(|key, _| live.get(key).is_some());
-                }
-                return row;
+            let rests = declared(&live["check"]).iter().any(|subject| {
+                subject.as_str().is_some_and(|subject| {
+                    undecided.contains(&(subject.to_owned(), program.clone()))
+                })
+            }) || row["beside"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|beside| beside["subject"] == SPECIFICATION && beside["reason"] == NO_ANSWER);
+            let Some(kept) = recorded
+                .iter()
+                .find(|row| check_id(row) == check_id(&live))
+                .filter(|_| rests)
+            else {
+                return live;
+            };
+            let answered = live["classes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(|class| class.as_array().cloned().unwrap_or_default())
+                .collect::<Vec<_>>();
+            let restricted = kept["classes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|class| {
+                    class
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|subject| answered.contains(subject))
+                        .cloned()
+                        .collect::<Vec<_>>()
+                })
+                .filter(|class| !class.is_empty())
+                .map(Value::Array)
+                .collect::<Vec<_>>();
+            if restricted == live["classes"].as_array().cloned().unwrap_or_default() {
+                kept.clone()
+            } else {
+                live
             }
-            live
         })
         .collect()
 }
 
-/// Each pair row a run gives (`document`, after [`super::keep`]) that differs from the one
-/// `recorded` holds, or that it does not hold: `{implementation, agrees_with, program, view,
-/// recorded, now}`, each side `{verdict, reason, difference}` (`recorded` null for a pair the
-/// section does not hold), in the document's order. The lock's `pair_changes`, which `--locked
-/// --only` (comparing the rows it selected, not the whole section) decides by: a pair is compared
-/// only where both its implementations are selected, so every live pair row is one it selected.
+/// Each check row a run gives (`document`, after [`super::keep`]) that differs from the one
+/// `recorded` holds, or that it does not hold: `{check, program, recorded, now}`, each side
+/// `{verdict, classes, incomplete, reason}` (`recorded` null for a row the section does not
+/// hold), in the document's order. The lock's `check_changes`, which `--locked --only`
+/// (comparing the rows it selected, not the whole section) decides by: a check is evaluated only
+/// where all its implementation subjects are selected, so every live row is one it selected.
 #[must_use]
-pub fn pair_changes(recorded: Option<&toml::Table>, document: &Value) -> Vec<Value> {
-    let recorded = recorded_pairs(recorded);
-    let compared = |row: &Value| json!({"verdict": row["verdict"], "reason": row["reason"], "difference": row["difference"]});
-    pair_rows(document)
+pub fn check_changes(recorded: Option<&toml::Table>, document: &Value) -> Vec<Value> {
+    let recorded = recorded_checks(recorded);
+    let compared = |row: &Value| {
+        json!({
+            "verdict": row["verdict"],
+            "classes": row["classes"],
+            "incomplete": row["incomplete"],
+            "reason": row["reason"],
+        })
+    };
+    check_rows(document)
         .iter()
         .filter_map(|live| {
             let before = recorded
                 .iter()
-                .find(|row| pair_id(row) == pair_id(live))
+                .find(|row| check_id(row) == check_id(live))
                 .map(compared);
             let now = compared(live);
             (before.as_ref() != Some(&now)).then(|| {
                 json!({
-                    "implementation": live["implementation"],
-                    "agrees_with": live["agrees_with"],
+                    "check": live["check"],
                     "program": live["program"],
-                    "view": live["view"],
                     "recorded": before,
                     "now": now,
                 })
@@ -630,81 +1600,158 @@ pub fn pair_changes(recorded: Option<&toml::Table>, document: &Value) -> Vec<Val
         .collect()
 }
 
-/// The stderr lines of a stale lock's `pair_changes`: `PATH: FIRST ~ SECOND PROGRAM VIEW: pair
-/// recorded VERDICT, now VERDICT`.
-#[must_use]
-pub fn pair_change_lines(path: &str, lock: &Value) -> Vec<String> {
-    let verdict = |side: &Value| match (side["verdict"].as_str(), side["reason"].as_str()) {
-        (None, _) => "nothing".to_owned(),
-        (Some(verdict), Some(reason)) => format!("{verdict} ({reason})"),
-        (Some(verdict), None) if !side["difference"].is_null() => {
-            format!(
-                "{verdict} {}",
-                side["difference"].as_str().unwrap_or_default()
-            )
-        }
-        (Some(verdict), None) => verdict.to_owned(),
+/// A determination as a line says it: `VERDICT {a, b} | {c}`, with an inconclusive row's reason
+/// and the subjects that stand incomplete.
+fn determination_text(side: &Value) -> String {
+    let Some(verdict) = side["verdict"].as_str() else {
+        return "nothing".to_owned();
     };
-    lock["pair_changes"]
+    let names = |subjects: &Value| {
+        subjects
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let classes = side["classes"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|change| {
-            let field = |key: &str| change[key].as_str().unwrap_or("?");
-            format!(
-                "{path}: {} ~ {} {} {}: pair recorded {}, now {}",
-                field("implementation"),
-                field("agrees_with"),
-                field("program"),
-                field("view"),
-                verdict(&change["recorded"]),
-                verdict(&change["now"])
-            )
-        })
-        .collect()
+        .map(|class| format!("{{{}}}", names(class)))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let mut text = verdict.to_owned();
+    if let Some(reason) = side["reason"].as_str() {
+        text.push_str(&format!(" ({reason})"));
+    }
+    if !classes.is_empty() {
+        text.push(' ');
+        text.push_str(&classes);
+    }
+    if side["incomplete"].is_array() {
+        text.push_str(&format!("; incomplete: {}", names(&side["incomplete"])));
+    }
+    text
 }
 
-/// The `--output text` lines of a document's pairs, one per pair verdict: `FIRST ~ SECOND PROGRAM
-/// VIEW: VERDICT`, with a disagreement's first difference and a `not-compared` verdict's detail.
-pub(super) fn pair_lines(document: &Value) -> Vec<String> {
-    let text = |value: &Value| match value {
-        Value::String(text) => text.clone(),
-        Value::Null => "?".to_owned(),
-        other => other.to_string(),
-    };
-    document[PAIRS]
+/// The stderr lines of a stale lock's `check_changes`: `PATH: CHECK PROGRAM: check recorded
+/// VERDICT {a, b} | {c}, now VERDICT {a, b, c}`; and, for a section a build before checks wrote,
+/// the line that says its `[[compare.pair]]` rows are replaced.
+#[must_use]
+pub fn check_change_lines(path: &str, lock: &Value) -> Vec<String> {
+    let mut lines = Vec::new();
+    if lock["holds_pairs"] == true {
+        lines.push(format!(
+            "{path}: [[compare.pair]] is replaced by [[compare.check]]; a run without --locked \
+             rewrites the section"
+        ));
+    }
+    lines.extend(
+        lock["check_changes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|change| {
+                format!(
+                    "{path}: {} {}: check recorded {}, now {}",
+                    change["check"].as_str().unwrap_or("?"),
+                    change["program"].as_str().unwrap_or("?"),
+                    determination_text(&change["recorded"]),
+                    determination_text(&change["now"])
+                )
+            }),
+    );
+    lines
+}
+
+/// The `--output text` lines of a document's checks, one per row: `CHECK PROGRAM
+/// (required|reported): VERDICT {a, b} | {c}; beside: d (incomplete)`, with an inconclusive row's
+/// detail, a split's first difference, and the waiver's outcome.
+pub(super) fn check_lines(document: &Value) -> Vec<String> {
+    document[CHECKS]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|pair| {
-            let (first, second) = (text(&pair["implementation"]), text(&pair["agrees_with"]));
-            let verdict = text(&pair["verdict"]);
-            let detail = match verdict.as_str() {
-                "does-not-hold" => {
-                    let difference = &pair["difference"];
-                    let at = match difference["at"].as_str() {
-                        Some("cell") => format!("cell `{}`", text(&difference["cell"])),
-                        Some(at) => at.to_owned(),
-                        None => "?".to_owned(),
-                    };
+        .map(|row| {
+            let classes = row["classes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|class| {
                     format!(
-                        " at {at}: {first} {}, {second} {}",
-                        text(&difference["implementation"]),
-                        text(&difference["agrees_with"])
+                        "{{{}}}",
+                        class["subjects"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     )
+                })
+                .collect::<Vec<_>>()
+                .join(" | ");
+            let verdict = row["verdict"].as_str().unwrap_or("?");
+            let mut line = format!(
+                "{} {} ({}): {verdict}",
+                row["check"].as_str().unwrap_or("?"),
+                row["program"].as_str().unwrap_or("?"),
+                if row["required"] == true {
+                    "required"
+                } else {
+                    "reported"
                 }
-                "not-compared" => format!(
-                    " ({}): {}",
-                    text(&pair["reason"]),
-                    pair["detail"].as_str().unwrap_or_default()
-                ),
-                _ => String::new(),
-            };
-            format!(
-                "{first} ~ {second} {} {}: {verdict}{detail}",
-                text(&pair["program"]),
-                text(&pair["view"])
-            )
+            );
+            if let Some(reason) = row["reason"].as_str() {
+                line.push_str(&format!(" ({reason})"));
+            }
+            if !classes.is_empty() {
+                line.push(' ');
+                line.push_str(&classes);
+            }
+            let beside = row["beside"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|beside| {
+                    format!(
+                        "{} ({})",
+                        beside["subject"].as_str().unwrap_or("?"),
+                        beside["reason"].as_str().unwrap_or("?")
+                    )
+                })
+                .collect::<Vec<_>>();
+            if !beside.is_empty() {
+                line.push_str(&format!("; beside: {}", beside.join(", ")));
+            }
+            match row["waiver"]["outcome"].as_str() {
+                Some("waived") => line.push_str(&format!(
+                    " (waived: {})",
+                    row["waiver"]["cites"].as_str().unwrap_or("?")
+                )),
+                Some("lapsed") => line.push_str(" (waiver lapsed)"),
+                _ => {}
+            }
+            match &row["detail"] {
+                Value::String(detail) => {
+                    line.push_str(&format!(": {}", super::quoted_line(detail)));
+                }
+                Value::Object(first) => line.push_str(&format!(
+                    ": first difference between {}: {}",
+                    first["subjects"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(" and "),
+                    first["difference"]
+                )),
+                _ => {}
+            }
+            line
         })
         .collect()
 }
@@ -716,7 +1763,7 @@ pub(super) fn waiver_lines(document: &Value) -> Vec<String> {
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|waiver| waiver["verdict"].is_null())
+        .filter(|waiver| waiver["check"] == "view" && waiver["verdict"].is_null())
         .map(|waiver| {
             format!(
                 "{} {} {}: waiver not-waived (no verdict): {}",
@@ -731,17 +1778,21 @@ pub(super) fn waiver_lines(document: &Value) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PairJudged, judge};
+    use super::{
+        Compared, Contradiction, Judgement, Partition, check_status, judge, partition,
+        waiver_outcome,
+    };
     use crate::admit::InputFiles;
+    use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES};
     use crate::compare::{
         EndWord, Judged, Question, Stated, StatedEnd, TraceAnswer, TraceQuestion, Vocabulary,
     };
-    use crate::manifest::{Given, ImplementationSection, Program, ViewSection};
+    use crate::manifest::{Given, ImplementationSection, Program, ViewSection, WaiverOutcome};
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
 
-    /// A front end with only what every front end has: the pair comparisons are its defaults,
-    /// as the krs front end's are.
+    /// A front end with only what every front end has: the comparisons of two answers are its
+    /// defaults, as the krs front end's are.
     struct Defaults;
 
     impl Vocabulary for Defaults {
@@ -775,7 +1826,7 @@ mod tests {
             channels: None,
             accepts,
             front_end: serde_json::Map::new(),
-            projection: None,
+            projection: Some("v".to_owned()),
         }
     }
 
@@ -790,7 +1841,6 @@ mod tests {
             time_ms: None,
             views: vec![view(true)],
             differences: Vec::new(),
-            agrees_with: Vec::new(),
         }
     }
 
@@ -829,69 +1879,74 @@ mod tests {
     ) -> Value {
         let (a, b) = (implementation("a"), implementation("b"));
         match judge(&Defaults, view, [&a, &b], [one, other], &[]).unwrap() {
-            PairJudged::Agree => json!(["holds"]),
-            PairJudged::Disagree(difference) => json!(["does-not-hold", difference["at"]]),
-            PairJudged::NoAnswer(_) => json!(["not-compared", super::NO_ANSWER, 0]),
-            PairJudged::NotCompared(reason) => {
+            Judgement::Agree => json!(["holds"]),
+            Judgement::Disagree(difference) => {
+                assert_eq!(difference["format"], "kink-answers/1", "{difference}");
+                json!(["does-not-hold", difference["at"]])
+            }
+            Judgement::NoAnswer(_) => json!(["not-compared", "no-answer", 0]),
+            Judgement::NotCompared(reason) => {
                 json!(["not-compared", reason.reason(), reason.status()])
             }
         }
     }
 
     /// A front end that compares no two answers' cells (the default, as krs's is) refuses a
-    /// pair sharing an end view before anything runs (stage `implementation`, reason
-    /// `unsupported-front-end`, naming the view), from either side, and admits a pair of
-    /// acceptance views; kink-flow's own front end (no vocabulary) admits both.
+    /// check with two implementation subjects under an end projection before anything runs
+    /// (stage `check`, reason `unsupported-front-end`, naming the check and the projection), and
+    /// admits one under an acceptance projection, and one of the specification and one
+    /// implementation; kink-flow's own front end (no vocabulary) admits each.
     #[test]
-    fn the_default_front_end_refuses_a_pair_of_end_views() {
-        let flow = |views: &str| {
-            let implementation = |name: &str, keys: &str| {
+    fn the_default_front_end_refuses_a_check_of_two_answers_under_an_end_projection() {
+        let flow = |projection: &str, subjects: &str| {
+            let implementation = |name: &str| {
                 format!(
                     "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
-                     \"inputs\"\nviews = [{views}]\n{keys}\n"
+                     \"inputs\"\nviews = [{{ projection = \"{projection}\" }}]\n"
                 )
             };
             crate::manifest::FlowManifest::decode(
                 &format!(
-                    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n{}{}",
-                    implementation("a", ""),
-                    implementation("b", "agrees_with = \"a\"\n")
+                    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[projection]]\nname \
+                     = \"out\"\ncompare = [\"pc\"]\n\n[[projection]]\nname = \"accepts\"\nkind = \
+                     \"accepts\"\n\n{}{}[[check]]\nname = \"c\"\nprojection = \
+                     \"{projection}\"\nsubjects = {subjects}\n",
+                    implementation("a"),
+                    implementation("b"),
                 ),
                 std::path::Path::new("."),
             )
             .unwrap()
         };
-        let end = flow(
-            "{ name = \"accepts\", kind = \"accepts\" }, { name = \"out\", compare = [\"pc\"] }",
+        let end = flow("out", "[\"a\", \"b\"]");
+        let refusal = crate::compare::checks_compare(&end, end.checks.iter(), Some(&Defaults))
+            .expect_err("the check's end projection is refused");
+        assert_eq!(refusal.reason, "unsupported-front-end");
+        assert!(
+            refusal.detail.starts_with(
+                "check `c`: compares the answers of `a` and `b` under the end projection `out`, \
+                 and this front end compares an answer's cells with the definition's ends only"
+            ),
+            "{}",
+            refusal.detail
         );
-        for implementation in &end.implementations {
-            let refusal = crate::compare::front_end_compares(&end, implementation, Some(&Defaults))
-                .expect_err("the pair's end view is refused");
-            assert_eq!(refusal.reason, "unsupported-front-end");
+        assert!(crate::compare::checks_compare(&end, end.checks.iter(), None).is_ok());
+        for (projection, subjects) in [
+            ("accepts", "[\"a\", \"b\"]"),
+            ("out", "[\"specification\", \"a\"]"),
+        ] {
+            let flow = flow(projection, subjects);
             assert!(
-                refusal.detail.starts_with(&format!(
-                    "implementation `{}`: the pair `a` ~ `b` (`agrees_with`) compares the end \
-                     view `out`, and this front end compares an answer's cells with the \
-                     definition's ends only",
-                    implementation.name
-                )),
-                "{}",
-                refusal.detail
-            );
-        }
-        let acceptance = flow("{ name = \"accepts\", kind = \"accepts\" }");
-        for implementation in &acceptance.implementations {
-            assert!(
-                crate::compare::front_end_compares(&acceptance, implementation, Some(&Defaults))
-                    .is_ok()
+                crate::compare::checks_compare(&flow, flow.checks.iter(), Some(&Defaults)).is_ok()
             );
         }
     }
 
-    /// A front end that compares no two answers' cells (the default, as krs's is) still compares a
-    /// pair's acceptance and refused ends: two refusals of one end whose reasons are other
+    /// A front end that compares no two answers' cells (the default, as krs's is) still compares
+    /// two answers' acceptance and refused ends: two refusals of one end whose reasons are other
     /// documents are not decided, status 3 as a definition row's `undecided` is, never a pass;
-    /// refusals of other ends differ, and equal documents agree.
+    /// refusals of other ends differ, and equal documents agree. A refusal whose reason the common
+    /// part leaves out compares its end alone.
     #[test]
     fn the_default_front_end_compares_acceptance_and_refused_ends() {
         let accepts = ended(json!({"x": 1}));
@@ -929,6 +1984,201 @@ mod tests {
                 &refused("e", Value::Null)
             ),
             json!(["holds"])
+        );
+    }
+
+    /// The classes are the transitive closure of the agreements; a difference separates two
+    /// classes, deciding a pair left undecided between them; a pair the closure does not decide
+    /// is reported; and differences that contradict the agreements are a contradiction.
+    #[test]
+    fn a_partition_is_the_closure_of_the_agreements() {
+        let differ = || Compared::Differ(json!({}));
+        let undecided = || Compared::Undecided("why".to_owned());
+        // a=b, b=c: one class, though a and c were not decided.
+        assert_eq!(
+            partition(
+                3,
+                &[
+                    (0, 1, Compared::Agree),
+                    (1, 2, Compared::Agree),
+                    (0, 2, undecided())
+                ]
+            ),
+            Ok(Partition {
+                classes: vec![vec![0, 1, 2]],
+                undecided: None,
+                nothing: None
+            })
+        );
+        // a=c, a≠b, b and c undecided: a≠b and a=c give c≠b.
+        assert_eq!(
+            partition(
+                3,
+                &[
+                    (0, 1, differ()),
+                    (0, 2, Compared::Agree),
+                    (1, 2, undecided())
+                ]
+            ),
+            Ok(Partition {
+                classes: vec![vec![0, 2], vec![1]],
+                undecided: None,
+                nothing: None
+            })
+        );
+        // a≠b, a and c, b and c undecided: c is in no decided class.
+        assert_eq!(
+            partition(
+                3,
+                &[(0, 1, differ()), (0, 2, undecided()), (1, 2, undecided())]
+            ),
+            Ok(Partition {
+                classes: vec![vec![0], vec![1], vec![2]],
+                undecided: Some((0, 2, "why".to_owned())),
+                nothing: None
+            })
+        );
+        // a=b, b=c, a≠c: the front end's comparison is no equality.
+        assert_eq!(
+            partition(
+                3,
+                &[
+                    (0, 1, Compared::Agree),
+                    (1, 2, Compared::Agree),
+                    (0, 2, differ())
+                ]
+            ),
+            Err(Contradiction {
+                pair: (0, 2),
+                class: vec![0, 1, 2]
+            })
+        );
+        // A comparison of nothing is reported whatever the closure decides.
+        assert_eq!(
+            partition(2, &[(0, 1, Compared::Nothing("none".to_owned()))]).map(|p| p.nothing),
+            Ok(Some("none".to_owned()))
+        );
+    }
+
+    /// The status of each outcome: a lapsed waiver is 1 required or not, a waived split 0, a
+    /// split nothing accounts for 1 where required; inconclusive by reason where required
+    /// (`undecided` and `domain-undecided` 3, `compared-nothing` 2, `too-few-answers` 0); a
+    /// check reported only is 0 but for a lapsed waiver.
+    #[test]
+    fn a_check_row_s_status_is_gated_by_required() {
+        let lapsed = Some(WaiverOutcome::Lapsed);
+        let waived = Some(WaiverOutcome::Waived);
+        let not = Some(WaiverOutcome::NotWaived);
+        for (verdict, reason, outcome, required, status) in [
+            ("holds", None, None, true, EXIT_YES),
+            ("holds", None, lapsed, true, EXIT_NO),
+            ("holds", None, lapsed, false, EXIT_NO),
+            ("holds", None, not, true, EXIT_YES),
+            ("does-not-hold", None, None, true, EXIT_NO),
+            ("does-not-hold", None, not, true, EXIT_NO),
+            ("does-not-hold", None, None, false, EXIT_YES),
+            ("does-not-hold", None, waived, true, EXIT_YES),
+            (
+                "inconclusive",
+                Some("too-few-answers"),
+                None,
+                true,
+                EXIT_YES,
+            ),
+            (
+                "inconclusive",
+                Some("undecided"),
+                None,
+                true,
+                EXIT_UNANSWERED,
+            ),
+            (
+                "inconclusive",
+                Some("domain-undecided"),
+                not,
+                true,
+                EXIT_UNANSWERED,
+            ),
+            (
+                "inconclusive",
+                Some("compared-nothing"),
+                None,
+                true,
+                EXIT_UNASKED,
+            ),
+            ("inconclusive", Some("undecided"), None, false, EXIT_YES),
+        ] {
+            assert_eq!(
+                check_status(verdict, reason, outcome, required),
+                status,
+                "{verdict} {reason:?} {outcome:?} {required}"
+            );
+        }
+    }
+
+    /// A waiver is matched against the subjects that answered: waived where the two classes are
+    /// its partition restricted to them, lapsed where the check holds with both sides answering,
+    /// not-waived for another partition, three classes, a `specification_apart` row, an
+    /// inconclusive row, or a holding row one side of which did not answer.
+    #[test]
+    fn a_waiver_states_one_partition_among_the_subjects_that_answered() {
+        let subjects = ["specification", "a", "b", "c"].map(str::to_owned).to_vec();
+        let apart = |names: &[&str]| {
+            names
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect::<Vec<_>>()
+        };
+        let outcome = |verdict: &str, classes: &[&[&str]], flagged: bool, names: &[&str]| {
+            let classes = classes
+                .iter()
+                .map(|class| class.to_vec())
+                .collect::<Vec<_>>();
+            waiver_outcome(verdict, &classes, flagged, &apart(names), &subjects)
+        };
+        let spec_a: &[&str] = &["specification", "a"];
+        assert_eq!(
+            outcome("does-not-hold", &[spec_a, &["b", "c"]], false, &["b", "c"]),
+            WaiverOutcome::Waived
+        );
+        // `c` gave no value: the partition restricted to those that answered.
+        assert_eq!(
+            outcome("does-not-hold", &[spec_a, &["b"]], false, &["b", "c"]),
+            WaiverOutcome::Waived
+        );
+        assert_eq!(
+            outcome("does-not-hold", &[spec_a, &["b", "c"]], false, &["b"]),
+            WaiverOutcome::NotWaived
+        );
+        assert_eq!(
+            outcome(
+                "does-not-hold",
+                &[spec_a, &["b"], &["c"]],
+                false,
+                &["b", "c"]
+            ),
+            WaiverOutcome::NotWaived
+        );
+        assert_eq!(
+            outcome(
+                "does-not-hold",
+                &[&["specification"], &["a", "b"]],
+                true,
+                &["a", "b"]
+            ),
+            WaiverOutcome::NotWaived
+        );
+        assert_eq!(
+            outcome("holds", &[&["specification", "a", "b"]], false, &["b"]),
+            WaiverOutcome::Lapsed
+        );
+        assert_eq!(
+            outcome("holds", &[spec_a], false, &["b"]),
+            WaiverOutcome::NotWaived
+        );
+        assert_eq!(
+            outcome("inconclusive", &[spec_a, &["b"]], false, &["b"]),
+            WaiverOutcome::NotWaived
         );
     }
 }

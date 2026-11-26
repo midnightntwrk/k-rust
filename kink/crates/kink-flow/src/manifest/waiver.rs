@@ -324,7 +324,9 @@ pub(super) fn distribute(
                 programs,
                 implementations,
             )?,
-            _ => check_waiver(entry, &prefix, &check, cites, reason, ticket, programs, checks)?,
+            _ => check_waiver(
+                entry, &prefix, &check, cites, reason, ticket, programs, checks,
+            )?,
         }
     }
     Ok(())
@@ -402,7 +404,10 @@ fn check_waiver(
         }
         apart.push(subject.to_owned());
     }
-    if check.implementations().all(|subject| apart.iter().any(|named| named == subject)) {
+    if check
+        .implementations()
+        .all(|subject| apart.iter().any(|named| named == subject))
+    {
         return Err(ManifestError::new(
             key,
             if check.has_specification() {
