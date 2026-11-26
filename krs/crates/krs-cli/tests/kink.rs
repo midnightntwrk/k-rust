@@ -5566,7 +5566,8 @@ fn harts_workspace(
 /// instance, by its key. In `smp` the program stores hart 0's id at address 0 and loads it back
 /// onto the hart's computation cell, so `write-off` changes the memory and that cell. Narrowed to
 /// `["pc"]`, the corpus compares each hart's `pc` and its key `id`, leaves every other cell out
-/// (in each hart too) and the mutation survives; the corpus that compares every cell kills it.
+/// (in each hart too) and the mutation survives, an unaccounted survivor, so that run exits 1; the
+/// corpus that compares every cell kills it.
 #[test]
 fn a_corpus_narrowed_to_cells_of_a_maps_instances_compares_them_by_key() {
     let target = shared_fixture_target();
@@ -5579,7 +5580,8 @@ fn a_corpus_narrowed_to_cells_of_a_maps_instances_compares_them_by_key() {
         ("store-load", "store ( 0 ) ; load ( 0 )\n"),
         GROUP_HARTS_MUTATIONS,
     );
-    let run = |corpus: &str| harts_kink_run(target.path(), workspace, "smp", corpus, 0);
+    let run =
+        |corpus: &str, status: i32| harts_kink_run(target.path(), workspace, "smp", corpus, status);
     let verdicts = |run: &Value| {
         run["mutations"]
             .as_array()
@@ -5594,7 +5596,7 @@ fn a_corpus_narrowed_to_cells_of_a_maps_instances_compares_them_by_key() {
             .collect::<Vec<_>>()
     };
 
-    let narrowed = run("kink");
+    let narrowed = run("kink", 1);
     assert_eq!(
         narrowed["result"],
         serde_json::json!({
@@ -5627,7 +5629,7 @@ fn a_corpus_narrowed_to_cells_of_a_maps_instances_compares_them_by_key() {
     let row = &narrowed["mutations"][0]["executed"][0];
     assert_eq!(row["slots"]["cells"]["outcome"], "agree", "{row:#}");
 
-    let all = run("corpora/all");
+    let all = run("corpora/all", 0);
     assert_eq!(
         all["result"]["slots"],
         serde_json::json!(["exit-stop", "whole-term"])
@@ -8302,8 +8304,9 @@ fn row_statuses(document: &Value) -> Vec<(String, String)> {
 
 /// FB-32 acceptance 4 on the corpus `corpus` (`[]` for `kink/`) in its current state: the
 /// statuses of a first-kill run equal a `--full` run's, and the lock a `--full` run would write is
-/// the first-kill run's (`--locked` finds it unchanged). Both runs leave the lock as it was.
-fn assert_full_agrees(project: &Project, corpus: &[&str]) -> Value {
+/// the first-kill run's (`--locked` finds it unchanged). Both runs leave the lock as it was, and
+/// exit `status` (1 where a survivor is unaccounted).
+fn assert_full_agrees(project: &Project, corpus: &[&str], status: i32) -> Value {
     let lock = corpus.get(1).map_or_else(
         || "kink/kink.lock".to_owned(),
         |dir| format!("{dir}/kink.lock"),
@@ -8312,11 +8315,11 @@ fn assert_full_agrees(project: &Project, corpus: &[&str]) -> Value {
     let mut first_args = corpus.to_vec();
     first_args.push("--locked");
     let first = project.kink("run", &first_args);
-    assert_status(&first, 0);
+    assert_status(&first, status);
     let mut full_args = first_args.clone();
     full_args.push("--full");
     let full = project.kink("run", &full_args);
-    assert_status(&full, 0);
+    assert_status(&full, status);
     assert_eq!(
         json(&full)["lock"]["status"],
         "unchanged",
@@ -8369,7 +8372,7 @@ fn a_recorded_killer_runs_alone_from_a_fresh_checkout() {
         assert!(row_calls(&again, id).is_empty(), "{id}: {again:#}");
     }
     assert_eq!(project.read("kink/kink.lock"), lock);
-    assert_full_agrees(&project, &[]);
+    assert_full_agrees(&project, &[], 0);
 }
 
 /// FB-32 acceptance 2: on the guide's corpus, which holds the survivor `swap`, a killing case
@@ -8439,7 +8442,7 @@ fn prepending_a_killing_case_moves_no_killer() {
     assert_eq!(project.read("guide/kink.lock"), lock);
     // The premise: t0 kills `survivors/one`, so the unchanged lock is the record's choice and not
     // a corpus in which the prepended case kills nothing.
-    let full = assert_full_agrees(&project, &guide);
+    let full = assert_full_agrees(&project, &guide, 0);
     let one = full["mutations"]
         .as_array()
         .unwrap()
@@ -8451,8 +8454,9 @@ fn prepending_a_killing_case_moves_no_killer() {
 
 /// FB-32 acceptance 3: a recorded killer that leaves the corpus (a) or no longer kills (b) is
 /// replaced by the first killer in the search's order, which is the first member of `--full`'s
-/// `killed_by` that witnesses the edit; `plus/c`, which only t4 killed, survives. `run --locked`
-/// names exactly the moved rows and exits 1; `run` rewrites the lock, and its diff is those rows.
+/// `killed_by` that witnesses the edit; `plus/c`, which only t4 killed, survives, unaccounted, so
+/// every run exits 1. `run --locked` names exactly the moved rows; `run` rewrites the lock, and
+/// its diff is those rows.
 #[test]
 fn a_killer_that_stops_killing_or_leaves_is_replaced() {
     let story_flow = STORY_FLOW.to_owned();
@@ -8478,7 +8482,7 @@ fn a_killer_that_stops_killing_or_leaves_is_replaced() {
         }
         assert_status(&project.kink("emit", &[]), 0);
         let full = project.kink("run", &["--full", "--mutations", "kink/mutations"]);
-        assert_status(&full, 0);
+        assert_status(&full, 1);
         let full = json(&full);
         let first_witness = |id: &str| {
             let row = full["mutations"]
@@ -8508,7 +8512,7 @@ fn a_killer_that_stops_killing_or_leaves_is_replaced() {
             .collect::<Vec<_>>();
         assert_eq!(changed, ["plus/a", "plus/b", "plus/c"], "{package}");
         let ran = project.kink("run", &[]);
-        assert_status(&ran, 0);
+        assert_status(&ran, 1);
         let ran = json(&ran);
         assert_eq!(ran["lock"]["status"], "written", "{package}");
         for (id, killer) in [("plus/a", "t2"), ("plus/b", "t3")] {
@@ -8537,12 +8541,13 @@ fn a_killer_that_stops_killing_or_leaves_is_replaced() {
             ),
             "{package}"
         );
-        assert_full_agrees(&project, &[]);
+        assert_full_agrees(&project, &[], 1);
     }
 }
 
 /// The front end's lock: `--locked` with no lock file is a finding (exit 1) and creates nothing;
-/// a run of another list (`--mutations`) uses no lock and writes none beside either corpus.
+/// a run of another list (`--mutations`) uses no lock and writes none beside either corpus (the
+/// guide's `survivors/one` survives the default corpus, unaccounted, so that run exits 1).
 #[test]
 fn locked_without_a_lock_is_a_finding_and_mutations_use_no_lock() {
     let project = locked_story("story-plus-lock-absent");
@@ -8557,7 +8562,7 @@ fn locked_without_a_lock_is_a_finding_and_mutations_use_no_lock() {
     );
     assert!(!project.path().join("kink/kink.lock").exists());
     let other = project.kink("run", &["--mutations", "guide/mutations"]);
-    assert_status(&other, 0);
+    assert_status(&other, 1);
     assert_eq!(json(&other)["lock"], Value::Null);
     for corpus in ["kink", "guide"] {
         assert!(
