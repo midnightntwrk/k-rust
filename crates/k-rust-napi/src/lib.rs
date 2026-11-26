@@ -625,6 +625,17 @@ impl NativeKoreDefinition {
     pub fn cell_collection_sort(&self, sort: String) -> bool {
         query::cell_collection_sort(&self.definition, &sort)
     }
+
+    /// The textual KORE pattern `pattern` with every collection of this definition's LIST, SET and
+    /// MAP sorts written in one form (`kore::canonical::order_collections`), printed at `width`
+    /// (100 by default).
+    #[napi]
+    pub fn order_collections(&self, pattern: String, width: Option<u32>) -> Result<String> {
+        let mut pattern = parse_pattern(&pattern).map_err(napi_error)?;
+        let laws = k_rust::kore::canonical::CollectionLaws::of(&self.definition);
+        k_rust::kore::canonical::order_collections(&mut pattern, &laws);
+        Ok(kore_printer(width).print_pattern(&pattern))
+    }
 }
 
 /// The collection sorts' hooks and their roles' hooks (`kore::query::COLLECTION_HOOKS`), as JSON.

@@ -557,11 +557,35 @@ pub struct Instance<'a> {
 }
 
 /// Whether the sort `name` passes kk:t405-hook-attribute [ruling.kore] (2)'s test of the
-/// library's Set sort: it is declared exactly once, without sort parameters, with
-/// `hook{}("SET.Set")` and an `element{}()` attribute naming a symbol declared exactly once,
-/// without sort parameters, at the one argument sort `SortKItem{}`.
+/// library's Set sort: [`library_collection_sort`] at a sort declared with `hook{}("SET.Set")`.
 #[must_use]
 pub fn library_set_sort(definition: &Definition, name: &str) -> bool {
+    library_collection_sort(definition, name).is_some_and(|sort| sort.hook == "SET.Set")
+}
+
+/// A sort that passes kk:t405-hook-attribute [ruling.kore] (2)'s test of a library collection
+/// sort ([`library_collection_sort`]).
+#[derive(Clone, Copy, Debug)]
+pub struct LibraryCollectionSort<'a> {
+    /// The sort's hook: `LIST.List`, `SET.Set` or `MAP.Map`.
+    pub hook: &'a str,
+    /// The declaration of the symbol the sort's `element{}()` attribute names.
+    pub element: &'a Sentence,
+}
+
+/// The sort `name` and its element symbol, where it passes kk:t405-hook-attribute
+/// [ruling.kore] (2)'s test of a collection sort whose element sorts are K's: it is declared
+/// exactly once, without sort parameters, with `hook{}("LIST.List")`, `hook{}("SET.Set")` or
+/// `hook{}("MAP.Map")`, and an `element{}()` attribute naming a symbol declared exactly once,
+/// without sort parameters, at the element sorts K's text gives that collection (domains.md:205-207):
+/// the one argument sort `SortKItem{}` for `LIST.List` and `SET.Set`, the two argument sorts
+/// `SortKItem{}, SortKItem{}` for `MAP.Map`. A cell collection's sort passes another test,
+/// [`cell_collection_sort`]'s.
+#[must_use]
+pub fn library_collection_sort<'a>(
+    definition: &'a Definition,
+    name: &str,
+) -> Option<LibraryCollectionSort<'a>> {
     let all = || {
         definition
             .modules
@@ -580,13 +604,19 @@ pub fn library_set_sort(definition: &Definition, name: &str) -> bool {
         })
         .collect::<Vec<_>>();
     let [(parameters, attributes)] = sorts.as_slice() else {
-        return false;
+        return None;
     };
-    if !parameters.is_empty() || attribute_string(attributes, "hook") != Some("SET.Set") {
-        return false;
+    if !parameters.is_empty() {
+        return None;
     }
+    let hook = attribute_string(attributes, "hook")?;
+    let element_arity = match hook {
+        "LIST.List" | "SET.Set" => 1,
+        "MAP.Map" => 2,
+        _ => return None,
+    };
     let Some(Pattern::Application { arguments, .. }) = attribute(attributes, "element") else {
-        return false;
+        return None;
     };
     let [
         Pattern::Application {
@@ -595,29 +625,34 @@ pub fn library_set_sort(definition: &Definition, name: &str) -> bool {
         },
     ] = arguments.as_slice()
     else {
-        return false;
+        return None;
     };
     if !element.sort_parameters.is_empty() || !element_arguments.is_empty() {
-        return false;
+        return None;
     }
     let declarations = all()
-        .filter_map(|sentence| match sentence {
-            Sentence::SymbolDeclaration {
-                symbol,
-                argument_sorts,
-                ..
-            } if symbol.name == element.name => Some((symbol, argument_sorts)),
-            _ => None,
+        .filter(|sentence| {
+            matches!(sentence, Sentence::SymbolDeclaration { symbol, .. } if symbol.name == element.name)
         })
         .collect::<Vec<_>>();
-    let [(declared, argument_sorts)] = declarations.as_slice() else {
-        return false;
+    let [
+        declaration @ Sentence::SymbolDeclaration {
+            symbol: declared,
+            argument_sorts,
+            ..
+        },
+    ] = declarations.as_slice()
+    else {
+        return None;
     };
-    declared.sort_parameters.is_empty()
-        && matches!(
-            argument_sorts.as_slice(),
-            [Sort::Application { name, arguments }] if name == "SortKItem" && arguments.is_empty()
-        )
+    let at_k_items = argument_sorts.len() == element_arity
+        && argument_sorts.iter().all(|sort| {
+            matches!(sort, Sort::Application { name, arguments } if name == "SortKItem" && arguments.is_empty())
+        });
+    (declared.sort_parameters.is_empty() && at_k_items).then_some(LibraryCollectionSort {
+        hook,
+        element: declaration,
+    })
 }
 
 /// Whether the sort declared as `name` is a cell collection's sort by the reader's test of

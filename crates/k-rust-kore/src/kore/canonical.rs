@@ -18,6 +18,16 @@
 //! - A module's sentences are a set: within a module, the order of non-import sentences is not
 //!   significant (kore-syntax.md:321). They are read as a multiset, which identifies fewer
 //!   texts than a set would.
+//! - A LIST, SET or MAP concatenation has its sort's unit as unit and is associative, and a SET
+//!   or MAP one commutes (kk:t34-collection-values [ruling.kore] (2)(b)): a nest of one is
+//!   flattened, its units dropped, its operands ordered for SET and MAP only, and it is rebuilt
+//!   right-nested. These laws reach a text only through the hook attributes of its declarations
+//!   (kk:t405-hook-attribute [ruling.kore] (2), D at (3), and (5) at a cell collection's sort),
+//!   never through a symbol's name or an `assoc` or `comm` attribute
+//!   (kk:t398-hooked-algebraic-attribute, kk:t406-ctor-algebraic-attribute [ruling.kore] (1)), so
+//!   they are a step of their own that reads the definition ([`order_collections`]). No two
+//!   operands are merged: SET concatenation is nilpotent, not idempotent
+//!   (kk:t35-set-concat-overlap).
 //!
 //! These laws are stated for valid KORE texts. The multiset leaves out where an import stands
 //! among its module's sentences, which validity fixes (every import comes before the module's
@@ -31,8 +41,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::ast::{Attributes, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
-use super::query::{sentence_attributes_mut, sentence_patterns_mut};
+use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
+use super::query::{
+    self, COLLECTION_HOOKS, CollectionHooks, attribute_string, sentence_attributes_mut,
+    sentence_patterns_mut,
+};
 
 /// Order `attributes`; none is dropped.
 ///
@@ -288,6 +301,332 @@ fn flatten_connective(
         } else {
             output.push(operand);
         }
+    }
+}
+
+/// What [`order_collections`] needs of a definition: the concatenation symbols of its LIST, SET
+/// and MAP collection sorts that the collection laws hold of, each with the unit symbols of its
+/// sort.
+///
+/// Every fact is read from the hook attributes of the written declarations: the laws are the
+/// sentences kk:t34-collection-values [ruling.kore] (2)(b) states, which reach the written text
+/// only through the hook attributes (kk:t34-collection-values [ruling.kore] (1)): by
+/// kk:t405-hook-attribute's conventions at the symbols ([ruling.kore] (2)) and at the sort (D,
+/// [ruling.kore] (3)), and at a cell collection's sort by [ruling.kore] (5) (reason (8)). The key
+/// is never a symbol's name and never an `assoc`, `comm`, `idem` or `unit` attribute: kompile
+/// writes no `comm{}()` at all, and `assoc` only as an axiom (kk:t398-hooked-algebraic-attribute
+/// [ruling.kore] (1), kk:t406-ctor-algebraic-attribute [ruling.kore] (1)), so such an attribute
+/// states no law here, and a user symbol that is associative or commutative in K, or that is a
+/// concatenation in all but its hook, has none.
+///
+/// - The sorts: a sort declared exactly once, without sort parameters, with `hook{}("LIST.List")`,
+///   `hook{}("SET.Set")` or `hook{}("MAP.Map")`, that passes kk:t405-hook-attribute
+///   [ruling.kore] (2)'s test: its `element{}()` attribute names a symbol hooked `LIST.element`,
+///   `SET.element` or `MAP.element` (its sort's domain's) and declared at the element sorts K's
+///   text gives ([`query::library_collection_sort`]), or, for SET and MAP only, it is a cell
+///   collection's sort, told from the written cell declarations ([`query::cell_collection_sort`],
+///   kk:t405-hook-attribute [ruling.kore] (5)). A sort that fails the test has no law here.
+///   RANGEMAP is not among them: kk:t34-collection-values rules LIST, SET and MAP.
+/// - The concatenations: a symbol declared exactly once, without sort parameters, with the
+///   concatenation hook of its sort's domain (`LIST.concat`, `SET.concat`, `MAP.concat`), at
+///   `(S, S) : S` for such a sort `S`.
+/// - The units: a symbol declared exactly once, without sort parameters, with the unit hook of
+///   `S`'s domain (`LIST.unit`, `SET.unit`, `MAP.unit`), at `() : S`.
+///
+/// A name declared more than once makes the text invalid ("No sort, symbol, or alias may be
+/// declared more than once", `kore-syntax.md`, "Validity", 3), and its declarations give no law.
+#[derive(Clone, Debug, Default)]
+pub struct CollectionLaws {
+    /// By symbol name, the concatenations the laws hold of.
+    concatenations: BTreeMap<String, Concatenation>,
+}
+
+/// A concatenation symbol of [`CollectionLaws`].
+#[derive(Clone, Debug)]
+struct Concatenation {
+    /// Whether it commutes: `SET.concat` and `MAP.concat` do, `LIST.concat` does not.
+    commutative: bool,
+    /// The names of the unit symbols of its sort.
+    units: BTreeSet<String>,
+}
+
+impl CollectionLaws {
+    /// The collection laws `definition`'s written declarations give.
+    #[must_use]
+    pub fn of(definition: &Definition) -> Self {
+        let all = || {
+            definition
+                .modules
+                .iter()
+                .flat_map(|module| &module.sentences)
+        };
+        let mut sort_declarations = BTreeMap::<&str, usize>::new();
+        let mut symbol_declarations = BTreeMap::<&str, usize>::new();
+        // Invariant: each map counts the declarations of each name among the sentences visited.
+        for sentence in all() {
+            match sentence {
+                Sentence::SortDeclaration { name, .. } => {
+                    *sort_declarations.entry(name).or_default() += 1;
+                }
+                Sentence::SymbolDeclaration { symbol, .. } => {
+                    *symbol_declarations.entry(&symbol.name).or_default() += 1;
+                }
+                _ => {}
+            }
+        }
+        let mut sorts = BTreeMap::<&str, &CollectionHooks>::new();
+        // Invariant: `sorts` holds, with its domain's hooks, each sort visited that the laws hold at.
+        for sentence in all() {
+            let Sentence::SortDeclaration {
+                name,
+                parameters,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            let Some(hooks) = attribute_string(attributes, "hook").and_then(|hook| {
+                COLLECTION_HOOKS
+                    .iter()
+                    .find(|hooks| hooks.sort == hook && hooks.sort != "RANGEMAP.RangeMap")
+            }) else {
+                continue;
+            };
+            if !parameters.is_empty() || sort_declarations.get(name.as_str()) != Some(&1) {
+                continue;
+            }
+            let library = query::library_collection_sort(definition, name).is_some_and(|sort| {
+                sort.hook == hooks.sort
+                    && attribute_string(query::sentence_attributes(sort.element), "hook")
+                        == Some(hooks.element)
+            });
+            let cell_collection =
+                hooks.sort != "LIST.List" && query::cell_collection_sort(definition, name);
+            if library || cell_collection {
+                sorts.insert(name, hooks);
+            }
+        }
+        let mut concatenations = Vec::<(&str, &str)>::new();
+        let mut units = BTreeMap::<&str, BTreeSet<String>>::new();
+        // Invariant: `concatenations` holds each concatenation visited with its sort, and `units`
+        // each unit visited under its sort.
+        for sentence in all() {
+            let Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            let Sort::Application {
+                name: sort,
+                arguments,
+            } = result_sort
+            else {
+                continue;
+            };
+            let Some(hooks) = sorts.get(sort.as_str()) else {
+                continue;
+            };
+            if !arguments.is_empty()
+                || !symbol.sort_parameters.is_empty()
+                || symbol_declarations.get(symbol.name.as_str()) != Some(&1)
+            {
+                continue;
+            }
+            let hook = attribute_string(attributes, "hook");
+            if hook == Some(hooks.concat)
+                && argument_sorts.len() == 2
+                && argument_sorts
+                    .iter()
+                    .all(|argument| argument == result_sort)
+            {
+                concatenations.push((&symbol.name, sort));
+            } else if hook == Some(hooks.unit) && argument_sorts.is_empty() {
+                units.entry(sort).or_default().insert(symbol.name.clone());
+            }
+        }
+        let concatenations = concatenations
+            .into_iter()
+            .map(|(name, sort)| {
+                (
+                    name.to_owned(),
+                    Concatenation {
+                        commutative: sorts[sort].sort != "LIST.List",
+                        units: units.get(sort).cloned().unwrap_or_default(),
+                    },
+                )
+            })
+            .collect();
+        Self { concatenations }
+    }
+
+    /// The symbol `pattern` applies and its law, where it is an application of a concatenation of
+    /// these laws with no sort parameters: written out, to two arguments, or as the `\left-assoc`
+    /// or `\right-assoc` notation for a nest of them, to two or more.
+    fn concatenation<'p>(&self, pattern: &'p Pattern) -> Option<(&'p Symbol, &Concatenation)> {
+        let (Pattern::Application { symbol, arguments }
+        | Pattern::AssociativeApplication {
+            symbol, arguments, ..
+        }) = pattern
+        else {
+            return None;
+        };
+        let arity = match pattern {
+            Pattern::Application { .. } => arguments.len() == 2,
+            _ => arguments.len() >= 2,
+        };
+        if !arity || !symbol.sort_parameters.is_empty() {
+            return None;
+        }
+        self.concatenations
+            .get(&symbol.name)
+            .map(|concatenation| (symbol, concatenation))
+    }
+}
+
+/// Write every collection in `pattern` in one form: two terms equal by kk:t34-collection-values
+/// [ruling.kore] (2)(b)'s unit, associativity and (for SET and MAP) commutativity laws, written
+/// with the same elements in another order or nesting, or with a unit among them, get one form.
+///
+/// At an application of a concatenation of `laws` ([`CollectionLaws`]), from the leaves up:
+/// the maximal nest of applications of that same symbol is flattened into its operands (a
+/// `\left-assoc` or `\right-assoc` application of it is notation for such a nest, and is read as
+/// one); every operand that is an application of a unit of its sort is dropped (the unit laws);
+/// for SET and MAP only the remaining operands are ordered (commutativity); and they are
+/// rebuilt as the right-nested chain `CONCAT(o1, CONCAT(o2, ... on))` (associativity), the shape
+/// of kk:t34-collection-values [ruling.kore] (2)'s `Tn`. No operand left gives one application of
+/// a unit (the least of those dropped); one operand left gives that operand alone. A LIST keeps
+/// its order: LIST.concat does not commute (kk:t34-collection-values [ruling.kore] (2)(b), (3)).
+///
+/// No operand is ever merged with or dropped for another: a SET written with one element twice,
+/// or a MAP with one key bound twice, keeps both. SET.concat is nilpotent, not idempotent, and
+/// the `idem` attribute states no law (kk:t35-set-concat-overlap): such a term has no value, and
+/// saying so is evaluation, not this form. Ordering it is still sound: the order laws hold also
+/// where one side has no value, the other then having none (kk:t34-collection-values
+/// [ruling.kore] (2)(b)).
+///
+/// The operands are ordered by [`Pattern`]'s order of their form under a renaming of their own
+/// variables, as [`order_connective_operands`] orders its operands, so the order does not depend
+/// on variable names. An opaque rest, an operand that is a variable, comes after every other
+/// operand. Operands with one such form keep their written order: two opaque rests keep their
+/// written order, since no order that does not depend on their names separates them, and so do
+/// two elements that differ only in the names of their variables. Two texts that differ only
+/// there may keep different forms, but no two texts with different meanings get one.
+///
+/// The step is for comparing patterns, such as the ends of two executions; a caller that prints
+/// a pattern to store it does not take it.
+pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
+    if laws.concatenations.is_empty() {
+        return;
+    }
+    let Some((symbol, concatenation)) = laws.concatenation(pattern) else {
+        for child in children_mut(pattern) {
+            order_collections(child, laws);
+        }
+        return;
+    };
+    let symbol = Symbol {
+        name: symbol.name.clone(),
+        sort_parameters: Vec::new(),
+    };
+    let mut written = Vec::new();
+    let nest = std::mem::replace(pattern, Pattern::String(String::new().into()));
+    flatten_concatenation(&symbol, nest, &mut written);
+    for operand in &mut written {
+        order_collections(operand, laws);
+    }
+    // An operand's own form can be a nest of the same symbol, where another concatenation of the
+    // sort around it was left with one operand.
+    let mut operands = Vec::new();
+    let mut units = Vec::new();
+    // Invariant: `operands` and `units` hold, in written order, the operands of the operands taken
+    // so far, the applications of the sort's units in `units` and the others in `operands`.
+    for operand in written {
+        let mut flat = Vec::new();
+        flatten_concatenation(&symbol, operand, &mut flat);
+        for operand in flat {
+            if matches!(&operand, Pattern::Application { symbol, arguments }
+                if arguments.is_empty()
+                    && symbol.sort_parameters.is_empty()
+                    && concatenation.units.contains(&symbol.name))
+            {
+                units.push(operand);
+            } else {
+                operands.push(operand);
+            }
+        }
+    }
+    if concatenation.commutative {
+        operands.sort_by_cached_key(|operand| {
+            let mut key = operand.clone();
+            normalize_commuting_exists(&mut key);
+            alpha_normalize_pattern(&mut key, &mut Names::default());
+            (matches!(operand, Pattern::Variable(_)), key)
+        });
+    }
+    let Some(mut chain) = operands.pop() else {
+        *pattern = units
+            .into_iter()
+            .min()
+            .expect("a concatenation has operands, and here every one is a unit");
+        return;
+    };
+    // Invariant: `chain` is the right-nested chain of the operands popped so far, in order.
+    while let Some(operand) = operands.pop() {
+        chain = Pattern::Application {
+            symbol: symbol.clone(),
+            arguments: vec![operand, chain],
+        };
+    }
+    *pattern = chain;
+}
+
+/// The operands of the maximal nest of applications of the concatenation `symbol` at `pattern`,
+/// in order, appended to `output`; a pattern that is no such application is its own one operand.
+/// A `\left-assoc` or `\right-assoc` application of `symbol` is notation for a nest of it, so its
+/// arguments are its operands in order whichever its associativity.
+fn flatten_concatenation(symbol: &Symbol, pattern: Pattern, output: &mut Vec<Pattern>) {
+    let mut work = vec![pattern];
+    // Invariant: `output` followed by `work` reversed are the operands of the nest, in order,
+    // where each pattern in `work` stands for its own operands.
+    while let Some(mut pattern) = work.pop() {
+        let nest = match &pattern {
+            Pattern::Application {
+                symbol: applied,
+                arguments,
+            } => applied == symbol && arguments.len() == 2,
+            Pattern::AssociativeApplication {
+                symbol: applied,
+                arguments,
+                ..
+            } => applied == symbol && arguments.len() >= 2,
+            _ => false,
+        };
+        if nest {
+            work.extend(super::walk::take_children(&mut pattern).into_iter().rev());
+        } else {
+            output.push(pattern);
+        }
+    }
+}
+
+/// [`order_collections`] at each pattern of `sentence` that states its theory: an axiom's or
+/// claim's pattern, or an alias's right side. Attributes are left as written, as
+/// [`order_connective_operands`] leaves them.
+pub fn order_sentence_collections(sentence: &mut Sentence, laws: &CollectionLaws) {
+    match sentence {
+        Sentence::Axiom { pattern, .. } | Sentence::Claim { pattern, .. } => {
+            order_collections(pattern, laws);
+        }
+        Sentence::AliasDeclaration { right, .. } => order_collections(right, laws),
+        Sentence::Import { .. }
+        | Sentence::SortDeclaration { .. }
+        | Sentence::SymbolDeclaration { .. } => {}
     }
 }
 

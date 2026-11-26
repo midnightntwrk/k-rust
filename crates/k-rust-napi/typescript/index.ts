@@ -3004,6 +3004,17 @@ export class KoreDefinition {
   cellCollectionSort(sort: string): boolean {
     return this.native.cellCollectionSort(sort)
   }
+
+  /**
+   * The KORE pattern `pattern`, printed at `width` (100 by default), with every collection of this
+   * definition's LIST, SET and MAP sorts written in one form: a concatenation's nest flattened,
+   * its units dropped, its operands ordered for SET and MAP (never merged), and rebuilt
+   * right-nested. The laws are keyed on the definition's hook attributes; two prints of one end in
+   * different element orders print alike.
+   */
+  orderCollections(pattern: string, width?: number): string {
+    return this.native.orderCollections(pattern, width)
+  }
 }
 
 /** The collection sorts' hooks, `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` and `SET.Set`, each with its roles' hooks. */

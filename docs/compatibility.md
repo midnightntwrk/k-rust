@@ -193,6 +193,36 @@ definitions hold one is not established: they are kompiled live by their gates a
 cached for k-rust's tools to read. If one of these pins moves at its next live run, this change is
 its cause.
 
+`order_collections` writes each collection of a definition's `LIST`, `SET` and `MAP` sorts in one
+form, for comparing patterns such as the ends of two executions; the binding exposes it as
+`KoreDefinition.orderCollections`. At an application of a concatenation it flattens the nest of
+that symbol (a `\left-assoc` or `\right-assoc` application of it is notation for one), drops the
+operands that are units of its sort, orders the rest for `SET` and `MAP` only, and rebuilds them
+right-nested. So one Set or Map printed in two element orders or nestings, or with a unit among
+its elements, has one form, and a List keeps its order. Each step rests on
+`kk:t34-collection-values` [ruling.kore] (2)(b): the unit and associativity laws of the three
+concatenations, and commutativity for `SET` and `MAP` only.
+
+Those laws reach a text only through its hook attributes (`kk:t405-hook-attribute` [ruling.kore]
+(2), D at (3), and (5) at a cell collection's sort), so the step is keyed on them and reads the
+definition, which the pattern-only steps cannot. A sort qualifies when it is declared once, without
+sort parameters, with `hook{}("LIST.List")`, `hook{}("SET.Set")` or `hook{}("MAP.Map")`, and passes
+t405 (2)'s test: its `element{}()` symbol carries its domain's element hook and is declared at
+`SortKItem{}` (`SortKItem{}, SortKItem{}` for `MAP`), or, for `SET` and `MAP`, it is a cell
+collection's sort. Its concatenation is a symbol declared with its domain's concat hook at
+`(S, S) : S`, and its unit one declared with the unit hook at `() : S`. A symbol's name is never
+read, nor its `assoc`, `comm`, `idem` or `unit` attribute: kompile writes no `comm{}()` and `assoc`
+only as an axiom (`kk:t398-hooked-algebraic-attribute`, `kk:t406-ctor-algebraic-attribute`
+[ruling.kore] (1)). So a user symbol that is associative or commutative in K gets no step, and
+neither does a `RANGEMAP` sort.
+
+No operand is merged with or dropped for another. Set concatenation is nilpotent and the `idem`
+attribute states no law (`kk:t35-set-concat-overlap`), so a Set with an element written twice keeps
+both copies. That term has no value, which is evaluation's to say, and ordering it is still sound,
+since the order laws hold also where one side has no value. Operands are ordered by their form
+under a renaming of their own variables, with a variable operand (an opaque rest) after every other.
+Operands with one such form, two opaque rests among them, keep their written order.
+
 ## Cryptographic hooks
 
 k-rust evaluates the 20 hooks of the `[crypto]` `implemented` list of the [hook capability inventory](../crates/k-rust/tests/fixtures/hook-capabilities.toml) through one provider of its hook table, `KRYPTO`'s (below); this section states the value of each.

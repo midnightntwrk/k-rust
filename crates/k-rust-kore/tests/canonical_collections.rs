@@ -1,0 +1,357 @@
+//! `kore::canonical::order_collections`: the unit, associativity and (SET, MAP) commutativity
+//! laws of kk:t34-collection-values [ruling.kore] (2)(b), keyed on the hook attributes of the
+//! written declarations (kk:t405-hook-attribute [ruling.kore] (2), (3) and (5)).
+//!
+//! The definition is `fixtures/canonical-collections.kore`; every pattern is KORE text written
+//! here or in a fixture and read with the crate's own parser.
+
+use k_rust_kore::kore::ast::{Attributes, Definition, Pattern, Sentence};
+use k_rust_kore::kore::canonical::{CollectionLaws, order_collections, order_sentence_collections};
+use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+use k_rust_kore::kore::validity::violations;
+
+const SET: &str = "Lbl'Unds'Set'Unds'";
+const SET_UNIT: &str = "Lbl'Stop'Set{}()";
+const MAP: &str = "Lbl'Unds'Map'Unds'";
+const MAP_UNIT: &str = "Lbl'Stop'Map{}()";
+const LIST: &str = "Lbl'Unds'List'Unds'";
+const LIST_UNIT: &str = "Lbl'Stop'List{}()";
+const RANGE_MAP: &str = "Lbl'Unds'RangeMap'Unds'";
+const RANGE_MAP_UNIT: &str = "Lbl'Stop'RangeMap{}()";
+const UNION: &str = "Lbl'Unds'Union'Unds'";
+const INT_SET: &str = "Lbl'Unds'IntSet'Unds'";
+const INT_SET_UNIT: &str = "Lbl'Stop'IntSet{}()";
+const ACCOUNTS: &str = "Lbl'Unds'AcctCellMap'Unds'";
+const ACCOUNTS_UNIT: &str = "Lbl'Stop'AcctCellMap{}()";
+
+fn definition() -> Definition {
+    let definition = parse_definition(include_str!("fixtures/canonical-collections.kore")).unwrap();
+    assert_eq!(violations(&definition), []);
+    definition
+}
+
+fn int(n: u32) -> String {
+    format!("\\dv{{SortInt{{}}}}(\"{n}\")")
+}
+
+fn k_item(n: u32) -> String {
+    format!("inj{{SortInt{{}}, SortKItem{{}}}}({})", int(n))
+}
+
+fn set_item(n: u32) -> String {
+    format!("LblSetItem{{}}({})", k_item(n))
+}
+
+fn list_item(n: u32) -> String {
+    format!("LblListItem{{}}({})", k_item(n))
+}
+
+fn binding(key: u32, value: u32) -> String {
+    format!(
+        "Lbl'UndsPipe'-'-GT-Unds'{{}}({}, {})",
+        k_item(key),
+        k_item(value)
+    )
+}
+
+fn range_binding(key: u32, value: u32) -> String {
+    format!(
+        "Lbl'Unds'r'PipeSlsh'-'-GT-Unds'{{}}({}, {})",
+        k_item(key),
+        k_item(value)
+    )
+}
+
+fn int_set_item(n: u32) -> String {
+    format!("LblIntSetItem{{}}({})", int(n))
+}
+
+fn account(id: u32, balance: u32) -> String {
+    let key = format!("Lbl'-LT-'id'-GT-'{{}}({})", int(id));
+    format!(
+        "LblAcctCellMapItem{{}}({key}, Lbl'-LT-'acct'-GT-'{{}}({key}, Lbl'-LT-'bal'-GT-'{{}}({})))",
+        int(balance)
+    )
+}
+
+fn concat(symbol: &str, left: &str, right: &str) -> String {
+    format!("{symbol}{{}}({left}, {right})")
+}
+
+/// The right-nested chain of `operands` under `symbol`, the form the law writes.
+fn chain(symbol: &str, operands: &[String]) -> String {
+    let (last, rest) = operands.split_last().expect("one operand at least");
+    rest.iter().rev().fold(last.clone(), |chain, operand| {
+        concat(symbol, operand, &chain)
+    })
+}
+
+fn parsed(text: &str) -> Pattern {
+    parse_pattern(text).unwrap()
+}
+
+fn ordered_with(laws: &CollectionLaws, text: &str) -> Pattern {
+    let mut pattern = parsed(text);
+    order_collections(&mut pattern, laws);
+    pattern
+}
+
+fn ordered(text: &str) -> Pattern {
+    ordered_with(&CollectionLaws::of(&definition()), text)
+}
+
+/// One SET end as two executors print it, in different element orders and nestings and with a
+/// unit at different places, is one form: the right-nested chain of its elements in order.
+#[test]
+fn two_prints_of_one_set_end_are_one_form() {
+    let first = include_str!("fixtures/canonical-collections-set-end-a.kore");
+    let second = include_str!("fixtures/canonical-collections-set-end-b.kore");
+    assert_ne!(parsed(first), parsed(second));
+    let expected = parsed(&chain(SET, &[set_item(1), set_item(2), set_item(3)]));
+    assert_eq!(ordered(first), expected);
+    assert_eq!(ordered(second), expected);
+    // `\right-assoc` and `\left-assoc` are notation for a nest, and are read as one.
+    let associated = format!(
+        "\\right-assoc{{}}({SET}{{}}({}, {}, {SET_UNIT}, {}))",
+        set_item(3),
+        set_item(1),
+        set_item(2)
+    );
+    assert_eq!(ordered(&associated), expected);
+    let left = format!(
+        "\\left-assoc{{}}({SET}{{}}({}, {}, {}))",
+        set_item(2),
+        set_item(3),
+        set_item(1)
+    );
+    assert_eq!(ordered(&left), expected);
+}
+
+/// Two prints of one library MAP end, and of one cell collection's MAP end inside its cell, are
+/// one form each.
+#[test]
+fn two_prints_of_one_map_end_are_one_form() {
+    let first = concat(
+        MAP,
+        &concat(MAP, &binding(2, 20), MAP_UNIT),
+        &concat(MAP, &binding(1, 10), &binding(3, 30)),
+    );
+    let second = chain(MAP, &[binding(3, 30), binding(1, 10), binding(2, 20)]);
+    assert_ne!(parsed(&first), parsed(&second));
+    let expected = parsed(&chain(
+        MAP,
+        &[binding(1, 10), binding(2, 20), binding(3, 30)],
+    ));
+    assert_eq!(ordered(&first), expected);
+    assert_eq!(ordered(&second), expected);
+
+    let cell = |collection: String| format!("Lbl'-LT-'accts'-GT-'{{}}({collection})");
+    let first = cell(concat(
+        ACCOUNTS,
+        &concat(ACCOUNTS, ACCOUNTS_UNIT, &account(7, 1)),
+        &account(5, 2),
+    ));
+    let second = cell(chain(ACCOUNTS, &[account(5, 2), account(7, 1)]));
+    assert_ne!(parsed(&first), parsed(&second));
+    assert_eq!(ordered(&first), ordered(&second));
+    assert_eq!(ordered(&second), parsed(&second));
+}
+
+/// A LIST keeps its order: its nest is flattened and its units dropped, and nothing else. Its two
+/// orders stay two forms, which a step that sorted a LIST would make one.
+#[test]
+fn a_list_end_keeps_its_element_order() {
+    let written = concat(
+        LIST,
+        &concat(LIST, &list_item(3), LIST_UNIT),
+        &concat(LIST, &list_item(1), &list_item(2)),
+    );
+    let expected = chain(LIST, &[list_item(3), list_item(1), list_item(2)]);
+    assert_eq!(ordered(&written), parsed(&expected));
+    let other = chain(LIST, &[list_item(1), list_item(2), list_item(3)]);
+    assert_ne!(ordered(&written), ordered(&other));
+    // One element left is that element; none left is a unit.
+    assert_eq!(
+        ordered(&concat(LIST, LIST_UNIT, &list_item(1))),
+        parsed(&list_item(1))
+    );
+    assert_eq!(
+        ordered(&concat(SET, SET_UNIT, &concat(SET, SET_UNIT, SET_UNIT))),
+        parsed(SET_UNIT)
+    );
+}
+
+/// No idempotence: a SET written with one element twice keeps both copies, and a MAP with one key
+/// bound twice keeps both bindings. Such a term has no value (kk:t35-set-concat-overlap), which
+/// is evaluation's to say, not this form's.
+#[test]
+fn a_repeated_element_is_kept() {
+    let written = chain(
+        SET,
+        &[set_item(2), set_item(1), SET_UNIT.to_owned(), set_item(2)],
+    );
+    let expected = chain(SET, &[set_item(1), set_item(2), set_item(2)]);
+    assert_eq!(ordered(&written), parsed(&expected));
+    let written = chain(MAP, &[binding(1, 2), binding(1, 1)]);
+    assert_eq!(
+        ordered(&written),
+        parsed(&chain(MAP, &[binding(1, 1), binding(1, 2)]))
+    );
+}
+
+/// An opaque rest, a variable operand, comes after every element, though `Pattern`'s own order
+/// puts a variable before an application. Two opaque rests keep their written order: no order
+/// that does not depend on their names separates them.
+#[test]
+fn an_opaque_rest_comes_after_the_elements() {
+    let written = chain(
+        SET,
+        &["Rest:SortSet{}".to_owned(), set_item(2), set_item(1)],
+    );
+    let expected = chain(
+        SET,
+        &[set_item(1), set_item(2), "Rest:SortSet{}".to_owned()],
+    );
+    assert_eq!(ordered(&written), parsed(&expected));
+    let two =
+        |first: &str, second: &str| chain(SET, &[first.to_owned(), set_item(1), second.to_owned()]);
+    let ab = two("A:SortSet{}", "B:SortSet{}");
+    let ba = two("B:SortSet{}", "A:SortSet{}");
+    assert_eq!(
+        ordered(&ab),
+        parsed(&chain(
+            SET,
+            &[
+                set_item(1),
+                "A:SortSet{}".to_owned(),
+                "B:SortSet{}".to_owned()
+            ]
+        ))
+    );
+    assert_ne!(ordered(&ab), ordered(&ba));
+}
+
+/// The law is keyed on the hooks: a symbol shaped like the library's set concatenation, at its
+/// very sort, with `assoc`, `comm`, `idem` and `unit` written on it but no `SET.concat` hook,
+/// keeps the order and nesting it is written with, its unit-like operand included; so does a
+/// hooked concatenation at a sort hooked `SET.Set` that fails kk:t405-hook-attribute
+/// [ruling.kore] (2)'s test, its element taking an Int and it being no cell collection's, and
+/// one at a sort whose element takes a KItem but carries no `SET.element` hook.
+#[test]
+fn only_a_hooked_concatenation_at_a_sort_that_passes_the_test_is_ordered() {
+    let bare_item = |n: u32| format!("LblBareSetItem{{}}({})", k_item(n));
+    for written in [
+        concat(
+            UNION,
+            &concat(UNION, &set_item(3), SET_UNIT),
+            &concat(UNION, &set_item(1), &set_item(2)),
+        ),
+        concat(
+            INT_SET,
+            &concat(INT_SET, &int_set_item(3), INT_SET_UNIT),
+            &concat(INT_SET, &int_set_item(1), &int_set_item(2)),
+        ),
+        concat(
+            "Lbl'Unds'BareSet'Unds'",
+            &concat(
+                "Lbl'Unds'BareSet'Unds'",
+                &bare_item(3),
+                "Lbl'Stop'BareSet{}()",
+            ),
+            &concat("Lbl'Unds'BareSet'Unds'", &bare_item(1), &bare_item(2)),
+        ),
+    ] {
+        assert_eq!(ordered(&written), parsed(&written), "{written}");
+    }
+    // The library concatenation in the same place is ordered, so the pins above are not vacuous.
+    let library = concat(
+        SET,
+        &concat(SET, &set_item(3), SET_UNIT),
+        &concat(SET, &set_item(1), &set_item(2)),
+    );
+    assert_ne!(ordered(&library), parsed(&library));
+    // A definition that declares no collection gives no law.
+    let empty = parse_definition("[]\nmodule M\nendmodule []\n").unwrap();
+    assert_eq!(
+        ordered_with(&CollectionLaws::of(&empty), &library),
+        parsed(&library)
+    );
+}
+
+/// A RangeMap gets no step: kk:t34-collection-values rules LIST, SET and MAP only.
+#[test]
+fn a_range_map_is_left_as_written() {
+    let written = concat(
+        RANGE_MAP,
+        &concat(RANGE_MAP, &range_binding(3, 30), RANGE_MAP_UNIT),
+        &range_binding(1, 10),
+    );
+    assert_eq!(ordered(&written), parsed(&written));
+}
+
+/// The step applies everywhere in a pattern, from the leaves up: a set inside an element of a
+/// set, and a collection under a connective.
+#[test]
+fn collections_are_ordered_inside_other_patterns() {
+    let inner = |first: u32, second: u32| {
+        format!(
+            "LblSetItem{{}}(inj{{SortSet{{}}, SortKItem{{}}}}({}))",
+            concat(SET, &set_item(first), &set_item(second))
+        )
+    };
+    let written = format!(
+        "\\and{{SortSet{{}}}}({}, Rest:SortSet{{}})",
+        concat(SET, &inner(2, 1), &set_item(9))
+    );
+    let expected = format!(
+        "\\and{{SortSet{{}}}}({}, Rest:SortSet{{}})",
+        concat(SET, &set_item(9), &inner(1, 2))
+    );
+    assert_eq!(ordered(&written), parsed(&expected));
+}
+
+/// The laws read from the cell collection fixtures the query tests use, written apart from this
+/// law: a SET and a MAP cell collection's sort each pass kk:t405-hook-attribute [ruling.kore]
+/// (5)'s test, so a nest of its concatenation is flattened, its unit dropped and its element put
+/// before the opaque rest.
+#[test]
+fn a_cell_collection_of_another_fixture_is_ordered() {
+    for (fixture, written, expected) in [
+        (
+            include_str!("fixtures/cell-collection-set.kore"),
+            "Lbl'Unds'XCellSet'Unds'{}(Rest:SortXCellSet{}, Lbl'Unds'XCellSet'Unds'{}(Lbl'Stop'XCellSet{}(), LblXCellSetItem{}(X:SortXCell{})))",
+            "Lbl'Unds'XCellSet'Unds'{}(LblXCellSetItem{}(X:SortXCell{}), Rest:SortXCellSet{})",
+        ),
+        (
+            include_str!("fixtures/cell-collection-map.kore"),
+            "Lbl'Unds'AcctCellMap'Unds'{}(Rest:SortAcctCellMap{}, Lbl'Unds'AcctCellMap'Unds'{}(Lbl'Stop'AcctCellMap{}(), LblAcctCellMapItem{}(K:SortIdCell{}, A:SortAcctCell{})))",
+            "Lbl'Unds'AcctCellMap'Unds'{}(LblAcctCellMapItem{}(K:SortIdCell{}, A:SortAcctCell{}), Rest:SortAcctCellMap{})",
+        ),
+    ] {
+        let laws = CollectionLaws::of(&parse_definition(fixture).unwrap());
+        assert_eq!(ordered_with(&laws, written), parsed(expected), "{written}");
+    }
+}
+
+/// At a sentence the step orders the patterns that state its theory and leaves its attributes as
+/// written.
+#[test]
+fn a_sentence_has_its_pattern_ordered_and_its_attributes_kept() {
+    let written = concat(SET, &set_item(2), &set_item(1));
+    let mut sentence = Sentence::Axiom {
+        parameters: Vec::new(),
+        pattern: Box::new(parsed(&written)),
+        attributes: Attributes(vec![parsed(&written)]),
+    };
+    order_sentence_collections(&mut sentence, &CollectionLaws::of(&definition()));
+    let Sentence::Axiom {
+        pattern,
+        attributes,
+        ..
+    } = sentence
+    else {
+        unreachable!("an axiom stays an axiom")
+    };
+    assert_eq!(*pattern, parsed(&concat(SET, &set_item(1), &set_item(2))));
+    assert_eq!(attributes.0, [parsed(&written)]);
+}

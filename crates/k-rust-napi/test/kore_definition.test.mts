@@ -19,6 +19,7 @@ const {
   koreSentenceAttributeString,
   koreSentencesEqual,
   orderConnectiveOperands,
+  parseKore,
   parseKoreSentences,
   printKoreSentence,
   renumberGeneratedVariables,
@@ -123,6 +124,17 @@ test("a cell collection's sort is told by t405 (5)'s reader test, with its parts
   assert.equal(set.cellCollectionSort(xs.cellCollection.collectionCells[0].resultSort.name), false)
   const [, plainMap] = cellsFixture().collections()
   assert.equal(plainMap.cellCollection?.passes, false)
+})
+
+test("two prints of one Set end, in different element orders, print alike once the definition's collection laws order them", () => {
+  const definition = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-collections.kore'))
+  const first = fixture('k-rust-kore/tests/fixtures/canonical-collections-set-end-a.kore')
+  const second = fixture('k-rust-kore/tests/fixtures/canonical-collections-set-end-b.kore')
+  assert.notEqual(parseKore(first).text, parseKore(second).text)
+  assert.equal(definition.orderCollections(first), definition.orderCollections(second))
+  // A definition that declares no Set concatenation gives the prints no law, so they stay apart.
+  const none = cellsFixture()
+  assert.notEqual(none.orderCollections(first), none.orderCollections(second))
 })
 
 test('the collection hook table is exported', () => {
