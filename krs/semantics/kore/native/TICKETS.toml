@@ -12,7 +12,8 @@
 #
 # Each row: the ticket, its family, the construct, the kore.k function that produces it, and what
 # answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2, KK-WAVE0-L3-UNSTATED and the
-# equation slice's (README.md, "Interim tickets") each name one construct already.
+# equation slice's (README.md, "Interim tickets") each name one construct already, but for
+# KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too.
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FIXPOINT"
@@ -195,3 +196,10 @@ family = "KK-WAVE0-S2"
 construct = "no construct"
 function = "ticketUnbuilt"
 prose = "A case no rule builds, kept so each function stays total: two different reasons of one rank (worse), an undecided match with no reason (argsDone, undecidedOf, whyAnswer), the gate's walk finding nothing where the gate read a construct out (gateTicket, symGate). No program reaches it."
+
+[[ticket]]
+ticket = "KK-EQ-NO-MODEL"
+family = "KK-EQ"
+construct = "no model by no one settled id"
+function = "ticketNoModel"
+prose = "No model at an application the run evaluates where no settled entry kore.k reads names it: a tie of apart values, a right side of two apart values, no value beside a one-value fact, kk:t214-eq-nonexec-owise's outside-order (noModelAnswer). Since NOMODEL also a fork whose readings all end in no model where their ids differ or some reading's no model is named by no settled id (keptEnd, noModelKept; k-rust-a8's ruling (a), 2026-11-25); where every reading names the one settled id, the end is nomodel of it. Waits on an entry that states nomodel there (Q1), and on a no-model answer that carries a set of ids (the ruling's (b))."
