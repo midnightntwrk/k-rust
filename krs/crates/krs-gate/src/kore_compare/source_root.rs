@@ -8,9 +8,10 @@
 //! below it: `Source(/work/run/def.k)` with source root `/work/run` becomes `Source(SOURCE-ROOT/def.k)`.
 //!
 //! The rewrite runs after the Nix store object paths are spelled `NIX-STORE` (`store_paths`), and
-//! then every `Source` path must begin with one of the two names: any other path, or a `Source`
-//! attribute that is not one string `Source(PATH)`, is an error that names it, so no host path is
-//! kept silently. A path is under the root by its components, read lexically (the run directory
+//! then every `Source` path must begin with one of the two names or be a krust embedded file,
+//! `krust-builtin://NAME` (a file krust carries in its binary, named by no host path, kept as
+//! written): any other path, or a `Source` attribute that is not one string `Source(PATH)`, is an
+//! error that names it, so no host path is kept silently. A path is under the root by its components, read lexically (the run directory
 //! need not exist any more): root `/work/run` holds `/work/run/def.k`, not `/work/run-old/def.k`,
 //! and a path whose part below the root has a `..` component is not under it. A path that already
 //! begins with either name is kept, so canonicalizing a canonical text changes nothing.
@@ -28,9 +29,12 @@ pub(super) const SOURCE_ROOT: &str = "SOURCE-ROOT";
 
 const SOURCE_ATTRIBUTE: &str = "org'Stop'kframework'Stop'attributes'Stop'Source";
 
+/// The scheme krust writes for a file embedded in its binary: `krust-builtin://domains.md`.
+const KRUST_BUILTIN: &str = "krust-builtin://";
+
 /// Replace the source root in each `Source` attribute of the definition, its modules, and their
-/// sentences, and refuse any `Source` path left that names neither the source root nor a Nix
-/// store object.
+/// sentences, and refuse any `Source` path left that names neither the source root, a Nix store
+/// object, nor a krust embedded file.
 pub(super) fn replace_source_root(
     definition: &mut Definition,
     root: &str,
@@ -48,7 +52,7 @@ pub(super) fn replace_source_root(
         return Ok(());
     }
     let mut message = format!(
-        "Source attributes that name neither the source root {root} nor a Nix store object ({} distinct):",
+        "Source attributes that name neither the source root {root}, a Nix store object, nor a krust embedded file ({} distinct):",
         refused.len()
     );
     for value in &refused {
@@ -98,7 +102,10 @@ fn replace_in_attributes(attributes: &mut Attributes, root: &str, refused: &mut 
             refused.insert(written.to_owned());
             continue;
         };
-        if names_placeholder(path, STORE_OBJECT) || names_placeholder(path, SOURCE_ROOT) {
+        if names_placeholder(path, STORE_OBJECT)
+            || names_placeholder(path, SOURCE_ROOT)
+            || names_builtin(path)
+        {
             continue;
         }
         match below_root(path, root) {
@@ -114,6 +121,12 @@ fn replace_in_attributes(attributes: &mut Attributes, root: &str, refused: &mut 
 fn names_placeholder(path: &str, name: &str) -> bool {
     path.strip_prefix(name)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Whether `path` is a krust embedded file: `krust-builtin://` followed by a name.
+fn names_builtin(path: &str) -> bool {
+    path.strip_prefix(KRUST_BUILTIN)
+        .is_some_and(|name| !name.is_empty())
 }
 
 /// The part of `path` below `root`, empty or beginning with `/`, when `path` is at or below `root`
@@ -152,5 +165,18 @@ mod tests {
         assert!(names_placeholder("SOURCE-ROOT/def.k", SOURCE_ROOT));
         assert!(names_placeholder("NIX-STORE/include/x.md", STORE_OBJECT));
         assert!(!names_placeholder("SOURCE-ROOTS/def.k", SOURCE_ROOT));
+    }
+
+    #[test]
+    fn a_krust_embedded_file_is_named_by_its_scheme_and_a_name() {
+        assert!(names_builtin("krust-builtin://domains.md"));
+        for near in [
+            "krust-builtin://",
+            "krust-builtin:/domains.md",
+            "krust-builtins://domains.md",
+            "/work/krust-builtin://domains.md",
+        ] {
+            assert!(!names_builtin(near), "{near}");
+        }
     }
 }

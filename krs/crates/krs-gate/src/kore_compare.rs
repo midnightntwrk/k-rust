@@ -132,7 +132,7 @@ pub fn run(
 ///
 /// # Errors
 ///
-/// Returns an error for invalid arguments, unreadable or malformed KORE, a `Source` path that names neither the source root nor a Nix store object (with `--source-root`), or lambda symbols that [`canonicalize_definition`] cannot number.
+/// Returns an error for invalid arguments, unreadable or malformed KORE, a `Source` path that names neither the source root, a Nix store object, nor a krust embedded file `krust-builtin://NAME` (with `--source-root`), or lambda symbols that [`canonicalize_definition`] cannot number.
 pub fn run_canonicalize(
     arguments: impl Iterator<Item = OsString>,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -188,7 +188,7 @@ pub fn run_canonicalize(
 ///
 /// # Errors
 ///
-/// Returns an error when the definition is malformed, two lambda symbols cannot be numbered by content, or, given `source_root`, a `Source` path names neither it nor a Nix store object.
+/// Returns an error when the definition is malformed, two lambda symbols cannot be numbered by content, or, given `source_root`, a `Source` path names neither it, a Nix store object, nor a krust embedded file.
 pub fn canonicalize_definition(
     source: &str,
     source_root: Option<&str>,
@@ -1037,6 +1037,7 @@ mod tests {
             "/elsewhere/def.k",
             "/nix/store/short/def.k",
             "def.k",
+            "krust-builtin:/domains.md",
         ] {
             let error = source_rooted(&sourced_module(stray), "/work/run").unwrap_err();
             assert!(
@@ -1046,6 +1047,17 @@ mod tests {
         }
         let error = source_rooted(&sourced_module("/work/run/def.k"), "/").unwrap_err();
         assert!(error.to_string().contains("absolute directory"), "{error}");
+    }
+
+    #[test]
+    fn a_krust_embedded_file_is_kept_as_written() {
+        let source = sourced_module("krust-builtin://domains.md");
+        let canonical = source_rooted(&source, "/work/run").unwrap();
+        assert_eq!(canonical, compact_canonical(&source));
+        assert!(
+            canonical.contains("Source(krust-builtin://domains.md)"),
+            "{canonical}"
+        );
     }
 
     #[test]
