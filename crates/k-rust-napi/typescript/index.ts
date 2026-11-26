@@ -4,6 +4,7 @@ import {
   compileDefinitionNative,
   createBackendNative,
   decodeKoreLabelNative,
+  entryExpectedEndsNative,
   formatKoreDefinitionNative,
   kastApplyNative,
   kastFirstDifferenceNative,
@@ -3057,6 +3058,32 @@ export interface KoreSentenceSequence {
  */
 export function parseKoreSentences(source: string): KoreSentenceSequence {
   return JSON.parse(parseKoreSentencesNative(source)) as KoreSentenceSequence
+}
+
+/**
+ * One expected end of a catalogue entry (`krs/semantics/kore/SCHEMA.md` 2.3), under one
+ * assignment of readings: `null` for the strict end, `[ruling.kore.end]`; the parameters and
+ * readings of `[ruling.kore.default_end]` for the default-mode end.
+ */
+export interface ExpectedEnd {
+  assignment: Record<string, string> | null
+  kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported'
+  /**
+   * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
+   * `refused`; the ticket of `unsupported`; none for `finals`.
+   */
+  ids: string[]
+  /** The number of patterns of a `finals` end, each parsed as a KORE pattern; 0 otherwise. */
+  finals: number
+}
+
+/**
+ * The expected ends the `entry.toml` of the catalogue entry directory `entryDir` states: the
+ * strict end, then the default-mode end where one stands beside an open end; `[]` where the entry
+ * has no `[ruling.kore.end]`. Throws where the file is missing or the end is malformed.
+ */
+export function entryExpectedEnds(entryDir: string): ExpectedEnd[] {
+  return JSON.parse(entryExpectedEndsNative(entryDir)) as ExpectedEnd[]
 }
 
 /**
