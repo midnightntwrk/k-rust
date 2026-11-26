@@ -137,25 +137,24 @@ case "$mode:$n" in
 esac
 "#;
 
-/// The corpus's implementations ([`FAKE`]): `fake`, of the first protocol, compared on its end
-/// (required); `accepting`, of the first protocol, on acceptance alone; `rejecting`, of the
-/// third, on acceptance (required) and on its end (reported); `wrong-reason`, `misnamed` and
-/// `crash`, of the third, on acceptance alone.
+/// The corpus's implementations ([`FAKE`]): `fake`, compared on its end (required);
+/// `accepting`, on acceptance alone; `rejecting`, on acceptance (required) and on its end
+/// (reported); `wrong-reason`, `misnamed` and `crash`, on acceptance alone.
 const IMPLEMENTATIONS: &str = "[[implementation]]\nname = \"fake\"\ncommand = [\"sh\", \"fake.sh\"]\n\
      given = \"inputs\"\nomits = [\"k\"]\nviews = [{ name = \"whole\", required = true }]\n\n\
      [[implementation]]\nname = \"accepting\"\ncommand = [\"sh\", \"fake.sh\", \"final\"]\n\
      given = \"inputs\"\nomits = [\"k\"]\nviews = [{ name = \"accepts\", kind = \"accepts\", \
      required = true }]\n\n\
-     [[implementation]]\nname = \"rejecting\"\nprotocol = \"kink-implementation/3\"\n\
+     [[implementation]]\nname = \"rejecting\"\n\
      command = [\"sh\", \"fake.sh\", \"rejects\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
      views = [{ name = \"accepts\", kind = \"accepts\", required = true }, { name = \"whole\" }]\n\n\
-     [[implementation]]\nname = \"wrong-reason\"\nprotocol = \"kink-implementation/3\"\n\
+     [[implementation]]\nname = \"wrong-reason\"\n\
      command = [\"sh\", \"fake.sh\", \"wrong-reason\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
      views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n\n\
-     [[implementation]]\nname = \"misnamed\"\nprotocol = \"kink-implementation/3\"\n\
+     [[implementation]]\nname = \"misnamed\"\n\
      command = [\"sh\", \"fake.sh\", \"misnamed\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
      views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n\n\
-     [[implementation]]\nname = \"crash\"\nprotocol = \"kink-implementation/3\"\n\
+     [[implementation]]\nname = \"crash\"\n\
      command = [\"sh\", \"fake.sh\", \"crash\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
      views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
 
@@ -306,7 +305,7 @@ fn declared_classes_are_read_stated_and_compared() {
     let halt = program(&document, "cases/halt.toml");
     assert_eq!(halt["ends"][0]["declared"], "finished", "{halt:#}");
     assert_eq!(halt["ends"][0]["declared_by"], "crate::halted", "{halt:#}");
-    assert_eq!(halt["expectation"]["verdict"], "met", "{halt:#}");
+    assert_eq!(halt["expectation"]["verdict"], "holds", "{halt:#}");
     assert_eq!(halt.get("declared_end"), None, "{halt:#}");
 
     let trap = program(&document, "cases/trap.toml");
@@ -314,7 +313,7 @@ fn declared_classes_are_read_stated_and_compared() {
     assert_eq!(trap["ends"][0]["declared_by"], "crate::trapped", "{trap:#}");
     assert_eq!(trap["ends"][0]["reason"], 1, "{trap:#}");
     assert_eq!(trap["ends"][0]["reason_text"], "1", "{trap:#}");
-    assert_eq!(trap["expectation"]["verdict"], "met", "{trap:#}");
+    assert_eq!(trap["expectation"]["verdict"], "holds", "{trap:#}");
     assert_eq!(trap.get("declared_end"), None, "{trap:#}");
 
     let rest = program(&document, "cases/rest.toml");
@@ -327,11 +326,14 @@ fn declared_classes_are_read_stated_and_compared() {
 
     let gap = program(&document, "cases/gap.toml");
     assert_eq!(gap["ends"][0]["declared"], "none", "{gap:#}");
-    assert_eq!(gap["expectation"]["verdict"], "met", "{gap:#}");
+    assert_eq!(gap["expectation"]["verdict"], "holds", "{gap:#}");
     assert_eq!(gap.get("declared_end"), None, "{gap:#}");
 
     let wrong = program(&document, "cases/wrong.toml");
-    assert_eq!(wrong["expectation"]["verdict"], "unmet", "{wrong:#}");
+    assert_eq!(
+        wrong["expectation"]["verdict"], "does-not-hold",
+        "{wrong:#}"
+    );
 
     // The ends' functions are applied by no step: no obligation, and no flip of their guard.
     let rules = document["families"]["rules"]["items"]
@@ -398,11 +400,11 @@ fn a_gap_expected_by_the_flow_s_scoped_expectation_is_no_finding() {
 
     let scoped = program(&document, "cases/scoped.toml");
     assert_eq!(scoped["ends"][0]["declared"], "none", "{scoped:#}");
-    assert_eq!(scoped["expectation"]["verdict"], "met", "{scoped:#}");
+    assert_eq!(scoped["expectation"]["verdict"], "holds", "{scoped:#}");
     assert_eq!(scoped.get("declared_end"), None, "{scoped:#}");
 
     let both = program(&document, "cases/both.toml");
-    assert_eq!(both["expectation"]["verdict"], "met", "{both:#}");
+    assert_eq!(both["expectation"]["verdict"], "holds", "{both:#}");
     assert_eq!(both.get("declared_end"), None, "{both:#}");
 
     let foreign = program(&document, "cases/foreign.toml");
@@ -575,7 +577,7 @@ fn assert_acceptance_record(package: &Package) {
 #[test]
 fn compare_names_a_missing_answer_record() {
     const RECORDED: &str = "[[implementation]]\nname = \"recorded\"\n\
-         protocol = \"kink-implementation/3\"\ncommand = [\"sh\", \"fake.sh\", \"rejects\"]\n\
+         command = [\"sh\", \"fake.sh\", \"rejects\"]\n\
          given = \"inputs\"\nomits = [\"k\"]\nidentity = { file = \"fake.sh\" }\n\
          answers = \"answers\"\n\
          views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
@@ -633,14 +635,14 @@ fn compare_names_a_missing_answer_record() {
     );
 }
 
-/// One implementation of the pairs' corpus ([`FAKE`] in `mode`), of the third protocol, given the
-/// inputs, omitting `omits`, with `identity` (so its answers are cached) and the views `views`;
+/// One implementation of the pairs' corpus ([`FAKE`] in `mode`), given the inputs, omitting
+/// `omits`, with `identity` (so its answers are cached) and the views `views`;
 /// `agrees_with` names the other side of its pair.
 fn paired(name: &str, mode: &str, omits: &str, views: &str, agrees_with: Option<&str>) -> String {
     let agrees_with =
         agrees_with.map_or_else(String::new, |other| format!("agrees_with = \"{other}\"\n"));
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/3\"\n\
+        "[[implementation]]\nname = \"{name}\"\n\
          command = [\"sh\", \"fake.sh\", \"{mode}\"]\ngiven = \"inputs\"\nomits = {omits}\n\
          identity = {{ file = \"fake.sh\" }}\n{agrees_with}views = [{views}]\n\n"
     )
@@ -705,12 +707,12 @@ fn compare_compares_the_two_answers_of_a_pair() {
     for case in ["halt", "trap"] {
         for view in ["accepts", "whole", "n"] {
             let agreed = pair(&document, "same", case, view);
-            assert_eq!(agreed["verdict"], "agree", "{agreed:#}");
+            assert_eq!(agreed["verdict"], "holds", "{agreed:#}");
         }
     }
 
     let accepts = pair(&document, "off", "trap", "accepts");
-    assert_eq!(accepts["verdict"], "disagree", "{accepts:#}");
+    assert_eq!(accepts["verdict"], "does-not-hold", "{accepts:#}");
     assert_eq!(
         accepts["difference"],
         json!({"format": "kink-pair/1", "at": "accepts", "implementation": "rejects",
@@ -720,10 +722,10 @@ fn compare_compares_the_two_answers_of_a_pair() {
     assert_eq!(accepts["status"], 1, "{accepts:#}");
     assert_eq!(
         pair(&document, "off", "halt", "accepts")["verdict"],
-        "agree"
+        "holds"
     );
     let cell = pair(&document, "off", "halt", "whole");
-    assert_eq!(cell["verdict"], "disagree", "{cell:#}");
+    assert_eq!(cell["verdict"], "does-not-hold", "{cell:#}");
     assert_eq!(cell["status"], 1, "{cell:#}");
     let difference = &cell["difference"];
     assert_eq!(
@@ -755,10 +757,10 @@ fn compare_compares_the_two_answers_of_a_pair() {
     assert_eq!(omitted["reason"], "omitted", "{omitted:#}");
     assert_eq!(omitted["status"], 2, "{omitted:#}");
     // Two rejections are compared by their refusals, which compare no cell.
-    assert_eq!(pair(&document, "silent", "trap", "n")["verdict"], "agree");
+    assert_eq!(pair(&document, "silent", "trap", "n")["verdict"], "holds");
 
     let refused = pair(&document, "reason", "trap", "accepts");
-    assert_eq!(refused["verdict"], "disagree", "{refused:#}");
+    assert_eq!(refused["verdict"], "does-not-hold", "{refused:#}");
     assert_eq!(
         refused["difference"],
         json!({"format": "kink-pair/1", "at": "refused",
@@ -768,7 +770,7 @@ fn compare_compares_the_two_answers_of_a_pair() {
     );
     assert_eq!(
         pair(&document, "reason", "halt", "accepts")["verdict"],
-        "agree"
+        "holds"
     );
 
     // The omitted view's status joins the disagreements'.
@@ -777,7 +779,7 @@ fn compare_compares_the_two_answers_of_a_pair() {
     assert!(
         record.contains(
             "[[compare.pair]]\nimplementation = \"first\"\nagrees_with = \"off\"\nprogram = \
-             \"cases/halt.toml\"\nview = \"whole\"\nverdict = \"disagree\"\n"
+             \"cases/halt.toml\"\nview = \"whole\"\nverdict = \"does-not-hold\"\n"
         ),
         "{record}"
     );
@@ -858,9 +860,9 @@ fn files_under(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 
 /// `krs kink admit FILE --compare` on a flow with implementations: each is run on the admitted
 /// candidate as `compare` runs it on a program, and the candidate's `compare` has their rows and
-/// the pairs' verdicts. A `different` verdict and a `disagree` pair are the answer asked of the
-/// candidate, so the command exits 0. Nothing is written but the implementations' answers in
-/// the cache (`.kink-flow/implementation-answers/`): no case file, no record.
+/// the pairs' verdicts. A `different` verdict and a `does-not-hold` pair are the answer asked of
+/// the candidate, so the command exits 0. Nothing is written but the implementations' answers
+/// in the cache (`.kink-flow/implementation-answers/`): no case file, no record.
 #[test]
 fn admit_compares_a_candidate_and_writes_only_the_answers() {
     let views = format!("{ACCEPTS}, {WHOLE}");
@@ -900,7 +902,7 @@ fn admit_compares_a_candidate_and_writes_only_the_answers() {
         .iter()
         .find(|pair| pair["agrees_with"] == "off" && pair["view"] == "whole")
         .unwrap_or_else(|| panic!("{candidate:#}"));
-    assert_eq!(disagreed["verdict"], "disagree", "{disagreed:#}");
+    assert_eq!(disagreed["verdict"], "does-not-hold", "{disagreed:#}");
 
     let after = files_under(package.directory.path());
     assert!(
@@ -1175,10 +1177,9 @@ fn run_judges_acceptance_at_the_stop_where_no_slot_differs() {
     );
 }
 
-/// An implementation of `kink-implementation/3` that declares no trace view, and whose answers
-/// state `metrics` and no `observations`: `n <= 0` ends (`final`, its `n`), `n = 1` is rejected
-/// naming the definition's refusal (`crate::trapped`, reason 1); it appends each request to
-/// `requests.log`.
+/// An implementation that declares no trace view, and whose answers state `metrics` and no
+/// `observations`: `n <= 0` ends (`final`, its `n`), `n = 1` is rejected naming the definition's
+/// refusal (`crate::trapped`, reason 1); it appends each request to `requests.log`.
 const METERED: &str = r#"#!/bin/sh
 request=$(cat)
 printf '%s\n' "$request" >> requests.log
@@ -1190,12 +1191,12 @@ else
 fi
 "#;
 
-/// Reply W5 (6b): a `kink-implementation/3` request carries `observe` only for a trace view, so an
+/// Reply W5 (6b): a `kink-implementation/5` request carries `observe` only for a trace view, so an
 /// implementation that declares none is never asked for a trace, even in a flow that declares
 /// `[observe]`, and its answers, which state no `observations`, are read and compared under its
-/// end, acceptance and metric views.
+/// end, acceptance and metric views. A request names no program.
 #[test]
-fn a_third_protocol_answer_with_no_trace_view_states_no_observations() {
+fn an_answer_with_no_trace_view_states_no_observations() {
     let package = Package::new(None, &[("halt", "[inputs]\nn = 0\n")]);
     package.write(
         "metered/FLOW.toml",
@@ -1207,7 +1208,7 @@ fn a_third_protocol_answer_with_no_trace_view_states_no_observations() {
              [[projection]]\nname = \"default\"\n\n\
              [[projection]]\nname = \"steps\"\nkind = \"metric\"\nmetric = \"steps\"\n\
              direction = \"lower\"\n\n\
-             [[implementation]]\nname = \"metered\"\nprotocol = \"kink-implementation/3\"\n\
+             [[implementation]]\nname = \"metered\"\n\
              command = [\"sh\", \"metered.sh\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
              views = [{{ name = \"whole\", required = true }}, {{ name = \"accepts\", kind = \
              \"accepts\", required = true }}, {{ projection = \"steps\" }}]\n"
@@ -1225,8 +1226,9 @@ fn a_third_protocol_answer_with_no_trace_view_states_no_observations() {
         .collect::<Vec<_>>();
     assert_eq!(requests.len(), 2, "{requests:#?}");
     for request in &requests {
-        assert_eq!(request["protocol"], "kink-implementation/3", "{request:#}");
+        assert_eq!(request["protocol"], "kink-implementation/5", "{request:#}");
         assert_eq!(request.get("observe"), None, "{request:#}");
+        assert_eq!(request.get("program"), None, "{request:#}");
     }
     let rows = document["rows"]
         .as_array()

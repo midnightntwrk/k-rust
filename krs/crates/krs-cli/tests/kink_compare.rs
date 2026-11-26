@@ -13,9 +13,9 @@
 //! `both` adds 2 to `acc` and 1 to `n` (two cells differ), `wrong-end` swaps `stopped` and `final`,
 //! `could-not-apply` declines every program, `omit` leaves `acc` out of its answer, `crash` exits
 //! 3, `garbage` prints no JSON, `sleep` never answers, and `metered` answers as `equal` does and
-//! states the ticks it took as the metric `ticks` (`kink-implementation/3`). Its second argument, when given, is a
-//! file it appends each request to. It never states the computation cell `k`, which each
-//! declaration omits.
+//! states the ticks it took as the metric `ticks`. Its second argument, when given, is a file it
+//! appends each request to. It never states the computation cell `k`, which each declaration
+//! omits.
 
 #![cfg(feature = "kink")]
 
@@ -408,16 +408,17 @@ fn assert_failures(document: &Value) {
     assert_eq!(slow["failure"]["kind"], "timeout", "{slow:#}");
 }
 
-/// The start's request: the program, its inputs as typed values, the stop's count and the
-/// definition's start; and the identity's digest.
+/// The start's request: its inputs as typed values (it names no program), the stop's count and
+/// the definition's start; and the identity's digest.
 fn assert_start_request(package: &Package, document: &Value) {
     let requests = fs::read_to_string(package.directory.path().join("kink/requests.log")).unwrap();
     let request: Value = requests
         .lines()
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .find(|request| request["program"] == PROGRAMS[1])
+        .find(|request| request["inputs"] == json!({"n": 5}))
         .unwrap();
-    assert_eq!(request["protocol"], "kink-implementation/1");
+    assert_eq!(request["protocol"], "kink-implementation/5");
+    assert_eq!(request.get("program"), None, "{request:#}");
     assert_eq!(request["inputs"], json!({"n": 5}), "{request:#}");
     assert_eq!(request["stop"], json!({"count": 3}), "{request:#}");
     assert_eq!(request["start"]["n"], 5, "{request:#}");
@@ -449,7 +450,8 @@ fn each_implementation_is_compared_under_each_view() {
     assert_status(&output, 2);
     let document = json_of(&output);
     assert_eq!(document["schema"], "kink-flow-compare", "{document:#}");
-    assert_eq!(document["protocol"], "kink-implementation/1");
+    assert_eq!(document["evidence"], "testing", "{document:#}");
+    assert_eq!(document.get("protocol"), None, "{document:#}");
     assert_eq!(
         document["programs"].as_array().map(|programs| programs
             .iter()
@@ -892,10 +894,7 @@ fn the_verdicts_are_the_corpus_records_compare_section() {
         .strip_prefix(&format!("{other}\n"))
         .unwrap_or_else(|| panic!("the other sections are kept byte for byte:\n{written}"));
     assert!(section.starts_with("[compare]\n"), "{section}");
-    assert!(
-        section.contains("protocols = [\"kink-implementation/1\"]\n"),
-        "{section}"
-    );
+    assert!(!section.contains("protocol"), "{section}");
     let rows = section
         .lines()
         .filter(|line| *line == "[[compare.verdict]]")
@@ -1305,9 +1304,9 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
         corpus,
         "[[projection]]\nname = \"default\"\n\n[[projection]]\nname = \"ticks\"\nkind = \"metric\"\nmetric = \"ticks\"\ndirection = \
          \"lower\"\nmax_regression = { absolute = 0 }\n\n[[implementation]]\nname = \"metered\"\n\
-         command = [\"sh\", \"fake.sh\", \"metered\"]\ngiven = \"inputs\"\nprotocol = \
-         \"kink-implementation/3\"\nomits = [\"k\"]\nviews = [{ projection = \"ticks\", required = \
-         true }, { name = \"whole\", required = true }]\n\n",
+         command = [\"sh\", \"fake.sh\", \"metered\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+         views = [{ projection = \"ticks\", required = true }, { name = \"whole\", required = \
+         true }]\n\n",
         &[("a", 2), ("b", 5), ("z", 0)],
     );
     let kink = |verb: &str, arguments: &[&str]| {
