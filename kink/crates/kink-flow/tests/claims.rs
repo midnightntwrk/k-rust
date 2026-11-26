@@ -682,3 +682,178 @@ fn a_lock_records_and_checks_the_pairs() {
     let section = fs::read_to_string(&lock).unwrap();
     assert!(!section.contains("compare.pair"), "{section}");
 }
+
+/// `compare` on `dir`'s flow whose `[budget]` cuts the definition's run of `seen` (three steps)
+/// before it ends: the definition has no end there.
+fn compare_cut(dir: &Path, implementations: &str) -> (Value, u8) {
+    let head = format!("{HEAD}[budget]\nmax_depth = 1\n\n");
+    fs::write(dir.join("FLOW.toml"), format!("{head}{implementations}")).unwrap();
+    let command = FlowCommand::parse("compare", CommandFiles::default(), &[]).unwrap();
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    dispatch(manifest, command, FrontEnd::default()).expect("the command's thread does not panic")
+}
+
+/// Every pair verdict of `program` under `view`, as `[implementation, agrees_with, verdict]`, in
+/// the document's order.
+fn pairs_of(document: &Value, program: &str, view: &str) -> Value {
+    document["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .filter(|pair| pair["program"] == program && pair["view"] == view)
+        .map(|pair| json!([pair["implementation"], pair["agrees_with"], pair["verdict"]]))
+        .collect()
+}
+
+/// M2a: `agrees_with` names several implementations as an array, so the pairs of N
+/// implementations each compared with each other are declared; a pair declared from both sides is
+/// one pair. A declaration of one name keeps the string it had in the document.
+///
+/// A pair reads no side of the definition, so it is compared where the definition's run has no
+/// end (here cut by `[budget]`): each implementation in a pair is asked there, its view rows stay
+/// the definition's `not-compared` as they were, and its answer is the pair's side. An
+/// implementation in no pair is not asked there, as before.
+#[test]
+fn pairs_of_several_implementations_are_compared_where_the_definition_has_no_end() {
+    let dir = scratch("pair-matrix");
+    let other = Answers {
+        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
+        ..RIGHT
+    };
+    let flow = format!(
+        "{}{}{}{}",
+        implementation(&dir, "a", RIGHT, "agrees_with = [\"b\", \"c\"]\n"),
+        implementation(&dir, "b", RIGHT, "agrees_with = [\"c\", \"a\"]\n"),
+        implementation(&dir, "c", other, ""),
+        implementation(&dir, "lone", RIGHT, ""),
+    );
+    let (document, _) = compare_cut(&dir, &flow);
+    // The definition has no end on `seen`: every row's view says so, as without a pair.
+    for name in ["a", "b", "c", "lone"] {
+        let out = entry(&document, name, "seen", "out");
+        assert_eq!(
+            json!([out["verdict"], out["reason"]]),
+            json!(["not-compared", "definition"]),
+            "{document:#}"
+        );
+    }
+    let row = |name: &str| {
+        document["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["implementation"] == name && row["program"] == "seen")
+            .unwrap()
+            .clone()
+    };
+    assert!(row("a")["answer"].is_object(), "{document:#}");
+    assert!(row("c")["answer"].is_object(), "{document:#}");
+    assert!(row("lone")["answer"].is_null(), "{document:#}");
+    assert!(row("lone")["request_sha256"].is_null(), "{document:#}");
+    // Three pairs, each once, compared on `seen` by the answers alone.
+    assert_eq!(
+        pairs_of(&document, "seen", "out"),
+        json!([
+            ["a", "b", "agree"],
+            ["a", "c", "disagree"],
+            ["b", "c", "disagree"]
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        pairs_of(&document, "seen", "accepts"),
+        json!([
+            ["a", "b", "agree"],
+            ["a", "c", "agree"],
+            ["b", "c", "agree"]
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        document["implementations"][0]["agrees_with"],
+        json!(["b", "c"])
+    );
+    let (one, _) = compare(
+        &dir,
+        &format!(
+            "{}{}",
+            implementation(&dir, "a", RIGHT, "agrees_with = \"b\"\n"),
+            implementation(&dir, "b", RIGHT, "")
+        ),
+        &[],
+    );
+    assert_eq!(one["implementations"][0]["agrees_with"], json!("b"));
+}
+
+/// M2a: where the definition has no end, a pair one of whose sides spends its own budget
+/// (`exhausted`) is `not-compared` (`no-answer`), never `agree`, and so is a pair both of whose
+/// sides do.
+#[test]
+fn a_pair_with_an_exhausted_side_is_not_compared_where_the_definition_has_no_end() {
+    let dir = scratch("pair-exhausted");
+    let exhausted = Answers {
+        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
+        ..RIGHT
+    };
+    for (first, second) in [(RIGHT, exhausted), (exhausted, exhausted)] {
+        let flow = format!(
+            "{}{}",
+            implementation(&dir, "a", first, "agrees_with = [\"b\"]\n"),
+            implementation(&dir, "b", second, "")
+        );
+        let (document, _) = compare_cut(&dir, &flow);
+        for view in ["accepts", "out"] {
+            assert_eq!(
+                pair(&document, "seen", view),
+                json!(["not-compared", null, "no-answer"]),
+                "{document:#}"
+            );
+        }
+        let failed = document["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["implementation"] == "b" && row["program"] == "seen")
+            .unwrap();
+        assert_eq!(failed["failure"]["kind"], "exhausted", "{document:#}");
+        assert_eq!(
+            entry(&document, "b", "seen", "out")["reason"],
+            "definition",
+            "{document:#}"
+        );
+    }
+}
+
+/// M2a: an array `agrees_with` names each implementation once, each another implementation of
+/// the flow, and at least one; each mistake refuses the manifest at the item.
+#[test]
+fn an_agrees_with_array_names_other_implementations_once() {
+    let dir = scratch("pair-array-errors");
+    let b = implementation(&dir, "b", RIGHT, "");
+    for (keys, expected) in [
+        (
+            "agrees_with = []\n",
+            "implementation[0].agrees_with: names no implementation",
+        ),
+        (
+            "agrees_with = [\"b\", \"b\"]\n",
+            "implementation[0].agrees_with[1]: `b` is named twice",
+        ),
+        (
+            "agrees_with = [\"b\", \"a\"]\n",
+            "implementation[0].agrees_with[1]: `a` is this implementation",
+        ),
+        (
+            "agrees_with = [\"b\", \"z\"]\n",
+            "implementation[0].agrees_with[1]: `z` is no implementation of the flow",
+        ),
+        (
+            "agrees_with = [\"b\", 3]\n",
+            "implementation[0].agrees_with[1]: expected a string",
+        ),
+    ] {
+        let flow = format!("{}{b}", implementation(&dir, "a", RIGHT, keys));
+        let error = refused(&dir, &flow);
+        assert!(error.starts_with(expected), "{error}");
+    }
+}

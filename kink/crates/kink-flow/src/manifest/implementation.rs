@@ -77,9 +77,10 @@ pub struct ImplementationSection {
     /// differ from the definition under one of its views, each with the reason
     /// ([`DifferenceSection`]), in the order written; empty: none.
     pub differences: Vec<DifferenceSection>,
-    /// `agrees_with`: the other implementation of the flow the declaration says computes the
-    /// same function (`crate::compare`, "Pairs"); `None`: no such claim.
-    pub agrees_with: Option<String>,
+    /// `agrees_with`: the other implementations of the flow the declaration says compute the
+    /// same function as it (`crate::compare`, "Pairs"), in the order written, each once; a
+    /// string names one, an array several; empty: no such claim.
+    pub agrees_with: Vec<String>,
 }
 
 /// One `[[implementation.difference]]`: the implementation's answer on `program` is declared to
@@ -309,8 +310,12 @@ impl ImplementationSection {
                 .map(DifferenceSection::value)
                 .collect();
         }
-        if let Some(other) = &self.agrees_with {
-            value["agrees_with"] = serde_json::json!(other);
+        // One name is the string it was before the key took an array, so a declaration of one
+        // pair has the value it had.
+        match self.agrees_with.as_slice() {
+            [] => {}
+            [other] => value["agrees_with"] = serde_json::json!(other),
+            others => value["agrees_with"] = serde_json::json!(others),
         }
         value
     }
@@ -674,7 +679,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             ));
         }
     };
-    let agrees_with = optional_string(entry, prefix, "agrees_with")?;
+    let agrees_with = agrees_with(entry, prefix)?;
     Ok(ImplementationSection {
         name,
         protocol,
@@ -963,6 +968,38 @@ pub fn paired_views<'a>(
         .collect()
 }
 
+/// `agrees_with` as written: a string names one implementation, an array of strings several,
+/// each once; absent, none. An empty array names nothing, which is a mistake as a claim that
+/// compares nothing is ([`claims_hold`]).
+fn agrees_with(entry: &Table, prefix: &str) -> Result<Vec<String>, ManifestError> {
+    let key = join(prefix, "agrees_with");
+    let Some(value) = entry.get("agrees_with") else {
+        return Ok(Vec::new());
+    };
+    let Value::Array(items) = value else {
+        return Ok(vec![super::string(value, &key)?]);
+    };
+    if items.is_empty() {
+        return Err(ManifestError::new(
+            key,
+            "names no implementation: name one as a string, several as an array, or leave the \
+             key out",
+        ));
+    }
+    let mut names: Vec<String> = Vec::with_capacity(items.len());
+    for (position, item) in items.iter().enumerate() {
+        let name = super::string(item, &format!("{key}[{position}]"))?;
+        if let Some(first) = names.iter().position(|other| *other == name) {
+            return Err(ManifestError::new(
+                format!("{key}[{position}]"),
+                format!("`{name}` is named twice ({key}[{first}] names it first)"),
+            ));
+        }
+        names.push(name);
+    }
+    Ok(names)
+}
+
 /// The pairs of implementations `agrees_with` declares, each once, by their indices in the
 /// declaration's order (the first declared first), in the order of their first: a pair declared
 /// on both sides is one pair.
@@ -970,16 +1007,17 @@ pub fn paired_views<'a>(
 pub fn agreement_pairs(implementations: &[ImplementationSection]) -> Vec<(usize, usize)> {
     let mut pairs = Vec::new();
     for (index, implementation) in implementations.iter().enumerate() {
-        let Some(other) = implementation.agrees_with.as_deref().and_then(|other| {
-            implementations
+        for other in &implementation.agrees_with {
+            let Some(other) = implementations
                 .iter()
-                .position(|implementation| implementation.name == other)
-        }) else {
-            continue;
-        };
-        let pair = (index.min(other), index.max(other));
-        if pair.0 != pair.1 && !pairs.contains(&pair) {
-            pairs.push(pair);
+                .position(|implementation| implementation.name == *other)
+            else {
+                continue;
+            };
+            let pair = (index.min(other), index.max(other));
+            if pair.0 != pair.1 && !pairs.contains(&pair) {
+                pairs.push(pair);
+            }
         }
     }
     pairs.sort_unstable();
@@ -987,9 +1025,10 @@ pub fn agreement_pairs(implementations: &[ImplementationSection]) -> Vec<(usize,
 }
 
 /// Every implementation's `[[implementation.difference]]` names a program of `programs` (by its
-/// id) and a view of the implementation, once per (program, view), and its `agrees_with` names
-/// another implementation of the flow, with which it shares a view a pair is compared under, each
-/// such view declared alike by both but for `required`; or the manifest is refused at the entry. A
+/// id) and a view of the implementation, once per (program, view), and each name of its
+/// `agrees_with` is another implementation of the flow, with which it shares a view a pair is
+/// compared under, each such view declared alike by both but for `required`; or the manifest is
+/// refused at the entry (at the item of an array). A
 /// claim that names nothing the flow compares is a mistake, as a domain pattern that matches no
 /// program is.
 pub(super) fn claims_hold(
@@ -1045,63 +1084,66 @@ pub(super) fn claims_hold(
                 ));
             }
         }
-        let Some(other) = &implementation.agrees_with else {
-            continue;
-        };
-        let key = join(&prefix, "agrees_with");
-        if *other == implementation.name {
-            return Err(ManifestError::new(
-                key,
-                format!(
-                    "`{other}` is this implementation: a pair is two implementations, each \
-                     compared with the other"
-                ),
-            ));
-        }
-        let Some(second) = implementations
-            .iter()
-            .find(|implementation| implementation.name == *other)
-        else {
-            return Err(ManifestError::new(
-                key,
-                format!(
-                    "`{other}` is no implementation of the flow (its implementations: {})",
-                    implementations
-                        .iter()
-                        .map(|implementation| format!("`{}`", implementation.name))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            ));
-        };
-        let shared = paired_views(implementation, second, projections);
-        if shared.is_empty() {
-            return Err(ManifestError::new(
-                key,
-                format!(
-                    "`{}` and `{other}` share no view a pair is compared under (an acceptance \
-                     or end view of one name in both, not a trace view and not one of a metric \
-                     or snapshot projection): the claim would compare nothing",
-                    implementation.name
-                ),
-            ));
-        }
-        for view in shared {
-            let theirs = second.view(&view.name).expect("a shared view");
-            let alike = ViewSection {
-                required: view.required,
-                ..theirs.clone()
+        for (position, other) in implementation.agrees_with.iter().enumerate() {
+            let key = if implementation.agrees_with.len() == 1 {
+                join(&prefix, "agrees_with")
+            } else {
+                format!("{}[{position}]", join(&prefix, "agrees_with"))
             };
-            if alike != *view {
+            if *other == implementation.name {
                 return Err(ManifestError::new(
                     key,
                     format!(
-                        "the view `{}` of `{}` and of `{other}` are declared otherwise (beyond \
-                         `required`): a pair compares the two answers under one view, so name \
-                         one projection in both, or give the views other names",
-                        view.name, implementation.name
+                        "`{other}` is this implementation: a pair is two implementations, each \
+                         compared with the other"
                     ),
                 ));
+            }
+            let Some(second) = implementations
+                .iter()
+                .find(|implementation| implementation.name == *other)
+            else {
+                return Err(ManifestError::new(
+                    key,
+                    format!(
+                        "`{other}` is no implementation of the flow (its implementations: {})",
+                        implementations
+                            .iter()
+                            .map(|implementation| format!("`{}`", implementation.name))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                ));
+            };
+            let shared = paired_views(implementation, second, projections);
+            if shared.is_empty() {
+                return Err(ManifestError::new(
+                    key,
+                    format!(
+                        "`{}` and `{other}` share no view a pair is compared under (an acceptance \
+                         or end view of one name in both, not a trace view and not one of a metric \
+                         or snapshot projection): the claim would compare nothing",
+                        implementation.name
+                    ),
+                ));
+            }
+            for view in shared {
+                let theirs = second.view(&view.name).expect("a shared view");
+                let alike = ViewSection {
+                    required: view.required,
+                    ..theirs.clone()
+                };
+                if alike != *view {
+                    return Err(ManifestError::new(
+                        key,
+                        format!(
+                            "the view `{}` of `{}` and of `{other}` are declared otherwise (beyond \
+                             `required`): a pair compares the two answers under one view, so name \
+                             one projection in both, or give the views other names",
+                            view.name, implementation.name
+                        ),
+                    ));
+                }
             }
         }
     }

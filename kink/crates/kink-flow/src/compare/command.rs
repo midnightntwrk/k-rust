@@ -705,20 +705,26 @@ fn compared_selected(
                 rows.push(out);
                 continue;
             }
-            let ends = match &definition {
-                Definition::None { class, cause } => {
-                    out["views"] = json!(definition_rows(implementation, class, cause.as_deref()));
-                    if baseline_stopped {
-                        out["clock_stopped"] = json!("baseline");
-                    }
-                    rows.push(out);
-                    continue;
-                }
-                // No trace view: nothing of the program is compared, and nothing is asked. An
-                // implementation of the first protocol is told so as it was before the second
-                // existed.
-                Definition::Prefix { cause } if shapes.is_none() => {
-                    out["views"] = if implementation.protocol().is_some_and(Protocol::has_traces) {
+            // Whether a pair (`agrees_with`) compares this implementation's answer with another's:
+            // it is then asked where the definition has no end, since a pair reads no side of
+            // the definition (`claims`, "Pairs").
+            let position = rows.len() - first;
+            let paired = pairs
+                .iter()
+                .any(|&(one, other)| one == position || other == position);
+            // Where the definition has no end, the rows of the implementation's views: they say
+            // why, and nothing is asked but for a pair, whose answer leaves these rows as they
+            // are (`held`).
+            let no_end_rows = match &definition {
+                Definition::None { class, cause } => Some(json!(definition_rows(
+                    implementation,
+                    class,
+                    cause.as_deref()
+                ))),
+                // No trace view: nothing of the program is compared. An implementation of the
+                // first protocol is told so as it was before the second existed.
+                Definition::Prefix { cause } if shapes.is_none() => Some(
+                    if implementation.protocol().is_some_and(Protocol::has_traces) {
                         json!(not_compared_rows(implementation, &no_end(implementation)))
                     } else {
                         json!(definition_rows(
@@ -726,19 +732,33 @@ fn compared_selected(
                             ResultClass::ComparablePrefix.as_str(),
                             cause.as_deref()
                         ))
-                    };
-                    if baseline_stopped {
-                        out["clock_stopped"] = json!("baseline");
-                    }
+                    },
+                ),
+                _ => None,
+            };
+            let mut held = None;
+            if let Some(views) = no_end_rows {
+                if baseline_stopped {
+                    out["clock_stopped"] = json!("baseline");
+                }
+                if !paired {
+                    out["views"] = views;
                     rows.push(out);
                     continue;
                 }
-                Definition::Prefix { .. } | Definition::Rejected { .. } => None,
+                held = Some(views);
+            }
+            let ends = match &definition {
                 Definition::Ends { ends, words, .. } => Some((ends, words)),
+                Definition::None { .. }
+                | Definition::Prefix { .. }
+                | Definition::Rejected { .. } => None,
             };
             // The channels to ask for with their positions, or why the trace views are not
             // compared on this program; `None` for an implementation without a trace view.
-            let trace = shapes.as_ref().map(|(channels, _)| {
+            // An implementation asked only for a pair is asked for no channel: nothing compares
+            // its trace views on a program whose definition has no end, or no trace.
+            let trace = shapes.as_ref().filter(|_| held.is_none()).map(|(channels, _)| {
                 if let Some(stage) = rejected_before_run {
                     return Err(NotCompared::RejectedBeforeRun(format!(
                         "the definition rejects the program before it runs (at `{}`): it has no \
@@ -814,7 +834,9 @@ fn compared_selected(
                     if matches!(reason, NotCompared::ClockStopped(_)) {
                         out["clock_stopped"] = json!("start");
                     }
-                    out["views"] = json!(not_compared_rows(implementation, &reason));
+                    out["views"] = held
+                        .take()
+                        .unwrap_or_else(|| json!(not_compared_rows(implementation, &reason)));
                     rows.push(out);
                     continue;
                 }
@@ -911,6 +933,20 @@ fn compared_selected(
                 Ok((stated, refused))
             });
             match answer {
+                // Asked only for a pair: its answer is the pair's side, its failure the row's,
+                // and its views keep the rows the definition's side gives them.
+                Err(failure) if held.is_some() => {
+                    if failure.kind == "timeout" && out["clock_stopped"].is_null() {
+                        out["clock_stopped"] = json!("implementation");
+                    }
+                    out["failure"] = failure.value();
+                    out["views"] = held.take().unwrap_or_default();
+                }
+                Ok((stated, refused)) if held.is_some() => {
+                    sides[position] = Some((stated.clone(), refused));
+                    out["answer"] = stated.value();
+                    out["views"] = held.take().unwrap_or_default();
+                }
                 Err(failure) => {
                     if failure.kind == "timeout" {
                         out["clock_stopped"] = json!("implementation");
@@ -954,8 +990,8 @@ fn compared_selected(
                     }
                 }
                 Ok((stated, refused)) => {
-                    if !pairs.is_empty() {
-                        sides[rows.len() - first] = Some((stated.clone(), refused.clone()));
+                    if paired {
+                        sides[position] = Some((stated.clone(), refused.clone()));
                     }
                     // The trace views' side: the front end's comparison of the answer's
                     // observations with the values of the definition's channels, which one

@@ -4068,7 +4068,8 @@ An `[[implementation]]` may state what it claims of its own verdicts, beside its
 [[implementation]]
 name = "kore-k"
 # ...
-agrees_with = "rust-kore"               # optional: another implementation computing the same function
+agrees_with = "rust-kore"               # optional: another implementation computing the same function,
+                                        # or an array of them: ["rust-kore", "kcore"]
 
 [[implementation.difference]]           # optional, any number
 program = "cases/c39/case.toml"         # a program of the flow, by its id
@@ -4089,6 +4090,7 @@ The document lists every entry of a selected implementation with its outcome and
 
 *A pair* (`agrees_with`) is the claim that two implementations compute the same function: for instance a semantics run through a definition of KORE beside a native implementation of KORE.
 The relation is symmetric, and a pair declared on both sides is one pair, its first the implementation declared first.
+`agrees_with` names one implementation as a string, or several as an array, each once: N implementations of one function, each compared with each other, are the N(N-1)/2 pairs their arrays name. A declaration naming one keeps the string in the document's `implementations`, an array of several is written as one.
 For every program and every view both declare that compares an answer with the definition's (an acceptance view or an end view, not a trace, metric or snapshot view), the two answers are compared with each other by the comparisons that compare an answer with the definition:
 
 - whether each accepts the program (`stopped` and `final` accept, `rejected` rejects);
@@ -4096,6 +4098,7 @@ For every program and every view both declare that compares an answer with the d
 - for an end view of two answers that accept, the end's word, then each compared cell: on a K flow each answer's text is read as an end view reads it, and one reading is matched against the other's content, in its normal form, set in the configuration its own reading completes, the other cells left out; so equal up to the AC of maps and sets and the values of functions, whichever answer comes first. A view without `compare` compares the cells both answers state.
 
 The definition's side of each comparison is a reading of the definition; a pair's is a second answer read by the same reader, and each comparison asks whether two readings are one value, which does not depend on the order.
+A pair reads no side of the definition, so it is compared where the definition gives no end to compare: a run its bounds or the clock cut, an `unknown`, a cut run without a trace view. Each implementation in a pair is asked there (for no channel), its views' rows stay the `not-compared` the definition's side gives them, and its answer is the pair's side; a failure of that run is its row's, with that failure's status, as on any program. An implementation in no pair is not asked there.
 A front end that compares no two answers' cells refuses a pair that shares an end view before anything runs (stage `implementation`, reason `unsupported-front-end`, naming the pair and the view; `check` reports it so too), so no pair is reported as compared where nothing was; a pair of acceptance views it compares. kink-flow's own front end and krs both compare two answers' cells; under krs a cell either answer `omits`, or one the corpus's ends leave out, is not compared.
 Two refusals' ends are compared by name, and two reasons where both state one:
 - on a K flow, as ground terms in their normal form (above);
@@ -4109,11 +4112,11 @@ Each (pair, program, view) has one verdict, in the document's `pairs` (`{impleme
 | `agree` | The two answers are one, on every part both state. |
 | `disagree` | They differ, first at `difference`, `{format: "kink-pair/1", at, implementation, agrees_with}`: `at` is `accepts` (each side `accepts` or `rejects`), `end` (the two words), `refused` (the two refusals) or `cell` (with `cell`, both contents as K text on one line, cut; under krs, `path` too, the place inside the cell, each side krs's rendered value). Status 1. |
 | `both-differ-from-definition` | They agree, and both are `different` from the definition there (an expected difference included): the definition's side, or both implementations, is wrong, which two independent `different` rows cannot show. Status 0: the rows carry their own. |
-| `not-compared` | `reason` says why: `no-answer` (a side's run failed, it was not asked, or it answered `could-not-apply` or `horizon`), or the reason of a comparison both sides answered that did not conclude (`undecided`, `compared-nothing`). `no-answer` is status 0, since that side's own row carries its failure's status; any other reason has a definition row's status for it (`undecided` 3, `compared-nothing` 2). |
+| `not-compared` | `reason` says why: `no-answer` (a side's run failed, `exhausted` and the clock included, it was not asked, or it answered `could-not-apply` or `horizon`), or the reason of a comparison both sides answered that did not conclude (`undecided`, `compared-nothing`). `no-answer` is status 0, since that side's own row carries its failure's status; any other reason has a definition row's status for it (`undecided` 3, `compared-nothing` 2). |
 
 A pair is compared only where `compare` runs both implementations: under `--only` naming one of them the pair is left out.
 A view outside its projection's domain is no pair's.
-`agrees_with` naming the implementation itself or no implementation of the flow, sharing no view a pair is compared under, or sharing a view of one name declared otherwise beyond `required`, refuses the manifest.
+`agrees_with` naming the implementation itself or no implementation of the flow, an empty array or one naming an implementation twice, sharing no view a pair is compared under, or sharing a view of one name declared otherwise beyond `required`, refuses the manifest.
 `summary.pairs` counts the verdicts, and `--output text` prints one line per pair verdict (`FIRST ~ SECOND PROGRAM VIEW: VERDICT`, with where the answers differ or why they are not compared) and counts them on its `verdicts:` line.
 
 ### Verdicts

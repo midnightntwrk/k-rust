@@ -124,7 +124,8 @@
 //! from the definition the corpus expects on one (program, view) (`[[implementation.difference]]`,
 //! whose `different` is then status 0 and whose `equal` a finding), and that it computes the same
 //! function as another implementation (`agrees_with`), whose two answers are then compared with
-//! each other under every view both declare, as an answer is compared with the definition.
+//! each other under every view both declare, as an answer is compared with the definition, also on
+//! a program where the definition gives no end.
 //!
 //! An implementation that declares `identity` has its answers cached
 //! ([`IMPLEMENTATION_ANSWER_VERSION`]): the protocol answer of a run that exited 0 (an answer the

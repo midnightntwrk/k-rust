@@ -22,9 +22,11 @@
 //!
 //! # Pairs
 //!
-//! `agrees_with = "<other>"` says that the two implementations compute the same function. The
-//! relation is symmetric: a pair declared on both sides is one pair, its first the implementation
-//! declared first ([`crate::manifest::agreement_pairs`]). For every program and every view both
+//! `agrees_with = "<other>"` says that the two implementations compute the same function, and
+//! `agrees_with = ["<other>", ...]` says it of each implementation named, so the implementations
+//! of one function are each paired with each other. The relation is symmetric: a pair declared on
+//! both sides is one pair, its first the implementation declared first
+//! ([`crate::manifest::agreement_pairs`]). For every program and every view both
 //! declare alike that compares an answer with the definition's (an acceptance view or an end view,
 //! [`crate::manifest::paired_views`]), the two answers are compared with each other
 //! ([`program_pairs`]) by the comparisons that compare an answer with the definition's side:
@@ -58,6 +60,11 @@
 //! anything runs ([`pair_refusal`], read by [`super::front_end_compares`], so `check` reports it
 //! too): such a pair would compare nothing there and report no difference. A pair of acceptance
 //! views compares no cell, so every front end compares it.
+//!
+//! A pair reads no side of the definition, so it is compared where the definition gives no end
+//! to compare (a run cut by its bounds or the clock, an `unknown`): each implementation in a pair
+//! is asked there, for no channel, its views' rows stay the definition's `not-compared`, and its
+//! answer is the pair's side (`super::command`). An implementation in no pair is not asked there.
 //!
 //! A pair is compared only where `compare` runs both of its implementations (`--only` selecting
 //! one leaves it out), and a view outside its projection's domain is no pair's. The lock's
@@ -760,7 +767,7 @@ mod tests {
             time_ms: None,
             views: vec![view(true)],
             differences: Vec::new(),
-            agrees_with: None,
+            agrees_with: Vec::new(),
         }
     }
 
