@@ -612,8 +612,8 @@ module KORE-NATIVE
   //   4b  m is n, and each Xi is of the sort Ai;
   //   4c  P is of sort R (that P is a valid pattern is 5 and 6);
   //   4d  every variable free in P, by name and sort, is one of the Xi.
-  // An element and a set variable are both variables. Where P's sort is not read (\mu, \nu, a
-  // string, sugar), 4c is not decided, and P's construct ticket stands (aliasBodiesCheck, 12).
+  // An element and a set variable are both variables. Where a sort in P is not read (\mu, \nu, a
+  // string, sugar), 4c is not decided: KK-VALIDITY-UNDECIDED-4C (aliasBodiesCheck, 12).
 
   syntax Bool ::= aliasesFail(Names, KoreSentences)     [function, total, symbol(aliasesFail)]
                 | aliasFails(Names, KoreSentence)        [function, total, symbol(aliasFails)]
@@ -3503,46 +3503,60 @@ module KORE-NATIVE
   // reaches does not bear. The meaning is kk:t224-all-path-alias reason (2): an alias sentence
   // defines the alias's application by := as its pattern, whose only free variables are the
   // declared ones (kore-syntax.md:270-271, 310-314), so an application denotes that pattern with
-  // the arguments in place of the left side's variables. kk:t419-alias-sentence reason (2) states
-  // the general form: g{S1, ..., Sk}(phi1, ..., phin), of the declared sort at the Si, stands for
-  // P with each Xi replaced by phii. So an application at the sort parameters Si is the right side
-  // at the instance of the declaration where each Vi is Si (every sort P writes, its variables' and
-  // binders' sorts included, replaced at once as in "sort parameters" above), with each free
-  // occurrence of each Xi replaced by phii. The arguments are not instantiated: a sort variable of
-  // the axiom stays free even where it has a parameter's name (as there).
+  // the arguments in place of the left side's variables; and kk:t480-alias-sort-instance: an
+  // application g{S1, ..., Sk}(phi1, ..., phin) of g{V1, ..., Vk} denotes the right side at the
+  // instance where each Vi is Si (every sort P writes, its variables' and binders' sorts included,
+  // replaced at once as in "sort parameters" above), with each free occurrence of each Xi replaced
+  // by phii. The arguments are not instantiated: a sort variable of the axiom stays free even
+  // where it has a parameter's name (as there).
   //
-  //   Where. Every axiom of $MODULE's scope (axiomsRead, before the axioms are classified, so that
-  //     an axiom written through an alias is classified by its meaning) and the start (startExp,
-  //     before stepFrom reads it). An alias sentence alone adds nothing to the verdict
-  //     (readSentence); an alias applied is checked as a symbol is (declSort).
-  //   An alias no application reaches does not bear: its right side's constructs are not read, only
-  //     its validity faults count (aliasBodiesCheck: kk:t417, kk:t412). Where the right side's sort
-  //     is not read (\mu, \nu, a string, sugar at its head), 4c (kk:t419) is not decided and the
-  //     text may be invalid, so the construct's ticket stands there, as before KK-ALIAS.
-  //   An applied alias's right side bears: an axiom changed by the expansion has its constructs
-  //     checked as the text's are (constructsOf), and the step meets what the start holds.
-  //   Not covered, each answered with its ticket, folded into the reader's verdict by &&C (the
-  //     lesser ticket), so the answer does not depend on the order of axioms or arguments:
-  //     KK-WAVE0-S2-ALIAS-REC      an alias applied inside its own expansion, directly or through
-  //                                another alias: what a recursive alias denotes no entry rules;
+  // Two kinds of failure (k-rust-a8's ruling, KK-ALIAS-2):
+  //   Validity, eager: a fault anywhere refuses the whole text, in validity order, read or not
+  //     (checkModules: an alias's right side counts for kk:t417, kk:t412 and kk:t419 whether or not
+  //     it is applied). Where a sort in the right side is not read (\mu, \nu, a string, sugar), 4c
+  //     (kk:t419) is not decided and the text may be invalid: KK-VALIDITY-UNDECIDED-4C, whether
+  //     or not the alias is applied (aliasBodiesCheck). An alias sentence alone adds nothing else
+  //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
+  //   kore.k's expansion limits, lazy: met only in the axioms a run reads and in the start.
   //     KK-WAVE0-S2-ALIAS-CAPTURE  a binder of the right side binds a name free in an argument, so
-  //                                the replacement could capture it; no renaming is ruled here, and
+  //                                the replacement could capture it; no renaming is done here, and
   //                                the test is conservative (any binder of such a name, in the
   //                                right side being instantiated);
   //     KK-WAVE0-S2-ALIAS          an alias at the head of \left-assoc or \right-assoc, sugar no
   //                                reader here expands (ticketAlias, section 10).
+  //     Where. Every axiom of $MODULE's scope is expanded (axiomsRead, before the axioms are
+  //     classified, so that an axiom written through an alias is classified by its meaning), and
+  //     the start (startExp, before stepFrom reads it). An axiom whose expansion stops has no known
+  //     meaning, so it is shown unread only by what it writes: a rewrite axiom written
+  //     \rewrites{S'}(..), S' with no sort variable, is a rule at S' (kk:t02-step-successors (2)),
+  //     and where S' is not the start's sort it is no rule and no competitor of the run; it is left
+  //     out and its ticket does not bear (lazyRead). Any other stopped axiom bears: one whose head
+  //     is an alias may be a rule at the start's sort, and a stated axiom may be an equation or a
+  //     fact the run reads (an over-approximation: an unsupported answer, never a wrong end). The
+  //     start bears always.
+  //   KK-WAVE0-S2-ALIAS-REC: an alias applied inside its own expansion, directly or through
+  //     another alias. The text is valid (kk:t417 (2): the alias is declared in scope where its
+  //     right side applies it), and what such an application denotes is kk:t481-recursive-alias's
+  //     open point. Under its reading undefined an axiom applying it gives no theory, under
+  //     least-fixpoint a theory, so it bears wherever an axiom of $MODULE's scope applies it, read
+  //     or not; a recursive alias that no axiom applies changes no axiom under either reading and
+  //     does not bear. A stopped axiom's ticket may hide its recursion (a lesser ticket met first),
+  //     so recursion is decided from the right sides alone (recReached).
+  //   Each ticket that bears is folded into the reader's verdict by &&C (the lesser ticket), so the
+  //   answer does not depend on the order of axioms or arguments.
   //   An application with another number of sort parameters or arguments than its declaration is
   //     refused before the theory is read (kk:t412: declSort, instSort, argCount), and at the start
   //     answers KK-WAVE0-L2 as before (startExp leaves a start with a validity fault as written, and
   //     sortChecked answers it). The expansion's own case for it is ticketUnbuilt, which no valid
   //     text reaches.
-  //   Over-approximation: every axiom of the scope is expanded, also one no run reads, so a failing
-  //     expansion there answers its ticket though no run reaches it: an unsupported answer, never a
-  //     wrong end.
   syntax String ::= ticketAliasRec()     [function, total, symbol(ticketAliasRec)]       // a recursive alias applied
                   | ticketAliasCapture() [function, total, symbol(ticketAliasCapture)]   // a binder of the right side over an argument's free name
+                  | ticketValidity4c()   [function, total, symbol(ticketValidity4c)]     // 4c undecided: a sort of an alias's right side not read
   rule ticketAliasRec()     => "KK-WAVE0-S2-ALIAS-REC"
   rule ticketAliasCapture() => "KK-WAVE0-S2-ALIAS-CAPTURE"
+  // Named outside the KK-WAVE0 family, so that by String order (&&C) it comes before every
+  // construct ticket: a text whose validity is undecided may have no theory to read constructs of.
+  rule ticketValidity4c()   => "KK-VALIDITY-UNDECIDED-4C"
 
   // The alias definitions in scope, by name: the declared sort parameters, the left side's
   // variables and the right side.
@@ -3554,7 +3568,8 @@ module KORE-NATIVE
   rule aliasDefs(ListItem(_) L) => aliasDefs(L) [owise]
 
   // The validity of a module's patterns (checkModuleSig): every axiom's and claim's as before, and
-  // each alias's right side for its validity faults alone, unless its sort is not read.
+  // each alias's right side for its validity alone: a fault refuses, and a sort in it not read (a
+  // construct's ticket there) leaves 4c undecided, KK-VALIDITY-UNDECIDED-4C, applied or not.
   syntax List ::= axiomPatternsOf(KoreSentences) [function, total, symbol(axiomPatternsOf)]
   rule axiomPatternsOf(.KoreSentences) => .List
   rule axiomPatternsOf(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs Ss:KoreSentences)
@@ -3565,54 +3580,121 @@ module KORE-NATIVE
 
   syntax Check ::= aliasBodiesCheck(Names, KoreSentences) [function, total, symbol(aliasBodiesCheck)]
                  | bodyCheck(SortOf)                      [function, total, symbol(bodyCheck)]
-                 | faultsOnly(Check)                      [function, total, symbol(faultsOnly)]
+                 | validity4c(Check)                      [function, total, symbol(validity4c)]
                  | constructsOf(Check)                    [function, total, symbol(constructsOf)]
   rule aliasBodiesCheck(_, .KoreSentences) => pass
   rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences)
     => bodyCheck(sortOf(Ns, P)) &&C aliasBodiesCheck(Ns, Ss)
   rule aliasBodiesCheck(Ns, _:KoreSentence Ss:KoreSentences) => aliasBodiesCheck(Ns, Ss) [owise]
-  rule bodyCheck(sorted(_, C)) => faultsOnly(C)
-  rule bodyCheck(unsorted(C)) => C
-  rule faultsOnly(partial(_)) => pass
-  rule faultsOnly(C) => C [owise]
+  rule bodyCheck(sorted(_, C)) => validity4c(C)
+  rule bodyCheck(unsorted(C)) => validity4c(C &&C partial(ticketValidity4c()))   // P's own sort not read
+  rule validity4c(partial(_)) => partial(ticketValidity4c())
+  rule validity4c(C) => C [owise]
   // An expanded pattern of a valid text is valid (each argument is of its parameter's sort at the
   // instance); a fault there is no case any rule builds.
   rule constructsOf(undeclared) => partial(ticketUnbuilt())
   rule constructsOf(ill) => partial(ticketUnbuilt())
   rule constructsOf(C) => C [owise]
 
-  // The axioms of $MODULE's scope with every alias application read (judge), and the verdict on
-  // what the expansion met; a text with no alias in scope is read as before.
-  syntax AxExp ::= axExp(List, Check) [symbol(axExp)]
-  syntax AxExp ::= axiomsRead(Names, Map, List)                [function, total, symbol(axiomsRead)]
-                 | expandAxioms(Names, Map, List, List, Check) [function, total, symbol(expandAxioms)]   // .., the axioms left, those read
-                 | axiomRead(Names, Map, KoreSentence, Exp, List, List, Check) [function, total, symbol(axiomRead)]
-  rule axiomsRead(_, Ad, Ax) => axExp(Ax, pass) requires Ad ==K .Map
-  rule axiomsRead(Ns, Ad, Ax) => expandAxioms(Ns, Ad, Ax, .List, pass) requires Ad =/=K .Map
-  rule expandAxioms(_, _, .List, D, C) => axExp(D, C)
-  rule expandAxioms(Ns, Ad, ListItem(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs) L, D, C)
-    => axiomRead(Ns, Ad, axiom { Vs } P As, expand(Ad, .Set, .Map, .Map, .Set, P), L, D, C)
-  rule expandAxioms(Ns, Ad, ListItem(S) L, D, C) => expandAxioms(Ns, Ad, L, D ListItem(S), C) [owise]
-  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expd(Q:KorePattern), L, D, C)
-    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } Q As), C)
+  // The axioms of $MODULE's scope with every alias application read (judge), the verdict on what
+  // the expansion met that bears whatever the run reads, and the stopped rewrite axioms whose
+  // tickets bear only where the run reads them (lazyStop); a text with no alias in scope is read as
+  // before.
+  syntax LazyStop ::= lazyStop(KoreSort, String) [symbol(lazyStop)]   // a rule's written sort, its ticket
+  syntax AxExp ::= axExp(List, Check, List) [symbol(axExp)]
+  syntax AxExp ::= axiomsRead(Names, Map, List)                      [function, total, symbol(axiomsRead)]
+                 | expandAxioms(Names, Map, List, List, Check, List) [function, total, symbol(expandAxioms)]   // .., the axioms left, those read, .., the lazy stops
+                 | axiomRead(Names, Map, KoreSentence, Exp, List, List, Check, List) [function, total, symbol(axiomRead)]
+  rule axiomsRead(_, Ad, Ax) => axExp(Ax, pass, .List) requires Ad ==K .Map
+  rule axiomsRead(Ns, Ad, Ax) => expandAxioms(Ns, Ad, Ax, .List, pass, .List) requires Ad =/=K .Map
+  rule expandAxioms(_, _, .List, D, C, Z) => axExp(D, C, Z)
+  rule expandAxioms(Ns, Ad, ListItem(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs) L, D, C, Z)
+    => axiomRead(Ns, Ad, axiom { Vs } P As, expand(Ad, .Set, .Map, .Map, .Set, P), L, D, C, Z)
+  rule expandAxioms(Ns, Ad, ListItem(S) L, D, C, Z) => expandAxioms(Ns, Ad, L, D ListItem(S), C, Z) [owise]
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expd(Q:KorePattern), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } Q As), C, Z)
     requires Q ==K P
-  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expd(Q:KorePattern), L, D, C)
-    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } Q As), C &&C constructsOf(checkAny(Ns, Q)))
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expd(Q:KorePattern), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } Q As), C &&C constructsOf(checkAny(Ns, Q)), Z)
     requires Q =/=K P
-  rule axiomRead(Ns, Ad, S:KoreSentence, expStop(T), L, D, C) => expandAxioms(Ns, Ad, L, D ListItem(S), C &&C partial(T))
-  rule axiomRead(Ns, Ad, S:KoreSentence, _, L, D, C) => expandAxioms(Ns, Ad, L, D ListItem(S), C) [owise]
+  // A stopped axiom: a recursive alias reached bears (t481); else a written rewrite axiom at a sort
+  // with no sort variable is left out, its ticket lazy; else the ticket bears.
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(_), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(ticketAliasRec()), Z)
+    requires recReached(Ad, P)
+  rule axiomRead(Ns, Ad, axiom { _:KoreSortVars } \rewrites { S:KoreSort } ( P1:KorePattern , P2:KorePattern ) _:KoreAttrs, expStop(T), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D, C, Z ListItem(lazyStop(S, T)))
+    requires sortVarsOf(S) ==K .Set
+     andBool notBool recReached(Ad, \rewrites { S } ( P1 , P2 ))
+  rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(T), L, D, C, Z)
+    => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(T), Z)
+    requires notBool recReached(Ad, P) andBool notBool lazyForm(P)
+  rule axiomRead(Ns, Ad, S:KoreSentence, _, L, D, C, Z) => expandAxioms(Ns, Ad, L, D ListItem(S), C, Z) [owise]
+  syntax Bool ::= lazyForm(KorePattern) [function, total, symbol(lazyForm)]
+  rule lazyForm(\rewrites { S:KoreSort } ( _:KorePattern , _:KorePattern )) => sortVarsOf(S) ==K .Set
+  rule lazyForm(_) => false [owise]
 
   // Then the start, where it has no validity fault (one that has is answered by sortChecked, as
-  // before); then the verdict, as before KK-ALIAS.
-  syntax KItem ::= aliasRead(AxExp, Check, Map) [symbol(aliasRead)]
-                 | startRead(Exp, Check, List)  [symbol(startRead)]
-  rule <k> aliasRead(axExp(Ax, Cx), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax) </k>
+  // before); then the verdict, as before KK-ALIAS, with the lazy stops the run reads.
+  syntax KItem ::= aliasRead(AxExp, Check, Map)       [symbol(aliasRead)]
+                 | startRead(Exp, Check, List, List)  [symbol(startRead)]
+  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expd(P:KorePattern), C, Ax) => verdict(C, Ax) </k>
+  rule <k> startRead(expd(P:KorePattern), C, Ax, Z) => verdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax) </k>
        <start> _ => P </start>
-  rule <k> startRead(expStop(T), C, Ax) => verdict(C &&C partial(T), Ax) </k>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+  rule <k> startRead(expStop(T), C, Ax, _) => verdict(C &&C partial(T), Ax) </k>
+
+  // The lazy stops the run reads: those at the start's sort S, the one sort of every term the step
+  // reaches, where the rules of S are read (prepare, t02 (2)). A start whose sort is not read, or
+  // that has a validity fault, leaves the rules' reading unknown here: every stop bears.
+  syntax Check ::= lazyRead(SortOf, List) [function, total, symbol(lazyRead)]
+                 | stopsAt(KoreSort, List) [function, total, symbol(stopsAt)]
+                 | stopsAll(List)          [function, total, symbol(stopsAll)]
+  rule lazyRead(sorted(S:KoreSort, C), Z) => stopsAt(S, Z) requires notBool faulty(C)
+  rule lazyRead(_, Z) => stopsAll(Z) [owise]
+  rule stopsAt(_, .List) => pass
+  rule stopsAt(S:KoreSort, ListItem(lazyStop(S2:KoreSort, T)) Z) => partial(T) &&C stopsAt(S, Z) requires S2 ==K S
+  rule stopsAt(S:KoreSort, ListItem(_) Z) => stopsAt(S, Z) [owise]
+  rule stopsAll(.List) => pass
+  rule stopsAll(ListItem(lazyStop(_, T)) Z) => partial(T) &&C stopsAll(Z)
+  rule stopsAll(ListItem(_) Z) => stopsAll(Z) [owise]
+
+  // Recursion from the right sides alone: an alias reached from P (applied in P, or in the right
+  // side of one reached; at the head of sugar too) that is reached again from its own right side.
+  // The graph is finite, so the walk ends; an expansion of P is endless exactly where this holds.
+  syntax List ::= appliedIn(Map, KorePattern)       [function, total, symbol(appliedIn)]   // KoreSymbolId items
+                | appliedAll(Map, List)             [function, total, symbol(appliedAll)]
+                | aliasHere(Map, KoreSymbolId)      [function, total, symbol(aliasHere)]
+                | rightApplied(Map, KoreSymbolId)   [function, total, symbol(rightApplied)]
+                | defApplied(Map, AliasDef)         [function, total, symbol(defApplied)]
+                | reach(Map, List, Set, List)       [function, total, symbol(reach)]       // .., to visit, seen, reached in order
+  syntax Bool ::= recReached(Map, KorePattern)      [function, total, symbol(recReached)]
+                | recAmong(Map, List)               [function, total, symbol(recAmong)]
+  rule appliedIn(Ad, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, \left-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, \right-assoc { } ( `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) )) => aliasHere(Ad, F) appliedAll(Ad, patList(Ps))
+  rule appliedIn(Ad, P:KorePattern) => appliedAll(Ad, subPatterns(P)) [owise]
+  rule appliedAll(_, .List) => .List
+  rule appliedAll(Ad, ListItem(P:KorePattern) L) => appliedIn(Ad, P) appliedAll(Ad, L)
+  rule appliedAll(Ad, ListItem(_) L) => appliedAll(Ad, L) [owise]
+  rule aliasHere(Ad, F:KoreSymbolId) => ListItem(F) requires F in_keys(Ad)
+  rule aliasHere(Ad, F:KoreSymbolId) => .List requires notBool F in_keys(Ad)
+  rule rightApplied(Ad, F:KoreSymbolId) => defApplied(Ad, {Ad[F]}:>AliasDef) requires F in_keys(Ad)
+  rule rightApplied(Ad, F:KoreSymbolId) => .List requires notBool F in_keys(Ad)
+  rule defApplied(Ad, aliasDef(_, _, P:KorePattern)) => appliedIn(Ad, P)
+  rule reach(_, .List, _, Out) => Out
+  rule reach(Ad, ListItem(F) Ws, Sn, Out) => reach(Ad, Ws, Sn, Out) requires F in Sn
+  rule reach(Ad, ListItem(F:KoreSymbolId) Ws, Sn, Out) => reach(Ad, Ws rightApplied(Ad, F), Sn SetItem(F), Out ListItem(F))
+    requires notBool F in Sn
+  rule reach(Ad, ListItem(_) Ws, Sn, Out) => reach(Ad, Ws, Sn, Out) [owise]
+  rule recReached(Ad, P:KorePattern) => recAmong(Ad, reach(Ad, appliedIn(Ad, P), .Set, .List))
+  rule recAmong(_, .List) => false
+  rule recAmong(Ad, ListItem(F:KoreSymbolId) L) => F in listSet(reach(Ad, rightApplied(Ad, F), .Set, .List)) orBool recAmong(Ad, L)
+  rule recAmong(Ad, ListItem(_) L) => recAmong(Ad, L) [owise]
 
   syntax Exp ::= startExp(Names, Map, KorePattern) [function, total, symbol(startExp)]
   syntax Bool ::= faulty(Check) [function, total, symbol(faulty)]

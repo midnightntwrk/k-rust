@@ -1,5 +1,5 @@
 []
-module C47-ALIAS-APPLIED
+module C91-ALIAS-APPLIED
   sort SortS{} []
   symbol Lbla{}() : SortS{} []
   symbol Lblb{}() : SortS{} []
