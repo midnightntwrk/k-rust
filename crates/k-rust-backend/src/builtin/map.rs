@@ -40,6 +40,7 @@ use crate::{
     matching::SortGraph,
     term::{Items, MapDefinition, Term, TermKind, chunked::Item},
 };
+use k_rust_kore::names::BuiltinSort;
 
 pub(super) fn evaluate(
     hook: &str,
@@ -161,14 +162,17 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
 ///
 /// A map of two or more bindings has two or more keys wherever it is defined (map concatenation
 /// binds each key once), and which of them the hook gives is not a consequence of the definition
-/// (kk:t206-collection-order-choice (3)): a strict execution stops where it would take it
-/// (`super::choice_among_several`). k-rust's choice is the key `keys_list` lists first, the first of the map's stored entries
-/// (`ordered_entries`), so the two hooks agree. With every key constructor-like and no rest, the
-/// stored order is the order of the keys' values (domain values are canonical), so the choice is
-/// a function of the map, as the `function` declaration requires. Only an execution takes it:
-/// elsewhere the application is a defined value left unevaluated (`super::implementation_chosen`).
-/// A key that is not constructor-like, or an opaque rest, may put another key first in an
-/// instance, so the application waits. The first entry is one descent of the tree, `O(log n)`.
+/// (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
+/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: a
+/// strict run stops; a default-mode run takes `value-order` at `KItem` keys and records it). The
+/// evaluator's choice is the key `keys_list` lists first, the first of the map's stored entries
+/// (`ordered_entries`), so the two hooks agree: the least key in k-rust's term order. With every
+/// key constructor-like and no rest, the stored order is an order of the keys' values (domain
+/// values are canonical), so the choice is a function of the map, as the `function` declaration
+/// requires. Outside an execution the application is a defined value left unevaluated
+/// (`super::implementation_chosen`). A key that is not constructor-like, or an opaque rest, may
+/// put another key first in an instance, so the evaluator waits. The first entry is one descent
+/// of the tree, `O(log n)`.
 fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("MAP.choice", arguments, 1)?;
     let TermKind::Map { entries, rest, .. } = arguments[0].kind() else {
@@ -678,6 +682,35 @@ fn ordered_entries(map: &Term) -> Option<(&MapDefinition, &Items<(Term, Term)>)>
 /// definition leaves open (`super::implementation_chosen`).
 pub(super) fn lists_several_items(arguments: &[Term]) -> bool {
     matches!(arguments, [map] if ordered_entries(map).is_some_and(|(_, entries)| entries.len() >= 2))
+}
+
+/// Where `choice`, `keys_list` and `values` of `arguments` depend on collection-member-order
+/// (kk:t451-collection-member-order, `super::member_order`): a map that stores two or more
+/// bindings, whose stored order is a value order on `KItem` keys exactly when it is a closed map
+/// of constructor-like keys (`ordered_entries`) whose key sort is `KItem` (a cell collection's
+/// keys are of a cell sort).
+pub(super) fn member_order_site(arguments: &[Term]) -> Option<super::MemberOrder> {
+    let [map] = arguments else {
+        return None;
+    };
+    let TermKind::Map {
+        definition,
+        entries,
+        ..
+    } = map.kind()
+    else {
+        return None;
+    };
+    if entries.len() < 2 {
+        return None;
+    }
+    Some(
+        if definition.key_sort.is_builtin(BuiltinSort::KItem) && ordered_entries(map).is_some() {
+            super::MemberOrder::ValueOrder
+        } else {
+            super::MemberOrder::Elsewhere
+        },
+    )
 }
 
 fn keys_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {

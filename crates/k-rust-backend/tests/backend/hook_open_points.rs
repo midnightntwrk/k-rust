@@ -747,62 +747,269 @@ fn a_choice_of_an_empty_collection_is_the_point_collection_order_and_choice() {
     }
 }
 
-/// kk:t206-collection-order-choice (3): the member `choice` gives at a collection of two or more
-/// is the same point, of which the default `empty-no-value` states nothing. Where an execution
-/// takes the member (`EvaluationMode::Execution`), a strict run stops there, taking no reading,
-/// and a default-mode run takes the member the evaluator chooses, the implementation-chosen
-/// first stored item, recording no reading, since none is taken. A `Proof` run leaves the
-/// application unevaluated as a defined value in both modes, which holds in every reading, so it
-/// does not stop. At one item the member is determined, in both modes.
+/// The listing hooks over `SCALARS`' `Set` and `Map`, KItem constructors over `Int` for
+/// elements that are not constructor-like, a start holding a `Set` for an opaque rest, and a map
+/// sort whose keys and a `SET.Set` sort whose elements are `Int`, not `KItem`.
+const MEMBER_ORDER: &str = r#"
+  hooked-symbol setToList{}(SortSet{}) : SortList{} [function{}(), total{}(), hook{}("SET.set2list")]
+  hooked-symbol keysList{}(SortMap{}) : SortList{} [function{}(), hook{}("MAP.keys_list")]
+  hooked-symbol valuesMap{}(SortMap{}) : SortList{} [function{}(), hook{}("MAP.values")]
+  symbol c1{}(SortInt{}) : SortKItem{} [constructor{}()]
+  symbol c2{}(SortInt{}) : SortKItem{} [constructor{}()]
+  symbol goX{}(SortInt{}) : SortC{} [constructor{}()]
+  symbol goSet{}(SortSet{}) : SortC{} [constructor{}()]
+  hooked-sort SortISet{}
+    [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()), concat{}(isetConcat{}())]
+  hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol isetItem{}(SortInt{}) : SortISet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  hooked-symbol isetChoice{}(SortISet{}) : SortInt{} [function{}(), hook{}("SET.choice")]
+  hooked-sort SortIMap{}
+    [hook{}("MAP.Map"), unit{}(imapUnit{}()), element{}(imapItem{}()), concat{}(imapConcat{}())]
+  hooked-symbol imapUnit{}() : SortIMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol imapItem{}(SortInt{}, SortInt{}) : SortIMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol imapConcat{}(SortIMap{}, SortIMap{}) : SortIMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol imapChoice{}(SortIMap{}) : SortInt{} [function{}(), hook{}("MAP.choice")]
+"#;
+
+/// The map binding each key to `key + 100`, at `KItem` keys.
+fn bindings(keys: &[i64]) -> String {
+    keys.iter()
+        .map(|key| format!("mapItem{{}}({}, {})", item(*key), item(key + 100)))
+        .reduce(|left, right| format!("mapConcat{{}}({left}, {right})"))
+        .unwrap_or_else(|| "mapUnit{}()".into())
+}
+
+/// The run of `definition` from `initial` in reading mode `mode`, in `EvaluationMode::Execution`.
+fn execution(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    execute(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            evaluation: EvaluationMode::Execution,
+            ..ExecutionOptions::default()
+        },
+    )
+}
+
+/// The leaves of a strict run: each one's term, its readings, and the open point it stopped at,
+/// before a step (a partial hook) or when it simplified the step's result (a `total` one).
+fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
+    leaves(result)
+        .into_iter()
+        .zip(&result.leaves)
+        .map(|((term, readings, point), leaf)| {
+            let point = point.or(match &leaf.halt_reason {
+                HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+                    Some(*point)
+                }
+                _ => None,
+            });
+            (term, readings, point)
+        })
+        .collect()
+}
+
+/// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): `choice` of a
+/// `Set` and of a `Map` of two or more items, `Set2List`, `keys_list` and `values` are the open
+/// point collection-member-order. In an execution (`EvaluationMode::Execution`):
+///
+/// - a strict run stops, taking no reading, at every collection: before the step at the partial
+///   hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which keeps
+///   the application as written;
+/// - a default-mode run at a closed collection of constructor-like `KItem` members takes
+///   `value-order` and records it: krust's order is `Term`'s structural order, a domain value
+///   by its text's bytes, so `10` comes before `9` (the least member, the increasing listing,
+///   one value per key in `keys_list`'s order);
+/// - a default-mode run at a member that is not constructor-like (`c1(X)`, `c2(X)`) or at keys
+///   of a sort other than `KItem` leaves the application unevaluated as defined, recording no
+///   reading: no registered reading gives krust's value there.
+///
+/// A `Proof` run leaves the application unevaluated in both modes, which holds in every reading.
+/// (Moved: a strict choice stopped at collection-order-and-choice, a default one took the first
+/// stored member marked `item`, and the listings were marked `order` without a stop.)
 #[test]
-fn a_choice_among_several_items_stops_a_strict_execution() {
-    let point = OpenPoint::COLLECTION_ORDER_AND_CHOICE;
-    for (application, single) in [
+fn a_collection_member_or_order_is_the_point_collection_member_order() {
+    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
+    let declarations = format!("{SCALARS}\n{MEMBER_ORDER}");
+    let closed = [
         (
-            format!("setChoice{{}}({})", set_of(&[1, 2])),
-            format!("setChoice{{}}({})", set_of(&[2])),
+            "doneK",
+            format!("setChoice{{}}({})", set_of(&[9, 10])),
+            item(10),
         ),
         (
-            format!("mapChoice{{}}({})", map_of(&[1, 2])),
-            format!("mapChoice{{}}({})", map_of(&[2])),
+            "doneK",
+            format!("mapChoice{{}}({})", bindings(&[9, 10])),
+            item(10),
         ),
-    ] {
+        (
+            "doneL",
+            format!("setToList{{}}({})", set_of(&[9, 10])),
+            list(&[10, 9]),
+        ),
+        (
+            "doneL",
+            format!("keysList{{}}({})", bindings(&[9, 10])),
+            list(&[10, 9]),
+        ),
+        (
+            "doneL",
+            format!("valuesMap{{}}({})", bindings(&[9, 10])),
+            list(&[110, 109]),
+        ),
+    ];
+    for (wrap, application, value) in &closed {
         let definition = definition(&format!(
-            "{SCALARS}\n{}",
-            go("go{}()", "doneK", &application)
+            "{declarations}\n{}",
+            go("go{}()", wrap, application)
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let execute_in = |mode: ReadingMode| {
-            execute(
-                &definition,
-                Pattern {
-                    term: internal_term(&definition, "go{}()"),
-                    constraints: Vec::new(),
-                },
-                ExecutionOptions {
-                    reading_mode: mode,
-                    evaluation: EvaluationMode::Execution,
-                    ..ExecutionOptions::default()
-                },
-            )
+        let stopped = if application.starts_with("setToList") {
+            printed(&format!("{wrap}{{}}({application})"))
+        } else {
+            printed("go{}()")
         };
         assert_eq!(
-            leaves(&execute_in(ReadingMode::Strict)),
-            [(printed("go{}()"), vec![], Some(point))],
+            strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict)),
+            [(stopped, vec![], Some(point))],
             "{application}: strict"
         );
         assert_eq!(
-            leaves(&execute_in(ReadingMode::Default)),
-            [(printed(&format!("doneK{{}}({})", item(1))), vec![], None)],
+            leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                printed(&format!("{wrap}{{}}({value})")),
+                vec![("collection-member-order", "value-order")],
+                None
+            )],
             "{application}: default"
         );
         for mode in MODES {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [(printed(&format!("doneK{{}}({application})")), vec![], None)],
+                [(printed(&format!("{wrap}{{}}({application})")), vec![], None)],
                 "{application}: proof {mode:?}"
             );
         }
+    }
+    let symbolic_set = r"setConcat{}(setItem{}(c1{}(Y:SortInt{})), setItem{}(c2{}(Y:SortInt{})))";
+    let symbolic_map = r"mapConcat{}(mapItem{}(c1{}(Y:SortInt{}), c1{}(Y:SortInt{})), mapItem{}(c2{}(Y:SortInt{}), c1{}(Y:SortInt{})))";
+    let symbolic = "goX{}(Y:SortInt{})";
+    let ground = "go{}()";
+    let with_rest = "goSet{}(S:SortSet{})";
+    let elsewhere = [
+        ("doneK", format!("setChoice{{}}({symbolic_set})"), symbolic),
+        ("doneK", format!("mapChoice{{}}({symbolic_map})"), symbolic),
+        ("doneL", format!("setToList{{}}({symbolic_set})"), symbolic),
+        ("doneL", format!("keysList{{}}({symbolic_map})"), symbolic),
+        ("doneL", format!("valuesMap{{}}({symbolic_map})"), symbolic),
+        // Keys of sort `Int`, and a `SET.Set` sort of `Int` elements: no order on `KItem`.
+        (
+            "doneI",
+            format!(
+                "imapChoice{{}}(imapConcat{{}}(imapItem{{}}({}, {}), imapItem{{}}({}, {})))",
+                int(9),
+                int(0),
+                int(10),
+                int(0)
+            ),
+            ground,
+        ),
+        (
+            "doneI",
+            format!(
+                "isetChoice{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+                int(9),
+                int(10)
+            ),
+            ground,
+        ),
+        // Two stored items beside an opaque rest.
+        (
+            "doneK",
+            format!(
+                "setChoice{{}}(setConcat{{}}(setItem{{}}({}), setConcat{{}}(setItem{{}}({}), S:SortSet{{}})))",
+                item(9),
+                item(10)
+            ),
+            with_rest,
+        ),
+    ];
+    for (wrap, application, initial) in &elsewhere {
+        let left = *initial;
+        let initial = *initial;
+        let definition = definition(&format!("{declarations}\n{}", go(left, wrap, application)));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let stopped = if application.starts_with("setToList") {
+            printed(&format!("{wrap}{{}}({application})"))
+        } else {
+            printed(initial)
+        };
+        assert_eq!(
+            strict_leaves(&execution(&definition, initial, ReadingMode::Strict)),
+            [(stopped, vec![], Some(point))],
+            "{application}: strict"
+        );
+        // The application is left as written, recording nothing. Beside an opaque rest the step
+        // also keeps its start where the set may be undefined (the rest holding 9 or 10).
+        let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
+        let default = leaves(&execution(&definition, initial, ReadingMode::Default));
+        if initial == with_rest {
+            assert!(default.contains(&unevaluated), "{application}: default");
+            assert!(
+                default
+                    .iter()
+                    .all(|(_, readings, stopped)| readings.is_empty() && stopped.is_none()),
+                "{application}: default"
+            );
+        } else {
+            assert_eq!(default, [unevaluated], "{application}: default");
+        }
+    }
+}
+
+/// An evaluation that reads only an application's definedness (the operand a decided `ite`
+/// discards) reads what holds in every reading of collection-member-order: a strict run does
+/// not stop there and a default-mode run records nothing.
+#[test]
+fn a_discarded_listing_is_no_step_at_collection_member_order() {
+    let application = format!(
+        "ite{{}}(\\dv{{SortBool{{}}}}(\"true\"), {}, sizeList{{}}(setToList{{}}({})))",
+        int(7),
+        set_of(&[9, 10])
+    );
+    let definition = definition(&format!(
+        "{SCALARS}\n{MEMBER_ORDER}\n{}",
+        go("go{}()", "doneI", &application)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&execution(&definition, "go{}()", mode)),
+            [(printed(&format!("doneI{{}}({})", int(7))), vec![], None)],
+            "{mode:?}"
+        );
+    }
+}
+
+/// At one item the member `choice` gives is determined, in both modes; no point is met.
+#[test]
+fn a_choice_of_one_item_is_determined() {
+    for single in [
+        format!("setChoice{{}}({})", set_of(&[2])),
+        format!("mapChoice{{}}({})", map_of(&[2])),
+    ] {
         let one = self::definition(&format!("{SCALARS}\n{}", go("go{}()", "doneK", &single)));
         for mode in MODES {
             assert_eq!(

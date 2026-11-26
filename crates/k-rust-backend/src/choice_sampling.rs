@@ -14,6 +14,14 @@
 //! tie, one value per hook application outside its described domain, and a value of the sort
 //! for each `\bottom` k-rust takes there where the hook's arguments give one.
 //!
+//! The listing order and the item (classes `order` and `item`) are no mark in an execution: they
+//! are the open point collection-member-order (kk:t451-collection-member-order), which a strict
+//! run stops at, seed or none, and whose reading `value-order` an unseeded default-mode run
+//! records. A sampled listing or item permutes the stored items by their count and the seed,
+//! which follows no one total order on values, so it is no `value-order`: a seeded default-mode
+//! run takes it recording no reading (`crate::builtin`'s `member_order`);
+//! [`taken`] still counts it under its class.
+//!
 //! Two classes have no other value here. `literal`: a literal's element is fixed when the
 //! definition is loaded, before any seed scope of a run, and the load runs in `Proof`, so no
 //! execution computes it. `effect-order` is not a value. Within `outside-domain`, `String2Token` of a text that names no element of its sort

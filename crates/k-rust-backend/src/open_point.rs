@@ -115,10 +115,18 @@ impl OpenPoint {
         parameter: "chr-ord-off-range",
     };
 
-    /// kk:t206-collection-order-choice: `choice` of an empty `Set` or `Map` ((4)), and the member
-    /// `choice` gives at a collection of two or more ((3)) (`builtin::set`, `builtin::map`).
+    /// kk:t206-collection-order-choice (4): `choice` of an empty `Set` or `Map`
+    /// (`builtin::set`, `builtin::map`).
     pub const COLLECTION_ORDER_AND_CHOICE: Self = Self {
         parameter: "collection-order-and-choice",
+    };
+
+    /// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): the member
+    /// `choice` gives of a `Set` or a `Map` of two or more items, and the order (and, for
+    /// `values`, the multiplicity) in which `Set2List`, `keys_list` and `values` list two or more
+    /// items (`builtin`'s `member_order`).
+    pub const COLLECTION_MEMBER_ORDER: Self = Self {
+        parameter: "collection-member-order",
     };
 
     /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float` and `maxValueFloat` at
@@ -228,6 +236,11 @@ pub(crate) const MODULUS_DIVIDEND: &str = "modulus-dividend";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
+/// kk:t451-collection-member-order's reading `value-order`: one total order on `KItem`, fixed by
+/// the interpretation for every collection; `choice` of two or more items gives the least,
+/// `Set2List` and `keys_list` list in increasing order, and `values` lists one value per key in
+/// `keys_list`'s order.
+pub(crate) const VALUE_ORDER: &str = "value-order";
 /// kk:t445-bytes2int-empty's reading `zero`: `Bytes2Int(.Bytes, E, S)` is 0.
 pub(crate) const ZERO: &str = "zero";
 /// kk:t178-replaceat-end-bound's reading `description`: the description holds where each
@@ -771,6 +784,15 @@ pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static
         ANSWERED.set(ANSWERED.get().wrapping_add(1));
         false
     }
+}
+
+/// Note that work met a point whose answer there holds in every reading of its parameter, so it
+/// neither takes a reading nor stops (an evaluation that reads only an application's
+/// definedness, where every reading gives it a value: `builtin`'s `member_order`). It still
+/// counts as an answered point ([`answered`]), so that no cache keeps the work's result and
+/// serves it to work that reads the value, which must take a reading or stop there.
+pub(crate) fn holds_in_every_reading() {
+    ANSWERED.set(ANSWERED.get().wrapping_add(1));
 }
 
 fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]) -> Answer {

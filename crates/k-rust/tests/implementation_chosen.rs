@@ -228,18 +228,69 @@ module MAIN
 endmodule
 "#;
 
+/// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): `choice` of a
+/// two-item `Map` and `Set`, `keys_list`, `values` and `Set2List` of two items are the open
+/// point collection-member-order. A default-mode run takes `value-order` and records it on every
+/// leaf, with no mark: over the keys 9 and 10 krust's order (`Term`'s, a domain value by its
+/// text's bytes) puts 10 first, so `choice` is 10 and the listings start with 10 (`values` with
+/// its value, 1). A strict run stops at the point, taking no reading. `choice` of one binding is
+/// determined: no reading, no mark. (Moved: these were the marks `item` and `order`.)
 #[test]
-fn the_item_choice_gives_of_two_items_is_marked_and_of_one_item_is_not() {
-    assert_marked(COLLECTIONS, "choiceMap(1)", &[mark("MAP.choice", "item")]);
-    assert_marked(COLLECTIONS, "choiceSet(1)", &[mark("SET.choice", "item")]);
+fn the_collection_member_and_order_points_are_readings_not_marks() {
+    for (program, first) in [
+        ("choiceMap(9)", r#"\dv{SortInt{}}("10")"#),
+        ("choiceSet(9)", r#"\dv{SortInt{}}("10")"#),
+        (
+            "keys(9)",
+            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10")))"#,
+        ),
+        (
+            "vals(9)",
+            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))"#,
+        ),
+        (
+            "s2l(9)",
+            r#"LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10")))"#,
+        ),
+    ] {
+        let (kore, initial) = compile(COLLECTIONS, program);
+        let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        assert!(!leaves(&default).is_empty(), "{program}: {default:#}");
+        for leaf in leaves(&default) {
+            assert_eq!(
+                readings(leaf),
+                [(
+                    "collection-member-order".to_owned(),
+                    "value-order".to_owned()
+                )],
+                "{program}: {default:#}"
+            );
+            assert!(marks(leaf).is_empty(), "{program}: {default:#}");
+            assert!(printed(leaf).contains(first), "{program}: {default:#}");
+        }
+        assert!(run_marks(&default).is_empty(), "{program}: {default:#}");
+        let strict = execute_edited(
+            &kore,
+            &initial,
+            ResultModalityOutput::PathSet,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = ReadingModeArg::Strict,
+        );
+        let [leaf] = leaves(&strict).as_slice() else {
+            panic!("{program}: one leaf: {strict:#}");
+        };
+        assert!(
+            leaf.to_string().contains("collection-member-order"),
+            "{program}: {strict:#}"
+        );
+        assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
+    }
     assert_marked(COLLECTIONS, "choiceOne(1)", &[]);
-}
-
-#[test]
-fn the_listing_order_of_two_items_is_marked() {
-    assert_marked(COLLECTIONS, "keys(1)", &[mark("MAP.keys_list", "order")]);
-    assert_marked(COLLECTIONS, "vals(1)", &[mark("MAP.values", "order")]);
-    assert_marked(COLLECTIONS, "s2l(1)", &[mark("SET.set2list", "order")]);
+    let (kore, initial) = compile(COLLECTIONS, "choiceOne(1)");
+    let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    for leaf in leaves(&default) {
+        assert!(readings(leaf).is_empty(), "{default:#}");
+    }
 }
 
 const VALUES: &str = r#"
@@ -611,72 +662,77 @@ fn a_string_value_outside_its_description_is_marked() {
     }
 }
 
+/// The mark the tests of the mark machinery below read: the letter case of `Base2String` at
+/// radix 16 of a number with a letter digit (`letter-case`), which k-rust writes in lower case.
+/// (Moved: they read the listing order of `keys_list`, the mark `order`, which is now the open
+/// point collection-member-order, kk:t451-collection-member-order, and marks nothing.)
+fn letter_case() -> Mark {
+    mark("STRING.base2string", "letter-case")
+}
+
 const CONDITIONS: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  imports K-EQUAL
-  syntax List ::= f(Map) [function]
-  rule f(M) => keys_list(M)
-  syntax Pgm ::= r(Map) | q(Map) | a(Int) | b(Int)
+  imports STRING
+  syntax String ::= f(Int) [function]
+  rule f(N) => Base2String(N, 16)
+  syntax Pgm ::= r(Int) | q(Int) | a(Int) | b(Int)
   configuration <k> $PGM:Pgm </k>
-  rule r(M) => a(1) requires keys_list(M)[0] ==K 1
+  rule r(N) => a(1) requires Base2String(N, 16) ==String "a"
   rule r(_) => b(2) [owise]
-  rule q(M) => a(1) requires size(f(M)) >Int 1
+  rule q(N) => a(1) requires lengthString(f(N)) >Int 0
   rule q(_) => b(2) [owise]
 endmodule
 "#;
 
-/// The attempt of `r`'s first rule reads the listing order whether or not it applies: when its
-/// condition is false the owise rule fires, and in another order the condition may hold.
+/// The attempt of `r`'s first rule reads the letter case whether or not it applies: when its
+/// condition is false the owise rule fires, and in another case the condition may hold.
 #[test]
 fn a_condition_that_read_an_open_value_marks_the_leaf_whether_or_not_the_rule_applied() {
-    let keys = [mark("MAP.keys_list", "order")];
-    // k-rust lists the keys in ascending order: the condition holds, `a`.
-    assert_marked(CONDITIONS, "r(2 |-> 0 1 |-> 0)", &keys);
-    // The first key is 2: the condition is false and the owise rule gives `b`.
-    assert_marked(CONDITIONS, "r(10 |-> 0 2 |-> 0)", &keys);
-    let (kore, initial) = compile(CONDITIONS, "r(10 |-> 0 2 |-> 0)");
+    let case = [letter_case()];
+    // k-rust writes 10 as `a`: the condition holds, `a`.
+    assert_marked(CONDITIONS, "r(10)", &case);
+    // 11 is `b`: the condition is false and the owise rule gives `b`.
+    assert_marked(CONDITIONS, "r(11)", &case);
+    let (kore, initial) = compile(CONDITIONS, "r(11)");
     let result = execute(&kore, &initial, ResultModalityOutput::PathSet);
     leaf_with(&result, "Lblb'LPar");
     // An equation reached only inside a `requires` marks too.
-    assert_marked(CONDITIONS, "q(1 |-> 0 2 |-> 0)", &keys);
+    assert_marked(CONDITIONS, "q(10)", &case);
 }
 
 const CANDIDATES: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Int ::= t(Map) [function, total]
-  rule t(M) => 1 /Int (size(keys_list(M)) -Int 2)
-  syntax Pgm ::= s(Map) | v(Map) | w(Map) | x(KItem) | y(Int)
+  imports STRING
+  syntax Int ::= t(Int) [function, total]
+  rule t(N) => 1 /Int (lengthString(Base2String(N, 16)) -Int 1)
+  syntax Pgm ::= s(Int) | v(Int) | w(Int) | x(KItem) | y(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => x(keys_list(M))
+  rule s(N) => x(Base2String(N, 16))
   rule s(_) => y(1)
-  // The right-hand side reads keys_list and is undefined on two keys; the sibling is defined
+  // The right-hand side reads Base2String and is undefined on one digit; the sibling is defined
   // everywhere, so the candidate leaves no leaf.
-  rule v(M) => x(1 /Int (size(keys_list(M)) -Int 2))
+  rule v(N) => x(1 /Int (lengthString(Base2String(N, 16)) -Int 1))
   rule v(_) => y(1)
   // The same through a function declared total, which only the successor's normalization shows
   // undefined.
-  rule w(M) => x(t(M))
+  rule w(N) => x(t(N))
   rule w(_) => y(1)
 endmodule
 "#;
 
-/// Under `path-set` the leaf of the candidate whose right-hand side read the listing carries the
-/// mark and its sibling's does not: the sibling's leaf is a leaf in every model.
+/// Under `path-set` the leaf of the candidate whose right-hand side read the letter case carries
+/// the mark and its sibling's does not: the sibling's leaf is a leaf in every model.
 #[test]
 fn only_the_candidate_whose_right_hand_side_read_an_open_value_is_marked() {
-    let (kore, initial) = compile(CANDIDATES, "s(1 |-> 0 2 |-> 0)");
+    let (kore, initial) = compile(CANDIDATES, "s(10)");
     for modality in MODALITIES {
         let result = execute(&kore, &initial, modality);
         assert_eq!(leaves(&result).len(), 2, "{result:#}");
         assert_eq!(
             marks(leaf_with(&result, "Lblx'LPar")),
-            BTreeSet::from([mark("MAP.keys_list", "order")]),
+            BTreeSet::from([letter_case()]),
             "{modality:?}: {result:#}"
         );
         assert_eq!(
@@ -684,7 +740,7 @@ fn only_the_candidate_whose_right_hand_side_read_an_open_value_is_marked() {
             BTreeSet::new(),
             "{modality:?}: {result:#}"
         );
-        assert_eq!(run_marks(&result), [mark("MAP.keys_list", "order")]);
+        assert_eq!(run_marks(&result), [letter_case()]);
     }
 }
 
@@ -695,7 +751,7 @@ fn only_the_candidate_whose_right_hand_side_read_an_open_value_is_marked() {
 /// and the `y` leaf carries the mark.
 #[test]
 fn under_the_sequential_strategy_a_rejected_candidates_mark_is_on_the_leaf_taken_after_it() {
-    for program in ["v(1 |-> 0 2 |-> 0)", "w(1 |-> 0 2 |-> 0)"] {
+    for program in ["v(10)", "w(10)"] {
         let (kore, initial) = compile(CANDIDATES, program);
         for modality in MODALITIES {
             let result = execute_with(&kore, &initial, modality, ExecutionStrategy::Any);
@@ -703,14 +759,10 @@ fn under_the_sequential_strategy_a_rejected_candidates_mark_is_on_the_leaf_taken
             assert_eq!(leaves(&result).len(), 1, "{context}");
             assert_eq!(
                 marks(leaf_with(&result, "Lbly'LPar")),
-                BTreeSet::from([mark("MAP.keys_list", "order")]),
+                BTreeSet::from([letter_case()]),
                 "{context}"
             );
-            assert_eq!(
-                run_marks(&result),
-                [mark("MAP.keys_list", "order")],
-                "{context}"
-            );
+            assert_eq!(run_marks(&result), [letter_case()], "{context}");
         }
     }
 }
@@ -719,7 +771,7 @@ fn under_the_sequential_strategy_a_rejected_candidates_mark_is_on_the_leaf_taken
 /// leaves no leaf, but in another model it may give one: the result's list names its mark.
 #[test]
 fn a_vanished_candidates_mark_is_on_the_result_list_and_on_no_leaf() {
-    for program in ["v(1 |-> 0 2 |-> 0)", "w(1 |-> 0 2 |-> 0)"] {
+    for program in ["v(10)", "w(10)"] {
         let (kore, initial) = compile(CANDIDATES, program);
         for modality in MODALITIES {
             let result = execute(&kore, &initial, modality);
@@ -727,11 +779,7 @@ fn a_vanished_candidates_mark_is_on_the_result_list_and_on_no_leaf() {
             assert_eq!(leaves(&result).len(), 1, "{context}");
             leaf_with(&result, "Lbly'LPar");
             assert_eq!(marks(&leaves(&result)[0]), BTreeSet::new(), "{context}");
-            assert_eq!(
-                run_marks(&result),
-                [mark("MAP.keys_list", "order")],
-                "{context}"
-            );
+            assert_eq!(run_marks(&result), [letter_case()], "{context}");
         }
     }
 }
@@ -739,14 +787,13 @@ fn a_vanished_candidates_mark_is_on_the_result_list_and_on_no_leaf() {
 const DIAMOND: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= a(Map) | b(Map) | c(Map) | d(Map) | e(Int)
+  imports STRING
+  syntax Pgm ::= a(Int) | b(Int) | c(Int) | d(Int) | e(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [ab]: a(M) => b(M)
-  rule [ac]: a(M) => c(M)
-  rule [bd]: b(M) => d(M)
-  rule [cd]: c(M) => d(M) requires size(keys_list(M)) >Int 0
+  rule [ab]: a(N) => b(N)
+  rule [ac]: a(N) => c(N)
+  rule [bd]: b(N) => d(N)
+  rule [cd]: c(N) => d(N) requires lengthString(Base2String(N, 16)) >Int 0
   rule [de]: d(_) => e(1 /Int 0)
 endmodule
 "#;
@@ -758,15 +805,15 @@ endmodule
 /// path is marked.
 #[test]
 fn a_mark_never_blocks_a_state_set_merge_and_reaches_the_result_list() {
-    let (kore, initial) = compile(DIAMOND, "a(1 |-> 0 2 |-> 0)");
-    let keys = mark("MAP.keys_list", "order");
+    let (kore, initial) = compile(DIAMOND, "a(10)");
+    let case = letter_case();
     let state_set = execute(&kore, &initial, ResultModalityOutput::StateSet);
     // The result of main 9906372f8, where nothing marks: one leaf, five states visited and four expanded (the merged arrival is visited, not expanded).
     assert_eq!(leaves(&state_set).len(), 1, "{state_set:#}");
     assert_eq!(leaves(&state_set)[0]["reason"], "trivial", "{state_set:#}");
     assert_eq!(state_set["work"], 5, "{state_set:#}");
     assert_eq!(state_set["expanded"], 4, "{state_set:#}");
-    assert_eq!(run_marks(&state_set), std::slice::from_ref(&keys));
+    assert_eq!(run_marks(&state_set), std::slice::from_ref(&case));
     let path_set = execute(&kore, &initial, ResultModalityOutput::PathSet);
     assert_eq!(leaves(&path_set).len(), 2, "{path_set:#}");
     for leaf in leaves(&path_set) {
@@ -776,79 +823,146 @@ fn a_mark_never_blocks_a_state_set_merge_and_reaches_the_result_list() {
             .iter()
             .any(|entry| entry["label"] == "MAIN.cd");
         let expected = if through_c {
-            BTreeSet::from([keys.clone()])
+            BTreeSet::from([case.clone()])
         } else {
             BTreeSet::new()
         };
         assert_eq!(marks(leaf), expected, "{leaf:#}");
     }
-    assert_eq!(run_marks(&path_set), [keys]);
+    assert_eq!(run_marks(&path_set), [case]);
 }
 
 const DISCARDED: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
+  imports STRING
   imports BOOL
   imports K-EQUAL
-  syntax Pgm ::= s(Map) | p(Int, Map) | size2(Map) | done(Int)
+  syntax G1Point ::= g1(Int, Int)
+  syntax G1Point ::= BN128Add(G1Point, G1Point) [function, hook(KRYPTO.bn128add)]
+  syntax Int ::= px(G1Point) [function]
+  rule px(g1(X, _)) => X
+  syntax Pgm ::= s(G1Point) | p(Int, G1Point) | size2(Int) | done(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => p(1, M)
-  rule s(M) => p(2, M)
-  rule s(M) => p(3, M)
-  rule p(N, M) => done(#if true #then N #else 10 /Int (#if keys_list(M)[0] ==K 1 #then 1 #else 0 #fi) #fi)
-  rule size2(M) => done(#if true #then 1 #else size(keys_list(M)) #fi)
+  rule s(P) => p(1, P)
+  rule s(P) => p(2, P)
+  rule s(P) => p(3, P)
+  rule p(N, P) => done(#if true #then N #else px(BN128Add(g1(0, 0), P)) #fi)
+  rule size2(N) => done(#if true #then 1 #else lengthString(Base2String(N, 16)) #fi)
 endmodule
 "#;
 
-/// The operand a decided `#if` discards is only checked for definedness. `size` is total, so
-/// the definedness of `size(keys_list(M))` is the same whatever the listing: no mark.
+/// The operand a decided `#if` discards is only checked for definedness. `Base2String` has a
+/// value in either letter case, so the definedness of `lengthString(Base2String(10, 16))` is the
+/// same whatever the case: no mark. (Moved: the operand was `size(keys_list(M))`.)
 #[test]
 fn a_discarded_operand_whose_definedness_cannot_depend_on_the_value_is_not_marked() {
-    assert_marked(DISCARDED, "size2(1 |-> 0 2 |-> 0)", &[]);
+    assert_marked(DISCARDED, "size2(10)", &[]);
 }
 
-/// Here the discarded operand's definedness depends on the listing: with the keys in k-rust's
-/// order the first key is 1 and `10 /Int 1` is defined, so the `#if` is `N`; with the other order
-/// the divisor is zero and the `#if` is undefined. Three paths read the same application, the later ones
-/// through the deferred hook memo, and every leaf is marked.
+/// Here the discarded operand's definedness depends on the outcome k-rust picks: the BN128 sum
+/// of a point and `g1(1, 3)`, which is no curve point, is `\bottom` in k-rust's model
+/// (`outside-domain`, a partial symbol), so the `#if` is undefined and no `p` step applies, while
+/// a model giving the sum a value takes the step to `done(N)`. Three paths read the same
+/// application, whose argument is the same point node, the later ones through the deferred hook
+/// memo, and every leaf (each path's `p`) is marked. (Moved: the operand read the listing of
+/// `keys_list`, the mark `order`, now the open point collection-member-order,
+/// kk:t451-collection-member-order; a hook of domain-value arguments such as `Base2String` is
+/// never kept by the memo.)
 #[test]
 fn a_discarded_operand_whose_definedness_depends_on_the_value_marks_every_path_through_the_memo() {
-    let (kore, initial) = compile(DISCARDED, "s(1 |-> 0 2 |-> 0)");
+    let (kore, initial) = compile(DISCARDED, "s(g1(1, 3))");
     for modality in MODALITIES {
         let result = execute(&kore, &initial, modality);
         assert_eq!(leaves(&result).len(), 3, "{result:#}");
         for leaf in leaves(&result) {
             assert_eq!(
                 marks(leaf),
-                BTreeSet::from([mark("MAP.keys_list", "order")]),
+                BTreeSet::from([mark("KRYPTO.bn128add", "outside-domain")]),
                 "{modality:?}: {result:#}"
             );
         }
     }
 }
 
-const SEARCH: &str = r#"
+const DISCARDED_MEMBER: &str = r#"
 module MAIN
   imports INT
   imports MAP
   imports LIST
-  syntax Pgm ::= s(Map) | a(Map) | b(Map) | c(Int)
+  imports BOOL
+  imports K-EQUAL
+  syntax Pgm ::= s(Map) | p(Int, Map) | done(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => b(M)
-  rule s(M) => a(M)
+  rule s(M) => p(1, M)
+  rule s(M) => p(2, M)
+  rule s(M) => p(3, M)
+  rule p(N, M) => done(#if true #then N #else 10 /Int (#if keys_list(M)[0] ==K 10 #then 1 #else 0 #fi) #fi)
+endmodule
+"#;
+
+/// kk:t451-collection-member-order: the discarded operand's definedness depends on the first
+/// key `keys_list` lists, so reading it is a step at the open point collection-member-order,
+/// even though only the operand's definedness is read. Of the keys 9 and 10 `value-order` lists
+/// 10 first (krust's order compares their texts' bytes), so `10 /Int 1` is defined and each of
+/// the three paths reaches `done(N)`, recording the reading, with no mark; in the other order
+/// the divisor is 0. A strict run stops at each `p` step, taking no reading. (This was the
+/// `order` mark's case of [`DISCARDED`].)
+#[test]
+fn a_discarded_operand_whose_definedness_depends_on_the_member_reads_the_point() {
+    let (kore, initial) = compile(DISCARDED_MEMBER, "s(9 |-> 0 10 |-> 0)");
+    for modality in MODALITIES {
+        let result = execute(&kore, &initial, modality);
+        assert_eq!(leaves(&result).len(), 3, "{result:#}");
+        for leaf in leaves(&result) {
+            assert!(printed(leaf).contains("Lbldone'LPar"), "{result:#}");
+            assert_eq!(
+                readings(leaf),
+                [(
+                    "collection-member-order".to_owned(),
+                    "value-order".to_owned()
+                )],
+                "{modality:?}: {result:#}"
+            );
+            assert!(marks(leaf).is_empty(), "{modality:?}: {result:#}");
+        }
+    }
+    let strict = execute_edited(
+        &kore,
+        &initial,
+        ResultModalityOutput::PathSet,
+        ExecutionStrategy::All,
+        |request| request.reading_mode = ReadingModeArg::Strict,
+    );
+    assert_eq!(leaves(&strict).len(), 3, "{strict:#}");
+    for leaf in leaves(&strict) {
+        assert!(
+            leaf.to_string().contains("collection-member-order"),
+            "{strict:#}"
+        );
+        assert!(readings(leaf).is_empty(), "{strict:#}");
+    }
+}
+
+const SEARCH: &str = r#"
+module MAIN
+  imports INT
+  imports STRING
+  syntax Pgm ::= s(Int) | a(Int) | b(Int) | c(Int)
+  configuration <k> $PGM:Pgm </k>
+  rule s(N) => b(N)
+  rule s(N) => a(N)
   rule b(_) => c(2)
-  rule a(M) => c(size(keys_list(M)))
+  rule a(N) => c(lengthString(Base2String(N, 16)))
 endmodule
 "#;
 
 /// Both paths reach `c(2)` at depth 2; the search keeps the first (through `b`, unmarked) and
-/// drops the second (through `a`, which read the listing). The kept state carries the dropped
-/// one's mark.
+/// drops the second (through `a`, which read the letter case of `ff`). The kept state carries the
+/// dropped one's mark.
 #[test]
 fn a_search_duplicate_that_carries_a_mark_gives_it_to_the_kept_state() {
-    let (kore, initial) = compile(SEARCH, "s(1 |-> 0 2 |-> 0)");
+    let (kore, initial) = compile(SEARCH, "s(255)");
     let response = backend(&kore)
         .search_kore(SearchRequest {
             search_type: SearchTypeArg::All,
@@ -862,32 +976,30 @@ fn a_search_duplicate_that_carries_a_mark_gives_it_to_the_kept_state() {
         .filter(|state| printed(state).contains("Lblc'LPar"))
         .collect::<Vec<_>>();
     assert_eq!(c.len(), 1, "{response:#}");
-    assert_eq!(
-        marks(c[0]),
-        BTreeSet::from([mark("MAP.keys_list", "order")]),
-        "{response:#}"
-    );
+    assert_eq!(marks(c[0]), BTreeSet::from([letter_case()]), "{response:#}");
 }
 
 const SURVIVORS: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= w(Map) | x(Int) | z(Int) | h(Int)
+  imports STRING
+  imports BOOL
+  imports K-EQUAL
+  syntax Pgm ::= w(Int) | x(Int) | z(Int) | h(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [wx]: w(M) => x(1 /Int ({keys_list(M)[0]}:>Int -Int 1))
+  rule [wx]: w(N) => x(1 /Int (#if Base2String(N, 16) ==String "a" #then 0 #else 1 #fi))
   rule [wz]: w(_) => z(3)
   rule [zz]: z(N) => z(N -Int 1) requires N >Int 0
   rule [zh]: z(0) => h(0)
 endmodule
 "#;
 
-/// Whether `wx` is defined rests on the listing order. k-rust lists the keys of the first map
-/// as 1, 2, so the divisor is 0 and `wx` is undefined: `wz` is the state's one successor. On the
-/// second map the divisor is 1 and `wx` gives `x(1)`, which is what the first map gives in the
-/// other order: `w` has two successors.
-const SURVIVOR_PROGRAMS: [&str; 2] = ["w(1 |-> 0 2 |-> 0)", "w(2 |-> 0 3 |-> 0)"];
+/// Whether `wx` is defined rests on the letter case. k-rust writes 10 as `a`, so the divisor is
+/// 0 and `wx` is undefined: `wz` is the state's one successor. At 11, `b`, the divisor is 1 and
+/// `wx` gives `x(1)`, which is what 10 gives in the other case: `w` has two successors. (Moved:
+/// the programs were maps whose `keys_list` order decided the divisor, the mark `order`, now the
+/// open point collection-member-order, kk:t451-collection-member-order.)
+const SURVIVOR_PROGRAMS: [&str; 2] = ["w(10)", "w(11)"];
 
 /// A named change to a request.
 type RequestEdit = (&'static str, fn(&mut ExecuteRequest));
@@ -906,11 +1018,11 @@ const COUNT_OPTIONS: [RequestEdit; 3] = [
 /// With no such option, `h(0)` is reached through `wz` whatever `wx` gives, and it is unmarked;
 /// `x(1)` is marked. A terminal or cut-point rule, or a stop at a branch, ends the run at `w` or
 /// `z(3)` only where `wz` is `w`'s one successor, which rests on `wx`'s undefinedness: in the other
-/// order the first map's run ends with `x(1)` and `h(0)` instead. So under each of them every leaf
+/// case the run of `w(10)` ends with `x(1)` and `h(0)` instead. So under each of them every leaf
 /// carries `wx`'s mark (the halting state's path takes every candidate's marks).
 #[test]
 fn a_halt_that_rests_on_how_many_candidates_survive_carries_every_candidates_marks() {
-    let keys = BTreeSet::from([mark("MAP.keys_list", "order")]);
+    let case = BTreeSet::from([letter_case()]);
     for program in SURVIVOR_PROGRAMS {
         let (kore, initial) = compile(SURVIVORS, program);
         for modality in MODALITIES {
@@ -922,7 +1034,7 @@ fn a_halt_that_rests_on_how_many_candidates_survive_carries_every_candidates_mar
             );
             for leaf in leaves(&plain) {
                 if printed(leaf).contains("Lblx'LPar") {
-                    assert_eq!(marks(leaf), keys, "{program}, {modality:?}: {plain:#}");
+                    assert_eq!(marks(leaf), case, "{program}, {modality:?}: {plain:#}");
                 }
             }
             for (option, edit) in COUNT_OPTIONS {
@@ -931,21 +1043,17 @@ fn a_halt_that_rests_on_how_many_candidates_survive_carries_every_candidates_mar
                 let context = format!("{program}, {option}, {modality:?}: {result:#}");
                 assert!(!leaves(&result).is_empty(), "{context}");
                 for leaf in leaves(&result) {
-                    assert_eq!(marks(leaf), keys, "{context}");
+                    assert_eq!(marks(leaf), case, "{context}");
                 }
-                assert_eq!(
-                    run_marks(&result),
-                    [mark("MAP.keys_list", "order")],
-                    "{context}"
-                );
+                assert_eq!(run_marks(&result), [letter_case()], "{context}");
             }
         }
     }
 }
 
 /// `maxWork` and `maxBreadth` count the states of every path, so where they cut a run rests on
-/// the paths off a leaf's own: on the second map, with `maxWork` 3, `z(3)` is a `work-bound`
-/// leaf because `x(1)` took a state, and in the other order the first map's run cuts at `z(1)`;
+/// the paths off a leaf's own: on `w(11)`, with `maxWork` 3, `z(3)` is a `work-bound` leaf
+/// because `x(1)` took a state, and in the other case the run of `w(10)` cuts at `z(1)`;
 /// with `maxBreadth` 1, `x(1)` and `z(3)` are `breadth-bound` leaves only because `w` has two
 /// successors. Every leaf of such a run carries every mark of the run's list.
 #[test]
@@ -962,7 +1070,7 @@ fn a_run_bounded_by_work_or_breadth_marks_every_leaf_with_its_list() {
                     execute_edited(&kore, &initial, modality, ExecutionStrategy::All, edit);
                 let context = format!("{program}, {bound}, {modality:?}: {result:#}");
                 let list = run_marks(&result);
-                assert_eq!(list, [mark("MAP.keys_list", "order")], "{context}");
+                assert_eq!(list, [letter_case()], "{context}");
                 assert!(!leaves(&result).is_empty(), "{context}");
                 for leaf in leaves(&result) {
                     assert_eq!(
@@ -980,11 +1088,11 @@ fn a_run_bounded_by_work_or_breadth_marks_every_leaf_with_its_list() {
 /// `wx`'s mark stays on its own paths. Under `path-set` the `h(0)` that `wz` leads to is
 /// unmarked with `zh` as the terminal or the cut-point rule (the leaf is `h(0)` or `z(0)`).
 /// Where a candidate of the state is a stop rule, its marks are on the state's path even when it
-/// vanished: with `wx` as the terminal rule, `wx` is undefined on the first map and `wz` is `w`'s
-/// one successor, while in the other order `wx` survives too, so every leaf carries the mark.
+/// vanished: with `wx` as the terminal rule, `wx` is undefined on `w(10)` and `wz` is `w`'s one
+/// successor, while in the other case `wx` survives too, so every leaf carries the mark.
 #[test]
 fn a_state_whose_candidates_use_no_stop_rule_keeps_their_marks_on_their_own_paths() {
-    let keys = BTreeSet::from([mark("MAP.keys_list", "order")]);
+    let case = BTreeSet::from([letter_case()]);
     let unselected: [(RequestEdit, &str); 2] = [
         (
             ("terminal-zh", |request| {
@@ -1012,7 +1120,7 @@ fn a_state_whose_candidates_use_no_stop_rule_keeps_their_marks_on_their_own_path
             );
             for leaf in leaves(&result) {
                 if printed(leaf).contains("Lblx'LPar") {
-                    assert_eq!(marks(leaf), keys, "{context}");
+                    assert_eq!(marks(leaf), case, "{context}");
                 }
             }
         }
@@ -1023,7 +1131,7 @@ fn a_state_whose_candidates_use_no_stop_rule_keeps_their_marks_on_their_own_path
             let context = format!("{program}, terminal-wx, {strategy:?}: {result:#}");
             assert!(!leaves(&result).is_empty(), "{context}");
             for leaf in leaves(&result) {
-                assert_eq!(marks(leaf), keys, "{context}");
+                assert_eq!(marks(leaf), case, "{context}");
             }
         }
     }
@@ -1032,13 +1140,12 @@ fn a_state_whose_candidates_use_no_stop_rule_keeps_their_marks_on_their_own_path
 const MERGE: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= a(Map) | b(Int) | c(Map) | x(Int)
+  imports STRING
+  syntax Pgm ::= a(Int) | b(Int) | c(Int) | x(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [ac]: a(M) => c(M)
+  rule [ac]: a(N) => c(N)
   rule [ab]: a(_) => b(3)
-  rule [cx]: c(M) => x(0) requires {keys_list(M)[0]}:>Int ==Int 2
+  rule [cx]: c(N) => x(0) requires Base2String(N, 16) ==String "A"
   rule [bb]: b(N) => b(N -Int 1) requires N >Int 0
   rule [bx]: b(0) => x(0)
 endmodule
@@ -1048,21 +1155,20 @@ endmodule
 const MERGE_AB_FIRST: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= a(Map) | b(Int) | c(Map) | x(Int)
+  imports STRING
+  syntax Pgm ::= a(Int) | b(Int) | c(Int) | x(Int)
   configuration <k> $PGM:Pgm </k>
   rule [ab]: a(_) => b(3)
-  rule [ac]: a(M) => c(M)
-  rule [cx]: c(M) => x(0) requires {keys_list(M)[0]}:>Int ==Int 2
+  rule [ac]: a(N) => c(N)
+  rule [cx]: c(N) => x(0) requires Base2String(N, 16) ==String "A"
   rule [bb]: b(N) => b(N -Int 1) requires N >Int 0
   rule [bx]: b(0) => x(0)
 endmodule
 "#;
 
-/// `x(0)` is reached through the `b` chain at depth 5 in every model and, in the model that lists
-/// the keys of the map the other way, also through `c` at depth 2 (`cx`'s condition reads the
-/// listing; k-rust's run of `a(2 |-> 0 3 |-> 0)` behaves like it). A `state-set` result keeps the
+/// `x(0)` is reached through the `b` chain at depth 5 in every model and, in the model that
+/// writes letter digits in upper case, also through `c` at depth 2 (`cx`'s condition reads the
+/// letter case of 10, which k-rust writes `a`). A `state-set` result keeps the
 /// first `x(0)` leaf it meets, which may stand for a later one of another halt: in that model,
 /// with `maxDepth` 5 the depth-2 `stuck` leaf stands for the depth-5 `depth-bound` one, and with
 /// `cx` as the terminal rule the `terminal` leaf stands for the `stuck` one. k-rust's unmarked
@@ -1073,7 +1179,7 @@ endmodule
 /// unchanged.
 #[test]
 fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
-    let keys = BTreeSet::from([mark("MAP.keys_list", "order")]);
+    let case = BTreeSet::from([letter_case()]);
     let cases: [(RequestEdit, bool); 4] = [
         (("plain", |_| {}), false),
         (("max-depth-5", |request| request.max_depth = Some(5)), true),
@@ -1091,19 +1197,15 @@ fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
         ),
     ];
     for source in [MERGE, MERGE_AB_FIRST] {
-        let (kore, initial) = compile(source, "a(1 |-> 0 2 |-> 0)");
+        let (kore, initial) = compile(source, "a(10)");
         for modality in MODALITIES {
             for ((option, edit), replaceable) in cases {
                 let result =
                     execute_edited(&kore, &initial, modality, ExecutionStrategy::All, edit);
                 let context = format!("{option}, {modality:?}: {result:#}");
-                assert_eq!(
-                    run_marks(&result),
-                    [mark("MAP.keys_list", "order")],
-                    "{context}"
-                );
+                assert_eq!(run_marks(&result), [letter_case()], "{context}");
                 let expected = if replaceable && modality == ResultModalityOutput::StateSet {
-                    keys.clone()
+                    case.clone()
                 } else {
                     BTreeSet::new()
                 };
@@ -1112,7 +1214,7 @@ fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
                     expected,
                     "{context}"
                 );
-                assert_eq!(marks(leaf_with(&result, "Lblc'LPar")), keys, "{context}");
+                assert_eq!(marks(leaf_with(&result, "Lblc'LPar")), case, "{context}");
             }
         }
     }
@@ -1121,14 +1223,13 @@ fn under_state_set_a_leaf_another_halt_can_stand_for_carries_the_list() {
 const SEARCH_ON: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= s(Map) | a(Map) | b(Map) | c(Int) | e(Int)
+  imports STRING
+  syntax Pgm ::= s(Int) | a(Int) | b(Int) | c(Int) | e(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => b(M)
-  rule s(M) => a(M)
+  rule s(N) => b(N)
+  rule s(N) => a(N)
   rule b(_) => c(2)
-  rule a(M) => c(size(keys_list(M)))
+  rule a(N) => c(lengthString(Base2String(N, 16)))
   rule c(N) => e(N)
 endmodule
 "#;
@@ -1143,14 +1244,14 @@ fn state_marks(states: &[Value], head: &str) -> Vec<BTreeSet<Mark>> {
         .collect()
 }
 
-/// The `c(2)` reached through `a`, which read the listing, is dropped as a duplicate of the one
+/// The `c(2)` reached through `a`, which read the letter case of `ff`, is dropped as a duplicate of the one
 /// reached through `b`. The kept state carries its mark, and so does every state derived from
 /// it (`e(2)`): the dropped state's successors are the kept one's. Every search response lists
 /// the mark.
 #[test]
 fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_lists_them() {
-    let (kore, initial) = compile(SEARCH_ON, "s(1 |-> 0 2 |-> 0)");
-    let keys = BTreeSet::from([mark("MAP.keys_list", "order")]);
+    let (kore, initial) = compile(SEARCH_ON, "s(255)");
+    let case = BTreeSet::from([letter_case()]);
     let search = SearchRequest {
         search_type: SearchTypeArg::All,
         ..SearchRequest::new(initial.clone())
@@ -1160,30 +1261,22 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
     let states = response["states"].as_array().unwrap();
     assert_eq!(
         state_marks(states, "Lblc'LPar"),
-        std::slice::from_ref(&keys),
+        std::slice::from_ref(&case),
         "{response:#}"
     );
     assert_eq!(
         state_marks(states, "Lble'LPar"),
-        std::slice::from_ref(&keys),
+        std::slice::from_ref(&case),
         "{response:#}"
     );
-    assert_eq!(
-        run_marks(&response),
-        [mark("MAP.keys_list", "order")],
-        "{response:#}"
-    );
+    assert_eq!(run_marks(&response), [letter_case()], "{response:#}");
     // A path search keeps both paths: only those through `a` are marked.
     let paths = serde_json::to_value(backend(&kore).search_paths_kore(search).unwrap()).unwrap();
     let witnesses = paths["witnesses"].as_array().unwrap();
     let mut e = state_marks(witnesses, "Lble'LPar");
     e.sort();
-    assert_eq!(e, [BTreeSet::new(), keys.clone()], "{paths:#}");
-    assert_eq!(
-        run_marks(&paths),
-        [mark("MAP.keys_list", "order")],
-        "{paths:#}"
-    );
+    assert_eq!(e, [BTreeSet::new(), case.clone()], "{paths:#}");
+    assert_eq!(run_marks(&paths), [letter_case()], "{paths:#}");
     let target = parse_pattern("VarResult:SortGeneratedTopCell{}").unwrap();
     let pattern = SearchPatternRequest {
         search_type: SearchTypeArg::All,
@@ -1191,11 +1284,7 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
     };
     let matched =
         serde_json::to_value(backend(&kore).search_pattern_kore(pattern.clone()).unwrap()).unwrap();
-    assert_eq!(
-        run_marks(&matched),
-        [mark("MAP.keys_list", "order")],
-        "{matched:#}"
-    );
+    assert_eq!(run_marks(&matched), [letter_case()], "{matched:#}");
     // The match of the kept `c(2)` was taken before the duplicate was dropped; it takes the marks
     // its result received since, and so does the match of `e(2)`.
     let matched_states = matched["matches"]
@@ -1207,7 +1296,7 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
     for head in ["Lblc'LPar", "Lble'LPar"] {
         assert_eq!(
             state_marks(&matched_states, head),
-            std::slice::from_ref(&keys),
+            std::slice::from_ref(&case),
             "{matched:#}"
         );
     }
@@ -1215,7 +1304,7 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
         serde_json::to_value(backend(&kore).search_pattern_paths_kore(pattern).unwrap()).unwrap();
     assert_eq!(
         run_marks(&matched_paths),
-        [mark("MAP.keys_list", "order")],
+        [letter_case()],
         "{matched_paths:#}"
     );
 }
@@ -1223,11 +1312,10 @@ fn a_search_duplicates_marks_reach_the_kept_states_descendants_and_every_search_
 const PATTERN_EXISTENTIAL: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= go(Map) | c(Int) | t(Int)
+  imports STRING
+  syntax Pgm ::= go(Int) | c(Int) | t(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [g1]: go(M) => t(size(keys_list(M)))
+  rule [g1]: go(N) => t(lengthString(Base2String(N, 16)))
   rule [t]: t(N) => c(N)
   rule [g2]: go(_) => c(?X) ensures ?X ==Int 2
 endmodule
@@ -1236,13 +1324,13 @@ endmodule
 /// Two distinct search states can have one solution: `g2` gives `c(?X)` with `?X` equal to 2,
 /// whose state differs from the `c(2)` that `g1` and `t` give by its constraint on the minted
 /// variable, and a target that names only the term matches both with the same bindings. The
-/// graph search keeps both, the unmarked one at depth 1 and the one that read the listing at
-/// depth 2. The pattern search keeps the first match for the solution, and it carries the mark of
-/// the dropped one.
+/// graph search keeps both, the unmarked one at depth 1 and the one that read the letter case
+/// of `ff` at depth 2. The pattern search keeps the first match for the solution, and it carries
+/// the mark of the dropped one.
 #[test]
 fn a_pattern_match_dropped_as_the_same_solution_gives_its_marks_to_the_kept_match() {
-    let (kore, initial) = compile(PATTERN_EXISTENTIAL, "go(1 |-> 0 2 |-> 0)");
-    let keys = BTreeSet::from([mark("MAP.keys_list", "order")]);
+    let (kore, initial) = compile(PATTERN_EXISTENTIAL, "go(255)");
+    let case = BTreeSet::from([letter_case()]);
     let search = SearchRequest {
         search_type: SearchTypeArg::All,
         ..SearchRequest::new(initial.clone())
@@ -1261,7 +1349,7 @@ fn a_pattern_match_dropped_as_the_same_solution_gives_its_marks_to_the_kept_matc
     found.sort();
     assert_eq!(
         found,
-        [(1, BTreeSet::new()), (2, keys.clone())],
+        [(1, BTreeSet::new()), (2, case.clone())],
         "{response:#}"
     );
     let target = parse_pattern(
@@ -1277,26 +1365,25 @@ fn a_pattern_match_dropped_as_the_same_solution_gives_its_marks_to_the_kept_matc
     let matches = matched["matches"].as_array().unwrap();
     assert_eq!(matches.len(), 1, "{matched:#}");
     assert_eq!(matches[0]["state"]["depth"], 1, "{matched:#}");
-    assert_eq!(marks(&matches[0]["state"]), keys, "{matched:#}");
+    assert_eq!(marks(&matches[0]["state"]), case, "{matched:#}");
 }
 
 const SEARCH_END: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  syntax Pgm ::= go(Map) | c(Int)
+  imports STRING
+  syntax Pgm ::= go(Int) | c(Int)
   configuration <k> $PGM:Pgm </k>
-  rule go(M) => c(size(keys_list(M)))
+  rule go(N) => c(lengthString(Base2String(N, 16)))
 endmodule
 "#;
 
 /// With one result allowed, the search stops at the initial state, and whether it ends
-/// `exhausted` or at its result bound rests on that state's step, which reads the listing: the
-/// result is unmarked (its path read nothing), and the search's list names the mark.
+/// `exhausted` or at its result bound rests on that state's step, which reads the letter case:
+/// the result is unmarked (its path read nothing), and the search's list names the mark.
 #[test]
 fn the_end_of_a_bounded_search_rests_on_its_list() {
-    let (kore, initial) = compile(SEARCH_END, "go(1 |-> 0 2 |-> 0)");
+    let (kore, initial) = compile(SEARCH_END, "go(255)");
     let response = serde_json::to_value(
         backend(&kore)
             .search_kore(SearchRequest {
@@ -1313,11 +1400,7 @@ fn the_end_of_a_bounded_search_rests_on_its_list() {
         [BTreeSet::new()],
         "{response:#}"
     );
-    assert_eq!(
-        run_marks(&response),
-        [mark("MAP.keys_list", "order")],
-        "{response:#}"
-    );
+    assert_eq!(run_marks(&response), [letter_case()], "{response:#}");
 }
 
 const PLAIN: &str = r#"
@@ -1901,14 +1984,16 @@ fn one_backend_keeps_the_reading_modes_apart() {
     }
 }
 
-/// kk:t206-collection-order-choice (3): one backend serves default, strict, default and strict
-/// executions of `choice` at two items. A default one takes the first stored member, marked
-/// `item`, recording no reading; a strict one stops at `open(collection-order-and-choice)`, also
-/// after a default run of the same backend took the member, so nothing a default run keeps serves
-/// a strict one.
+/// kk:t451-collection-member-order: one backend serves default, strict, default and strict
+/// executions of `choice` at two items, of `keys_list` and of `Set2List`. A default one takes
+/// `value-order` and records it, with no mark; a strict one stops at
+/// `open(collection-member-order)`, also after a default run of the same backend took the member,
+/// so nothing a default run keeps serves a strict one. (Moved: a default `choice` took the first
+/// stored member marked `item`, recording no reading, and a strict one stopped at
+/// `open(collection-order-and-choice)`.)
 #[test]
 fn one_backend_stops_a_strict_choice_after_a_default_one() {
-    for program in ["choiceMap(1)", "choiceSet(1)"] {
+    for program in ["choiceMap(1)", "choiceSet(1)", "keys(1)", "s2l(1)"] {
         let (kore, initial) = compile(COLLECTIONS, program);
         let mut backend = backend(&kore);
         let mut run = |mode| {
@@ -1926,7 +2011,7 @@ fn one_backend_stops_a_strict_choice_after_a_default_one() {
                     (
                         printed(leaf),
                         leaf["reason"].clone(),
-                        leaf["cause"]["parameter"].clone(),
+                        leaf.to_string().contains("collection-member-order"),
                         readings(leaf),
                         marks(leaf),
                     )
@@ -1938,14 +2023,20 @@ fn one_backend_stops_a_strict_choice_after_a_default_one() {
         assert!(!default.is_empty(), "{program}: {default:?}");
         for (_, reason, _, read, marked) in &default {
             assert_ne!(reason, "indeterminate", "{program}: {default:?}");
-            assert!(read.is_empty(), "{program}: {default:?}");
-            assert!(!marked.is_empty(), "{program}: {default:?}");
+            assert_eq!(
+                read,
+                &[(
+                    "collection-member-order".to_owned(),
+                    "value-order".to_owned()
+                )],
+                "{program}: {default:?}"
+            );
+            assert!(marked.is_empty(), "{program}: {default:?}");
         }
-        let [(_, reason, parameter, read, _)] = strict.as_slice() else {
+        let [(_, _, names_the_point, read, _)] = strict.as_slice() else {
             panic!("{program}: one strict leaf: {strict:?}");
         };
-        assert_eq!(reason, "indeterminate", "{program}: {strict:?}");
-        assert_eq!(parameter, "collection-order-and-choice", "{program}");
+        assert!(names_the_point, "{program}: {strict:?}");
         assert!(read.is_empty(), "{program}: {strict:?}");
         assert_eq!(run(ReadingModeArg::Default), default, "{program}");
         assert_eq!(run(ReadingModeArg::Strict), strict, "{program}");
@@ -2225,25 +2316,25 @@ mod backend_runs {
     const LOOP: &str = r#"
 module MAIN
   imports INT
-  imports MAP
-  imports LIST
-  imports K-EQUAL
-  syntax Pgm ::= loop(Int, Map) | done(Int)
+  imports STRING
+  syntax Pgm ::= loop(Int, Int) | done(Int)
   configuration <k> $PGM:Pgm </k>
-  rule [hit]: loop(N, M) => done(N) requires keys_list(M)[0] ==K 7
-  rule loop(N, M) => loop(N -Int 1, M) requires N >Int 0 [priority(60)]
+  rule [hit]: loop(N, B) => done(N) requires Base2String(B, 16) ==String "A"
+  rule loop(N, B) => loop(N -Int 1, B) requires N >Int 0 [priority(60)]
   rule loop(0, _) => done(0) [priority(60)]
 endmodule
 "#;
 
     /// The sequential step keeps one refutation memo for the run, shared by its initial
-    /// patterns. `hit`'s condition is refuted through the listing on the first pattern; a memo
-    /// that stored that refutation would answer the second pattern's attempt without reading
-    /// the listing, and that path's leaf would carry no mark. A refutation that read an open
-    /// value is not stored, so every leaf is marked.
+    /// patterns. `hit`'s condition is refuted through the letter case of 10 (k-rust's `a`) on
+    /// the first pattern; a memo that stored that refutation would answer the second pattern's
+    /// attempt without reading the case, and that path's leaf would carry no mark. A refutation
+    /// that read an open value is not stored, so every leaf is marked. (Moved: the condition read
+    /// the listing of `keys_list`, the mark `order`, now the open point collection-member-order,
+    /// kk:t451-collection-member-order.)
     #[test]
     fn a_refutation_that_read_an_open_value_is_not_reused_without_its_mark() {
-        let (kore, initial) = compile(LOOP, "loop(2, 1 |-> 0 2 |-> 0)");
+        let (kore, initial) = compile(LOOP, "loop(2, 10)");
         let (mut backend, pattern) = internal(&kore, &initial);
         let definition = backend.select_definition(None).unwrap();
         let result = execute_disjunction_with_solver_and_observer(

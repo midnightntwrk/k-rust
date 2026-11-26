@@ -31,8 +31,9 @@ use super::{
 use crate::{
     choice_sampling,
     matching::SortGraph,
-    term::{Items, SetDefinition, Term, TermKind},
+    term::{Items, SetDefinition, SetSortKind, Term, TermKind},
 };
+use k_rust_kore::names::BuiltinSort;
 
 pub(super) fn evaluate(
     hook: &str,
@@ -94,15 +95,16 @@ pub(super) fn evaluate(
 ///
 /// A set of two or more elements has two or more elements wherever it is defined (set
 /// concatenation is nilpotent), and which of them the hook gives is not a consequence of the
-/// definition (kk:t206-collection-order-choice (3)): a strict execution stops where it would take
-/// it (`super::choice_among_several`). k-rust's choice is the element `Set2List` lists first, the
-/// first of the set's
-/// stored elements (`concrete_set`), so the two hooks agree. With every element
-/// constructor-like and no rest, the stored order is the order of the elements' values (domain
-/// values are canonical), so the choice is a function of the set, as the `function` declaration
-/// requires. Only an execution takes it: elsewhere the application is a defined value left
-/// unevaluated (`super::implementation_chosen`). An element that is not constructor-like, or an
-/// opaque rest, may put another element first in an instance, so the application waits. The
+/// definition (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
+/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: a
+/// strict run stops; a default-mode run takes `value-order` on the library's `Set` and records
+/// it). The evaluator's choice is the element `Set2List` lists first, the first of the set's
+/// stored elements (`concrete_set`), so the two hooks agree: the least element in k-rust's term
+/// order. With every element constructor-like and no rest, the stored order is an order of the
+/// elements' values (domain values are canonical), so the choice is a function of the set, as
+/// the `function` declaration requires. Outside an execution the application is a defined value
+/// left unevaluated (`super::implementation_chosen`). An element that is not constructor-like,
+/// or an opaque rest, may put another element first in an instance, so the evaluator waits. The
 /// first element is one descent of the tree, `O(log n)`.
 fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("SET.choice", arguments, 1)?;
@@ -361,6 +363,35 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
 /// leaves open (`super::implementation_chosen`).
 pub(super) fn lists_several_items(arguments: &[Term]) -> bool {
     matches!(arguments, [set] if concrete_set(set).is_some_and(|(_, elements)| elements.len() >= 2))
+}
+
+/// Where `choice` and `Set2List` of `arguments` depend on collection-member-order
+/// (kk:t451-collection-member-order, `super::member_order`): a set that stores two or more
+/// elements, whose stored order is a value order on `KItem` exactly when it is a closed set of
+/// constructor-like elements (`concrete_set`) of the library's `Set`, whose element sort is
+/// `KItem`.
+pub(super) fn member_order_site(arguments: &[Term]) -> Option<super::MemberOrder> {
+    let [set] = arguments else {
+        return None;
+    };
+    let TermKind::Set {
+        definition,
+        elements,
+        ..
+    } = set.kind()
+    else {
+        return None;
+    };
+    if elements.len() < 2 {
+        return None;
+    }
+    let library = definition.set_kind == SetSortKind::Library
+        && definition.element_sort.is_builtin(BuiltinSort::KItem);
+    Some(if library && concrete_set(set).is_some() {
+        super::MemberOrder::ValueOrder
+    } else {
+        super::MemberOrder::Elsewhere
+    })
 }
 
 fn to_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {

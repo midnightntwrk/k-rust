@@ -2022,8 +2022,11 @@ mod tests {
     }
 
     /// `loop(I, M, _) => loop(I -Int 1, M, #if true #then I #else choice(M) #fi)` while `I > 0`,
-    /// and `loop(0, _, _) => done()`; the claim runs it six steps from a two-binding map, so
-    /// every step discards the same `choice(M)`, whose value only an execution chooses.
+    /// and `loop(0, _, _) => done()`; the claim runs it six steps from a one-binding map, so
+    /// every step discards the same `choice(M)`, whose value is that binding's key. (Moved: the
+    /// map had two bindings, whose `choice` is now the open point collection-member-order
+    /// (kk:t451-collection-member-order), which every evaluation answers again, so the hook
+    /// memo the claim's test counts no longer keeps it.)
     fn definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -2078,10 +2081,7 @@ mod tests {
                     \and{SortState{}}(
                         loop{}(
                             \dv{SortInt{}}("6"),
-                            mapConcat{}(
-                                mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("10")),
-                                mapItem{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("20"))
-                            ),
+                            mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("10")),
                             \dv{SortInt{}}("0")
                         ),
                         \top{SortState{}}()
@@ -2249,22 +2249,69 @@ mod tests {
         assert_eq!(evaluations(&first, &application), (0, value));
     }
 
-    /// A served read notes the path facts its evaluation noted (`crate::path_facts`): each of
-    /// three reads, the third served from the scope, marks the collection open around it.
+    /// kk:t451-collection-member-order: a read of `choice` of two bindings that only checks its
+    /// definedness (`crate::path_facts::suspend`) takes no reading and does not stop, since every
+    /// reading defines it, but it counts as answering the point, so the memo keeps none of those
+    /// reads: a later read of the value in a default-mode run is evaluated, not served the
+    /// evaluator's member, and answers the point itself (here, at keys of sort `Int`, not
+    /// `KItem`, by leaving the application unevaluated as defined).
     #[test]
-    fn a_served_read_notes_the_facts_of_its_evaluation() {
+    fn a_definedness_read_at_collection_member_order_serves_no_later_read() {
+        use crate::builtin::UnsupportedHookReason;
+        use crate::open_point::{ReadingMode, ReadingScope};
         let definition = definition();
         let application = choice(&definition);
+        let _scope = HookValueScope::enter(&definition);
+        crate::evaluation::with_evaluation(EvaluationMode::Execution, || {
+            let reading = ReadingScope::enter(ReadingMode::Default);
+            let suspended = (0..2)
+                .map(|_| crate::path_facts::suspend(|| evaluations(&definition, &application)))
+                .collect::<Vec<_>>();
+            assert!(
+                suspended
+                    .iter()
+                    .all(|(count, value)| *count == 1 && matches!(value, BuiltinResult::Value(_))),
+                "{suspended:?}"
+            );
+            let (count, value) = evaluations(&definition, &application);
+            assert_eq!(count, 1, "the read of the value is evaluated, not served");
+            assert!(
+                matches!(
+                    value,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: true,
+                        ..
+                    })
+                ),
+                "{value:?}"
+            );
+            assert_eq!(reading.readings(), []);
+        });
+    }
+
+    /// A served read notes the path facts its evaluation noted (`crate::path_facts`): each of
+    /// three reads, the third served from the scope, of a BN128 sum whose second operand is no
+    /// curve point (`outside-domain`: the default hook table's undescribed `\bottom`) marks the
+    /// value open around it. (Moved: the example was `choice` of a two-binding map, whose member
+    /// is now the open point collection-member-order (kk:t451-collection-member-order), which
+    /// an execution with no reading scope leaves unevaluated and marks nothing for.)
+    #[test]
+    fn a_served_read_notes_the_facts_of_its_evaluation() {
+        let definition = bn128_definition();
+        let application = term(
+            &definition,
+            r#"add{}(g1{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("0")), g1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("3")))"#,
+        );
         let _scope = HookValueScope::enter(&definition);
         crate::evaluation::with_evaluation(EvaluationMode::Execution, || {
             let counts = (0..3)
                 .map(|_| {
                     let ((count, value), facts) =
                         crate::path_facts::collect(|| evaluations(&definition, &application));
-                    assert!(matches!(value, BuiltinResult::Value(_)), "{value:?}");
+                    assert!(matches!(value, BuiltinResult::Bottom(_)), "{value:?}");
                     assert_eq!(
                         format!("{:?}", facts.shared),
-                        r#"{ChosenValue(ChosenValue { hook: "MAP.choice", class: Item, withheld_in_proof: true, defined: true })}"#
+                        r#"{ChosenValue(ChosenValue { hook: "KRYPTO.bn128add", class: OutsideDomain, withheld_in_proof: true, defined: false })}"#
                     );
                     count
                 })
@@ -2273,12 +2320,8 @@ mod tests {
         });
     }
 
-    /// A served read records the provided hooks its evaluation read (`crate::provided_hooks`):
-    /// each of three reads of a BN128 sum of two curve points, the third served from the scope,
-    /// is captured reading `KRYPTO.bn128add`. Without that, a capture opened after the entry was
-    /// kept (a solver query's preparation, whose answer outlives the proof) would miss the hook.
-    #[test]
-    fn a_served_read_records_the_provided_hooks_of_its_evaluation() {
+    /// A definition of `add`, the BN128 sum the default hook table serves, over `g1` points.
+    fn bn128_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
             module MAIN
@@ -2291,8 +2334,16 @@ mod tests {
             endmodule []"#,
         )
         .expect("the definition parses");
-        let definition =
-            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// A served read records the provided hooks its evaluation read (`crate::provided_hooks`):
+    /// each of three reads of a BN128 sum of two curve points, the third served from the scope,
+    /// is captured reading `KRYPTO.bn128add`. Without that, a capture opened after the entry was
+    /// kept (a solver query's preparation, whose answer outlives the proof) would miss the hook.
+    #[test]
+    fn a_served_read_records_the_provided_hooks_of_its_evaluation() {
+        let definition = bn128_definition();
         let generator = r#"g1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))"#;
         let application = term(&definition, &format!("add{{}}({generator}, {generator})"));
         let bn128add: crate::provided_hooks::ProvidedHooks =

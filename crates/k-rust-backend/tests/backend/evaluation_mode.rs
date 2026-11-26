@@ -2,9 +2,10 @@
 //!
 //! `keys_list`, `values` and `Set2List` of two or more items list them in an order domains.md does
 //! not fix. Outside an execution (`EvaluationMode::Proof`, the mode when no execution or search is
-//! running) such an application stays unevaluated, as a defined value; inside one it is the
-//! listing in k-rust's order. With zero or one item every listing is the same, so it is evaluated
-//! in every mode.
+//! running) such an application stays unevaluated, as a defined value; inside a default-mode one
+//! it is the listing in k-rust's order, the reading `value-order` of collection-member-order
+//! (kk:t451-collection-member-order), which the run records. With zero or one item every listing
+//! is the same, so it is evaluated in every mode.
 
 use k_rust_backend::{
     builtin::BuiltinEffect,
@@ -151,17 +152,38 @@ fn a_listing_of_two_or_more_items_stays_unevaluated_outside_an_execution() {
     }
 }
 
-/// Inside an execution every listing is evaluated, in k-rust's order: decimal text order for Int
-/// keys.
+/// Inside a default-mode execution every listing is evaluated, in k-rust's order, as the reading
+/// `value-order` of collection-member-order (kk:t451-collection-member-order), which the run
+/// records: decimal text order for Int keys, so 10 before 2. (Moved: the listings were evaluated
+/// with no reading scope, as the mark `order`; a scope-less execution is no run, which leaves
+/// them unevaluated now, as every open point does.)
 #[test]
 fn a_listing_is_evaluated_inside_an_execution() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let definition = definition();
     for source in listings(&[10, 2, -1]) {
+        let scope = ReadingScope::enter(ReadingMode::Default);
         let (term, _) = with_evaluation(EvaluationMode::Execution, || {
             simplified(&definition, &source)
         });
         assert!(is_list(&term), "{source}: {term:?}");
+        let readings = scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            readings,
+            [("collection-member-order", "value-order")],
+            "{source}"
+        );
+        drop(scope);
+        let (unread, _) = with_evaluation(EvaluationMode::Execution, || {
+            simplified(&definition, &source)
+        });
+        assert_eq!(unread, internal_term(&definition, &source), "{source}");
     }
+    let _scope = ReadingScope::enter(ReadingMode::Default);
     let (keys, _) = with_evaluation(EvaluationMode::Execution, || {
         simplified(&definition, &listings(&[10, 2, -1])[0])
     });

@@ -31,12 +31,16 @@ const MODALITIES: [ResultModalityOutput; 2] = [
     ResultModalityOutput::StateSet,
 ];
 
-/// A state holding a `List`, a `Map`, a `Set` and the map's keys as a list (`MAP.keys_list`,
-/// whose order the definition leaves to the implementation), and a rule `finish` with a
-/// condition on the state's first argument.
+/// A state holding a `List`, a `Map`, a `Set` and a list of `Float2Int(2.5)` (`FLOAT.float2int`
+/// at a tie, whose value the definition leaves to the implementation, the mark
+/// `float-rounding`), and a rule `finish` with a condition on the state's first argument.
+/// (Moved: the last list was the map's keys (`MAP.keys_list`), whose order is now the open point
+/// collection-member-order, kk:t451-collection-member-order, which marks nothing.)
 const COLLECTIONS: &str = r#"[]
     module MAIN
         hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+        hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+        hooked-symbol float2int{}(SortFloat{}) : SortInt{} [function{}(), hook{}("FLOAT.float2int")]
         hooked-sort SortList{}
             [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
         hooked-sort SortSet{}
@@ -56,7 +60,6 @@ const COLLECTIONS: &str = r#"[]
         hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
         hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
             [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
-        hooked-symbol keys{}(SortMap{}) : SortList{} [function{}(), total{}(), hook{}("MAP.keys_list")]
         symbol state{}(SortInt{}, SortList{}, SortMap{}, SortSet{}, SortList{}) : SortState{} [constructor{}()]
         symbol done{}(SortList{}, SortMap{}, SortSet{}) : SortState{} [constructor{}()]
         axiom{} \rewrites{SortState{}}(
@@ -191,9 +194,8 @@ fn collections_state() -> Pattern {
             .collect::<Vec<_>>(),
     );
     kore(&format!(
-        "state{{}}({}, {list}, {}, {set}, keys{{}}({}))",
+        r#"state{{}}({}, {list}, {}, {set}, listItem{{}}(float2int{{}}(\dv{{SortFloat{{}}}}("2.5"))))"#,
         int(0),
-        map(),
         map()
     ))
 }

@@ -1474,8 +1474,9 @@ pub(crate) fn suspend<T>(action: impl FnOnce() -> T) -> T {
 }
 
 /// Whether this thread is inside a [`suspend`]ed evaluation, where a chosen value defined in
-/// every model is not noted (`crate::choice_sampling::taken` follows the same rule).
-#[cfg(feature = "choice-sampling")]
+/// every model is not noted (`crate::choice_sampling::taken` follows the same rule), and where
+/// the open point collection-member-order, whose every reading defines the application, is
+/// neither read nor stopped at (`crate::builtin`'s `member_order`).
 pub(crate) fn suspended() -> bool {
     STATE.with_borrow(|state| state.suspended)
 }

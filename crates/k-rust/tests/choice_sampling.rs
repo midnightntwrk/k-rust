@@ -16,6 +16,12 @@
 //! a control's run takes none. The classes and sites the chooser has no other value for
 //! (`literal`, `String2Token` naming no element; `k_rust_backend::choice_sampling`) are asserted
 //! marked and unchanged under every seed instead.
+//!
+//! The member `choice` gives of two or more items and the order of `keys_list`, `values` and
+//! `Set2List` are no mark: they are the open point collection-member-order
+//! (kk:t451-collection-member-order), whose reading `value-order` an unseeded default run records.
+//! The chooser still samples them, per application, which is no `value-order`: a seeded run takes
+//! another model's member or listing and records no reading ([`OPEN_POINT_PROBES`]).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -218,11 +224,6 @@ const CONSOLE: &[u8] = b"ABC";
 
 /// Programs whose run reads a value of the class.
 const POWER: &[Program] = &[
-    program("order", PROBES, "keys(1)"),
-    program("order", PROBES, "vals(1)"),
-    program("order", PROBES, "s2l(1)"),
-    program("item", PROBES, "choiceMap(1)"),
-    program("item", PROBES, "choiceSet(1)"),
     program("float-destination", PROBES, "mixed(0.1f)"),
     program("nan-sign", PROBES, "nan(0.0)"),
     program("letter-case", PROBES, "b2s(255)"),
@@ -241,6 +242,17 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, "skip(1)"),
 ];
 
+/// Programs whose run reads the open point collection-member-order, labelled by the class the
+/// chooser counts its sampled value under. (Moved from [`POWER`]: they were the marks `order`
+/// and `item`.)
+const OPEN_POINT_PROBES: &[Program] = &[
+    program("order", PROBES, "keys(1)"),
+    program("order", PROBES, "vals(1)"),
+    program("order", PROBES, "s2l(1)"),
+    program("item", PROBES, "choiceMap(1)"),
+    program("item", PROBES, "choiceSet(1)"),
+];
+
 /// Programs beside each probe whose value of the class is determined, and programs whose value
 /// the console contract (`console`) or an amendment (`AM-<n>`) determines, labelled by that text.
 /// GAP A2: the class-labelled controls include the conversions, the inexact root and the
@@ -249,8 +261,8 @@ const POWER: &[Program] = &[
 /// exempted `literal` probe). GAP A3: the roots in a positive degree of a NaN, a zero, and an
 /// odd one of a negative value (AM-11).
 const CONTROLS: &[Program] = &[
-    program("order", PROBES, "keysOne(1)"),
-    program("item", PROBES, "choiceOne(1)"),
+    program("collection-member-order", PROBES, "keysOne(1)"),
+    program("collection-member-order", PROBES, "choiceOne(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
     program("nan-sign", PROBES, "sg(-0.0)"),
     program("letter-case", PROBES, "b2s(9)"),
@@ -303,12 +315,13 @@ const EXEMPTED: &[Program] = &[program("outside-domain", EXEMPT, r#"tok("x")"#)]
 
 const SEEDS: [u64; 3] = [1, 2, 3];
 
-/// What a run gives: its leaves, as the set of (state, halt reason), and the classes of the
-/// run's list of implementation-chosen values.
+/// What a run gives: its leaves, as the set of (state, halt reason), the classes of the run's
+/// list of implementation-chosen values, and the readings its leaves record.
 #[derive(Debug, PartialEq, Eq)]
 struct Run {
     leaves: BTreeSet<(String, String)>,
     classes: BTreeSet<&'static str>,
+    readings: BTreeSet<(&'static str, &'static str)>,
 }
 
 /// Compile `source` (main and syntax module `MAIN`) with the prelude and assemble the initial
@@ -393,6 +406,12 @@ fn run_counting(program: &Program, seed: Option<u64>) -> (Run, Choices) {
                 .iter()
                 .map(|value| value.class.name())
                 .collect(),
+            readings: result
+                .leaves
+                .iter()
+                .flat_map(|leaf| leaf.readings())
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect(),
         };
         (run, choices)
     };
@@ -439,6 +458,42 @@ fn every_class_probe_reads_a_mark_and_some_seed_changes_it() {
         unchanged.is_empty(),
         "probes that no seed changes, or whose class no seed takes a value of: {unchanged:#?}"
     );
+}
+
+/// Every probe of collection-member-order (kk:t451-collection-member-order): its unseeded run
+/// records the reading `value-order` and lists no mark, and takes no value; some seed gives it
+/// other leaves and takes a value of the probe's class; and no seeded run records a reading or a
+/// mark, since the chooser's per-application member or listing is no `value-order`.
+#[test]
+fn a_seeded_run_at_collection_member_order_records_no_value_order() {
+    let value_order = BTreeSet::from([("collection-member-order", "value-order")]);
+    let mut unchanged = Vec::new();
+    for probe in OPEN_POINT_PROBES {
+        let context = format!("{} ({})", probe.program, probe.class);
+        let (default, unseeded) = run_counting(probe, None);
+        assert!(!default.leaves.is_empty(), "{context}: {default:#?}");
+        assert!(default.classes.is_empty(), "{context}: {default:#?}");
+        assert_eq!(default.readings, value_order, "{context}: {default:#?}");
+        assert!(
+            unseeded.compile.is_empty() && unseeded.run.is_empty(),
+            "{context}: no value is taken without a seed: {unseeded:?}"
+        );
+        let mut changed = false;
+        let mut taken = false;
+        for seed in SEEDS {
+            let (seeded, choices) = run_counting(probe, Some(seed));
+            assert!(
+                seeded.readings.is_empty() && seeded.classes.is_empty(),
+                "{context}: seed {seed} records: {seeded:#?}"
+            );
+            changed |= seeded.leaves != default.leaves;
+            taken |= choices.run.contains_key(probe.class);
+        }
+        if !(changed && taken) {
+            unchanged.push(format!("{context}: changed {changed}, taken {taken}"));
+        }
+    }
+    assert!(unchanged.is_empty(), "{unchanged:#?}");
 }
 
 /// Every control's default run has an empty list, and every seed gives it the same leaves and
