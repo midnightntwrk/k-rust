@@ -1908,52 +1908,6 @@ fn verify(manifest: &Path) -> Value {
     document
 }
 
-/// `run --verify` re-derives each mutant ends record a run of a flow that declares
-/// `[[projection]]` would read: a record that no longer describes the live run is a mismatch,
-/// as an outcome record's is. A flow that declares none reads no ends record, so its `--verify`
-/// does not look at them.
-#[test]
-fn verify_re_derives_the_ends_records_a_projection_reads() {
-    let text = with_other(
-        "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
-         [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n",
-    );
-    let dir = fixture("verify-ends", &[("verified", &text)]);
-    let manifest = dir.join("FLOW-verified.toml");
-    search(&manifest);
-    let verified = verify(&manifest);
-    assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
-    let (path, record) = ends_record(&dir, "note-offset", "other");
-    forge_ends(&path, &record);
-    let forged = verify(&manifest);
-    let mismatch = &forged["mismatches"][0];
-    assert_eq!(
-        (&mismatch["mutation"], &mismatch["program"]),
-        (&json!("note-offset"), &json!("other")),
-        "{forged:#}"
-    );
-    assert!(
-        mismatch["cached"]["ends_sha256"].is_string(),
-        "{mismatch:#}"
-    );
-    assert!(mismatch["live"]["ends_sha256"].is_string(), "{mismatch:#}");
-    assert_ne!(mismatch["cached"], mismatch["live"], "{mismatch:#}");
-    assert_eq!(forged["mutations"][0]["status"], "error", "{forged:#}");
-    assert_eq!(
-        forged["mutations"][0]["reason"], "outcome-mismatch:other",
-        "{forged:#}"
-    );
-    // A flow without projections: the same forgery is not looked at.
-    let dir = fixture("verify-ends-plain", &[]);
-    let manifest = dir.join("FLOW-plain.toml");
-    search(&manifest);
-    let (path, record) = ends_record(&dir, "note-offset", "both");
-    forge_ends(&path, &record);
-    let plain = verify(&manifest);
-    assert_eq!(plain["mismatches"], json!([]), "{plain:#}");
-    assert_eq!(statuses(&plain), statuses(&search(&manifest)));
-}
-
 /// `run` of `manifest` on `list` (a mutation list's text, written beside it) with the lock
 /// `kink.lock` beside it.
 fn locked_search(manifest: &Path, list: &str, locked: bool) -> Value {
@@ -3404,100 +3358,6 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
     assert_eq!(statuses(&verified), statuses(&document), "{verified:#}");
 }
 
-/// Feedback round 2, R2-1, the outcome cache: a record names how far its request went. Two
-/// manifests with the same `[[projection]]` tables share a tier-1 context; `default-only` lists
-/// only `default` (every channel: each request ends at its first difference, `cut`), `less` lists
-/// every projection (the program's stop set is empty: its request goes on, `complete`). A cut
-/// record never serves the narrower need: `less` runs both programs again and writes complete
-/// records over the cut ones. A complete record serves the cut need: `default-only` then reads
-/// both from the cache with the statuses it gave live. `--verify` re-proves a complete record
-/// under either manifest (by a request with the empty stop set).
-#[test]
-fn a_cut_record_never_serves_a_request_that_goes_on_and_a_complete_one_serves_both() {
-    let dir = fixture(
-        "read-less-cache",
-        &[
-            ("less", &read_less()),
-            (
-                "default-only",
-                &read_less().replace(
-                    "[[program]]",
-                    "[run]\nprojections = [\"default\"]\n\n[[program]]",
-                ),
-            ),
-        ],
-    );
-    let list = dir.join("READ-LESS.toml");
-    fs::write(&list, READ_LESS_MUTATIONS).unwrap();
-    let run_of = |name: &str| {
-        run(
-            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
-            &MutationList::read(&list).unwrap(),
-            &RunOptions::default(),
-        )
-        .0
-    };
-    let verify_of = |name: &str| {
-        kink_flow::search::run_with(
-            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
-            &MutationList::read(&list).unwrap(),
-            &RunOptions::default(),
-            kink_flow::search::RunMode::Verify,
-        )
-    };
-    let cut = run_of("default-only");
-    let killed = pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]);
-    assert_eq!(statuses(&cut), killed, "{cut:#}");
-    let extents = |dir: &Path| {
-        outcome_records(dir)
-            .iter()
-            .map(|record| record["extent"].as_str().unwrap().to_owned())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(extents(&dir), ["cut", "cut"]);
-    let (verified, ok) = verify_of("default-only");
-    assert!(ok && verified["mismatches"] == json!([]), "{verified:#}");
-    // The cut records do not serve `less`: both programs run again, and are decided past the
-    // first difference.
-    let less = run_of("less");
-    assert_eq!(statuses(&less), killed, "{less:#}");
-    for row in less["mutations"].as_array().unwrap() {
-        assert!(
-            row["executed"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|entry| entry["cached"] == false),
-            "{row:#}"
-        );
-    }
-    assert_eq!(
-        projection_statuses(&less)
-            .into_iter()
-            .filter(|(_, projection, _, _)| projection == "out")
-            .map(|(_, _, status, _)| status)
-            .collect::<Vec<_>>(),
-        ["killed", "survived"],
-        "{less:#}"
-    );
-    assert_eq!(extents(&dir), ["complete", "complete"]);
-    // The complete records serve the cut need, with the statuses the cut requests gave.
-    let warm = run_of("default-only");
-    assert_eq!(statuses(&warm), killed, "{warm:#}");
-    assert_cached(&warm);
-    assert_eq!(
-        projection_statuses(&warm),
-        projection_statuses(&cut),
-        "{warm:#}"
-    );
-    assert_eq!(extents(&dir), ["complete", "complete"]);
-    for name in ["default-only", "less"] {
-        let (verified, ok) = verify_of(name);
-        assert!(ok, "{name}: {verified:#}");
-        assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
-    }
-}
-
 /// Feedback round 2, R2-1: a complete request is the same whatever narrower stop set it ran
 /// under, which is what lets a complete record serve every request. `note-offset` differs only
 /// on `notes` (its `<scratch>`); with `out` listed the program's stop set is empty, with only the
@@ -3700,175 +3560,6 @@ module WD
   rule [calc]: <k> calc(I) => val(td(I)) ... </k>
 endmodule
 ";
-
-/// Feedback round 2, R2-1, and round 3, R3-3: `go-offset` emits `I +Int 1` and then evaluates
-/// `td(I -Int 2)`, so on `go(1)` its channel `emits` differs at its first element (2 against 1),
-/// and past that point it evaluates `td(-1)`, which contradicts `td`'s `total` claim (the edit
-/// does not reach `td`, so the mutant keeps the claim). Every verdict is decided on the facts known
-/// at its own decision point, so it does not depend on which other projections the flow lists:
-/// - listing `default` alone, the request ends at the difference, before the claim: killed;
-/// - listing the trace projection `em` too (it reads `emits`, every channel, so the request still
-///   ends there): killed under both;
-/// - listing `out` too (an `end` projection reading no channel, so the program's stop set is
-///   empty), the request goes on, completes and finds the claim. `default` and `em` stay killed:
-///   their decision point is the difference, where the claim was not yet seen (round 2 withdrew
-///   the kill here). `out`'s decision point is the run's end, whose facts include the claim: the
-///   run past the difference is excluded, so `out` is `unknown`, and its reason says so (R3-2).
-///   The row reports the claim as a warning (`contradicted_later`, `kills_contradicted_later`, one
-///   stderr line); the excluded request writes no record.
-///
-/// Each flow's verdict is a function of the flow (step 4c): the same on a cold cache and over a
-/// cache the flows share, in either order.
-#[test]
-fn a_claim_contradicted_past_the_first_difference_never_moves_a_kill() {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("kink-flow-unobservable-{}", std::process::id()))
-        .join("withdrawn");
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("wd.k"), WITHDRAWN_DEFINITION).unwrap();
-    let manifest = |projections: &str| {
-        format!(
-            "[spec]\nentry = \"wd.k\"\nmain_module = \"WD\"\nsyntax_module = \"WD-SYNTAX\"\n\n\
-             [[observe.point]]\nname = \"emits\"\nafter = [\"WD.emit\"]\ncells = [\"out\"]\n\
-             stutter = \"count\"\n\n\
-             [[projection]]\nname = \"default\"\nchannels = [\"emits\"]\n\n\
-             [[projection]]\nname = \"em\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n\
-             [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n{projections}\
-             [[program]]\nid = \"go\"\ntext = \"go(1)\"\n"
-        )
-    };
-    fs::write(
-        dir.join("FLOW-default.toml"),
-        manifest("[run]\nprojections = [\"default\"]\n\n"),
-    )
-    .unwrap();
-    fs::write(
-        dir.join("FLOW-em.toml"),
-        manifest("[run]\nprojections = [\"default\", \"em\"]\n\n"),
-    )
-    .unwrap();
-    fs::write(dir.join("FLOW-out.toml"), manifest("")).unwrap();
-    let list = dir.join("MUTATIONS.toml");
-    fs::write(
-        &list,
-        "[[mutation]]\nid = \"go-offset\"\nmisunderstanding = \"go emits one more and computes \
-         two less\"\n\n  [[mutation.edit]]\n  rule = \"go\"\n  find = \"emit(I) ~> calc(I)\"\n  \
-         replace = \"emit(I +Int 1) ~> calc(I -Int 2)\"\n",
-    )
-    .unwrap();
-    let run_in = |name: &str, cache: &Path| {
-        run(
-            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
-            &MutationList::read(&list).unwrap(),
-            &RunOptions {
-                cache: Some(cache.to_path_buf()),
-                ..RunOptions::default()
-            },
-        )
-        .0
-    };
-    let expect = |name: &str, document: &Value| {
-        assert_eq!(
-            statuses(document),
-            pairs(&[("go-offset", "killed")]),
-            "{name}: {document:#}"
-        );
-        let row = &document["mutations"][0];
-        assert_eq!(row["killer"], "go", "{name}: {document:#}");
-        let killed = |projection: &str| quad("go-offset", projection, "killed", Some("go"));
-        // `--verify` judges no projection.
-        if row.get("projections").is_none() && name != "default" {
-            assert!(document.get("mismatches").is_some(), "{document:#}");
-            return;
-        }
-        match name {
-            // A flow listing only the search's own observation names no projection in its rows.
-            "default" => {}
-            "em" => {
-                assert_eq!(
-                    projection_statuses(document),
-                    vec![killed("default"), killed("em")],
-                    "{document:#}"
-                );
-            }
-            _ => {
-                let reason = "the mutant's run of `go` past its first difference at `emits` 0 is \
-                              excluded (`contradicted-claim`), so nothing past that point is \
-                              judged";
-                assert_eq!(
-                    projection_statuses(document),
-                    vec![
-                        killed("default"),
-                        killed("em"),
-                        quad("go-offset", "out", "unknown", None),
-                    ],
-                    "{document:#}"
-                );
-                assert_eq!(row["projections"][2]["reason"], reason, "{document:#}");
-                let claims = row["executed"][0]["contradicted_later"]
-                    .as_array()
-                    .unwrap_or_else(|| panic!("{document:#}"));
-                assert!(!claims.is_empty(), "{document:#}");
-                assert_eq!(
-                    document["kills_contradicted_later"],
-                    json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
-                    "{document:#}"
-                );
-                return;
-            }
-        }
-        assert_eq!(
-            row["executed"][0].get("contradicted_later"),
-            None,
-            "{document:#}"
-        );
-        assert_eq!(
-            document.get("kills_contradicted_later"),
-            None,
-            "{document:#}"
-        );
-    };
-    let names = ["default", "em", "out"];
-    for name in names {
-        let cold = dir.join(format!("cold-{name}"));
-        let _ = fs::remove_dir_all(&cold);
-        expect(name, &run_in(name, &cold));
-    }
-    let complete = run_in("out", &dir.join("cold-out"));
-    assert_eq!(
-        kink_flow::report::contradicted_later_lines(&complete),
-        [
-            "go-offset: the kill by go stands on the facts known at its point, but the run past \
-             it found a contradicted claim of the definition that denies its premise \
-             (kills_contradicted_later)"
-        ]
-    );
-    for (order, shared) in [
-        (["default", "em", "out"], "shared-a"),
-        (["out", "em", "default"], "shared-b"),
-    ] {
-        let shared = dir.join(shared);
-        let _ = fs::remove_dir_all(&shared);
-        for name in order.iter().chain(&order) {
-            expect(name, &run_in(name, &shared));
-        }
-        for name in order {
-            let (verified, ok) = kink_flow::search::run_with(
-                &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
-                &MutationList::read(&list).unwrap(),
-                &RunOptions {
-                    cache: Some(shared.clone()),
-                    ..RunOptions::default()
-                },
-                kink_flow::search::RunMode::Verify,
-            );
-            assert!(ok, "{order:?} {name}: {verified:#}");
-            assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
-            expect(name, &verified);
-        }
-    }
-}
 
 /// A definition whose program `go(1)` emits its argument (the point channel `emits`, after each
 /// `emit`) and ends at `val(1)`: the baseline's channel holds one element, closed by its end. It
@@ -4790,61 +4481,6 @@ fn prune_keeps_a_case_whose_domain_membership_is_undecided() {
     }
 }
 
-/// Feedback R2: `admit --mutations` decides each candidate's membership of a behavioral domain on
-/// the candidate's own baseline, as a corpus case's: `emit(1)` reaches `<out> 1 </out>`, so `one`
-/// holds it and it kills `emit-offset` there; `emit(2)` does not, so `one` gives it no cell.
-/// `broken` decides no case that runs: each candidate's cells under it are `kills_undecided`,
-/// reason `domain-undecided`.
-#[test]
-fn admit_decides_a_candidate_s_membership_on_its_own_baseline() {
-    let manifest = behavioral("behavioral-admit", BEHAVIORAL, true);
-    let dir = manifest.parent().unwrap().to_path_buf();
-    fs::create_dir_all(dir.join("cand")).unwrap();
-    fs::write(dir.join("cand/one.toml"), "[inputs]\nPGM = \"emit(1)\"\n").unwrap();
-    fs::write(dir.join("cand/two.toml"), "[inputs]\nPGM = \"emit(2)\"\n").unwrap();
-    let args = [
-        dir.join("cand/one.toml").display().to_string(),
-        dir.join("cand/two.toml").display().to_string(),
-        "--mutations".to_owned(),
-        dir.join("MUTATIONS.toml").display().to_string(),
-    ];
-    let command = FlowCommand::parse("admit", CommandFiles::default(), &args).unwrap();
-    let (document, _) = dispatch(
-        FlowManifest::read(&manifest).unwrap(),
-        command,
-        FrontEnd::default(),
-    )
-    .unwrap();
-    let candidate = |at: usize, key: &str| document["candidates"][at][key].clone();
-    let killed = |at: usize| {
-        candidate(at, "kills")
-            .as_array()
-            .unwrap_or_else(|| panic!("{document:#}"))
-            .iter()
-            .map(|kill| (kill["mutation"].clone(), kill["projection"].clone()))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        killed(0),
-        [(json!("emit-offset"), json!("one"))],
-        "{document:#}"
-    );
-    assert_eq!(killed(1), Vec::new(), "{document:#}");
-    for at in [0, 1] {
-        let undecided = candidate(at, "kills_undecided");
-        assert_eq!(
-            undecided,
-            json!([
-                {"mutation": "note-offset", "projection": "broken", "status": "unknown",
-                 "reason": "domain-undecided"},
-                {"mutation": "emit-offset", "projection": "broken", "status": "unknown",
-                 "reason": "domain-undecided"},
-            ]),
-            "{at}: {document:#}"
-        );
-    }
-}
-
 /// Feedback R2 with R4: a definition-sourced metric whose domain names patterns. `check` runs
 /// nothing, so it asks no pattern: its case is `not-compared`, `domain-undecided`. `accept`
 /// decides membership: `broken` decides no case that runs, so the case is `not-accepted`,
@@ -4880,4 +4516,376 @@ fn a_definition_metric_reads_a_behavioral_domain() {
         "{accepted:#}"
     );
     assert!(!dir.join("snapshots/emits/both.json").exists());
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// Feedback round 2, R2-1, and round 3, R3-3: `go-offset` emits `I +Int 1` and then evaluates
+    /// `td(I -Int 2)`, so on `go(1)` its channel `emits` differs at its first element (2 against 1),
+    /// and past that point it evaluates `td(-1)`, which contradicts `td`'s `total` claim (the edit
+    /// does not reach `td`, so the mutant keeps the claim). Every verdict is decided on the facts known
+    /// at its own decision point, so it does not depend on which other projections the flow lists:
+    /// - listing `default` alone, the request ends at the difference, before the claim: killed;
+    /// - listing the trace projection `em` too (it reads `emits`, every channel, so the request still
+    ///   ends there): killed under both;
+    /// - listing `out` too (an `end` projection reading no channel, so the program's stop set is
+    ///   empty), the request goes on, completes and finds the claim. `default` and `em` stay killed:
+    ///   their decision point is the difference, where the claim was not yet seen (round 2 withdrew
+    ///   the kill here). `out`'s decision point is the run's end, whose facts include the claim: the
+    ///   run past the difference is excluded, so `out` is `unknown`, and its reason says so (R3-2).
+    ///   The row reports the claim as a warning (`contradicted_later`, `kills_contradicted_later`, one
+    ///   stderr line); the excluded request writes no record.
+    ///
+    /// Each flow's verdict is a function of the flow (step 4c): the same on a cold cache and over a
+    /// cache the flows share, in either order.
+    #[test]
+    #[ignore = "kink"]
+    fn a_claim_contradicted_past_the_first_difference_never_moves_a_kill() {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("kink-flow-unobservable-{}", std::process::id()))
+            .join("withdrawn");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("wd.k"), WITHDRAWN_DEFINITION).unwrap();
+        let manifest = |projections: &str| {
+            format!(
+                "[spec]\nentry = \"wd.k\"\nmain_module = \"WD\"\nsyntax_module = \"WD-SYNTAX\"\n\n\
+             [[observe.point]]\nname = \"emits\"\nafter = [\"WD.emit\"]\ncells = [\"out\"]\n\
+             stutter = \"count\"\n\n\
+             [[projection]]\nname = \"default\"\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"em\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n{projections}\
+             [[program]]\nid = \"go\"\ntext = \"go(1)\"\n"
+            )
+        };
+        fs::write(
+            dir.join("FLOW-default.toml"),
+            manifest("[run]\nprojections = [\"default\"]\n\n"),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("FLOW-em.toml"),
+            manifest("[run]\nprojections = [\"default\", \"em\"]\n\n"),
+        )
+        .unwrap();
+        fs::write(dir.join("FLOW-out.toml"), manifest("")).unwrap();
+        let list = dir.join("MUTATIONS.toml");
+        fs::write(
+            &list,
+            "[[mutation]]\nid = \"go-offset\"\nmisunderstanding = \"go emits one more and computes \
+         two less\"\n\n  [[mutation.edit]]\n  rule = \"go\"\n  find = \"emit(I) ~> calc(I)\"\n  \
+         replace = \"emit(I +Int 1) ~> calc(I -Int 2)\"\n",
+        )
+        .unwrap();
+        let run_in = |name: &str, cache: &Path| {
+            run(
+                &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+                &MutationList::read(&list).unwrap(),
+                &RunOptions {
+                    cache: Some(cache.to_path_buf()),
+                    ..RunOptions::default()
+                },
+            )
+            .0
+        };
+        let expect = |name: &str, document: &Value| {
+            assert_eq!(
+                statuses(document),
+                pairs(&[("go-offset", "killed")]),
+                "{name}: {document:#}"
+            );
+            let row = &document["mutations"][0];
+            assert_eq!(row["killer"], "go", "{name}: {document:#}");
+            let killed = |projection: &str| quad("go-offset", projection, "killed", Some("go"));
+            // `--verify` judges no projection.
+            if row.get("projections").is_none() && name != "default" {
+                assert!(document.get("mismatches").is_some(), "{document:#}");
+                return;
+            }
+            match name {
+                // A flow listing only the search's own observation names no projection in its rows.
+                "default" => {}
+                "em" => {
+                    assert_eq!(
+                        projection_statuses(document),
+                        vec![killed("default"), killed("em")],
+                        "{document:#}"
+                    );
+                }
+                _ => {
+                    let reason = "the mutant's run of `go` past its first difference at `emits` 0 is \
+                              excluded (`contradicted-claim`), so nothing past that point is \
+                              judged";
+                    assert_eq!(
+                        projection_statuses(document),
+                        vec![
+                            killed("default"),
+                            killed("em"),
+                            quad("go-offset", "out", "unknown", None),
+                        ],
+                        "{document:#}"
+                    );
+                    assert_eq!(row["projections"][2]["reason"], reason, "{document:#}");
+                    let claims = row["executed"][0]["contradicted_later"]
+                        .as_array()
+                        .unwrap_or_else(|| panic!("{document:#}"));
+                    assert!(!claims.is_empty(), "{document:#}");
+                    assert_eq!(
+                        document["kills_contradicted_later"],
+                        json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
+                        "{document:#}"
+                    );
+                    return;
+                }
+            }
+            assert_eq!(
+                row["executed"][0].get("contradicted_later"),
+                None,
+                "{document:#}"
+            );
+            assert_eq!(
+                document.get("kills_contradicted_later"),
+                None,
+                "{document:#}"
+            );
+        };
+        let names = ["default", "em", "out"];
+        for name in names {
+            let cold = dir.join(format!("cold-{name}"));
+            let _ = fs::remove_dir_all(&cold);
+            expect(name, &run_in(name, &cold));
+        }
+        let complete = run_in("out", &dir.join("cold-out"));
+        assert_eq!(
+            kink_flow::report::contradicted_later_lines(&complete),
+            [
+                "go-offset: the kill by go stands on the facts known at its point, but the run past \
+             it found a contradicted claim of the definition that denies its premise \
+             (kills_contradicted_later)"
+            ]
+        );
+        for (order, shared) in [
+            (["default", "em", "out"], "shared-a"),
+            (["out", "em", "default"], "shared-b"),
+        ] {
+            let shared = dir.join(shared);
+            let _ = fs::remove_dir_all(&shared);
+            for name in order.iter().chain(&order) {
+                expect(name, &run_in(name, &shared));
+            }
+            for name in order {
+                let (verified, ok) = kink_flow::search::run_with(
+                    &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+                    &MutationList::read(&list).unwrap(),
+                    &RunOptions {
+                        cache: Some(shared.clone()),
+                        ..RunOptions::default()
+                    },
+                    kink_flow::search::RunMode::Verify,
+                );
+                assert!(ok, "{order:?} {name}: {verified:#}");
+                assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+                expect(name, &verified);
+            }
+        }
+    }
+
+    /// `run --verify` re-derives each mutant ends record a run of a flow that declares
+    /// `[[projection]]` would read: a record that no longer describes the live run is a mismatch,
+    /// as an outcome record's is. A flow that declares none reads no ends record, so its `--verify`
+    /// does not look at them.
+    #[test]
+    #[ignore = "kink"]
+    fn verify_re_derives_the_ends_records_a_projection_reads() {
+        let text = with_other(
+            "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+         [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n",
+        );
+        let dir = fixture("verify-ends", &[("verified", &text)]);
+        let manifest = dir.join("FLOW-verified.toml");
+        search(&manifest);
+        let verified = verify(&manifest);
+        assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+        let (path, record) = ends_record(&dir, "note-offset", "other");
+        forge_ends(&path, &record);
+        let forged = verify(&manifest);
+        let mismatch = &forged["mismatches"][0];
+        assert_eq!(
+            (&mismatch["mutation"], &mismatch["program"]),
+            (&json!("note-offset"), &json!("other")),
+            "{forged:#}"
+        );
+        assert!(
+            mismatch["cached"]["ends_sha256"].is_string(),
+            "{mismatch:#}"
+        );
+        assert!(mismatch["live"]["ends_sha256"].is_string(), "{mismatch:#}");
+        assert_ne!(mismatch["cached"], mismatch["live"], "{mismatch:#}");
+        assert_eq!(forged["mutations"][0]["status"], "error", "{forged:#}");
+        assert_eq!(
+            forged["mutations"][0]["reason"], "outcome-mismatch:other",
+            "{forged:#}"
+        );
+        // A flow without projections: the same forgery is not looked at.
+        let dir = fixture("verify-ends-plain", &[]);
+        let manifest = dir.join("FLOW-plain.toml");
+        search(&manifest);
+        let (path, record) = ends_record(&dir, "note-offset", "both");
+        forge_ends(&path, &record);
+        let plain = verify(&manifest);
+        assert_eq!(plain["mismatches"], json!([]), "{plain:#}");
+        assert_eq!(statuses(&plain), statuses(&search(&manifest)));
+    }
+
+    /// Feedback R2: `admit --mutations` decides each candidate's membership of a behavioral domain on
+    /// the candidate's own baseline, as a corpus case's: `emit(1)` reaches `<out> 1 </out>`, so `one`
+    /// holds it and it kills `emit-offset` there; `emit(2)` does not, so `one` gives it no cell.
+    /// `broken` decides no case that runs: each candidate's cells under it are `kills_undecided`,
+    /// reason `domain-undecided`.
+    #[test]
+    #[ignore = "kink"]
+    fn admit_decides_a_candidate_s_membership_on_its_own_baseline() {
+        let manifest = behavioral("behavioral-admit", BEHAVIORAL, true);
+        let dir = manifest.parent().unwrap().to_path_buf();
+        fs::create_dir_all(dir.join("cand")).unwrap();
+        fs::write(dir.join("cand/one.toml"), "[inputs]\nPGM = \"emit(1)\"\n").unwrap();
+        fs::write(dir.join("cand/two.toml"), "[inputs]\nPGM = \"emit(2)\"\n").unwrap();
+        let args = [
+            dir.join("cand/one.toml").display().to_string(),
+            dir.join("cand/two.toml").display().to_string(),
+            "--mutations".to_owned(),
+            dir.join("MUTATIONS.toml").display().to_string(),
+        ];
+        let command = FlowCommand::parse("admit", CommandFiles::default(), &args).unwrap();
+        let (document, _) = dispatch(
+            FlowManifest::read(&manifest).unwrap(),
+            command,
+            FrontEnd::default(),
+        )
+        .unwrap();
+        let candidate = |at: usize, key: &str| document["candidates"][at][key].clone();
+        let killed = |at: usize| {
+            candidate(at, "kills")
+                .as_array()
+                .unwrap_or_else(|| panic!("{document:#}"))
+                .iter()
+                .map(|kill| (kill["mutation"].clone(), kill["projection"].clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            killed(0),
+            [(json!("emit-offset"), json!("one"))],
+            "{document:#}"
+        );
+        assert_eq!(killed(1), Vec::new(), "{document:#}");
+        for at in [0, 1] {
+            let undecided = candidate(at, "kills_undecided");
+            assert_eq!(
+                undecided,
+                json!([
+                    {"mutation": "note-offset", "projection": "broken", "status": "unknown",
+                     "reason": "domain-undecided"},
+                    {"mutation": "emit-offset", "projection": "broken", "status": "unknown",
+                     "reason": "domain-undecided"},
+                ]),
+                "{at}: {document:#}"
+            );
+        }
+    }
+
+    /// Feedback round 2, R2-1, the outcome cache: a record names how far its request went. Two
+    /// manifests with the same `[[projection]]` tables share a tier-1 context; `default-only` lists
+    /// only `default` (every channel: each request ends at its first difference, `cut`), `less` lists
+    /// every projection (the program's stop set is empty: its request goes on, `complete`). A cut
+    /// record never serves the narrower need: `less` runs both programs again and writes complete
+    /// records over the cut ones. A complete record serves the cut need: `default-only` then reads
+    /// both from the cache with the statuses it gave live. `--verify` re-proves a complete record
+    /// under either manifest (by a request with the empty stop set).
+    #[test]
+    #[ignore = "kink"]
+    fn a_cut_record_never_serves_a_request_that_goes_on_and_a_complete_one_serves_both() {
+        let dir = fixture(
+            "read-less-cache",
+            &[
+                ("less", &read_less()),
+                (
+                    "default-only",
+                    &read_less().replace(
+                        "[[program]]",
+                        "[run]\nprojections = [\"default\"]\n\n[[program]]",
+                    ),
+                ),
+            ],
+        );
+        let list = dir.join("READ-LESS.toml");
+        fs::write(&list, READ_LESS_MUTATIONS).unwrap();
+        let run_of = |name: &str| {
+            run(
+                &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+                &MutationList::read(&list).unwrap(),
+                &RunOptions::default(),
+            )
+            .0
+        };
+        let verify_of = |name: &str| {
+            kink_flow::search::run_with(
+                &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+                &MutationList::read(&list).unwrap(),
+                &RunOptions::default(),
+                kink_flow::search::RunMode::Verify,
+            )
+        };
+        let cut = run_of("default-only");
+        let killed = pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]);
+        assert_eq!(statuses(&cut), killed, "{cut:#}");
+        let extents = |dir: &Path| {
+            outcome_records(dir)
+                .iter()
+                .map(|record| record["extent"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(extents(&dir), ["cut", "cut"]);
+        let (verified, ok) = verify_of("default-only");
+        assert!(ok && verified["mismatches"] == json!([]), "{verified:#}");
+        // The cut records do not serve `less`: both programs run again, and are decided past the
+        // first difference.
+        let less = run_of("less");
+        assert_eq!(statuses(&less), killed, "{less:#}");
+        for row in less["mutations"].as_array().unwrap() {
+            assert!(
+                row["executed"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|entry| entry["cached"] == false),
+                "{row:#}"
+            );
+        }
+        assert_eq!(
+            projection_statuses(&less)
+                .into_iter()
+                .filter(|(_, projection, _, _)| projection == "out")
+                .map(|(_, _, status, _)| status)
+                .collect::<Vec<_>>(),
+            ["killed", "survived"],
+            "{less:#}"
+        );
+        assert_eq!(extents(&dir), ["complete", "complete"]);
+        // The complete records serve the cut need, with the statuses the cut requests gave.
+        let warm = run_of("default-only");
+        assert_eq!(statuses(&warm), killed, "{warm:#}");
+        assert_cached(&warm);
+        assert_eq!(
+            projection_statuses(&warm),
+            projection_statuses(&cut),
+            "{warm:#}"
+        );
+        assert_eq!(extents(&dir), ["complete", "complete"]);
+        for name in ["default-only", "less"] {
+            let (verified, ok) = verify_of(name);
+            assert!(ok, "{name}: {verified:#}");
+            assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
+        }
+    }
 }

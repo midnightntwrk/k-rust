@@ -548,7 +548,7 @@ The tests of the kink crates are in three tiers (`kink/.config/kink-tiers.toml`)
 
 | tier | marked | runs | budget |
 |---|---|---|---|
-| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run |
+| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone) |
 | kink | `#[ignore = "kink"]` inside a `kink_tier` module | a change to a kink crate, its test data or this gate | 600 s wall together with light |
 | heavy | `#[ignore = "heavy"]` inside a `heavy` module | nightly, before an integration merge, when a work package closes | 3,600 s wall |
 
@@ -565,7 +565,7 @@ A missing or ambiguous anchor or opening is refused, never resolved by the first
 `kink/scripts/kink-tier.py` runs a tier of the kink packages (`-p` each package of `kink/crates`) with cargo-nextest from the root of k-rust's workspace (profile `kink` of the root `.config/nextest.toml`, which holds kink's overrides),
 checks the run against the tier's budget from nextest's JUnit report (`target/nextest/kink/junit.xml` under the workspace root, where nextest writes it even when `CARGO_TARGET_DIR` moves cargo's build output),
 and lints the tier markings: an ignored test outside a tier module would run in no tier, and a kink override of `.config/nextest.toml` that matches no test would stop applying.
-Budgets are judged on a host whose load average is under half its CPUs, and only reported on a busier one.
+Budgets are judged on a run during which the other jobs' load (the host's running tasks less the tier's own, sampled every 5 s) averaged at most half the CPUs; on a busier host the run prints `time budgets NOT judged` and only reports them.
 
 Every commit to a kink crate must pass the gate tier in both solver profiles. From the root of k-rust's checkout:
 

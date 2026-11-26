@@ -335,34 +335,24 @@ fn binary_matches_library_and_resume_and_summary_preserve_store_bytes(
     });
 }
 
-/// The light tier's CLI smoke test of kink-corpus: `run` admits and campaigns a definition,
-/// and `replay-check` reproduces its report (review of TG-P).
+/// The light tier's end-to-end run of kink-corpus's CLI: `run` admits a definition and campaigns
+/// it, writing its admission to the store. `replay-check`, which runs the campaign again, is the
+/// kink tier's (`leading_dash_definition_is_admitted_and_replayed_after_option_terminator`), so
+/// that this test stays within a light test's 8 s alone (kink/.config/kink-tiers.toml).
 #[test]
-fn leading_dash_definition_is_admitted_and_replayed_after_option_terminator() {
-    let scratch = Scratch::new("leading-dash");
-    let mut value = clean();
-    value["definitions"][0]["id"] = json!("-id");
-    let (path, manifest) = scratch.manifest(&value);
+fn the_cli_admits_and_campaigns_a_definition() {
+    let scratch = Scratch::new("cli-run");
+    let (path, manifest) = scratch.manifest(&clean());
     let store = Store::new(scratch.0.join("store"));
     success(command("run", &path, &store).output().unwrap());
     let admission = store
         .read_json(
             &store
-                .admission_path(manifest.digest(), profile(), "-id")
+                .admission_path(manifest.digest(), profile(), "clean")
                 .unwrap(),
         )
         .unwrap();
     assert_eq!(admission["outcome"], "admitted");
-    assert_eq!(
-        success(
-            command("replay-check", &path, &store)
-                .arg("-id")
-                .output()
-                .unwrap()
-        )
-        .trim(),
-        "Reproduced"
-    );
 }
 
 mod kink_tier {
@@ -970,6 +960,37 @@ mod kink_tier {
             success(
                 command_at("replay-check", &path, &store, &ws)
                     .arg("deep")
+                    .output()
+                    .unwrap()
+            )
+            .trim(),
+            "Reproduced"
+        );
+    }
+
+    /// The kink tier's CLI smoke test of kink-corpus: `run` admits and campaigns a definition,
+    /// and `replay-check` reproduces its report (review of TG-P).
+    #[test]
+    #[ignore = "kink"]
+    fn leading_dash_definition_is_admitted_and_replayed_after_option_terminator() {
+        let scratch = Scratch::new("leading-dash");
+        let mut value = clean();
+        value["definitions"][0]["id"] = json!("-id");
+        let (path, manifest) = scratch.manifest(&value);
+        let store = Store::new(scratch.0.join("store"));
+        success(command("run", &path, &store).output().unwrap());
+        let admission = store
+            .read_json(
+                &store
+                    .admission_path(manifest.digest(), profile(), "-id")
+                    .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(admission["outcome"], "admitted");
+        assert_eq!(
+            success(
+                command("replay-check", &path, &store)
+                    .arg("-id")
                     .output()
                     .unwrap()
             )
