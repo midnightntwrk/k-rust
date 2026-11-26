@@ -19,7 +19,10 @@ fn t412s_text_breaks_pattern_condition_1b_at_its_axiom() {
     let definition = parse_definition(text).unwrap();
     let violation = first_violation(&definition).expect("t412's text is invalid");
     assert_eq!(violation.condition, Condition::ArgumentSort);
-    assert_eq!(violation.condition.entry(), "kk:t412-ill-sorted-application");
+    assert_eq!(
+        violation.condition.entry(),
+        "kk:t412-ill-sorted-application"
+    );
     assert_eq!(violation.sentence, Some(6), "{violation:?}");
     assert!(violation.message.contains("Lblf"), "{violation:?}");
 }
@@ -90,7 +93,10 @@ fn every_module_is_checked_in_its_own_scope() {
 #[test]
 fn a_name_declared_twice_is_refused_at_its_second_declaration() {
     let found = first(include_str!("fixtures/validity/duplicate.kore")).expect("invalid");
-    assert_eq!(found, (Condition::IdenticalDuplicate, "D".to_owned(), Some(2)));
+    assert_eq!(
+        found,
+        (Condition::IdenticalDuplicate, "D".to_owned(), Some(2))
+    );
     assert_eq!(
         Condition::IdenticalDuplicate.entry(),
         "kk:t414-duplicate-declaration"
@@ -310,10 +316,8 @@ fn each_malformed_text_names_its_entry() {
     let mut mismatches = Vec::new();
     for (name, entry) in malformed {
         let path = root.join(format!("malformed/{name}/{name}.kore"));
-        let text =
-            std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{name}: {error}"));
-        let definition =
-            parse_definition(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let definition = parse_definition(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
         match first_violation(&definition) {
             Some(violation) if violation.condition.entry() == entry => {}
             found => mismatches.push(format!("{name}: expected {entry}, found {found:?}")),

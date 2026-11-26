@@ -1049,7 +1049,10 @@ fn a_variable_spelled_as_a_token_where_it_stands_is_reported() {
     assert_eq!(found[0].place, "Name");
     assert_eq!(found[0].token_sorts, ["Name"]);
     assert_eq!(found[0].spellings, r#"#token("Other", "Name")"#);
-    for (contents, place) in [("<k> Other </k>", "K"), ("<k> SetItem(Other) </k>", "KItem")] {
+    for (contents, place) in [
+        ("<k> Other </k>", "K"),
+        ("<k> SetItem(Other) </k>", "KItem"),
+    ] {
         let found = shadowing(contents);
         assert_eq!(found.len(), 1, "{contents}: {found:?}");
         assert_eq!(
@@ -1060,8 +1063,7 @@ fn a_variable_spelled_as_a_token_where_it_stands_is_reported() {
         // DOMAINS reads `Id` tokens in programs, and `Other` is one.
         assert_eq!(found[0].token_sorts, ["Id", "Name"], "{contents}");
         assert_eq!(
-            found[0].spellings,
-            r#"#token("Other", "Id") or #token("Other", "Name")"#,
+            found[0].spellings, r#"#token("Other", "Id") or #token("Other", "Name")"#,
             "{contents}"
         );
     }
@@ -1137,8 +1139,7 @@ endmodule
 #[test]
 fn a_variable_spelled_as_a_program_token_is_reported() {
     static CONTEXT: shared::Shared<Context> = shared::Shared::new();
-    let context =
-        CONTEXT.get(|| load_context("search-pattern/program-ids.k", PROGRAM_IDS, "MAIN"));
+    let context = CONTEXT.get(|| load_context("search-pattern/program-ids.k", PROGRAM_IDS, "MAIN"));
     let shadowing = |contents: &str| {
         compile_in(&context, "MAIN", contents)
             .unwrap_or_else(|error| panic!("{contents}: {error:?}"))

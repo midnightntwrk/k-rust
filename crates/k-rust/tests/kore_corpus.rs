@@ -88,8 +88,8 @@ fn reference_kore_parser_grammar_verdicts() {
         // parsing. Either way the text is refused.
         if path.ends_with("alias-application-argument.kore") {
             let definition = parse_definition(&text).expect("the grammar admits the text");
-            let violation = k_rust::kore::validity::first_violation(&definition)
-                .expect("the text is invalid");
+            let violation =
+                k_rust::kore::validity::first_violation(&definition).expect("the text is invalid");
             assert_eq!(violation.condition.entry(), "kk:t419-alias-sentence");
             continue;
         }

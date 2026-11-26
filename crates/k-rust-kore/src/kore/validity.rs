@@ -1433,7 +1433,8 @@ fn binder_mismatches(root: &Pattern) -> Vec<(usize, String)> {
         if let Some((variable, body)) = binder(pattern) {
             let key = (variable.kind, variable.name.as_str());
             if let Some(occurrence) = free_variables(body).into_iter().find(|occurrence| {
-                (occurrence.kind, occurrence.name.as_str()) == key && occurrence.sort != variable.sort
+                (occurrence.kind, occurrence.name.as_str()) == key
+                    && occurrence.sort != variable.sort
             }) {
                 found.push((
                     counter,

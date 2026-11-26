@@ -595,7 +595,10 @@ fn records_the_lemma(rules: &[&str], from: &str, rule_label: &str, lemma: &str, 
                 panic!("one leaf without the check: {unchecked:#?}");
             };
             assert_eq!(
-                format!("{:?}", (&unchecked_leaf.pattern, &unchecked_leaf.halt_reason)),
+                format!(
+                    "{:?}",
+                    (&unchecked_leaf.pattern, &unchecked_leaf.halt_reason)
+                ),
                 format!("{:?}", (&leaf.pattern, &leaf.halt_reason)),
                 "{context}"
             );

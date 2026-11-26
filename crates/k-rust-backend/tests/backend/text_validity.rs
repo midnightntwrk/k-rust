@@ -16,8 +16,7 @@ fn t412s_text_is_refused_as_invalid_naming_its_entry() {
     let text = include_str!(
         "../../../../krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore"
     );
-    let Err(DefinitionError::Invalid(violation)) = load(text, "T412-ILL-SORTED-APPLICATION")
-    else {
+    let Err(DefinitionError::Invalid(violation)) = load(text, "T412-ILL-SORTED-APPLICATION") else {
         panic!("t412's text is refused as invalid");
     };
     assert_eq!(violation.condition, Condition::ArgumentSort);
@@ -69,7 +68,8 @@ fn a_plain_symbol_of_a_valid_text_is_refused_as_unsupported() {
     };
     let message = error.to_string();
     assert!(
-        message.starts_with("unsupported: symbol 'plain'") && message.contains("backend-plain-symbol"),
+        message.starts_with("unsupported: symbol 'plain'")
+            && message.contains("backend-plain-symbol"),
         "{message}"
     );
 }

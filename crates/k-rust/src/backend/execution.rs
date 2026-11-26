@@ -296,8 +296,7 @@ fn contradicted_ceil_equation(
         .map(|position| format!(" at {position}"))
         .unwrap_or_default();
     let application = KorePrinter::compact().print_pattern(&externalize::term(&ceil.application));
-    let undefined =
-        KorePrinter::compact().print_pattern(&externalize::term(&ceil.undefined_term));
+    let undefined = KorePrinter::compact().print_pattern(&externalize::term(&ceil.undefined_term));
     (
         format!("the ceil equation {equation}{position} is contradicted"),
         format!(

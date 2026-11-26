@@ -181,7 +181,12 @@ pub fn sentence_node(sentence: &Sentence) -> Node {
     }
 }
 
-fn axiom_node(tag: &str, parameters: &[String], pattern: &Pattern, attributes: &Attributes) -> Node {
+fn axiom_node(
+    tag: &str,
+    parameters: &[String],
+    pattern: &Pattern,
+    attributes: &Attributes,
+) -> Node {
     object([
         ("tag", Node::String(tag.into())),
         ("parameters", strings_node(parameters)),
