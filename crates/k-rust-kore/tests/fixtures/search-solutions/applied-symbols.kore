@@ -1,0 +1,5 @@
+\exists{SortGeneratedTopCell{}}(VarX:SortInt{},
+  \and{SortGeneratedTopCell{}}(
+    Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(\right-assoc{}(kseq{}(inj{SortInt{}, SortKItem{}}(VarX:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("Lblghost{}()")), dotk{}())))),
+    \forall{SortGeneratedTopCell{}}(VarY:SortInt{},
+      \equals{SortInt{}, SortGeneratedTopCell{}}(VarY:SortInt{}, Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{}, \dv{SortInt{}}("1"))))))
