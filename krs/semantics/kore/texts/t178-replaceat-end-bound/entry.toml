@@ -52,3 +52,9 @@ consequence = "A consumer may compute replaceAtBytes only where index + N is bel
 [[note]]
 implementation = "kevm"
 text = "KEVM's memory write WS [ START := WS' ] is replaceAtBytes(padRightBytes(WS, START +Int lengthBytes(WS'), 0), START, WS') (evm-types.md:329 at KEVM 5dd05ea7, as k-rust's docs/compatibility.md:2193 records it). The padding makes dest exactly START + N long wherever the write grows memory, so every such write is at this entry's point, 0 <= index with index + N = L. The pinned Haskell backend's evaluator (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:387-397, release-0.1.155-1-gad54c7a55 as docs/backend-port.md pins it) checks only the start: no value at index < 0 or index >= L, dest at N = 0 whatever the index, and a value otherwise. At this entry's point that coincides with the reading description. Past the end (0 <= index < L, index + N > L) it also keeps a value, where the reason states none. Evidence, not basis."
+
+[default]
+parameter = "replaceat-end-bound"
+reading = "description"
+decided_by = "KCore"
+reason = "At 0 <= index with index + N the length of dest, the description (domains.md:2143-2144) names a value whose N replaced positions are each a valid index, and the letter of the #False sentence (2147) excludes it (kk:t178-replaceat-end-bound). description reads the #False sentence of the replaced positions, where it keeps content of its own: no value where a replaced position lies past dest's end. letter would deny by one position the value the defining sentence describes. The default is the reading under which the sentence that defines the operation states the value at the point. Both readings have models, and every model of description is one of rest. Under description a consumer computes dest with its last N bytes replaced; under letter and rest it computes no value there. A default names a hypothesis; it discharges nothing."
