@@ -387,7 +387,7 @@ Classes and entries, by family:
 - **RANGEMAP (19), P.**
   - Entries: t355 (concat over overlapping ranges, and lookup and find_range off the domain), t359 (removing an absent range), t360 (patterns refused).
   - Gaps (G9):
-    - elementRng at an empty or reversed range: unsettled by kk:t469-rangemap-element-choice-writings (empty-range-unit, empty-range-no-value, rest);
+    - elementRng at an empty or reversed range: unsettled by kk:t469-rangemap-element-choice-writings (empty-range-unit, empty-range-no-value, rest), with the reading of its attribute injective a point of its own (injective-word, under which empty-range-unit leaves no model; injective-gloss);
     - inclusion's "strict subset": settled by kk:t467-rangemap-inclusion (2026-11-27), inclusion of the keys with their values, the written ranges not counting, true at equal range maps;
     - RANGEMAP.choice, which t451 and t206 name only for Map and Set: unsettled by t469 (a range or a key; at .RangeMap t206's readings);
     - whether a contiguous split writing of one value is the merged range map, which keys, size and find_range observe: unsettled by t469 (merged, as-written, rest), t355 (5) not deciding it.
