@@ -48,7 +48,10 @@
 #     `open`), each reading named by its entry: kk:t425-eq-owise-beside-another-priority's
 #     candidates, kk:t214-eq-nonexec-owise's in-order and outside-order,
 #     kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block,
-#     kk:t13-fn-no-equation's readings at an uncovered application
+#     kk:t13-fn-no-equation's readings at an uncovered application; readings that all end in no
+#     model end in no model, nomodel(Id) where every reading reaches it under the one settled Id
+#     and the interim KK-EQ-NO-MODEL otherwise, whatever order the readings run in (k-rust-a8's
+#     ruling (a), 2026-11-25)
 #   silent: at an uncovered application whose one-value fact is written the end holds the
 #     application itself where nothing inspects its value, and is conditioned where a match reads
 #     which element it is; with no one-value fact it is kk:t13-fn-no-equation's point; never open
@@ -380,7 +383,7 @@ id = "open-wherever-a-parameter-forks"
 misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. native/controls/c7-t425-disjoint (a disjoint sibling) and c8-t425-ends-agree (values that differ, ends that agree) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E"
+  find = "rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)"
   replace = "rule constEnds(_, Pm, ListItem(_:RunEnd) _, cmpSame) => openEnd(SetItem(entryOf(Pm)))"
 
 [[mutation]]
@@ -685,3 +688,33 @@ misunderstanding = "a Set's or a Map's operands in an end are listed in the reve
   file = "kore.k"
   find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
   replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
+
+# --- no model across a fork's readings (NOMODEL) -------------------------------------------------
+
+[[mutation]]
+id = "nomodel-first-reading-id"
+misunderstanding = "where every reading of a fork ends in no model, the first reading's end is kept, its settled id or none, so readings that reach no model under different ids answer whichever runs first (against k-rust-a8's ruling (a), 2026-11-25: nomodel(Id) only where every reading reaches no model under the one settled id Id, else the interim KK-EQ-NO-MODEL, a function of the set of the readings' ends and not of their order). native/controls/c72-nomodel-ids-differ kills it (t12's reading first, t210's second)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule keptEnd(noModelEndAt(Id), L) => noModelKept(Id, L)"
+  replace = "rule keptEnd(noModelEndAt(Id), _) => noModelEndAt(Id)"
+
+[[mutation]]
+id = "nomodel-some-settled-id-answers"
+misunderstanding = "where every reading of a fork ends in no model and some reading's is ruled by a settled id, that id answers whatever the other readings reach (against k-rust-a8's ruling (a), 2026-11-25: where the ids differ, or some reading's no model is named by no settled id, no one id is the text's, and the answer is the interim KK-EQ-NO-MODEL). native/controls/c72-nomodel-ids-differ and c73-nomodel-ids-differ-swapped kill it, the settled reading first in c72 and second in c73"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule keptEnd(E, _) => E [owise]"
+  replace = "rule keptEnd(E, L) => #if E ==K noModelEnd andBool size(L) >Int 0 #then keptEnd({L[0]}:>RunEnd, range(L, 1, 0)) #else E #fi [owise]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule noModelKept(_, _) => noModelEnd [owise]"
+  replace = "rule noModelKept(Id, ListItem(_) L) => noModelKept(Id, L) [owise]"
+
+[[mutation]]
+id = "nomodel-fork-drops-settled-id"
+misunderstanding = "a fork whose readings all end in no model answers the interim KK-EQ-NO-MODEL even where every reading reaches no model under the one settled id (against k-rust-a8's ruling (a), 2026-11-25, case 1, and kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: under every reading the text has no model there by that entry, so the end is nomodel of it). native/controls/c71-nomodel-one-id kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule noModelKept(Id, .List) => noModelEndAt(Id)"
+  replace = "rule noModelKept(_, .List) => noModelEnd"

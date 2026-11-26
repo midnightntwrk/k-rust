@@ -2900,7 +2900,7 @@ module KORE-NATIVE
   //     there and one of them differs from the others' end; it alone (one reading) gives S. Two or
   //     more such: unsupported(KK-EQ-ENDS-UNDECIDED), as no entry rules how their sets compare.
   // No model is an end (../SCHEMA.md 2.3, nomodel), the same as another no model and different
-  // from every finals.
+  // from every finals; the id a kept no model carries is the readings' common one, else none (NOMODEL).
   syntax RunEnd ::= endsOf(Facts, Param, List)              [function, total, symbol(endsOf)]
                   | constEnds(Facts, Param, List, Cmp)      [function, total, symbol(constEnds)]
   syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
@@ -2931,7 +2931,7 @@ module KORE-NATIVE
   rule endsBy(_, Pm, Es, false, 1) => openEnd(openSetOf(Es) |Set SetItem(entryOf(Pm))) requires size(Es) >=Int 2
   rule endsBy(Fa, Pm, Es, false, 0) => constEnds(Fa, Pm, Es, allSame(Fa, Es))
   rule endsBy(_, _, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
-  rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E
+  rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)   // NOMODEL, below
   rule constEnds(_, Pm, _, cmpDiffer) => openEnd(SetItem(entryOf(Pm)))
   rule constEnds(_, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
 
@@ -2981,6 +2981,21 @@ module KORE-NATIVE
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
+
+  // ---------------------------------------------------------------- NOMODEL
+  // k-rust-a8's ruling (a), 2026-11-25. Where every reading of Pm ends in no model, sameEnds tells
+  // the ends the same, and the end kept is no model. Its id is a function of the set of the
+  // readings' ends, not of the order they ran in: nomodel(Id) where every reading reaches no model
+  // under the one settled id Id (noModelEndAt(Id)); otherwise, the ids differing or some reading's
+  // no model named by no settled entry (noModelEnd), the interim KK-EQ-NO-MODEL (noModelAnswer).
+  // A finals end kept is the first reading's, which every other reading's matches (sameEnds).
+  syntax RunEnd ::= keptEnd(RunEnd, List)       [function, total, symbol(keptEnd)]
+                  | noModelKept(String, List)   [function, total, symbol(noModelKept)]
+  rule keptEnd(noModelEndAt(Id), L) => noModelKept(Id, L)
+  rule keptEnd(E, _) => E [owise]
+  rule noModelKept(Id, .List) => noModelEndAt(Id)
+  rule noModelKept(Id, ListItem(noModelEndAt(Id2)) L) => noModelKept(Id, L) requires Id ==String Id2
+  rule noModelKept(_, _) => noModelEnd [owise]
 
   // ================================================================ 9. hooks: the INT and BOOL hooks (H0, H1, H2)
   //
