@@ -6,10 +6,6 @@
   "key": "3058e50c2472a26eaeabde1bd65b44f9253852e899bbbd23f8d4f7f461ad4c9c",
   "definition_kore_sha256": "f4364403d570446bcaeb92da1d475290d0cee2e6f8bc3e8792f19be6393a5b6b"
  },
- "kcoreFixture": {
-  "path": "kcore/kcore-spec/test/fixtures/kore-k-native/definition.kore",
-  "sameDefinition": true
- },
  "modules": [
   "BASIC-K",
   "KSEQ",

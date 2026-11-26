@@ -14,8 +14,7 @@
 // The definition is <root>/<pin>/<key>/kompiled/definition.kore, where <root> is the cache root
 // as tools/excerpt.ts resolves it (KK_KOMPILED moves it). Its sha256 must be the row's, else the
 // script refuses. N3.json records the row's key and sha, so a new kore.k build (a new row key)
-// shows as a --check difference until N3.json is regenerated. It also records whether KCore's
-// K7 fixture (KCORE_FIXTURE) has the row's sha256, so a fixture cut from another build shows too.
+// shows as a --check difference until N3.json is regenerated.
 //
 // Origin groups. The binding returns a sentence's Source attribute as kompile writes it, one
 // string (koreSentenceAttributeStringNative); it has no field naming the file a sentence comes
@@ -44,7 +43,6 @@ const NATIVE = dirname(HERE)
 const CHECKOUT = join(NATIVE, '..', '..', '..', '..')
 const OUT = join(HERE, 'N3.json')
 const ROW = 'kore-k'
-const KCORE_FIXTURE = 'kcore/kcore-spec/test/fixtures/kore-k-native/definition.kore'
 const SOURCE = "org'Stop'kframework'Stop'attributes'Stop'Source"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -263,14 +261,9 @@ function generate(b: Native): Obj {
     hookedSorts: sorts.filter(r => r.hook !== undefined && (r.appliedBy as number[]).includes(gr.group)).length,
   }))
 
-  // KCore's K7 fixture must be the same compiled text: the same bytes as the row's definition.
-  const fixture = join(CHECKOUT, ...KCORE_FIXTURE.split('/'))
-  const sameAsKcoreFixture = existsSync(fixture) && sha256(readFileSync(fixture)) === row.definition_kore_sha256
-
   return {
     n3: 'the sorts, symbols, aliases, attribute keys and hooks of native kore.k\'s compiled KORE (native/n3/README.md)',
     source: { row: ROW, pin, key: row.key, definition_kore_sha256: row.definition_kore_sha256 },
-    kcoreFixture: { path: KCORE_FIXTURE, sameDefinition: sameAsKcoreFixture },
     modules,
     counts: {
       sentences: byKind,
