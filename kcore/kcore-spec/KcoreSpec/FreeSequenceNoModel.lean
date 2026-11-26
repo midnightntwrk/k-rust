@@ -137,7 +137,7 @@ theorem check_noModel {Rs Cs Hs k} (hR : Spec.ReadingId.functionalAttr ∈ Rs) (
   obtain ⟨it, hi, he⟩ := hs p hp
   rw [← he]
   split at hi
-  · have live : Spec.ReadingId.functionalAttr ∈ Spec.liveReadings Rs := List.mem_filter.mpr ⟨hR, by decide⟩
+  · have live : Spec.ReadingId.functionalAttr ∈ Spec.liveReadings Rs := hR
     exact hI _ (.inr (readingsFull_of_reading live hi))
   · exact hI _ (.inl (specFull_of_mem (List.mem_append_left _ hi)))
 
