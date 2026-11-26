@@ -2314,6 +2314,138 @@ mod tests {
         );
     }
 
+    /// A front end that compares two answers' cells as whole documents: equal only where the
+    /// cells it is given are one object, so a cell one side states and the other does not is a
+    /// difference unless the common part cut it from both.
+    struct WholeCells;
+
+    impl Vocabulary for WholeCells {
+        fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+            Ok(())
+        }
+        fn start(&self, _: &Pattern) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn inputs(&self, _: &Program, _: &mut dyn InputFiles) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+            unreachable!()
+        }
+        fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+            unreachable!()
+        }
+        fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+            unreachable!()
+        }
+        fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+            unreachable!()
+        }
+        fn compares_answer_cells(&self) -> bool {
+            true
+        }
+        fn compare_answers(
+            &self,
+            question: &crate::compare::AnswersQuestion<'_>,
+        ) -> Result<Judged, String> {
+            let [first, second] = question.cells;
+            let compared_cells = first.as_object().map_or(0, serde_json::Map::len);
+            Ok(if first == second {
+                Judged::Equal {
+                    omitted: Vec::new(),
+                    compared_cells,
+                }
+            } else {
+                Judged::Different {
+                    difference: json!({"at": "cells"}),
+                    omitted: Vec::new(),
+                    distance: crate::compare::Distance {
+                        differing_cells: 1,
+                        compared_cells,
+                    },
+                }
+            })
+        }
+    }
+
+    /// Under a projection without `compare`, whose comparison reads the cells an answer states,
+    /// a cell some accepting subject does not state is compared by none: `a`, `b` and `c` agree
+    /// on `out`, and `b` states no `seen` while `a` and `c` state two others, so the row holds
+    /// with `seen` unstated, by a front end that would tell any two of them apart on whole cells.
+    #[test]
+    fn a_cell_one_answer_does_not_state_is_compared_by_none() {
+        let implementation = |name: &str| {
+            format!(
+                "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
+                 \"inputs\"\nviews = [{{ projection = \"cells\" }}]\n"
+            )
+        };
+        let manifest = crate::manifest::FlowManifest::decode(
+            &format!(
+                "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[program]]\nid = \
+                 \"p\"\ntext = \"x\"\n\n[[projection]]\nname = \"cells\"\n\n{}{}{}[[check]]\nname \
+                 = \"c\"\nprojection = \"cells\"\nsubjects = [\"a\", \"b\", \"c\"]\n",
+                implementation("a"),
+                implementation("b"),
+                implementation("c"),
+            ),
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let selected = manifest.implementations.iter().collect::<Vec<_>>();
+        let checks = manifest.checks.iter().collect::<Vec<_>>();
+        let rows = ["a", "b", "c"]
+            .map(|name| {
+                json!({"implementation": name, "program": "p", "failure": null, "views": []})
+            })
+            .to_vec();
+        let sides = [
+            json!({"out": "3", "seen": ".Set"}),
+            json!({"out": "3"}),
+            json!({"out": "3", "seen": "SetItem(9)"}),
+        ]
+        .map(|cells| Some(ended(cells)))
+        .to_vec();
+        let definition = crate::compare::Definition::Ends {
+            ends: std::collections::BTreeSet::new(),
+            words: std::collections::BTreeSet::new(),
+            refused: false,
+        };
+        let judge = |_: &ImplementationSection,
+                     _: &Stated,
+                     _: Option<&Value>|
+         -> Result<Value, String> { unreachable!("no specification subject") };
+        let specification = super::Specification {
+            definition: &definition,
+            acceptance: &crate::compare::Acceptance::Accepted,
+            baseline_stopped: false,
+            summaries: &[],
+            judge: &judge,
+        };
+        let rows = super::program_checks(
+            &manifest,
+            &WholeCells,
+            &checks,
+            &selected,
+            &manifest.programs[0],
+            &rows,
+            &sides,
+            &specification,
+            &[],
+            true,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row["verdict"], "holds", "{row:#}");
+        assert_eq!(row["unstated"], json!(["seen"]), "{row:#}");
+        assert_eq!(
+            row["classes"][0]["subjects"],
+            json!(["a", "b", "c"]),
+            "{row:#}"
+        );
+    }
+
     /// A waiver is matched against the subjects that answered: waived where the two classes are
     /// its partition restricted to them, lapsed where the check holds with both sides answering,
     /// not-waived for another partition, three classes, a `specification_apart` row, an
