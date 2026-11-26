@@ -285,9 +285,9 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
   // no end: null. Contrast: c08's default-mode end above is a stated empty end, a record.
   assert.equal(entryExpectedEnds(entry('cases/c01-fn-prio')), null)
   // t420's one final is given as parseKore gives its canonical text.
-  const t420 = entryExpectedEnds(entry('texts/t420-priority-numerals'))
-  assert.ok(t420 !== null && t420.length === 1)
-  const [{ patterns, ...end }] = t420
+  const numerals = entryExpectedEnds(entry('texts/t420-priority-numerals'))
+  assert.ok(numerals !== null && numerals.length === 1)
+  const [{ patterns, ...end }] = numerals
   assert.deepEqual(end, { assignment: null, kind: 'finals', ids: [], finals: 1 })
   assert.equal(patterns.length, 1)
   assert.deepEqual(parseKore(patterns[0].text), patterns[0])
