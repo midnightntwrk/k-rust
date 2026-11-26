@@ -29,7 +29,7 @@ All line numbers of `domains.md` and the other builtin files are of K 7.1.337 (`
 Five rules for every family follow from these.
 1. **Decode by attribute.** kore.k decides that a symbol is H by its own `hook{}("H")` attribute, and that a sort is H's domain by the sort's hook attribute. So the reader must keep a sort's attributes, not only the hooked bit (`srt(..)` today). kore.k already reads a KORE string's text through its own `kstring` (`hook(STRING.token2string)`, kore.k:1033), which t405 (A) gives at any token sort.
 2. **Guard every host call by the ruled domain.** kore.k calls a host hook only on arguments where K's text states the value (for `/Int`, a divisor that is not 0). At a stated no-value point the application denotes nothing. At an undescribed point kore.k answers by the entry that rules the point. Where no entry rules it, kore.k answers a ticket. The host's own behaviour at such a point is never the meaning.
-3. **Check the signature.** A hooked symbol whose sorts fail t405 (2)'s test is kk:t207-hook-result-sort's point. So is a sort-parametric hooked symbol until sort parameters are read.
+3. **Check the signature.** A hooked symbol whose sorts fail t405 (2)'s test is kk:t207-hook-result-sort's point. A sort-parametric hooked symbol at the library's signature (KEQUAL.ite, LIST.getMInt, the MINT hooks) is not t207's. It answers a ticket, `KK-WAVE0-S2` today, until sort parameters are read. How its sort parameter passes t405 (2)'s test is gap G14.
 4. **Backend remarks are not meaning.** "An exception during concrete execution", "only supported on certain backends" and "only 64-bit and 256-bit MInt" give no value. `#False` and `#Bottom` do (t405 (5)).
 5. **Values stay object patterns.** A value in a term is the object pattern in kore.k's canonical form. A host value lives only inside one application: decode the arguments, apply the host hook, encode the result. So the matcher keeps one representation, and the canonical form of an end is fixed in one place.
 
@@ -73,14 +73,16 @@ Counted by hook name, sort hooks included, each name once. The rows are from the
   - two sort hooks: FLOAT.Float, which STRING-COMMON imports privately through FLOAT-SYNTAX (domains.md:1714), and MINT.MInt, which LIST imports privately through MINT-SYNTAX (domains.md:911).
 
   The binding's count is N3's to confirm.
+- **Per-hook rows** are given for the seven modules kore.k imports (INT, BOOL, KEQUAL, STRING, MAP, SET, LIST) and for COLLECTIONS. The other families are given by count, with their entries and gaps per family. Their world-dependent hooks are named one by one, so every hook's class is still stated (every hook not named W is P).
 - Not hooks, though near: `dividesInt`, `isInfinite`, `sqrtFloat`, `=/=Float`, `Bool2String`, `String2Bool`, `Int2Bytes(Int, Endianness, Signedness)`, `sminMInt` and the like, and `#open(path)`. Each is defined by K rules in its module, and an object text carries those rules as its own sentences.
 
 ## 3. Family 1: kore.k's own hooks
 
-**What it is.** The hooks kore.k's own axioms apply (N3's "used" set; the survey counted 41). Each one is already a host hook of kore.k's specification run (L4: krust's kcompile of kore.k), so giving it meaning in an object text adds no host dependency. Family 1 is a subset of the seven imported modules, whose hooks are listed per hook below: section 4 (INT, BOOL, KEQUAL), section 5 (MAP, SET, LIST) and section 6.1 (STRING).
+**What it is.** The hooks kore.k's own axioms apply (N3's "used" set; the survey counted 41). Each one is already a host hook of kore.k's specification run (L4: krust's kcompile of kore.k), so applying it to an object text's values needs no new host hook. Writing a value back does: `STRING.string2token` at KoreString (E1), and for an Int `Int2String` (STRING.int2string), which kore.k does not apply today. Family 1 is a subset of the seven imported modules, whose hooks are listed per hook below: section 4 (INT, BOOL, KEQUAL), section 5 (MAP, SET, LIST) and section 6.1 (STRING).
 
-The hooks seen applied in the parts of kore.k read for this plan:
+A partial list of the hooks seen applied, from kore.k:1-1069, which is all this plan read of kore.k:
 - STRING: `kstring` (:1033); `substrString` and `lengthString` (:1035); `findString` (:1042); `String2Int` (:1052, behind `digitsOnly`, a guard by the described domain); `==String` and `=/=String` (:221-223, :1040).
+- INT, besides those below: `-Int` and `>=Int` (:1035), `<Int` (:1036), `>=Int` (:1042).
 - SET: `in` (:260); `_Set_` by juxtaposition, behind `notBool V in Seen` (:261); `|Set` (:371); `<=Set` (:405).
 - MAP: update (:473); `in_keys` and lookup (:485-487).
 - LIST: `ListItem` and concatenation (:292).
@@ -90,7 +92,9 @@ The hooks seen applied in the parts of kore.k read for this plan:
 
 The rest of the 41 are N3's to list, through the binding. N3's list is over compiled axioms (cells, casts and lookups included), so a reading of kore.k's source would give a rival number; this plan does not count them.
 
-**Plan.** Family 1 has no plan of its own. Its hooks get meaning in families 2, 3 and 4 (STRING). It comes first only in the order of host calls: a hook of family 1 needs no E-side answer, since krust already runs it inside kore.k.
+**Plan.** Family 1's hooks get meaning in families 2, 3 and 4 (STRING), by the rows there. It comes first in the order of host calls: a hook of family 1 needs no E-side answer to be applied, since krust already runs it inside kore.k.
+
+**Family 1's first slice, H0.** This is H1's control (section 4 (e)): `+Int` of two Int `\dv`, ending in an Int `\dv`. `+Int` is applied by kore.k (:525). H0 needs the decoder, the literal facts and the write-back, and so it waits on E1 (string2token at KoreString) and on E2 for `Int2String` only. The rest of H1 waits on E2 for each hook kore.k does not apply.
 
 ## 4. Family 2: INT, BOOL and KEQUAL
 
@@ -151,12 +155,23 @@ Columns:
 | INT.rand | `randInt` | 1352 | | W | `impure`; pseudorandom on concrete backends, uninterpreted on symbolic ones (1347-1349) | none (a8's silent-point ruling) |
 | INT.srand | `srandInt` | 1353 | | W | `impure`; seeds the generator; the K value it returns is not stated | none (the same) |
 
-**BOOL** (domains.md):
-- BOOL.Bool, the sort, is at 1088 (P), and t405 D rules its literals.
-- Every operation is total and P, and nothing is left unstated: `notBool`, `andBool`, `andThenBool`, `xorBool`, `orBool`, `orElseBool`, `impliesBool`, `==Bool` and `=/=Bool` (1120-1129; prose 1104-1113).
-- The ground values are rules of BOOL-COMMON (1138-1170), where they are not `[simplification]`. Those that are (for example `B xorBool false`, 1152) are claims, kk:t217-simp-ens. `true xorBool false` has no rule, so its value is the hook's, by the prose (t405 A).
-- `==Bool` is kk:t33-string-bool-compare's. `=/=Bool` has the rule at 1170.
-- `andThenBool` and `orElseBool` short-circuit (1115-1117). That is a remark on evaluation order. Since every argument has a value, the values are the same as `andBool` and `orBool`.
+**BOOL** (domains.md; prose 1104-1113):
+
+| hook | K symbol | line | total | class | points K's text leaves | entries |
+| --- | --- | --- | --- | --- | --- | --- |
+| BOOL.Bool | sort Bool | 1088 | | P | literals: `true`, `false` only (t405 (13)) | t405 D |
+| BOOL.not | `notBool` | 1120 | yes | P | none; rules 1138-1139 | |
+| BOOL.and | `andBool` | 1121 | yes | P | none; rules 1141, 1143 | |
+| BOOL.andThen | `andThenBool` | 1122 | yes | P | none; rules 1146, 1148 | |
+| BOOL.xor | `xorBool` | 1123 | yes | P | none; rules 1151, 1153 | |
+| BOOL.or | `orBool` | 1124 | yes | P | none; rules 1155, 1157 | |
+| BOOL.orElse | `orElseBool` | 1125 | yes | P | none; rules 1160, 1162 | |
+| BOOL.implies | `impliesBool` | 1126 | yes | P | none; rules 1165-1166 | |
+| BOOL.eq | `==Bool` | 1128 | yes | P | none | t33 |
+| BOOL.ne | `=/=Bool` | 1129 | yes | P | none; rule 1170 | |
+
+- The rules cited are BOOL-COMMON's that are not `[simplification]`. Those that are (for example `B xorBool false`, 1152) are claims, kk:t217-simp-ens. So `true xorBool false` has no rule, and its value is the hook's, by the prose (t405 A).
+- `andThenBool` and `orElseBool` short-circuit (1115-1117). That is a remark on evaluation order. Where every argument has a value, their values are those of `andBool` and `orBool`.
 
 **KEQUAL** (domains.md):
 
@@ -179,7 +194,7 @@ Syntactic difference alone gives no verdict. Where no fact decides, the answer i
 - **G3.** INT.rand and INT.srand have no entry. a8's ruling makes their values silent points. If KCore or k-rust want the parameter registered, a registry row is owed (R).
 
 ### (d) Host dependency
-- kore.k already imports INT, BOOL and K-EQUAL (kore.k:33-39), so no new module is needed. What is new is the host hooks that a family-2 dispatch would call and that kore.k does not apply today: INT.pow, powmod, tdiv, tmod, ediv, emod, shl, shr, log2, bitRange, signExtendBitRange, not, and, xor, or, min, max, abs, le, lt, ge, gt, mul and sub, and BOOL's andThen, xor, orElse, implies, eq and ne. Whether krust's backend implements each, at the values K's text states, is **E-side question E2**. The flow evidences only the hooks kore.k applies today.
+- kore.k already imports INT, BOOL and K-EQUAL (kore.k:33-39), so no new module is needed. What is new is each host hook that a family-2 dispatch would call and that is outside N3's used set. Whether krust's backend implements each, at the values K's text states, is **E-side question E2**. The flow evidences only the hooks kore.k applies today. This plan does not list that difference: N3's used set is the one list of what kore.k applies.
 - Every call sits behind rule 2, so a host's off-domain behaviour never reaches an answer.
 - Writing a value back needs STRING.string2token at KoreString: **E1** for krust, and for the reference leg (L1: Java frontend and Haskell backend).
 - INT.rand and INT.srand are never called (W).
@@ -211,7 +226,7 @@ So kore.k builds a host collection only where every pair of keys (members, for a
 
 Anything else is kk:t207-hook-result-sort's open point: a text's own sort with other element sorts, a List cell collection, or two Set cell collections with an instance in common.
 
-**The end form.** A collection value in a `done` end must be one pattern per value. Either kore.k writes the elements in an order it fixes, or the canonical form through which kink compares ends identifies orders of an AC symbol's arguments. K offers no total order on object patterns, so kore.k cannot sort them by itself. This is **E-side question E5** (k-rust and kink), and an L0 interface item for KRS.
+**The end form (KRS design item D1).** A collection value in a `done` end must be one pattern per value. kink matches an answer up to the AC of the answer's own Sets, not up to renaming, and the patterns inside `done(Set)` must be kore.k's own form of an end, which KRS defines (GOAL-DAG, L0). An object `_Map_` inside a pattern is a term of kore.k's grammar, not a K collection, so no AC is identified there. So kore.k must write one order of a collection's elements. K offers no total order on object patterns, so that order is an open design item for KRS, owed before C1's values stand in an end.
 
 ### (b) Per hook
 
@@ -238,7 +253,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | MAP.inclusion `<=Map` | 383 | yes | "strict subset" (378-380) at equal maps | none (G4) |
 | MAP.choice | 393 | | which key; the empty map | t206 (unsettled) |
 | SET.Set (sort) | 700 | | the values: finite sets | t34, t405 D |
-| SET.concat `_Set_` | 721 | | an element in common: no value (nilpotent, 706-708); `idem` | t35 |
+| SET.concat `_Set_` | 721 | | an element in common: no value (nilpotent, 706-708); `idem` | t35; c131 (library and cell collection) |
 | SET.unit `.Set` | 729 | yes | none | t34 |
 | SET.element `SetItem` | 737 | yes | none | t34 |
 | SET.union `\|Set` | 748 | yes | none; rule 749 `[concrete]` | |
@@ -272,7 +287,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 - **G5.** LIST.getMInt, LIST.updateMInt and LIST.sizeMInt. t356 names only the Int variants. The MInt variants also depend on MINT's unruled domain (G8).
 
 ### (d) Host dependency
-- **Collection hooks kore.k does not apply today.** These are MAP.difference, updateAll, removeAll, keys, keys_list, values, inclusion, choice and lookupOrDefault; SET.intersection, difference and choice; and LIST.make, updateAll, fill, range, get, update and in. COLLECTIONS's set2list and list2set are not imported at all. Whether krust supports each is **E2**.
+- **Collection hooks outside N3's used set.** Whether krust supports each is **E2**. COLLECTIONS's set2list and list2set are not imported at all.
 - **The MInt variants** need MINT on the host (E4).
 - **Choice and order** (MAP.choice, SET.choice, keys_list, values, set2list) are never called for a value. Their points are t206's, so kore.k never takes the host's choice as the meaning.
 
@@ -283,7 +298,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
   - a concatenation over a shared key gives no value (t36);
   - SET.concat with a common element gives no value (t35).
 - **C2.** The total MAP, SET and LIST operations; then LIST.get and its relatives at t356's points, read as named silences.
-- **C3.** Cell collections' sorts (t405 (5)), with t207's point answered by its entry. E5 must be answered before any collection value stands in an end.
+- **C3.** Cell collections' sorts (t405 (5)), with t207's point answered by its entry. D1 must be settled before any collection value stands in an end.
 
 ## 6. Family 4: STRING, BYTES, FLOAT, MINT and BUFFER
 
@@ -314,7 +329,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | STRING.string2int | `String2Int` | 1834 | | a string that is no Int literal | none (G7) |
 | STRING.int2string | `Int2String` | 1835 | yes | none (1822-1823) | |
 | STRING.base2string | `Base2String` | 1836 | | a base outside 2..36; the letter case (1830-1831) | none (G7) |
-| STRING.string2base | `String2Base` | 1837 | | a sign; a base outside 2..36; invalid digits | t173 (unsettled; sign); the rest G7 |
+| STRING.string2base | `String2Base` | 1837 | | a sign; a base outside 2..36; invalid digits | t173 (unsettled; sign and radix); invalid digits G7 |
 | STRING.replaceAll | `replaceAll` | 1852 | yes | none; rule 1917 | |
 | STRING.replace | `replace` | 1853 | | Count < 0 (1908-1910) | t175 (unsettled) |
 | STRING.replaceFirst | `replaceFirst` | 1854 | yes | none; rules 1901-1905 | t170, t171, t355 cite |
@@ -337,19 +352,19 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 
 The plan takes the ticket first, then the import, family by family, once E4 is answered.
 
-- **Bytes.** t405 (12) states no value of a Bytes literal, so a `\dv` of a BYTES.Bytes sort has no stated element (gap G10). Values come only from operations (`.Bytes`, `Int2Bytes`, `String2Bytes`, ...). A host value is a Bytes, and the way back writes no `\dv` until G10 is ruled. That needs a written form of a Bytes value in an end, which is E5's kind.
+- **Bytes.** t405 (12) states no value of a Bytes literal, so a `\dv` of a BYTES.Bytes sort has no stated element (gap G10). Values come only from operations (`.Bytes`, `Int2Bytes`, `String2Bytes`, ...). A host value is a Bytes, and the way back writes no `\dv` until G10 is ruled. That needs a written form of a Bytes value in an end, a KRS design item of D1's kind.
 - **Float.** A literal's value is the format's datum (t405 (12), t140, t141). Which strings are literals is open (t90, t290). Host Float on krust is E4 (MPFR semantics at each format).
-- **MInt.** Not ruled by t405 (G8), and sort-parametric in K (`MInt{Width}`, domains.md:2888). kore.k refuses sort parameters today. t427 (literal width) and t441 (division by zero) are unsettled.
+- **MInt.** Not ruled by t405 D. kk:t427-mint-literal-width (unsettled) asks what K's text states of MInt's values and literals. MInt is sort-parametric in K (`MInt{Width}`, domains.md:2888), and in KORE too: t427's subject writes `\dv{SortMInt{Sort64{}}}(..)`. kore.k refuses sort parameters today. t441 (division by zero) is unsettled.
 
 **(b) Classes and entries.** All three families are stated-pure.
 - **BYTES (26).**
-  - Rulings by entry: t177 for update and get (index and value range); t178 for replaceAt; t179 for memset; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
+  - Rulings by entry: t177 for what a valid index is (which update, get, substr, replaceAt and memset use); t178 for replaceAt; t179 for memset; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
   - t444, the unsigned negative of Int2BytesNoLen (a K-rule function, not a hook), is on a lane, not on main.
   - Gaps (G10): encodeBytes and decodeBytes at an unknown encoding or invalid input (2012-2016); bytes2string and string2bytes, whose character-to-byte mapping is not stated (2089-2096); bytes2hex's letter case; the MInt variants, through G8. The *MInt variants need MINT.
 - **FLOAT (39 + rat2float).** t140-t147, t90, t247, t290, t296, t442 and t141. The per-hook map to those entries is left to the FLOAT slice. Float2Int(NaN) is t296's unnamed value.
 - **MINT (40).**
-  - Entries: t427, t441.
-  - Gaps (G8): the MInt sort's domain and literals; MInt2bytes and bytes2MInt at widths other than 256 ("Currently we only support ... 256", 2930-2931, a limitation that states no value elsewhere).
+  - Entries: t427 (values and literals), t441 (division by zero).
+  - Gap (G8): MInt2bytes and bytes2MInt at widths other than 256 ("Currently we only support ... 256", 2930-2931, a limitation that states no value elsewhere).
 
 ### 6.3 BUFFER (StringBuffer; pure by a8's ruling)
 
@@ -367,9 +382,8 @@ The plan takes the ticket first, then the import, family by family, once E4 is a
 
 Classes and entries, by family:
 - **RANGEMAP (19), P.**
-  - Entries: t355 (lookup and find_range off the domain), t359 (removing an absent range), t360 (patterns refused).
+  - Entries: t355 (concat over overlapping ranges, and lookup and find_range off the domain), t359 (removing an absent range), t360 (patterns refused).
   - Gaps (G9):
-    - concat over overlapping ranges, where the text gives only "an exception" (502-505), which t405 (5) rules per hook;
     - elementRng at an empty or reversed range;
     - inclusion's "strict subset";
     - RANGEMAP.choice, which t206 names only for Map and Set.
@@ -422,14 +436,17 @@ Classes and entries, by family:
 | G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. |
 | G5 | LIST.getMInt, updateMInt, sizeMInt | Out of range, or a size beyond the width; t356 names only the Int variants. |
 | G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. |
-| G7 | STRING.string2int, base2string, string2base | A string that is no literal (kore.k guards its own use with `digitsOnly`); a base outside 2..36; the letter case; invalid digits (t173 rules only the sign). |
-| G8 | MINT, all of it | The MInt sort's domain and literals (not in t405 D); MInt2bytes and bytes2MInt at widths other than 256. |
-| G9 | RANGEMAP.concat, elementRng, inclusion, choice | Overlap ("an exception" only); an empty or reversed range; "strict subset"; choice. |
+| G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). |
+| G8 | MINT.MInt2bytes, MINT.bytes2MInt | Widths other than 256. (MInt's values and literals are t427's.) |
+| G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) |
 | G10 | BYTES literals; encodeBytes, decodeBytes, bytes2string, string2bytes, bytes2hex | No stated value of a Bytes `\dv` (t405 (12)); an unknown encoding or invalid input; the character-to-byte map; the letter case. |
 | G11 | BUFFER, all four | Which module a KORE text carries, and that the hooks are the in-K rules' operations. |
 | G12 | JSON.json2string, string2json | The spelling; invalid input. |
 | G13 | SUBSTITUTION.substOne, substMany | What is stated up to renaming. |
+| G14 | KEQUAL.ite, and every sort-parametric hook at the library's signature | How a sort parameter passes t405 (2)'s test. t32 rules ite's values and gives no KORE-level form for its sort variable; t336 and t337 (a text's own ite symbol or hook) were not read for this plan. |
 | (queued) | STRING.category, directionality; KREFLECTION.sort, getKLabel; unknown hook strings | HOOK-UNDESCRIBED. |
+
+**How the gaps were found.** Entries were found by `grep -l -F` over every `entry.toml` and `case.toml`, by hook name (`INT.tdiv`) and by K symbol (`String2Int`, `~Int`, `Bytes2String`, ...). Each "none" above means neither search found an entry. Read in full: t405. Read in part (subject and ruling head): t19, t31, t32, t33, t34, t35, t36, t37, t103, t170-t181, t200-t203, t205-t208, t238, t239, t240, t241, t242, t245, t296, t352, t355-t360, t427, t441-t443, c131. Mapped by name only, not read: t12, t91, t104, t140-t147, t193, t195, t232, t237, t247, t261, t290, t297, t298, t335-t338, t340, t341, t398, t90, c39, c132. (c131 matched `~Int`, `&Int` and `|Int` by its quoted text only; its subject is SET.concat's overlap.)
 
 ## 10. E-side questions (k-rust, kink, the reference leg)
 
@@ -437,5 +454,5 @@ Classes and entries, by family:
 - **E2.** For each INT, BOOL, STRING, MAP, SET and LIST hook kore.k does not apply today (sections 4 (d) and 5 (d)): does krust's backend implement it, at the values K's text states, inside the ruled domain? L4, krust's kcompile of kore.k, is the specification run. So a krust hook that is wrong inside the domain would make kore.k's answer wrong, and only the reference leg (L1) would show it.
 - **E3.** Strings beyond the first 256 code points (domains.md:1683-1686 is a remark on the implementation). Do krust's `chrChar`, `ordChar`, `substrString` and `lengthString` work by code point up to 0x10FFFF, as the escape decoder needs?
 - **E4.** Importing BYTES, FLOAT and MINT into kore.k: does krust's kcompile of kore.k support them, and their hooks (FLOAT at every format, MINT at every width)?
-- **E5.** Does the canonical form through which kink compares `done` patterns identify a collection value written in different orders (AC of `_Map_`, `_Set_` and a cell collection's concatenation)? Does it identify the spellings of one literal ("07" and "7")? If not, kore.k must write one order, and it has no order on object patterns. This is an L0 item: KRS defines kore.k's form of an end.
+- **E5 (none; a KRS item).** Whether ends identify a collection's orders, or a literal's spellings, is answered by L0: kink matches up to the AC of the answer's Sets only, and KRS defines the patterns' form. So kore.k writes one spelling per literal (section 4 (a)) and one order per collection, design item D1 (section 5 (a)).
 - **E6.** Does the reference leg's Haskell backend implement each hook kore.k would newly call, so that L1 can compare? An unimplemented hook there would show as an L1 difference, not a kore.k fault.
