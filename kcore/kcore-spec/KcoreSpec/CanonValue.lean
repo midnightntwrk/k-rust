@@ -79,7 +79,7 @@ def embed (c : Semantics) (es : List Row) (a b : Srt) (x : GroundTerm) :=
 
 /-- On already sorted overload arguments, membership is presentation of the
 origin at the overload's argument sort. -/
-private def uncovered (c : Semantics) (es : List Row) (f : Sym) (vs : List GroundTerm) :=
+def uncovered (c : Semantics) (es : List Row) (f : Sym) (vs : List GroundTerm) :=
   if es.isEmpty then c.uncovered f vs else
   match c.lookupOvl f with
   | none => true
@@ -179,10 +179,10 @@ def Triangle (c : Semantics) (es : List Row) := ∀ {a b d x}, c.le a b = true �
 
 variable {c : Semantics} {es : List Row}
 
-private theorem row_facts {b e} (h : rowAt es b = some e) : e ∈ es ∧ e.coll = b :=
+theorem row_facts {b e} (h : rowAt es b = some e) : e ∈ es ∧ e.coll = b :=
   ⟨List.mem_of_find?_eq_some h, beq_iff_eq.mp (List.find?_some (p := fun e : Row => e.coll == b) h)⟩
 
-private theorem no_row (H : Admitted c es) {s} (h : c.collOf s = none) : rowAt es s = none := by
+theorem no_row (H : Admitted c es) {s} (h : c.collOf s = none) : rowAt es s = none := by
   cases he : rowAt es s with
   | none => rfl
   | some e =>
@@ -203,7 +203,7 @@ private theorem strict (H : Admitted c es) {a b} (h : (a,b) ∈ c.subsorts) : a 
   simp only [genWf, Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at hg
   exact (hg.1.1.1.2 _ h).2
 
-private theorem factor (H : Admitted c es) {e d} (he : rowAt es e.coll = some e)
+theorem factor (H : Admitted c es) {e d} (he : rowAt es e.coll = some e)
     (h : (d,e.coll) ∈ c.subsorts) : c.le d e.cell = true := by
   have hg := H.generators
   simp only [genWf, Bool.and_eq_true, List.all_eq_true] at hg
@@ -215,7 +215,7 @@ private theorem factor (H : Admitted c es) {e d} (he : rowAt es e.coll = some e)
     simp [hk] at hc
   · exact hh
 
-private theorem no_literal {s} (h : Faithful.collSortOK c s = true) (l : Lit) :
+theorem no_literal {s} (h : Faithful.collSortOK c s = true) (l : Lit) :
     dvOK c.lib s l = false := by
   have hh := Faithful.carrier_of_collSortOK h
   simp only [Faithful.collSortOK, Bool.and_eq_true, bne_iff_ne, Bool.not_eq_true'] at h
@@ -278,11 +278,11 @@ theorem map_coverage (H : Admitted c es) {e key} (he : e ∈ es) (hm : e.mapKey 
     all_goals first | cases (show none = some e.cell from hx) |
       (rw [← Option.some.inj hx] at hc; simp_all only [reduceCtorEq])
 
-private theorem singleton_set {x s k} (hk : c.collOf s = some k) (h : k.kind = .set) :
+theorem singleton_set {x s k} (hk : c.collOf s = some k) (h : k.kind = .set) :
     sortOf c es (.set s [x]) = some s ↔ sortOf c es x = some k.key := by
   cases hx : sortOf c es x <;> simp [sortOf, sortsOf, hk, h, hx, elemsSorted]
 
-private theorem singleton_map {x key s k C} (hk : c.collOf s = some k) (h : k.kind = .map)
+theorem singleton_map {x key s k C} (hk : c.collOf s = some k) (h : k.kind = .map)
     (hv : k.val = some C) : sortOf c es (.map s [(key,x)]) = some s ↔
       sortOf c es key = some k.key ∧ sortOf c es x = some C := by
   simp [sortOf, hk, h, hv, keysSorted, entriesOK, entryOK]
@@ -299,7 +299,7 @@ private theorem one_total (H : Admitted c es) {e x} (he : e ∈ es) (hx : sortOf
     obtain ⟨f, key, rest, rfl, hkey⟩ := map_coverage H he hm hx
     exact ⟨_, by simp [one, hm], (singleton_map hk h.1 h.2.2.1).mpr ⟨h.2.1 ▸ hkey, hx⟩⟩
 
-private theorem one_sorted_source (H : Admitted c es) {e x y} (he : e ∈ es) (ho : one e x = some y)
+theorem one_sorted_source (H : Admitted c es) {e x y} (he : e ∈ es) (ho : one e x = some y)
     (hy : sortOf c es y = some e.coll) : sortOf c es x = some e.cell := by
   obtain ⟨_, _, coll, _, hk, _, h⟩ := H.typed e he
   cases hm : e.mapKey with
@@ -323,7 +323,7 @@ private theorem image_inj (a b s : Srt) (x : GroundTerm) :
     image es s (.inj a b x) = none := by
   cases hr : rowAt es s <;> simp [image, hr, member?, entry?]
 
-private theorem inj_iff {a b x s} : sortOf c es (.inj a b x) = some s ↔
+theorem inj_iff {a b x s} : sortOf c es (.inj a b x) = some s ↔
     (a,b) ∈ c.subsorts ∧ x.isInj = false ∧ sortOf c es x = some a ∧
     rowAt es b = none ∧ image es a x = none ∧ b = s := by
   rw [sortOf]
@@ -474,6 +474,34 @@ theorem embed_total (H : Admitted c es) (T : Trans c) {a b x} (hx : sortOf c es 
   obtain ⟨v, hv, hs, _⟩ := embed_origin H T hx hl
   exact ⟨v,hv,hs⟩
 
+theorem sortOf_embed (H : Admitted c es) (T : Trans c) {a b v}
+    (hv : sortOf c es v = some a) (hab : c.le a b = true) :
+    sortOf c es (embed c es a b v) = some b := by
+  obtain ⟨w, hw, hs⟩ := embed_total H T hv hab
+  simpa [embed, hw] using hs
+
+theorem embed_at_ordinary (H : Admitted c es) (tr : Trans c) {a b v}
+    (hv : sortOf c es v = some a) (hab : (a,b) ∈ c.subsorts) (hr : rowAt es b = none)
+    (ht : v.isInj = false) (hi : image es a v = none) :
+    embed c es a b v = .inj a b v := by
+  have hl := OvlLaws.le_of_mem hab
+  simp [embed, embed?_present H tr hv hl, origin, hi, untag_base ht, present, strict H hab, hl, hr]
+
+theorem origin_le_of_embed (H : Admitted c es) (tr : Trans c) {a b v w}
+    (hv : sortOf c es v = some a) (hab : c.le a b = true) (he : embed c es a b v = w) :
+    c.le (origin es b w).1 a = true := by
+  obtain ⟨u, hu, _, ho⟩ := embed_origin H tr hv hab
+  simp only [embed, hu, Option.getD_some] at he
+  rw [← he, ho]
+  exact (decompose H tr hv).2.1
+
+theorem origin_of_base {s v} (ht : v.isInj = false) (hi : image es s v = none) :
+    origin es s v = (s,v) := by simp [origin, hi, untag_base ht]
+
+theorem embed_self (H : Admitted c es) (tr : Trans c) {s v} (hv : sortOf c es v = some s) :
+    embed c es s s v = v := by
+  simp [embed, embed?_present H tr hv (OvlLaws.le_refl _), (decompose H tr hv).2.2]
+
 theorem project_iff (H : Admitted c es) (T : Trans c) {a b v u} (hl : c.le a b = true)
     (hv : sortOf c es v = some b) : project c es a b v = some u ↔
       sortOf c es u = some a ∧ embed c es a b u = v := by
@@ -522,7 +550,7 @@ theorem value_laws (H : Admitted c es) (T : Trans c) : GraphLaw c es ∧ Triangl
     exact hz
   simp [embed, hy, hs, hz]
 
-private theorem rowAt_of_mem {e : Row} (unique : (es.map Row.coll).Nodup) (he : e ∈ es) :
+theorem rowAt_of_mem {e : Row} (unique : (es.map Row.coll).Nodup) (he : e ∈ es) :
     rowAt es e.coll = some e := by
   induction es with
   | nil => cases he
