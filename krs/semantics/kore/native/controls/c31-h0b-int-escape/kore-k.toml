@@ -10,11 +10,11 @@
 #   escapes of a string literal), so the literal's decoded string is "7", a literal of Int
 #   (kk:t405-hook-attribute reason (11)). A \dv is read by its decoded string, so \dv{N}("\x37") and
 #   \dv{N}("7") are one pattern, the integer 7 ([ruling.kore] (3)), and the theory holds that go steps
-#   to c(42), as at c29-h0-int-add.
-#   The end: unsupported("KK-WAVE0-S2-ADD-LIT"), the interim answer of the hook slices
-#   (native/HOOK-PLAN.md section 4 (a)): kore.k decodes no escape yet, a decoder is owed, and until it
-#   exists a backslash in a \dv answers a ticket, before any host operation. The ticket stands until the
-#   decoder lands; the end then becomes the finals c(\dv{N}("42")), which the entries rule.
+#   to c(42), as at c29-h0-int-add: at c(42) no rule applies (the apart axiom), so it is final
+#   (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("42")), in Int2String's one spelling (domains.md:1822-1823).
+#   kore.k decodes no escape yet (native/HOOK-PLAN.md section 4 (a)), so what it reaches today is stated
+#   apart, as this program's [[spec.gap]] in native/FLOW.toml, not here.
 
 [inputs]
 DEF = { "$file" = "c31-h0b-int-escape.kore" }
@@ -22,4 +22,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "C31-H0B-INT-ESCAPE"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"42\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
