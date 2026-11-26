@@ -418,6 +418,38 @@ reason = "A declaration entry with no K text of its own. A text applying either 
 trigger = "Native kore.k gaining BYTES.bytes2string and BYTES.string2bytes with an end at a byte from 128 to 255 (a refusal naming the open point in strict mode); then a native control at Bytes2String of the bytes 0xc3, 0xa9 whose reading latin1 (\"\\xc3\\xa9\") is compared by its end and rest as reading:rest, and one at lengthString(Bytes2String(...)) of those bytes, 2 under latin1, which a map through UTF-8 fails."
 
 [[edge]]
+id = "t466-string-int-conversions-off-syntax"
+subject = "String2Int, Base2String and String2Base (none total) off their descriptions, as String2Int(\"abc\"), String2Int(\" 7\"), Base2String(5, 37), Base2String(-5, 2) and String2Base(\"12\", 2): no sentence names a value there or writes #False, the radix sentence saying which radixes are covered and nothing outside them (as at t173); beside them Base2String's letter case, one case for every application, the readings lowercase and uppercase, and whether Int2String (total) and Base2String write leading zeros, the reading no-leading-zeros, each with rest."
+found = "Ticket GGAP-2 (2026-11-27), for the STRING slice (native/HOOK-PLAN.md 6.1): gap G7"
+ruling = "kk:t466-string-int-conversions-off-syntax"
+reason = "A declaration entry with no K text of its own. A text applying one of the three hooks is refused by the encoder: STRING.string2int, STRING.base2string and STRING.string2base are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining the three hooks with an end off their descriptions (a refusal naming the open point in strict mode); then a native control at String2Int(\"abc\") whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, and one at Base2String(-5, 2) where signed (a string starting with -) parts from no-value. A control on Base2String's case or on leading zeros asserts only what holds under every reading, as String2Base(Base2String(255, 16), 16) = 255 and String2Int(Int2String(7)) = 7, unless it names the reading it runs under."
+
+[[edge]]
+id = "t467-rangemap-inclusion"
+subject = "<=RangeMap (RANGEMAP.inclusion, total) at a range inside a larger range of the other map, as ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1): the sentence that keys within equal or overlapping ranges bound to the same value count as equal makes it inclusion of the keys with their values, not of the written range/value pairs, so true; false at a key bound to another value; true at two equal range maps."
+found = "Ticket GGAP-2 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its inclusion point"
+ruling = "kk:t467-rangemap-inclusion"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: RANGEMAP.inclusion is outside its hook list (tools/korek.py:182-187, HOOKS), as is every RANGEMAP hook. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then a native control at ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1) ending in true, which an inclusion of written pairs fails, and at ([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2) ending in false, which an inclusion of key sets alone fails."
+
+[[edge]]
+id = "t468-rand-uuid-results"
+subject = "randInt, srandInt and newUUID (function, impure, not total): no sentence names a value; every occurrence of one application at one argument is one value or none, so randInt(5) ==Int randInt(5) is never false and a seed is no fact of the theory; readings closure-none, any-member and rest, after t13."
+found = "a8's ruling on GGAP-2 (2026-11-27), through ticket GGAP-3: native/HOOK-PLAN.md section 9's gap G3"
+ruling = "kk:t468-rand-uuid-results"
+reason = "A declaration entry with no K text of its own. A text applying one of the three is refused by the encoder: INT.rand, INT.srand and STRING.uuid are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md section 7, a8's ruling: unsupported(\"KK-HOOK-WORLD\") at a symbol not total); then a native control at randInt(5) ==Int randInt(5), whose readings any-member (true) and closure-none (no successor) part and which no reading ends in false."
+
+[[edge]]
+id = "t469-rangemap-element-choice-writings"
+subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range, as [3, 3) r|-> 1 (empty-range-unit, empty-range-no-value); choice's key as a range or a key in one, and choice(.RangeMap) (choice-range, choice-key, empty-no-value, empty-some-value); and ([0, 1) r|-> 1) ([1, 2) r|-> 1) against [0, 2) r|-> 1, which keys, size and find_range observe (merged, as-written); each with rest."
+found = "Ticket GGAP-3 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its elementRng and choice points, and a8's ruling 4 on t467"
+ruling = "kk:t469-rangemap-element-choice-writings"
+reason = "A declaration entry with no K text of its own. A text applying a RANGEMAP hook is refused by the encoder: every RANGEMAP hook is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit and no successor under empty-range-no-value."
+
+[[edge]]
 id = "t453-k-kitem-sort-hooks"
 subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
