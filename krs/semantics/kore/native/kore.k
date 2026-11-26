@@ -1873,10 +1873,14 @@ module KORE-NATIVE
     requires termsValuesWhy(cxFa(Cx), ListItem(T) Us) ==K noWhy
 
   // A fork (section 8): the state runs to its end under each reading of the parameter in turn, and
-  // the ends are combined (endsOf).
+  // the ends are combined (endsOf). Each reading's end is compared as it is written, each final in
+  // the canonical form (endsInOrder, section 13; INTEG-C, a defect a8 confirmed): a collection value
+  // stands as its object term in the order it was built (section 12), and two readings that give one
+  // Set in two operand orders give one end, not two that a match cannot tell apart.
   rule <k> fork(Pm, ListItem(R) Rds, St) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, .List) ... </k>
   rule <k> ended(E:RunEnd) ~> branch(Pm, ListItem(R) Rds, St, Es) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, Es ListItem(E)) ... </k>
-  rule <k> ended(E:RunEnd) ~> branch(Pm, .List, St, Es) => ended(endsOf(cxFa(ctxOfState(St)), Pm, Es ListItem(E))) ... </k>
+  rule <k> ended(E:RunEnd) ~> branch(Pm, .List, St, Es) => ended(endsOf(cxFa(ctxOfState(St)), Pm, endsInOrder(Sy, At, Es ListItem(E)))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs>
 
   // The run's end is the answer, each final written in the canonical form (section 13, D1).
   rule <k> ended(E:RunEnd) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
@@ -3756,8 +3760,8 @@ module KORE-NATIVE
   // Where a value goes. A collection term with a value outside a lookup stands in a configuration,
   // and so in an end, which needs one order of a collection's items (HOOK-PLAN 5 (a), design item
   // D1). D1-SORT wrote that order (section 13), so since INTEG-C (a8's ruling on D1-SORT x C1) such a
-  // term stands as its object term, its elements' arguments evaluated, in section 13's canonical
-  // form (standing, standTerm); before, it answered unsupported(ticketCollValue()), now retired (its
+  // term stands as its object term, its elements' arguments evaluated (standing, standTerm), which
+  // the end writer and a fork's comparison order (section 13); before, it answered unsupported(ticketCollValue()), now retired (its
   // function stays, produced by no rule of the run; native/TICKETS.toml). One with no value has none
   // there too. A value that is no collection term (a constructor at a collection
   // sort, kk:t103-ctor-hooked-sort's question, or an unnamed value) is ticketCollArg's. A sentence of
@@ -3850,7 +3854,6 @@ module KORE-NATIVE
                  | collAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(collAt)]
                  | lookupAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(lookupAt)]
                  | standing(Dec, CollSort, Ctx, Map, List, Map, KorePattern)       [function, total, symbol(standing)]
-                 | standCanon(Canon)                                               [function, total, symbol(standCanon)]
   rule hookAt(false, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
@@ -3863,16 +3866,16 @@ module KORE-NATIVE
   rule lookupAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
   // A collection term outside a lookup (INTEG-C, a8's ruling on D1-SORT x C1, 2026-11-27, which
   // retires KK-WAVE0-S2-COLL-VALUE here): with a value, it stands as its object term, the unit,
-  // element and concatenation symbols as written and each element's arguments evaluated (standTerm),
-  // written in section 13's canonical form (canonP), so one value is one term in a configuration, in
-  // the seen set and in an end; a canonical form that stops answers its ticket. With none, none.
-  // The term is a value: t34 [ruling.kore] (2) makes each such term one element of its sort, and
-  // dec gave its items, so every key (item) pair was decided apart.
-  rule standing(decItems(_), K, Cx, Sg, Stk, Th, P:KorePattern) => standCanon(canonP(cxSy(Cx), cxAt(Cx), standTerm(K, Cx, Sg, Stk, Th, P)))
+  // element and concatenation symbols as written and each element's arguments evaluated (standTerm).
+  // It is not ordered here: the end writer orders each final (endInOrder, section 13), and the ends
+  // of a fork's readings are compared in that order (section 5, the fork), so one value written in
+  // two orders is one end. A configuration may hold one value in two spellings, which the seen set
+  // keeps apart: that costs steps only, and the finals meet in one term when they are written. With
+  // none, none. The term is a value: t34 [ruling.kore] (2) makes each such term one element of its
+  // sort, and dec gave its items, so every key (item) pair was decided apart.
+  rule standing(decItems(_), K, Cx, Sg, Stk, Th, P:KorePattern) => vals(ListItem(standTerm(K, Cx, Sg, Stk, Th, P)))
   rule standing(decNone, _, _, _, _, _, _) => vals(.List)
   rule standing(decStop(E), _, _, _, _, _, _) => E
-  rule standCanon(canonOk(Q:KorePattern)) => vals(ListItem(Q))
-  rule standCanon(canonStop(T)) => evStop(unsupported(T))
   // The object term of a collection term dec read to items: the unit as written, an element applied
   // to its arguments' values (as elemDec read them), a concatenation of its operands' terms.
   syntax KorePattern ::= standTerm(CollSort, Ctx, Map, List, Map, KorePattern) [function, total, symbol(standTerm)]
@@ -4311,6 +4314,11 @@ module KORE-NATIVE
                | canonFinalsCons(Canon, Ops)     [function, total, symbol(canonFinalsCons)]
   rule endInOrder(Sy, At, finalsEnd(_, FL)) => orderedFinals(canonFinals(Sy, At, FL))
   rule endInOrder(_, _, E:RunEnd) => E [owise]
+  // The ends of a fork's readings, each written so, before they are compared (section 5, the fork).
+  syntax List ::= endsInOrder(Map, Map, List) [function, total, symbol(endsInOrder)]
+  rule endsInOrder(_, _, .List) => .List
+  rule endsInOrder(Sy, At, ListItem(E:RunEnd) L) => ListItem(endInOrder(Sy, At, E)) endsInOrder(Sy, At, L)
+  rule endsInOrder(Sy, At, ListItem(X) L) => ListItem(X) endsInOrder(Sy, At, L) [owise]
   rule orderedFinals(opsOk(L)) => finalsEnd(listSet(L), L)
   rule orderedFinals(opsStop(T)) => stopEnd(unsupported(T))
   rule canonFinals(_, _, .List) => opsOk(.List)

@@ -132,7 +132,7 @@ The answer is one term of sort `Answer` (kore.k's head), each constructor a symb
 - each final is the syntactic tree the run built;
 - a final reached twice is held once (the seen set and the `Set`);
 - a name has one token spelling;
-- where a fork's readings end alike, `constEnds` keeps the first reading's end. Two finals ends are alike only where every final of each matches one of the other (`sameEnds`, `covers`, `elemIn`), and a match of two ground terms holds only where they are one term (section 4). So the end kept is the same `Set` whichever reading ran first.
+- where a fork's readings end alike, `constEnds` keeps the first reading's end. Two finals ends are alike only where every final of each matches one of the other (`sameEnds`, `covers`, `elemIn`), and a match of two ground terms holds only where they are one term (section 4). So the end kept is the same `Set` whichever reading ran first. Each reading's end is compared as it is written, each final in the canonical form (`endsInOrder`, before `endsOf`; INTEG-C): a collection value stands as its object term in the order it was built (section 12, since COLL-VALUE's retirement), so one Set reached in two operand orders is one final, not two terms a match cannot tell the same (control c83-sameends-set-orders, mutation `ends-compared-before-order`).
 
 Two things vary only with the spelling, not the term:
 - the order of a `Set`'s items, in `done` and in `open`;

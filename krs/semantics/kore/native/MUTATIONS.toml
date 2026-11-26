@@ -702,6 +702,14 @@ misunderstanding = "a Set's or a Map's operands in an end are listed in the reve
   find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
   replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
 
+[[mutation]]
+id = "ends-compared-before-order"
+misunderstanding = "the ends of a fork's readings are compared as built, before their finals are written in the canonical form, so two readings that give one Set in two operand orders give two ends a match cannot tell the same (against kk:t34-collection-values [ruling.kore] (2)(b): the order of a collection's operands is no part of its value, so the two ends are one, and ../SCHEMA.md 2.3, `open`: a point is open only where its readings give different ends; INTEG-C, a defect a8 confirmed). native/controls/c83-sameends-set-orders kills it (t03's readings end in r(cat(el(a), el(b))) and r(cat(el(b), el(a))), one final; the mutant does not end with that one final)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''endsInOrder(Sy, At, Es ListItem(E))'''
+  replace = '''endsInOrder(Sy, At, .List) Es ListItem(E)'''
+
 # --- no model across a fork's readings (NOMODEL) -------------------------------------------------
 
 [[mutation]]
