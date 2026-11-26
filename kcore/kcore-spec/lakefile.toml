@@ -1,5 +1,6 @@
 name = "kcoreSpec"
 version = "0.1.0"
+testDriver = "KcoreTests"
 defaultTargets = ["KcoreSpec", "gammad"]
 
 [[require]]

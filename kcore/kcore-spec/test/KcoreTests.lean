@@ -1,3 +1,4 @@
+import KcoreSpec.AxiomsCheck
 import KcoreTests.SpecExamples
 import KcoreTests.SpecConvExamples
 import KcoreTests.CollTermsExamples
@@ -6,3 +7,11 @@ import KcoreTests.CollAxEntailExamples
 import KcoreTests.CollAxSetMapExamples
 import KcoreTests.ConsEntailExamples
 import KcoreTests.CollDistinctExamples
+import KcoreTests.ModelUndefRhsWitness
+import KcoreTests.ModelJunkWitness
+import KcoreTests.ModelJunkNonemptyWitness
+import KcoreTests.ModelPrioTextWitness
+import KcoreTests.ModelItesWitness
+import KcoreTests.ModelSetIdemWitness
+
+#axioms_modules KcoreTests

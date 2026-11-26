@@ -1,8 +1,8 @@
 /-
   The conjuncts of `faithCoreOK` that read names, decided on the names' codes (NameCodes.lean).
-  Run from the package root: `lake env lean test/NameCodes.lean`.
+  Run from the package root after `lake build KcoreSpec KcoreTests`: `lake env lean test/NameCodes.lean`.
   - A code `instCoded` accepts is that of a name holding `{`.
-  - The semantics of ModelItesWitness.lean (two parameters named `Lblite{Int}` and `Lblite{Int]`):
+  - The semantics of test/KcoreTests/ModelItesWitness.lean (two parameters named `Lblite{Int}` and `Lblite{Int]`):
     both are the symbols `instIdx` lists, and the decisions on codes give
     `namesNumbered`, `namesApartK` and `itesApart` (the decoder reads `Lblite{Int]` as no
     instance).
@@ -12,6 +12,7 @@
   states them as a table checked by blocks of rows (`codeRows`).
 -/
 import KcoreSpec
+import KcoreTests.ModelItesWitness
 
 set_option autoImplicit false
 set_option maxRecDepth 1000000

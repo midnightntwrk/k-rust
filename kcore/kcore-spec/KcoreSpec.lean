@@ -68,9 +68,7 @@ import KcoreSpec.FaithfulCollPat
 import KcoreSpec.FaithfulSound
 import KcoreSpec.FaithfulComplete
 import KcoreSpec.FaithfulFamilies
-import KcoreSpec.ModelUndefRhsWitness
 import KcoreSpec.ModelNamesWitness
-import KcoreSpec.ModelJunkWitness
 import KcoreSpec.ModelCarrier
 import KcoreSpec.ModelDen
 import KcoreSpec.ModelSig
@@ -88,14 +86,11 @@ import KcoreSpec.ModelFns
 import KcoreSpec.ModelDupCtorWitness
 import KcoreSpec.ModelFnCtorWitness
 import KcoreSpec.ModelKindsWitness
-import KcoreSpec.ModelItesWitness
 import KcoreSpec.ModelInstConstWitness
 import KcoreSpec.ModelInstArityWitness
 import KcoreSpec.ModelInstInjWitness
 import KcoreSpec.ModelOvlTwiceWitness
 import KcoreSpec.ModelSortsWitness
-import KcoreSpec.ModelPrioTextWitness
-import KcoreSpec.ModelSetIdemWitness
 import KcoreSpec.Features
 import KcoreSpec.FixedSignature
 import KcoreSpec.FnExclusive
@@ -185,7 +180,6 @@ import KcoreSpec.CollExecStepIff
 import KcoreSpec.CollExecFinal
 import KcoreSpec.ModelFunctional
 import KcoreSpec.ModelStrict
-import KcoreSpec.ModelJunkNonemptyWitness
 import KcoreSpec.ModelFnSolvesWitness
 import KcoreSpec.ModelFnDetWitness
 import KcoreSpec.ModelLibIntWitness

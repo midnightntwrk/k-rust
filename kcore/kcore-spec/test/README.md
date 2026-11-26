@@ -42,6 +42,30 @@ configurations, dropping a conjunct of `coreOK`, dropping a hypothesis of `sound
 axiom from the expected list); each mutation makes the file fail. What the restated bodies mention
 (`Γ`, `Γstep`, `den`, `Step`, `Eval`, `coreOK`'s conjuncts) is pinned by the review cone (v), not here.
 
+## Model and signature regressions
+
+From `kcore/kcore-spec`, `lake test` builds the `KcoreTests` target.
+The imports in `test/KcoreTests.lean` list the eight specification, constructor and collection example sections and the six theory-form witnesses.
+The undefined-right-side and junk model-existence proofs live with their respective cores.
+The names-apart counterexample's `not_hypModel` lives with its retained core in `ModelNamesWitness.lean`.
+
+DONE-0 C8 part 2 names the witness registry and the function hypotheses (`../designs/DONE-0-definition-of-done.md`, lines 172–173).
+The following modules remain under `KcoreSpec/`. Each row lists the keys from `test/witnesses.toml` in module order.
+Module names in the table are the middle of `Model…Witness.lean`.
+
+| Retained modules | C8.2 witness keys |
+|---|---|
+| ExShadow, RawBound | sortedOK.5, sortedOK.6 |
+| LibInt, CollUnit, Names, Lits, Sorts, Kinds | faithCoreOK.2, .4, .6, .7, .8, .9 |
+| DupCtor, FnCtor | faithCoreOK.10, .11. The cone declarations `ctorsOnce` and `fnsApart` also cite these modules (`KcoreSpec/FaithOK.lean`, lines 316 and 323). |
+| InstArity, InstInj, InstConst | itesApart.2, .3, .4 |
+| PredTwice, OvlTwice | predsApart.1, idsOK.2 |
+| OvlLibCtor, OvlIncoh, OvlClosed | overloadsOK.1, .7, .8 |
+| FnDet, FnSolves | FnDet, FnSolves |
+
+`KcoreSpec/WitnessCells.lean` supplies cell declarations used by the retained witnesses.
+`KcoreSpec/ClauseEquationAt.lean` supplies the generic `PrioTextWitness.clause_eq_ax` used by the predicates-apart witness and tests.
+
 ## The integration run: `test/integration.sh`
 
 Retired on 2026-11-24, and listed with the reason and what replaces each in `test/RETIRED.toml`: the rows agree-kore-in-k, kk-tie, kk-tie-data and kk-tie-atvalues, the test/X files `TieKk*` and `TotalsAgreeKk`, and `test/constructs/kklink.py`. Recorded runs below that name them are history.
@@ -60,6 +84,7 @@ added after that run gives the time of one run of its command alone.
 | Row | Kind | What | Expected values | Seconds |
 |---|---|---|---|---|
 | library | required | `test/lake-serial.sh` (every KcoreSpec module) | builds | 71 |
+| regressions | required | `test/lake-serial.sh KcoreTests` | builds the signature and model regressions | — |
 | kcore | required | `lake build kcore` | builds | 1 |
 | pins | required | `test/Pins.lean` | compiles | 2 |
 | pins-peano | required | `test/pins-peano.sh` | compiles | 55 |
@@ -67,7 +92,7 @@ added after that run gives the time of one run of its command alone.
 | axioms | required | `test/Axioms.lean`: every declaration of every `KcoreSpec.*` module (42,571 at f3d5e6a58) depends on no axiom but `propext`, `Classical.choice`, `Quot.sound` (so no `sorry`, no `axiom`, no `native_decide`), by `#axioms_modules KcoreSpec` (`KcoreSpec/AxiomsCheck.lean`) | none other | 3 |
 | axioms-tests | required | after the test/X rows: each row's elaboration succeeded (its `.res` verdict `ok`, rc 0; without a `.res`, no `error` line in its log) and its log holds the verdict of the `#axioms_here` its run appended (the file's own declarations, `test/Guards.lean` and the fixture modules among them); a file that does not elaborate, or a run killed or timed out before the verdict, fails the row, which names it. `test/integration.sh --regrade-axioms-tests DIR` grades an existing run's logs under `DIR/.lake/integration` without re-running. An `example` leaves no declaration, so its proof is not seen (release's tripwire covers it) | every file's line | 1 |
 | axioms-packages | required | each row package (`ROWPKGS`: `ref-kimp` and `ref-kk`), after the user row built it: every module of its `modules.txt` (checked to list every module of its library) and of `User/` imported, `#axioms_modules` over the library and `User`; a package of `ROWPKGS` that is missing, not built, or not listed whole in its `modules.txt` fails the row | none other (1,419 declarations of RefKimp and User, 5,919 of RefKk and User, at f3d5e6a58) | 10 |
-| witnesses | required | `test/Witnesses.lean`: the witness modules (every module `KcoreSpec.Model*Witness` it imports, collected by name: the 26 files `KcoreSpec/Model*Witness.lean`, 26 in the q-final2 run's log), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 39 rows (35 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 18 `none` | 1 |
+| witnesses | required | `test/Witnesses.lean`: the witness modules (the 20 DONE-0 C8.2 modules under `KcoreSpec/` and the six theory-form witnesses under `test/KcoreTests/`, collected by module name), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 39 rows (35 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 18 `none` | 1 |
 | cone | required | `test/ConeV.lean` writes cone (v) to `.lake/cone-v.txt`; `test/cone-row.sh` runs `test/cone.py`, which compares its declaration names, line count, each declaration's own line count and each declaration's text with `../core-cone.txt` (or `$KCORE_CONE`), whose texts are read at the revision its `# computed at git REV` line names, printing what was added, removed, resized or changed; never rewrites it (`test/cone-freeze.sh` writes it) | the committed cone | 2 |
 | silent-keys | required | `python3 -I test/constructs/silentkeys.py`: `core-manifest.toml`'s rows and key counts for `silentTable` are the table's keys, read from the sources (the registry hook or KORE name of each) | exits 0 | 0 |
 | kk-ids | required | `test/kk-ids.sh`: `test/KkIds.lean --run` prints every catalogue id KCore emits (refusal tickets and open/invalid kinds, every key of `ReadingId`, `HookReadingId`, `ConvReading`, `DomainCondition`, `heldOpen`, `errata`, `clashKeys` over its examples, `unreadKeys`, `setVarKeys`); `test/kkids.py` (TOML and the printed list only, no KORE) checks those and every `kk:` id in KCore's Lean sources and `kcore/open-points.toml` against `krs/semantics/kore/{texts,cases}/<dir>/entry.toml` and its `[[reading]]` names, and the registry against its header's checks | the findings exactly `test/kk-ids.expected`'s (26 at L18a) | 3 |
