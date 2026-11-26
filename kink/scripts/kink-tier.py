@@ -32,6 +32,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 import xml.etree.ElementTree as ET
@@ -115,13 +116,88 @@ def selection(tier, portable, cfg, narrow=None):
     return packages + ignored + ["-E", expr]
 
 
-def busy():
-    load = os.getloadavg()[0]
-    return load, load > (os.cpu_count() or 1) / 2
+# The seconds between two samples of the other jobs' load during a tier run ([`LoadSampler`]).
+LOAD_INTERVAL_S = 5.0
+
+
+def half_cpus():
+    """The load above which the host is busy: half its CPUs."""
+    return (os.cpu_count() or 1) / 2
+
+
+def _stat(path):
+    """The fields of a /proc stat file after the command name: state, ppid, ...; None if gone."""
+    try:
+        text = Path(path).read_text()
+    except OSError:
+        return None
+    return text[text.rindex(")") + 2:].split()
+
+
+def _running_in_tree(root):
+    """The tasks (threads) in state R of `root` and every process descended from it."""
+    children = {}
+    for entry in os.scandir("/proc"):
+        if entry.name.isdigit():
+            fields = _stat(f"/proc/{entry.name}/stat")
+            if fields:
+                children.setdefault(int(fields[1]), []).append(int(entry.name))
+    running, stack = 0, [root]
+    while stack:
+        pid = stack.pop()
+        stack.extend(children.get(pid, []))
+        try:
+            tasks = os.listdir(f"/proc/{pid}/task")
+        except OSError:
+            continue
+        for task in tasks:
+            fields = _stat(f"/proc/{pid}/task/{task}/stat")
+            if fields and fields[0] == "R":
+                running += 1
+    return running
+
+
+def _running_on_host():
+    """The tasks in state R on the host (/proc/loadavg's fourth field), less the reader."""
+    return int(Path("/proc/loadavg").read_text().split()[3].split("/")[0]) - 1
+
+
+class LoadSampler:
+    """The other jobs' load during a tier run: every LOAD_INTERVAL_S seconds, the host's running
+    tasks less those of this script's own process tree (cargo, nextest and the tests).
+
+    A budget is wall time, which another job's load stretches, so it is judged only on a run the
+    other jobs left unloaded. The load average cannot say that: during a run it counts the run's
+    own test threads, about one per CPU, and sampled only at the start and the end it misses the
+    builds other sessions start mid-run (a light run read 7 at its start and 55 at its end)."""
+
+    def __init__(self):
+        self.samples = []
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._sample, daemon=True)
+
+    def _sample(self):
+        while True:
+            host, own = _running_on_host(), _running_in_tree(os.getpid())
+            self.samples.append(max(host - own, 0))
+            if self._done.wait(LOAD_INTERVAL_S):
+                break
+
+    def start(self):
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._done.set()
+        self._thread.join()
+        return self.samples
 
 
 def budget(tier, junit, cfg, loads):
-    """Check a JUnit report against TIER's budget; return the exit status."""
+    """Check a JUnit report against TIER's budget, given the other jobs' load sampled during the
+    run (`loads`, [`LoadSampler`]); return the exit status. The budget is judged only when their
+    mean is at most half the CPUs; otherwise the run says so on a line of its own, and its
+    summary says `NOT judged`, so that a gate whose budgets are rarely judged is seen."""
     try:
         root = ET.parse(junit).getroot()
     except (OSError, ET.ParseError) as e:
@@ -146,20 +222,24 @@ def budget(tier, junit, cfg, loads):
         if (tier in ("light", "gate", "all") and light) and seconds > bound:
             over.append(f"light test over {bound} s: {name} ({seconds:.1f} s)")
     cases.sort(reverse=True)
+    mean, peak, bound_load = sum(loads) / len(loads), max(loads), half_cpus()
+    judged = mean <= bound_load
     print(f"kink-tier {tier}: {len(cases)} tests, wall {wall:.1f} s (budget {limits['wall_s']} s), "
-          f"summed {sum(s for s, _ in cases):.0f} s, load {loads}, {os.cpu_count()} CPUs")
+          f"summed {sum(s for s, _ in cases):.0f} s, other jobs' running tasks mean {mean:.1f} "
+          f"max {peak} over {len(loads)} samples, {os.cpu_count()} CPUs, time budgets "
+          f"{'judged' if judged else 'NOT judged'}")
     print("slowest:")
     for seconds, name in cases[:20]:
         print(f"  {seconds:8.1f} s  {name}")
-    if not over:
-        return 0
     for line in over:
         print(f"OVER BUDGET: {line}", file=sys.stderr)
-    if any(b for _, b in loads):
-        print("kink-tier budget: the host was busy (load over half the CPUs), so the budget is "
-              "reported, not judged", file=sys.stderr)
+    if not judged:
+        line = (f"kink-tier {tier}: time budgets NOT judged: other jobs' mean load {mean:.1f} > "
+                f"{bound_load:.0f} (half the CPUs)")
+        print(line)
+        print(line, file=sys.stderr)
         return 0
-    return 1
+    return 1 if over else 0
 
 
 def run(argv):
@@ -182,12 +262,13 @@ def run(argv):
     command = ["cargo", "nextest", "run", "--profile", PROFILE, "--no-fail-fast"]
     command += selection(tier, portable, cfg, narrow) + extra
     print("+", " ".join(command), flush=True)
-    start = busy()
+    sampler = LoadSampler().start()
     began = time.monotonic()
     report = junit()
     if report.exists():
         report.unlink()
     status = subprocess.call(command, cwd=WORKSPACE)
+    loads = sampler.stop()
     print(f"kink-tier {tier}{' (portable)' if portable else ''}: exit {status}, "
           f"{time.monotonic() - began:.1f} s including the build", flush=True)
     if not check or tier == "all":
@@ -196,7 +277,7 @@ def run(argv):
         kept = report.with_name(f"junit-{tier}{'-portable' if portable else ''}.xml")
         shutil.copyfile(report, kept)
         print(f"kink-tier: JUnit report kept at {kept}")
-    return status or budget(tier, report, cfg, [start, busy()])
+    return status or budget(tier, report, cfg, loads)
 
 
 def lint(argv):
@@ -267,7 +348,8 @@ def main():
         return run(argv)
     if command == "budget" and len(argv) == 2:
         cfg = config()
-        return budget(argv[0], Path(argv[1]), cfg, [busy()])
+        # No run to sample: the load average now stands for the other jobs' load.
+        return budget(argv[0], Path(argv[1]), cfg, [os.getloadavg()[0]])
     if command == "lint":
         return lint(argv)
     if command == "clippy":

@@ -2355,7 +2355,10 @@ fn an_expected_no_is_unmet_on_a_hit_and_only_leaves_the_lock_unwritten() {
     let seven = obligation(&document, "seven");
     assert_eq!(seven["status"], "hit");
     assert_eq!(seven["witness"], "B");
-    assert_eq!(seven["expectation"]["verdict"], "does-not-hold", "{seven:#}");
+    assert_eq!(
+        seven["expectation"]["verdict"], "does-not-hold",
+        "{seven:#}"
+    );
     assert_eq!(
         kink_flow::report::expectation_lines(&document),
         vec!["pattern seven: expected no, but B's run reaches a state that matches the pattern"]
@@ -3949,7 +3952,10 @@ programs = ["add"]
             );
         }
         assert_eq!(row(&edited, "result-three", "add")["answer"], NO);
-        assert_eq!(row(&edited, "result-three", "add")["claim"], "does-not-hold");
+        assert_eq!(
+            row(&edited, "result-three", "add")["claim"],
+            "does-not-hold"
+        );
 
         // A comment and blank lines: every cached answer stands.
         let spec = fs::read_to_string(dir.join("calc.k")).unwrap();
