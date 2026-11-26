@@ -199,13 +199,19 @@ fn a_bare_left_side_is_unsupported_not_refused() {
     }
 }
 
-/// A module name the text gives no module is an input no entry rules: kore.k's ticket for it,
-/// never a refusal. The contrast, the text's own module, answers finals.
+/// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
+/// refused naming kk:t462-requested-module-absent. The contrast, the text's own module, answers
+/// finals.
 #[test]
-fn a_module_the_text_lacks_is_an_unruled_input() {
+fn a_module_the_text_lacks_is_refused_by_its_entry() {
     match answer(CONSTRUCTORS, "N", "Lbla{}()") {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::UNRULED_INPUT, "{cause}");
+        DirectAnswer::Refused { entry, cause } => {
+            assert_eq!(
+                entry,
+                k_rust::direct_answer::REQUESTED_MODULE_ABSENT,
+                "{cause}"
+            );
+            assert_eq!(entry, "kk:t462-requested-module-absent");
         }
         other => panic!("{other:?}"),
     }

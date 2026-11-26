@@ -49,6 +49,10 @@ use k_rust_kore::kore::validity::first_violation;
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
 /// only, in the spelling of kore.k's tickets (`native/TICKETS.toml`; `native/tools/expect.ts`'s
 /// ticket alphabet `^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`). Nothing reads inside a name.
+/// The entry that rules a request whose `$MODULE` names no module of a valid text: it has no
+/// answer (kk:t462-requested-module-absent).
+pub const REQUESTED_MODULE_ABSENT: &str = "kk:t462-requested-module-absent";
+
 pub mod tickets {
     /// A strict run stopped at an open point (`open-point`, or a machine-integer literal its
     /// width cannot hold at load): the answer there is `open(S)` only once krust runs every
@@ -56,16 +60,9 @@ pub mod tickets {
     /// cannot tell whether the ends differ, so it answers `unsupported`, never `open`
     /// (NORTH-STAR, "The fixed point"). Proposed spelling, a decision of k-rust-a8.
     pub const STRICT_STOP: &str = "KK-KRUST-E2-OPEN-SET";
-    /// An input no catalogue entry rules: `$MODULE` names no module of the text. kore.k's own
-    /// ticket for it (`kore.k`, `ticketUnruled`, and its comment above it; native/README.md,
-    /// "The theory of `$MODULE`"): it names a silence of the catalogue, not a gap of an
-    /// implementation. kore.k gives it also to a start that is no valid pattern of the theory,
-    /// which krust does not tell apart from a start it cannot take ([`START`]).
-    pub const UNRULED_INPUT: &str = "KK-WAVE0-L2";
     /// The search refuses the start: it is no valid pattern of the theory (an undeclared symbol, a
     /// sort mismatch), or one the backend does not take (a macro or alias left in it, a pattern it
-    /// does not internalize). krust's errors do not tell the two apart, so this is no
-    /// [`UNRULED_INPUT`].
+    /// does not internalize). krust's errors do not tell the two apart, so this is no refusal.
     pub const START: &str = "KK-KRUST-L3-START";
     /// krust's KORE parser refuses the text or the start, which kore.k's grammar parsed (kink
     /// parses every input before it asks an implementation).
@@ -121,9 +118,8 @@ pub mod tickets {
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction).
-    pub const ALL: [&str; 19] = [
+    pub const ALL: [&str; 18] = [
         STRICT_STOP,
-        UNRULED_INPUT,
         START,
         UNPARSED,
         PLAIN_SYMBOL,
@@ -221,7 +217,10 @@ pub fn valid_text_load_reason(error: &DefinitionError) -> Reason {
         // The entry the violation's condition names: `Condition::entry`, kk:t412 and kk:t414 to
         // kk:t419, each the entry whose ruling refuses the condition.
         DefinitionError::Invalid(violation) => Reason::Refused(violation.condition.entry()),
-        DefinitionError::NoSuchModule(_) => Reason::Unsupported(tickets::UNRULED_INPUT),
+        // A valid text whose `$MODULE` names none of its modules denotes no theory, so the
+        // request has no answer (kk:t462-requested-module-absent, settled); validity is decided
+        // first, above, so an invalid text is refused naming its validity entry instead.
+        DefinitionError::NoSuchModule(_) => Reason::Refused(REQUESTED_MODULE_ABSENT),
         // The load's own checks of what validity also decides: on a valid text a defect.
         DefinitionError::ImportCycle(_)
         | DefinitionError::DuplicateModule(_)
