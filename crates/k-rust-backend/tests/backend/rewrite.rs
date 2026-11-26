@@ -507,9 +507,10 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
     // value or an invalid index is the update of no base list at one of its indices, and an
     // update outside the indices of its base list is the open point list-off-range
     // (kk:t356-list-off-range): a default-mode run takes the default `no-value` there, in
-    // either evaluation mode, and leaves the original state stuck, while a strict run and work
-    // outside every run do not refute the match, since under another reading the update of a
-    // shorter base list is the subject.
+    // either evaluation mode, records it, and leaves the original state stuck. Under another
+    // reading the update of a shorter base list may be the subject, so a strict run stops at
+    // the step, the `open(list-off-range)` halt, and work that holds in every reading neither
+    // refutes nor takes the match.
     for (index, value, applies) in [
         (0, 0, true),
         (1, 1, true),
@@ -545,19 +546,47 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                 k_rust_backend::evaluation::EvaluationMode::Execution,
                 k_rust_backend::evaluation::EvaluationMode::Proof,
             ] {
-                let _scope = ReadingScope::enter(ReadingMode::Default);
+                let scope = ReadingScope::enter(ReadingMode::Default);
                 assert_eq!(
                     result(evaluation),
                     RewriteResult::Stuck(subject.clone()),
                     "({index}, {value}) {evaluation:?}"
                 );
+                assert!(
+                    scope
+                        .readings()
+                        .iter()
+                        .any(|reading| reading.parameter == "list-off-range"
+                            && reading.reading == "no-value"),
+                    "({index}, {value}) {evaluation:?}: {:?}",
+                    scope.readings()
+                );
             }
-            // Elsewhere the match is neither refuted nor taken: the step is indeterminate on a
-            // match whose remainder (the base list's update against the subject's list) is
-            // undecided, with the subject unchanged. A strict run may instead stop at the point
-            // itself, where its work evaluated an update off the list.
-            for reading in [Some(ReadingMode::Strict), None] {
-                let _scope = reading.map(ReadingScope::enter);
+            // A strict run stops at the step, naming the rule and the point, with the subject
+            // unchanged: the match has no opaque atom to carry the split.
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                let stopped = result(k_rust_backend::evaluation::EvaluationMode::Execution);
+                assert!(
+                    matches!(
+                        &stopped,
+                        RewriteResult::Indeterminate {
+                            pattern,
+                            reason: IndeterminateReason::OpenPoint { rule_id, point },
+                        } if *pattern == subject
+                            && rule_id == "list-update-pattern"
+                            && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
+                    ),
+                    "({index}, {value}) strict: {stopped:?}"
+                );
+                assert_eq!(scope.readings(), [], "({index}, {value}) strict");
+            }
+            // Work that holds in every reading, a withholding scope's or work outside every
+            // run, neither refutes nor takes the match: the step is indeterminate on a match
+            // whose remainder (the base list's update against the subject's list) is undecided,
+            // with the subject unchanged, taking no reading and not stopping.
+            for withholding in [true, false] {
+                let scope = withholding.then(ReadingScope::withholding);
                 let undecided = result(k_rust_backend::evaluation::EvaluationMode::Proof);
                 assert!(
                     matches!(
@@ -566,17 +595,13 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                             pattern,
                             reason: IndeterminateReason::Match { remainder, .. },
                         } if *pattern == subject && !remainder.is_empty()
-                    ) || (reading.is_some()
-                        && matches!(
-                            &undecided,
-                            RewriteResult::Indeterminate {
-                                pattern,
-                                reason: IndeterminateReason::OpenPoint { point, .. },
-                            } if *pattern == subject
-                                && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
-                        )),
-                    "({index}, {value}) {reading:?}: {undecided:?}"
+                    ),
+                    "({index}, {value}) withholding {withholding}: {undecided:?}"
                 );
+                if let Some(scope) = scope {
+                    assert_eq!(scope.readings(), [], "({index}, {value})");
+                    assert_eq!(scope.opened(), None, "({index}, {value})");
+                }
             }
         }
     }

@@ -3244,8 +3244,9 @@ impl ClosedMapImplicationProblem<'_> {
 /// states neither a value nor its absence there), so under a reading that gives the update of a
 /// shorter `L` a value, the pattern may match the subject, whatever the element at `I`. So the
 /// refutation is made only under the reading `no-value`, which a default-mode run takes and
-/// records (`open_point::decides_symbolically`); a strict run and work that holds in every
-/// reading leave the match undecided.
+/// records (`open_point::answer_readings`). A strict run stops there, the `open(<parameter>)`
+/// halt: unlike a definedness decider, a match has no opaque atom to carry the split, so the
+/// step depends on the parameter. Work that holds in every reading leaves the match undecided.
 pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     let TermKind::Application {
         symbol, arguments, ..
@@ -3288,12 +3289,14 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
     // `no-value`, which only a default-mode run takes, recording it. The open region, a base
     // list shorter than the index, is always feasible: `L` is the pattern's own variable, which
     // no path condition constrains, so no solver check can exclude it. A subject that is its own
-    // update is matched by value and takes none.
+    // update is matched by value and takes none. The point is answered only where the update
+    // conflicts, the one place the match depends on it: a strict scope's stop is minted by the
+    // caller's poll (`rewrite::apply`, `open_point::stopped_since`).
     let point = crate::open_point::OpenPoint::LIST_OFF_RANGE;
     let reading = crate::open_point::chosen_reading(point, false);
     conflicts
         && reading == Some(crate::open_point::NO_VALUE)
-        && crate::open_point::decides_symbolically(point, &[reading])
+        && crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read
 }
 
 pub(super) enum PairRemainder {
