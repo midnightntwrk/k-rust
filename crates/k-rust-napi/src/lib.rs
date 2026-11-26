@@ -4,6 +4,7 @@
 // library (this crate's Rust code has no test harness: it links against Node's symbols).
 #[path = "../../k-rust-wasm/src/campaign.rs"]
 mod campaign;
+mod expected_ends;
 pub mod fuzz;
 
 use std::{
@@ -619,6 +620,27 @@ impl NativeKoreDefinition {
         k_rust::json_tree::to_string(&query::collections_node(&answer), false)
     }
 
+    /// Where the sort declared as `sort` passes kk:t405-hook-attribute [ruling.kore] (2)'s test of
+    /// a library collection sort (`kore::query::library_collection_sort`), as JSON: its `hook`, the
+    /// encoded name of the symbol its `element{}()` attribute names (`element`), and that symbol's
+    /// own `hook` attribute string (`elementHook`, `null` where it writes none). `null` where the
+    /// sort fails the test.
+    #[napi]
+    pub fn library_collection_sort(&self, sort: String) -> Option<String> {
+        query::library_collection_sort(&self.definition, &sort).map(|answer| {
+            let element = match answer.element {
+                KoreSentence::SymbolDeclaration { symbol, .. } => Some(symbol.name.as_str()),
+                _ => None,
+            };
+            serde_json::json!({
+                "hook": answer.hook,
+                "element": element,
+                "elementHook": query::attribute_string(query::sentence_attributes(answer.element), "hook"),
+            })
+            .to_string()
+        })
+    }
+
     /// Whether the sort declared as `sort` is a cell collection's sort by kk:t405-hook-attribute
     /// [ruling.kore] (5)'s reader test (`kore::query::cell_collection_sort`).
     #[napi]
@@ -722,6 +744,16 @@ pub fn parse_kore_sentences_native(source: String) -> Result<String> {
         ]),
         false,
     ))
+}
+
+/// The expected ends of the catalogue entry in `entry_dir`, read from its `entry.toml`
+/// (`krs/semantics/kore/SCHEMA.md` 2.3), as a JSON list: the strict end, `[ruling.kore.end]`,
+/// with `assignment` null, and where `[ruling.kore.default_end]` stands, the default-mode end with
+/// its readings as `assignment`. Each record has `kind`, `ids` and `finals`, the number of
+/// patterns, each parsed as a KORE pattern. An entry with no end gives `[]`.
+#[napi]
+pub fn entry_expected_ends_native(entry_dir: String) -> Result<String> {
+    expected_ends::read_entry_dir(Path::new(&entry_dir)).map_err(napi_error)
 }
 
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,

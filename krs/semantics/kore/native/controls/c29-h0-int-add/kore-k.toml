@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c29-h0-int-add.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"), a symbol plus declared with hook{}("INT.add")
+#   at (N, N) : N, constants go and c of one argument at N, the one-value axioms of go and of every
+#   c-term, the apart axiom \not(\and(go, c(X0))) (the forms kk:t397-functional-attribute-alone and
+#   kk:t396-ctor-attribute-alone [ruling.kore] quote), and the rewrite axiom
+#   go => c(plus(\dv{N}("+007"), \dv{N}("35"))). No name is read: N is Int's domain by its sort hook,
+#   and plus is INT.add by its hook (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature. plus is declared at (N, N) : N, each sort declared with INT.Int's sort hook, so it
+#   passes kk:t405-hook-attribute [ruling.kore] (2)'s test: K's text states INT.add there, and the
+#   theory holds plus(v1, v2) = the sum, one element, at every two values v1, v2.
+#   The literals. "+007" and "35" are literals of Int (an optional sign, then decimal digits;
+#   kk:t405-hook-attribute reason (11)), writing 7 and 35; by [ruling.kore] (3) each \dv of them is one
+#   element, the integer it writes. So plus(\dv{N}("+007"), \dv{N}("35")) is the integer 42, one
+#   element, which \dv{N}("42") denotes; every literal of 42 ("042", "+42") is that one element too.
+#   The step. go is go's left side, and the result c(42) denotes one element by c's one-value axiom,
+#   so go steps to that element and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)).
+#   At c(42) the one rule's left side is go, and no c-term is go's element by the apart axiom; so no
+#   rule applies there and it is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("42")). Any literal of 42 denotes the same final; an end is
+#   compared as a term, so it is written in the one spelling of the value, Int2String's, which has no
+#   sign for a non-negative integer and no leading zero (domains.md:1822-1823; README.md, "The
+#   interface", (c)). No unsettled entry bears: the end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c29-h0-int-add.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C29-H0-INT-ADD"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"42\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

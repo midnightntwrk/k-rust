@@ -346,6 +346,46 @@ reason = "A declaration entry with no K text of its own. A text applying the sym
 trigger = "The encoder carrying BYTES's equations for Int2BytesNoLen and reading Bytes values, and kore.k gaining BYTES.int2bytes; then an unsettled case at Int2Bytes(-1, BE, Unsigned) whose readings have prose answers (length-bound: at least one byte, not named; rest), compared by acceptance and as reading:rest, its default length-bound recorded by default mode."
 
 [[edge]]
+id = "t447-replaceat-memset-negative-start"
+subject = "replaceAtBytes and memsetBytes at a negative index whose end (index + N, index + count) is a valid index, memsetBytes at any v, as replaceAtBytes(b\"abcde\", -1, b\"XY\"), memsetBytes(b\"abcde\", -1, 2, 0) and memsetBytes(b\"abcde\", -1, 2, 200): the out-of-range sentence on the end is not met, the description names no run of dest from a negative start, and memsetBytes's sentences on v add no candidate there, so no sentence states a value or settles its absence."
+found = "e1 and k-rust-a8's review of BYTES's replaceAtBytes and memsetBytes, ticket T178-T447 (2026-11-26)"
+ruling = "kk:t447-replaceat-memset-negative-start"
+reason = "A declaration entry with no K text of its own. A text applying either hook is refused by the encoder: BYTES.replaceAt and BYTES.memset are outside its hook list (tools/korek.py:181-186, refused at 368), and a Bytes value is a domain value it refuses (tools/korek.py:346; kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder reading Bytes values and kore.k gaining BYTES.replaceAt and BYTES.memset with an end at a negative start (no successor under no-value, or a refusal naming the open point); then an unsettled case at replaceAtBytes(b\"abcde\", -1, b\"XY\") whose readings no-value and rest are compared by acceptance and as reading:rest."
+
+[[edge]]
+id = "t448-replaceat-empty-off-range"
+subject = "replaceAtBytes with an empty src at an index outside dest, as replaceAtBytes(b\"abcd\", 5, b\"\") and replaceAtBytes(b\"abcd\", -1, b\"\"): the #False sentence's letter gives no value, and whether the description names dest there, so that the two sentences conflict, the text does not say."
+found = "k-rust-a8, ticket T178-T447 (2026-11-26): the N = 0 points that NORTH-STAR's ruling on t178 sets apart"
+ruling = "kk:t448-replaceat-empty-off-range"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: BYTES.replaceAt is outside its hook list (tools/korek.py:181-186, refused at 368), and a Bytes value is a domain value it refuses (tools/korek.py:346; kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder reading Bytes values and kore.k gaining BYTES.replaceAt with an end at an empty replacement off the range; then an unsettled case at replaceAtBytes(b\"abcd\", 5, b\"\") whose readings letter (no successor), description (b\"abcd\") and rest give different ends."
+
+[[edge]]
+id = "t449-memset-end-bound"
+subject = "memsetBytes at the end bound, 0 <= index, count >= 1 and index + count the length of dest, with v within -128 to 127, as memsetBytes(b\"abcd\", 2, 2, 0): the exception sentence is met and states neither a value nor its absence, so nothing contests the description, which decides: b\"ab\\x00\\x00\"."
+found = "k-rust-a8's decision splitting kk:t179-memset-bounds, ticket T179-SPLIT (2026-11-26): the end bound settled to the description's value by NORTH-STAR's rule on two sentences of K's text in conflict, its uncontested-sentence clause"
+ruling = "kk:t449-memset-end-bound"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: BYTES.memset is outside its hook list (tools/korek.py:181-186, refused at 368), and a Bytes value is a domain value it refuses (tools/korek.py:346; kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder reading Bytes values and kore.k gaining BYTES.memset with the description's value at the end bound; then a settled case at memsetBytes(b\"abcd\", 2, 2, 0) whose final holds b\"ab\\x00\\x00\", which a reading of the exception sentence as no value (no successor) fails."
+
+[[edge]]
+id = "t450-memset-value-range"
+subject = "memsetBytes with v outside -128 to 127 at a run the description names (0 <= index, count >= 1, index + count at most the length of dest), as memsetBytes(b\"abcd\", 0, 1, 200) and memsetBytes(b\"abcd\", 0, 1, -129): the range sentence, read by its letter, denies the input the description accepts (b\"\\xc8bcd\", b\"\\x7fbcd\"), and whether it states anything beyond the exception sentence the text does not say."
+found = "k-rust-a8's decision splitting kk:t179-memset-bounds, ticket T179-SPLIT (2026-11-26): v out of range held open as a conflict under NORTH-STAR's rule on two sentences of K's text in conflict"
+ruling = "kk:t450-memset-value-range"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: BYTES.memset is outside its hook list (tools/korek.py:181-186, refused at 368), and a Bytes value is a domain value it refuses (tools/korek.py:346; kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder reading Bytes values and kore.k gaining BYTES.memset with an end at v outside -128 to 127 (a refusal naming the open point in strict mode); then an unsettled case at memsetBytes(b\"abcd\", 0, 1, 200) whose readings letter (no successor), description (b\"\\xc8bcd\") and rest give different ends."
+
+[[edge]]
+id = "t451-collection-member-order"
+subject = "The member Set:choice and Map:choice give at a collection of two or more, the order of Set2List, keys_list and values, and whether values lists a value two keys share once or once per key, as choice(SetItem(1) SetItem(2)), Set2List(SetItem(1) SetItem(2)) and values((1 |-> 5) (2 |-> 5)): the text states membership, the stability of choice per collection, Set2List's set and its equality at equal sets, and names no order and no count."
+found = "k-rust-a8 and KCore's request, ticket T451 (2026-11-26): kk:t206-collection-order-choice's open points (3) and (5) carved into an entry of their own, so that each open point carries one default"
+ruling = "kk:t451-collection-member-order"
+reason = "A declaration entry with no K text of its own. A text applying one of the five hooks is refused by the encoder: SET.choice, MAP.choice, SET.set2list, MAP.keys_list and MAP.values are outside its hook list (tools/korek.py:182-187, refused at 368)."
+trigger = "The encoder listing the five hooks and kore.k gaining them with an end at a collection of two or more (a refusal naming the open point in strict mode); then an unsettled case at Set2List(SetItem(1) SetItem(2)) and values((1 |-> 5) (2 |-> 5)), whose readings least-first (ListItem(1) ListItem(2)), greatest-first (ListItem(2) ListItem(1)), values-per-key (ListItem(5) ListItem(5)) and values-once (ListItem(5)) give different ends, value-order and rest being compared as reading:value-order and reading:rest, their answers prose."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"

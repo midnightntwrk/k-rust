@@ -209,3 +209,9 @@ absent = "hook{}("
 [[note]]
 implementation = "kompile"
 text = "kompile writes the hookless token sort Key as sort SortKey{} [hasDomainValues{}()], its tokens as \\dv{SortKey{}}(\"k1\") and \\dv{SortKey{}}(\"k2\"), and no sentence that states of a \\dv of SortKey that it is an element or apart from another. Its no-junk axiom for SortKey is \\or{SortKey{}}(\\top{SortKey{}}(), \\bottom{SortKey{}}()), commented 'no junk (TODO: fix bug with \\dv)' (kore.txt:38), a sentence every model satisfies. The tokens are written as #token terms in the K text because in a rule K's #LowerId lexeme, at precedence 2, would also match k1 (kk:t437-lexemes-in-rule-view); k1 and k2 are texts Key's regular expression matches, so each is a token Key's production parses."
+
+[default]
+parameter = "hookless-token-literal"
+reading = "distinct-elements"
+decided_by = "KCore"
+reason = "Default distinct-elements: the reading Γ and the executors take today; it makes the initializer application a second name for the start (kk:t439-kompiled-start (4)), and for a user-declared token sort with no hook attribute it is the K-level reading of distinct texts (kk:t19-token-sort-pred (4)); a default is execution's choice, not a ruling (SCHEMA 2.4)."

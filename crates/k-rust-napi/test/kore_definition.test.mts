@@ -16,6 +16,7 @@ const {
   KoreDefinition,
   collectionHooks,
   decodeKoreLabel,
+  entryExpectedEnds,
   koreSentenceAttributeString,
   koreSentencesEqual,
   orderConnectiveOperands,
@@ -137,6 +138,26 @@ test("two prints of one Set end, in different element orders, print alike once t
   assert.notEqual(none.orderCollections(first), none.orderCollections(second))
 })
 
+test("a library collection sort is told by t405 (2)'s test, with its element symbol's own hook", () => {
+  const definition = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-collections.kore'))
+  assert.deepEqual(definition.libraryCollectionSort('SortSet'), {
+    hook: 'SET.Set',
+    element: 'LblSetItem',
+    elementHook: 'SET.element',
+  })
+  assert.equal(definition.libraryCollectionSort('SortMap')?.elementHook, 'MAP.element')
+  assert.equal(definition.libraryCollectionSort('SortList')?.elementHook, 'LIST.element')
+  // Passes (2) with an element symbol that carries no hook: the narrowing's case.
+  assert.deepEqual(definition.libraryCollectionSort('SortBareSet'), {
+    hook: 'SET.Set',
+    element: 'LblBareSetItem',
+    elementHook: null,
+  })
+  // An element at SortInt fails (2); a RANGEMAP sort is no LIST, SET or MAP sort.
+  assert.equal(definition.libraryCollectionSort('SortIntSet'), null)
+  assert.equal(definition.libraryCollectionSort('SortRangeMap'), null)
+})
+
 test('the collection hook table is exported', () => {
   const hooks = collectionHooks()
   assert.deepEqual(hooks.map(({ sort }) => sort), ['LIST.List', 'MAP.Map', 'RANGEMAP.RangeMap', 'SET.Set'])
@@ -232,4 +253,32 @@ test('operands in another order compare equal once ordered, and only then', () =
   assert.ok(!koreSentencesEqual(sentences[5], sentences[6]))
   assert.ok(koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[6])))
   assert.ok(!koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[7])))
+})
+
+test('a catalogue entry gives its strict end and, beside an open one, its default-mode end', () => {
+  const entry = (relative: string): string => path.join(import.meta.dirname, '../../../krs/semantics/kore', relative)
+  assert.deepEqual(entryExpectedEnds(entry('cases/c08-undef-rhs-blocks')), [
+    {
+      assignment: null,
+      kind: 'open',
+      ids: ['kk:t03-applied-rule-blocks', 'kk:t397-functional-attribute-alone', 'kk:t439-kompiled-start'],
+      finals: 0,
+    },
+    {
+      assignment: {
+        'functional-attribute-meaning': 'functional-axiom',
+        'rule-blocks-with-undefined-result': 'applied-blocks',
+        'start-counter': 'initializer-value',
+      },
+      kind: 'finals',
+      ids: [],
+      finals: 0,
+    },
+  ])
+  // c01 states its finals in def.k's syntax only, under [ruling]; it has no [ruling.kore.end].
+  assert.deepEqual(entryExpectedEnds(entry('cases/c01-fn-prio')), [])
+  assert.deepEqual(entryExpectedEnds(entry('texts/t420-priority-numerals')), [
+    { assignment: null, kind: 'finals', ids: [], finals: 1 },
+  ])
+  assert.throws(() => entryExpectedEnds(entry('cases/no-such-entry')), /no-such-entry/)
 })

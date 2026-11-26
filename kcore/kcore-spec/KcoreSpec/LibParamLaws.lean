@@ -74,7 +74,7 @@ structure CollectionParamLaws (H : HookParams) : Prop where
   /-- Set and List conversions (domains.md:1050–1070). -/
   conversions : SetListConversionLaws H
 
-/-- The empty-no-value reading for Map and Set choice (t206-collection-order-choice/entry.toml:79–83). -/
+/-- The empty-no-value reading for Map and Set choice (t206-collection-order-choice/entry.toml:67–71). -/
 def EmptyChoice (H : HookParams) : Prop :=
   H.app 192 [.map Srt.map []] = none ∧ H.app 193 [.set Srt.set []] = none
 

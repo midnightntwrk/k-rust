@@ -1,0 +1,72 @@
+id = "t448-replaceat-empty-off-range"
+kind = "text"
+subject = 'replaceAtBytes(dest, index, src) with src empty, N = 0, at an index outside dest, index < 0 or index greater than the length L of dest: here replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b""). replaceAtBytes is not total.'
+rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2152 (K 7.1.337)", quote = "syntax Bytes ::= replaceAtBytes(dest: Bytes, index: Int, src: Bytes) [function, hook(BYTES.replaceAt)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is stated. replaceAtBytes(dest, index, src) is dest except the N elements starting at index replaced with the contents of src, N the length of src (domains.md:2143-2144, read so in kk:t178-replaceat-end-bound's reason), and it is #False if index + N is not a valid index (2146-2147). The production is declared function and not total (2152): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. At N = 0 the end index + N is index itself. At index = 5 or index = -1 it is no valid index of a Bytes of length 4 (kk:t177-bytes-valid-index), so the #False sentence states by its letter that there is no value (a stated #False is no value, kk:t405-hook-attribute B).
+(2) What the description names. At N = 0 it names no element: the N elements starting at index are none, and dest except no element is dest. Whether "starting at index" still asks that dest hold a position at index, the start of the run, the text does not say. Read without that ask, the description names dest at every index; read with it, it names nothing at an index that is no position of dest. The paragraph speaks of N elements and gives no case of N = 0, and the update and lookup sentences, which define a valid index, speak of a position that holds a byte (2101-2105, 2115), not of the start of an empty run.
+(3) The two branches. Where the description names dest, it and the #False sentence give incompatible meanings at one point. The catalogue's rule on two sentences of K's text in conflict (NORTH-STAR, section "Two sentences of K's text in conflict", the orchestrator's ruling of 2026-11-26 under the owner's delegation) makes such a point open between the sentences: one reading for each sentence holding, letter and description, and rest. It is never a point without a model, and no implementation picks a side. Where the description names nothing, the #False sentence decides alone: no value, the reading letter's answer. K's text does not say which branch holds, so the point is open, and its candidates are those three: the letter's no value, the description's dest, and rest.
+(4) The other side, weighed. substrBytes takes an empty range in words: substrBytes(B, I, I) is #Bottom exactly where I < 0 or lengthBytes(B) < I (2136-2139), so an empty range at the length has a value and one before the start or past the length has none. Those are substrBytes's own stated bounds; they say nothing of what replaceAtBytes's "starting at index" asks, and replaceAtBytes's paragraph states no bound but the end's. So they decide neither branch here.
+(5) Scope. At N = 0 and index = L the point lies inside kk:t178-replaceat-end-bound's (0 <= index, index + N = L), and is ruled there: its three readings carry the same answers at it as this entry's (that entry's reason). At N = 0 and 0 <= index < L both sentences give dest: the end is a valid index, and the empty run starts at a position of dest. memsetBytes with count = 0 at an index outside dest, its end being no valid index, is ruled by no entry yet (kk:t179-memset-bounds (6) lists it), and is not ruled here.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2143-2147 (K 7.1.337)"
+quote = '''You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the
+`N` elements starting at `index` are replaced with the contents of `src` in O(N)
+time. If `--llvm-mutable-bytes` is active, this will not create a new `Bytes`
+object and will instead modify the original on concrete backends. The result is
+`#False` if `index` + `N` is not a valid index.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2152 (K 7.1.337)"
+quote = "syntax Bytes ::= replaceAtBytes(dest: Bytes, index: Int, src: Bytes) [function, hook(BYTES.replaceAt)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2101-2105 (K 7.1.337)"
+quote = "You can set the value of a particular byte in a `Bytes` object in O(1) time, either with index and value as `Int` or as an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported. The result is `#False` if `value` is not in the range [0..255] or if `index` is not a valid index (ie, less than zero or greater than or equal to the length of the `Bytes` term)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2115 (K 7.1.337)"
+quote = "The result is `#False` if `index` is not a valid index (see above)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2136-2139 (K 7.1.337)"
+quote = '''The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if
+* `startIndex <Int 0` or
+* `endIndex <Int startIndex` or
+* `lengthBytes(B) <Int endIndex`.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "letter"
+statement = "The application has no value: the #False sentence holds by its letter, whether the description names dest there and gives way, or names nothing."
+answer = 'replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b"") have no value'
+consequence = "Replacing nothing has a value only from a start that is a valid index of dest; at index = L it is kk:t178-replaceat-end-bound's point."
+
+[[reading]]
+name = "description"
+statement = "At N = 0 the description names dest at every index, the empty run asking no position of dest, and it holds: the #False sentence is read of the replaced positions, of which there are none."
+answer = 'replaceAtBytes(b"abcd", 5, b"") = b"abcd" and replaceAtBytes(b"abcd", -1, b"") = b"abcd"'
+consequence = "replaceAtBytes(B, I, .Bytes) is B at every integer I."
+
+[[reading]]
+name = "rest"
+statement = "The text does not say what the description names at N = 0 off the range, nor which of its two sentences holds there: in each interpretation the application takes some value or none, and the text holds of it only what holds under every choice."
+answer = 'replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b"") are what each interpretation gives: b"abcd", another Bytes, or none'
+consequence = "A consumer may compute replaceAtBytes at N = 0 only from a start that is a valid index; off the range a value it computes is one interpretation's, not the text's."
