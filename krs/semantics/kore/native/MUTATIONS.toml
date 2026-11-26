@@ -65,6 +65,12 @@
 #     "true" and "false" alone, and any other \dv text has no denotation; a value is written back in
 #     its one spelling, Int2String's (kk:t405-hook-attribute [ruling] (A), [ruling.kore] (2) and (3),
 #     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1")
+#   order: every final of a finals end is written in ../SCHEMA.md 2.3's normal form of a library
+#     collection, a convention: at a concatenation hooked SET.concat, MAP.concat or LIST.concat at a
+#     sort that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, a nest is flattened and the
+#     units are dropped, and a Set's or a Map's operands are listed in SCHEMA 2.3's order, a List's as
+#     written; no repeat is merged (kk:t34-collection-values [ruling.kore] (2)(b),
+#     kk:t35-set-concat-overlap; kore.k section 13)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -540,3 +546,13 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
   file = "kore.k"
   find = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)'''
   replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
+
+# --- order: the canonical order of comm collections in ends (D1-SORT) ----------------------------
+
+[[mutation]]
+id = "d1-comm-order-reversed"
+misunderstanding = "a Set's or a Map's operands in an end are listed in the reverse of the order ../SCHEMA.md 2.3 states, each operand after every operand less than it, so {k(9), k(10)} is written cat(el(k(9)), el(k(10))) and {p |-> w, q |-> v} merge(bind(q, v), bind(p, w)) (against SCHEMA 2.3's normal form of a library collection, the one order it states: an end is matched through it as a term, and kink compares the answer cell as a term, so another order is another end; kk:t34-collection-values [ruling.kore] (2)(b) makes every order denote the same value, so only the convention fixes it). native/controls/c67-d1-set-order, c68-d1-map-order and c69-d1-set-and-map kill it once the SET and MAP hooks are read (lane C1); before that they stop at KK-WAVE0-S2-HOOK and it survives"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
+  replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
