@@ -338,6 +338,14 @@ reason = "kompile accepts the text (probe), and the encoder refuses it at its fi
 trigger = "The encoder reading Bytes domain values and kore.k gaining BYTES.bytes2int; then an unsettled case at atME() and atBiased(), whose readings have prose answers (kore.k's run compared as reading:rest), the point being acceptance of a text that extends Endianness."
 
 [[edge]]
+id = "t444-int2bytes-nolen-unsigned-negative"
+subject = "The second variant of Int2Bytes, Int2Bytes(Int, Endianness, Signedness) (symbol Int2BytesNoLen, total, no hook), at a negative integer with Unsigned, as Int2Bytes(-1, BE, Unsigned): no equation reaches it, the round-trip sentence holds of no Bytes there, and the length sentence's words bound the length or have the round-trip sentence's scope."
+found = "KCore's request through k-rust-a8, ticket T444 (2026-11-26); KCore registry row int-to-bytes-unsigned-negative (kcore/open-points.toml)"
+ruling = "kk:t444-int2bytes-nolen-unsigned-negative"
+reason = "A declaration entry with no K text of its own. A text applying the symbol is refused by the encoder at it: Int2BytesNoLen is a function declared in K's own module BYTES-HOOKED, whose equations the encoding leaves out (tools/korek.py:370-373, `function ... declared outside the object definition`; read from the code, not probed). Its equations reduce it to the length variant, whose hook BYTES.int2bytes is outside the encoder's list (tools/korek.py:182-187), and a Bytes value is a domain value the encoder refuses (kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder carrying BYTES's equations for Int2BytesNoLen and reading Bytes values, and kore.k gaining BYTES.int2bytes; then an unsettled case at Int2Bytes(-1, BE, Unsigned) whose readings have prose answers (length-bound: at least one byte, not named; rest), compared by acceptance and as reading:rest, its default length-bound recorded by default mode."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
