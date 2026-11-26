@@ -361,6 +361,21 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// guarantee sentence for a run whose list is empty is unchanged and covers every leaf such a run
 /// still decides. What A-1 now admits beyond what it did is a run whose read of the point became
 /// an open-point leaf, which kink reads only as one-sided v8 says (kink `trust.md`).
+///
+/// AM-7 retired (k-rust `b4879e4fb`, krust-unregistered-silent-points; no passage here changed):
+/// the GAP A1 note above says a run's list lost the mark of `replaceAtBytes` up to the end
+/// because AM-7 determined it. That no longer holds at the end bound: `replaceAtBytes` from a
+/// nonnegative index whose range ends at the length is the open point `replaceat-end-bound`
+/// (`kk:t178-replaceat-end-bound`; compatibility.md, its registry bullet and `BYTES.replaceAt`'s
+/// regions), at which a strict run, as kink's are, stops, taking no reading. So still no mark is
+/// noted there, and no leaf of a kink run rests on that value: the run gives an open-point leaf
+/// instead, read only as one-sided v8 says. Short of the end the replaced `Bytes` is the value
+/// the description states (determined, no mark, as GAP A1 said). A-1's exclusions read the same.
+/// collection-member-order (`58cf0652cf`): `order` and `item` marks are no longer noted in an
+/// execution either: a strict run stops at `collection-member-order`. The mark passage is
+/// byte-identical, and its example of a `keys_list` read under an enclosing application that
+/// marks is now stale in an execution (it is that open point there); a stop marks nothing and
+/// gives no leaf past it, so the list's guarantee, which A-1 reads, is unaffected.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -809,6 +824,14 @@ mod kink_tier {
     /// the list is each run's exclusion; before, the census excluded every run
     /// (`implementation-chosen-hook`, ahead of the list), `one key` included, and this test emptied
     /// the census by hand to read the list.
+    ///
+    /// Re-pin for k-rust's collection-member-order (`58cf0652cf`): an execution no longer marks a
+    /// listing of two keys (`MAP.keys_list`, class `order`; a strict run, as kink's are, stops at
+    /// the open point `collection-member-order` instead, taking no reading of it, so no leaf goes
+    /// past such a listing). `marks.k` keeps its shapes but reads `Base2String(I, 16)`, class `letter-case`, which
+    /// an execution still marks wherever it takes a value with a letter digit (k-rust's own mark
+    /// tests moved to the same site): `cd`, `vk` and the seed's `hl` read the case of `"ff"` at 255,
+    /// and `e(hl(9))` reads `"9"`, a determined value (no mark), where `e(nk1(1))` listed one key.
     #[test]
     #[ignore = "kink"]
     fn an_open_value_on_the_run_list_excludes_the_run() {
@@ -816,14 +839,17 @@ mod kink_tier {
             let (side, module) = fixture("marks");
             let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
             assert_eq!(exclusions.definition_exclusion(), None);
-            let nested = |function: &str| {
-                support::app("Lble", vec![support::app(function, vec![support::int(1)])])
+            let nested = |argument: i64| {
+                support::app(
+                    "Lble",
+                    vec![support::app("Lblhl", vec![support::int(argument)])],
+                )
             };
             for (name, program, marked, leaf) in [
-                ("diamond", call("a", 1), true, "Lbld"),
-                ("vanished", call("v", 1), true, "Lbldone"),
-                ("two keys", nested("Lblnk2"), true, "Lblval"),
-                ("one key", nested("Lblnk1"), false, "Lblval"),
+                ("diamond", call("a", 255), true, "Lbld"),
+                ("vanished", call("v", 255), true, "Lbldone"),
+                ("letter digit", nested(255), true, "Lblval"),
+                ("digit", nested(9), false, "Lblval"),
             ] {
                 let execution = run(&side, &module, program);
                 let listed = execution
@@ -833,7 +859,7 @@ mod kink_tier {
                     .map(|mark| (mark.hook.as_str(), mark.class.as_str()))
                     .collect::<Vec<_>>();
                 let expected: &[(&str, &str)] = if marked {
-                    &[("MAP.keys_list", "order")]
+                    &[("STRING.base2string", "letter-case")]
                 } else {
                     &[]
                 };
@@ -947,6 +973,18 @@ mod kink_tier {
     /// roundTiesToEven, 2^24 + 1 a tie to the even 2^24 and 0 the positive zero, and the square
     /// root of 2 is correctly rounded, so `i2f(16777217)`, `i2f(0)` and `rt(2)` read determined
     /// values and list nothing, as their controls do; `rt(-4)` keeps its `outside-domain` mark.
+    /// collection-member-order (k-rust `58cf0652cf`, `kk:t451-collection-member-order`): `order`
+    /// and `item` are no longer classes an execution marks. The member `choice` gives of two or
+    /// more items, and the order `keys_list`, `values` and `Set2List` list them in, are that open
+    /// point, which a strict run, as kink's are, stops at, taking no reading (compatibility.md, its
+    /// registry bullet: before the step at the partial `choice`, `keys_list` and `values`, and when
+    /// it simplifies the step's result at the `total` `Set2List`). So `keys`, `vals`, `s2l`,
+    /// `choiceMap` and `choiceSet` at 1 list no mark and are not excluded by the list, and each
+    /// ends in one open-point leaf naming `collection-member-order`, which no verdict reads as an
+    /// end (kink `trust.md`, one-sided v8); before, each listed its class and was
+    /// `implementation-chosen-value`. Their one-item controls are unchanged. A default-mode run
+    /// would take `value-order` there and record it; kink asks for no default-mode run, so that
+    /// reading is not checked here.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -961,11 +999,6 @@ mod kink_tier {
             assert_eq!(exclusions.definition_exclusion(), None);
             let base2string = ("STRING.base2string", "letter-case");
             let probes = [
-                ("keys", 1, Some(("MAP.keys_list", "order"))),
-                ("vals", 1, Some(("MAP.values", "order"))),
-                ("s2l", 1, Some(("SET.set2list", "order"))),
-                ("choiceMap", 1, Some(("MAP.choice", "item"))),
-                ("choiceSet", 1, Some(("SET.choice", "item"))),
                 ("mixed", 1, Some(("FLOAT.add", "float-destination"))),
                 ("mdiv", 1, Some(("FLOAT.div", "float-destination"))),
                 ("nan", 1, Some(("FLOAT.sign", "nan-sign"))),
@@ -1017,6 +1050,32 @@ mod kink_tier {
             for (symbol, argument, mark) in probes {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
+            }
+            // collection-member-order: no mark, no list exclusion, one open-point leaf naming it.
+            let mut stop_failures = Vec::new();
+            for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
+                let execution = run(&side, &module, call(symbol, 1));
+                judge(format!("{symbol}(1)"), &execution, None);
+                let stops = execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        (
+                            kink_native::bridge::open_point_leaf(leaf),
+                            match &leaf.cause {
+                                Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                                    parameter,
+                                    ..
+                                }) => Some(parameter.as_str()),
+                                _ => None,
+                            },
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                eprintln!("{symbol}(1): {stops:?}");
+                if stops != [(true, Some("collection-member-order"))] {
+                    stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
+                }
             }
             // The initial state's normalization: the seed evaluates `hex(255)` inside the run.
             let seeded = k_rust::kore::parser::parse_pattern(
@@ -1134,6 +1193,7 @@ mod kink_tier {
                     exclusions.run_exclusion(&execution)
                 ));
             }
+            failures.extend(stop_failures);
             assert!(failures.is_empty(), "{failures:#?}");
         });
     }

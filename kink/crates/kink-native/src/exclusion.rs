@@ -291,6 +291,15 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// console operations: without a console `#read` takes no value and notes no mark, so the
 /// mark-based argument does not reach it, and the run-list contract names the positions of a rule
 /// or equation, not the initial state.
+///
+/// The five collection hooks no longer take a value in an execution where their classes apply
+/// (k-rust 58cf0652cf, kk:t451): `choice` of a map or set that stores two or more items, and
+/// `keys_list`, `values` and `Set2List` of two or more, are the open point
+/// `collection-member-order`, at which kink's strict run stops (kink `trust.md`, "The readings of
+/// K's open points a verdict holds under"); a starting state that lists two or more stops in its
+/// normalization. So a run reads none of their chosen values, and the classes `order` and `item`
+/// stay on this list for k-rust's classifier, which still withholds them in the work that must
+/// hold in every reading.
 pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.keys_list",
     "MAP.values",
