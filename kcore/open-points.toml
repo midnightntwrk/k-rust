@@ -197,7 +197,7 @@ lean = "Hooks.silent marks the point and Semantics.fallback reads the hook param
 name = "list-off-range"
 entry = "kk:t356-list-off-range"
 default = "no-value"
-reason = "Every off-range point of range, get, set, makeList, updateList and fillList is open; no-value chooses no value no sentence names. from-back-update stays a reading at -size <= i < 0 for set. A default names a hypothesis; it discharges nothing."
+reason = "Every off-range point of range, get, set, makeList, updateList and fillList is open, among them range at a negative count and updateList and fillList at a negative index; no-value chooses no value no sentence names. from-back-update stays a reading: it reads L[i]'s one from-end count into every index-taking sentence, set at -size <= i < 0, and updateList and fillList at -size <= index with index + N <= 0. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
 
