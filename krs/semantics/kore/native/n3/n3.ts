@@ -31,10 +31,16 @@
 // walk over the axiom's pattern JSON, joined to the declarations by the exact `name` field, is
 // the one place this script traverses the binding's JSON. An axiom's attributes are not walked
 // for this; they give the attribute keys (the `name` of each attribute's `App` node).
+//
+// Shared. It runs only as the entry script (import.meta.main, or argv[1] where that is absent);
+// imported, it runs nothing and exports what other generators share (n1/n1.ts): the binding
+// loader, the TOML reader, sha256, the cache-root resolution of an entry (cacheEntryDir), the
+// reader of native/kompiled.toml's current kore-k row and its checked definition (readDefinition),
+// and the JSON comparison and layout of the --check mode.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { definitionPath } from '../../tools/excerpt.ts'
@@ -46,8 +52,8 @@ const OUT = join(HERE, 'N3.json')
 const ROW = 'kore-k'
 const SOURCE = "org'Stop'kframework'Stop'attributes'Stop'Source"
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
-type Obj = { [key: string]: Json }
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+export type Obj = { [key: string]: Json }
 
 type NativeDefinition = {
   moduleNames(): string[]
@@ -59,32 +65,40 @@ type Native = {
   koreSentenceAttributeStringNative(sentence: string, key: string): string | null
   printKoreSentenceNative(sentence: string, options?: { dropAttributes?: string[]; compact?: boolean; renumberGenerated?: boolean }): string
 }
+const N3_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'printKoreSentenceNative']
 
-function loadBinding(): Native {
+/** The binding's native functions, refused unless each of `functions` is one. */
+export function loadBinding<T>(functions: readonly string[]): T {
   const dir = process.env.K_RUST_NAPI ?? join(CHECKOUT, 'crates', 'k-rust-napi')
   const index = join(dir, 'native.js')
   if (!existsSync(index)) throw new Error(`no binding at ${index} (set K_RUST_NAPI to a built crates/k-rust-napi)`)
-  const b = createRequire(import.meta.url)(index) as Partial<Native>
-  for (const name of ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'printKoreSentenceNative'] as const) {
+  const b = createRequire(import.meta.url)(index) as Record<string, unknown>
+  for (const name of functions) {
     if (typeof b[name] !== 'function') throw new Error(`the binding at ${dir} lacks ${name}`)
   }
-  return b as Native
+  return b as T
 }
 
 type Row = { id: string; key: string; exit: number; definition_kore_sha256: string }
 
 // kompiled.toml is plumbing data (no KORE): Bun's TOML reader, else Python's tomllib as tools/expect.ts reads TOML.
 type Table = { pin: string; current?: unknown; entry: Row[] }
-function readToml(file: string): Table {
+export function readToml<T = Table>(file: string): T {
   const bun = (globalThis as { Bun?: { TOML: { parse(text: string): unknown } } }).Bun
-  if (bun) return bun.TOML.parse(readFileSync(file, 'utf8')) as Table
+  if (bun) return bun.TOML.parse(readFileSync(file, 'utf8')) as T
   const script = 'import json, sys, tomllib\nwith open(sys.argv[1], "rb") as f:\n    json.dump(tomllib.load(f), sys.stdout)\n'
-  return JSON.parse(execFileSync('python3', ['-I', '-c', script, file], { encoding: 'utf8' }))
+  return JSON.parse(execFileSync('python3', ['-I', '-c', script, file], { encoding: 'utf8', maxBuffer: 1 << 28 })) as T
 }
 
-const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex')
+export const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
-function readDefinition(): { pin: string; row: Row; text: string } {
+/** <root>/<pin>/<key>, the cache directory of a build, <root> resolved as tools/excerpt.ts resolves it. */
+export function cacheEntryDir(pin: string, key: string): string {
+  return dirname(definitionPath({ pin, rows: new Map() }, { key } as never))
+}
+
+/** native/kompiled.toml's current kore-k row and its definition, refused unless the sha256 is the row's. */
+export function readDefinition(): { pin: string; row: Row; text: string } {
   const doc = readToml(join(NATIVE, 'kompiled.toml'))
   if (typeof doc.current !== 'string') throw new Error('native/kompiled.toml: no top-level current key')
   const rows = doc.entry.filter(r => r.id === ROW && r.key === doc.current)
@@ -92,8 +106,7 @@ function readDefinition(): { pin: string; row: Row; text: string } {
   const row = rows[0]
   if (row.exit !== 0) throw new Error(`native/kompiled.toml row ${ROW}: exit ${row.exit}, no definition`)
   // excerpt.ts's path is <root>/<pin>/<key>/definition.kore; a native row keeps it under kompiled/.
-  const entry = dirname(definitionPath({ pin: doc.pin, rows: new Map() }, { key: row.key } as never))
-  const path = join(entry, 'kompiled', 'definition.kore')
+  const path = join(cacheEntryDir(doc.pin, row.key), 'kompiled', 'definition.kore')
   if (!existsSync(path)) throw new Error(`native/kompiled.toml row ${ROW}: no cache entry ${path}`)
   const bytes = readFileSync(path)
   const got = sha256(bytes)
@@ -103,7 +116,7 @@ function readDefinition(): { pin: string; row: Row; text: string } {
   return { pin: doc.pin, row, text: bytes.toString('utf8') }
 }
 
-const isObj = (v: Json | undefined): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isObj = (v: Json | undefined): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** The value of member `member` of every node tagged one of `tags` in a JSON tree. */
 function namesTagged(node: Json, tags: string[], member: string, into: Set<string>): void {
@@ -287,7 +300,7 @@ function generate(b: Native): Obj {
 }
 
 /** The first path where two JSON values differ, or null when they are equal. */
-function firstDifference(a: Json, b: Json, path = '$'): string | null {
+export function firstDifference(a: Json, b: Json, path = '$'): string | null {
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b)) return path
     if (a.length !== b.length) return `${path} (length ${a.length} vs ${b.length})`
@@ -311,36 +324,52 @@ function firstDifference(a: Json, b: Json, path = '$'): string | null {
 }
 
 
-/** N3.json's layout: the top-level members, each list of records one record per line. */
-function layout(doc: Obj): string {
+/**
+ * The layout of N3.json (and N1.json): the top-level members, each list of records one record per
+ * line. An empty list is written as `[]` (no N3 member is empty).
+ */
+export function layout(doc: Obj): string {
   const members = Object.keys(doc).map(k => {
     const v = doc[k]
-    const body = Array.isArray(v) && v.every(isObj)
+    const body = Array.isArray(v) && v.length > 0 && v.every(isObj)
       ? `[\n${v.map(r => '  ' + JSON.stringify(r)).join(',\n')}\n ]`
       : JSON.stringify(v, null, 1).split('\n').join('\n ')
     return ` ${JSON.stringify(k)}: ${body}`
   })
   return `{\n${members.join(',\n')}\n}\n`
 }
-const args = process.argv.slice(2)
-if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
-  process.stderr.write('usage: n3.ts [--check]\n')
-  process.exit(2)
+
+/** Whether the module whose import.meta is `meta` is the entry script (Bun and Node set import.meta.main; argv[1] otherwise). */
+export function isEntry(meta: ImportMeta): boolean {
+  const main = (meta as ImportMeta & { main?: boolean }).main
+  if (typeof main === 'boolean') return main
+  const argv1 = process.argv[1]
+  return argv1 !== undefined && existsSync(argv1) && realpathSync(argv1) === realpathSync(fileURLToPath(meta.url))
 }
-const fresh = generate(loadBinding())
-if (args[0] === '--check') {
-  if (!existsSync(OUT)) {
-    process.stderr.write(`n3: no committed ${OUT}\n`)
-    process.exit(1)
+
+function main(): void {
+  const args = process.argv.slice(2)
+  if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
+    process.stderr.write('usage: n3.ts [--check]\n')
+    process.exit(2)
   }
-  const committed = JSON.parse(readFileSync(OUT, 'utf8')) as Json
-  const d = firstDifference(committed, fresh as Json)
-  if (d) {
-    process.stderr.write(`n3: N3.json differs from the regenerated list at ${d}; run n3.ts to regenerate\n`)
-    process.exit(1)
+  const fresh = generate(loadBinding<Native>(N3_FUNCTIONS))
+  if (args[0] === '--check') {
+    if (!existsSync(OUT)) {
+      process.stderr.write(`n3: no committed ${OUT}\n`)
+      process.exit(1)
+    }
+    const committed = JSON.parse(readFileSync(OUT, 'utf8')) as Json
+    const d = firstDifference(committed, fresh as Json)
+    if (d) {
+      process.stderr.write(`n3: N3.json differs from the regenerated list at ${d}; run n3.ts to regenerate\n`)
+      process.exit(1)
+    }
+    process.stdout.write('n3: N3.json is current\n')
+  } else {
+    writeFileSync(OUT, layout(fresh))
+    process.stdout.write(`n3: wrote ${OUT}\n`)
   }
-  process.stdout.write('n3: N3.json is current\n')
-} else {
-  writeFileSync(OUT, layout(fresh))
-  process.stdout.write(`n3: wrote ${OUT}\n`)
 }
+
+if (isEntry(import.meta)) main()
