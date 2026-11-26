@@ -5218,6 +5218,8 @@ fn parsed_definition_matches_the_reference_frontend() {
         "N39 requires deferred parsed totality and total compiled configuration-generated symbols",
     );
     println!("parsed configuration-generated totality normalized (N39): {totality} rewrites");
+    let layout_labels = normalize_layout_production_labels(&mut reference, &actual);
+    println!("parsed layout-production generated labels dropped (N54): {layout_labels}");
 
     if reference != actual {
         if let Some(directory) = env::var_os("K_DIFFERENTIAL_NORMALIZED_DIRECTORY") {
@@ -5238,6 +5240,270 @@ fn parsed_definition_matches_the_reference_frontend() {
             first_json_difference("$", &reference, &actual)
         );
     }
+}
+
+/// N54: on the reference side only, drop the `klabel` of a `#Layout` or `#LineMarker`
+/// production when all three hold: (a) the label is generated, exactly `_<module>_<sort>` with
+/// empty params, and the production declares none (no `klabel` or `symbol` attribute); (b) the
+/// production's sort is `#Layout` or `#LineMarker`; (c) the k-rust module of the same name holds
+/// a sentence equal to the reference production with its `klabel` removed, so k-rust's
+/// corresponding production is a `KProduction` of the same sort with no label and nothing else
+/// differs. A layout production declares text the scanner skips and builds no term, so it is no
+/// constructor and has no symbol to name (docs/compatibility.md#layout-productions); a generated
+/// name would also label every layout production of a module alike. Correspondence is by
+/// equality rather than by index because the sentences are ordered by a key that includes the
+/// dropped field. A declared label, a production k-rust labels, and every other production stay
+/// compared. Touched modules are re-sorted and deduplicated. Returns the number of labels dropped.
+fn normalize_layout_production_labels(
+    reference: &mut serde_json::Value,
+    actual: &serde_json::Value,
+) -> usize {
+    let Some(actual_modules) = actual["term"]["modules"].as_array() else {
+        return 0;
+    };
+    let Some(modules) = reference["term"]["modules"].as_array_mut() else {
+        return 0;
+    };
+    let mut count = 0;
+    for module in modules {
+        let Some(name) = module["name"].as_str().map(str::to_owned) else {
+            continue;
+        };
+        let Some(actual_sentences) = actual_modules
+            .iter()
+            .find(|candidate| candidate["name"].as_str() == Some(name.as_str()))
+            .and_then(|candidate| candidate["localSentences"].as_array())
+        else {
+            continue;
+        };
+        let Some(sentences) = module["localSentences"].as_array_mut() else {
+            continue;
+        };
+        let mut changed = false;
+        for sentence in sentences.iter_mut() {
+            let Some(sort) = sentence["sort"]["name"].as_str().map(str::to_owned) else {
+                continue;
+            };
+            let attributes = &sentence["att"]["att"];
+            if sentence["node"] != "KProduction"
+                || !matches!(sort.as_str(), "#Layout" | "#LineMarker")
+                || attributes.get("klabel").is_some()
+                || attributes.get("symbol").is_some()
+                || sentence["klabel"]
+                    != serde_json::json!({
+                        "node": "KLabel", "name": format!("_{name}_{sort}"), "params": []
+                    })
+            {
+                continue;
+            }
+            let mut unlabelled = sentence.clone();
+            unlabelled
+                .as_object_mut()
+                .expect("a production is an object")
+                .remove("klabel");
+            if actual_sentences.contains(&unlabelled) {
+                *sentence = unlabelled;
+                count += 1;
+                changed = true;
+            }
+        }
+        if changed {
+            // Removing the label changes the sentence's key in the existing set comparison.
+            sentences.sort_by_key(json_sort_key);
+            sentences.dedup();
+        }
+    }
+    count
+}
+
+fn layout_label_definition(module: &str, sentences: Vec<serde_json::Value>) -> serde_json::Value {
+    let mut sentences = sentences;
+    sentences.sort_by_key(json_sort_key);
+    serde_json::json!({
+        "format": "KAST", "version": 3,
+        "term": {"node": "KDefinition", "mainModule": module, "modules": [{
+            "node": "KFlatModule", "name": module, "imports": [],
+            "localSentences": sentences, "att": {"node": "KAtt", "att": {}}
+        }], "att": {"node": "KAtt", "att": {}}}
+    })
+}
+
+fn layout_label_production(
+    sort: &str,
+    regex: &str,
+    label: Option<&str>,
+    attributes: serde_json::Value,
+) -> serde_json::Value {
+    let mut production = serde_json::json!({
+        "node": "KProduction", "params": [],
+        "sort": {"node": "KSort", "name": sort, "params": []},
+        "productionItems": [{"node": "KRegexTerminal", "regex": regex}],
+        "att": {"node": "KAtt", "att": attributes}
+    });
+    if let Some(label) = label {
+        production["klabel"] = serde_json::json!({"node": "KLabel", "name": label, "params": []});
+    }
+    production
+}
+
+#[test]
+fn layout_label_normalizer_drops_a_generated_label_k_rust_does_not_state() {
+    let empty = serde_json::json!({});
+    let mut reference = layout_label_definition(
+        "DEFAULT-LAYOUT",
+        vec![layout_label_production(
+            "#Layout",
+            "(\\/\\/[^\\n\\r]*)",
+            Some("_DEFAULT-LAYOUT_#Layout"),
+            empty.clone(),
+        )],
+    );
+    let actual = layout_label_definition(
+        "DEFAULT-LAYOUT",
+        vec![layout_label_production(
+            "#Layout",
+            "(\\/\\/[^\\n\\r]*)",
+            None,
+            empty,
+        )],
+    );
+    assert_eq!(
+        normalize_layout_production_labels(&mut reference, &actual),
+        1
+    );
+    assert_eq!(reference, actual);
+}
+
+#[test]
+fn layout_label_normalizer_matches_by_content_where_the_label_moves_the_sort_order() {
+    // An unlabelled empty-attribute subsort production sorts after the labelled layout
+    // productions on the reference side and before them on k-rust's, so the indices differ.
+    let empty = serde_json::json!({});
+    let subsort = serde_json::json!({
+        "node": "KProduction", "params": [],
+        "sort": {"node": "KSort", "name": "Foo", "params": []},
+        "productionItems": [{"node": "KNonTerminal", "sort": {"node": "KSort", "name": "Bar", "params": []}}],
+        "att": {"node": "KAtt", "att": {}}
+    });
+    let layout = |regex: &str, label: Option<&str>| {
+        layout_label_production("#Layout", regex, label, empty.clone())
+    };
+    let mut reference = layout_label_definition(
+        "MAIN",
+        vec![
+            subsort.clone(),
+            layout("([\\ \\n\\r\\t])", Some("_MAIN_#Layout")),
+            layout("(;;[^\\n\\r]*)", Some("_MAIN_#Layout")),
+        ],
+    );
+    let actual = layout_label_definition(
+        "MAIN",
+        vec![
+            subsort,
+            layout("([\\ \\n\\r\\t])", None),
+            layout("(;;[^\\n\\r]*)", None),
+        ],
+    );
+    assert_ne!(
+        reference["term"]["modules"][0]["localSentences"][0]["sort"],
+        actual["term"]["modules"][0]["localSentences"][0]["sort"],
+        "the fixture must misalign the indices"
+    );
+    assert_eq!(
+        normalize_layout_production_labels(&mut reference, &actual),
+        2
+    );
+    assert_eq!(reference, actual);
+}
+
+#[test]
+fn layout_label_normalizer_keeps_a_declared_label() {
+    for key in ["klabel", "symbol"] {
+        // The declared name is the generated shape, so only the declaration keeps it compared.
+        let declared = serde_json::json!({key: "_MAIN_#Layout"});
+        let mut reference = layout_label_definition(
+            "MAIN",
+            vec![layout_label_production(
+                "#Layout",
+                "(;;[^\\n\\r]*)",
+                Some("_MAIN_#Layout"),
+                declared.clone(),
+            )],
+        );
+        let actual = layout_label_definition(
+            "MAIN",
+            vec![layout_label_production(
+                "#Layout",
+                "(;;[^\\n\\r]*)",
+                None,
+                declared,
+            )],
+        );
+        assert_eq!(
+            normalize_layout_production_labels(&mut reference, &actual),
+            0,
+            "{key}"
+        );
+        assert_ne!(reference, actual, "{key}");
+    }
+}
+
+#[test]
+fn layout_label_normalizer_keeps_a_label_k_rust_also_states() {
+    let empty = serde_json::json!({});
+    let mut reference = layout_label_definition(
+        "MAIN",
+        vec![layout_label_production(
+            "#LineMarker",
+            "(#line [0-9]+)",
+            Some("_MAIN_#LineMarker"),
+            empty.clone(),
+        )],
+    );
+    let actual = layout_label_definition(
+        "MAIN",
+        vec![layout_label_production(
+            "#LineMarker",
+            "(#line [0-9]+)",
+            Some("lineMarker"),
+            empty,
+        )],
+    );
+    let before = reference.clone();
+    assert_eq!(
+        normalize_layout_production_labels(&mut reference, &actual),
+        0
+    );
+    assert_eq!(reference, before);
+    assert_ne!(reference, actual);
+}
+
+#[test]
+fn layout_label_normalizer_keeps_a_generated_shaped_label_off_the_layout_sorts() {
+    let empty = serde_json::json!({});
+    let mut reference = layout_label_definition(
+        "MAIN",
+        vec![layout_label_production(
+            "Foo",
+            "(;;[^\\n\\r]*)",
+            Some("_MAIN_Foo"),
+            empty.clone(),
+        )],
+    );
+    let actual = layout_label_definition(
+        "MAIN",
+        vec![layout_label_production(
+            "Foo",
+            "(;;[^\\n\\r]*)",
+            None,
+            empty,
+        )],
+    );
+    assert_eq!(
+        normalize_layout_production_labels(&mut reference, &actual),
+        0
+    );
+    assert_ne!(reference, actual);
 }
 
 /// Parsed configuration expansion precedes the compilation judgements for generated totality.

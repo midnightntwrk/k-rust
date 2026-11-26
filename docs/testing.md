@@ -43,6 +43,11 @@ cargo nextest run -p k-rust -p k-rust-wasm -p k-rust-backend -p k-rust-domain --
 The registry entry `no-z3-clippy` (`kink/scripts/kink-tier.py clippy`) lints that side with Clippy, warnings denied: k-rust-backend, k-rust-fuzz and every kink package with `--no-default-features --all-targets`, the route kink's portable profile builds.
 
 The registry entry `build-agreement` (`scripts/build-agreement.sh`) compiles every compile case of `scripts/reference-differential.toml`, the real semantics included, through the library in both builds and fails when they compile a case differently, when a build does not compile a case expected to compile, or when the portable build's `Z3InferenceRequired` refusals differ from the set its entry records; a change to the rule grammar, the parser, or any source with a `z3-inference` cfg owes it.
+
+A frontend change, one to the outer syntax and its lowering, the inner parser, KAST, the definition model or kompile (`crates/k-rust/src/outer/`, `outer/lower.rs` included, `inner/`, `kast/`, `definition/` and `kompile/`), owes one parsed-definition case of the reference differential before it lands: `scripts/reference-differential.sh append`, about two minutes with a warm build.
+Its parsed-definition comparison reads every production of the prelude as well as the case's own, so a change to what a production lowers to shows there even where no test of the change looks.
+This is guidance under the interim validation policy, not a registry entry; the registry's `compile-light` (`scripts/gates.toml`) runs the same comparison over sixteen cases.
+
 CI runs the workspace suite under checked sort inference, which runs the portable and Z3 engines on every inference and fails when they disagree; reproduce it with `KRUST_TYPE_INFERENCE_MODE=checked cargo nextest run --workspace --profile ci-checked`.
 The `ci-checked` profile leaves out k-rust's `measure_ratchet`, whose snapshots pin one engine's work, and `k-rust-wasm`, which ships without Z3; `scripts/measure-ratchet.sh` runs the former in the default mode.
 `inner_rules` also reruns itself under checked inference in an ordinary run, so parser changes get the engine-agreement check without the whole checked run.
