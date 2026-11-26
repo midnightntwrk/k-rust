@@ -1,0 +1,78 @@
+id = "t459-memset-empty-off-range"
+kind = "text"
+subject = 'memsetBytes(dest, index, count, v) with count = 0 at an index outside dest, index < 0 or index >= L, L the length of dest, with v within -128 to 127: here memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0). index + count, index itself, is no valid index, so the exception sentence is met; whether the description names dest there the text does not say. memsetBytes is not total.'
+rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute", "kk:t449-memset-end-bound"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2167 (K 7.1.337)", quote = "syntax Bytes ::= memsetBytes(dest: Bytes, index: Int, count: Int, v: Int) [function, hook(BYTES.memset)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is stated. memsetBytes(dest, index, count, v) is dest except that the count bytes starting at index are replaced with count bytes of value Int2Bytes(1, v, LE/BE) (domains.md:2158-2160). The paragraph adds that it "will throw an exception if `index` + `count` is not a valid index", that "The acceptable range of values for `v` is -128 to 127" and it throws an exception outside that range, and that the operation is implemented by one implementation only (2162-2164). The production is declared function and not total (2167): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. At count = 0 the end index + count is index itself. At index = 5, 4 and -1 it is no valid index of a Bytes of length 4: 4 is the length, and an index below zero or at least the length is not valid (kk:t177-bytes-valid-index). So the exception sentence on the index is met at each. v = 0 is within -128 to 127, so neither of the sentences on v is met.
+(2) The exception sentence states nothing. Where it is met it states neither a value nor its absence (kk:t449-memset-end-bound (4), settled): every use in K's text of an exception thrown or yielded speaks of a run, and the sentences on Bytes beside memsetBytes's state the absence of a value by #False or #Bottom where they mean it, replaceAtBytes's at this same condition, "if `index` + `N` is not a valid index", one section earlier (2146-2147). memsetBytes's paragraph writes an exception there instead. So, unlike replaceAtBytes's #False at the points of kk:t448-replaceat-empty-off-range, it gives no candidate of its own here.
+(3) What the description names. At count = 0 it names no byte: the count bytes starting at index are none, they are replaced with no byte, and dest except no byte is dest. Whether "starting at index" still asks that dest hold a position at index, the start of the run, the text does not say. Read without that ask, the description names dest at every index. Read with it, it names nothing at an index that is no position of dest, and 5, 4 and -1 are none (kk:t177-bytes-valid-index). The paragraph speaks of count bytes and gives no case of count = 0, and the update and lookup sentences, which define a valid index, speak of a position that holds a byte (2101-2105, 2115), not of the start of an empty run. This is the question kk:t448-replaceat-empty-off-range (2) asks of replaceAtBytes, asked here of memsetBytes's own paragraph; that entry's readings are of replaceAtBytes's sentences, and none of them is used here.
+(4) The two branches. Where the description names dest, nothing contests it: the exception sentence states nothing (2), and the range sentence is not met (1). The catalogue's rule on two sentences of K's text in conflict (NORTH-STAR, section "Two sentences of K's text in conflict", the orchestrator's ruling of 2026-11-26 under the owner's delegation) says that where the conflict does not reach a point the uncontested sentence decides it, so there the description decides: dest, which the hook attribute gives the production (kk:t405-hook-attribute A), as at the end bound (kk:t449-memset-end-bound (5)). Where the description names nothing, no sentence states a value and none states its absence: t405 B's third kind (kk:t405-hook-attribute (5)), where the attribute states nothing and the candidates are no value and the choice left to each interpretation, as at kk:t179-memset-bounds and kk:t447-replaceat-memset-negative-start. K's text does not say which branch holds. So the point is open, and its candidates are three: the description's dest, no value, and rest.
+(5) The other side, weighed. substrBytes takes an empty range in words: substrBytes(B, I, I) is #Bottom exactly where I < 0 or lengthBytes(B) < I (2136-2139), so an empty range at the length has a value and one before the start or past the length has none. Those are substrBytes's own stated bounds. They say nothing of what memsetBytes's "starting at index" asks, and memsetBytes's paragraph states no bound but the end's, by a sentence that states nothing (2). Read as a statement over every argument, the description would leave no value where it names nothing: that is the ground of the candidate no-value. K's text does not read its sentences so: it states the absence of a value in words where it means it, #False at an invalid index for the update and the lookup of a byte (2103-2105, 2115) and #Bottom at substrBytes's invalid ranges (2136-2139). So neither side decides the branch.
+(6) Scope. This entry rules what kk:t179-memset-bounds (6) lists as ruled by no entry: count = 0 at index < 0 or index >= L. index = L is here, where at replaceAtBytes the end-bound entry kk:t178-replaceat-end-bound holds it: kk:t449-memset-end-bound takes count >= 1. Not ruled here: count = 0 at 0 <= index < L, where the end is a valid index, the exception sentence is not met, and the empty run starts at a position of dest, so the description names dest under either branch of (3) and nothing contests it; v outside -128 to 127 at count = 0, where the range sentence, read by its letter, would contest the description's dest wherever the description names it (kk:t450-memset-value-range's question, there at count >= 1), with the same three candidates; and a negative count.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2158-2164 (K 7.1.337)"
+quote = "You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the `count` bytes starting at `index` are replaced with `count` bytes of value `Int2Bytes(1, v, LE/BE)` in O(count) time. This does not create a new `Bytes` object and will instead modify the original if `--llvm-mutable-bytes` is active. This will throw an exception if `index` + `count` is not a valid index. The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range. This is implemented only for the LLVM backend."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2167 (K 7.1.337)"
+quote = "syntax Bytes ::= memsetBytes(dest: Bytes, index: Int, count: Int, v: Int) [function, hook(BYTES.memset)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2143-2147 (K 7.1.337)"
+quote = '''You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the
+`N` elements starting at `index` are replaced with the contents of `src` in O(N)
+time. If `--llvm-mutable-bytes` is active, this will not create a new `Bytes`
+object and will instead modify the original on concrete backends. The result is
+`#False` if `index` + `N` is not a valid index.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2101-2105 (K 7.1.337)"
+quote = "You can set the value of a particular byte in a `Bytes` object in O(1) time, either with index and value as `Int` or as an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported. The result is `#False` if `value` is not in the range [0..255] or if `index` is not a valid index (ie, less than zero or greater than or equal to the length of the `Bytes` term)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2115 (K 7.1.337)"
+quote = "The result is `#False` if `index` is not a valid index (see above)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2136-2139 (K 7.1.337)"
+quote = '''The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if
+* `startIndex <Int 0` or
+* `endIndex <Int startIndex` or
+* `lengthBytes(B) <Int endIndex`.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "description"
+statement = "At count = 0 the description names dest at every index, the empty run asking no position of dest, and nothing contests it: the exception sentence states nothing, and v is within -128 to 127."
+answer = 'memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) are each b"abcd"'
+consequence = "memsetBytes(B, I, 0, v) is B at every integer I, v within -128 to 127."
+
+[[reading]]
+name = "no-value"
+statement = "At count = 0 the run starting at index asks a position of dest at index, so the description names nothing off the range, and memsetBytes has no value there. No sentence states it: a candidate the text leaves open."
+answer = 'memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) denote nothing'
+consequence = "Setting no byte has a value only from a start that is a position of dest: a rule whose right side holds such an application has no successor there."
+
+[[reading]]
+name = "rest"
+statement = "The text does not say what the description names at count = 0 off the range: in each interpretation the application takes some value or none, and the text holds of it only what holds under every choice."
+answer = 'memsetBytes(b"abcd", 5, 0, 0), memsetBytes(b"abcd", 4, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) are what each interpretation gives: b"abcd", another Bytes, or none'
+consequence = "A consumer may compute memsetBytes at count = 0 only from a start that is a valid index; off the range a value it computes is one interpretation's, not the text's."
