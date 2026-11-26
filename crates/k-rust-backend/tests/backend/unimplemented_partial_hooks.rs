@@ -146,10 +146,16 @@ fn run(
 }
 
 /// The run from `initial` halts in one leaf, at depth `depth` on `at`, with the refusal of
-/// `BYTES.memset`, taking no reading, in both reading modes, without a solver and with Z3.
+/// `BYTES.memset`, taking no reading, in both reading modes, without a solver and (with the `z3`
+/// feature) with Z3.
 fn assert_run_refuses(definition: &BackendDefinition, initial: &str, at: &str, depth: u64) {
+    #[cfg(feature = "z3")]
     let z3 = k_rust_backend::smt::Z3Solver::new(definition).expect("the solver starts");
-    let solvers: [(&str, &dyn SmtSolver); 2] = [("no solver", &NoSolver), ("z3", &z3)];
+    let solvers: Vec<(&str, &dyn SmtSolver)> = vec![
+        ("no solver", &NoSolver),
+        #[cfg(feature = "z3")]
+        ("z3", &z3),
+    ];
     for (name, solver) in solvers {
         for mode in MODES {
             let result = run(definition, initial, mode, solver);
@@ -574,8 +580,13 @@ fn the_initial_definedness_assumption_does_not_cover_a_produced_application() {
             &format!("doneI{{}}({})", int(1))
         ),
     ));
+    #[cfg(feature = "z3")]
     let z3 = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
-    let solvers: [(&str, &dyn SmtSolver); 2] = [("no solver", &NoSolver), ("z3", &z3)];
+    let solvers: Vec<(&str, &dyn SmtSolver)> = vec![
+        ("no solver", &NoSolver),
+        #[cfg(feature = "z3")]
+        ("z3", &z3),
+    ];
     for (name, solver) in solvers {
         for mode in MODES {
             let result = k_rust_backend::rewrite::execute_with_solver(
