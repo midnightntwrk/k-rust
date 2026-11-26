@@ -5696,7 +5696,7 @@ mod tests {
         let readable = unhooked
             .readable_part(&known, &binding, &checked)
             .expect("the query holds predicates over the unhooked sorts");
-        assert_eq!(readable.known, [other.clone()]);
+        assert_eq!(readable.known, std::slice::from_ref(&other));
         assert!(readable.substitution.is_empty());
         assert!(readable.checked.is_empty());
         assert_eq!(
