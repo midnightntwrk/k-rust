@@ -244,7 +244,7 @@ The order does not depend on the order of sentences or of modules.
 Reached only for a valid text.
 - **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `unsupported("KK-WAVE0-L2")`: every validity condition has its entry, and which theory a valid text has under a name it gives no module is what no entry rules. `KK-WAVE0-L2` is a ticket name, not a catalogue id. Its other use is a start that is no valid pattern ("The step").
 - **Signature by name.** Sort, symbol and alias declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. Every name has one declaration, the text having met t414.
-- **The answer.** A construct not read answers its own ticket ("Construct tickets: H0b", below), anywhere in the text: `\mu` or `\nu` `KK-WAVE0-S2-FIXPOINT`, `\left-assoc` or `\right-assoc` `KK-WAVE0-S2-ASSOC`, a string literal as a pattern `KK-WAVE0-S2-STRING`, an alias sentence or an alias applied `KK-WAVE0-S2-ALIAS`, a claim sentence `KK-WAVE0-S2-CLAIM`. Of two such tickets met in one text the lesser by String order is answered, and any of them before `KK-WAVE0-L2` (`&&C`), so the answer does not depend on the order of sentences. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms in `<stated>`, and the step runs ("The step", below). Of the stated axioms the step reads the facts, the equation axioms and the equalities that are no equation axioms ("Equations", below); the others are stated and unread.
+- **The answer.** A construct not read answers its own ticket ("Construct tickets: H0b", below), anywhere in the text: `\mu` or `\nu` `KK-WAVE0-S2-FIXPOINT`, `\left-assoc` or `\right-assoc` `KK-WAVE0-S2-ASSOC`, a string literal as a pattern `KK-WAVE0-S2-STRING`, a claim sentence `KK-WAVE0-S2-CLAIM`. Since KK-ALIAS an alias sentence alone does not bear, and an alias applied is read by its meaning ("Aliases: KK-ALIAS", below); before it, an alias sentence or an alias applied answered `KK-WAVE0-S2-ALIAS`. Of two such tickets met in one text the lesser by String order is answered, and any of them before `KK-WAVE0-L2` (`&&C`), so the answer does not depend on the order of sentences. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms in `<stated>`, and the step runs ("The step", below). Of the stated axioms the step reads the facts, the equation axioms and the equalities that are no equation axioms ("Equations", below); the others are stated and unread.
 
 ### The step (L3)
 
@@ -487,6 +487,36 @@ c39 is not H0's c29: c29 writes "+007" and "35", and HOOK-PLAN's control "1" and
 - `int-not-read-as-negation`: `~Int X` read as -X; c43 kills it.
 
 **Moved rule ids.** Every rule before section 9 keeps its line. The in-place edits are :1531 (`valuesIn`'s other forms, to `dvValuesWhy`), :1587 (`match`'s other forms, to `dvMatch`), :2129 and :2130 (`fnTerm`: `hookTerm`, and the other forms to `dvTerm`), :2253 (`ev` at an application: `h1Sym`) and :2262 (`ev`'s other forms, to `evOther`). Section 9 keeps its span (:2985-:3122). :3031-:3057 and :3086-:3101 (`koreString`, `sortAttrs`, `hookIs`, the Int decoder) and :3119-:3121 (`intDv`) keep their rules. :3059-:3077 hold `domainSort`, `h1Sym`, `sigPasses` and `hookTerm`, in place of `intSort`, `intAddSym`, `intAddDecl` and `intAddTerm`. :3083 is `evAppAt`'s hook branch. :3103-:3118 hold `hookApp` and `hookBy`, in place of `intAdd` and `intAddBy`; `resultOf` stays at :3108-:3110. Section 10 keeps its lines. :3238 (`rhsGate` at a `\dv`) and :3242 (an H1 hook's arguments walked) are rewritten in place. :3250 (`-ADD-SIG`) and :3251 (`symGate`) keep their rules; :3249, `-ADD-ARG`'s rule at the gate, is a comment now. Section 11 is new, from :3266.
+
+### Aliases: KK-ALIAS
+
+kore.k section 12; k-rust-a8's ruling: "kore.k reads an alias application by its KORE meaning (the body with the parameters substituted), and an alias that no run reaches does not bear." Before it, every text holding an alias sentence answered `unsupported("KK-WAVE0-S2-ALIAS")` before the start or the rules were read, so every reference-kompiled case text did (K's prelude holds three alias sentences, each the identity on a set variable at a sort parameter, which no axiom applies).
+
+**What kore.k decides.**
+- **The meaning** is `kk:t224-all-path-alias` reason (2): an alias sentence defines the application by `:=` as its right side, whose free variables are the declared ones (`kore-syntax.md:270-271`, `310-314`), so an application denotes the right side with the arguments in place of the left side's variables. `kk:t419-alias-sentence` reason (2) states the general form: `g{S1, .., Sk}(phi1, .., phin)` at the Si stands for P with each Xi replaced by phii. So the right side is taken at the declaration's instance where each sort parameter is Si (every sort it writes, its variables' and binders' sorts included, replaced at once, as `substSort` does for a declaration), and each free occurrence of a left-side variable is replaced by its argument. The arguments are never instantiated: a sort variable of the axiom stays free even where it has a parameter's name. Nested aliases are read the same way, innermost arguments first.
+- **Where.** Every axiom of `$MODULE`'s scope, before the axioms are classified (`axiomsRead`, from `judge`), so an axiom written through an alias is classified by its meaning: `back{S}(b, a)`, with back's right side a rewrite, is a rule. And the start (`startExp`, before `stepFrom`), where it has no validity fault (one that has is answered by `sortChecked` as before, `KK-WAVE0-L2`). A text with no alias in scope is read exactly as before.
+- **An alias no application reaches does not bear.** An alias sentence adds nothing to the verdict (`readSentence`), an application is checked as a symbol's (`declSort`), and an alias's right side counts for its validity faults alone (`aliasBodiesCheck`: `kk:t417-undeclared-use`, `kk:t412-ill-sorted-application`, and `kk:t419-alias-sentence`'s conditions as before). Where the right side's sort is not read (`\mu`, `\nu`, a string, sugar at its head), condition 4c is not decided and the text may be invalid, so the construct's ticket stands there, as before KK-ALIAS.
+- **An applied alias bears.** An axiom the expansion changes has its constructs checked as the text's are (`constructsOf`), and the expanded start goes through `stepFrom`'s checks and the gate.
+
+**What answers unsupported** (each folded into the reader's verdict by `&&C`, the lesser ticket, so the answer does not depend on the order of axioms or arguments):
+
+| ticket | where |
+| --- | --- |
+| `KK-WAVE0-S2-ALIAS-REC` | an alias applied inside its own expansion, directly or through another alias: what a recursive alias denotes no entry rules |
+| `KK-WAVE0-S2-ALIAS-CAPTURE` | a binder of an applied alias's right side binds a name free in an argument (no renaming is ruled; the test is conservative, any binder of such a name) |
+| `KK-WAVE0-S2-ALIAS` | an alias at the head of `\left-assoc` or `\right-assoc`, sugar the expansion does not read |
+
+An application with another number of sort parameters or arguments than its declaration is refused before the theory is read (`kk:t412-ill-sorted-application`), or at the start answers `KK-WAVE0-L2`; the expansion's own case for it is `KK-WAVE0-S2-UNBUILT`, which no valid text reaches. Every axiom of the scope is expanded, also one no run reads, so a failing expansion there answers its ticket though no run reaches it: an unsupported answer, never a wrong end.
+
+**Controls** (`controls/c46-*` to `c48-*`, each argued in its `end.toml`; their `kore-k.toml` is written at land):
+
+| control | the text | end |
+| --- | --- | --- |
+| `c46-alias-unused` | a => b, beside the prelude's `weakExistsFinally{A}(@X:A) := @X:A`, applied nowhere | {b} (the alias does not bear) |
+| `c47-alias-applied` | fwd{A}(X, Y) := X => Y; back{B}(X, Y) := fwd{B}(Y, X); id{A}(@X) := @X; the axiom back{S}(b, a); the start id{S}(a) | {b} (the axiom is a => b at S; arguments swapped give {a}, an uninstantiated sort a sort-variable rule, no expansion a final a) |
+| `c48-alias-recursive` | loop{}(X) := loop{}(X); a => loop(b) | `unsupported("KK-WAVE0-S2-ALIAS-REC")` |
+
+**Moved rule ids.** Every line keeps its number up to section 12, which is new, after section 11. Rewritten in place: :551 (`readSentence` of an alias, no ticket), :605 (`checkModuleSig`), :766 (`declSort` of an alias, no ticket), :883 and :887 (`read` and `judge`, the alias definitions carried). Section 9's arguments that no alias reaches the step (:3049, :3109) still hold: no application survives the expansion, and an alias sentence is never asked for its attributes or result sort.
 
 ### Evidence: the census of kompiled texts
 
