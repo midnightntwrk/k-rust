@@ -322,6 +322,11 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("no-value"),
     },
     Parameter {
+        name: "memset-value-range",
+        entry: "kk:t450-memset-value-range",
+        choice: Choice::Default("letter"),
+    },
+    Parameter {
         name: "rangemap-off-domain",
         entry: "kk:t355-rangemap-off-domain",
         choice: Choice::Default("no-value"),
