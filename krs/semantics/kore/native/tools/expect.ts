@@ -2,6 +2,7 @@
 //
 //   bun  native/tools/expect.ts --binding BINDING --definition DIR [--check]
 //   node native/tools/expect.ts --binding BINDING --definition DIR [--check]
+//   bun  native/tools/expect.ts --binding BINDING --definition DIR --canonical
 //   bun  native/tools/expect.ts --self-test
 //
 // BINDING is the napi binding's entry, crates/k-rust-napi/dist/index.js of a checkout that holds
@@ -87,6 +88,17 @@
 // with the file, and also names a `kore-k.toml` it would not write. Exit 0 when all agree, 1 when
 // one differs, 2 on a usage error or a program it cannot read.
 //
+// With --canonical it writes nothing and checks CANONICAL_FIXED_POINT: every finals pattern of an
+// end it would write (the strict ends of entries and malformed programs, each control block's) is
+// its own canonical form under k-rust-kore's (`kore::canonical`), as the binding exposes it:
+// `KoreDefinition.orderCollections` of the pattern, the definition the program's own text, whose
+// hook attributes key the collection laws. The pattern as written and the binding's canonical print
+// are each read at KorePattern by kore.k's grammar and compared as terms by the binding
+// (`kastFirstDifference`), the comparison kink makes of an answer. A pattern that moves is a
+// disagreement between kore.k's end writer (kore.k section 13) and k-rust-kore: it is named on
+// stdout (`moves:`, with the first differing path), and neither side is patched here. Exit 0 when
+// none moves and the binding orders every pattern, 1 otherwise.
+//
 // TOML is read by Python's tomllib (`python3 -I`), plumbing over the documents' structured data;
 // both runtimes read it the same way.
 
@@ -98,7 +110,7 @@ import { fileURLToPath } from "node:url";
 
 type Kast = unknown;
 interface Binding {
-  KoreDefinition: { parse(source: string): { moduleNames(): string[] } };
+  KoreDefinition: { parse(source: string): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string } };
   RunnableDefinition: {
     open(directory: string): {
       mainModule: string;
@@ -154,6 +166,9 @@ const REQUESTS_IN_CONTROLS = new Map<string, string>([
 ]);
 // The head of the READINGS pattern (kore.k section 14).
 const READINGS_SYMBOL = "readings";
+// The rule --canonical checks (the head of this file).
+const CANONICAL_FIXED_POINT =
+  "every finals pattern an end states is its own canonical form under k-rust-kore's orderCollections, keyed on its text's hook attributes; one that moves is a disagreement, reported, neither side patched";
 
 // A term: an application of symbols to terms, a variable, or a domain value. Any other node is a
 // connective, and a finals pattern holding one carries a condition.
@@ -191,7 +206,7 @@ const corpusRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 
 function usage(message: string): never {
   process.stderr.write(`expect.ts: ${message}\n`);
-  process.stderr.write("usage: expect.ts --binding BINDING --definition DIR [--check] | expect.ts --self-test\n");
+  process.stderr.write("usage: expect.ts --binding BINDING --definition DIR [--check | --canonical] | expect.ts --self-test\n");
   process.exit(2);
 }
 
@@ -549,6 +564,54 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   ].join("\n");
 }
 
+// ---------------------------------------------------------------- --canonical
+
+// CANONICAL_FIXED_POINT over the programs' finals ends: the count of patterns that move or that the
+// binding does not order, each named on stdout by its program, document and index (no pattern is
+// printed here).
+function canonicalCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, progs: Program[]): number {
+  type TextDefinition = ReturnType<Binding["KoreDefinition"]["parse"]>;
+  const texts = new Map<string, TextDefinition>();
+  let checked = 0;
+  let moved = 0;
+  let unordered = 0;
+  for (const p of progs) {
+    if (p.end.finals === undefined) continue;
+    const textFile = path.join(p.id, p.text);
+    let def = texts.get(textFile);
+    if (def === undefined) {
+      def = binding.KoreDefinition.parse(read(textFile));
+      texts.set(textFile, def);
+    }
+    const textDef = def;
+    p.end.finals.forEach((pattern, i) => {
+      const where = `${p.id}/${p.document} finals[${i}]`;
+      checked++;
+      let written: Kast;
+      let canonical: Kast;
+      try {
+        written = kore.parseProgram(pattern, { sort: "KorePattern" }).kast;
+      } catch (e) {
+        throw new Refusal(`${where}: kore.k's grammar does not read it at KorePattern: ${e}`);
+      }
+      try {
+        canonical = kore.parseProgram(textDef.orderCollections(pattern), { sort: "KorePattern" }).kast;
+      } catch (e) {
+        unordered++;
+        process.stdout.write(`unordered: ${where} (the binding gives no canonical form kore.k's grammar reads: ${e})\n`);
+        return;
+      }
+      const difference = binding.kastFirstDifference(written, canonical);
+      if (difference !== null) {
+        moved++;
+        process.stdout.write(`moves: ${where} (first difference at ${JSON.stringify(difference)})\n`);
+      }
+    });
+  }
+  process.stdout.write(`${checked} finals patterns, ${moved} move, ${unordered} unordered (${CANONICAL_FIXED_POINT})\n`);
+  return moved + unordered;
+}
+
 // ---------------------------------------------------------------- --self-test
 
 // The rules UNKNOWN_HYPOTHESIS and READINGS_INADMISSIBLE on fixed cases, against the read-table.
@@ -638,16 +701,19 @@ function main(): number {
   let bindingPath: string | undefined;
   let definition: string | undefined;
   let check = false;
+  let canonical = false;
   let self = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--binding") bindingPath = args[++i];
     else if (args[i] === "--definition") definition = args[++i];
     else if (args[i] === "--check") check = true;
+    else if (args[i] === "--canonical") canonical = true;
     else if (args[i] === "--self-test") self = true;
     else usage(`unknown argument ${args[i]}`);
   }
+  if (check && canonical) usage("--check and --canonical are two runs");
   if (self) {
-    if (bindingPath !== undefined || definition !== undefined || check) usage("--self-test takes no other argument");
+    if (bindingPath !== undefined || definition !== undefined || check || canonical) usage("--self-test takes no other argument");
     try {
       return selfTest();
     } catch (e) {
@@ -671,6 +737,7 @@ function main(): number {
   const elsewhere = new Map<string, string>();
   try {
     progs = programs(binding, readingsTable(), waiting, refused, elsewhere);
+    if (canonical) return canonicalCheck(binding, kore, progs) === 0 ? 0 : 1;
     for (const p of progs) {
       const file = `${p.id}/${p.document}`;
       if (docs.has(file)) throw new Refusal(`${file}: written twice`);
