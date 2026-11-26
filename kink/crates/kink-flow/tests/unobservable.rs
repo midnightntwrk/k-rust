@@ -1991,7 +1991,11 @@ fn an_expectation_per_projection_is_checked_under_each() {
         "{:#}",
         rows[0]
     );
-    assert_eq!(rows[1]["expectation"]["verdict"], "does-not-hold", "{:#}", rows[1]);
+    assert_eq!(
+        rows[1]["expectation"]["verdict"], "does-not-hold",
+        "{:#}",
+        rows[1]
+    );
     assert_eq!(
         rows[1]["expectation"]["detail"], "under out: expected to survive, killed by both",
         "{:#}",
@@ -2009,7 +2013,10 @@ fn an_expectation_per_projection_is_checked_under_each() {
     );
     // The string form is the row's own status, which a kill under the union decides.
     let row = locked_search(&manifest, &expecting("\"survive\"", ""), false);
-    assert_eq!(row["mutations"][0]["expectation"]["verdict"], "does-not-hold");
+    assert_eq!(
+        row["mutations"][0]["expectation"]["verdict"],
+        "does-not-hold"
+    );
     // A name no projection has: the list is refused before anything runs.
     fs::write(
         dir.join("MUTATIONS.toml"),

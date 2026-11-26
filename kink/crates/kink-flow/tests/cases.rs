@@ -2881,7 +2881,10 @@ fn admit_takes_a_k_case_document() {
     // `finished` one): not told from an end the run completed at (RTB-1).
     assert_eq!(rows[0]["reason"], "no-finished-end", "{document:#}");
     assert_eq!(rows[1]["reason"], "parse", "{document:#}");
-    assert_eq!(rows[2]["expectation"]["verdict"], "does-not-hold", "{document:#}");
+    assert_eq!(
+        rows[2]["expectation"]["verdict"], "does-not-hold",
+        "{document:#}"
+    );
     // The corpus's `1` applies no rule; the candidate's `1 + 2` applies `add`.
     let rules = rows[0]["newly_discharged"]
         .as_array()

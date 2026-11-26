@@ -588,7 +588,10 @@ fn declared_ends_and_k_pattern_expectations_read_one_flow() {
         json!(["refused", "failed", "\"fail 4\"", null]),
         "{document:#}"
     );
-    assert_eq!(fail["expectation"]["verdict"], "does-not-hold", "{document:#}");
+    assert_eq!(
+        fail["expectation"]["verdict"], "does-not-hold",
+        "{document:#}"
+    );
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
 

@@ -436,7 +436,10 @@ mod kink_tier {
             "{bad:#}"
         );
         assert_eq!(stated["class"], "accepted", "{stated:#}");
-        assert_eq!(stated["expectation"]["verdict"], "does-not-hold", "{stated:#}");
+        assert_eq!(
+            stated["expectation"]["verdict"], "does-not-hold",
+            "{stated:#}"
+        );
         assert_eq!(stated["cause"], stated["expectation"]["detail"]);
         for row in [stated, bad] {
             assert_eq!(row["cached"], false, "{row:#}");
