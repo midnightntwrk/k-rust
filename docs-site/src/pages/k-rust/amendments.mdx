@@ -54,7 +54,7 @@ Each entry has these fields:
 - Reason: why the reading rests on that ground, argued from K's data model and the text itself; for a convention, also which implementations follow it.
 - Evidence: the tests and the differential or reference gates that check it.
 - Upstream proposal: the replacement wording, as a diff of the passage, that would make the amendment unnecessary.
-- Status: `local` while the proposal has not been sent upstream; `proposed` once it has; `upstream` once the pinned release holds it, when the entry is removed with the next pin.
+- Status: `local` while the proposal has not been sent upstream; `proposed` once it has; `upstream` once the pinned release holds it, when the entry is removed with the next pin; `retired` once a catalogue entry rules the passage open, so that the reading is no longer k-rust's (its `k-rust reads` names that entry, and the entry is kept on record, numbered as it was).
 - Replaces: what the amendment determines (a class of [implementation-chosen hook values](/k-rust/compatibility#implementation-chosen-hook-values) and its construct), or, for K text, `K text` with the marked lines of the embedded file and the upstream lines they replace.
 
 ### AM-1: `String2Bytes` and `Bytes2String` write one byte per code point
@@ -287,7 +287,7 @@ Each entry has these fields:
 - Status: local
 - Replaces: class `outside-domain` at `floorFloat`, `ceilFloat` and `truncFloat` of a NaN, an infinity, or a non-integer whose rounding is a zero.
 
-### AM-7: `replaceAtBytes` is defined up to the end of its `Bytes`
+### AM-7: `replaceAtBytes` is defined up to the end of its `Bytes` (retired)
 
 - Upstream: `domains.md` at K v7.1.337, :2103-2105; `domains.md` at K v7.1.337, :2143-2147
 - Passage:
@@ -302,7 +302,9 @@ Each entry has these fields:
   > object and will instead modify the original on concrete backends. The result is
   > `#False` if `index` + `N` is not a valid index.
 
-- k-rust reads: In `replaceAtBytes(dest, index, src)`, with `N` the length of `src`, "`index` + `N` is not a valid index" holds exactly when `index + N` is less than 0 or greater than the length of `dest`; so `replaceAtBytes` from a nonnegative `index` with `index + N` equal to the length of `dest` is `dest` with its last `N` bytes replaced by `src`.
+- k-rust reads: nothing since `kk:t178-replaceat-end-bound`, which rules the end bound open: at a nonnegative `index` with `index + N` the length of `dest`, the description and the letter of the `#False` sentence conflict, and which of the two holds the text does not say.
+  The value there is t178's reading `description`, the default of the registry parameter `replaceat-end-bound`, which a default-mode run takes and records and at which a strict run stops ([compatibility.md, Hook values at the edges of their domains](/k-rust/compatibility#hook-values-at-the-edges-of-their-domains)); so this entry is no local reading, and is kept on record as it was, below, its evidence included.
+  The retired reading: in `replaceAtBytes(dest, index, src)`, with `N` the length of `src`, "`index` + `N` is not a valid index" holds exactly when `index + N` is less than 0 or greater than the length of `dest`; so `replaceAtBytes` from a nonnegative `index` with `index + N` equal to the length of `dest` is `dest` with its last `N` bytes replaced by `src`.
   Of a negative `index` whose `index + N` is between 0 and the length of `dest` the reading says nothing.
 - Ground: evident intent
 - Reason: "valid index" is defined for the index of one byte (`B[I <- V]`), as a position `0 <= i < length`, and the sentence applies it to `index + N`, which is no byte's position but the end of the replaced range, one past its last byte.
@@ -320,8 +322,8 @@ Each entry has these fields:
   +`dest`. This function accepts both
   ```
 
-- Status: local
-- Replaces: class `outside-domain` of `replaceAtBytes` from a nonnegative index up to the end of its `Bytes`; the negative start stays `outside-domain`.
+- Status: retired
+- Replaces: nothing since `kk:t178-replaceat-end-bound` (the end bound is the open point `replaceat-end-bound`, and the negative start `kk:t447-replaceat-memset-negative-start`). It replaced class `outside-domain` of `replaceAtBytes` from a nonnegative index up to the end of its `Bytes`; the negative start stayed `outside-domain`.
 
 ### AM-8: A Float literal is its rational correctly rounded
 

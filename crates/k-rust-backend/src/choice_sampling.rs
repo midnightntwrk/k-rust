@@ -14,6 +14,14 @@
 //! tie, one value per hook application outside its described domain, and a value of the sort
 //! for each `\bottom` k-rust takes there where the hook's arguments give one.
 //!
+//! The listing order and the item (classes `order` and `item`) are no mark in an execution: they
+//! are the open point collection-member-order (kk:t451-collection-member-order), which a strict
+//! run stops at, seed or none, and whose reading `value-order` an unseeded default-mode run
+//! records. A sampled listing or item permutes the stored items by their count and the seed,
+//! which follows no one total order on values, so it is no `value-order`: a seeded default-mode
+//! run takes it recording no reading (`crate::builtin`'s `member_order`);
+//! [`taken`] still counts it under its class.
+//!
 //! Two classes have no other value here. `literal`: a literal's element is fixed when the
 //! definition is loaded, before any seed scope of a run, and the load runs in `Proof`, so no
 //! execution computes it. `effect-order` is not a value. Within `outside-domain`, `String2Token` of a text that names no element of its sort
@@ -45,48 +53,6 @@ thread_local! {
     /// Per class name, the open values a site took under a seed on this thread since the last
     /// [`take_counts`].
     static TAKEN: RefCell<BTreeMap<&'static str, u64>> = const { RefCell::new(BTreeMap::new()) };
-    /// Whether the symbol of the innermost hook application under evaluation on this thread is
-    /// declared `total` ([`Application`]).
-    static TOTAL: Cell<bool> = const { Cell::new(false) };
-}
-
-/// The evaluation of one hook application, whose symbol is declared `total` exactly when
-/// `total` holds, for as long as the value lives: a site reads the declaration through
-/// `declared_total` and [`taken`]. Nothing without the feature `choice-sampling`.
-pub(crate) struct Application {
-    #[cfg(feature = "choice-sampling")]
-    enclosing: bool,
-}
-
-impl Application {
-    #[inline(always)]
-    pub(crate) fn enter(total: bool) -> Self {
-        #[cfg(feature = "choice-sampling")]
-        {
-            Self {
-                enclosing: TOTAL.replace(total),
-            }
-        }
-        #[cfg(not(feature = "choice-sampling"))]
-        {
-            let _ = total;
-            Self {}
-        }
-    }
-}
-
-#[cfg(feature = "choice-sampling")]
-impl Drop for Application {
-    fn drop(&mut self) {
-        TOTAL.set(self.enclosing);
-    }
-}
-
-/// Whether the symbol of the hook application under evaluation is declared `total`
-/// ([`Application`]); `false` outside one.
-#[cfg(feature = "choice-sampling")]
-fn declared_total() -> bool {
-    TOTAL.get()
 }
 
 /// Run `action` with every site computing an implementation-chosen value on this thread taking
@@ -130,16 +96,18 @@ pub(crate) fn seed() -> Option<u64> {
 ///
 /// A value is counted where its mark is noted. Inside a `suspend`ed evaluation, which reads only
 /// whether the application is defined (`crate::path_facts::suspend`), a value of an application
-/// every model defines (`ChosenClass::defined_in_every_model`, at the declaration
-/// `declared_total` reads) decides nothing that depends on which value was taken, so it does
-/// not reach the run's result and neither its mark nor its count is kept: an unmarked run then
-/// takes no value. One whose definedness is open (`outside-domain` at a partial symbol)
+/// every model defines (`ChosenClass::defined_in_every_model`, at the declaration of the
+/// application under evaluation, `crate::builtin::declared_total`) decides nothing that depends
+/// on which value was taken, so it does not reach the run's result and neither its mark nor its
+/// count is kept: an unmarked run then takes no value. One whose definedness is open (`outside-domain` at a partial symbol)
 /// is the pick that evaluation reads, so it is marked and counted.
 #[inline(always)]
 pub(crate) fn taken(class: ChosenClass) {
     #[cfg(feature = "choice-sampling")]
     {
-        if class.defined_in_every_model(declared_total()) && crate::path_facts::suspended() {
+        if class.defined_in_every_model(crate::builtin::declared_total())
+            && crate::path_facts::suspended()
+        {
             return;
         }
         TAKEN.with_borrow_mut(|taken| *taken.entry(class.name()).or_default() += 1);
@@ -201,7 +169,7 @@ pub(crate) fn bit(seed: u64) -> bool {
 /// A second binary choice, independent of [`bit`]: whether an application k-rust leaves
 /// undefined outside the inputs its description covers takes a value of its sort instead
 /// (`super::builtin`'s `undescribed_value`). A site that may itself choose `\bottom` under [`bit`]
-/// (`replaceAtBytes` up to the end) composes with it, so every combination is one model's.
+/// would compose with it, so that every combination is one model's.
 pub(crate) fn defines(seed: u64) -> bool {
     seed & 2 == 2
 }

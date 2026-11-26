@@ -2252,6 +2252,19 @@ fn incomplete_search_output<K: WireKore>(
             }
         }
         IncompleteSearch::Stopped { state, cause } => stopped_search_output(state, cause)?,
+        // A stop at an open point met while simplifying a state is the open answer a stop in a
+        // rule's attempt is, so the state is listed as `indeterminate`, its reason naming no
+        // rule; the execution leaf of such a stop is `indeterminate` too (`halt_reason`).
+        IncompleteSearch::Simplification {
+            state,
+            error: error @ SimplificationError::OpenPoint { .. },
+        } => {
+            let result_sort = state.pattern.term.sort();
+            IncompleteSearchOutput::Indeterminate {
+                state: search_state_output(state)?,
+                reason: simplification_failure_output(error, &result_sort)?,
+            }
+        }
         IncompleteSearch::Simplification { state, error } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Simplification {

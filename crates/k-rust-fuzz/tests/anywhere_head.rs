@@ -526,11 +526,11 @@ fn a_mutant_whose_subsort_lets_an_equation_reach_a_stored_access_is_never_killed
 }
 
 /// A definition whose `value-production` head `g(Set)` has the ceil lemma
-/// `#Ceil(g(S)) => {Set2List(S) #Equals ListItem(1) ListItem(2)}`: the order `Set2List` gives two
-/// items is left to the implementation, so whether `g(SetItem(1) SetItem(2))` exists is not a
-/// consequence of the definition. The storing rule is `preserves-definedness`, so the run itself
-/// never evaluates the lemma (its step reads no chosen value and the path carries no mark): only
-/// the existence judgement reads it.
+/// `#Ceil(g(S)) => {Set2List(S) #Equals ListItem(1) ListItem(2)}`: the order in which `Set2List`
+/// lists two items is left open by the definition (the open point `collection-member-order`), so
+/// whether `g(SetItem(1) SetItem(2))` exists is not a consequence of the definition. The storing
+/// rule is `preserves-definedness`, so the run itself never evaluates the lemma (its step takes no
+/// reading and the path carries no mark): only the existence judgement reads it.
 const CHOICE: &str = r"
 module CHOICE-SYNTAX
   imports INT-SYNTAX
@@ -556,8 +556,8 @@ endmodule
 /// D1: existence is a function of the term and the definition, so a configuration gets the same
 /// verdict at `at: any-state` (inside the run's state matching, an `Execution` scope) and at
 /// `final` (the leaf read back): here neither, since the ceil lemma's condition reads `Set2List`'s
-/// order. Before, the any-state judgement read k-rust's documented order and reached, with no
-/// `implementation-chosen-value` mark on the reach.
+/// order, which neither judgement evaluates. Before, the any-state judgement read k-rust's
+/// documented order and reached, with no `implementation-chosen-value` mark on the reach.
 #[test]
 fn existence_is_judged_alike_at_any_state_and_at_final() {
     let compiled = Arc::new(support::compile_source("choice.k", CHOICE, "CHOICE"));

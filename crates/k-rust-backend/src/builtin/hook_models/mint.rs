@@ -308,6 +308,12 @@ fn mint_model(hook: &str, inputs: &[Val]) -> Spec {
         assert_eq!(other, width, "operands of one width");
         b
     });
+    // A modulus by 0 is the open point mint-division-by-zero (kk:t441-mint-division-by-zero),
+    // where the registry's policy picks `modulus-dividend`, which the models' default-mode scope
+    // takes: the dividend. A quotient by 0 gets `no-value`'s answer below.
+    if matches!(hook, "MINT.urem" | "MINT.srem") && b == 0 {
+        return Spec::value(mint(width, a));
+    }
     if PARTIAL_HOOKS.contains(&hook) {
         let result = match width {
             8 => native_partial!(u8, i8, hook, a, b),
@@ -460,7 +466,11 @@ fn wide_model(hook: &str, inputs: &[Val]) -> Spec {
         "MINT.sle" => Val::Bool(sa <= sb),
         "MINT.sgt" => Val::Bool(sa > sb),
         "MINT.sge" => Val::Bool(sa >= sb),
-        "MINT.udiv" | "MINT.urem" | "MINT.sdiv" | "MINT.srem" if b == BigInt::from(0) => {
+        // The open point mint-division-by-zero (kk:t441-mint-division-by-zero): the models'
+        // default-mode scope takes the policy's pick, the dividend at a modulus
+        // (`modulus-dividend`) and no value at a quotient (`no-value`).
+        "MINT.urem" | "MINT.srem" if b == BigInt::from(0) => word(a),
+        "MINT.udiv" | "MINT.sdiv" if b == BigInt::from(0) => {
             return Spec::bottom();
         }
         "MINT.udiv" => word(floored(&a, &b)),
@@ -753,16 +763,31 @@ fn a_wrapped_result_wider_than_the_result_bound_is_too_large() {
     );
 }
 
-/// In `MInt{0}` every divisor is the one element 0, so every division and remainder is
-/// undefined, and every shift gives that element.
+/// In `MInt{0}` every divisor is the one element 0, so every division and remainder is the open
+/// point mint-division-by-zero (kk:t441-mint-division-by-zero): a default-mode run takes the
+/// policy's pick, the dividend at a remainder and no value at a quotient, and a strict run stops
+/// there. Every shift gives that element.
 #[test]
-fn width_zero_divisions_are_undefined_and_shifts_are_zero() {
+fn width_zero_divisions_are_the_open_point_and_shifts_are_zero() {
+    use crate::open_point::{ReadingMode, ReadingScope};
     let zero = mint_term(0, "0p0");
     let arguments = [zero.clone(), zero.clone()];
-    for hook in ["MINT.udiv", "MINT.urem", "MINT.sdiv", "MINT.srem"] {
+    // Moved by mint-division-by-zero: no longer a silent `\bottom` at all four.
+    for (hook, expected) in [
+        ("MINT.udiv", BuiltinResult::Bottom(Undefinedness::Stated)),
+        ("MINT.urem", BuiltinResult::Value(zero.clone())),
+        ("MINT.sdiv", BuiltinResult::Bottom(Undefinedness::Stated)),
+        ("MINT.srem", BuiltinResult::Value(zero.clone())),
+    ] {
+        {
+            let _default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate(hook, &arguments), Ok(expected), "{hook}");
+        }
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(evaluate(hook, &arguments).is_err(), "{hook}");
         assert_eq!(
-            evaluate(hook, &arguments),
-            Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+            strict.opened(),
+            Some(crate::open_point::OpenPoint::MINT_DIVISION_BY_ZERO),
             "{hook}"
         );
     }

@@ -40,6 +40,7 @@ use crate::{
     matching::SortGraph,
     term::{Items, MapDefinition, Term, TermKind, chunked::Item},
 };
+use k_rust_kore::names::BuiltinSort;
 
 pub(super) fn evaluate(
     hook: &str,
@@ -151,27 +152,40 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
 /// `choice(M)`: some key of `M`, the same key for the same map (`domains.md`), from a `function`
 /// that is not `total`.
 ///
-/// The empty map has no key, so the application is undefined. A map of one binding `K |-> V` has
-/// the one key `K`, and every function the declaration admits gives it, whether or not `K` is
-/// constructor-like. A map with an opaque rest beside at most one binding may be a map of one
-/// binding under an instance, so the application waits for one.
+/// The empty map has no key, and K's text states neither a value of `choice(.Map)` nor that
+/// there is none (kk:t206-collection-order-choice (4)): the open point
+/// collection-order-and-choice, whose default `empty-no-value` gives none
+/// (`super::absent_at_open_point`). A map of one binding `K |-> V` has the one key `K`, and every
+/// function the declaration admits gives it, whether or not `K` is constructor-like. A map with
+/// an opaque rest beside at most one binding may be a map of one binding under an instance, so
+/// the application waits for one.
 ///
 /// A map of two or more bindings has two or more keys wherever it is defined (map concatenation
-/// binds each key once), and which of them the hook gives is not a consequence of the definition.
-/// k-rust's choice is the key `keys_list` lists first, the first of the map's stored entries
-/// (`ordered_entries`), so the two hooks agree. With every key constructor-like and no rest, the
-/// stored order is the order of the keys' values (domain values are canonical), so the choice is
-/// a function of the map, as the `function` declaration requires. Only an execution takes it:
-/// elsewhere the application is a defined value left unevaluated (`super::implementation_chosen`).
-/// A key that is not constructor-like, or an opaque rest, may put another key first in an
-/// instance, so the application waits. The first entry is one descent of the tree, `O(log n)`.
+/// binds each key once), and which of them the hook gives is not a consequence of the definition
+/// (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
+/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: a
+/// strict run stops; a default-mode run takes `value-order` at `KItem` keys and records it). The
+/// evaluator's choice is the key `keys_list` lists first, the first of the map's stored entries
+/// (`ordered_entries`), so the two hooks agree: the least key in k-rust's term order. With every
+/// key constructor-like and no rest, the stored order is an order of the keys' values (domain
+/// values are canonical), so the choice is a function of the map, as the `function` declaration
+/// requires. Outside an execution the application is a defined value left unevaluated
+/// (`super::implementation_chosen`). A key that is not constructor-like, or an opaque rest, may
+/// put another key first in an instance, so the evaluator waits. The first entry is one descent
+/// of the tree, `O(log n)`.
 fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("MAP.choice", arguments, 1)?;
     let TermKind::Map { entries, rest, .. } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(match (entries.len(), rest) {
-        (0, None) => BuiltinResult::Bottom(Undefinedness::Stated),
+        (0, None) => {
+            return super::absent_at_open_point(
+                crate::open_point::OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+                crate::open_point::EMPTY_NO_VALUE,
+                &arguments[0],
+            );
+        }
         (1, None) => {
             let (key, _) = entries.get(0).expect("a one-binding map's entry");
             BuiltinResult::Value(key.clone())
@@ -668,6 +682,35 @@ fn ordered_entries(map: &Term) -> Option<(&MapDefinition, &Items<(Term, Term)>)>
 /// definition leaves open (`super::implementation_chosen`).
 pub(super) fn lists_several_items(arguments: &[Term]) -> bool {
     matches!(arguments, [map] if ordered_entries(map).is_some_and(|(_, entries)| entries.len() >= 2))
+}
+
+/// Where `choice`, `keys_list` and `values` of `arguments` depend on collection-member-order
+/// (kk:t451-collection-member-order, `super::member_order`): a map that stores two or more
+/// bindings, whose stored order is a value order on `KItem` keys exactly when it is a closed map
+/// of constructor-like keys (`ordered_entries`) whose key sort is `KItem` (a cell collection's
+/// keys are of a cell sort).
+pub(super) fn member_order_site(arguments: &[Term]) -> Option<super::MemberOrder> {
+    let [map] = arguments else {
+        return None;
+    };
+    let TermKind::Map {
+        definition,
+        entries,
+        ..
+    } = map.kind()
+    else {
+        return None;
+    };
+    if entries.len() < 2 {
+        return None;
+    }
+    Some(
+        if definition.key_sort.is_builtin(BuiltinSort::KItem) && ordered_entries(map).is_some() {
+            super::MemberOrder::ValueOrder
+        } else {
+            super::MemberOrder::Elsewhere
+        },
+    )
 }
 
 fn keys_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
@@ -1828,13 +1871,40 @@ mod tests {
             .unwrap()
     }
 
-    /// The empty map has no key, and `choice` is partial: the application is undefined.
+    /// kk:t206-collection-order-choice (4): `choice(.Map)` is the open point
+    /// collection-order-and-choice, whose default `empty-no-value` a default-mode run takes and
+    /// records; a strict run stops there. (Moved: it was a silent `\bottom`.) The evaluator's own
+    /// key at two keys (the context-free evaluation, no execution's) stops nothing and records no
+    /// reading: only an execution that takes it stops a strict run (`hook_open_points` of the
+    /// backend's tests).
     #[test]
-    fn choice_of_the_empty_collection_is_bottom() {
-        assert_eq!(
-            choice_of(Term::map(definition("SortMap"), Vec::new(), None)),
-            BuiltinResult::Bottom(Undefinedness::Stated)
+    fn choice_of_the_empty_collection_is_the_open_point() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{EMPTY_NO_VALUE, OpenPoint, ReadingMode};
+        let point = OpenPoint::COLLECTION_ORDER_AND_CHOICE;
+        let choice = |map: Term| {
+            super::super::evaluate_hook("MAP.choice", &[map])
+                .unwrap()
+                .map_err(Into::into)
+        };
+        assert_reads(
+            point,
+            EMPTY_NO_VALUE,
+            &BuiltinResult::Bottom(Undefinedness::Stated),
+            || choice(Term::map(definition("SortMap"), Vec::new(), None)),
         );
+        let two = Term::map(
+            definition("SortMap"),
+            vec![(key("5"), value("50")), (key("6"), value("60"))],
+            None,
+        );
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || choice(two.clone())),
+                Ok((BuiltinResult::Value(key("5")), vec![])),
+                "{mode:?}"
+            );
+        }
     }
 
     /// A map of one binding has one key, which every admitted choice gives, also when it is a

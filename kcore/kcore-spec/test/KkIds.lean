@@ -35,7 +35,7 @@ theorem hookReadingIds_complete (r : HookReadingId) : r ∈ hookReadingIds := by
 def convReadings : List ConvReading :=
   [.appliedRuleBlocks, .undefinedRhsDoesNotBlock, .ctorOneValue, .ctorDefined,
    .overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten,
-   .eqNonExecInOrder, .eqNonExecOutsideOrder]
+   .eqNonExecInOrder, .eqNonExecOutsideOrder, .oneCellCollection, .cellCollectionApart]
 
 theorem convReadings_complete (r : ConvReading) : r ∈ convReadings := by cases r <;> decide
 

@@ -267,17 +267,22 @@ def lawPremises (map : Bool) (S K V u e cc : String) : List KoreAML.P :=
   [muPrem map S K V u e cc, arityPat S (.ctor ⟨u, [], S⟩), arityPat S (.ctor ⟨cc, [S, S], S⟩),
     funPrem S (.ctor ⟨u, [], S⟩), unitLeftPrem S u cc, assocPrem S cc]
 
+/-- The collection laws apart from the separate bound on its nullary unit. -/
+def structuralPremises (map : Bool) (S K V u e cc : String) : List KoreAML.P :=
+  [muPrem map S K V u e cc, arityPat S (.ctor ⟨u, [], S⟩), arityPat S (.ctor ⟨cc, [S, S], S⟩),
+    unitLeftPrem S u cc, assocPrem S cc]
+
 /-- **The laws hold in a model of the premises.** -/
-theorem laws_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {map : Bool} {K V : String}
+theorem laws_of_unit_bound (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {map : Bool} {K V : String}
     (hS : I ⊧ᴵ sortConstPat S)
     (har : I ⊧ᴵ arityPat S (.ctor ⟨e, cond map [K, V] [K], S⟩))
-    (h : ∀ φ ∈ lawPremises map S K V u e cc, I ⊧ᴵ φ) : Laws I S (cond map [K, V] [K]) u e cc := by
+    (unitOne : ∀ {x y}, InS I S x → InS I S y → SymE I u [] x → SymE I u [] y → x = y)
+    (h : ∀ φ ∈ structuralPremises map S K V u e cc, I ⊧ᴵ φ) : Laws I S (cond map [K, V] [K]) u e cc := by
   have hmu : I ⊧ᴵ muPrem map S K V u e cc := h _ (.head _)
   have haru : I ⊧ᴵ arityPat S (.ctor ⟨u, [], S⟩) := h _ (.tail _ (.head _))
   have harc : I ⊧ᴵ arityPat S (.ctor ⟨cc, [S, S], S⟩) := h _ (.tail _ (.tail _ (.head _)))
-  have hfu : I ⊧ᴵ funPrem S (.ctor ⟨u, [], S⟩) := h _ (.tail _ (.tail _ (.tail _ (.head _))))
-  have hul : I ⊧ᴵ unitLeftPrem S u cc := h _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
-  have has : I ⊧ᴵ assocPrem S cc := h _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+  have hul : I ⊧ᴵ unitLeftPrem S u cc := h _ (.tail _ (.tail _ (.tail _ (.head _))))
+  have has : I ⊧ᴵ assocPrem S cc := h _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
   obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
   have inh : ∀ {a}, InS I S a → Inh I σ a := fun h => (ConsEntail.inS_iff_inh hσ _).mp h
   -- the arities, each read at its symbol's arguments
@@ -302,14 +307,7 @@ theorem laws_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {map : Bo
       ((v ∈∈ KoreAML.inhOf (sortP S) : KoreAML.P)).interpret I ev m := fun h => by
     rw [KoreAML.interp_member hD]; exact (inS_iff _).mpr h
   refine ⟨unitS, fun hxs hx => arity har hxs hx, catS, ?_, ?_, ?_, fun ha => noJunk_terms hD hmu ha⟩
-  · -- the unit is one element: its one-value sentence
-    intro x y hx hy
-    obtain ⟨z, -, hz⟩ := ConsEntail.fun_of_prem hD hc (g := .ctor ⟨u, [], S⟩) hS
-      (fun xs hl _ m hm => by
-        match xs, hl with
-        | [], _ => exact unitS hm)
-      hfu (xs := []) rfl (fun i x s hx _ => by simp at hx) hs (inh (unitS hx))
-    rw [(hz x).mp hx, (hz y).mp hy]
+  · exact fun hx hy => unitOne (unitS hx) (unitS hy) hx hy
   · -- the left unit
     intro w a x hw ha hx
     have h2 : (listVal [σ, a]).evalEvar ⟨2⟩ = a := by simp [listVal]
@@ -341,6 +339,27 @@ theorem laws_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {map : Bo
     rw [ha', h2] at hxz
     rw [hb', hc'', h3, h4] at hz'
     exact ⟨z, hz', hxz⟩
+
+theorem laws_of (hD : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) {map : Bool} {K V : String}
+    (hS : I ⊧ᴵ sortConstPat S)
+    (har : I ⊧ᴵ arityPat S (.ctor ⟨e, cond map [K, V] [K], S⟩))
+    (h : ∀ φ ∈ lawPremises map S K V u e cc, I ⊧ᴵ φ) : Laws I S (cond map [K, V] [K]) u e cc := by
+  apply laws_of_unit_bound hD hc hS har
+  · intro x y hxS hyS hx hy
+    obtain ⟨σ, hσ, hs⟩ := ConsEntail.sortOf hD hS
+    have ar := h _ (show arityPat S (.ctor ⟨u, [], S⟩) ∈ lawPremises map S K V u e cc from .tail _ (.head _))
+    have unitS : ∀ {m}, SymE I u [] m → InS I S m := by
+      intro m hm
+      exact (KoreAML.interp_included hD).mp (ar KoreAML.val0 m) m ((interp_symList _ _ [] .nil m).mpr hm)
+    obtain ⟨z, -, hz⟩ := ConsEntail.fun_of_prem hD hc (g := .ctor ⟨u, [], S⟩) hS
+      (fun xs hl _ m hm => by match xs, hl with | [], _ => exact unitS hm)
+      (h _ (.tail _ (.tail _ (.tail _ (.head _))))) (xs := []) rfl (by simp)
+      hs ((ConsEntail.inS_iff_inh hσ _).mp hxS)
+    rw [(hz x).mp hx, (hz y).mp hy]
+  · intro φ hφ
+    apply h
+    simp only [structuralPremises, lawPremises, List.mem_cons, List.not_mem_nil, or_false] at hφ ⊢
+    rcases hφ with h | h | h | h <;> simp [h]
 
 /-! ## The item -/
 

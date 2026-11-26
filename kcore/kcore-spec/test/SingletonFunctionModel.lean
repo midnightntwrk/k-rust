@@ -105,7 +105,7 @@ theorem identity_model : singleton ⊧ᴵP Spec.specFull identityText := by
       contradiction
     · change s ∈ ([] : List Kore.KSort) at hs; contradiction
     · change s ∈ ([] : List Kore.KSort) at hs; contradiction
-    · change c ∈ ([] : List Spec.CollAt) at hc; contradiction
+    · change c ∈ ([] : List Spec.CollSignature) at hc; contradiction
     · have h : (Spec.symDecls identityText).all (fun d => (Spec.iteCondition? identityText d).isNone) = true := by decide
       rw [Option.isNone_iff_eq_none.mp (List.all_eq_true.mp h _ hd)] at hb
       contradiction

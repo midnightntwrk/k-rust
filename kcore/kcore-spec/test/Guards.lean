@@ -2423,16 +2423,36 @@ def Done : Config c := ⟨cfg (.ctor done []), by decide +kernel⟩
 
 -- The executable step at these points reads no interpretation of the parameters: f's clause and
 -- the rule's conditions apply the registry's `_-Int_` and `_==Int_` only.
-kernel_rfl go11_withHooks : ∀ H : HookParams,
-  CExec.successorsN (c.withHooks H) 50 Go11.val = CExec.successorsN c 50 Go11.val
-kernel_rfl go12_withHooks : ∀ H : HookParams,
-  CExec.successorsN (c.withHooks H) 50 Go12.val = CExec.successorsN c 50 Go12.val
-kernel_rfl go22_withHooks : ∀ H : HookParams,
-  CExec.successorsN (c.withHooks H) 50 Go22.val = CExec.successorsN c 50 Go22.val
-kernel_rfl go12_fuel_withHooks : ∀ H : HookParams,
-  CExec.outOfFuel (c.withHooks H) 50 Go12.val = CExec.outOfFuel c 50 Go12.val
-kernel_rfl go22_fuel_withHooks : ∀ H : HookParams,
-  CExec.outOfFuel (c.withHooks H) 50 Go22.val = CExec.outOfFuel c 50 Go22.val
+-- Each side is stated against the computed value: a `kernel_rfl` of the two applications to each other
+-- makes the kernel compare them in lockstep, and since KEQUAL.ite is applied through its sorted
+-- parameter instance (`paramVal`, `hookRes`), every nested comparison of a `c.hooks`-mentioning
+-- branch fails at H against `HookParams.none` before reducing (GUARDS-TIMEOUT). Reducing the H side
+-- alone to the value reads no interpretation.
+private theorem go11_c : CExec.successorsN c 50 Go11.val = [Done.val] := by decide +kernel
+kernel_rfl go11_lit : ∀ H : HookParams, CExec.successorsN (c.withHooks H) 50 Go11.val = [Done.val]
+theorem go11_withHooks (H : HookParams) :
+    CExec.successorsN (c.withHooks H) 50 Go11.val = CExec.successorsN c 50 Go11.val :=
+  (go11_lit H).trans go11_c.symm
+private theorem go12_c : CExec.successorsN c 50 Go12.val = [] := by decide +kernel
+kernel_rfl go12_lit : ∀ H : HookParams, CExec.successorsN (c.withHooks H) 50 Go12.val = []
+theorem go12_withHooks (H : HookParams) :
+    CExec.successorsN (c.withHooks H) 50 Go12.val = CExec.successorsN c 50 Go12.val :=
+  (go12_lit H).trans go12_c.symm
+private theorem go22_c : CExec.successorsN c 50 Go22.val = [] := by decide +kernel
+kernel_rfl go22_lit : ∀ H : HookParams, CExec.successorsN (c.withHooks H) 50 Go22.val = []
+theorem go22_withHooks (H : HookParams) :
+    CExec.successorsN (c.withHooks H) 50 Go22.val = CExec.successorsN c 50 Go22.val :=
+  (go22_lit H).trans go22_c.symm
+private theorem go12_fuel_c : CExec.outOfFuel c 50 Go12.val = false := by decide +kernel
+kernel_rfl go12_fuel_lit : ∀ H : HookParams, CExec.outOfFuel (c.withHooks H) 50 Go12.val = false
+theorem go12_fuel_withHooks (H : HookParams) :
+    CExec.outOfFuel (c.withHooks H) 50 Go12.val = CExec.outOfFuel c 50 Go12.val :=
+  (go12_fuel_lit H).trans go12_fuel_c.symm
+private theorem go22_fuel_c : CExec.outOfFuel c 50 Go22.val = false := by decide +kernel
+kernel_rfl go22_fuel_lit : ∀ H : HookParams, CExec.outOfFuel (c.withHooks H) 50 Go22.val = false
+theorem go22_fuel_withHooks (H : HookParams) :
+    CExec.outOfFuel (c.withHooks H) 50 Go22.val = CExec.outOfFuel c 50 Go22.val :=
+  (go22_fuel_lit H).trans go22_fuel_c.symm
 
 /-- **`andUnderAppCut`, for every interpretation**: `go(1, 1)` steps to `done` (X and Y are one
 element and `f(1)` is 0); `go(1, 2)` has no successor (`1 ∧ 2` is empty, so `f` of it is, and the
@@ -3047,8 +3067,16 @@ def Three : Config c := ⟨cfg (.inj Srt.int Srt.kitem (int 3)), by decide +kern
 
 -- The executable step at `look(1)` reads no interpretation of the parameters: the rule's `pre`
 -- `Key0 ∈ kf(1)` is decided by `kf`'s equation, and no other rule matches.
-kernel_rfl look1_withHooks : ∀ H : HookParams,
-  CExec.successorsN (c.withHooks H) 50 Look1.val = CExec.successorsN c 50 Look1.val
+-- Each side is stated against the computed value: a `kernel_rfl` of the two applications to each other
+-- makes the kernel compare them in lockstep, and since KEQUAL.ite is applied through its sorted
+-- parameter instance (`paramVal`, `hookRes`), every nested comparison of a `c.hooks`-mentioning
+-- branch fails at H against `HookParams.none` before reducing (GUARDS-TIMEOUT). Reducing the H side
+-- alone to the value reads no interpretation.
+private theorem look1_c : CExec.successorsN c 50 Look1.val = [Three.val] := by decide +kernel
+kernel_rfl look1_lit : ∀ H : HookParams, CExec.successorsN (c.withHooks H) 50 Look1.val = [Three.val]
+theorem look1_withHooks (H : HookParams) :
+    CExec.successorsN (c.withHooks H) 50 Look1.val = CExec.successorsN c 50 Look1.val :=
+  (look1_lit H).trans look1_c.symm
 
 /-- **`keyFunctionAsMember`, for every interpretation**: with the table `k(1) |-> 3`, `look(1)`
 steps to 3: `kf(1)` is `k(1)` by its equation, a key of the table. -/
@@ -4572,6 +4600,9 @@ def inertReason : InertReason → GuardEntry
       note := "for every semantics with coreOK and every H, Γ entails a rewrite axiom whose left side Parse.vacuousAtBool accepts (\\floor{SortBool{}, SortBool{}}(x) of an element variable under applications and conjunctions): Bool is one sort with the two elements true and false in every model of ΓSig and ΓDomains (TieReqBool.boolTwo, its den hypotheses for every semantics by InertEv.den_boolLit), so the \\floor is empty (InertEv.floorVar_none) and with it the left side (InertEv.vacuousAtBool_none). Entailed by Γ, not valid: a model of matching logic with one element of Bool makes the left side non-empty, and a text that does not state the two literals apart may have such a model. The fixture is the rule of e3-ml-rule-lhs-floor (vacuous_lhs_floor). No companion (DONE-0 C6, amended 2026-11-21): the reading is that the sentence is not read, Γ already giving it for every H, so no unguarded reading has a value that an H could separate and there is no point a companion could show reached; that the guard is not vacuous is carried by the fixture sentences this entry names and by Consistent of that fixture (C14 closure (a))" }
 
 def unreadReason : UnreadReason → GuardEntry
+  | .erratum .cellCollectionNoJunk =>
+    { status := .readerTest, guard := [.test "test/CellCollectionForm.lean" "exactForm"],
+      note := "t446 excludes the written two-disjunct form at a declared cell collection" }
   | .cellCollectionInjection =>
     { status := .readerTest,
       guard := [.test "test/CellCollection.lean" "#guard_msgs"],
@@ -4825,7 +4856,7 @@ def inertReasons : List InertReason :=
    .parametricFunctional, .vacuousLeft, .vacuousLeftAtBool]
 
 def unreadReasons : List UnreadReason :=
-  [.cellCollectionInjection, .macroUnused, .parametricUnused, .setIdempotence, .overloadConfusion,
+  [.erratum .cellCollectionNoJunk, .cellCollectionInjection, .macroUnused, .parametricUnused, .setIdempotence, .overloadConfusion,
    .noSortPredicate]
 
 /-- REVIEW-RN finding 7's readings without a note, and the constructor each has now. -/

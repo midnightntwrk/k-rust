@@ -1270,24 +1270,26 @@ fn a_state_on_some_paths_only_is_a_hit() {
     );
 }
 
-const CENSUS_SPEC: &str = r#"
-// A rule lists a map's keys, an order domains.md does not fix and k-rust chooses (re-pin R0b,
-// decision 1: testdata/k/r0b/implchosen.k).
-module IMPLCHOSEN-SYNTAX
+const MARKED_SPEC: &str = r#"
+// A rule writes `Base2String(I, 16)`, whose letter case domains.md leaves to the backend (class
+// `letter-case`), which k-rust writes in lower case and marks wherever an execution takes a value
+// with a letter digit (testdata/k/r0c/base16.k). Moved for k-rust's collection-member-order: the
+// rule listed a map's two keys (class `order`, testdata/k/r0b/implchosen.k), which an execution no
+// longer marks.
+module MARKED-SYNTAX
   imports INT-SYNTAX
-  imports LIST
+  imports STRING-SYNTAX
   syntax Prog ::= start(Int) [symbol(start)]
-                | keys(List) [symbol(keys)]
+                | str(String) [symbol(str)]
                 | count(Int) [symbol(count)]
 endmodule
-module IMPLCHOSEN
-  imports IMPLCHOSEN-SYNTAX
+module MARKED
+  imports MARKED-SYNTAX
   imports INT
-  imports MAP
-  imports LIST
+  imports STRING
   configuration <k> $PGM:Prog </k>
-  rule [start]: <k> start(I) => keys(keys_list((1 |-> I) (2 |-> I))) </k>
-  rule [count]: <k> count(I) => keys(ListItem(I)) </k>
+  rule [start]: <k> start(I) => str(Base2String(I, 16)) </k>
+  rule [count]: <k> count(I) => str(Int2String(I)) </k>
 endmodule
 "#;
 
@@ -3385,27 +3387,35 @@ programs = ["add"]
     /// read (`implementation-chosen-value`, on its `implementationChosenValues` list, and on the
     /// baseline run's) instead of `implementation-chosen-hook`. Renamed from
     /// `a_census_flagged_definition_gives_no_hit_on_a_marked_match_and_no_no`.
+    ///
+    /// Re-pin for k-rust's collection-member-order (`58cf0652cf`): the spec listed a map's two keys
+    /// (class `order`), which an execution no longer marks: a strict search, as kink's are, stops
+    /// at the open point `collection-member-order` before the step, so the would-be hit became an
+    /// incomplete exploration, which no longer tests a marked match. The spec now writes
+    /// `Base2String(255, 16)` (`"ff"`, class `letter-case`, which an execution still marks wherever
+    /// it takes a value with a letter digit, k-rust's own mark tests' site): the match's path and
+    /// the search read that value, so the answers, causes and records are those asserted before.
     #[test]
     #[ignore = "kink"]
     fn a_marked_search_gives_no_hit_and_no_no() {
-        let dir = scratch("census");
-        write(&dir.join("implchosen.k"), CENSUS_SPEC);
+        let dir = scratch("marked");
+        write(&dir.join("marked.k"), MARKED_SPEC);
         write(
             &dir.join("FLOW.toml"),
-            "[spec]\nentry = \"implchosen.k\"\nmain_module = \"IMPLCHOSEN\"\nsyntax_module = \
-             \"IMPLCHOSEN-SYNTAX\"\n\n[[program]]\nid = \"start\"\ntext = \"start(1)\"\n",
+            "[spec]\nentry = \"marked.k\"\nmain_module = \"MARKED\"\nsyntax_module = \
+             \"MARKED-SYNTAX\"\n\n[[program]]\nid = \"start\"\ntext = \"start(255)\"\n",
         );
         write(
             &dir.join("PATTERNS.toml"),
-            "[[pattern]]\nid = \"listed\"\npattern = \"<k> keys(_:List) </k>\"\n\n[[pattern]]\nid = \
+            "[[pattern]]\nid = \"listed\"\npattern = \"<k> str(_:String) </k>\"\n\n[[pattern]]\nid = \
              \"never\"\npattern = \"<k> count(_) </k>\"\nprograms = [\"start\"]\n",
         );
         let (document, status) = plain(&dir.join("FLOW.toml"), &dir.join("PATTERNS.toml"));
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
         // Re-pin probe P-1 (k-rust 58720d2e5; KINK-17/1, head 728e7eb34, merge 3a196ed14, which
         // adds marks of open values, and they reach the four search responses too): the match's
-        // path read `keys_list` of two keys, so it carries an
-        // `implementation-chosen-value` mark (class `order`), and a hit needs a match without any
+        // path read `Base2String(255, 16)` (formerly `keys_list` of two keys, class `order`), so it
+        // carries an `implementation-chosen-value` mark (class `letter-case`), and a hit needs a match without any
         // backend diagnostic, so the would-be hit is `unknown` and is not cached. Fail-closed (hit ->
         // unknown); adopting the marks (probe P-1 deliverable 5) decides whether a marked witness
         // may be a hit.
