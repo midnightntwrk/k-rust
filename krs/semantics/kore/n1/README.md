@@ -38,7 +38,7 @@ The one regeneration command, from `krs/semantics/kore`, is `bun n1/n1.ts`. Comm
 
 Every cache entry is refused unless its sha256 is its row's `definition_kore_sha256`, and `N1.json`'s `source` records each key, so a rebuilt text shows as a `--check` difference.
 
-- **The universe:** `n1/kompiled.toml` row `universe`, its one file `n1/universe.k` (checked against `file_sha256` and the key rule). It is no catalogue entry, so it is not in the catalogue's index, and its build lives under N1's own cache root: `KK_KOMPILED_N1`, by default `/artifacts/kk-kompiled-n1`, at `<root>/<pin>/<key>/definition.kore`. Nothing that globs the catalogue's cache sees it.
+- **The universe:** `n1/kompiled.toml` row `universe`, its one file `n1/universe.k` (checked against `file_sha256` and the key rule). It is no catalogue entry, so it is not in the catalogue's index, and its build lives under N1's own cache root: `KK_KOMPILED_N1`, by default the directory `kk-kompiled-n1` beside the catalogue's cache root, at `<root>/<pin>/<key>/definition.kore`. Nothing that globs the catalogue's cache sees it.
 - **The empty module:** `kompiled.toml` row `empty-module` (its `text` checked the same way).
 - **Native `kore.k`:** `native/kompiled.toml`'s current `kore-k` row (N3's text), read by `n3.ts`.
 - **The catalogue:** one row per kompiled entry; the entry directories `cases/*` and `texts/*`, read by file name only (no `entry.toml` is parsed).

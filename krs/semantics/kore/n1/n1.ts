@@ -20,7 +20,8 @@
 //     and key) and one row per entry, under the catalogue's cache root as tools/excerpt.ts resolves
 //     it (KK_KOMPILED moves it);
 //   - n1/kompiled.toml: the row `universe` (n1/universe.k checked against file_sha256 and key),
-//     under N1's own cache root, KK_KOMPILED_N1, by default /artifacts/kk-kompiled-n1, as
+//     under N1's own cache root, KK_KOMPILED_N1, by default the directory kk-kompiled-n1 beside
+//     the catalogue's cache root (so no host path is written here), as
 //     <root>/<pin>/<key>/definition.kore;
 //   - native/kompiled.toml's current kore-k row (native kore.k, N3's text), read by n3.ts;
 //   - n1/ROWS.toml, the hand rows; the entry directories cases/* and texts/*, by file name only.
@@ -48,7 +49,9 @@ const OUT = join(HERE, 'N1.json')
 const SOURCE = "org'Stop'kframework'Stop'attributes'Stop'Source"
 const LOCATION = "org'Stop'kframework'Stop'attributes'Stop'Location"
 const DROP = [SOURCE, LOCATION]
-const N1_ROOT = process.env.KK_KOMPILED_N1 ?? '/artifacts/kk-kompiled-n1'
+// The catalogue's cache root is <root> in excerpt.ts's <root>/<pin>/<key>/definition.kore.
+const CATALOGUE_ROOT = dirname(dirname(dirname(definitionPath({ pin: 'pin', rows: new Map() }, { key: 'key' } as never))))
+const N1_ROOT = process.env.KK_KOMPILED_N1 ?? join(dirname(CATALOGUE_ROOT), 'kk-kompiled-n1')
 
 type NativeDefinition = {
   moduleNames(): string[]
