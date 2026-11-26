@@ -70,7 +70,3 @@ name = "rest"
 statement = "The text does not say what the description names at N = 0 off the range, nor which of its two sentences holds there: in each interpretation the application takes some value or none, and the text holds of it only what holds under every choice."
 answer = 'replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b"") are what each interpretation gives: b"abcd", another Bytes, or none'
 consequence = "A consumer may compute replaceAtBytes at N = 0 only from a start that is a valid index; off the range a value it computes is one interpretation's, not the text's."
-
-[[note]]
-implementation = "haskell"
-text = "The pinned Haskell backend's evaluator of BYTES.replaceAt (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:387-397, release-0.1.155-1-gad54c7a55 as docs/backend-port.md pins it) gives dest at N = 0 whatever the index, before it tests the start, which coincides with description. Evidence, not basis."

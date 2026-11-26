@@ -80,7 +80,3 @@ name = "rest"
 statement = "In each interpretation the application at such a point takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
 answer = 'replaceAtBytes(b"abcde", -1, b"XY") and memsetBytes(b"abcde", -1, 2, 0) are what each interpretation gives: a Bytes, or none'
 consequence = "Any Bytes, or none, is consistent with the text there."
-
-[[note]]
-implementation = "haskell"
-text = "The pinned Haskell backend's evaluator of BYTES.replaceAt (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:387-397, release-0.1.155-1-gad54c7a55 as docs/backend-port.md pins it) gives no value at index < 0 when N >= 1, which coincides with no-value; that source has no evaluator of BYTES.memset. Evidence, not basis."

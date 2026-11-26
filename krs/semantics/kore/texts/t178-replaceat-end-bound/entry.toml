@@ -51,7 +51,7 @@ consequence = "A consumer may compute replaceAtBytes only where index + N is bel
 
 [[note]]
 implementation = "kevm"
-text = "KEVM's memory write WS [ START := WS' ] is replaceAtBytes(padRightBytes(WS, START +Int lengthBytes(WS'), 0), START, WS') (evm-types.md:329 at KEVM 5dd05ea7, as k-rust's docs/compatibility.md:2193 records it). The padding makes dest exactly START + N long wherever the write grows memory, so every such write is at this entry's point, 0 <= index with index + N = L. The pinned Haskell backend's evaluator (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:387-397, release-0.1.155-1-gad54c7a55 as docs/backend-port.md pins it) checks only the start: no value at index < 0 or index >= L, dest at N = 0 whatever the index, and a value otherwise. At this entry's point that coincides with the reading description. Past the end (0 <= index < L, index + N > L) it also keeps a value, where the reason states none. Evidence, not basis."
+text = "KEVM's memory write WS [ START := WS' ] is replaceAtBytes(padRightBytes(WS, START +Int lengthBytes(WS'), 0), START, WS') (evm-types.md:329 at KEVM 5dd05ea7, as k-rust's docs/compatibility.md:2193 records it). The padding makes dest exactly START + N long wherever the write grows memory, so every such write is at this entry's point, 0 <= index with index + N = L. Evidence, not basis."
 
 [default]
 parameter = "replaceat-end-bound"
