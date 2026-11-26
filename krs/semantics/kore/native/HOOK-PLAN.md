@@ -388,7 +388,7 @@ Classes and entries, by family:
   - Entries: t355 (concat over overlapping ranges, and lookup and find_range off the domain), t359 (removing an absent range), t360 (patterns refused).
   - Gaps (G9):
     - elementRng at an empty or reversed range;
-    - inclusion's "strict subset";
+    - inclusion's "strict subset": settled by kk:t467-rangemap-inclusion (2026-11-27), inclusion of the keys with their values, the written ranges not counting, true at equal range maps;
     - RANGEMAP.choice, which t451 and t206 name only for Map and Set.
   - "Not supported by other backends" (474) is a backend remark.
 - **RAT (13), P.** The operations are defined by RAT's K rules (rat.md:142-224), with the canonical form at rat.md:89-93. Entries: t239, t240, t242, t358. A host value is a pair of Ints in that canonical form; Rat has no hook and no literal.
@@ -441,7 +441,7 @@ Classes and entries, by family:
 | G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. |
 | G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). Unsettled by kk:t466-string-int-conversions-off-syntax (no-value, signed, rest), with Base2String at a negative integer among its points; Base2String's letter case is one choice for every application, a hypothesis and no reading; whether Base2String writes leading zeros is left unruled. |
 | G8 | MINT.MInt2bytes, MINT.bytes2MInt | Widths other than 256. (MInt's values and literals are t427's.) |
-| G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) |
+| G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) Inclusion settled by kk:t467-rangemap-inclusion: of the keys with their values, true at equal range maps, at Int keys. elementRng and choice remain open. |
 | G10 | BYTES literals; encodeBytes, decodeBytes, bytes2string, string2bytes, bytes2hex; memset at count 0 and below | No stated value of a Bytes `\dv` (t405 (12)); an unknown encoding or invalid input; the letter case. The character-to-byte map of bytes2string and string2bytes: unsettled by kk:t461-bytes-string-char-map (latin1 or rest; utf8 is no reading). memset at count 0 off the range: unsettled by kk:t459-memset-empty-off-range; at a negative count: unsettled by kk:t460-memset-negative-count. |
 | G11 | BUFFER, all four | Which module a KORE text carries, and that the hooks are the in-K rules' operations. |
 | G12 | JSON.json2string, string2json | The spelling; invalid input. |

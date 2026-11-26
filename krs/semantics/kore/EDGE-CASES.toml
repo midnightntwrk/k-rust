@@ -426,6 +426,14 @@ reason = "A declaration entry with no K text of its own. A text applying one of 
 trigger = "Native kore.k gaining the three hooks with an end off their descriptions (a refusal naming the open point in strict mode); then a native control at String2Int(\"abc\") whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, and one at Base2String(-5, 2) where signed (a string starting with -) parts from no-value. A control on Base2String's case asserts only what holds under both cases, as lengthString(Base2String(255, 16)) = 2."
 
 [[edge]]
+id = "t467-rangemap-inclusion"
+subject = "<=RangeMap (RANGEMAP.inclusion, total) at a range inside a larger range of the other map, as ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1): the sentence that keys within equal or overlapping ranges bound to the same value count as equal makes it inclusion of the keys with their values, not of the written range/value pairs, so true; false at a key bound to another value; true at two equal range maps."
+found = "Ticket GGAP-2 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its inclusion point"
+ruling = "kk:t467-rangemap-inclusion"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: RANGEMAP.inclusion is outside its hook list (tools/korek.py:182-187, HOOKS), as is every RANGEMAP hook. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then a native control at ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1) ending in true, which an inclusion of written pairs fails, and at ([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2) ending in false, which an inclusion of key sets alone fails."
+
+[[edge]]
 id = "t453-k-kitem-sort-hooks"
 subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
