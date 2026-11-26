@@ -400,6 +400,7 @@ mod tests {
             contradicted_total: None,
             proposal: None,
             probe: None,
+            readings: Vec::new(),
         };
         let event = Event {
             index: 0,

@@ -798,6 +798,33 @@ pub struct AdaptedLeaf {
     /// that made a mark, on the mark's own leaf of halt `ProbeMark` ([`AdaptedMark::leaf`]); the
     /// leaf's state is the point's observed state.
     pub probe: Option<ProbeEnd>,
+    /// The ids of the readings of KCore's open parameters the leaf's path took
+    /// ([`reading_id`]), as k-rust's leaf lists them (`readings`: sorted, each once): the leaf
+    /// is those readings' answer. kink's requests run in strict mode, which takes none, so the
+    /// list is empty on every run kink requests; it is carried from the result, not assumed, so
+    /// a reader that states what a definition's end rests on (kink-flow `compare`) reads it from
+    /// the run.
+    pub readings: Vec<String>,
+}
+
+/// The id of a reading of a parameter of KCore's registry as a reader cites one,
+/// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
+/// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`).
+///
+/// # Errors
+///
+/// Why it has none: the result names a parameter this build's registry does not hold, so the
+/// result is not of this build's backend.
+pub fn reading_id(reading: &k_rust::backend::ReadingOutput) -> Result<String, String> {
+    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+        .map(|parameter| format!("{}#{}", parameter.entry, reading.reading))
+        .ok_or_else(|| {
+            format!(
+                "a leaf took the reading `{}` of the parameter `{}`, which KCore's registry does \
+                 not hold",
+                reading.reading, reading.parameter
+            )
+        })
 }
 
 impl AdaptedLeaf {
@@ -810,11 +837,18 @@ impl AdaptedLeaf {
         feasibility: LeafFeasibility,
     ) -> Result<Self, ExecutionAdapterFailure> {
         let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
+        let readings = leaf
+            .readings
+            .iter()
+            .map(reading_id)
+            .collect::<Result<_, _>>()
+            .map_err(ExecutionAdapterFailure::Backend)?;
         Ok(Self {
             halt,
             feasibility,
             proposal,
             probe: None,
+            readings,
             undefined_rule: UndefinedStepRule::of(halt, leaf.rule_id, leaf.rule_label),
             contradicted_total: leaf.contradicted_total,
             cause: leaf.cause,
@@ -3624,6 +3658,25 @@ mod tests {
 
     use k_rust::kore::ast::Symbol;
 
+    /// A leaf's reading is cited by its parameter's catalogue entry and the reading, and a
+    /// parameter the registry does not hold is no reading of this build's backend.
+    #[test]
+    fn a_reading_is_cited_by_its_entry_and_reading() {
+        let reading = |parameter: &str, reading: &str| k_rust::backend::ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        assert_eq!(
+            reading_id(&reading("hookless-token-literal", "distinct-elements")),
+            Ok("kk:t440-hookless-token-dv#distinct-elements".to_owned())
+        );
+        assert_eq!(
+            reading_id(&reading("start-counter", "initializer-value")),
+            Ok("kk:t439-kompiled-start#initializer-value".to_owned())
+        );
+        assert!(reading_id(&reading("no-such-parameter", "x")).is_err());
+    }
+
     /// A run's watchdog expires once its budget has passed on its clock: the time this thread
     /// spends off it extends the deadline and never fires it, and time on it does.
     #[test]
@@ -5275,6 +5328,7 @@ mod tests {
                     contradicted_total: None,
                     proposal: None,
                     probe: None,
+                    readings: Vec::new(),
                 })
                 .collect(),
             effects: Vec::new(),

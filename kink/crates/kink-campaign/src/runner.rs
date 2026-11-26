@@ -400,6 +400,13 @@ pub struct TestEvidence {
     /// two paths can reach one end each way. Empty for a run without a stop. Read by no
     /// comparison, fold, status or score, and not encoded in the campaign report.
     pub stop_ends: BTreeSet<Pattern>,
+    /// For each end of [`Self::ends`] whose paths took readings of KCore's open parameters, their
+    /// ids (kink-native `AdaptedLeaf::readings`): the readings of every leaf whose path reached
+    /// the end, each once. An end no reading led to has no entry, so a run that took none, every
+    /// strict-mode run, has an empty map. Evidence for a reader of what an end rests on (kink-flow
+    /// `compare`, which states the definition's side's readings beside a difference); read by no
+    /// comparison, fold, status or score, and not encoded in the campaign report.
+    pub end_readings: BTreeMap<Pattern, BTreeSet<String>>,
     /// For each pattern slot (by its index in the test's oracles), the terms its relation
     /// decisions read ([`ReadTerms`]): the payloads, bound values and assumptions of every
     /// relation the side's own decider decided other than by syntactic identity, and of every
@@ -1877,6 +1884,7 @@ impl<'v> BaselineSession<'v> {
                         undefined_steps: false,
                         one_sided_ends: BTreeSet::new(),
                         stop_ends: BTreeSet::new(),
+                        end_readings: BTreeMap::new(),
                         payloads: BTreeMap::new(),
                     },
                     (**cache).clone(),
@@ -2217,6 +2225,7 @@ pub fn run_mutant_alone(
                 undefined_steps: false,
                 one_sided_ends: BTreeSet::new(),
                 stop_ends: BTreeSet::new(),
+                end_readings: BTreeMap::new(),
                 payloads: BTreeMap::new(),
             };
             if validate_test_initial_state(&mut mutant_runtime.backend, &test.initial_state)
@@ -4192,6 +4201,7 @@ fn run_tests(
                     undefined_steps: false,
                     one_sided_ends: BTreeSet::new(),
                     stop_ends: BTreeSet::new(),
+                    end_readings: BTreeMap::new(),
                     payloads: BTreeMap::new(),
                 },
                 RunCache::default(),
@@ -5629,6 +5639,7 @@ impl Runtime {
         }
         let mut ends = BTreeSet::new();
         let mut stop_ends = BTreeSet::new();
+        let mut end_readings: BTreeMap<Pattern, BTreeSet<String>> = BTreeMap::new();
         let mut undefined_steps = false;
         // Whether a complete path of the run ended in a semantic crash ([`crate::observation`]:
         // a prefix program's admission reads it under its slots' crash policies).
@@ -5785,6 +5796,13 @@ impl Runtime {
                                     keys.iter().position(|other| other == key)
                                 })
                                 .collect();
+                            // Each leaf's readings by its key, which names its paths.
+                            let readings = execution
+                                .leaves()
+                                .iter()
+                                .zip(&keys)
+                                .map(|(leaf, key)| (key.clone(), &leaf.readings))
+                                .collect::<BTreeMap<_, _>>();
                             let stopped = execution
                                 .leaves()
                                 .iter()
@@ -5806,6 +5824,22 @@ impl Runtime {
                                 // reports that a path took one.
                                 undefined_steps |= path.stop == PathStop::UndefinedStep;
                                 crashed |= terminal.kind == ExecutionTerminalKind::SemanticCrash;
+                                // The readings of the leaf the path is of; a path no key
+                                // names a leaf of rests on at most every leaf's.
+                                let took = match path
+                                    .path_key
+                                    .as_ref()
+                                    .and_then(|key| readings.get(key))
+                                {
+                                    Some(readings) => readings.iter().collect::<Vec<_>>(),
+                                    None => readings.values().copied().flatten().collect(),
+                                };
+                                if !took.is_empty() {
+                                    end_readings
+                                        .entry(terminal.state.clone())
+                                        .or_default()
+                                        .extend(took.into_iter().cloned());
+                                }
                                 if path.path_key.is_some_and(|key| stopped.contains(&key)) {
                                     stop_ends.insert(terminal.state.clone());
                                 }
@@ -5840,6 +5874,7 @@ impl Runtime {
             undefined_steps,
             one_sided_ends: BTreeSet::new(),
             stop_ends,
+            end_readings,
             payloads: BTreeMap::new(),
         };
         let Some(extent) = extent else {
@@ -7801,6 +7836,7 @@ mod tests {
                             undefined_steps: false,
                             one_sided_ends: BTreeSet::new(),
                             stop_ends: BTreeSet::new(),
+                            end_readings: BTreeMap::new(),
                             payloads: BTreeMap::new(),
                         },
                         Vec::new()
@@ -8269,6 +8305,7 @@ mod tests {
                 undefined_steps: false,
                 one_sided_ends: BTreeSet::new(),
                 stop_ends: BTreeSet::new(),
+                end_readings: BTreeMap::new(),
                 payloads: BTreeMap::new(),
             };
             // The undecided answers the judgement of the pattern slots took are kink's questions
@@ -8510,6 +8547,7 @@ mod tests {
                     undefined_steps: false,
                     one_sided_ends: BTreeSet::new(),
                     stop_ends: BTreeSet::new(),
+                    end_readings: BTreeMap::new(),
                     payloads: BTreeMap::new(),
                 };
                 let sides = |evidence: &TestEvidence| match &evidence.run {

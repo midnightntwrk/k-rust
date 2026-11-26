@@ -1242,12 +1242,16 @@ impl<'a> BaselineRunner<'a> {
                     baseline: Some(baseline_row(evidence)),
                     final_configuration: None,
                     ends: final_ends(&evidence.run).map(|ends| {
-                        if self.stop.is_none() {
+                        let summaries = if self.stop.is_none() {
                             self.end_reader().summaries(ends)
                         } else {
                             self.end_reader()
                                 .halted_summaries(ends, &evidence.stop_ends)
-                        }
+                        };
+                        // What each end rests on, from the run's leaves (`compare`'s definition
+                        // side); a strict run's ends state none.
+                        self.end_reader()
+                            .with_readings(summaries, ends, &evidence.end_readings)
                     }),
                     coverage: run.baseline_coverage.first().cloned(),
                     wall_ms: None,
@@ -3223,6 +3227,7 @@ mod tests {
             undefined_steps: false,
             one_sided_ends: BTreeSet::new(),
             stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
             payloads: BTreeMap::new(),
         };
         ProgramResult {
