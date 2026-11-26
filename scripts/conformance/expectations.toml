@@ -109,8 +109,13 @@ meaning = "The reference frontend refuses, under every backend, an equation whos
 
 [[category]]
 id = "nonexecutable-equation-order-open"
-decided_by = "kcore/open-points.toml parameter equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise); docs/compatibility.md#anywhere-rules, the paragraphs on an owise equation's premise and on a non-executable equation beside siblings that are not owise"
-meaning = "An `owise` equation applies where a `non-executable` equation of its function that its premise does not name may apply. Whether that equation takes part in the order of the function's equations is undecided in KCore's registry (equation-nonexecutable-beside-owise, kk:t214-eq-nonexec-owise), so krust stops the run at that step in both modes, taking no reading of it, and prints no configuration. The non-executable equation is a written axiom of the definition, so the reference's answer, which leaves it out of the order, is evidence about the reference and not the text's meaning. Re-classify this category when the registry gives the parameter a default: default mode then runs these steps, and if the default is in-order (f(2) = 102 where the reference gives 0), the default-mode rows are a named deviation from the reference, which drops a written axiom, not a regression."
+decided_by = "docs/compatibility.md#anywhere-rules"
+meaning = "Decided by kcore/open-points.toml parameter equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise) and the paragraphs of docs/compatibility.md#anywhere-rules on an owise equation's premise and on a non-executable equation beside siblings that are not owise. An `owise` equation applies where a `non-executable` equation of its function that its premise does not name may apply. Whether that equation takes part in the order of the function's equations is undecided in KCore's registry (equation-nonexecutable-beside-owise, kk:t214-eq-nonexec-owise), so krust stops the run at that step in both modes, taking no reading of it, and prints no configuration. The non-executable equation is a written axiom of the definition, so the reference's answer, which leaves it out of the order, is evidence about the reference and not the text's meaning. Re-classify this category when the registry gives the parameter a default: default mode then runs these steps, and if the default is in-order (f(2) = 102 where the reference gives 0), the default-mode rows are a named deviation from the reference, which drops a written axiom, not a regression."
+
+[[category]]
+id = "list-off-range-strict-open"
+decided_by = "docs/compatibility.md#backend-scope"
+meaning = "Decided by kcore/open-points.toml parameter list-off-range (kk:t356-list-off-range, decided, default no-value) and the paragraph of docs/compatibility.md#backend-scope on the three parameters at hooks' points. A step that depends on a `LIST` operation past the end of its list depends on the open point list-off-range: K's text states neither a value nor its absence there. The registry decides it (default `no-value`), so a default-mode run takes that reading, records it and warns, but the conformance gate runs strictly (`KRUST_READING_MODE=strict`), and a strict run stops at the step, the `open(list-off-range)` halt, taking no reading of it and printing no configuration. The reference's answer is the `no-value` reading's. A default-mode run matches it."
 
 [[case]]
 name = "amb-rew"
@@ -1731,7 +1736,10 @@ accepted_basis = "Compilation and all four list-set programs match the pinned co
 baseline_verdict = "krust-error"
 baseline_stage = "krun"
 exclusion = ""
-reason = "The accepted measurement matches after rejecting impossible LIST.update results; see accepted_basis for the permanent regressions. The earlier execution error used an internal Term debug rendering."
+reason = "The accepted measurement matches after rejecting impossible LIST.update results; see accepted_basis for the permanent regressions. The earlier execution error used an internal Term debug rendering. 01.test stops at a step depending on list-off-range under strict readings (step exclusion below)."
+step_exclusions = [
+  { test = "01.test", exclusion = "list-off-range-strict-open", reason = "l(0, 1) against ListItem(0) ListItem(1) ListItem(2): the pattern _[0 <- 1] is the update of no list at one of its indices, since the element at 0 is 0, not 1. Only an empty base list remains, whose update at 0 is past its end, the open point list-off-range. So refuting the match rests on the reading no-value, and a strict run stops at the step with open(list-off-range), taking no reading of it. A default-mode run takes no-value, records it and stays stuck, the expected output. The accepted floor went stale with the hook-silent-points land (G9): before it, a strict run had silently read LIST.update's outside-domain class there." },
+]
 
 [[case]]
 name = "llvm-kompile-type"
