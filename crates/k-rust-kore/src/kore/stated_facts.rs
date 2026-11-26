@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::ast::{Definition, Pattern, Sentence, Variable, VariableKind};
+use super::ast::{Definition, Module, Pattern, Sentence, Variable, VariableKind};
 use super::errata::{Declarations, matching_in};
 use super::query::{attribute, sentence_attributes};
 
@@ -271,9 +271,22 @@ pub fn stated_facts(definition: &Definition, module: &str) -> StatedFacts {
         );
     }
     let declarations = Declarations::indexed(definition);
+    stated_facts_of(&declarations, reached.into_iter().map(|name| modules[name])).0
+}
+
+/// The facts the sentences of `modules` state, read against `declarations`' definition, with
+/// the position of every sentence read as a fact: its module's name and its index among that
+/// module's sentences. A reader that also classifies the sentences (the backend's load) takes
+/// those positions as read, so no sentence is both a fact and something else.
+#[must_use]
+pub fn stated_facts_of<'m>(
+    declarations: &Declarations<'_>,
+    modules: impl IntoIterator<Item = &'m Module>,
+) -> (StatedFacts, Vec<(&'m str, usize)>) {
     let mut facts = StatedFacts::default();
-    for name in reached {
-        for sentence in &modules[name].sentences {
+    let mut read = Vec::new();
+    for module in modules {
+        for (index, sentence) in module.sentences.iter().enumerate() {
             match sentence {
                 Sentence::SymbolDeclaration {
                     symbol,
@@ -286,12 +299,13 @@ pub fn stated_facts(definition: &Definition, module: &str) -> StatedFacts {
                     facts.nullary.insert(symbol.name.clone());
                 }
                 _ => {
-                    if let Some(fact) = stated_fact(&declarations, sentence) {
+                    if let Some(fact) = stated_fact(declarations, sentence) {
                         facts.record(fact);
+                        read.push((module.name.as_str(), index));
                     }
                 }
             }
         }
     }
-    facts
+    (facts, read)
 }
