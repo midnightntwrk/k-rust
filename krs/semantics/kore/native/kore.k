@@ -2982,7 +2982,7 @@ module KORE-NATIVE
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
-  // ================================================================ 9. hooks: the total INT and BOOL hooks (H0, H1)
+  // ================================================================ 9. hooks: the INT and BOOL hooks (H0, H1, H2)
   //
   // native/HOOK-PLAN.md section 4 (a), (b) and (e), slice H1, which widens H0's INT.add (section 3).
   // A right side or the start may write a \dv of a sort declared with the sort hook INT.Int or
@@ -2994,8 +2994,8 @@ module KORE-NATIVE
   // (section 10). A hook or a \dv in an equation's premise or right side stays unsupported
   // (KK-EQ-S1): a hook is applied, and a \dv read as a value, only where Stk is empty, at the start
   // or a right side (ev, below; evOther, section 11), and apply puts the application it evaluates on
-  // Stk before any equation of it is judged. Not read: the partial INT hooks (H2), KEQUAL (H3), and
-  // INT.rand and INT.srand, which are never called (HOOK-PLAN 4 (e)).
+  // Stk before any equation of it is judged. The partial INT hooks (H2) by the same table, guarded
+  // (section 11, "H2"). Not read: INT.powmod (ibid.), KEQUAL (H3), INT.rand and INT.srand (never called).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
   //   - a symbol is the hook H where its declaration carries hook{}("H"), whichever keyword declares
@@ -3141,7 +3141,7 @@ module KORE-NATIVE
                   | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side
                   | ticketHookLhs()   [function, total, symbol(ticketHookLhs)]    // a hooked symbol in a left side
                   | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
-                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol that is no H1 hook
+                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol that is no H1 or H2 hook
                   | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
                   | ticketSide()      [function, total, symbol(ticketSide)]       // another form in a side or the start
                   | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
@@ -3288,9 +3288,9 @@ module KORE-NATIVE
   // The tickets of an H1 hook other than INT.add. INT.add keeps H0's (section 10: ticketAddLit,
   // ticketAddArg, ticketAddEq; ticketAddSig at the gate), so the answers H0 gave stand; the other
   // hooks answer their own (native/TICKETS.toml). The choice reads the hook string whole.
-  syntax String ::= ticketHookLit() [function, total, symbol(ticketHookLit)]   // an H1 hook but INT.add at a \dv with a backslash or no literal
-                  | ticketHookArg() [function, total, symbol(ticketHookArg)]   // an H1 hook but INT.add at a value that is no \dv
-                  | ticketHookEq()  [function, total, symbol(ticketHookEq)]    // an H1 hook but INT.add applied by a sentence of the text
+  syntax String ::= ticketHookLit() [function, total, symbol(ticketHookLit)]   // an H1 or H2 hook but INT.add at a \dv with a backslash or no literal
+                  | ticketHookArg() [function, total, symbol(ticketHookArg)]   // an H1 or H2 hook but INT.add at a value that is no \dv
+                  | ticketHookEq()  [function, total, symbol(ticketHookEq)]    // an H1 or H2 hook but INT.add applied by a sentence of the text
   rule ticketHookLit() => "KK-WAVE0-S2-HOOK-LIT"
   rule ticketHookArg() => "KK-WAVE0-S2-HOOK-ARG"
   rule ticketHookEq()  => "KK-WAVE0-S2-HOOK-EQ"
@@ -3322,7 +3322,7 @@ module KORE-NATIVE
 
   // The table: each total hook of INT and BOOL (HOOK-PLAN 4 (b), the rows marked total), keyed by
   // the hook's whole string, with the sorts K's text states it at: the sort hooks of its argument
-  // sorts' domains and of its result's (domains.md:1120-1129, 1248-1293, 1328-1333).
+  // sorts' domains and of its result's (domains.md:1120-1129, 1248-1293, 1328-1333). H2's rows: "H2".
   syntax HookSig ::= hsig(List, String) [symbol(hsig)]   // the argument sorts' sort hooks, the result's
                    | "noSig"            [symbol(noSig)]
   syntax HookSig ::= hookSig(String) [function, total, symbol(hookSig)]
@@ -3495,5 +3495,116 @@ module KORE-NATIVE
   rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
   rule litMatch(why(A:Answer), _, _) => undecided(A)
   rule litMatch(noWhy, X:DvLit, Y:DvLit) => #if X ==K Y #then matched(.Map) #else apart #fi
+
+  // ---------------------------------------------------------------- H2: partial INT hooks
+  //
+  // native/HOOK-PLAN.md section 4 (b) and (e), slice H2: the INT hooks K's text does not declare
+  // total, each read through H1's table (hookSig, hookValue; section 9's gate, application and
+  // tickets unchanged) and guarded by the domain its entry rules (HOOK-PLAN section 1, rule 2): one
+  // domain predicate per hook, decided before any host call, so that the host's behaviour off the
+  // domain is never read (h2Value applies the host at h2In alone). A predicate answers
+  //   h2In       inside the domain: the operation's value, as the entry states it;
+  //   h2None     where the entry states no value (#False: kk:t31-int-division reason (3)): the
+  //              application denotes nothing, vals(.List) (encodeH), as an argument with no value
+  //              does (hookApp at argNone), and the existing machinery takes over: an empty right
+  //              side (kk:t02-step-successors (3), kk:t03-applied-rule-blocks's fork), an empty start
+  //              (kk:t07-undefined-initial-term), an empty argument (kk:t10-fn-innermost);
+  //   h2Open(T)  at a point an unsettled entry leaves open, its construct ticket T (slice H4's,
+  //              which widens that hook's one predicate and nothing else).
+  // INT.powmod is not read here: krust, the specification's host, gives (-2) ^%Int 3 5 the value 2
+  // where kk:t203-int-powmod states -3, so it keeps its ticket (ticketHook, at the gate).
+  // The domains, each the complement of the points its entry states no value at or leaves open:
+  //   INT.tdiv, tmod, ediv, emod: a divisor not 0 (kk:t31-int-division; divDom);
+  //   INT.shr, shl: N >= 0 (kk:t200-int-shift-log2; shiftDom); INT.log2: X > 0 (t200; log2Dom);
+  //   INT.bitRange: IDX >= 0 and LEN >= 0; INT.signExtendBitRange: IDX >= 0 and LEN >= 1, by the
+  //     equations at domains.md:1438 and 1440, a shift by a negative amount having no value
+  //     (kk:t201-int-bitrange; bitRangeDom, sextDom);
+  //   INT.pow: B >= 0, the integer power (domains.md:1228; what every reading of
+  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled (powDom).
+  // Every other point of a passing signature is in its domain (each predicate's owise rule); a list
+  // of another shape is no passing signature's, and h2Value's owise answers it (hNone).
+
+  // H2: the rows of H1's table (hookSig, hookValue) for the partial INT hooks but INT.powmod
+  // (domains.md:1250-1270, 1304, 1318-1319): each argument and the result at INT.Int; each value
+  // read through its predicate.
+  rule hookSig("INT.pow")                => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.tdiv")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.tmod")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.ediv")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.emod")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.shr")                => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.shl")                => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.log2")               => hsig(ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.bitRange")           => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.signExtendBitRange") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookValue("INT.pow", L)                => h2Value(powDom(L), "INT.pow", L)
+  rule hookValue("INT.tdiv", L)               => h2Value(divDom(L), "INT.tdiv", L)
+  rule hookValue("INT.tmod", L)               => h2Value(divDom(L), "INT.tmod", L)
+  rule hookValue("INT.ediv", L)               => h2Value(divDom(L), "INT.ediv", L)
+  rule hookValue("INT.emod", L)               => h2Value(divDom(L), "INT.emod", L)
+  rule hookValue("INT.shr", L)                => h2Value(shiftDom(L), "INT.shr", L)
+  rule hookValue("INT.shl", L)                => h2Value(shiftDom(L), "INT.shl", L)
+  rule hookValue("INT.log2", L)               => h2Value(log2Dom(L), "INT.log2", L)
+  rule hookValue("INT.bitRange", L)           => h2Value(bitRangeDom(L), "INT.bitRange", L)
+  rule hookValue("INT.signExtendBitRange", L) => h2Value(sextDom(L), "INT.signExtendBitRange", L)
+
+  // The predicates, one per hook (the four of kk:t31-int-division share its one domain, and the two
+  // shifts t200's). Each decides by its arguments' values alone, applying no partial operation.
+  syntax HDom ::= "h2In"         [symbol(h2In)]
+                | "h2None"       [symbol(h2None)]
+                | h2Open(String) [symbol(h2Open)]
+  syntax HDom ::= divDom(List)      [function, total, symbol(divDom)]
+                | shiftDom(List)    [function, total, symbol(shiftDom)]
+                | log2Dom(List)     [function, total, symbol(log2Dom)]
+                | bitRangeDom(List) [function, total, symbol(bitRangeDom)]
+                | sextDom(List)     [function, total, symbol(sextDom)]
+                | powDom(List)      [function, total, symbol(powDom)]
+  // t31: at B = 0 none of the four has a value.
+  rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0
+  rule divDom(_) => h2In [owise]
+  // t200: shifting by a negative quantity has no value.
+  rule shiftDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2None requires N <Int 0
+  rule shiftDom(_) => h2In [owise]
+  // t200: log2Int of zero or a negative number has no value.
+  rule log2Dom(ListItem(hInt(X))) => h2None requires X <=Int 0
+  rule log2Dom(_) => h2In [owise]
+  // t201: (I >>Int IDX) modInt (1 <<Int LEN) has none at IDX < 0 or LEN < 0.
+  rule bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <Int 0
+  rule bitRangeDom(_) => h2In [owise]
+  // t201: the equation at 1440 applies 1 <<Int (LEN -Int 1) too, so none at LEN <= 0.
+  rule sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2None requires IDX <Int 0 orBool LEN <=Int 0
+  rule sextDom(_) => h2In [owise]
+  // t202, unsettled: B < 0 answers its ticket until H4 reads its readings.
+  rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0
+  rule powDom(_) => h2In [owise]
+
+  // The value: the host operation at h2In alone (domains.md's prose and the entries' statements):
+  // /Int and %Int by t-division, divInt and modInt by Euclidean division (t31); >>Int the arithmetic
+  // right shift and <<Int the left shift, log2Int the index of the highest bit set (t200);
+  // bitRangeInt and signExtendBitRangeInt the bits read unsigned and signed (t201); ^Int the power.
+  // h2None is no value, h2Open its ticket.
+  syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
+                | hTicket(String) [symbol(hTicket)]
+  syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
+  rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
+  rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)
+  rule h2Value(h2In, "INT.tmod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A %Int B)
+  rule h2Value(h2In, "INT.ediv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A divInt B)
+  rule h2Value(h2In, "INT.emod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A modInt B)
+  rule h2Value(h2In, "INT.shr", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A >>Int N)
+  rule h2Value(h2In, "INT.shl", ListItem(hInt(A)) ListItem(hInt(N))) => hInt(A <<Int N)
+  rule h2Value(h2In, "INT.log2", ListItem(hInt(X))) => hInt(log2Int(X))
+  rule h2Value(h2In, "INT.bitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(bitRangeInt(I, IDX, LEN))
+  rule h2Value(h2In, "INT.signExtendBitRange", ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => hInt(signExtendBitRangeInt(I, IDX, LEN))
+  rule h2Value(h2None, _, _) => hNoValue
+  rule h2Value(h2Open(T), _, _) => hTicket(T)
+  rule h2Value(_, _, _) => hNone [owise]
+  // encodeH's other cases (section 11): no value is the empty value; a ticket stops the evaluation.
+  rule encodeH(_, hNoValue) => vals(.List)
+  rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
+
+  // The ticket of the unsettled point (native/TICKETS.toml), H4's to lift.
+  syntax String ::= ticketPowNeg() [function, total, symbol(ticketPowNeg)]   // INT.pow at B < 0 (kk:t202-int-pow-negative)
+  rule ticketPowNeg() => "KK-WAVE0-S2-POW-NEG"
 
 endmodule
