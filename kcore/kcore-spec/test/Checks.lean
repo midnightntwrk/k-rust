@@ -1,7 +1,7 @@
 /-
   Checks of KCore, and the axioms of its generic theorems.
   1. The tie, end to end (`Tied k`: parse, `wf`, and `emit` equal to the text up to sentence order)
-     for peano and the probe `f2-examples/prio.kore`, by compiled evaluation (`#guard`, a test:
+     for the probe `f2-examples/prio.kore`, by compiled evaluation (`#guard`, a test:
      nothing proved rests on it). The kernel proofs of the same are the generated packages' ties
      (examples/*/…/Tie.lean).
   2. The data the statements read, on the probe (compiled, a test): `ΓCons` has one refined
@@ -28,7 +28,6 @@ import KcoreSpec.HooksApart
 import KcoreSpec.DetSound
 import KcoreSpec.LazySound
 import KcoreSpec.FnExclusive
-import KcoreSpec.Kore.Subject
 import KcoreSpec.Kore.Import
 import KcoreSpec.ModelKindsWitness
 import KcoreSpec.ModelItesWitness
@@ -46,9 +45,7 @@ kore_definition prioKore from "f2-examples/prio.kore"
 
 /-! ## 1. The tie (compiled) -/
 
-#guard decide (Tied KoreAML.Peano.kore)
 #guard decide (Tied prioKore)
-#guard (Parse.parse KoreAML.Peano.kore).toOption.isSome
 #guard (Parse.parse prioKore).toOption.map (fun d => d.sem.rules.map (·.prio)) == some [40, 50, 200]
 
 /-! ## 2. The refined Cons-Dist and the priority premise, on the probe (compiled) -/

@@ -2,6 +2,7 @@ id = "t171-substr-empty-range"
 kind = "text"
 subject = 'substrString at startIndex = endIndex, here substrString("abc", 1, 1): an empty range, which the prose names and excludes from the valid indices.'
 retro = ["ST2"]
+rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)", quote = "syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]" }
@@ -10,8 +11,15 @@ kompile = "not-run"
 [ruling]
 status = "unsettled"
 reason = '''
-What is stated. The substring's range includes the character at startIndex and excludes the one at endIndex, [startIndex..endIndex) (domains.md:1751-1752): at (1, 1) that range holds no character. The same sentence says the function is only defined where startIndex < endIndex (1753-1755), which (1, 1) is not. The symbol is total (1758; user_manual.md:546-548), so a value exists.
-Where the readings part: whether the description of the range gives the value at an empty range, or the exclusion leaves it undescribed.'''
+What is stated. The substring's range is [startIndex..endIndex) (domains.md:1751-1752): at (1, 1) that interval holds no index, so the range sentence, read there, gives the empty string. Its words, that the range includes the character at startIndex and excludes the one at endIndex, name one character, b, both ways at (1, 1); since no range both includes and excludes one character, the words hold of no range there, and only the interval gives the value. The prose's second fact says the function is only defined where startIndex < endIndex (1753-1755), which (1, 1) is not. The symbol is total (1758; user_manual.md:546-548), so substrString("abc", 1, 1) is exactly one string: the reading that it has none is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B), and "only defined on" read as having a value would leave the text no model there (kk:t170-substr-invalid-indices (2), (4)).
+Where the readings part: what the second fact does at (1, 1). In t405 (5)'s third use, the use kk:t170-substr-invalid-indices (2) gives it, "only defined on valid indices" says where the prose describes the value. Whether its exclusion of (1, 1) withdraws the range sentence's description there, leaving a value no sentence names, or leaves the description standing, so that the empty range gives the empty string, it does not say. It is the sentence that would choose between the described value and an unnamed one, and it chooses neither.
+The edge empty ranges are decided (2026-11-26). At (0, 0) and at (n, n) of a non-empty string S of length n the library's equations give the empty string under every reading. The premises:
+  - occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i). findString gives the first occurrence from an index (1763-1765), so findString(S, S, 0) = 0;
+  - replaceFirst replaces exactly one occurrence, the first (1843-1845), and is hooked STRING.replaceFirst and total (1854): the first occurrence of S in S is the whole of S, so replaceFirst(S, S, "c") = "c";
+  - its equation (1901-1903), whose requires findString(S, S, 0) >= 0 holds, states replaceFirst(S, S, "c") = substrString(S, 0, 0) +String "c" +String substrString(S, n, n);
+  - +String concatenates two strings (1721, 1725), and substrString is total, so each of the two substrings is one string.
+  So x +String "c" +String y = "c" for x = substrString(S, 0, 0) and y = substrString(S, n, n), and both are the empty string. No library equation reaches an empty range inside the string: each applies substrString from 0 or up to the length (1891, 1893, 1898, 1901-1903, 1911-1913). So the readings part only at an empty range at 0 < k < n, as (1, 1) of "abc", and rest is stated there.
+  At the KORE level. The derivation uses only K's text: the written equation, the prose of the hooked operations STRING.find, STRING.replaceFirst and STRING.concat, and substrString's declaration. The operation a symbol hooked STRING.substr has is what K's text states of it, the library's own sentences included (kk:t405-hook-attribute A, reason (4)); this equation is such a sentence, and it applies substrString. So the empty string at (0, 0) and (n, n) of a non-empty string is STRING.substr's value there, which the hook attribute carries, and in a text that writes the equation it also follows from that written sentence with the hook values of STRING.find, STRING.replaceFirst and STRING.concat and substrString's functional axiom.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -28,6 +36,40 @@ source = "manual"
 locator = "docs/user_manual.md:546-548 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to"
 
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1843-1845 (K 7.1.337)"
+quote = '''The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1854 (K 7.1.337)"
+quote = '''  syntax String ::= "replaceFirst" "(" haystack: String "," needle: String "," replacement: String ")"    [function, total, hook(STRING.replaceFirst)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1901-1903 (K 7.1.337)"
+quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:String) => substrString(Source, 0, findString(Source, ToReplace, 0))
+                +String Replacement +String substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source))
+                requires findString(Source, ToReplace, 0) >=Int 0'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1721 (K 7.1.337)"
+quote = "You can concatenate two strings in O(N) time. For successive concatenation"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1725 (K 7.1.337)"
+quote = '''  syntax String ::= String "+String" String    [function, total, left, hook(STRING.concat)]'''
+
 [[reading]]
 name = "empty-range"
 statement = "The range sentence gives the value: an empty range is the empty string."
@@ -36,6 +78,6 @@ consequence = 'Every empty range of every string gives "".'
 
 [[reading]]
 name = "rest"
-statement = "Only the valid indices are described: at startIndex = endIndex a value exists (substrString is total) and is not given, and in each interpretation it is some string."
+statement = '''Only the valid indices are described by the prose. At an empty range inside the string, as (1, 1) of "abc", a value exists (substrString is total) and is not given; in each interpretation it is some string. At (0, 0) and (n, n) of a non-empty string of length n the library's equations give the empty string under this reading too.'''
 answer = 'substrString("abc", 1, 1) is the string each interpretation gives, "" or another, not named'
 consequence = "As at the other points off the valid indices (kk:t170-substr-invalid-indices)."

@@ -15,5 +15,15 @@ print(e[0]["definition_kore_sha256"] if len(e)==1 else "")' "$toml" "$id")
   if [ -z "$want" ]; then echo "fixture kk-$id: no single kompiled.toml entry"; rc=1
   elif [ "$want" != "$have" ]; then echo "fixture kk-$id differs from kompiled.toml ($have, pinned $want)"; rc=1; fi
 done
-[ $rc = 0 ] && echo "kk fixtures: all match kompiled.toml"
+# The native kore.k fixture must be byte-identical to the text of record: the one row of
+# krs/semantics/kore/native/kompiled.toml with id "kore-k" (definition_kore_sha256). KRS no longer
+# checks this, so a re-cut of either side fails here.
+ntoml=../../krs/semantics/kore/native/kompiled.toml
+nwant=$(python3 -I -c 'import sys,tomllib
+e=[x for x in tomllib.load(open(sys.argv[1],"rb"))["entry"] if x["id"]=="kore-k"]
+print(e[0]["definition_kore_sha256"] if len(e)==1 else "")' "$ntoml")
+nhave=$(sha256sum test/fixtures/kore-k-native/definition.kore | cut -d' ' -f1)
+if [ -z "$nwant" ]; then echo "fixture kore-k-native: no single kore-k row in native/kompiled.toml"; rc=1
+elif [ "$nwant" != "$nhave" ]; then echo "fixture kore-k-native differs from native/kompiled.toml ($nhave, pinned $nwant)"; rc=1; fi
+[ $rc = 0 ] && echo "kk fixtures and kore-k-native: all match their kompiled.toml rows"
 exit $rc

@@ -11,4 +11,4 @@ Compiled file: kompiled/definition.kore
 SHA-256: f4364403d570446bcaeb92da1d475290d0cee2e6f8bc3e8792f19be6393a5b6b
 Bytes: 3070060
 
-krs/semantics/kore/native/kompiled.toml rows this build (key 3058e50c…, definition_kore_sha256 f4364403…), the text of record for kore.k. krs/semantics/kore/kompiled.toml, which pins the kk- series, does not list it, so check-kk.sh does not check this fixture.
+krs/semantics/kore/native/kompiled.toml rows this build (key 3058e50c…, definition_kore_sha256 f4364403…), the text of record for kore.k. krs/semantics/kore/kompiled.toml, which pins the kk- series, does not list it, so check-kk.sh checks this fixture against the native row (id kore-k).
