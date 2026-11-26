@@ -3725,6 +3725,7 @@ module KORE-NATIVE
                | ordThen(Ord, Ord)                        [function, total, symbol(ordThen)]
                | ordRank(Rank, Rank)                      [function, total, symbol(ordRank)]
                | ordStr(String, String)                   [function, total, symbol(ordStr)]
+               | ordStrBy(Bool, Bool)                     [function, total, symbol(ordStrBy)]   // A <String B, B <String A
                | ordInt(Int, Int)                         [function, total, symbol(ordInt)]
                | ordKids(KorePatterns, KorePatterns)      [function, total, symbol(ordKids)]
                | ordSort(KoreSort, KoreSort)              [function, total, symbol(ordSort)]
@@ -3744,9 +3745,11 @@ module KORE-NATIVE
   rule patFields(_, _) => ordStop(ticketUnbuilt()) [owise]
   rule ordThen(ordEq, O:Ord) => O
   rule ordThen(O:Ord, _) => O [owise]
-  rule ordStr(A, B) => ordLt requires A <String B
-  rule ordStr(A, B) => ordGt requires B <String A
-  rule ordStr(_, _) => ordEq [owise]
+  // Dispatched by rule on the two tests, so that no two rules of ordStr overlap.
+  rule ordStr(A, B) => ordStrBy(A <String B, B <String A)
+  rule ordStrBy(true, _) => ordLt
+  rule ordStrBy(false, true) => ordGt
+  rule ordStrBy(false, false) => ordEq
   rule ordInt(I, J) => ordLt requires I <Int J
   rule ordInt(I, J) => ordGt requires J <Int I
   rule ordInt(_, _) => ordEq [owise]
