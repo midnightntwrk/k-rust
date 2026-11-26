@@ -4957,21 +4957,41 @@ fn normalize_injection_equality(
 /// ([`refuse_uncomputed_applications`]), instead of failing with the unsupported-hook error at
 /// once.
 ///
-/// It does when the application denotes a value whatever the arguments and is not an effect:
-/// the symbol is `total`, it is not declared `impure` (K's mark of an effect), and its hook is not
-/// an `IO` operation (K's console and file operations, which this backend performs as effects
-/// whatever the declaration says). Such an application is a value the backend does not compute,
-/// as a result above a size bound is, and an error where the simplifier reaches it bottom-up
-/// would fail a run on a subterm the semantics never consults (`false andBool B` is `false` for
-/// every `B`). A partial hook's application is the error at once: its definedness is unknown
-/// too, and every hook is strict, so even a discarded one would leave its `\ceil` as an undecided
-/// condition the run refuses in the end. An effect is the error at once: left unevaluated, later
-/// steps would run before it. (An operand that `#if`, `andThenBool` or `orElseBool` discards is
-/// never simplified, so neither applies to it; `crate::deferred`.)
-fn defers_uncomputed(definition: &BackendDefinition, symbol: &Symbol, hook: &str) -> bool {
-    symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
-        && !definition.is_impure(&symbol.name)
+/// It does when the application is not an effect, that is the symbol is not declared `impure`
+/// (K's mark of an effect) and its hook is not an `IO` operation (K's console and file
+/// operations, which this backend performs as effects whatever the declaration says), and either:
+///
+/// - the symbol is `total`, whatever the `reason`: the application denotes a value on every
+///   argument, which the backend does not compute, as a result above a size bound is; or
+/// - the `reason` is `NotImplemented`: the hook has no evaluator and the symbol no equation, so
+///   the application of a partial symbol is a term whose value *and* definedness the backend does
+///   not compute. Its `\ceil` is unknown, never taken to hold ([`push_predicate_terms`]).
+///
+/// Leaving such an application unevaluated picks nothing: the term denotes whatever the
+/// application denotes, value or `\bottom`. An error where the simplifier reaches it bottom-up
+/// would instead fail a run, a proof, a load or a probe on a subterm the semantics never
+/// consults (`false andBool B` is `false` for every defined `B`), so only a step whose outcome
+/// depends on the application is refused: a run never decides a condition over one (its value,
+/// or the `\ceil` of a partial one), never ends stuck or final on one, and never takes the
+/// `\ceil` of a partial one as held. A discarded partial operand leaves its `\ceil` as an
+/// obligation (`false andBool B` is `false` under `\ceil(B)`), which is correct; a step whose
+/// decision rests on that obligation is a step that depends on the application.
+///
+/// A partial application whose evaluator exists but rejected its arguments
+/// (`ArgumentOutOfRange`) or did not reduce them is still the error at once; this rule does not
+/// cover it. An effect is the error at once: left unevaluated, later steps would run before it,
+/// and a constraint must never hold one. (An operand that `#if`, `andThenBool` or `orElseBool`
+/// discards is never simplified, so neither applies to it; `crate::deferred`.)
+fn defers_uncomputed(
+    definition: &BackendDefinition,
+    symbol: &Symbol,
+    hook: &str,
+    reason: &UnsupportedHookReason,
+) -> bool {
+    !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
+        && (symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            || matches!(reason, UnsupportedHookReason::NotImplemented))
 }
 
 /// Why a hooked application on constructor-like arguments that neither its evaluator (whose
@@ -5003,9 +5023,9 @@ fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
 }
 
 /// The reason to refuse `term`, a hooked application on constructor-like arguments that term
-/// simplification left unevaluated although its value is determined: a result above a size
-/// bound, or an uncomputed application the backend defers ([`defers_uncomputed`]). `None` for
-/// any other term.
+/// simplification left unevaluated because the backend does not compute it: a result above a
+/// size bound, or an uncomputed application the backend defers ([`defers_uncomputed`]). `None`
+/// for any other term.
 fn uncomputed_refusal(
     definition: &BackendDefinition,
     term: &Term,
@@ -5036,32 +5056,64 @@ fn uncomputed_refusal(
     Ok(
         match uncomputed_reason(outcome, has_equations(definition, term)) {
             Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => Some(reason),
-            Some(reason) if defers_uncomputed(definition, symbol, hook) => Some(reason),
+            Some(reason) if defers_uncomputed(definition, symbol, hook, &reason) => Some(reason),
             _ => None,
         },
     )
 }
 
-/// Fail with the unsupported-hook error of the first application in `term` or `predicates` whose
-/// value is determined but not computed ([`uncomputed_refusal`]): a result above a result size
-/// bound ([`UnsupportedHookReason::ResultTooLarge`]), or an application of a `total` pure hook
-/// that neither an evaluator nor an equation reduced ([`defers_uncomputed`]).
+/// Whether the `\ceil` of `term`, an application [`uncomputed_refusal`] refuses for `reason`,
+/// holds although the backend did not compute it: the application is one of a `total` symbol, or
+/// its evaluator reported a result above a size bound, which it does only where the hook is
+/// defined (`builtin::evaluated_definedness`). The `\ceil` of a partial application with no
+/// evaluator and no equation (`NotImplemented`) is unknown.
+fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
+    matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
+        || matches!(term.kind(), TermKind::Application { symbol, .. }
+            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total))
+}
+
+/// What a run reads of a term that a condition or a state carries: its value, or only its
+/// definedness (the subject of a deferred `Predicate::Defined` atom).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CarriedRead {
+    Value,
+    Definedness,
+}
+
+/// Fail with the unsupported-hook error of the first application in `term` or `predicates` that
+/// a run would read although the backend did not compute it ([`uncomputed_refusal`]): a result
+/// above a result size bound ([`UnsupportedHookReason::ResultTooLarge`]), an application of a
+/// `total` pure hook that neither an evaluator nor an equation reduced, or an application of a
+/// partial pure hook with no evaluator and no equation (`NotImplemented`; [`defers_uncomputed`]).
 ///
 /// Term simplification leaves such an application unevaluated without an error, so that a
 /// subterm the simplification discards (`false andBool B`) neither costs nor fails anything,
-/// and a state may carry one through steps that do not depend on its value. Its value is
-/// determined but not computed, though, so a rule condition over it that the solver cannot
-/// decide would let rules fire whose conditions are false (a branch the semantics does not
-/// have), and a final configuration holding it would read as the semantics' answer. A rule
-/// attempt checks the conditions it would carry (`rewrite::apply`), a search-pattern match the
-/// condition it would report (`search`), and a step that finds the state stuck checks the state
-/// (`rewrite::stuck`); each halts the state with the error. A condition the solver decided is not
-/// carried and so never reaches this check.
+/// and a state may carry one through steps that do not depend on it. Leaving it unevaluated
+/// picks nothing, but a run that branched or ended on it would: a rule condition over it that
+/// the solver cannot decide would let rules fire whose conditions are false (a branch the
+/// semantics does not have), and a final configuration holding it would read as the semantics'
+/// answer. A rule attempt checks the conditions it would carry (`rewrite::apply`), a
+/// search-pattern match the condition it would report (`search`), and a step that finds the
+/// state stuck checks the state (`rewrite::stuck`); each halts the state with the error, which
+/// names the hook. A condition the solver decided is not carried and so never reaches this
+/// check.
 ///
-/// The `\ceil` of such an application is not a use of its value: it holds (an evaluator reports
-/// a size bound only where the hook is defined, `builtin::evaluated_definedness`, and the other
-/// kind is `total`), and term simplification leaves it as the obligation of a discarded partial
-/// subterm (`false andBool (2 ^Int N >Int 0)` is `false` under `\ceil(2 ^Int N)`).
+/// What a condition reads of a term decides whether it uses such an application:
+///
+/// - The `\ceil` of an application whose `\ceil` holds ([`uncomputed_ceil_holds`]: a `total`
+///   symbol, or a result above a size bound, which an evaluator reports only where the hook is
+///   defined) is not a use of it, and term simplification leaves it as the obligation of a
+///   discarded partial subterm (`false andBool (2 ^Int N >Int 0)` is `false` under
+///   `\ceil(2 ^Int N)`). That `\ceil` still reads its arguments' definedness, which is
+///   scanned as a deferred atom's subject is (`\ceil(lengthBytes(M))` rests on `\ceil(M)`).
+/// - The `\ceil` of a partial application with no evaluator and no equation is unknown, and
+///   never taken to hold: a carried `\ceil` (or its negation, the remainder of a split on it) is
+///   a decision resting on what the backend did not compute, and is refused. So is a deferred
+///   `Predicate::Defined` atom whose subject holds one: every application is strict, so the
+///   atom's truth rests on that application's `\ceil`. The atom reads nothing else of its
+///   subject, so an application whose `\ceil` holds is not refused there.
+/// - Every other term a condition or a state holds is read for its value.
 ///
 /// Only subterms that are not `evaluated` are visited: an `evaluated` term is built from
 /// constructors and domain values, or is certified a normal form, and neither holds such an
@@ -5072,15 +5124,20 @@ pub(crate) fn refuse_uncomputed_applications(
     predicates: &[Predicate],
 ) -> Stoppable<Result<(), SimplificationError>> {
     let scan = || -> SimplifyResult<()> {
-        let mut pending = term.into_iter().cloned().collect::<Vec<_>>();
+        let mut pending = term
+            .into_iter()
+            .map(|term| (term.clone(), CarriedRead::Value))
+            .collect::<Vec<_>>();
         for predicate in predicates {
             push_predicate_terms(definition, predicate, &mut pending)?;
         }
-        while let Some(term) = pending.pop() {
+        while let Some((term, read)) = pending.pop() {
             if term.attributes().evaluated {
                 continue;
             }
-            if let Some(reason) = uncomputed_refusal(definition, &term)? {
+            if let Some(reason) = uncomputed_refusal(definition, &term)?
+                && (read == CarriedRead::Value || !uncomputed_ceil_holds(&term, &reason))
+            {
                 let TermKind::Application { symbol, .. } = term.kind() else {
                     unreachable!("only a hooked application is refused");
                 };
@@ -5098,11 +5155,12 @@ pub(crate) fn refuse_uncomputed_applications(
                 .into());
             }
             // An `evaluated` child is skipped as its parent is: a collection's are passed over
-            // through its trees' summaries.
+            // through its trees' summaries. Every application is strict, so a child of a term
+            // read for its definedness is read for its definedness too.
             pending.extend(
                 crate::term::children_lacking(term.kind(), crate::term::Flag::Evaluated)
                     .into_iter()
-                    .cloned(),
+                    .map(|child| (child.clone(), read)),
             );
         }
         Ok(())
@@ -5110,13 +5168,15 @@ pub(crate) fn refuse_uncomputed_applications(
     scan().layered()
 }
 
-/// Push the terms `predicate` carries onto `pending`, except the term of a `\ceil` that is itself
-/// an application whose `\ceil` holds although its value is not computed: one above a result
-/// size bound, or one of a `total` symbol.
+/// Push the terms `predicate` carries onto `pending`, with what the predicate reads of each
+/// ([`refuse_uncomputed_applications`]): every term for its value, except two read for their
+/// definedness alone: the term of a `\ceil` that is itself an application whose `\ceil` holds
+/// wherever its arguments are defined (one above a result size bound, one of a `total` symbol,
+/// or a hook the evaluator defines there), and the subject of a deferred atom.
 fn push_predicate_terms(
     definition: &BackendDefinition,
     predicate: &Predicate,
-    pending: &mut Vec<Term>,
+    pending: &mut Vec<(Term, CarriedRead)>,
 ) -> SimplifyResult<()> {
     match predicate {
         Predicate::Ceil(term) => {
@@ -5127,7 +5187,11 @@ fn push_predicate_terms(
                     .map_err(SimplificationError::of_builtin)?
                     != HookDefinedness::Defined
             {
-                pending.push(term.clone());
+                pending.push((term.clone(), CarriedRead::Value));
+            } else {
+                // The application's own `\ceil` holds where its arguments are defined, and every
+                // application is strict: the `\ceil` still reads its arguments' definedness.
+                pending.push((term.clone(), CarriedRead::Definedness));
             }
         }
         Predicate::Not(inner) | Predicate::Exists(_, inner) | Predicate::Forall(_, inner) => {
@@ -5143,15 +5207,18 @@ fn push_predicate_terms(
             push_predicate_terms(definition, right, pending)?;
         }
         // A deferred atom states only the definedness of an operand that is not evaluated: no
-        // value of any part of it is used.
-        Predicate::Defined(_) => {}
+        // value of any part of it is used, but its truth rests on the `\ceil` of every
+        // application in it.
+        Predicate::Defined(term) => pending.push((term.clone(), CarriedRead::Definedness)),
         Predicate::True
         | Predicate::False
         | Predicate::Term(_)
         | Predicate::Equals(..)
         | Predicate::Floor(_)
         | Predicate::In(..)
-        | Predicate::Absent(_) => predicate.visit_terms(&mut |term| pending.push(term.clone())),
+        | Predicate::Absent(_) => {
+            predicate.visit_terms(&mut |term| pending.push((term.clone(), CarriedRead::Value)));
+        }
     }
     Ok(())
 }
@@ -9569,14 +9636,16 @@ fn root_unrewritten(
             .all(|argument| argument.attributes().constructor_like)
         {
             let has_equations = has_equations(definition, term);
-            // The application denotes a value the backend does not compute, and stays as that
-            // unevaluated application, with a warning: a value the definition leaves open (no
-            // implementation could compute it), one above a result size bound (a resource limit,
-            // not a gap to fix), or one of a `total` pure hook neither an evaluator nor an
-            // equation reduced (`defers_uncomputed`). Arguments are simplified bottom-up whether
-            // or not their values are used, so an error here would fail a run on a subterm the
-            // semantics never consults (`false andBool B` is `false` for every `B`). A run never
-            // decides a condition over the last two kinds, nor ends stuck on them; see
+            // The backend does not compute the application, which stays as that unevaluated
+            // application, with a warning: a value the definition leaves open (no implementation
+            // could compute it), one above a result size bound (a resource limit, not a gap to
+            // fix), one of a `total` pure hook neither an evaluator nor an equation reduced, or a
+            // partial pure hook's with no evaluator and no equation, whose definedness is unknown
+            // too (`defers_uncomputed`). Arguments are simplified bottom-up whether or not their
+            // values are used, so an error here would fail a run, a proof, a load or a probe on a
+            // subterm the semantics never consults (`false andBool B` is `false` for every
+            // defined `B`). A run never decides a condition over the last three kinds (a partial
+            // one's `\ceil` included), nor ends stuck on them; see
             // `refuse_uncomputed_applications`. Any other uncomputed application is the error.
             let unevaluated = |reason| {
                 diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated {
@@ -9596,7 +9665,7 @@ fn root_unrewritten(
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
                         unevaluated(reason)
                     }
-                    Some(reason) if defers_uncomputed(definition, symbol, hook) => {
+                    Some(reason) if defers_uncomputed(definition, symbol, hook, &reason) => {
                         builtin_supported = false;
                         unevaluated(reason)
                     }

@@ -95,6 +95,8 @@ mod term_order;
 mod text_validity;
 #[path = "backend/unification.rs"]
 mod unification;
+#[path = "backend/unimplemented_partial_hooks.rs"]
+mod unimplemented_partial_hooks;
 #[path = "backend/unspecified_oracle.rs"]
 mod unspecified_oracle;
 #[path = "backend/value_contract.rs"]

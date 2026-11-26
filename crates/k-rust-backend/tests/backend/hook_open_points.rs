@@ -2,10 +2,12 @@
 //!
 //! A hook with no evaluator (`LIST.fill`, `STRING.replace`, `BYTES.memset`, the `RANGEMAP`
 //! hooks) is a partial function with no equation: a step whose result holds one of its
-//! applications on values takes its successor under `⌈f(a)⌉` and keeps a trivial leaf under
-//! `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range for `fillList`,
+//! applications on a symbolic operand takes its successor under `⌈f(a)⌉` and keeps a trivial
+//! leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range for `fillList`,
 //! kk:t175-replace-negative-count, kk:t179-memset-bounds and kk:t355-rangemap-off-domain are
-//! never read there).
+//! never read there). On values the application is a term whose value and definedness the
+//! backend does not compute: that split would rest on its unknown `⌈f(a)⌉`, so the step is the
+//! unsupported-hook refusal instead.
 
 use std::sync::Arc;
 
@@ -157,9 +159,14 @@ fn run(
 }
 
 /// The run from `go()` of `go() => wrap(application)`, `application` a hook's application to
-/// values, stops before the step in both reading modes: the hook has no evaluator, and a hooked
-/// application on values that it cannot evaluate is the unsupported-hook refusal of `hook` (the
-/// first such application the step's result holds). No reading is taken.
+/// values, stops before the step in both reading modes: the hook has no evaluator, so the
+/// application's value and definedness are not computed, and the step, whose result's
+/// definedness rests on that application's `\ceil`, is the unsupported-hook refusal of `hook`
+/// (the first such application the step's carried conditions hold). No reading is taken.
+///
+/// (Moved cause, same outcome: the simplification of the step's result was the refusal at once;
+/// it now leaves the application unevaluated, and the attempt refuses the `\ceil` it would carry,
+/// `simplify::refuse_uncomputed_applications`.)
 fn assert_refused(wrap: &str, application: &str, hook: &str) {
     let definition = definition(&go("go{}()", wrap, application));
     for mode in MODES {
@@ -1601,7 +1608,9 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
 /// registry, kk:t447-replaceat-memset-negative-start (`replaceAtBytes(abc, -1, xy)`) and
 /// kk:t448-replaceat-empty-off-range (`replaceAtBytes(abc, -1, "")`, `replaceAtBytes(abc, 4, "")`),
 /// are refused before the step in both modes, the refusal naming the entry, and no reading is
-/// taken; so is `BYTES.replaceAtMInt`, which has no evaluator. At `N >= 1` an end past the length
+/// taken; so is `BYTES.replaceAtMInt`, which has no evaluator, because the step's result rests on
+/// the `\ceil` of an application whose definedness the backend does not compute (moved cause,
+/// same outcome: its simplification was the refusal at once). At `N >= 1` an end past the length
 /// has no value in both modes, taking no reading: the step has no successor.
 #[test]
 fn a_replacement_in_an_unregistered_region_is_refused_in_both_modes() {

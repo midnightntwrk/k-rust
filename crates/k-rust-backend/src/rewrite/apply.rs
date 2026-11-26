@@ -26,8 +26,9 @@
 //! re-entering once per split with an empty or strictly shorter remainder (recursion depth <=
 //! |remainder| + 1, below the one re-entry with the rule renamed apart from the subject); up to
 //! three SMT calls per attempt. An attempt that applies has the conditions it adds scanned once for
-//! an application above a result size bound (`refuse_carried_uncomputed_applications`),
-//! visiting only their unevaluated subterms. `Counter::RewriteRuleAttempts`,
+//! an application the backend does not compute (`refuse_carried_uncomputed_applications`), and an
+//! attempt whose match conditions or `requires` the solver could not decide has those scanned
+//! (`undecided_conditions`), visiting only their unevaluated subterms. `Counter::RewriteRuleAttempts`,
 //! `Counter::RewriteMatchFailures`, `Counter::SmtQueries`; O(c) attempts per step for the c
 //! candidates the step hands over.
 
@@ -518,6 +519,27 @@ fn refuse_carried_uncomputed_applications(
         }
     }
     Ok(attempt)
+}
+
+/// How an attempt ends whose `conditions` the solver could not decide (no solver, an unknown, a
+/// condition it cannot translate, or its error), the match conditions' satisfiability (P10) or
+/// the `requires`' validity (P12): `undecided`, unless the conditions carry an application whose
+/// value or definedness the backend does not compute (`simplify::refuse_uncomputed_applications`;
+/// a binding's `\ceil` among the match conditions included). The step's decision then rests on
+/// what the backend left uncomputed, whatever the solver could answer, and the attempt is the
+/// unsupported-hook failure that names the hook, as the same conditions are where the attempt
+/// would carry them ([`refuse_carried_uncomputed_applications`]).
+#[cold]
+fn undecided_conditions(
+    context: RuleContext<'_>,
+    conditions: &[Predicate],
+    undecided: IndeterminateReason,
+) -> PhaseExit {
+    match refuse_uncomputed_applications(context.definition, None, conditions) {
+        Err(stop) => PhaseExit::Stop(stop),
+        Ok(Err(error)) => PhaseExit::Attempt(RuleAttempt::Simplification(error)),
+        Ok(Ok(())) => PhaseExit::Attempt(RuleAttempt::Indeterminate(undecided)),
+    }
 }
 
 /// What every phase of a rule attempt reads and none of them changes.
@@ -1623,8 +1645,9 @@ pub(super) fn untried_instance<'r>(
 }
 
 /// P10: with match conditions present, the path plus the conditions must be satisfiable;
-/// `Unsat` ends the attempt, `Unknown` or a solver error makes it `Indeterminate`, and a stop
-/// ends it with the stop.
+/// `Unsat` ends the attempt, `Unknown` or a solver error makes it `Indeterminate` (or the
+/// unsupported-hook failure where the conditions carry an application the backend does not
+/// compute, `undecided_conditions`), and a stop ends it with the stop.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn narrowing_sat(context: RuleContext<'_>, match_conditions: &[Predicate]) -> Phase<()> {
     if match_conditions.is_empty() {
@@ -1635,18 +1658,22 @@ fn narrowing_sat(context: RuleContext<'_>, match_conditions: &[Predicate]) -> Ph
     match context.solver.is_sat(&narrowed, &Substitution::new())? {
         Ok(Satisfiability::Sat) => Ok(()),
         Ok(Satisfiability::Unsat) => Err(PhaseExit::Attempt(RuleAttempt::NotApplicable)),
-        Ok(Satisfiability::Unknown(reason)) => Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+        Ok(Satisfiability::Unknown(reason)) => Err(undecided_conditions(
+            context,
+            match_conditions,
             IndeterminateReason::Smt {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 error: SmtError::Unknown(reason),
             },
-        ))),
-        Err(error) => Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+        )),
+        Err(error) => Err(undecided_conditions(
+            context,
+            match_conditions,
             IndeterminateReason::Smt {
                 rule_id: context.rule.attributes.unique_id.clone(),
                 error,
             },
-        ))),
+        )),
     }
 }
 
@@ -1776,7 +1803,9 @@ fn simplify_rule_condition(
 }
 
 /// P12: the unclear `requires` are checked for validity (`Valid` empties them, `Refuted` ends
-/// the attempt, solver trouble makes it `Indeterminate`, a stop ends it with the stop); the
+/// the attempt, solver trouble makes it `Indeterminate`, or the unsupported-hook failure where
+/// they carry an application the backend does not compute (`undecided_conditions`), a stop ends it
+/// with the stop); the
 /// applicability is the
 /// existential closure of the match conditions and the unclear `requires`, and an attempt
 /// whose negated applicability is already on the path (alpha-equivalently) ends.
@@ -1815,12 +1844,14 @@ fn validity_and_applicability(
             )) => {}
             Ok(RuleCondition::Indeterminate(ConditionIndeterminacy::NoSolver)) => {
                 condition_verdict(guard, Decided::Undecided(AttemptCause::NoSolver));
-                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+                return Err(undecided_conditions(
+                    context,
+                    &unclear_requires,
                     IndeterminateReason::Requires {
                         rule_id: rule.attributes.unique_id.clone(),
-                        predicates: unclear_requires,
+                        predicates: unclear_requires.clone(),
                     },
-                )));
+                ));
             }
             Ok(RuleCondition::Indeterminate(ConditionIndeterminacy::InconsistentPathCondition)) => {
                 condition_verdict(guard, Decided::Undecided(AttemptCause::InconsistentPath));
@@ -1833,30 +1864,36 @@ fn validity_and_applicability(
             }
             Ok(RuleCondition::Indeterminate(ConditionIndeterminacy::SmtUnknown(reason))) => {
                 condition_verdict(guard, Decided::Undecided(AttemptCause::SolverUnknown));
-                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+                return Err(undecided_conditions(
+                    context,
+                    &unclear_requires,
                     IndeterminateReason::Smt {
                         rule_id: rule.attributes.unique_id.clone(),
                         error: SmtError::Unknown(reason),
                     },
-                )));
+                ));
             }
             Ok(RuleCondition::Indeterminate(ConditionIndeterminacy::Untranslatable(error))) => {
                 condition_verdict(guard, Decided::Undecided(AttemptCause::Untranslatable));
-                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+                return Err(undecided_conditions(
+                    context,
+                    &unclear_requires,
                     IndeterminateReason::Smt {
                         rule_id: rule.attributes.unique_id.clone(),
                         error: SmtError::Translation(error),
                     },
-                )));
+                ));
             }
             Err(error) => {
                 condition_verdict(guard, Decided::Undecided(AttemptCause::SolverError));
-                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+                return Err(undecided_conditions(
+                    context,
+                    &unclear_requires,
                     IndeterminateReason::Smt {
                         rule_id: rule.attributes.unique_id.clone(),
                         error,
                     },
-                )));
+                ));
             }
         }
     }

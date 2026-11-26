@@ -803,17 +803,29 @@ impl SmtSolver for UntranslatableSolver {
     }
 }
 
+/// A partial pure hook with no evaluator and no equation, on constructor-like arguments, is a
+/// term whose value and definedness the backend does not compute: simplification leaves it as
+/// written, with the diagnostic naming the hook and `NotImplemented`, and no error, since no
+/// step depends on it here.
+///
+/// (Moved: it was the unsupported-hook error at once; only an execution step that depends on it
+/// is now refused, `unimplemented_partial_hooks`.)
 #[test]
-fn unimplemented_hook_on_constructor_like_arguments_is_an_error() {
+fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() {
     let definition = definition("");
     let input = term(&definition, r#"missingHook{}(\dv{SortS{}}("value"))"#);
 
-    let error = simplify(&definition, &input, SimplificationOptions::default())
-        .expect_err("a concrete unimplemented hook must halt simplification");
+    let (result, diagnostics) =
+        diagnostic::collect(|| simplify(&definition, &input, SimplificationOptions::default()));
 
-    let message = format!("{error:?}");
-    assert!(message.contains("UnsupportedHook"), "{message}");
-    assert!(message.contains("TEST.missing"), "{message}");
+    assert_eq!(result.expect("no error").term, input);
+    assert_eq!(
+        diagnostics,
+        [BackendDiagnostic::UnsupportedHookUnevaluated {
+            hook: "TEST.missing".to_owned(),
+            reason: UnsupportedHookReason::NotImplemented,
+        }]
+    );
 }
 
 /// A `total` hook whose value the definition does not give on its arguments, such as
@@ -873,9 +885,15 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
 /// A `total` hook without an evaluator or equations denotes a value whatever its arguments, which
 /// this backend does not compute: on constructor-like arguments the application stays
 /// unevaluated with the diagnostic, and a context that does not depend on it simplifies
-/// (`false andBool _` is `false`). An effect is the error at once, so that later steps never run
-/// before it: a symbol declared `impure`, and an `IO` hook whatever its declaration. So is a
-/// partial hook, whose definedness is unknown too (`missingHook`).
+/// (`false andBool _` is `false`). So does a partial pure hook without an evaluator or equations
+/// (`missingHook`), whose definedness the backend does not compute either: the discarded
+/// application leaves its `\ceil` as the result's obligation, never taken to hold. An effect is
+/// the error at once, so that later steps never run before it: a symbol declared `impure`, and an
+/// `IO` hook whatever its declaration.
+///
+/// (Moved: `missingHook` was the error at once too, which failed a context that never consults
+/// its value; an execution step that depends on it is now where it is refused,
+/// `unimplemented_partial_hooks`.)
 #[test]
 fn a_total_pure_hook_without_an_evaluator_stays_unevaluated_and_an_effect_does_not() {
     let definition = definition(
@@ -920,10 +938,26 @@ fn a_total_pure_hook_without_an_evaluator_stays_unevaluated_and_an_effect_does_n
         term(&definition, r#"\dv{SortBool{}}("false")"#)
     );
 
+    let partial = term(&definition, &application("missingHook"));
+    let discarded = term(
+        &definition,
+        &format!(
+            r#"andBool{{}}(\dv{{SortBool{{}}}}("false"), isS{{}}({}))"#,
+            application("missingHook")
+        ),
+    );
+    let (result, _) =
+        diagnostic::collect(|| simplify(&definition, &discarded, SimplificationOptions::default()));
+    let result = result.expect("no error");
+    assert_eq!(
+        result.term,
+        term(&definition, r#"\dv{SortBool{}}("false")"#)
+    );
+    assert_eq!(result.constraints(), [Predicate::Ceil(partial)]);
+
     for (symbol, hook) in [
         ("impureMissing", "TEST.impureMissing"),
         ("ioMissing", "IO.time"),
-        ("missingHook", "TEST.missing"),
     ] {
         let input = term(
             &definition,
