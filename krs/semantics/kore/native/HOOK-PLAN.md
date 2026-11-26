@@ -247,12 +247,12 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | MAP.updateAll `updateMap` | 324 | yes | none | |
 | MAP.removeAll | 333 | yes | none | |
 | MAP.keys | 341 | yes | none | |
-| MAP.keys_list | 349 | | the order | t206 (unsettled) |
+| MAP.keys_list | 349 | | the order | t451 (unsettled) |
 | MAP.in_keys | 357 | yes | none | t91 cites |
-| MAP.values | 365 | | the order; a value two keys share, once or twice | t206 (unsettled) |
+| MAP.values | 365 | | the order; a value two keys share, once or twice | t451 (unsettled) |
 | MAP.size | 373 | yes | none | |
 | MAP.inclusion `<=Map` | 383 | yes | "strict subset" (378-380) at equal maps | none (G4) |
-| MAP.choice | 393 | | which key; the empty map | t206 (unsettled) |
+| MAP.choice | 393 | | which key; the empty map | t451 (which key), t206 (the empty map); both unsettled |
 | SET.Set (sort) | 700 | | the values: finite sets | t34, t405 D |
 | SET.concat `_Set_` | 721 | | an element in common: no value (nilpotent, 706-708); `idem` | t35; c131 (library and cell collection) |
 | SET.unit `.Set` | 729 | yes | none | t34 |
@@ -263,8 +263,8 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | SET.in | 777 | yes | none | t205, t297 cite |
 | SET.inclusion `<=Set` | 786 | yes | "strict subset" at equal sets | t205 |
 | SET.size | 794 | yes | none | |
-| SET.choice | 804 | | which element; the empty set | t206 (unsettled) |
-| SET.set2list (COLLECTIONS) | 1069 | yes | the order | t206 |
+| SET.choice | 804 | | which element; the empty set | t451 (which element), t206 (the empty set); both unsettled |
+| SET.set2list (COLLECTIONS) | 1069 | yes | the order | t451 (unsettled) |
 | SET.list2set (COLLECTIONS) | 1070 | yes | none | |
 | LIST.List (sort) | 914 | | the values: finite sequences | t34, t405 D |
 | LIST.concat `_List_` | 930 | yes | none | t34 |
@@ -290,7 +290,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 ### (d) Host dependency
 - **Collection hooks outside N3's used set.** Whether krust supports each is **E2**. COLLECTIONS's set2list and list2set are not imported at all.
 - **The MInt variants** need MINT on the host (E4).
-- **Choice and order** (MAP.choice, SET.choice, keys_list, values, set2list) are never called for a value. Their points are t206's, so kore.k never takes the host's choice as the meaning.
+- **Choice and order** (MAP.choice, SET.choice, keys_list, values, set2list) are never called for a value. Their points are t451's (which member, the order, values' multiplicity) and t206's (the empty case), so kore.k never takes the host's choice as the meaning.
 
 ### (e) Order and slices
 - **C1.** Values at the library signature whose keys and members are `\dv` literals of a hooked sort (apart by t405 D), with MAP.lookup and MAP.concat. Controls kill it:
@@ -359,7 +359,7 @@ The plan takes the ticket first, then the import, family by family, once E4 is a
 
 **(b) Classes and entries.** All three families are stated-pure.
 - **BYTES (26).**
-  - Rulings by entry: t177 for what a valid index is (which update, get, substr, replaceAt and memset use); t178 for replaceAt; t179 for memset; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
+  - Rulings by entry: t177 for what a valid index is (which update, get, substr, replaceAt and memset use); for replaceAt, t178 (the end bound) and t448 (an empty src off the range); for both replaceAt and memset, t447 (a negative start whose end is a valid index); for memset, t449 (the end bound, settled: the description's value), t450 (v outside -128..127) and t179 (a run that leaves dest); all but t449 unsettled; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
   - t444 rules the unsigned negative of Int2BytesNoLen (a K-rule function, not a hook); t445 leaves bytes2int at `.Bytes` open (readings zero and rest); t180 is settled at a negative length.
   - Gaps (G10): encodeBytes and decodeBytes at an unknown encoding or invalid input (2012-2016); bytes2string and string2bytes, whose character-to-byte mapping is not stated (2089-2096); bytes2hex's letter case; the MInt variants, through G8. The *MInt variants need MINT.
 - **FLOAT (39 + rat2float).** t140-t147, t90, t247, t290, t296, t442 and t141. The per-hook map to those entries is left to the FLOAT slice. Float2Int(NaN) is t296's unnamed value.
@@ -387,7 +387,7 @@ Classes and entries, by family:
   - Gaps (G9):
     - elementRng at an empty or reversed range;
     - inclusion's "strict subset";
-    - RANGEMAP.choice, which t206 names only for Map and Set.
+    - RANGEMAP.choice, which t451 and t206 name only for Map and Set.
   - "Not supported by other backends" (474) is a backend remark.
 - **RAT (13), P.** The operations are defined by RAT's K rules (rat.md:142-224), with the canonical form at rat.md:89-93. Entries: t239, t240, t242, t358. A host value is a pair of Ints in that canonical form; Rat has no hook and no literal.
 - **JSON (2), P.** No entry (G12): JSON2String's spelling and String2JSON at invalid input.
