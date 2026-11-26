@@ -369,6 +369,11 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t440-hookless-token-dv",
         choice: Choice::Default("distinct-elements"),
     },
+    Parameter {
+        name: "replaceat-end-bound",
+        entry: "kk:t178-replaceat-end-bound",
+        choice: Choice::Default("description"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
