@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c39-h1-int-add-02 (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C39-H1-INT-ADD-02"
+argument = '''
+HOOK-PLAN.md section 4 (e)'s smallest control of slice H1. The text: c29-h0-int-add's, with the
+rewrite axiom go => c(plus(\dv{N}("1"), \dv{N}("02"))). N is declared with hook{}("INT.Int") and plus
+with hook{}("INT.add") at (N, N) : N; no name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+(3)).
+The signature passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c29-h0-int-add: the
+theory holds plus(v1, v2) = the sum, one element, at every two values (INT.add's prose,
+domains.md:1238).
+The literals. "1" and "02" are literals of Int, an optional sign and then decimal digits; "02"
+writes 2, its leading zero adding nothing (kk:t405-hook-attribute reason (11)). By [ruling.kore] (3)
+each \dv of them is one element, the integer it writes. So plus(\dv{N}("1"), \dv{N}("02")) is the
+integer 3, one element.
+The step. go is go's left side, and the result c(3) denotes one element by c's one-value axiom, so
+go steps to that element and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)). At c(3)
+the one rule's left side is go, and no c-term is go's element by the apart axiom; so it is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{N}("3")), written in the value's one spelling, Int2String's, with no
+sign and no leading zero (domains.md:1822-1823; README.md, "The interface", (c)). No unsettled entry
+bears: the end is the same in every model.
+'''
+
+[end]
+finals = ['''Lblc{}(\dv{SortN{}}("3"))''']

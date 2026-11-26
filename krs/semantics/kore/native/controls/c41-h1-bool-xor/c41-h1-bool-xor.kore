@@ -1,0 +1,18 @@
+[]
+module C41-H1-BOOL-XOR
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  // xor is BOOL.xor and neg is BOOL.not, by their hooks, at (B, B) : B and (B) : B
+  hooked-symbol Lblxor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.xor")]
+  hooked-symbol Lblneg{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // go steps to c(xor(true, neg(true))), a hook applied at another hook's value
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblxor{}(\dv{SortB{}}("true"), Lblneg{}(\dv{SortB{}}("true"))))) []
+endmodule []

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c44-h1-bool-not-literal (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C44-H1-BOOL-NOT-LITERAL"
+argument = '''
+The text: a sort B declared with hook{}("BOOL.Bool"), constants go and c of one argument at B, the
+one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))), and the rewrite
+axiom go => c(\dv{B}("True")).
+At c's argument. "True" is no literal of Bool: Bool's literals are its two tokens true and false
+(domains.md:1093-1094), and K's text gives a \dv of a Bool sort whose string is neither no
+denotation; the convention states nothing of it (kk:t405-hook-attribute reason (13); [ruling.kore]
+(3)'s sentences at Bool name "true" and "false" only). So no sentence states that \dv{B}("True")
+denotes one element, or any.
+The step. go is go's left side. The result restriction asks that the result c(\dv{B}("True")) denote
+one element (kk:t02-step-successors [ruling.kore] (3)). c's one-value axiom states that c at one
+element is one element; at an argument that may denote none it states nothing, and no other sentence
+says whether \dv{B}("True") denotes an element. So the one-value fact the step needs of the result is
+written nowhere, and no reading of an entry states it (native/HOOK-PLAN.md section 4 (a), "A \dv with
+no literal": the step's answers for a missing fact apply; README.md, "The step", Matching).
+The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
+unstated: kk:t423-unstated-fact-conditional-end (7) rules that such a text has no end of the
+conditioned kind, and no entry rules what it has. No catalogue end is stated for this point, so the
+ticket stands until one is.
+'''
+
+[end]
+unsupported = "KK-WAVE0-L3-UNSTATED"
