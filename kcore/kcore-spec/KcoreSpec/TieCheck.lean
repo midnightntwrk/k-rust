@@ -106,6 +106,30 @@ def detSyms (k : Kore.Definition) : List Sym :=
     decls.all fun d => d.name != regSymNames.getD f "" ||
       (!d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f)
 
+/-- Look up just the declarations of each registry name, sharing one table across the hooks. -/
+def detSymsByName (k : Kore.Definition) : List Sym :=
+  let decls := buckets Spec.SymDecl.name (Spec.symDecls k)
+  (hookSigs.map (·.name)).filter fun f =>
+    (decls.getD (regSymNames.getD f "") []).all fun d =>
+      !d.params.isEmpty && (Spec.hookAttr? d.attrs).bind regHookOf == some f
+
+@[csimp] theorem detSyms_eq_byName : detSyms = detSymsByName := by
+  funext k
+  unfold detSyms detSymsByName
+  dsimp only
+  congr 1
+  funext f
+  rw [bucket_eq_filter]
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.all_eq_true, List.mem_filter, Bool.or_eq_true, bne_iff_ne, beq_iff_eq]
+  constructor
+  · intro h d ⟨hd, he⟩
+    exact (h d hd).resolve_left (not_not_intro he)
+  · intro h d hd
+    by_cases he : d.name = regSymNames.getD f ""
+    · exact .inr (h d ⟨hd, he⟩)
+    · exact .inl he
+
 /-- The detached names of the text `k` under the semantics `c`. -/
 abbrev detNames (k : Kore.Definition) (c : Semantics) : KoreAML.Sym → Prop :=
   DetachedB.names c (detSorts k) (detSyms k)
@@ -610,6 +634,36 @@ theorem witness_isSome : ∀ (G : List (String × List KP)) (q : KP),
         simp only [h1, h2, Bool.false_eq_true, ↓reduceIte, Bool.false_or]
         exact ih
 
+/-- Run the original equality test on the query's ordered candidates. -/
+def IndexedGroup.anyEq (g : IndexedGroup) (q : KP) : Bool :=
+  (g.byMask.getD (key q) []).any (eqK · q)
+
+private theorem anyEq_eq (name : String) (xs : List KP) (q : KP) :
+    (IndexedGroup.mk name xs (buckets key xs)).anyEq q = xs.any (eqK · q) := by
+  rw [IndexedGroup.anyEq, bucket_eq_filter]
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.any_eq_true, List.mem_filter, beq_iff_eq]
+  exact ⟨fun ⟨x, ⟨hx, _⟩, h⟩ => ⟨x, hx, h⟩,
+    fun ⟨x, hx, h⟩ => ⟨x, ⟨hx, key_eq_of_eqK h⟩, h⟩⟩
+
+/-- Family 1 with a mask lookup in each source's equality pass. -/
+def certifyGIdx (I : TieIndex) (q : KP) : Bool :=
+  I.sources.any (·.anyEq q) || I.sources.any (fun g => g.sentences.any (leK · q))
+
+theorem certifyGIdx_eq (G : List (String × List KP)) (q : KP) :
+    certifyGIdx (index G) q = certifyG G q := by
+  simp only [certifyGIdx, index, certifyG, List.any_map, Function.comp_def, anyEq_eq]
+
+/-- First witness, keeping source priority and the equality-before-inclusion choice per source. -/
+def witnessIdx (I : TieIndex) (q : KP) : Option (String × Checker) :=
+  I.sources.findSome? fun g =>
+    if g.anyEq q then some (g.source, .renEq)
+    else if g.sentences.any (leK · q) then some (g.source, .renLe) else none
+
+theorem witnessIdx_eq (G : List (String × List KP)) (q : KP) :
+    witnessIdx (index G) q = witness G q := by
+  simp only [witnessIdx, index, witness, List.findSome?_map, Function.comp_def, anyEq_eq]
+
 /-! ## The constructor items entailed by several sentences (`consEntailed`)
 
 A text states a generator's functionality, injectivity and distinctness, and the coherence of its
@@ -809,6 +863,15 @@ def consIndex (c : Semantics) : ConsIndex :=
 def premiseSources (G : List (String × List KP)) (d : ConsDatum) : Option (List String) :=
   let ws := d.premises.map fun φ => witness G (kp φ)
   if ws.all (·.isSome) then some (ws.filterMap (·.map (·.1))).eraseDups else none
+
+/-- The same premise labels and order, with family 1 sharing the text's index. -/
+def premiseSourcesIdx (I : TieIndex) (d : ConsDatum) : Option (List String) :=
+  let ws := d.premises.map fun φ => witnessIdx I (kp φ)
+  if ws.all (·.isSome) then some (ws.filterMap (·.map (·.1))).eraseDups else none
+
+theorem premiseSourcesIdx_eq (G : List (String × List KP)) (d : ConsDatum) :
+    premiseSourcesIdx (index G) d = premiseSources G d := by
+  simp only [premiseSourcesIdx, premiseSources, witnessIdx_eq]
 
 /-- Read every injection disjunct, in order, up to the written sorted bottom.
 An unrecognized disjunct rejects the whole sentence. -/
