@@ -104,10 +104,10 @@ The rest of the 41 are N3's to list, through the binding. N3's list is over comp
   - `kstring(L)` gives the literal's text;
   - KORE's escapes are decoded (kore-syntax.md:31-77). kore.k decodes none today and answers `unreadNum` at a backslash (kore.k:1051). Int literals need no escape, but `\dv{S}("\x37")` holds the literal 7 (t405 (11)), so a decoder is owed. Until it exists, a backslash in a `\dv` answers a ticket (`KK-WAVE0-S2-ADD-LIT` since H0b; in an Int literal, `intLit`, kore.k:3092);
   - **expectations where kore.k answers such a ticket** (k-rust-a8, H0b Addendum 1; restated at kink's landing 6). Wherever a KORE end is ruled, the program's expectation carries the ruled finals plus an expectation waiver citing the ruling, with the ticket in its ticket field: a `[[waiver]] check = "expectation"` in FLOW.toml whose `reaches` states what kore.k reaches (the ticket's answer), whose `cites` is the ruling's full id and whose `ticket` is the ticket (control c31-h0b-int-escape: `cites = "kk:t405-hook-attribute"`, whose reason (11) rules finals c(42); `ticket = "KK-WAVE0-S2-ADD-LIT"`). The interim `unsupported` end stays the expectation only where no end is ruled yet (c30's "7.0", c32's "");
-  - the decoded string must be a literal of Int: an optional `+` or `-`, then one or more digits (t405 (11)). This is checked before any host call, since `String2Int` off its described domain is unruled (gap G7);
+  - the decoded string must be a literal of Int: an optional `+` or `-`, then one or more digits (t405 (11)). This is checked before any host call, since `String2Int` off its described domain is unsettled (kk:t466-string-int-conversions-off-syntax, gap G7);
   - `String2Int` then gives the value. Its prose states that it reads this syntax (domains.md:1820-1822).
 
-  The way back is `\dv{S}("<Int2String(I)>")`. Int2String writes the sign only when the integer is negative (domains.md:1822-1823), so this is the one spelling kore.k writes for an Int value. S is the result sort of the hooked symbol that produced the value, a sort that passed (2)'s test, so its hook attribute is INT.Int. Writing the token back needs a host function from String to KoreString: `hook(STRING.string2token)` at KoreString, which t405 (A) gives at any token sort. kore.k does not declare it yet (E1). kore.k must build only strings in KoreString's lexical syntax, which keeps kk:t443-hookless-token-beyond-regex's open point out of reach.
+  The way back is `\dv{S}("<Int2String(I)>")`. Int2String writes the sign only when the integer is negative (domains.md:1822-1823). Whether it writes leading zeros is not settled (kk:t466-string-int-conversions-off-syntax (9): readings no-leading-zeros and rest), so kore.k fixes its one spelling for an Int value itself, the numeral without leading zeros, and names that reading where it takes the spelling as Int2String's value; any spelling of one integer is a literal of the same value (t405 [ruling.kore] (3)). S is the result sort of the hooked symbol that produced the value, a sort that passed (2)'s test, so its hook attribute is INT.Int. Writing the token back needs a host function from String to KoreString: `hook(STRING.string2token)` at KoreString, which t405 (A) gives at any token sort. kore.k does not declare it yet (E1). kore.k must build only strings in KoreString's lexical syntax, which keeps kk:t443-hookless-token-beyond-regex's open point out of reach.
 - **Bool.** An object `\dv{S}(L)`, where S is declared with BOOL.Bool, is host `true` or `false` where the decoded string is "true" or "false". Any other string is no literal of Bool (t405 (13)). The way back is `\dv{S}("true")` or `\dv{S}("false")`.
 - **A `\dv` with no literal.** Such a `\dv` of Int or Bool ("7.0", "", "True") denotes nothing that K's text states. kore.k holds it as an opaque pattern with no stated fact. The step's existing answers for a missing fact then apply (README "The step", Matching).
 - **The facts of a `\dv`.** This is what the matcher needs. By t405 [ruling.kore] (3), each literal of a hooked sort is one value, two literals of different values are apart, and two literals of one value are one element. So `\dv{S}("07")` matches `\dv{S}("7")`. A hooked sort with a constructor of its own is kk:t103-ctor-hooked-sort's question and is not read in slice H1.
@@ -153,8 +153,8 @@ Columns:
 | INT.gt | `>Int` | 1331 | yes | P | none | |
 | INT.eq | `==Int` | 1332 | yes | P | none | |
 | INT.ne | `=/=Int` | 1333 | yes | P | none; rule 1453 | |
-| INT.rand | `randInt` | 1352 | | W | `impure`; pseudorandom on concrete backends, uninterpreted on symbolic ones (1347-1349) | none (a8's silent-point ruling) |
-| INT.srand | `srandInt` | 1353 | | W | `impure`; seeds the generator; the K value it returns is not stated | none (the same) |
+| INT.rand | `randInt` | 1352 | | W | `impure`; pseudorandom on concrete backends, uninterpreted on symbolic ones (1347-1349) | t468 (unsettled: closure-none, any-member, rest; one value or none per application) |
+| INT.srand | `srandInt` | 1353 | | W | `impure`; seeds the generator; the K value it returns is not stated | t468 (the same; a seed is no fact of the theory) |
 
 **BOOL** (domains.md; prose 1104-1113):
 
@@ -192,7 +192,7 @@ Syntactic difference alone gives no verdict. Where no fact decides, the answer i
 ### (c) S1 gaps in family 2
 - **G1.** `~Int`, `&Int`, `xorInt` and `|Int` at negative arguments. The prose says "in twos-complement" of arbitrary-precision integers (domains.md:1227, 1243-1245). Settled by kk:t452-int-bitwise-twos-complement (2026-11-27): no sentence of K's text admits a width-dependent value, `~Int X = -X - 1` and the other three are bitwise over the width-free bits `(X >>Int k) modInt 2`, so H1's guard may widen to every Int.
 - **G2.** The sort hooks K.K and K.KItem (kast.md:27, 38) are not among t405 (D)'s domains. t405 (2) names `SortK{}` and `SortKItem{}` by name. Settled by kk:t453-k-kitem-sort-hooks (2026-11-27): on K and KItem the hooks add no sentence, and the test reads `SortK{}` and `SortKItem{}` by whole name, whatever their attributes, so H3 reads KEQUAL's sorts by name, as t405 (2) writes them; a sort of another name with those hooks is not ruled (a ticket).
-- **G3.** INT.rand and INT.srand have no entry. a8's ruling makes their values silent points. If KCore or k-rust want the parameter registered, a registry row is owed (R).
+- **G3.** INT.rand and INT.srand, with STRING.uuid. Unsettled by kk:t468-rand-uuid-results (2026-11-27, at a8's ruling that G3 gets an entry): no sentence names a value, every occurrence of one application at one argument is one value or none (`randInt(5) ==Int randInt(5)` is never false), `impure` is described by no sentence, and a seed is no fact of the theory; readings closure-none, any-member and rest (t13's). If KCore wants the parameter registered, a registry row is owed (R).
 
 ### (d) Host dependency
 - kore.k already imports INT, BOOL and K-EQUAL (kore.k:33-39), so no new module is needed. What is new is each host hook that a family-2 dispatch would call and that is outside N3's used set. Whether krust's backend implements each, at the values K's text states, is **E-side question E2**. The flow evidences only the hooks kore.k applies today. This plan does not list that difference: N3's used set is the one list of what kore.k applies.
@@ -284,7 +284,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | LIST.sizeMInt | 1040 | | a size beyond the width's bound (1033-1036) | t456 (unsettled); t454 (the test per instance) |
 
 ### (c) S1 gaps in family 3
-- **G4.** MAP.inclusion's prose says "strict subset" and adds that only keys bound to the same value count (domains.md:378-380). This is the same wording as SET.inclusion's, which t205 rules. Settled by kk:t455-map-inclusion (2026-11-27): inclusion of the pairs, a key bound to another value counting as absent, and true at two equal maps. RANGEMAP.inclusion has the same wording (G9).
+- **G4.** MAP.inclusion's prose says "strict subset" and adds that only keys bound to the same value count (domains.md:378-380). This is the same wording as SET.inclusion's, which t205 rules. Settled by kk:t455-map-inclusion (2026-11-27): inclusion of the pairs, a key bound to another value counting as absent, and true at two equal maps. RANGEMAP.inclusion has the same wording (G9), settled by kk:t467-rangemap-inclusion.
 - **G5.** LIST.getMInt, LIST.updateMInt and LIST.sizeMInt. t356 names only the Int variants. The MInt variants also depend on MINT's unruled domain (G8). Unsettled by kk:t456-list-mint-variants-off-range (2026-11-27): the values are stated at an unsigned index in the list, an update index whose top bit is 0 and a size within the width's unsigned bound, at every width; off the list, at an update index whose top bit is 1 (a point the gap did not name) and beyond the bound the readings are no-value, unsigned-index and rest, the points stated at machine integers (MInt's elements are t427's).
 
 ### (d) Host dependency
@@ -328,8 +328,8 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | STRING.floatFormat | `Float2String(F, format)` | 1814 | | the result of `mpfr_printf` (1806-1810) | none (G6) |
 | STRING.string2float | `String2Float` | 1815 | | a string that is no Float literal | none (G6) |
 | STRING.string2int | `String2Int` | 1834 | | a string that is no Int literal | t466 (unsettled) |
-| STRING.int2string | `Int2String` | 1835 | yes | none (1822-1823) | |
-| STRING.base2string | `Base2String` | 1836 | | a base outside 2..36; a negative integer; the letter case (1830-1831); leading zeros (unruled) | t466 (unsettled; the case a hypothesis, not a reading) |
+| STRING.int2string | `Int2String` | 1835 | yes | leading zeros (no sentence; the sign, 1822-1823, is stated) | t466 (unsettled; no-leading-zeros or rest) |
+| STRING.base2string | `Base2String` | 1836 | | a base outside 2..36; a negative integer; the letter case (1830-1831); leading zeros | t466 (unsettled; the case lowercase or uppercase, leading zeros no-leading-zeros, each or rest) |
 | STRING.string2base | `String2Base` | 1837 | | a sign; a base outside 2..36; invalid digits | t173 (unsettled; sign and radix); t466 (unsettled; invalid digits) |
 | STRING.replaceAll | `replaceAll` | 1852 | yes | none; rule 1917 | |
 | STRING.replace | `replace` | 1853 | | Count < 0 (1908-1910) | t175 (unsettled) |
@@ -341,7 +341,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | STRING.le, .gt, .ge | `<=String`, `>String`, `>=String` | 1870-1872 | yes | none; rules 1887-1889 | |
 | STRING.category | `categoryChar` | 1882 | | deprecated, "only supported on certain outdated backends" (1877-1879); no value described | HOOK-UNDESCRIBED |
 | STRING.directionality | `directionalityChar` | 1883 | | the same | HOOK-UNDESCRIBED |
-| STRING.uuid (W) | `newUUID` | 1885 | | `impure`; no value stated | silent (a8) |
+| STRING.uuid (W) | `newUUID` | 1885 | | `impure`; no value stated | t468 (unsettled; every occurrence one string or none) |
 | STRING.token2string | `Id2String` and `kstring` | 2295; kore.k:1033 | yes | any token sort (t405 A) | t405, t19, t440 |
 | STRING.string2token | `String2Id` | 2296 | yes | a string beyond the sort's regex | t405, t19, t440, t443 (unsettled) |
 
@@ -387,9 +387,10 @@ Classes and entries, by family:
 - **RANGEMAP (19), P.**
   - Entries: t355 (concat over overlapping ranges, and lookup and find_range off the domain), t359 (removing an absent range), t360 (patterns refused).
   - Gaps (G9):
-    - elementRng at an empty or reversed range;
+    - elementRng at an empty or reversed range: unsettled by kk:t469-rangemap-element-choice-writings (empty-range-unit, empty-range-no-value, rest);
     - inclusion's "strict subset": settled by kk:t467-rangemap-inclusion (2026-11-27), inclusion of the keys with their values, the written ranges not counting, true at equal range maps;
-    - RANGEMAP.choice, which t451 and t206 name only for Map and Set.
+    - RANGEMAP.choice, which t451 and t206 name only for Map and Set: unsettled by t469 (a range or a key; at .RangeMap t206's readings);
+    - whether a contiguous split writing of one value is the merged range map, which keys, size and find_range observe: unsettled by t469 (merged, as-written, rest), t355 (5) not deciding it.
   - "Not supported by other backends" (474) is a backend remark.
 - **RAT (13), P.** The operations are defined by RAT's K rules (rat.md:142-224), with the canonical form at rat.md:89-93. Entries: t239, t240, t242, t358. A host value is a pair of Ints in that canonical form; Rat has no hook and no literal.
 - **JSON (2), P.** No entry (G12): JSON2String's spelling and String2JSON at invalid input.
@@ -407,7 +408,7 @@ Classes and entries, by family:
   - printKORE (`#unparseKORE`) is pure, but the printed form is the implementation's.
   - sort and getKLabel: no value is described, so they are HOOK-UNDESCRIBED's.
 
-**How a world-dependent hook is read** (a8's ruling). No reading is given, and the answer is never `open` or `refused`.
+**How a world-dependent hook is read** (a8's ruling). No reading is given, and the answer is never `open` or `refused`. For INT.rand, INT.srand and STRING.uuid, kk:t468-rand-uuid-results states what K's text admits (one value or none per application, readings closure-none, any-member, rest); this execution rule is unchanged by it.
 - **Total, or with a stated one-value fact.** The application is an unnamed value: the term itself, as for t14's and t296's silent points. Examples are `#remove` (declared total) and `#time` if a one-value fact is written. Where a match inspects it, `KK-EQ-SILENT` answers.
 - **Otherwise.** The answer is `unsupported("KK-HOOK-WORLD")`. Examples are `#read` and `#system`, which are `function` and not total.
 
@@ -435,13 +436,13 @@ Classes and entries, by family:
 | --- | --- | --- |
 | G1 | INT.not, and, xor, or | Two's complement at arbitrary precision, at negative arguments: settled by kk:t452-int-bitwise-twos-complement (no width; `~Int X = -X - 1`). |
 | G2 | the K.K and K.KItem sort hooks | Not in t405 (D). How KEQUAL's sorts are told: by the attribute, or by name as in t405 (2). Settled by kk:t453-k-kitem-sort-hooks: by whole name, `SortK{}` and `SortKItem{}`, the hooks adding no sentence there; a sort of another name with those hooks is left unruled. |
-| G3 | INT.rand, INT.srand, STRING.uuid | World-dependent; a registry row of the silent kind, if wanted. |
+| G3 | INT.rand, INT.srand, STRING.uuid | World-dependent. Unsettled by kk:t468-rand-uuid-results (closure-none, any-member, rest): one value or none per application, never two at one argument; a registry row if wanted. |
 | G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. Settled by kk:t455-map-inclusion: inclusion of the pairs, true at equal maps. |
 | G5 | LIST.getMInt, updateMInt, sizeMInt | Out of range, or a size beyond the width; t356 names only the Int variants. Unsettled by kk:t456-list-mint-variants-off-range (no-value, unsigned-index, rest), with an update index whose top bit is 1 among its points. |
 | G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. |
-| G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). Unsettled by kk:t466-string-int-conversions-off-syntax (no-value, signed, rest), with Base2String at a negative integer among its points; Base2String's letter case is one choice for every application, a hypothesis and no reading; whether Base2String writes leading zeros is left unruled. |
+| G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). Unsettled by kk:t466-string-int-conversions-off-syntax (no-value, signed, lowercase, uppercase, no-leading-zeros, rest), with Base2String at a negative integer among its points; Base2String's letter case is one choice for every application, lowercase or uppercase; whether Int2String and Base2String write leading zeros is a point of its own. |
 | G8 | MINT.MInt2bytes, MINT.bytes2MInt | Widths other than 256. (MInt's values and literals are t427's.) |
-| G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) Inclusion settled by kk:t467-rangemap-inclusion: of the keys with their values, true at equal range maps, at Int keys. elementRng and choice remain open. |
+| G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) Inclusion settled by kk:t467-rangemap-inclusion: of the keys with their values, true at equal range maps, at Int keys. elementRng, choice and the identity of a split writing with the merged one: unsettled by kk:t469-rangemap-element-choice-writings. |
 | G10 | BYTES literals; encodeBytes, decodeBytes, bytes2string, string2bytes, bytes2hex; memset at count 0 and below | No stated value of a Bytes `\dv` (t405 (12)); an unknown encoding or invalid input; the letter case. The character-to-byte map of bytes2string and string2bytes: unsettled by kk:t461-bytes-string-char-map (latin1 or rest; utf8 is no reading). memset at count 0 off the range: unsettled by kk:t459-memset-empty-off-range; at a negative count: unsettled by kk:t460-memset-negative-count. |
 | G11 | BUFFER, all four | Which module a KORE text carries, and that the hooks are the in-K rules' operations. |
 | G12 | JSON.json2string, string2json | The spelling; invalid input. |
