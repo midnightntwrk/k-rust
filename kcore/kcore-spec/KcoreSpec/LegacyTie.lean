@@ -37,16 +37,21 @@ def Comparison.check (how : Comparison) (sentence item : Item) : Bool :=
 def pairedItem? (how : Comparison) (pool : List Item) (sentence : Item) : Option Item :=
   pool.find? (how.check sentence)
 
+/-- The two satisfaction statements related by a direction, in one interpretation. -/
+def Comparison.Valid (how : Comparison) (sentence item : Item) {M : Type}
+    (I : Interpretation KoreAML.Sym M) : Prop :=
+  match how with
+  | .identical | .renamed => (I ⊧ᴵ sentence.pat) ↔ (I ⊧ᴵ item.pat)
+  | .fromSentence => (I ⊧ᴵ sentence.pat) → (I ⊧ᴵ item.pat)
+  | .fromItem => (I ⊧ᴵ item.pat) → (I ⊧ᴵ sentence.pat)
+
 /-- The meaning of a successful comparison, in each interpretation. -/
 theorem pairedItem_sound {how : Comparison} {pool : List Item} {sentence item : Item}
     (h : pairedItem? how pool sentence = some item) {M : Type} {I : Interpretation KoreAML.Sym M} :
-    match how with
-    | .identical | .renamed => (I ⊧ᴵ sentence.pat) ↔ (I ⊧ᴵ item.pat)
-    | .fromSentence => (I ⊧ᴵ sentence.pat) → (I ⊧ᴵ item.pat)
-    | .fromItem => (I ⊧ᴵ item.pat) → (I ⊧ᴵ sentence.pat) := by
+    how.Valid sentence item I := by
   have hc := List.find?_some h
   cases how with
-  | identical => exact (of_decide_eq_true hc) ▸ Iff.rfl
+  | identical => change (I ⊧ᴵ sentence.pat) ↔ (I ⊧ᴵ item.pat); rw [of_decide_eq_true hc]
   | renamed => exact Rename.renEqB_sat hc
   | fromSentence | fromItem => exact Rename.renLeB_sat hc
 
@@ -123,6 +128,17 @@ def sentenceRows (k : Kore.Definition) (c : Semantics) : List SentenceRow :=
       (pairedItem? how pool t).map (how, ·)
     ⟨ad, t, pair⟩
 
+/-- Each pairing returned for a written sentence identifies a finite premise and proves
+the reported direction in every interpretation. -/
+theorem sentenceRows_sound {k c row how item} (hr : row ∈ sentenceRows k c)
+    (hp : row.pairing = some (how, item)) {M : Type} (I : Interpretation KoreAML.Sym M) :
+    item ∈ sentenceItems c ∧ how.Valid row.translation item I := by
+  obtain ⟨ad, _, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨method, _, hm⟩ := List.exists_of_findSome?_eq_some hp
+  obtain ⟨found, hf, he⟩ := Option.map_eq_some_iff.mp hm
+  cases he
+  exact ⟨List.mem_of_find?_eq_some hf, pairedItem_sound hf⟩
+
 /-- Every lemma obligation of the user module, whether paired or uncovered.
 This inventory can be computed independently of the item search. -/
 def lemmaGoals (k : Kore.Definition) (c : Semantics) (choices : LemmaChoices := {}) :
@@ -141,13 +157,20 @@ def lemmaGoals (k : Kore.Definition) (c : Semantics) (choices : LemmaChoices := 
 def lemmaDeclarations (goals : List (LemmaKind × AxiomDecl)) (kind : LemmaKind) : List AxiomDecl :=
   goals.filterMap fun (which, ad) => if which == kind then some ad else none
 
-/-- Per-sentence user obligations quantify over every H. Parameter lemmas instead require
+/-- Per-sentence user obligations quantify over every H. Parameter lemmas require
 one H satisfying the function hypothesis and every such lemma simultaneously. -/
+def LemmaKind.Obligation (kind : LemmaKind) (k : Kore.Definition) (c : Semantics)
+    (sentences : List AxiomDecl) : Prop :=
+  match kind with
+  | .parameter => ∃ H, FnHyp (c.withHooks H) ∧ ∀ ad ∈ sentences, LemmaKind.parameter.At k c ad H
+  | .user | .atValues => ∀ H, ∀ ad ∈ sentences, kind.At k c ad H
+
+/-- All reported lemmas, with a witness required exactly when parameter lemmas were found. -/
 def LemmasHold (rows : List (LemmaKind × AxiomDecl)) (k : Kore.Definition) (c : Semantics) : Prop :=
-  (∀ H, ∀ ad ∈ lemmaDeclarations rows .user, LemmaKind.user.At k c ad H) ∧
-  (∀ H, ∀ ad ∈ lemmaDeclarations rows .atValues, LemmaKind.atValues.At k c ad H) ∧
-  (lemmaDeclarations rows .parameter ≠ [] → ∃ H, FnHyp (c.withHooks H) ∧
-    ∀ ad ∈ lemmaDeclarations rows .parameter, LemmaKind.parameter.At k c ad H)
+  LemmaKind.user.Obligation k c (lemmaDeclarations rows .user) ∧
+  LemmaKind.atValues.Obligation k c (lemmaDeclarations rows .atValues) ∧
+  (lemmaDeclarations rows .parameter ≠ [] →
+    LemmaKind.parameter.Obligation k c (lemmaDeclarations rows .parameter))
 
 /-- One counterinterpretation of a listed user lemma refutes the reported lemma obligations. -/
 theorem not_lemmasHold_of_countermodel {goals} {k : Kore.Definition} {c : Semantics} {ad H}
@@ -161,8 +184,21 @@ structure ForwardRow where
   item : Item
   owned : Bool
   witness : Option (String × Checker)
+  sourceSentence : Option Item
 
 def ForwardRow.passes (row : ForwardRow) : Bool := !row.owned || row.witness.isSome
+
+/-- A direct forward certificate names one sentence of its source group. Derived certificates
+retain their checker and source in `witness` and can depend on several premises. -/
+private def forwardSource? (sources : List (String × List Item)) (it : Item)
+    (witness : Option (String × Checker)) : Option Item := do
+  let (source, checker) ← witness
+  let how ← match checker with
+    | .renEq => some Comparison.renamed
+    | .renLe => some Comparison.fromSentence
+    | _ => none
+  sources.findSome? fun (name, sentences) => if name == source then
+    sentences.find? (fun s => how.check s it) else none
 
 /-- Forward coverage, semantic goals, and the precise rule and clause locations of the open
 condition obligations within `FnHyp`. The three model goals concern distinct claims. -/
@@ -199,9 +235,11 @@ def Report.refusals (r : Report) : List Refusal :=
 /-- Report for any input to the legacy checker, even when the text and supplied semantics differ. -/
 def report (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
     (k : Kore.Definition) (c : Semantics) (choices : LemmaChoices := {}) : Report :=
-  let idx := index (kgroups (groups Rs Cs k))
+  let sources := groups Rs Cs k
+  let idx := index (kgroups sources)
   let ctors := consIndex c
   let row := fun part (item : Item) w => ForwardRow.mk part item (own k c item.pat) w
+    (forwardSource? sources item w)
   let forward := (partsSound c).flatMap fun (part, its) =>
     its.map fun it => row part it (witnessItemIdx idx ctors k c it)
   { sentences := sentenceRows k c
