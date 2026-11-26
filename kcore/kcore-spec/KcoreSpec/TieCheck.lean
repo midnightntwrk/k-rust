@@ -54,7 +54,7 @@ import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.FreeSequenceCheck
-import KcoreSpec.ConsEntail
+import KcoreSpec.ConsComposite
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
 import KcoreSpec.CollAxEntail
@@ -582,6 +582,7 @@ inductive ConsDatum where
   | fn (N : String) (g : KoreAML.Gen)
   | inj (N : String) (g : KoreAML.Gen)
   | dist (N : String) (g g' : KoreAML.Gen) (swap : Bool)
+  | composedFun (A B C : String)
   | coh (A B C : String)
   | noJunkSeq
   | boolClosed (N : String)
@@ -591,6 +592,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .fn N g => KoreAML.Cons.funItem N g
   | .inj N g => KoreAML.Cons.injItem N g
   | .dist N g g' _ => KoreAML.Cons.distItem N g g'
+  | .composedFun A _ C => KoreAML.Cons.funItem C (.inj A)
   | .coh A B C => KoreAML.Cons.cohItem A B C
   | .noJunkSeq => ClosedEntail.seqNoJunkItem
   | .boolClosed N => patItem "bool-closed" "Bool-Closed" (ClosedEntail.boolClosedPat N)
@@ -601,6 +603,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .fn N g => ConsEntail.funPremises N g
   | .inj N g => ConsEntail.injPremises N g
   | .dist N g g' swap => ConsEntail.distPremises N g g' swap
+  | .composedFun A B C => ConsEntail.composedFunPremises A B C
   | .coh A B C => ConsEntail.cohPremises A B C
   | .noJunkSeq => [ClosedEntail.seqNoJunkPrem]
   | .boolClosed N => [ClosedEntail.boolOrPrem N]
@@ -612,6 +615,7 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .fn _ _, h => ConsEntail.funItem_entailed hD h
   | .inj _ _, h => ConsEntail.injItem_entailed hD h
   | .dist _ _ _ _, h => ConsEntail.distItem_entailed hD h
+  | .composedFun _ _ _, h => ConsEntail.composedFun_entailed hD h
   | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
   | .noJunkSeq, h => ClosedEntail.seqNoJunk_of_ctorsForSort hD (h _ (List.mem_singleton_self _))
   | .boolClosed _, h => ClosedEntail.boolClosed_entailed hD (h _ (List.mem_singleton_self _))
@@ -627,11 +631,13 @@ def consData (c : Semantics) : List ConsDatum :=
     let ks := ((c.gens N).filter (!c.isOpenGen ·)).map (Gen.toK c)
     ks.map (.fn (n N)) ++ ks.map (.inj (n N)) ++
       (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
-  let coh := c.subsorts.flatMap fun (a, b) =>
-    (c.subsorts.filter (·.1 == b)).map fun (_, e) => ConsDatum.coh (n a) (n b) (n e)
+  let triangles := c.subsorts.flatMap fun (a, b) =>
+    (c.subsorts.filter (·.1 == b)).map fun (_, e) => (n a, n b, n e)
   let colls := c.allColls.map fun k => ConsDatum.collNoJunk (CollEntail.kindHasVal k.kind) (n k.sort)
     (n k.key) (n (valSort k)) (c.symName k.unit) (c.symName k.elem) (c.symName k.concat)
-  perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
+  let composed := triangles.map fun (a, b, e) => ConsDatum.composedFun a b e
+  let coh := triangles.map fun (a, b, e) => ConsDatum.coh a b e
+  composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
