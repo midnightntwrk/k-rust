@@ -304,9 +304,9 @@ fn k_rust_backend() -> PathBuf {
 ///
 /// The hooks' silent points (k-rust G9, `65cab67b7`; re-pinned on the co-land head):
 /// `chosen_value`'s `outside-domain` `\bottom` arm loses `LIST.update`, `LIST.range` and
-/// `LIST.updateAll`, listed in [`K_RUST_G9_HOOKS`]. Off its domain each is now the open point
-/// `list-off-range`: a strict run, as kink's are, stops at it (`open(list-off-range)`, an
-/// open-point leaf, which no verdict reads as an end), and a default-mode run reads and records
+/// `LIST.updateAll`, listed in [`K_RUST_LIST_OFF_RANGE_HOOKS`]. Off its domain each is now the
+/// open point `list-off-range`: a strict run, as kink's are, stops at it (`open(list-off-range)`,
+/// an open-point leaf, which no verdict reads as an end), and a default-mode run reads and records
 /// it, so no application of the three gives a chosen value any more. The arm only loses hooks and
 /// no other arm changed, so the classifier narrows exactly there. None of the three is a census
 /// hook (K2's assertion below), so no definition-level status moves. A run that reached such a
@@ -395,7 +395,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         hooks.len() + served.len(),
         8 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
-            - K_RUST_G9_HOOKS.len(),
+            - K_RUST_LIST_OFF_RANGE_HOOKS.len(),
         "{chosen}"
     );
     hooks.extend(served);
@@ -414,7 +414,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
         .iter()
         .chain(&K_RUST_GAP_K1_HOOKS)
         .chain(&K_RUST_GAP_K2_HOOKS)
-        .filter(|hook| !K_RUST_GAP_A1_HOOKS.contains(*hook) && !K_RUST_G9_HOOKS.contains(*hook))
+        .filter(|hook| {
+            !K_RUST_GAP_A1_HOOKS.contains(*hook) && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
+        })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
     assert_eq!(hooks, k_rust);
@@ -424,10 +426,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
             + K_RUST_GAP_K1_HOOKS.len()
             + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
-            - K_RUST_G9_HOOKS.len()
+            - K_RUST_LIST_OFF_RANGE_HOOKS.len()
     );
     // G9: each hook it removed was a K2 hook, and none an A1 one.
-    for hook in K_RUST_G9_HOOKS {
+    for hook in K_RUST_LIST_OFF_RANGE_HOOKS {
         assert!(
             K_RUST_GAP_K2_HOOKS.contains(&hook) && !K_RUST_GAP_A1_HOOKS.contains(&hook),
             "{hook}"
@@ -540,7 +542,7 @@ const K_RUST_GAP_A1_HOOKS: [&str; 13] = [
 
 /// The hooks G9 removed from k-rust's `chosen_value`: off its domain each is the open point
 /// `list-off-range`, at which a strict run stops (`implementation_chosen_hooks_are_k_rusts`).
-const K_RUST_G9_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
+const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
 
 /// The hooks GAP K2 added to k-rust's `chosen_value` (its `outside-domain` `\bottom`s, and the
 /// `outside-domain` values of `replaceAtBytes`, `substrString`, `findString` and `rfindString`),
