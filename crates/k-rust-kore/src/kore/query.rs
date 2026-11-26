@@ -556,7 +556,7 @@ pub struct CellCollectionParts<'a> {
     pub instances: Vec<Instance<'a>>,
 }
 
-impl CellCollectionParts<'_> {
+impl<'a> CellCollectionParts<'a> {
     /// Whether the sort passes the test: (a) holds, and (b) holds of some instance, whose first
     /// argument sort is the key `K` for `MAP.Map`.
     #[must_use]
@@ -566,6 +566,21 @@ impl CellCollectionParts<'_> {
                 .instances
                 .iter()
                 .any(|instance| instance.key_cell.unwrap_or(true))
+    }
+
+    /// The test's instance sort `C`, where the sort passes it ([`Self::passes`]): the argument
+    /// sort of the element symbol for `SET.Set`, its second argument sort for `MAP.Map`, which
+    /// is the result sort of every instance cell (b) reads there. `None` where the sort does not
+    /// pass.
+    #[must_use]
+    pub fn instance_sort(&self) -> Option<&'a Sort> {
+        if !self.passes() {
+            return None;
+        }
+        match self.element?.sentence {
+            Sentence::SymbolDeclaration { argument_sorts, .. } => argument_sorts.last(),
+            _ => None,
+        }
     }
 }
 
@@ -690,6 +705,17 @@ pub fn library_collection_sort<'a>(
 #[must_use]
 pub fn cell_collection_sort(definition: &Definition, name: &str) -> bool {
     cell_collection_parts(definition, name).is_some_and(|parts| parts.passes())
+}
+
+/// The instance sort `C` of the cell collection whose sort is declared as `name`
+/// ([`CellCollectionParts::instance_sort`]), where that sort passes [`cell_collection_sort`]'s
+/// test; `None` elsewhere.
+#[must_use]
+pub fn cell_collection_instance_sort<'a>(
+    definition: &'a Definition,
+    name: &str,
+) -> Option<&'a Sort> {
+    cell_collection_parts(definition, name)?.instance_sort()
 }
 
 fn symbol_name(sentence: &Sentence) -> Option<&str> {

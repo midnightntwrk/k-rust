@@ -4493,6 +4493,118 @@ endmodule
     }
 }
 
+/// The one-step no-junk sentence `\or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())` at the
+/// sort `Y` of a `Set` or a `Map` cell collection, `C` its instance sort, is a sentence K's text
+/// does not state (kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1), scoped by
+/// kk:t405-hook-attribute [ruling.kore] (5)), and `kcompile` leaves it out. The emitted text is
+/// one in which that sentence has the erratum's form: each `Y` passes t405 (5)'s test with `C`
+/// its instance sort, and the prelude declares `inj` with `sortInjection{}()`. What stays: the
+/// subsort sentence `C < Y`, the instance cell's own no-junk, and an optional cell's no-junk,
+/// which has the absent cell as a further disjunct and is not this erratum (t446 (4)).
+#[cfg(feature = "z3-inference")]
+#[test]
+fn a_cell_set_or_map_collections_injection_no_junk_is_left_out() {
+    use k_rust::kore::errata::{Erratum, matching};
+    use k_rust::kore::query::cell_collection_instance_sort;
+    use k_rust_kore::names::KoreAttribute;
+    let source = r#"
+module MAIN
+  imports INT
+  imports SET
+  imports MAP
+  configuration <T> <k> $PGM:Int </k> <items> <item multiplicity="*" type="Set"> 0 </item> </items> <accts> <acct multiplicity="*" type="Map"> <id> 0 </id> <bal> 0 </bal> </acct> </accts> <opt multiplicity="?"> 0 </opt> </T>
+endmodule
+"#;
+    // The sorts of the constructor-attributed `\or` axioms, the no-junk sentences.
+    let no_junk_sorts = |definition: &k_rust::kore::ast::Definition| {
+        definition
+            .modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter_map(|sentence| match sentence {
+                Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } if attributes.has(KoreAttribute::Constructor) => match pattern.as_ref() {
+                    Pattern::Or {
+                        sort: k_rust::kore::ast::Sort::Application { name, .. },
+                        ..
+                    } => Some(name.clone()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let subsort_attributed = |definition: &k_rust::kore::ast::Definition, sub: &str, sup: &str| {
+        definition
+            .modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .any(|sentence| match sentence {
+                Sentence::Axiom { attributes, .. } => attributes.0.iter().any(|attribute| {
+                    matches!(attribute, Pattern::Application { symbol, .. }
+                        if symbol.name == "subsort"
+                            && matches!(symbol.sort_parameters.as_slice(),
+                                [k_rust::kore::ast::Sort::Application { name: s, .. },
+                                 k_rust::kore::ast::Sort::Application { name: t, .. }]
+                                if s == sub && t == sup))
+                }),
+                _ => false,
+            })
+    };
+    for backend in [CompilationBackend::Rust, CompilationBackend::Llvm] {
+        let definition = compiled_kore(source, backend);
+        let no_junk = no_junk_sorts(&definition);
+        for (collection, instance) in [
+            ("SortItemCellSet", "SortItemCell"),
+            ("SortAcctCellMap", "SortAcctCell"),
+        ] {
+            assert_eq!(
+                cell_collection_instance_sort(&definition, collection)
+                    .map(ToString::to_string)
+                    .as_deref(),
+                Some(format!("{instance}{{}}").as_str()),
+                "{backend} {collection}"
+            );
+            let erratum = parse_sentence(&format!(
+                r"axiom{{}} \or{{{collection}{{}}}}(\exists{{{collection}{{}}}}(Val:{instance}{{}}, inj{{{instance}{{}}, {collection}{{}}}}(Val:{instance}{{}})), \bottom{{{collection}{{}}}}()) [constructor{{}}()]"
+            ))
+            .unwrap();
+            assert_eq!(
+                matching(&definition, &erratum),
+                Some(Erratum::T446),
+                "{backend} {collection}"
+            );
+            assert!(
+                !no_junk.iter().any(|sort| sort == collection),
+                "{backend} {collection}"
+            );
+            assert!(
+                no_junk.iter().any(|sort| sort == instance),
+                "{backend} {instance}"
+            );
+            assert!(
+                subsort_attributed(&definition, instance, collection),
+                "{backend} {instance} < {collection}"
+            );
+        }
+        assert!(
+            no_junk.iter().any(|sort| sort == "SortOptCellOpt"),
+            "{backend}"
+        );
+        assert!(
+            definition
+                .modules
+                .iter()
+                .flat_map(|module| &module.sentences)
+                .all(|sentence| matching(&definition, sentence).is_none()),
+            "{backend}"
+        );
+    }
+}
+
 /// The KORE definition krust compiles from `source` (main module `MAIN`) for `backend`. The
 /// compile API it calls is imported under `z3-inference`, as the file's other compile tests are.
 #[cfg(feature = "z3-inference")]

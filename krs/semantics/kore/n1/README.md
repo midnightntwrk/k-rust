@@ -3,16 +3,17 @@
 N1 is the denominator for "complete" (GOAL-DAG node N1): one row per KORE construct, each with a state and NORTH-STAR's four done-parts ("A construct is done when": ruled with cases and `kore.k`'s meaning, mutations killed, KCore proved, `compare` agrees).
 A census ties every catalogue entry to the rows its text exercises, and the uncovered list is what is left on either side.
 
-This is slice 1: the grammar, validity and attribute-key rows, the census tie and the uncovered list.
-Hook rows are slice 2 (below).
+Slice 1 gave the grammar, validity and attribute-key rows, the census tie and the uncovered list.
+Slice 2, partial, adds the hook rows and the declaration rows.
+A hook row's family, and the per-family counts set beside `native/HOOK-PLAN.md` section 2, are pending (below, "Hook rows").
 
 | file | what it is |
 | --- | --- |
-| `ROWS.toml` | the hand rows: 48 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), their hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index |
+| `ROWS.toml` | the hand rows: 48 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), their hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) and the hook-value entries' hook lists (`[[hookValue]]`) |
 | `universe.k` | the universe text: one module importing every builtin module of K 7.1.337 a semantic module can import; its header lists the 32 modules left out and why |
 | `kompiled.toml` | N1's own build table: the universe text's one row, apart from the catalogue's index |
 | `n1.ts` | generates `N1.json`; `--check` regenerates and compares |
-| `N1.json` | the rows, the attribute keys, the census and the uncovered list, with counts |
+| `N1.json` | the rows (hook and declaration rows included), the attribute keys, the census and the uncovered list, with counts |
 
 ## Regenerate and check
 
@@ -70,6 +71,8 @@ The builds of runs 1 and 2 were deleted from the cache. Run 3's build was first 
 | grammar | 48 | 24 pattern forms (the 20 of kore-syntax.md:186-213, element and set variables, application, string literal), 2 sort forms, 8 sentence kinds, attributes, definition, module, 9 escapes, 2 comment forms |
 | validity | 19 | 13 definition conditions (condition 3 as two) and 6 pattern conditions, kore-syntax.md:303-331; hand ties are `native/README.md`'s map |
 | attribute key | 42 | one per attribute key in any compiled text: the universe, native `kore.k` and every catalogue entry's cached text, with where each was seen |
+| hook | 296 | one per hook name the universe's compile declares (below, "Hook rows") |
+| declaration | 37 | one per sort the universe's compile declares, with its sort hook if any (11 have one) |
 
 A row is tied to an entry by a computed fact or, where none can be, by a hand tie in `ROWS.toml` (`entries = [...]`). The computed facts are:
 - a JSON tag of the binding's sentence JSON, in a sentence's body (its attributes' tags are recorded apart and tie no row);
@@ -89,6 +92,31 @@ A row's state is one of: case, ruled refusal, "stated, not executed", open.
 
 The four done-parts are columns of each row. Slice 1 fills `ruled` with the number of tied entries (cases and texts apart) and leaves `mutations`, `kcore` and `compare` as `unknown`.
 
+### Hook rows and declaration rows
+
+Both come from the universe's compile through the binding: each hooked sort's or symbol's `hook{}("H")` value, taken whole, and each sort declaration. Hook and declaration rows have the same keys as the other rows. The keys specific to them are under `detail`.
+
+| key | hook row (`h:<hook>`, group `hook`) | declaration row (`d:<sort>`, group `declaration`) |
+| --- | --- | --- |
+| `construct` | the hook name, whole | the sort's KORE name |
+| `family` | the hook's family; `unknown` today (below) | `sort` |
+| `detail.dispatched` | whether krust evaluates the hook; `unknown` today (below) | |
+| `detail.class` | `W` where `ROWS.toml`'s `[world]` names the hook, else `P` | |
+| `detail.declarations` | each declaration carrying the hook: its `kind` (`Sort` or `Symbol`), its KORE `name`, and `total` (it carries an attribute key the binding decodes as `total`) | |
+| `detail.hook` | | its sort hook, or null |
+| `locator` | the universe compile | the universe compile and the module holding the sort |
+
+- **Counts:** 296 names and 298 declarations, 11 sorts and 287 symbols. IO.traceTerm and STRING.string2token are declared twice each, so `total` is recorded per declaration (142 carry it). 42 names are W.
+- **Class:** `native/HOOK-PLAN.md` names the W hooks in sections 4 (b), 6.1 and 7. Section 7 names FFI, TIMER and UNIFICATION as whole families, so their names come from their builtin files (`ROWS.toml`'s `[world]` comment). Every other name is P. n1.ts refuses a W name that is no hook name of the compile.
+- **Ties:**
+  - an entry is tied to a hook row when its own sentences declare or apply the hook: the census's `hooksDeclared` and `hooksApplied`, joined by whole name;
+  - or by a hand tie: a hook-value entry (`form = "hook-value"`) whose `hook = [..]` lists the name, transcribed whole into `ROWS.toml`'s `[[hookValue]]` (14 entries);
+  - a declaration row is tied as its sort hook's row is. A sort with no hook has no tie.
+- **Family (pending).** a8 ruled that families are keyed by **hook namespace**, given by a binding function e1 is adding, `hookParts(hook) -> { namespace, name, dispatched } | null`. It is not on main yet.
+  - The recorded compile cannot give the family otherwise. It flattens every builtin module into its main module, so no declaration states the K module that declares it. The hook name is never split.
+  - n1.ts's `hookParts()` returns `unknown` for every name today. It will become one binding call per hook name (or the batch form). Null, or the batch's `unknown: true`, stays `unknown`, and `dispatched` comes from the same answer.
+  - Until then the per-family S5 counts and their comparison with HOOK-PLAN section 2's table (316 names over all builtin files, 278 in `domains.md`) are pending. `counts.hooks.families` says so.
+
 ## The census
 
 Each entry gets one class:
@@ -98,7 +126,7 @@ Each entry gets one class:
 | `kompiled` | the entry's `kompiled.toml` row (which decides first, whatever its K file is named) has exit 0 and a cached text; the census reads its residue (below) |
 | `kore-text` | a hand-written KORE text; the census reads the whole file |
 | `rejected` | kompile refused the K text, so there is no compiled text |
-| `declaration` | the entry quotes a hook declaration and has no text; it waits for slice 2's hook rows |
+| `declaration` | the entry quotes a declaration and has no text; a hook-value entry among them is tied to its hooks' rows by hand |
 | `no-row` | a K text with no `kompiled.toml` row |
 
 For each entry the census records:
@@ -117,11 +145,13 @@ The Source string is used only as an opaque key, by whole-value set membership. 
 
 ## The uncovered list
 
-`N1.json`'s `uncovered` holds four lists:
-- the rows tied to no entry;
+`N1.json`'s `uncovered` holds six lists:
+- the rows tied to no entry, hook and declaration rows included (`counts.rowsWithNoEntryByGroup`);
 - the entries tied to no row (with their class);
 - the manual's attribute names that no compiled text carries (decoded by the binding's `decodeKoreLabelNative`, joined by whole-value equality; frontend-only attributes such as `bracket` land here);
-- the entries not separated.
+- the entries not separated;
+- the hook-value entries' hook names that no hook row has (`hookValueHooksWithNoRow`, by entry);
+- the hooks an entry's own sentences declare or apply that no hook row has (`censusHooksWithNoRow`, by entry).
 
 At slice 1 the untied rows are the string literal as a pattern (kore-syntax.md:166; a literal inside `\dv` is the domain-value row, and literals in attribute arguments are recorded as `attributeTags`, which tie no pattern row), `\iff`, `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, the claim sentence, the 9 escapes, and the attribute keys `freshGenerator`, `impure`, `smt-hook`, `smtlib`, `symbolic`, `topCellInitializer` and `update`. Those keys occur in compiled texts, but only in builtin or generated sentences, never in an entry's own.
 
@@ -131,9 +161,15 @@ At slice 1 the untied rows are the string literal as a pattern (kore-syntax.md:1
 
 ## Slice plan
 
-1. **This slice:** grammar, validity and attribute-key rows; the census tie over every entry; the uncovered list.
-2. **Hook rows:**
-   - one row per hook string of the universe's compile (296), grouped by family;
-   - the `declaration` entries tied to them by their quoted hook;
-   - the BUFFER hooks, which a haskell compile leaves out (the `[concrete]` module), and `RAT.add`, which is not among this compile's hook strings although `rat.md` declares it, accounted for.
+1. **Slice 1 (done):** grammar, validity and attribute-key rows; the census tie over every entry; the uncovered list.
+2. **Slice 2:**
+   - **done (partial):**
+     - one hook row per hook name of the universe's compile (296), with its declarations, `total` per declaration, and P/W class;
+     - one declaration row per sort (37);
+     - ties by the census's hook facts and by the hook-value entries' `hook = [..]`;
+     - the uncovered additions.
+   - **pending:**
+     - the family and `dispatched` columns, from the binding's `hookParts` (hook namespace, a8's ruling);
+     - then the per-family counts beside HOOK-PLAN section 2;
+     - the account of names HOOK-PLAN lists that the compile lacks: the BUFFER hooks, which a haskell compile leaves out (the `[concrete]` module), and `RAT.add`.
 3. **States from ends:** once a case's expected end can be read through the binding (or kink) rather than as K text, rows tied to cases whose end is not unsupported become "case"; `kore.k`'s answers give "stated, not executed".
