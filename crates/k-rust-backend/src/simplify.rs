@@ -38,6 +38,10 @@
 //! [[cost]]
 //! mode = "path condition replacements"
 //! bound = "per round of a term the path condition may change, when it holds a replacement (a sibling equality with a value side): one containment walk (term_contains_replacement_original) and one rebuilding walk (replace_terms_bottom_up) of the term, each visiting a node once however many times the term holds it, so O(DAG size of the term) with one hash lookup per node; each walk charges its nodes to the poll budget in force (stop::charge). Run verdicts are unchanged by the charge, since a run's step has no poll budget; request-time records (coverage::isolated, under stop::off_the_clock's budget) and the load-time checks (confluence::budgeted, data_term::instance::budgeted) are bounded by the same work measure"
+//!
+//! [[cost]]
+//! mode = "stated comparisons of the known predicates (with_stated_comparisons), on entry"
+//! bound = "as in backend.simplify.predicates: one walk of the known predicates' conjunctions, and a copy of their handles only where a Boolean fact states a (dis)equality"
 //! ```
 //!
 //! ```toml algorithm
@@ -80,6 +84,10 @@
 //! [[cost]]
 //! mode = "report retraction (retract_dropped)"
 //! bound = "only when the call raised a report of an equation passed over on a kept subject: one search of the resulting predicates and of their term nodes that lack the evaluated attribute, each shared node once, stopping when every subject is found"
+//!
+//! [[cost]]
+//! mode = "stated comparisons of the known predicates (with_stated_comparisons), on entry"
+//! bound = "one walk of the k known predicates' conjunctions, reading each conjunct's top node and, for a Boolean fact, the comparison under its BOOL.not chain; nothing is allocated where no conjunct states a (dis)equality; otherwise, per stated (dis)equality, containment tests against the known list (O(k) comparisons, each down to the first difference) and one copy of the k predicate handles"
 //! ```
 //!
 //! ```toml algorithm
@@ -683,9 +691,11 @@ fn simplify_term_entry(
     let _budget = OwnBudget::enter();
     let mut remaining = options.max_iterations;
     let active_conditions = ActiveConditions::new();
-    let path_condition = PathConditionReplacements::new(known_predicates);
+    // The caller's Boolean comparison facts, read also as the (dis)equalities they state.
+    let known_predicates = with_stated_comparisons(definition, known_predicates);
+    let path_condition = PathConditionReplacements::new(&known_predicates);
     let assumptions = TermAssumptions {
-        predicates: known_predicates,
+        predicates: &known_predicates,
         path_condition: &path_condition,
     };
     let result = simplify_with_budget(
@@ -1159,10 +1169,12 @@ fn simplify_predicates_entry(
     let _budget = OwnBudget::enter();
     let mut remaining = options.max_iterations;
     let active_conditions = ActiveConditions::new();
+    // The caller's Boolean comparison facts, read also as the (dis)equalities they state.
+    let known_predicates = with_stated_comparisons(definition, known_predicates);
     match simplify_predicates_with_budget(
         definition,
         predicates,
-        known_predicates,
+        &known_predicates,
         options.max_iterations,
         &mut remaining,
         &active_conditions,
@@ -3641,11 +3653,13 @@ fn simplify_predicate(
     let _budget = OwnBudget::enter();
     let mut remaining = options.max_iterations;
     let active_conditions = ActiveConditions::new();
-    let known_index = KnownConjuncts::of(known_predicates);
-    let path_condition = PathConditionReplacements::new(known_predicates);
+    // The caller's Boolean comparison facts, read also as the (dis)equalities they state.
+    let known_predicates = with_stated_comparisons(definition, known_predicates);
+    let known_index = KnownConjuncts::of(known_predicates.iter());
+    let path_condition = PathConditionReplacements::new(&known_predicates);
     let assumptions = PredicateAssumptions::new(
         TermAssumptions {
-            predicates: known_predicates,
+            predicates: &known_predicates,
             path_condition: &path_condition,
         },
         &known_index,
@@ -6842,32 +6856,24 @@ fn normalize_hooked_boolean_predicate(
             _ => {}
         }
     }
-    let (negate, unwrap_k_sequence) = match symbol.attributes.hook.as_deref() {
-        Some("KEQUAL.eq") => (!value, true),
-        Some("KEQUAL.ne") => (value, true),
-        Some("INT.eq") => (!value, false),
-        Some("INT.ne") => (value, false),
-        _ => {
-            return boolean_literal_equality(definition, application, value, known)
-                .unwrap_or(Predicate::Equals(left, right));
-        }
+    // Of the comparisons `value_comparison` reads as (dis)equalities, the goal side rewrites the
+    // `INT` and `KEQUAL` ones only. Reading the others here too would change the predicates the
+    // simplifier hands the solver wherever they occur, not only where a fact states one; the
+    // known facts read all of them (`with_stated_comparisons`), which only adds consequences.
+    let Some((hook, equal_when_true)) = symbol
+        .attributes
+        .hook
+        .as_deref()
+        .filter(|hook| matches!(*hook, "KEQUAL.eq" | "KEQUAL.ne" | "INT.eq" | "INT.ne"))
+        .and_then(|hook| Some((hook, value_comparison(hook)?)))
+    else {
+        return boolean_literal_equality(definition, application, value, known)
+            .unwrap_or(Predicate::Equals(left, right));
     };
-    let [left_operand, right_operand] = arguments.as_slice() else {
+    let negate = value != equal_when_true;
+    let Some((left_operand, right_operand)) = comparison_operands(definition, hook, arguments)
+    else {
         return Predicate::Equals(left, right);
-    };
-    let (left_operand, right_operand) = if unwrap_k_sequence {
-        let (Some(left_operand), Some(right_operand)) = (
-            k_sequence_item(left_operand),
-            k_sequence_item(right_operand),
-        ) else {
-            return Predicate::Equals(left, right);
-        };
-        let Some(aligned) = align_subsort_operands(definition, left_operand, right_operand) else {
-            return Predicate::Equals(left, right);
-        };
-        aligned
-    } else {
-        (left_operand.clone(), right_operand.clone())
     };
     let equality = Predicate::Equals(left_operand.clone(), right_operand.clone());
     let condition = if negate {
@@ -6884,6 +6890,195 @@ fn normalize_hooked_boolean_predicate(
     predicates.extend(right_obligations);
     predicates.push(condition);
     normalize_predicate(Predicate::And(predicates.into()))
+}
+
+/// Whether the Boolean `hook` denotes the equality (`Some(true)`) or the disequality
+/// (`Some(false)`) of its two operands' values as `\equals` reads them, on every pair of
+/// defined operands; `None` for any other hook.
+///
+/// A hook qualifies when it is total on its operand sort and its value on two defined operands
+/// is `true` exactly when they are the same element of that sort (or exactly when they are not).
+/// Then `h(a, b) = v`, for `v` a Boolean literal, states that `a` and `b` are defined (the
+/// application is strict, and `\equals(\bottom, v)` is false) and that `\equals(a, b)` holds or
+/// fails as `v` and the hook's polarity say, whatever `a` and `b` are, symbolic ones included:
+///
+/// - `INT.eq`, `INT.ne` (`==Int`, `=/=Int`): total on `Int`, and true exactly when the two
+///   integers are the same (or differ). `Int`'s elements are the integers, so two defined `Int`
+///   terms are `\equals` exactly when they denote the same integer.
+/// - `BOOL.eq`, `BOOL.ne` (`==Bool`, `=/=Bool`): the same on `Bool`, whose elements are the two
+///   truth values.
+/// - `STRING.eq`, `STRING.ne` (`==String`, `=/=String`): total on `String`, and true exactly
+///   when the two strings are the same sequence of characters, which is what makes two
+///   `String` elements one.
+/// - `KEQUAL.eq`, `KEQUAL.ne` (`==K`, `=/=K`): total on `K`, and true exactly when the two
+///   operands are the same element of `K`, however they are written, which is element equality
+///   and not a comparison of spellings: the settled ruling kk:t32-keq-ite
+///   (krs/semantics/kore/texts/t32-keq-ite/entry.toml:12-15; its own point:
+///   `(1 |-> 2) (3 |-> 4) ==K (3 |-> 4) (1 |-> 2)` is `true`). Only operands that are one-item sequences are read
+///   ([`comparison_operands`]): the sequence constructors are free and injections are
+///   injective, so two such sequences are equal exactly when their items are, compared at a
+///   common sort.
+///
+/// Left out:
+///
+/// - `FLOAT.eq` (`==Float`): IEEE 754 comparison, not total, under which `-0.0 ==Float 0.0` is
+///   `true` though the two are different `Float` elements, and `NaN ==Float NaN` is `false`
+///   though `\equals(NaN, NaN)` holds. Neither of its values states a (dis)equality of its
+///   operands.
+/// - `Bytes`: K's `BYTES` module has no comparison hook of its own; two `Bytes` are compared
+///   with `==K`, which the `KEQUAL` entry reads.
+///
+/// No other hook is read.
+fn value_comparison(hook: &str) -> Option<bool> {
+    match hook {
+        "INT.eq" | "BOOL.eq" | "STRING.eq" | "KEQUAL.eq" => Some(true),
+        "INT.ne" | "BOOL.ne" | "STRING.ne" | "KEQUAL.ne" => Some(false),
+        _ => None,
+    }
+}
+
+/// The operands of an application of the comparison `hook` ([`value_comparison`]) to
+/// `arguments`, as the two terms whose `\equals` it states, or `None` when they are not read.
+///
+/// A `KEQUAL` comparison's operands are read only when both are one-item K sequences, as their
+/// items, at their common sort (the smaller one injected into the larger); any other pair
+/// (operands of a function hooked `KEQUAL` on another sort, longer sequences, items of
+/// unrelated sorts) is not read. Every other comparison's operands are of its one declared
+/// sort and are read as they are.
+fn comparison_operands(
+    definition: &BackendDefinition,
+    hook: &str,
+    arguments: &[Term],
+) -> Option<(Term, Term)> {
+    let [left, right] = arguments else {
+        return None;
+    };
+    if !matches!(hook, "KEQUAL.eq" | "KEQUAL.ne") {
+        return Some((left.clone(), right.clone()));
+    }
+    align_subsort_operands(definition, k_sequence_item(left)?, k_sequence_item(right)?)
+}
+
+/// `known` with, after its own predicates, the equality or disequality that each Boolean fact
+/// among its conjuncts states of a comparison's operands, where one does and it is not already
+/// there; `known` itself, borrowed, where none does.
+///
+/// A Boolean fact is `t`, which means `t = true`, or `t = v` with `v` a Boolean literal on
+/// either side, where `t` is an application of a comparison hook that [`value_comparison`]
+/// reads, under any number of `BOOL.not` (`notBool c = v` is `c = not v`: `BOOL.not` is total
+/// on `Bool` and strict). The fact implies the (dis)equality it states (`value_comparison`), so
+/// conjoining it leaves the known conjunction equivalent; the fact itself is kept, for the
+/// lookups that read it as it is. `neInt(X, Y)` and `eqInt(X, Y) = false` state
+/// `\not(\equals(X, Y))`, and `eqInt(X, Y)` states `\equals(X, Y)`, which the path condition
+/// then uses as it uses any known equality. A stated equality of a Boolean term with a literal
+/// (from a `BOOL.eq` or `KEQUAL.eq` fact) is a Boolean fact itself, and is read in turn.
+///
+/// `\not(t)` is not read: it also holds where `t` is undefined, and there `\equals(a, b)` of
+/// two undefined operands holds, so it states no disequality of operands not known defined.
+/// A stated equality of two injections into one sort is stated of their injected terms where
+/// the injections are equal exactly when those are, as the predicate simplifier states the same
+/// comparison, so that the lookups find what it produces.
+///
+/// One walk of the known predicates' conjunctions reads each conjunct's top node and, where it
+/// is a Boolean fact, its comparison's root; nothing is allocated where no conjunct states a
+/// (dis)equality, which is the common case.
+fn with_stated_comparisons<'k>(
+    definition: &BackendDefinition,
+    known: &'k [Predicate],
+) -> Cow<'k, [Predicate]> {
+    let mut stated = Vec::new();
+    for predicate in known {
+        collect_stated_comparisons(definition, predicate, &mut stated);
+    }
+    stated.retain(|predicate| !known.contains(predicate));
+    if stated.is_empty() {
+        return Cow::Borrowed(known);
+    }
+    let mut extended = known.to_vec();
+    for predicate in stated {
+        if !extended.contains(&predicate) {
+            extended.push(predicate);
+        }
+    }
+    Cow::Owned(extended)
+}
+
+/// The (dis)equalities the Boolean facts among the conjuncts of `predicate` state
+/// ([`with_stated_comparisons`]), added to `stated`.
+fn collect_stated_comparisons(
+    definition: &BackendDefinition,
+    predicate: &Predicate,
+    stated: &mut Vec<Predicate>,
+) {
+    let (term, value) = match predicate {
+        Predicate::And(conjuncts) => {
+            for conjunct in conjuncts.iter() {
+                collect_stated_comparisons(definition, conjunct, stated);
+            }
+            return;
+        }
+        Predicate::Term(term) => (term, true),
+        Predicate::Equals(left, right) => match (bool_value(left), bool_value(right)) {
+            (None, Some(value)) => (left, value),
+            (Some(value), None) => (right, value),
+            _ => return,
+        },
+        _ => return,
+    };
+    let Some(comparison) = stated_comparison(definition, term, value) else {
+        return;
+    };
+    // An equality of a Boolean term with a literal is a Boolean fact of its own.
+    if matches!(comparison, Predicate::Equals(..)) {
+        collect_stated_comparisons(definition, &comparison, stated);
+    }
+    stated.push(comparison);
+}
+
+/// The (dis)equality that `term = value` states of the operands of the comparison under
+/// `term`'s `BOOL.not`s, or `None` where `term` is no such comparison
+/// ([`with_stated_comparisons`]).
+fn stated_comparison(
+    definition: &BackendDefinition,
+    term: &Term,
+    value: bool,
+) -> Option<Predicate> {
+    let mut term = term;
+    let mut value = value;
+    loop {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+        else {
+            return None;
+        };
+        let hook = symbol.attributes.hook.as_deref()?;
+        if hook == "BOOL.not" {
+            let [operand] = arguments.as_slice() else {
+                return None;
+            };
+            term = operand;
+            value = !value;
+            continue;
+        }
+        let equal_when_true = value_comparison(hook)?;
+        let (left, right) = comparison_operands(definition, hook, arguments)?;
+        let equality = match match_injection_equality(Some(definition.sort_graph()), &left, &right)
+        {
+            Some(
+                InjectionEquality::Direct(injected_left, injected_right)
+                | InjectionEquality::Split(injected_left, injected_right),
+            ) => Predicate::Equals(injected_left, injected_right),
+            Some(InjectionEquality::Distinct | InjectionEquality::Unknown) | None => {
+                Predicate::Equals(left, right)
+            }
+        };
+        return Some(if value == equal_when_true {
+            equality
+        } else {
+            Predicate::Not(Arc::new(equality))
+        });
+    }
 }
 
 /// `Set:in(element, set) = value` as equations, where `set` is a set whose elements are all
