@@ -74,4 +74,103 @@ def Int2BytesLengthBound (H : HookParams) : Prop :=
 /-- Catalogue key of the separate length-bound predicate (domains.md:2077–2079). -/
 def Int2BytesLengthBound.key : String := "kk:t444-int2bytes-nolen-unsigned-negative#length-bound"
 
+private def hexDigits (bs : List Char) : List Char :=
+  bs.flatMap fun c => [(c.toNat / 16).digitChar, (c.toNat % 16).digitChar]
+
+private theorem hexDigits_spec (bs : List Char) : HexBytes bs (hexDigits bs) := by
+  induction bs with
+  | nil => exact .nil
+  | cons b bs ih => exact .cons (.inl rfl) (.inl rfl) ih
+
+private def intBytesValue (i : Int) (be signed : Bool) : Option GroundTerm :=
+  if i = 0 then some (bytesV [])
+  else
+    let width := if i < 0 then ((-i - 1).toNat.log2 + 9) / 8
+      else if signed then (i.toNat.log2 + 9) / 8 else (i.toNat.log2 + 8) / 8
+    (KBytes.ofInt width i be).map bytesV
+
+/-- A consistency witness only. No default mode reads it, and it chooses no answer for the text.
+At negative unsigned inputs it uses the signed encoding (kk:t444-int2bytes-nolen-unsigned-negative (6)). -/
+def bytesWitness : HookParams where
+  app f vs := match f, vs with
+    | 294, [] => some (stringBufferV [])
+    | 295, [.inj Srt.string 27 (.dv Srt.string (.tok s)), .dv Srt.string (.tok t)] =>
+      some (stringBufferV (s.toList ++ t.toList))
+    | 296, [.inj Srt.string 27 (.dv Srt.string (.tok s))] => some (.dv Srt.string (.tok s))
+    | 306, [.dv Srt.int (.int i), e, s] => do
+      let be ← asEndian e
+      let signed ← asSigned s
+      intBytesValue i be signed
+    | 307, [.dv Srt.bytes (.tok b)] => some (.dv Srt.string (.tok b))
+    | 308, [.dv Srt.bytes (.tok b)] => some (strV (hexDigits b.toList))
+    | 309, [.dv Srt.string (.tok s)] =>
+      some (bytesV (if ∀ c ∈ s.toList, c.toNat < 256 then s.toList else []))
+    | _, _ => HookParams.lib.app f vs
+
+private theorem stringBufferLaws_witness : StringBufferLaws bytesWitness where
+  empty := rfl
+  append cs suffix := by
+    change some (stringBufferV ((String.ofList cs).toList ++ (String.ofList suffix).toList)) = _
+    simp
+  copy _ := rfl
+
+private theorem bytesConvLaws_witness : BytesConvLaws bytesWitness where
+  bytes2String _ _ := rfl
+  bytes2Hex bs _ := by
+    refine ⟨hexDigits bs, ?_, hexDigits_spec bs⟩
+    change some (strV (hexDigits (String.ofList bs).toList)) = _
+    simp
+  string2Bytes cs := by
+    change ∃ bs, some (bytesV (if ∀ c ∈ (String.ofList cs).toList, c.toNat < 256
+      then (String.ofList cs).toList else [])) = some (bytesV bs) ∧ _
+    rw [String.toList_ofList]
+    by_cases h : ∀ c ∈ cs, c.toNat < 256
+    · exact ⟨cs, by rw [ite_eq_left h], h, fun _ => rfl⟩
+    · exact ⟨[], by rw [ite_eq_right h], by simp, fun hc => (h hc).elim⟩
+
+private theorem int2BytesNoLenApp_witness (i : Int) (be signed : Bool) :
+    int2BytesNoLenApp bytesWitness i be signed = intBytesValue i be signed := by
+  cases be <;> cases signed <;> rfl
+
+private theorem int2BytesLaws_witness : Int2BytesLaws bytesWitness where
+  zero be signed := by rw [int2BytesNoLenApp_witness]; rfl
+  unsignedPos i be h := by
+    simp [int2BytesNoLenApp_witness, intBytesValue, Int.ne_of_gt h, Int.not_lt_of_ge (Int.le_of_lt h)]
+  signedPos i be h := by
+    simp [int2BytesNoLenApp_witness, intBytesValue, Int.ne_of_gt h, Int.not_lt_of_ge (Int.le_of_lt h)]
+  signedNeg i be h := by
+    have hn : i < 0 := by omega
+    simp [int2BytesNoLenApp_witness, intBytesValue, Int.ne_of_lt hn, hn]
+  signedNegOne be := by rw [int2BytesNoLenApp_witness]; rfl
+
+/-- The witness satisfies the unconditional laws for all three families. -/
+theorem bytesParamLaws_witness : BytesParamLaws bytesWitness :=
+  ⟨stringBufferLaws_witness, bytesConvLaws_witness, int2BytesLaws_witness⟩
+
+private theorem ofInt_width (width : Nat) (i : Int) (be : Bool) :
+    ∃ bs, KBytes.ofInt width i be = some bs ∧ bs.length = width := by
+  cases be <;> simp [KBytes.ofInt]
+
+/-- The signed encoding used by the witness also meets the length-bound reading at every negative
+unsigned input (domains.md:2077–2079). -/
+theorem int2BytesLengthBound_witness : Int2BytesLengthBound bytesWitness := by
+  intro i be hi
+  let n := (-i - 1).toNat
+  obtain ⟨bs, hbytes, hlen⟩ := ofInt_width ((n.log2 + 9) / 8) i be
+  refine ⟨bs, ?_, KBytes.ofInt_lt hbytes, ?_⟩
+  · simpa [int2BytesNoLenApp_witness, intBytesValue, hi, Int.ne_of_lt hi, n] using
+      congrArg (Option.map bytesV) hbytes
+  · have habs : i.natAbs = n + 1 := by dsimp [n]; omega
+    have hlog : (n + 1).log2 < n.log2 + 1 + 1 := by
+      apply (Nat.log2_lt (Nat.succ_ne_zero n)).2
+      rw [Nat.pow_succ]
+      have := Nat.lt_log2_self (n := n)
+      omega
+    rw [hlen, habs]
+    omega
+
+/-- One interpretation satisfies the unconditional laws and the separately keyed length bound together. -/
+theorem exists_bytesParamLaws_lengthBound : ∃ H, BytesParamLaws H ∧ Int2BytesLengthBound H :=
+  ⟨bytesWitness, bytesParamLaws_witness, int2BytesLengthBound_witness⟩
+
 end KCore
