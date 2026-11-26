@@ -69,6 +69,12 @@
 #     entry states none (kk:t31-int-division, kk:t200-int-shift-log2, kk:t201-int-bitrange), and
 #     answers its ticket where an unsettled entry leaves the point open (kk:t202-int-pow-negative);
 #     the host is called inside the domain alone
+#   kequal: a symbol declared hook{}("KEQUAL.eq") at (SortK{}, SortK{}) to a sort declared with
+#     BOOL.Bool's sort hook is ==K: true where both arguments denote one element, false only where
+#     an apart fact says they denote different ones (literals of different values, written
+#     constructor facts), the matcher's missing-fact answer otherwise, never the arguments' spelling;
+#     KEQUAL.ne is notBool of it (kk:t32-keq-ite; kk:t405-hook-attribute [ruling.kore] (2) and (3);
+#     HOOK-PLAN.md section 4 (b), "==K and apartness")
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -596,3 +602,29 @@ misunderstanding = "the B < 0 guard dropped, a negative exponent read as settled
   file = "kore.k"
   find = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0'''
   replace = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B <Int 0'''
+
+# --- hooks: left-side literals and KEQUAL (H3) ----------------------------------------------------
+
+[[mutation]]
+id = "h3-left-literal-by-spelling"
+misunderstanding = "two \\dv of one sort are one element only where they are spelled alike, so a left side's \\dv(\"+07\") is apart from the value \\dv(\"7\") and the left side c(\\dv(\"7\"), \\dv(\"+07\")) does not match the start c(\\dv(\"07\"), \\dv(\"7\")) (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): \"7\", \"07\" and \"+07\" write one integer, and two literals of one integer are one element; a left side is not evaluated, so its literal keeps the spelling the text writes). native/controls/c53-h3-lhs-int-one-value kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)'''
+  replace = '''rule dvMatchBy(false, _:DvLit, _:DvLit) => apart'''
+
+[[mutation]]
+id = "h3-keq-false-without-apart-fact"
+misunderstanding = "==K is false wherever its two arguments are different terms, so kseq(a, dotk) ==K kseq(e, dotk) is false though no sentence says whether a and e are one element (against kk:t32-keq-ite: ==K receives the elements its arguments denote, not the way they are written, and is false only where they denote different ones; HOOK-PLAN.md section 4 (b): syntactic difference alone gives no verdict, and where no fact decides the answer is the matcher's for a missing apart fact). native/controls/c59-h3-keq-undecided kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))'''
+  replace = '''rule keqBy(_, undecided(_)) => hargs(ListItem(hEqK(false)))'''
+
+[[mutation]]
+id = "h3-kne-read-as-keq"
+misunderstanding = "a symbol declared hook{}(\"KEQUAL.ne\") is read as KEQUAL.eq, so =/=K of two apart sequences is false (against kk:t32-keq-ite and domains.md:2355: A =/=K B is notBool (A ==K B); kk:t405-hook-attribute [ruling] (A): a production declared with hook(H) is H's operation). native/controls/c57-h3-keq-literals-apart kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("KEQUAL.ne", ListItem(hEqK(B))) => hBool(notBool B)'''
+  replace = '''rule hookValue("KEQUAL.ne", ListItem(hEqK(B))) => hBool(B)'''

@@ -1287,7 +1287,7 @@ module KORE-NATIVE
   rule ctorTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule ctorTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ctorSym(Sy, At, F) andBool ctorTerms(Sy, At, Ps, B)
-  rule ctorTerm(_, _, _, _) => false [owise]
+  rule ctorTerm(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]   // a \dv of a domain the hooks read (H3, section 11), else false
   rule ctorTerms(_, _, .KorePatterns, _) => true
   rule ctorTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
     => ctorTerm(Sy, At, P, B) andBool ctorTerms(Sy, At, Ps, B)
@@ -2989,13 +2989,13 @@ module KORE-NATIVE
   // BOOL.Bool, and may apply a symbol that is one of the total INT and BOOL hooks (the table,
   // hookSig, section 11) at the sorts K's text states it at. The application's value is the hook's
   // at its arguments' values, written back as a \dv of the symbol's result sort in its one spelling.
-  // A \dv of another sort, a \dv in a left side, any other hooked symbol and a hook at a failing
+  // A \dv of another sort (a left side's too, H3), any other hooked symbol and a hook at a failing
   // signature stay unsupported at the gate (fnTerm, section 6), each with its construct's ticket
   // (section 10). A hook or a \dv in an equation's premise or right side stays unsupported
   // (KK-EQ-S1): a hook is applied, and a \dv read as a value, only where Stk is empty, at the start
   // or a right side (ev, below; evOther, section 11), and apply puts the application it evaluates on
-  // Stk before any equation of it is judged. The partial INT hooks (H2) by the same table, guarded
-  // (section 11, "H2"). Not read: INT.powmod (ibid.), KEQUAL (H3), INT.rand and INT.srand (never called).
+  // Stk before any equation of it is judged. The partial INT hooks by the same table, guarded (section
+  // 11, "H2"); KEQUAL.eq and .ne (section 11, "H3"). Not read: INT.powmod (H2), KEQUAL.ite, INT.rand and INT.srand (never called).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
   //   - a symbol is the hook H where its declaration carries hook{}("H"), whichever keyword declares
@@ -3111,7 +3111,7 @@ module KORE-NATIVE
   rule resultOf(ali(_, _, R:KoreSort)) => R
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
-              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)[F]}:>SymDecl), argsOf(cxAt(Cx), Vs))
+              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)[F]}:>SymDecl), hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))
     requires F in_keys(cxSy(Cx))
   rule hookApp(_, _, argNone) => vals(.List)
   rule hookBy(true, H, R:KoreSort, hargs(L)) => encodeH(R, hookValue(H, L))
@@ -3138,10 +3138,10 @@ module KORE-NATIVE
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
                   | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other
                   | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv not read: another sort, or an escape
-                  | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side
+                  | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side, not read: another sort (H3)
                   | ticketHookLhs()   [function, total, symbol(ticketHookLhs)]    // a hooked symbol in a left side
                   | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
-                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol that is no H1 or H2 hook
+                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol no row of the table reads (H1, H2, H3)
                   | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
                   | ticketSide()      [function, total, symbol(ticketSide)]       // another form in a side or the start
                   | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
@@ -3150,7 +3150,7 @@ module KORE-NATIVE
                   | ticketAddSig()    [function, total, symbol(ticketAddSig)]     // INT.add at a failing signature
                   | ticketAddLit()    [function, total, symbol(ticketAddLit)]     // INT.add at a text with a backslash or no literal
                   | ticketAddEq()     [function, total, symbol(ticketAddEq)]      // INT.add applied by a sentence of the text
-                  | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a \dv value matched against an application
+                  | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a \dv matched against an application
                   | ticketUnbuilt()   [function, total, symbol(ticketUnbuilt)]    // a case no rule builds
   rule ticketFixpoint()  => "KK-WAVE0-S2-FIXPOINT"
   rule ticketAssoc()     => "KK-WAVE0-S2-ASSOC"
@@ -3221,7 +3221,7 @@ module KORE-NATIVE
   rule lhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => formed
   rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => lhsAppGate(ctorSym(Sy, At, F), Sy, At, F, Ps)
   rule lhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns)) => notRead(ticketParam())
-  rule lhsGate(_, _, \dv { _:KoreSort } ( _:KoreString )) => notRead(ticketDvLhs())
+  rule lhsGate(_, At, \dv { S:KoreSort } ( _:KoreString )) => dvLhsGate(dvRead(At, S))   // H3: a \dv of a domain read
   rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
   rule lhsGates(_, _, .KorePatterns) => formed
   rule lhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lhsGate(Sy, At, P) &&G lhsGates(Sy, At, Ps)
@@ -3280,7 +3280,7 @@ module KORE-NATIVE
   // reads, so where its fact is needed it answers ticketDv, the \dv not read. The facts are added
   // where a right side's or the start's value meets a comparison the step already makes (two values
   // matched: a variable met twice, two ends, two values of one application, a premise's \equals
-  // and \in); a \dv in a left side is slice H3's, so a \dv against an application stays
+  // and \in; since H3 a left side's \dv, and an equation's, too); a \dv against an application stays
   // ticketDvMatch (an application at a hooked sort is kk:t103-ctor-hooked-sort's question).
   // valuesIn's folds (section 3) now also meet a \dv's two tickets, both of rank 3; worse keeps the
   // lesser of two tickets, so the fold is still one Why whatever the order.
@@ -3606,5 +3606,77 @@ module KORE-NATIVE
   // The ticket of the unsettled point (native/TICKETS.toml), H4's to lift.
   syntax String ::= ticketPowNeg() [function, total, symbol(ticketPowNeg)]   // INT.pow at B < 0 (kk:t202-int-pow-negative)
   rule ticketPowNeg() => "KK-WAVE0-S2-POW-NEG"
+
+  // ---------------------------------------------------------------- H3: KEQUAL and left-side literals
+  //
+  // native/HOOK-PLAN.md section 4 (a), (b) ("==K and apartness") and (e), slice H3.
+  //
+  // Left sides. A rule's left side, and an equation's argument pattern (written as an argument, or as
+  // the pattern of an \in conjunct that binds), may hold a \dv of a sort declared with the sort hook
+  // INT.Int or BOOL.Bool (ctorTerm's other forms, section 2, through dvTerm; lhsGate, section 10,
+  // through dvLhsGate). It is matched as a value is (match, section 4; dvMatch, above), by
+  // kk:t405-hook-attribute [ruling.kore] (3)'s literal sentences: two literals of one value are one
+  // element, so \dv{S}("07") matches \dv{S}("7"), and literals of different values are apart. A left
+  // side is not evaluated, so its \dv keeps the spelling the text writes; the value it meets is in its
+  // one spelling (ev), and dvMatch decides by value, not by spelling. A \dv of another sort in a left
+  // side stays unsupported (ticketDvLhs). A \dv whose text holds a backslash or is no literal has no
+  // stated fact, and a match that needs one answers as dvMatch does (ticketDv, KK-WAVE0-L3-UNSTATED).
+  //
+  // KEQUAL.eq and KEQUAL.ne (kk:t32-keq-ite): at arguments A and B that each denote one element,
+  // A ==K B is true where they denote the same element and false where they denote different ones,
+  // and A =/=K B is notBool (A ==K B); neither has a value where an argument has none
+  // (kk:t30-hooks-strict; hookApp's argNone, section 9). Which elements the arguments denote is read
+  // only from the facts the matcher reads (section 3, dvMatch), never from the arguments' spelling:
+  // first the one-value facts that each denotes one element (valuesIn), then match(A, B), a ground
+  // term against a ground term:
+  //   matched: every element of B is in A, and each is one element, so they are one: true;
+  //   apart: no element of B is in A, so the two elements differ: false. The apart facts are the
+  //     literals of different values (t405 (3), dvMatch), the written constructor facts (section 3),
+  //     and a symbol's written one-way fact above an apart argument;
+  //   undecided(Ans): no fact decides, and the answer is the matcher's missing-fact answer, Ans.
+  // A host ==K of the two patterns is never the meaning. kk:t231-generated-symbol-definition (2)(b)'s
+  // apart fact, one-item K sequences at a projected sort, is not read: it is kseq's one-way fact in
+  // its first argument at the tail dotk alone, a form the matcher's facts (one way in every argument)
+  // do not hold, so a verdict that needs it gets the missing-fact answer.
+  // The signature, t405 [ruling.kore] (2)'s test as it names the sorts today: each argument sort is
+  // SortK{}, by the whole name, since K's text states ==K and =/=K at K (domains.md:2325-2326), and
+  // the result sort is declared with BOOL.Bool's sort hook. The sort hooks K.K and K.KItem are not
+  // read (HOOK-PLAN 4 (c), gap G2). KEQUAL.ite, sort-parametric, keeps its ticket (G14).
+
+  // H3: the KEQUAL rows of the table (hookSig and hookValue, section 11). A sort told by its whole
+  // name is sortNamed(N), beside the sort hooks the other rows list.
+  syntax SortName ::= sortNamed(KoreId) [symbol(sortNamed)]
+  rule hookSig("KEQUAL.eq") => hsig(ListItem(sortNamed(#token("SortK", "KoreId"))) ListItem(sortNamed(#token("SortK", "KoreId"))), "BOOL.Bool")
+  rule hookSig("KEQUAL.ne") => hsig(ListItem(sortNamed(#token("SortK", "KoreId"))) ListItem(sortNamed(#token("SortK", "KoreId"))), "BOOL.Bool")
+  rule sortsAre(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), ListItem(sortNamed(N:KoreId)) Ds)
+    => S ==K `kore'Sort'App`(N, .KoreSorts) andBool sortsAre(At, Ss, Ds)
+  syntax HVal ::= hEqK(Bool) [symbol(hEqK)]   // whether the two arguments are one element
+  rule hookValue("KEQUAL.eq", ListItem(hEqK(B))) => hBool(B)
+  rule hookValue("KEQUAL.ne", ListItem(hEqK(B))) => hBool(notBool B)
+
+  // The arguments of a hook, read (hookApp, section 9): a KEQUAL hook's by the matcher's facts
+  // (keqArgs), any other's as argsOf reads them.
+  syntax HArgs ::= hargsStop(Answer) [symbol(hargsStop)]   // the facts leave the verdict to this answer
+  syntax HArgs ::= hookArgs(Facts, String, KorePatterns) [function, total, symbol(hookArgs)]
+                 | keqArgs(Facts, KorePatterns)          [function, total, symbol(keqArgs)]
+                 | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
+  syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
+  rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
+  rule hookArgs(facts(_, _, _, At, _), H, Vs:KorePatterns) => argsOf(At, Vs) requires notBool isKequal(H)
+  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H)
+  rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => keqBy(worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
+  rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
+  rule keqBy(noWhy, matched(_)) => hargs(ListItem(hEqK(true)))
+  rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
+  rule keqBy(why(A:Answer), matched(_)) => hargsStop(A)
+  rule keqBy(why(A:Answer), apart) => hargsStop(A)
+  rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))
+  rule hookBy(true, _, _, hargsStop(A:Answer)) => evStop(A)
+
+  // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
+  syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]
+  rule dvLhsGate(true) => formed
+  rule dvLhsGate(false) => notRead(ticketDvLhs())
 
 endmodule

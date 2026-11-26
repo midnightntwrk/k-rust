@@ -1,0 +1,22 @@
+[]
+module C55-H3-LHS-BOOL
+  sort SortS{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblg{}(SortB{}) : SortS{} []
+  symbol Lblyes{}() : SortS{} []
+  symbol Lblno{}() : SortS{} []
+  // yes, no and every g-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblyes{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblno{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortB{}))) []
+  // no element is two of: a g-term, yes, no
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortB{}), Lblyes{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortB{}), Lblno{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblyes{}(), Lblno{}())) []
+  // g is one way: two g-terms meet only in the g-term of their arguments' meet
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortB{}), Lblg{}(Y0:SortB{})), Lblg{}(\and{SortB{}} (X0:SortB{}, Y0:SortB{}))) []
+  // g(true) => yes, written first; g(false) => no
+  axiom{} \rewrites{SortS{}} (Lblg{}(\dv{SortB{}}("true")), Lblyes{}()) []
+  axiom{} \rewrites{SortS{}} (Lblg{}(\dv{SortB{}}("false")), Lblno{}()) []
+endmodule []
