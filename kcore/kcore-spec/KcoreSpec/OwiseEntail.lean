@@ -1,5 +1,7 @@
 import KcoreSpec.Rename
 import KcoreSpec.FaithfulTr
+import KcoreSpec.SpecConv
+import KcoreSpec.RegistryOwn
 
 /-! Entailment between the restricted t12 equation and a clause with an explicit
 competitor exclusion. All comparisons below are over translated AML patterns. -/
@@ -242,3 +244,131 @@ theorem branchLe_interp {M : Type} {I : Interpretation KoreAML.Sym M}
   apply (peel_interp m acFuel b).mp
   have h' := (peel_interp m acFuel a).mpr ha
   rcases Bool.or_eq_true_iff.mp h with h | h <;> exact checkBindings_interp h he hs h'
+
+/-- A translated equation with a negated disjunction in its premise. In the
+specification the restriction follows the written premise. In Γ it comes first. -/
+structure GuardedEq where
+  memberships : P
+  sort : P
+  premise : P
+  applications : P
+  conclusion : P
+
+def GuardedEq.pat (q : GuardedEq) (source : Bool) : P :=
+  let neg := sNot q.sort q.applications
+  let prem := if source then sAnd q.premise neg else sAnd neg q.premise
+  q.memberships ⇒ (sImp q.sort prem q.conclusion ≡ inhOf q.sort)
+
+/-- Read the two conjuncts, checking the full translation including all sort guards. -/
+private def readEq? (source : Bool) (p : P) : Option GuardedEq := do
+  let .implication ws eq := p | none
+  let (imp, .application (.symbol .inh) sort) ← eqParts eq | none
+  let (_, np, rhs) ← orParts imp
+  let (prem, _) ← notParts np
+  let (a,b) ← conjParts prem
+  let (app, _) ← notParts (if source then b else a)
+  return ⟨ws, sort, (if source then a else b), app, rhs⟩
+
+def equation? (source : Bool) (p : P) : Option GuardedEq :=
+  (readEq? source p).filter (fun q => q.pat source == p)
+
+private theorem equation?_pat {side : Bool} {p : P} {q : GuardedEq}
+    (h : equation? side p = some q) : q.pat side = p := by
+  exact beq_iff_eq.mp (Option.filter_eq_some_iff.mp h).2
+
+/-- A candidate correspondence obtained from the conclusion and the clause's own
+premise. Exclusion binders may shadow free variables of that premise. -/
+private def signatureVars (q : GuardedEq) (p : P) : List EVar :=
+  (freeOcc [] q.conclusion ++ freeOcc [] p ++ freeOcc [] q.memberships).eraseDups
+
+private def ownPrem (p : P) : P :=
+  match conjParts p with
+  | some (a,b) => if sortedNot a then b else p
+  | none => p
+
+private def clauseEnv (s t : GuardedEq) :=
+  (signatureVars s (ownPrem s.premise)).zip (signatureVars t t.premise)
+
+/-- Compare the two inclusions in the antecedent and retain the equation conclusion.
+Every operand of the theory's competitor disjunction needs a witness in Γ's exclusion. -/
+def equationLe (s t : GuardedEq) : Bool :=
+  let ee := clauseEnv s t
+  let back := sw ee
+  renEq acFuel ee [] s.conclusion t.conclusion &&
+    renEq acFuel ee [] (inhOf s.sort) (inhOf t.sort) &&
+    renLe acFuel back [] t.memberships s.memberships &&
+    (renLe acFuel back [] t.premise s.premise ||
+      renLe acFuel back [] (sAnd (sNot t.sort t.applications) t.premise) s.premise) &&
+    (orChain (inhOf s.sort) acFuel s.applications).all fun a =>
+      (orChain (inhOf t.sort) acFuel t.applications).any fun b => branchLe ee a b
+
+/-- Γ's guarded equation follows from the restricted theory sentence when each
+competitor application lies in Γ's exclusion. -/
+theorem equationLe_sound {s t : GuardedEq} (h : equationLe s t = true)
+    {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
+    (hS : I ⊧ᴵ s.pat true) : I ⊧ᴵ t.pat false := by
+  simp only [equationLe, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true, List.any_eq_true] at h
+  obtain ⟨⟨⟨⟨hc, hi⟩, hw⟩, hp⟩, happs⟩ := h
+  intro f m
+  let ee := clauseEnv s t
+  let e : Valuation M := ⟨lft ee f.evalEvar, f.evalSvar⟩
+  have he : Agree ee e.evalEvar f.evalEvar := lft_agree ee _
+  have hs : Agree [] e.evalSvar f.evalSvar := agree_nil _
+  have hb : Agree [] f.evalSvar e.evalSvar := agree_nil _
+  simp only [GuardedEq.pat, Bool.false_eq_true, ↓reduceIte, interpret_impl, interp_equal hD, interp_sImp, interp_sAnd, interp_sNot]
+  intro hws v
+  have hws' := renLe_interp _ hw (agree_sw he) hb _ hws
+  have hS' := hS e m
+  simp only [GuardedEq.pat, ↓reduceIte, interpret_impl, interp_equal hD, interp_sImp, interp_sAnd, interp_sNot] at hS'
+  constructor
+  · exact And.left
+  · intro ht
+    refine ⟨ht, fun ⟨⟨hno, _⟩, hbase⟩ => ?_⟩
+    have hi' := (renEq_interp _ hi he hs v).mpr ht
+    have hbase' : s.premise.interpret I e v := by
+      rcases hp with hp | hp
+      · exact renLe_interp _ hp (agree_sw he) hb _ hbase
+      · exact renLe_interp _ hp (agree_sw he) hb _
+          (interp_sAnd.mpr ⟨interp_sNot.mpr ⟨hno, ht⟩, hbase⟩)
+    apply (renEq_interp _ hc he hs v).mp
+    apply ((hS' hws' v).mpr hi').2
+    refine ⟨hbase', ⟨fun happ => ?_, hi'⟩⟩
+    obtain ⟨⟨a, ha, hav⟩, _⟩ := (orChain_interp _ v acFuel _).mp ⟨happ, hi'⟩
+    obtain ⟨b, hb', hab⟩ := happs a ha
+    exact hno ((orChain_interp _ v acFuel _).mpr
+      ⟨⟨b, hb', branchLe_interp hab he rfl hav⟩, ht⟩).1
+
+
+private def sourceItem (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
+  Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
+
+/-- Search the settled, restricted equations whose function occurs in Γ's conclusion. -/
+def owiseEntailed (k : Kore.Definition) (it : Item) : Bool :=
+  it.rule == "T-axiom" && (equation? false it.pat).any fun t =>
+    let names := psymsAcc t.conclusion []
+    let es := Spec.eqns k
+    es.any fun r => names.contains (.symbol r.fn.ident.name) &&
+      ((Spec.eqState es r).toOption.any (!·.isEmpty)) && Spec.eqSettled es r &&
+      (Spec.eqAxiom? es r).any fun ax =>
+        (equation? true (sourceItem k r.ad.index ax).pat).any (equationLe · t)
+
+/-- Every certified item follows from the settled equation sentence in the text's
+theory. Definedness, used to read the outer AML equality, is also in that theory. -/
+theorem owiseEntailed_sound {k : Kore.Definition} {it : Item} (h : owiseEntailed k it = true)
+    {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull k) : I ⊧ᴵ it.pat := by
+  simp only [owiseEntailed, Bool.and_eq_true, Option.any_eq_true, List.any_eq_true] at h
+  obtain ⟨_, t, ht, r, hr, ⟨⟨_, _⟩, hsettled⟩, ax, hax, s, hs, hm⟩ := h
+  have hmem : (r.ad.index, ax) ∈ Spec.eqSpec k := by
+    apply List.mem_filterMap.mpr
+    exact ⟨r, hr, by simp [hsettled, hax]⟩
+  have hc : sourceItem k r.ad.index ax ∈ Spec.convSentences k := by
+    unfold Spec.convSentences
+    simp only [List.mem_append]
+    exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (List.mem_map.mpr ⟨_, hmem, rfl⟩))))))
+  have hD : DefOK I := defOK_of fun x => hI _ (.inl (.inr ⟨x, rfl⟩))
+  rw [← equation?_pat ht]
+  apply equationLe_sound hm hD
+  rw [equation?_pat hs]
+  exact hI _ (.inl (.inl ⟨_, List.mem_append_right _ hc, rfl⟩))
+
+end KCore.OwiseEntail
