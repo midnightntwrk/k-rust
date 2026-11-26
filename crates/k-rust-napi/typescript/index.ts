@@ -1493,6 +1493,7 @@ export type TranslationFailure =
   | { kind: 'placeholder-out-of-bounds'; placeholder: number; arguments: number }
   | { kind: 'unsupported-predicate'; predicate: string }
   | { kind: 'parametric-sort'; sort: string }
+  | { kind: 'unhooked-builtin-sort'; sort: string }
   | { kind: 'smt-lemma-surplus-mappings'; rule: string; terms: Kore[] }
   | { kind: 'smt-lemma-surplus-predicates'; rule: string; predicates: Kore[] }
   | { kind: 'missing-smt-lemma-variable'; rule: string; variable: Kore }

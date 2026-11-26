@@ -99,12 +99,6 @@ impl DomainKind {
         if !has_domain_values {
             return None;
         }
-        if is_nullary(sort, INT_SORT) {
-            return Some(Self::Int);
-        }
-        if is_nullary(sort, BOOL_SORT) {
-            return Some(Self::Bool);
-        }
         Some(match hook {
             Some("INT.Int") => Self::Int,
             Some("BOOL.Bool") => Self::Bool,
@@ -137,11 +131,11 @@ impl DomainKind {
     /// is still a sort variable included: no reader reads a literal of one.
     ///
     /// It is the kind the definition gives the sort only where the definition declares the
-    /// sort with its builtin's hook ([`Self::of_declared_sort`]; `SortInt` and `SortBool` take
-    /// their kinds from their names). Where this kind identifies texts
-    /// ([`Self::identifies_texts`]) and the definition gives the sort another, the evaluation
-    /// entry refuses the application before any reader sees the argument
-    /// (the backend's `misread_by_name`).
+    /// sort with its builtin's hook ([`Self::of_declared_sort`]): a sort named `SortInt` or
+    /// `SortBool` without its hook is a sort like any other, whose kind is its hook's. Where the
+    /// definition gives the sort another kind, the evaluation entry refuses the application
+    /// before any reader sees the argument (the backend's `misread_by_name`), and a reader with
+    /// the definition at hand asks for both (the backend's `BackendDefinition::reads_as`).
     pub fn named<S: DomainSort>(sort: &S) -> Option<Self> {
         let (name, arguments) = sort.as_application()?;
         if !arguments.is_empty() {

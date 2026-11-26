@@ -3845,7 +3845,8 @@ pub(crate) fn internalize_predicate_reading(
         }
         kore::Pattern::Equals { left, right, .. }
             if reading == PredicateReading::Unchecked
-                || (reading == PredicateReading::Slot && is_condition_encoding(left, right))
+                || (reading == PredicateReading::Slot
+                    && is_condition_encoding(definition, left, right))
                 || (!has_term_in_predicate_position(left)
                     && !has_term_in_predicate_position(right)) =>
         {
@@ -3912,7 +3913,8 @@ pub(crate) fn internalize_predicate_reading(
             Arc::new(predicate(body)?),
         )),
         // A term read as a predicate states that it is `true`, which says something only of a
-        // Boolean term.
+        // Boolean term: one of a sort the definition hooks `BOOL.Bool`, whose `true` is the
+        // Boolean (kk:t405-hook-attribute D), and not one of a sort named `SortBool` without it.
         pattern if is_term_pattern(pattern) => {
             let term = term(pattern)?;
             let sort = term.sort();
@@ -3920,7 +3922,7 @@ pub(crate) fn internalize_predicate_reading(
                 reading,
                 PredicateReading::Conjunct | PredicateReading::Unchecked
             );
-            if !any_sort && !sort.is_builtin(k_rust_kore::names::BuiltinSort::Bool) {
+            if !any_sort && !definition.reads_as(&sort, crate::term::DomainKind::Bool) {
                 return Err(DefinitionError::RulePattern(
                     RulePatternError::NonBoolTermAsPredicate {
                         sort: Box::new(crate::externalize::sort(&sort)),
@@ -4088,8 +4090,20 @@ pub(crate) fn term_connective(component: &kore::Pattern) -> Option<&'static str>
 /// Whether `\equals(left, right)` is a frontend's encoding of the condition "`P` holds": one
 /// operand the Boolean `true` and the other not a term, `true` on the right as k-rust's compiler
 /// and the pinned frontend write it, or on the left as pyk's `mlEqualsTrue` writes it.
-fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
-    fn is_true(pattern: &kore::Pattern) -> bool {
+///
+/// `true` is the Boolean only at a `SortBool` the definition declares with the hook `BOOL.Bool`
+/// (kk:t405-hook-attribute D, [ruling.kore] (1)); at a `SortBool` without it the text `true` is a
+/// text of a sort with no hook, and the equation is read as written.
+fn is_condition_encoding(
+    definition: &BackendDefinition,
+    left: &kore::Pattern,
+    right: &kore::Pattern,
+) -> bool {
+    let hooked = definition.reads_as(
+        &crate::term::Sort::builtin(k_rust_kore::names::BuiltinSort::Bool),
+        crate::term::DomainKind::Bool,
+    );
+    let is_true = |pattern: &kore::Pattern| {
         matches!(
             pattern,
             kore::Pattern::DomainValue {
@@ -4097,8 +4111,10 @@ fn is_condition_encoding(left: &kore::Pattern, right: &kore::Pattern) -> bool {
                 value,
             } if name == "SortBool" && arguments.is_empty() && value.as_utf8().ok() == Some("true")
         )
-    }
-    (is_true(right) && !is_term_pattern(left)) || (is_true(left) && !is_term_pattern(right))
+    };
+    hooked
+        && ((is_true(right) && !is_term_pattern(left))
+            || (is_true(left) && !is_term_pattern(right)))
 }
 
 /// Whether `pattern` has a term pattern in a predicate position: `pattern` itself, or reached

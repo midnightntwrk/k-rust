@@ -31,7 +31,6 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use k_rust_kore::measure::{self, Algorithm, Counter};
-use k_rust_kore::names::BuiltinSort;
 
 use crate::{
     condition::MatchSolution,
@@ -977,7 +976,7 @@ pub(super) fn recover_boolean_matches(
         .find_map(|(index, (left, right))| {
             let left = substitute(left, &substitution);
             let right = substitute(right, &substitution);
-            split_boolean_pair(&left, &right).map(|split| (index, split))
+            split_boolean_pair(definition, &left, &right).map(|split| (index, split))
         })?;
     let mut branch_remainder = remainder
         .iter()
@@ -1028,8 +1027,12 @@ pub(super) fn recover_boolean_matches(
     }])
 }
 
-fn split_boolean_pair(left: &Term, right: &Term) -> Option<BooleanSplit> {
-    if let Some(value) = bool_domain_value(right)
+fn split_boolean_pair(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<BooleanSplit> {
+    if let Some(value) = bool_domain_value(definition, right)
         && let Some((expected, operands)) = boolean_operands(left, value)
     {
         return Some(BooleanSplit {
@@ -1038,7 +1041,7 @@ fn split_boolean_pair(left: &Term, right: &Term) -> Option<BooleanSplit> {
             operands,
         });
     }
-    let value = bool_domain_value(left)?;
+    let value = bool_domain_value(definition, left)?;
     let (expected, operands) = boolean_operands(right, value)?;
     Some(BooleanSplit {
         side: SplitSide::Subject,
@@ -1082,7 +1085,7 @@ pub(super) fn recover_map_not_in_keys_matches(
         .find_map(|(index, (left, right))| {
             let left = substitute(left, &substitution);
             let right = substitute(right, &substitution);
-            split_map_not_in_keys_pair(&left, &right).map(|split| (index, split))
+            split_map_not_in_keys_pair(definition, &left, &right).map(|split| (index, split))
         })?;
     let substitution = if matches!(split.side, SplitSide::Pattern) {
         freshen_unbound_rule_variables(rule, pattern, substitution, fresh_counter, one_state).0
@@ -1147,8 +1150,12 @@ pub(super) fn recover_map_not_in_keys_matches(
     }])
 }
 
-fn split_map_not_in_keys_pair(left: &Term, right: &Term) -> Option<MapNotInKeysSplit> {
-    if bool_domain_value(right) == Some(false)
+fn split_map_not_in_keys_pair(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<MapNotInKeysSplit> {
+    if bool_domain_value(definition, right) == Some(false)
         && let Some((symbol, sort_arguments, key, map)) = map_in_keys_arguments(left)
     {
         return Some(MapNotInKeysSplit {
@@ -1159,7 +1166,7 @@ fn split_map_not_in_keys_pair(left: &Term, right: &Term) -> Option<MapNotInKeysS
             map,
         });
     }
-    if bool_domain_value(left) != Some(false) {
+    if bool_domain_value(definition, left) != Some(false) {
         return None;
     }
     let (symbol, sort_arguments, key, map) = map_in_keys_arguments(right)?;
@@ -1218,7 +1225,7 @@ pub(super) fn recover_equality_matches(
         .find_map(|(index, (left, right))| {
             let left = substitute(left, &substitution);
             let right = substitute(right, &substitution);
-            split_equality_pair(&left, &right).map(|split| (index, split))
+            split_equality_pair(definition, &left, &right).map(|split| (index, split))
         })?;
     let mut untouched = remainder
         .iter()
@@ -1296,9 +1303,13 @@ pub(super) fn recover_equality_matches(
     }])
 }
 
-fn split_equality_pair(left: &Term, right: &Term) -> Option<EqualitySplit> {
+fn split_equality_pair(
+    definition: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<EqualitySplit> {
     if let Some((operand1, operand2)) = equality_arguments(left)
-        && let Some(value) = bool_domain_value(right)
+        && let Some(value) = bool_domain_value(definition, right)
     {
         return Some(EqualitySplit {
             side: SplitSide::Pattern,
@@ -1310,7 +1321,7 @@ fn split_equality_pair(left: &Term, right: &Term) -> Option<EqualitySplit> {
     let (operand1, operand2) = equality_arguments(right)?;
     Some(EqualitySplit {
         side: SplitSide::Subject,
-        value: bool_domain_value(left)?,
+        value: bool_domain_value(definition, left)?,
         left: operand1,
         right: operand2,
     })
@@ -1336,11 +1347,14 @@ fn equality_arguments(term: &Term) -> Option<(Term, Term)> {
     Some((left.clone(), right.clone()))
 }
 
-fn bool_domain_value(term: &Term) -> Option<bool> {
+/// The Boolean of a domain value of a sort the definition hooks `BOOL.Bool`
+/// ([`BackendDefinition::reads_as`]); the same text at a sort without that hook is no Boolean
+/// (kk:t405-hook-attribute D).
+fn bool_domain_value(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bool) {
+    if !definition.reads_as(sort, crate::term::DomainKind::Bool) {
         return None;
     }
     match value.as_utf8().ok()? {

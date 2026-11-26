@@ -2334,7 +2334,7 @@ fn be08_portable_definition(rules: &str) -> BackendDefinition {
         module MAIN
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
-            sort SortString{} [hasDomainValues{}()]
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortIOError{} []
             sort SortIOInt{} []
             sort SortK{} []
@@ -7432,7 +7432,7 @@ fn execution_preserves_user_log_effects() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -7471,7 +7471,7 @@ fn builtin_effect_observer_is_observational() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -10929,7 +10929,7 @@ fn terminal_result_resimplification_does_not_duplicate_an_effect() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 sort SortState{} []
                 symbol initial{}() : SortState{} [constructor{}()]
@@ -10978,7 +10978,7 @@ fn builtin_observation_owns_its_user_log_effect() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol dotk{}() : SortK{} [constructor{}()]
                 hooked-symbol log{}(SortString{}) : SortK{}
@@ -11119,7 +11119,7 @@ fn stopped_branch_keeps_candidate_effects_out_of_the_committed_stream() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol initial{}() : SortK{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
@@ -11176,7 +11176,7 @@ fn effectful_branch_definition() -> (BackendDefinition, Pattern) {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 sort SortState{} []
                 symbol initial{}() : SortState{} [constructor{}()]
@@ -11358,7 +11358,7 @@ fn rolled_back_branch_effects_are_classified_without_committing() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol initial{}() : SortK{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]
@@ -11432,7 +11432,7 @@ fn failed_higher_priority_candidate_effects_are_only_uncommitted_diagnostics() {
     let syntax = parse_definition(
         r#"[]
             module MAIN
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 sort SortK{} []
                 symbol initial{}() : SortK{} [constructor{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]

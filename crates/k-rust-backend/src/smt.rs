@@ -2732,6 +2732,13 @@ pub enum TranslationError {
         rule_id: String,
         variable: Variable,
     },
+    /// A term or variable of a sort named for K's integers or Booleans (`SortInt`, `SortBool`)
+    /// that the definition does not declare with that builtin's hook. The translation reads those
+    /// two names as SMT-LIB's `Int` and `Bool`, which is their meaning only where the hook states
+    /// it (kk:t405-hook-attribute D, [ruling.kore] (1)); a sort of that name without the hook is a
+    /// sort with domain values and no hook, which the translation has no reading of, so a query
+    /// holding one is not translated.
+    UnhookedBuiltinSort(Sort),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2749,8 +2756,78 @@ pub struct SmtPrelude {
     /// (`translate_smt_lemma`); each once (the equations internalized from one axiom share it).
     dropped_lemmas: Vec<String>,
     congruence: Option<Arc<CongruencePolicy>>,
+    /// The sorts named `SortInt` and `SortBool` that the definition does not declare with the
+    /// hooks `INT.Int` and `BOOL.Bool` ([`unhooked_builtin_sorts`]): a query holding a term of
+    /// one is not translated ([`TranslationError::UnhookedBuiltinSort`]).
+    unhooked_builtin_sorts: Vec<Sort>,
     #[cfg(any(feature = "z3", test))]
     source: Option<summary::Source>,
+}
+
+/// The sorts the SMT translation reads by their names as SMT-LIB's `Int` and `Bool`, `SortInt`
+/// and `SortBool`, that `definition` does not give that builtin's kind by its hook
+/// ([`BackendDefinition::reads_as`]). Every other site of the translation reads those two names
+/// as the builtins; this list is what keeps a sort of either name without its hook out of them.
+fn unhooked_builtin_sorts(definition: &BackendDefinition) -> Vec<Sort> {
+    [
+        (BuiltinSort::Int, crate::term::DomainKind::Int),
+        (BuiltinSort::Bool, crate::term::DomainKind::Bool),
+    ]
+    .into_iter()
+    .map(|(builtin, kind)| (Sort::builtin(builtin), kind))
+    .filter(|(sort, kind)| !definition.reads_as(sort, *kind))
+    .map(|(sort, _)| sort)
+    .collect()
+}
+
+/// The first sort of `unhooked` that a term or variable of `predicates` (or of `terms`) has, at
+/// any depth; `None` when `unhooked` is empty, at no cost.
+fn holds_unhooked_builtin_sort<'a>(
+    unhooked: &[Sort],
+    predicates: impl IntoIterator<Item = &'a Predicate>,
+    terms: impl IntoIterator<Item = &'a Term>,
+) -> Option<Sort> {
+    if unhooked.is_empty() {
+        return None;
+    }
+    let mut pending = terms.into_iter().cloned().collect::<Vec<_>>();
+    for predicate in predicates {
+        predicate.visit_terms(&mut |term| pending.push(term.clone()));
+        let mut binders = Vec::new();
+        collect_binders(predicate, &mut binders);
+        if let Some(sort) = binders.into_iter().find(|sort| unhooked.contains(sort)) {
+            return Some(sort);
+        }
+    }
+    while let Some(term) = pending.pop() {
+        let sort = term.sort();
+        if unhooked.contains(&sort) {
+            return Some(sort);
+        }
+        pending.extend(crate::deferred::children(&term).into_iter().cloned());
+    }
+    None
+}
+
+/// The sorts of the variables the quantifiers of `predicate` bind.
+fn collect_binders(predicate: &Predicate, sorts: &mut Vec<Sort>) {
+    match predicate {
+        Predicate::Exists(variable, inner) | Predicate::Forall(variable, inner) => {
+            sorts.push(variable.sort);
+            collect_binders(inner, sorts);
+        }
+        Predicate::Not(inner) => collect_binders(inner, sorts),
+        Predicate::And(inner) | Predicate::Or(inner) => {
+            for predicate in inner.iter() {
+                collect_binders(predicate, sorts);
+            }
+        }
+        Predicate::Implies(left, right) | Predicate::Iff(left, right) => {
+            collect_binders(left, sorts);
+            collect_binders(right, sorts);
+        }
+        _ => {}
+    }
 }
 
 impl SmtPrelude {
@@ -2828,6 +2905,7 @@ impl SmtPrelude {
             user_script: false,
             dropped_lemmas,
             congruence,
+            unhooked_builtin_sorts: unhooked_builtin_sorts(definition),
             #[cfg(any(feature = "z3", test))]
             source: Some(summary::Source::new(definition)),
         })
@@ -2858,6 +2936,16 @@ impl SmtPrelude {
         &self.dropped_lemmas
     }
 
+    /// The first sort named `SortInt` or `SortBool` that the definition does not hook and that a
+    /// term or variable of `predicates` has ([`TranslationError::UnhookedBuiltinSort`]).
+    pub(crate) fn unhooked_builtin_sort_in<'a>(
+        &self,
+        predicates: impl IntoIterator<Item = &'a Predicate>,
+        terms: impl IntoIterator<Item = &'a Term>,
+    ) -> Option<Sort> {
+        holds_unhooked_builtin_sort(&self.unhooked_builtin_sorts, predicates, terms)
+    }
+
     #[cfg(feature = "z3")]
     fn query(
         &self,
@@ -2867,6 +2955,13 @@ impl SmtPrelude {
         filter_for_checked: bool,
     ) -> Stoppable<Result<TranslatedQuery, TranslationError>> {
         k_rust_kore::measure::bump(k_rust_kore::measure::Counter::SmtPreparedQueries);
+        let bound = substitution
+            .iter()
+            .flat_map(|(variable, term)| [term.clone(), Term::variable(variable.clone())])
+            .collect::<Vec<_>>();
+        if let Some(sort) = self.unhooked_builtin_sort_in(known.iter().chain(checked), &bound) {
+            return Ok(Err(TranslationError::UnhookedBuiltinSort(sort)));
+        }
         let mut translation = TranslationState::new();
         translation.congruence = self.congruence.clone();
         if let Some(source) = &self.source {
@@ -3119,6 +3214,9 @@ pub enum LeftOutReason {
     /// The condition of the domain's plan holds a term with no SMT reading, which the translation
     /// can only abstract.
     AbstractedTerm,
+    /// The lemma holds a term of this sort, named `SortInt` or `SortBool`, which the definition
+    /// does not declare with that builtin's hook ([`TranslationError::UnhookedBuiltinSort`]).
+    UnhookedBuiltinSort(Sort),
 }
 
 impl fmt::Display for LeftOutReason {
@@ -3133,6 +3231,9 @@ impl fmt::Display for LeftOutReason {
             Self::DomainFact => "it needs a fact about a domain function stated beside it",
             Self::DerivedDefinition => "it needs a definition derived for one query",
             Self::AbstractedTerm => "its ceil condition holds a term with no SMT reading",
+            Self::UnhookedBuiltinSort(_) => {
+                "it holds a term of a sort named for a builtin its definition does not hook"
+            }
         })
     }
 }
@@ -3345,6 +3446,18 @@ fn translate_smt_lemma(
     let RuleRhs::Term(rhs) = &rule.rhs else {
         return Err(TranslationError::UnsupportedPredicate("ceil SMT lemma"));
     };
+    // A lemma over a sort named `SortInt` or `SortBool` that the definition does not hook would
+    // be stated over SMT-LIB's `Int` or `Bool`, which is no reading of that sort.
+    if let Some(sort) = holds_unhooked_builtin_sort(
+        &unhooked_builtin_sorts(definition),
+        rule.requires.iter(),
+        [&rule.lhs, rhs],
+    ) {
+        return Ok(LemmaTranslation::LeftOut {
+            operand: None,
+            reason: LeftOutReason::UnhookedBuiltinSort(sort),
+        });
+    }
     let mut translation = TranslationState::new();
     // The domain plans of `requires`' operands are those of the definition's functional heads,
     // as in a query.
@@ -5442,5 +5555,52 @@ mod tests {
         let (text, exactness) = query_text(&[greater]);
         assert_eq!(exactness, Exactness::Exact);
         assert!(text.contains("(> (+ SMT-1 1) SMT-1)"), "{text}");
+    }
+
+    /// The SMT translation reads `SortInt` and `SortBool` as SMT-LIB's `Int` and `Bool` only
+    /// where the definition declares them with the hooks `INT.Int` and `BOOL.Bool`
+    /// (kk:t405-hook-attribute D): a query over either sort declared without its hook is not
+    /// translated, and the same query over the same text with the hooks added is. The two
+    /// definitions differ only in the hooks.
+    #[test]
+    fn a_query_over_an_unhooked_builtin_named_sort_is_not_translated() {
+        let definition = |hooked: bool| {
+            let (int, bool) = if hooked {
+                (
+                    r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#,
+                    r#"hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]"#,
+                )
+            } else {
+                (
+                    "sort SortInt{} [hasDomainValues{}()]",
+                    "sort SortBool{} [hasDomainValues{}()]",
+                )
+            };
+            let source = format!("[]\nmodule MAIN\n  {int}\n  {bool}\nendmodule []\n");
+            let syntax = k_rust_kore::kore::parser::parse_definition(&source).unwrap();
+            BackendDefinition::internalize(&syntax, "MAIN").unwrap()
+        };
+        let int = Sort::builtin(BuiltinSort::Int);
+        let bool = Sort::builtin(BuiltinSort::Bool);
+        let seven = Predicate::Equals(
+            Term::variable(Variable::new("X", int)),
+            Term::raw_domain_value(int, "7"),
+        );
+        let truth = Predicate::Exists(
+            Variable::new("B", bool),
+            Arc::new(Predicate::Term(Term::variable(Variable::new("B", bool)))),
+        );
+        let unhooked = SmtPrelude::from_definition(&definition(false)).unwrap();
+        let hooked = SmtPrelude::from_definition(&definition(true)).unwrap();
+        assert_eq!(unhooked.unhooked_builtin_sort_in([&seven], []), Some(int));
+        assert_eq!(unhooked.unhooked_builtin_sort_in([&truth], []), Some(bool));
+        assert_eq!(hooked.unhooked_builtin_sort_in([&seven], []), None);
+        assert_eq!(hooked.unhooked_builtin_sort_in([&truth], []), None);
+        // A query over neither sort is translated either way.
+        let other = Predicate::Equals(
+            Term::variable(Variable::new("Y", Sort::simple("SortOther"))),
+            Term::variable(Variable::new("Z", Sort::simple("SortOther"))),
+        );
+        assert_eq!(unhooked.unhooked_builtin_sort_in([&other], []), None);
     }
 }

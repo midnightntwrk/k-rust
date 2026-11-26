@@ -175,7 +175,7 @@ use crate::{
     stop::{self, Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute, substitution_binding},
     term::{
-        FunctionType, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
+        DomainKind, FunctionType, Symbol, SymbolType, Term, TermKind, Variable, VariableKind,
         head::{
             CertifiedOnly, Head, NormalFormCertificate, RootComparison, classify_value,
             compare_roots,
@@ -6051,6 +6051,7 @@ impl PredicateOperands {
         // The reading of each binding is the one `EquationInstance::new` states it by, so that
         // an operand's obligation a bound term already states is recognised below.
         let deferred = DeferredVariables::of(
+            definition,
             operands
                 .iter()
                 .map(|(pattern, subject, _)| (*pattern, *subject)),
@@ -6747,13 +6748,20 @@ fn normalize_hooked_boolean_predicate(
     known: &dyn Fn(&Predicate) -> bool,
 ) -> Predicate {
     if let Predicate::Term(term) = &predicate {
+        // The Boolean `true` is a value of the definition's Booleans only where its `SortBool`
+        // carries the hook `BOOL.Bool` (kk:t405-hook-attribute D).
+        if !definition.reads_as(&term.sort(), DomainKind::Bool) {
+            return predicate;
+        }
         let normalized = normalize_hooked_boolean_predicate(
             definition,
             Predicate::Equals(term.clone(), Term::bool(true)),
             known,
         );
         return match &normalized {
-            Predicate::Equals(left, right) if left == term && bool_value(right) == Some(true) => {
+            Predicate::Equals(left, right)
+                if left == term && bool_value(definition, right) == Some(true) =>
+            {
                 Predicate::Term(term.clone())
             }
             _ => normalized,
@@ -6762,9 +6770,9 @@ fn normalize_hooked_boolean_predicate(
     let Predicate::Equals(left, right) = predicate else {
         return predicate;
     };
-    let (application, value) = if let Some(value) = bool_value(&right) {
+    let (application, value) = if let Some(value) = bool_value(definition, &right) {
         (&left, value)
-    } else if let Some(value) = bool_value(&left) {
+    } else if let Some(value) = bool_value(definition, &left) {
         (&right, value)
     } else {
         return Predicate::Equals(left, right);
@@ -7094,11 +7102,13 @@ fn collect_stated_comparisons(
             return;
         }
         Predicate::Term(term) => (term, true),
-        Predicate::Equals(left, right) => match (bool_value(left), bool_value(right)) {
-            (None, Some(value)) => (left, value),
-            (Some(value), None) => (right, value),
-            _ => return,
-        },
+        Predicate::Equals(left, right) => {
+            match (bool_value(definition, left), bool_value(definition, right)) {
+                (None, Some(value)) => (left, value),
+                (Some(value), None) => (right, value),
+                _ => return,
+            }
+        }
         _ => return,
     };
     let Some(comparison) = stated_comparison(definition, term, value) else {
@@ -7261,7 +7271,9 @@ fn boolean_literal_equality(
     value: bool,
     known: &dyn Fn(&Predicate) -> bool,
 ) -> Option<Predicate> {
-    if !term.sort().is_builtin(BuiltinSort::Bool) || bool_value(term).is_some() {
+    if !definition.reads_as(&term.sort(), DomainKind::Bool)
+        || bool_value(definition, term).is_some()
+    {
         return None;
     }
     if value {
@@ -7325,11 +7337,14 @@ fn align_subsort_operands(sorts: &SortGraph, left: &Term, right: &Term) -> Optio
     None
 }
 
-fn bool_value(term: &Term) -> Option<bool> {
+/// The Boolean a domain value denotes: `true` or `false` of a sort the definition gives the
+/// Booleans' kind by its hook ([`BackendDefinition::reads_as`]). The same texts at a sort without
+/// the hook `BOOL.Bool`, whatever its name, are no Booleans (kk:t405-hook-attribute D).
+fn bool_value(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bool) {
+    if !definition.reads_as(sort, DomainKind::Bool) {
         return None;
     }
     match value.as_utf8().ok()? {
@@ -9089,7 +9104,7 @@ fn simplify_other_children(
             let operator = symbol.attributes.hook.as_deref();
             let mut operands = Vec::with_capacity(arguments.len());
             operands.push(deciding.clone());
-            match bool_literal(&deciding) {
+            match bool_literal(definition, &deciding) {
                 Some(value) => {
                     let (selected, discarded) = kind.select(value);
                     for (position, operand) in arguments.iter().enumerate().skip(1) {
@@ -9181,7 +9196,7 @@ fn simplify_other_children(
             // A right operand whose simplification failed, as a console hook does where this
             // simplification has no console, performed nothing; the solver may still decide the
             // connective from the left operand alone.
-            if bool_literal(&left) == Some(hook == "BOOL.or")
+            if bool_literal(definition, &left) == Some(hook == "BOOL.or")
                 && (child_moved_console.get()
                     || (crate::evaluation::console_attached()
                         && crate::deferred::holds_console_effect(
@@ -9411,7 +9426,9 @@ fn note_strict_connective_reading(
         return;
     }
     let absorbing = hook == "BOOL.or";
-    if left_definedness == ChildDefinedness::Bottom || bool_literal(left) == Some(!absorbing) {
+    if left_definedness == ChildDefinedness::Bottom
+        || bool_literal(definition, left) == Some(!absorbing)
+    {
         return;
     }
     let outcome = match right_definedness {
@@ -11120,7 +11137,7 @@ pub(crate) fn hook_argument_definedness(
     let TermKind::Application { arguments, .. } = application.kind() else {
         unreachable!("only applications have builtin hooks")
     };
-    let deferred = deferred_positions(application);
+    let deferred = deferred_positions(definition, application);
     let mut evaluated_facts = None;
     let mut obligations = Vec::new();
     for (position, argument) in arguments.iter().enumerate() {
@@ -13125,7 +13142,7 @@ mod tests {
                 r#"[]
             module MAIN
                 sort SortK{} []
-                sort SortString{} [hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                 symbol a{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
                 symbol b{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
                 symbol dotk{}() : SortK{} [constructor{}()]

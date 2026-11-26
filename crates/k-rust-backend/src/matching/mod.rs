@@ -420,6 +420,11 @@ pub struct SortGraph {
     heads_below: BTreeMap<Name, BTreeSet<Name>>,
     /// `below` as bit rows over dense indices, rebuilt whenever `below` changes.
     dense: DenseBelow,
+    /// The builtin-named sorts (`SortInt`, `SortBool`, `SortString`, `SortBytes`, `SortFloat`)
+    /// the definition gives their builtins' kinds by their hooks, each with that kind
+    /// (`BackendDefinition::reads_as`); empty for a graph built without a definition, which
+    /// hooks nothing.
+    builtin_readings: Vec<(Sort, crate::term::DomainKind)>,
 }
 
 /// The closure `below` of a [`SortGraph`] as one bit row per node over dense indices of the
@@ -540,7 +545,27 @@ impl SortGraph {
             constructors,
             heads_below,
             dense,
+            builtin_readings: Vec::new(),
         }
+    }
+
+    /// This graph, with `readings` the builtin-named sorts its definition hooks
+    /// ([`Self::reads_as`]).
+    pub(crate) fn with_builtin_readings(
+        mut self,
+        readings: impl IntoIterator<Item = (Sort, crate::term::DomainKind)>,
+    ) -> Self {
+        self.builtin_readings = readings.into_iter().collect();
+        self
+    }
+
+    /// `BackendDefinition::reads_as` of the graph's definition: whether the builtin readers may
+    /// read the domain values of `sort` as values of `kind`, which holds only of the sort named
+    /// for that builtin declared with its hook (kk:t405-hook-attribute D).
+    pub(crate) fn reads_as(&self, sort: &Sort, kind: crate::term::DomainKind) -> bool {
+        self.builtin_readings
+            .iter()
+            .any(|(read, read_kind)| read == sort && *read_kind == kind)
     }
 
     pub fn insert(&mut self, supersort: impl Into<Name>, subsorts: impl IntoIterator<Item = Name>) {

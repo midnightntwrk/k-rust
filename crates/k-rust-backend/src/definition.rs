@@ -4421,18 +4421,40 @@ impl BackendDefinition {
     /// - any other sort with domain values gives [`DomainKind::Token`] (an unhooked `SortFloat`
     ///   included), and a sort without domain values gives none.
     ///
-    /// The kind is never read from a sort's name, with one exception: the sorts named `SortInt`
-    /// and `SortBool` are `Int` and `Bool` whether or not they carry the hook. The frontend's
-    /// generated equations (a `requires` clause, a sort predicate), the SMT translation and the
-    /// INT and BOOL hook readers all read these two names as the integers and the Booleans, and
-    /// a definition compiled without the prelude declares them without their hooks; reading
-    /// them otherwise here would let the backend hold two values (`07` and `7`) that the solver
-    /// reads as one.
+    /// The kind is never read from a sort's name: the hook attribute of a sort states which
+    /// domain it is, whichever its name (kk:t405-hook-attribute D and [ruling.kore] (1), (3):
+    /// the convention is keyed on the attribute's string). A sort named `SortInt` or `SortBool`
+    /// declared without its hook is a sort with domain values and no hook, whose texts are its
+    /// values, as any other such sort's.
     pub fn domain_kind(&self, sort: &Sort) -> Option<DomainKind> {
         if let Some(index) = sort.shared_builtin_index() {
             return self.builtin_domain_kinds[index];
         }
         domain_kind_in(&self.sorts, sort)
+    }
+
+    /// Whether the backend's builtin readers may read the domain values of `sort` as values of
+    /// `kind`: the readers take a value for an integer, a Boolean, a string or a byte sequence by
+    /// its sort's KORE name ([`DomainKind::named`]), and that reading is the value the sort
+    /// holds only where the definition gives the sort that kind by its hook
+    /// ([`Self::domain_kind`]). So it holds of `SortBool` declared with `hook{}("BOOL.Bool")`,
+    /// and of no sort named `SortBool` declared without it: that sort's `true` is a text of a
+    /// sort with no hook, which no reader takes for a Boolean.
+    ///
+    /// Both facts are asked: a sort hooked `BOOL.Bool` under another name is the Booleans by its
+    /// hook, but the readers, the SMT translation and the values the hooks build stand at the
+    /// builtin's name, so a reader asking here declines it, leaving it uninterpreted rather than
+    /// reading it at a sort it does not build.
+    pub fn reads_as(&self, sort: &Sort, kind: DomainKind) -> bool {
+        let builtin = match kind {
+            DomainKind::Int => BuiltinSort::Int,
+            DomainKind::Bool => BuiltinSort::Bool,
+            DomainKind::String => BuiltinSort::String,
+            DomainKind::Bytes => BuiltinSort::Bytes,
+            DomainKind::Float => BuiltinSort::Float,
+            _ => return false,
+        };
+        sort.is_builtin(builtin) && self.domain_kind(sort) == Some(kind)
     }
 
     /// The domain value of `sort` that `value` names in this definition, built with the kind
@@ -5441,7 +5463,18 @@ fn build_sort_graph(
             break;
         }
     }
-    let graph = SortGraph::from_closure(sorts.keys().cloned(), closure);
+    let graph = SortGraph::from_closure(sorts.keys().cloned(), closure).with_builtin_readings(
+        [
+            (BuiltinSort::Int, DomainKind::Int),
+            (BuiltinSort::Bool, DomainKind::Bool),
+            (BuiltinSort::String, DomainKind::String),
+            (BuiltinSort::Bytes, DomainKind::Bytes),
+            (BuiltinSort::Float, DomainKind::Float),
+        ]
+        .into_iter()
+        .map(|(builtin, kind)| (Sort::builtin(builtin), kind))
+        .filter(|(sort, kind)| domain_kind_in(sorts, sort) == Some(*kind)),
+    );
     #[cfg(debug_assertions)]
     for (sub, sup) in &pairs {
         debug_assert_eq!(
@@ -6621,44 +6654,65 @@ mod tests {
         );
     }
 
-    /// The sorts named `SortInt` and `SortBool` are the integers and the Booleans whether or not
-    /// they carry the hook, as a definition compiled without the prelude declares them: `07` is
-    /// `7`, and a text that is no Boolean or no decimal integer is refused.
+    /// The sorts named `SortInt` and `SortBool` are the integers and the Booleans by their hooks
+    /// only (kk:t405-hook-attribute D, [ruling.kore] (1)). Declared without them, as a definition
+    /// compiled without the prelude declares them, they are sorts with domain values and no hook:
+    /// `07` is its own text, and `maybe` and `seven` are texts like any other. The contrast is
+    /// the same declarations with the hooks: `07` is `7`, and a text that is no Boolean or no
+    /// decimal integer is refused.
     #[test]
-    fn unhooked_builtin_names_keep_their_builtin_kind() {
-        let syntax = parse_definition(indoc! {r#"
-            []
-            module MAIN
-                sort SortInt{} [hasDomainValues{}()]
-                sort SortBool{} [hasDomainValues{}(), token{}()]
-            endmodule []
-        "#})
-        .expect("unhooked definition should parse");
-        let definition = BackendDefinition::internalize(&syntax, "MAIN")
-            .expect("unhooked definition should internalize");
-
-        assert_eq!(
-            definition.domain_kind(&Sort::simple("SortInt")),
-            Some(DomainKind::Int)
-        );
-        assert_eq!(
-            definition.domain_kind(&Sort::simple("SortBool")),
-            Some(DomainKind::Bool)
-        );
-        assert_eq!(
-            internalized_text(&definition, r#"\dv{SortInt{}}("07")"#),
-            "7"
-        );
-        assert_eq!(
-            internalized_text(&definition, r#"\dv{SortBool{}}("true")"#),
-            "true"
-        );
-        for pattern in [r#"\dv{SortBool{}}("maybe")"#, r#"\dv{SortInt{}}("seven")"#] {
-            let error = internalize_error(&definition, pattern);
-            assert!(
-                error.starts_with("Invalid domain value"),
-                "{pattern}: {error}"
+    fn builtin_names_take_their_builtin_kind_from_their_hooks_only() {
+        for hooked in [false, true] {
+            let (int, bool) = if hooked {
+                (
+                    r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]"#,
+                    r#"hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}(), token{}()]"#,
+                )
+            } else {
+                (
+                    "sort SortInt{} [hasDomainValues{}()]",
+                    "sort SortBool{} [hasDomainValues{}(), token{}()]",
+                )
+            };
+            let source = format!("[]\nmodule MAIN\n    {int}\n    {bool}\nendmodule []\n");
+            let syntax = parse_definition(&source).expect("definition should parse");
+            let definition = BackendDefinition::internalize(&syntax, "MAIN")
+                .expect("definition should internalize");
+            assert_eq!(
+                definition.domain_kind(&Sort::simple("SortInt")),
+                Some(if hooked {
+                    DomainKind::Int
+                } else {
+                    DomainKind::Token
+                })
             );
+            assert_eq!(
+                definition.domain_kind(&Sort::simple("SortBool")),
+                Some(if hooked {
+                    DomainKind::Bool
+                } else {
+                    DomainKind::Token
+                })
+            );
+            assert_eq!(
+                internalized_text(&definition, r#"\dv{SortInt{}}("07")"#),
+                if hooked { "7" } else { "07" }
+            );
+            assert_eq!(
+                internalized_text(&definition, r#"\dv{SortBool{}}("true")"#),
+                "true"
+            );
+            for pattern in [r#"\dv{SortBool{}}("maybe")"#, r#"\dv{SortInt{}}("seven")"#] {
+                if hooked {
+                    let error = internalize_error(&definition, pattern);
+                    assert!(
+                        error.starts_with("Invalid domain value"),
+                        "{pattern}: {error}"
+                    );
+                } else {
+                    internalized_text(&definition, pattern);
+                }
+            }
         }
     }
 
@@ -8054,5 +8108,17 @@ mod tests {
             definition.domain_kind(&Sort::builtin(BuiltinSort::Bytes)),
             None
         );
+        // `SortBool` is declared with domain values and no hook: a sort like any other, whose
+        // kind is the hook's (kk:t405-hook-attribute D), not its name's. `SortInt`, declared
+        // the same way with the hook, is the integers.
+        let (int, bool) = (
+            Sort::builtin(BuiltinSort::Int),
+            Sort::builtin(BuiltinSort::Bool),
+        );
+        assert_eq!(definition.domain_kind(&bool), Some(DomainKind::Token));
+        assert!(definition.reads_as(&int, DomainKind::Int));
+        assert!(!definition.reads_as(&bool, DomainKind::Bool));
+        assert!(definition.sort_graph().reads_as(&int, DomainKind::Int));
+        assert!(!definition.sort_graph().reads_as(&bool, DomainKind::Bool));
     }
 }

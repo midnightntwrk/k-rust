@@ -170,7 +170,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::conditions::{
     ConditionNode, Connective, EntryKey, Evaluation, RecordedValue, SharedEvaluation, Truth,
-    is_boolean, nodes_up_to, written,
+    is_boolean, is_boolean_literal, nodes_up_to, written,
 };
 use crate::{
     definition::BackendDefinition,
@@ -890,7 +890,7 @@ impl Slot {
             Predicate::Equals(left, right) => {
                 for (literal, operand) in [(right, left), (left, right)] {
                     for value in [true, false] {
-                        if is_boolean(operand) && *literal == Term::bool(value) {
+                        if is_boolean(operand) && is_boolean_literal(literal, value) {
                             self.push(path.clone(), GuardShape::Equals(value), variables);
                             self.boolean(operand, child(0));
                             return;

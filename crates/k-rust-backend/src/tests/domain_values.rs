@@ -811,24 +811,25 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
     );
 }
 
-/// A `String` or `Bytes` value holds its payload as its one text, in the encoding of its sort's
-/// KORE name, so at a token sort named `SortString` or `SortBytes` two tokens are equal exactly
-/// when the strings or byte sequences the hooks read them as are: that reading identifies no two
-/// elements, and the `STRING`, `BYTES`, `KRYPTO` and `IO` hooks give a token the value they give
-/// the builtin value of the same payload. `STRING.token2string` reads any token's text.
+/// The `STRING`, `BYTES`, `KRYPTO` and `IO` hooks read a value of `SortString` or `SortBytes`
+/// only where the definition declares the sort with its hook (kk:t405-hook-attribute D, and
+/// [ruling.kore] (2): a hook states its value at arguments of the sorts it names). At a sort of
+/// that name with domain values and no hook, the same applications are not evaluated; the
+/// definitions differ only in the hook. `STRING.token2string`, which K's text states at any
+/// token sort (kk:t405-hook-attribute A), reads the token's text at both.
 ///
 /// The hooks are evaluated in an execution, which takes every value an evaluator gives, so the
 /// comparison reads the value each sort gives; `Bytes2String`, `String2Bytes` (AM-1) and a hex
 /// `Keccak256` (AM-2) are determined and would be evaluated outside one too.
 #[test]
-fn string_and_bytes_hooks_read_a_token_as_its_payload() {
+fn string_and_bytes_hooks_read_their_sorts_by_hook_only() {
     with_evaluation(
         EvaluationMode::Execution,
-        string_and_bytes_hooks_read_a_token_as_its_payload_in_an_execution,
+        string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution,
     );
 }
 
-fn string_and_bytes_hooks_read_a_token_as_its_payload_in_an_execution() {
+fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
     for (definition, patterns) in [
         (
             scalar_definition as fn(bool) -> String,
@@ -861,11 +862,16 @@ fn string_and_bytes_hooks_read_a_token_as_its_payload_in_an_execution() {
                 ),
                 "{pattern} at the hooked sort: {at_hooked:?}"
             );
-            assert_eq!(
-                evaluated(&unhooked, pattern),
-                at_hooked,
-                "{pattern} at the token sort"
-            );
+            let at_unhooked = evaluated(&unhooked, pattern);
+            if pattern.starts_with("tok2s") {
+                assert_eq!(at_unhooked, at_hooked, "{pattern} at the token sort");
+            } else {
+                assert_eq!(
+                    at_unhooked,
+                    BuiltinResult::NotApplicable,
+                    "{pattern} at the token sort"
+                );
+            }
         }
     }
 }
