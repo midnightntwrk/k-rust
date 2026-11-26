@@ -1,0 +1,86 @@
+id = "t447-replaceat-memset-negative-start"
+kind = "text"
+subject = 'replaceAtBytes(dest, index, src) and memsetBytes(dest, index, count, v) at a negative index whose end, index + N (N the length of src) or index + count, is a valid index of dest: here replaceAtBytes(b"abcde", -1, b"XY") and memsetBytes(b"abcde", -1, 2, 0). Neither symbol is total.'
+rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2152 (K 7.1.337)", quote = "syntax Bytes ::= replaceAtBytes(dest: Bytes, index: Int, src: Bytes) [function, hook(BYTES.replaceAt)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is stated. replaceAtBytes(dest, index, src) is dest except the N elements starting at index replaced with the contents of src, N the length of src (domains.md:2143-2144, read so in kk:t178-replaceat-end-bound's reason), and it is #False if index + N is not a valid index (2146-2147). memsetBytes(dest, index, count, v) is dest except the count bytes starting at index replaced with count bytes of value Int2Bytes(1, v, LE/BE), and the paragraph says it throws an exception if index + count is not a valid index and if v is outside -128 to 127 (2158-2164). Both productions are declared function and not total (2152, 2167): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. A valid end above a negative start makes N, and count, at least 1.
+(2) The out-of-range sentences are not met. At index = -1 with N = 2, and with count = 2, the end is 1, a valid index of a Bytes of length 5 (kk:t177-bytes-valid-index), and v = 0 is within -128 to 127. So replaceAtBytes's #False sentence says nothing here, and neither of memsetBytes's exception sentences is met. Were memsetBytes's read to reach the point, it would add nothing: kk:t179-memset-bounds rules that such a sentence states neither a value nor its absence where it is met (its reason (2)-(4)).
+(3) The descriptions name no value. Each names a run of elements of dest "starting at index" (2143-2144, 2158-2159): the N, or count, positions index to index + N - 1. Position -1 is no element of dest. An index below zero is not valid (2104-2105; kk:t177-bytes-valid-index), and no sentence of BYTES counts an index from the end: the lookup of a byte, citing the same definition, gives #False at every index that is not valid (2115), where LIST's lookup counts a negative index from the end (960-963). So dest has no N elements starting at -1, and neither description names a Bytes. A value could be had by clipping the run to dest or by counting from the end, and the text writes neither.
+(4) So K's text says nothing of either value at these points: no sentence states a value, and none states its absence, t405 B's third kind (kk:t405-hook-attribute (5)). The hook attribute states nothing there, and only the text's other sentences constrain the application, which has at most one value. The point is open. The readings below are the candidates: no value, and the choice left to each interpretation. Neither is stated.
+(5) The other side, weighed. Read as a statement over every argument, each description would leave no value where it names no run of dest: that is the ground of the candidate no-value. K's text does not read its sentences so. It states the absence of a value in words where it means it: #False at an invalid index for the update and the lookup of a byte (2103-2105, 2115), #Bottom at substrBytes's invalid ranges, startIndex < 0 among them in so many words (2136-2139), and #False at replaceAtBytes's invalid end (2146-2147). replaceAtBytes's paragraph bounds the end of the run and not its start, and memsetBytes's names the same condition; a start below zero with a valid end is a point neither paragraph names. kk:t356-list-off-range rules the same of LIST's updateList and fillList at a negative index whose run lies off the list (its reason (3)).
+(6) One entry for both hooks. The argument is the same at each: the out-of-range sentence is not met at a valid end, whatever it would state there, and the description names no run of dest from a negative start. Not ruled here: either hook where the run is empty, replaceAtBytes's being kk:t448-replaceat-empty-off-range's point off the range and memsetBytes's kk:t179-memset-bounds's at an invalid end, and memsetBytes at a negative count.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2143-2147 (K 7.1.337)"
+quote = '''You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the
+`N` elements starting at `index` are replaced with the contents of `src` in O(N)
+time. If `--llvm-mutable-bytes` is active, this will not create a new `Bytes`
+object and will instead modify the original on concrete backends. The result is
+`#False` if `index` + `N` is not a valid index.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2152 (K 7.1.337)"
+quote = "syntax Bytes ::= replaceAtBytes(dest: Bytes, index: Int, src: Bytes) [function, hook(BYTES.replaceAt)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2158-2164 (K 7.1.337)"
+quote = "You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the `count` bytes starting at `index` are replaced with `count` bytes of value `Int2Bytes(1, v, LE/BE)` in O(count) time. This does not create a new `Bytes` object and will instead modify the original if `--llvm-mutable-bytes` is active. This will throw an exception if `index` + `count` is not a valid index. The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range. This is implemented only for the LLVM backend."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2167 (K 7.1.337)"
+quote = "syntax Bytes ::= memsetBytes(dest: Bytes, index: Int, count: Int, v: Int) [function, hook(BYTES.memset)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2101-2105 (K 7.1.337)"
+quote = "You can set the value of a particular byte in a `Bytes` object in O(1) time, either with index and value as `Int` or as an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported. The result is `#False` if `value` is not in the range [0..255] or if `index` is not a valid index (ie, less than zero or greater than or equal to the length of the `Bytes` term)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2115 (K 7.1.337)"
+quote = "The result is `#False` if `index` is not a valid index (see above)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2136-2139 (K 7.1.337)"
+quote = '''The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if
+* `startIndex <Int 0` or
+* `endIndex <Int startIndex` or
+* `lengthBytes(B) <Int endIndex`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:960-963 (K 7.1.337)"
+quote = "You can get an element of a list by its integer offset in O(log(N)) time, or effectively constant. Positive `Int` indices are 0-indexed from the beginning of the list, and negative indices are -1-indexed from the end of the list. In other words, 0 is the first element and -1 is the last element."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "no-value"
+statement = "replaceAtBytes and memsetBytes have no value at a negative start whose end is a valid index. No sentence states it: a candidate the text leaves open."
+answer = 'replaceAtBytes(b"abcde", -1, b"XY") and memsetBytes(b"abcde", -1, 2, 0) denote nothing'
+consequence = "A rule whose right side holds such an application has no successor there."
+
+[[reading]]
+name = "rest"
+statement = "In each interpretation the application at such a point takes some value or none, as the interpretation gives, and the text holds of it only what holds under every choice."
+answer = 'replaceAtBytes(b"abcde", -1, b"XY") and memsetBytes(b"abcde", -1, 2, 0) are what each interpretation gives: a Bytes, or none'
+consequence = "Any Bytes, or none, is consistent with the text there."
+
+[[note]]
+implementation = "haskell"
+text = "The pinned Haskell backend's evaluator of BYTES.replaceAt (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:387-397, release-0.1.155-1-gad54c7a55 as docs/backend-port.md pins it) gives no value at index < 0 when N >= 1, which coincides with no-value; that source has no evaluator of BYTES.memset. Evidence, not basis."

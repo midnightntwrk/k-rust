@@ -346,6 +346,14 @@ reason = "A declaration entry with no K text of its own. A text applying the sym
 trigger = "The encoder carrying BYTES's equations for Int2BytesNoLen and reading Bytes values, and kore.k gaining BYTES.int2bytes; then an unsettled case at Int2Bytes(-1, BE, Unsigned) whose readings have prose answers (length-bound: at least one byte, not named; rest), compared by acceptance and as reading:rest, its default length-bound recorded by default mode."
 
 [[edge]]
+id = "t447-replaceat-memset-negative-start"
+subject = "replaceAtBytes and memsetBytes at a negative index whose end (index + N, index + count) is a valid index, as replaceAtBytes(b\"abcde\", -1, b\"XY\") and memsetBytes(b\"abcde\", -1, 2, 0): the out-of-range sentence is not met, and the description names no run of dest from a negative start, so no sentence states a value or its absence."
+found = "e1 and k-rust-a8's review of BYTES's replaceAtBytes and memsetBytes, ticket T178-T447 (2026-11-26)"
+ruling = "kk:t447-replaceat-memset-negative-start"
+reason = "A declaration entry with no K text of its own. A text applying either hook is refused by the encoder: BYTES.replaceAt and BYTES.memset are outside its hook list (tools/korek.py:181-186, refused at 368), and a Bytes value is a domain value it refuses (tools/korek.py:346; kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder reading Bytes values and kore.k gaining BYTES.replaceAt and BYTES.memset with an end at a negative start (no successor under no-value, or a refusal naming the open point); then an unsettled case at replaceAtBytes(b\"abcde\", -1, b\"XY\") whose readings no-value and rest are compared by acceptance and as reading:rest."
+
+[[edge]]
 id = "t448-replaceat-empty-off-range"
 subject = "replaceAtBytes with an empty src at an index outside dest, as replaceAtBytes(b\"abcd\", 5, b\"\") and replaceAtBytes(b\"abcd\", -1, b\"\"): the #False sentence's letter gives no value, and whether the description names dest there, so that the two sentences conflict, the text does not say."
 found = "k-rust-a8, ticket T178-T447 (2026-11-26): the N = 0 points that NORTH-STAR's ruling on t178 sets apart"
