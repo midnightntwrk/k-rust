@@ -2589,6 +2589,12 @@ module CASE
     )
     [constructor{}()]
   axiom{}
+    \or{SortXCellSet{}}(
+      \exists{SortXCellSet{}}(Val:SortXCell{}, inj{SortXCell{}, SortXCellSet{}}(Val:SortXCell{})),
+      \bottom{SortXCellSet{}}()
+    )
+    [constructor{}()]
+  axiom{}
     \or{SortXsCell{}}(
       \exists{SortXsCell{}}(X0:SortXCellSet{}, Lbl'-LT-'xs'-GT-'{}(X0:SortXCellSet{})),
       \bottom{SortXsCell{}}()
