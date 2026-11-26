@@ -173,4 +173,9 @@ theorem int2BytesLengthBound_witness : Int2BytesLengthBound bytesWitness := by
 theorem exists_bytesParamLaws_lengthBound : ∃ H, BytesParamLaws H ∧ Int2BytesLengthBound H :=
   ⟨bytesWitness, bytesParamLaws_witness, int2BytesLengthBound_witness⟩
 
+/-- The empty buffer must have a value. The everywhere-undefined interpretation fails on that call. -/
+theorem not_bytesParamLaws_none : ¬ BytesParamLaws HookParams.none := by
+  intro h
+  cases h.1.empty
+
 end KCore
