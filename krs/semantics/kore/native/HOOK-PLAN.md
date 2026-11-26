@@ -327,10 +327,10 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | STRING.float2string | `Float2String` | 1813 | yes | which string: "determined by the backend", round-tripping (1801-1804) | none (G6) |
 | STRING.floatFormat | `Float2String(F, format)` | 1814 | | the result of `mpfr_printf` (1806-1810) | none (G6) |
 | STRING.string2float | `String2Float` | 1815 | | a string that is no Float literal | none (G6) |
-| STRING.string2int | `String2Int` | 1834 | | a string that is no Int literal | none (G7) |
+| STRING.string2int | `String2Int` | 1834 | | a string that is no Int literal | t466 (unsettled) |
 | STRING.int2string | `Int2String` | 1835 | yes | none (1822-1823) | |
-| STRING.base2string | `Base2String` | 1836 | | a base outside 2..36; the letter case (1830-1831) | none (G7) |
-| STRING.string2base | `String2Base` | 1837 | | a sign; a base outside 2..36; invalid digits | t173 (unsettled; sign and radix); invalid digits G7 |
+| STRING.base2string | `Base2String` | 1836 | | a base outside 2..36; a negative integer; the letter case (1830-1831); leading zeros (unruled) | t466 (unsettled; the case a hypothesis, not a reading) |
+| STRING.string2base | `String2Base` | 1837 | | a sign; a base outside 2..36; invalid digits | t173 (unsettled; sign and radix); t466 (unsettled; invalid digits) |
 | STRING.replaceAll | `replaceAll` | 1852 | yes | none; rule 1917 | |
 | STRING.replace | `replace` | 1853 | | Count < 0 (1908-1910) | t175 (unsettled) |
 | STRING.replaceFirst | `replaceFirst` | 1854 | yes | none; rules 1901-1905 | t170, t171, t355 cite |
@@ -439,7 +439,7 @@ Classes and entries, by family:
 | G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. Settled by kk:t455-map-inclusion: inclusion of the pairs, true at equal maps. |
 | G5 | LIST.getMInt, updateMInt, sizeMInt | Out of range, or a size beyond the width; t356 names only the Int variants. Unsettled by kk:t456-list-mint-variants-off-range (no-value, unsigned-index, rest), with an update index whose top bit is 1 among its points. |
 | G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. |
-| G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). |
+| G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). Unsettled by kk:t466-string-int-conversions-off-syntax (no-value, signed, rest), with Base2String at a negative integer among its points; Base2String's letter case is one choice for every application, a hypothesis and no reading; whether Base2String writes leading zeros is left unruled. |
 | G8 | MINT.MInt2bytes, MINT.bytes2MInt | Widths other than 256. (MInt's values and literals are t427's.) |
 | G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) |
 | G10 | BYTES literals; encodeBytes, decodeBytes, bytes2string, string2bytes, bytes2hex; memset at count 0 and below | No stated value of a Bytes `\dv` (t405 (12)); an unknown encoding or invalid input; the letter case. The character-to-byte map of bytes2string and string2bytes: unsettled by kk:t461-bytes-string-char-map (latin1 or rest; utf8 is no reading). memset at count 0 off the range: unsettled by kk:t459-memset-empty-off-range; at a negative count: unsettled by kk:t460-memset-negative-count. |

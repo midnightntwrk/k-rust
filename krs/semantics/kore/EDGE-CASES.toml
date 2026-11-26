@@ -418,6 +418,14 @@ reason = "A declaration entry with no K text of its own. A text applying either 
 trigger = "Native kore.k gaining BYTES.bytes2string and BYTES.string2bytes with an end at a byte from 128 to 255 (a refusal naming the open point in strict mode); then a native control at Bytes2String of the bytes 0xc3, 0xa9 whose reading latin1 (\"\\xc3\\xa9\") is compared by its end and rest as reading:rest, and one at lengthString(Bytes2String(...)) of those bytes, 2 under latin1, which a map through UTF-8 fails."
 
 [[edge]]
+id = "t466-string-int-conversions-off-syntax"
+subject = "String2Int, Base2String and String2Base (none total) off their descriptions, as String2Int(\"abc\"), String2Int(\" 7\"), Base2String(5, 37), Base2String(-5, 2) and String2Base(\"12\", 2): no sentence names a value there or writes #False, the radix sentence by its letter bounding the inputs; beside them Base2String's letter case, one case for every application and none named, a hypothesis and no reading."
+found = "Ticket GGAP-2 (2026-11-27), for the STRING slice (native/HOOK-PLAN.md 6.1): gap G7"
+ruling = "kk:t466-string-int-conversions-off-syntax"
+reason = "A declaration entry with no K text of its own. A text applying one of the three hooks is refused by the encoder: STRING.string2int, STRING.base2string and STRING.string2base are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining the three hooks with an end off their descriptions (a refusal naming the open point in strict mode); then a native control at String2Int(\"abc\") whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, and one at Base2String(-5, 2) where signed (a string starting with -) parts from no-value. A control on Base2String's case asserts only what holds under both cases, as lengthString(Base2String(255, 16)) = 2."
+
+[[edge]]
 id = "t453-k-kitem-sort-hooks"
 subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
