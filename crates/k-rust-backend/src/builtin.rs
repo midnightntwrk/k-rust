@@ -26,6 +26,7 @@ mod string;
 mod substitution;
 mod symbolic;
 
+pub use evaluated::dispatches_by_default;
 #[cfg(test)]
 pub(crate) use evaluated::evaluates;
 pub(crate) use symbolic::reduce as reduce_symbolic;

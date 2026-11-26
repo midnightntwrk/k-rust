@@ -129,6 +129,31 @@ pub fn unquote(input: &str) -> Result<KoreString, StringError> {
 /// The code points of the literal `input` stored by `encoding`; in a `Bytes` literal a code point
 /// above U+00FF is an error, since it names no byte.
 pub fn unquote_as(input: &str, encoding: LiteralEncoding) -> Result<KoreString, StringError> {
+    unquote_reporting(input, encoding, &mut |_| {})
+}
+
+/// The letter of each escape the literal `input` writes (`n`, `x`, `U`; one of
+/// [`NAMED_ESCAPES`]' letters or [`HEX_ESCAPES`]'), in order, read as [`unquote`] reads the
+/// literal and refused where it refuses it. A literal's escapes are the same whatever its
+/// encoding, so a `Bytes` literal is read as a `Utf8` one here.
+///
+/// # Errors
+///
+/// Where [`unquote`] refuses the literal.
+pub fn escape_letters(input: &str) -> Result<Vec<char>, StringError> {
+    let mut letters = Vec::new();
+    unquote_reporting(input, LiteralEncoding::Utf8, &mut |letter| {
+        letters.push(letter)
+    })?;
+    Ok(letters)
+}
+
+/// [`unquote_as`], calling `on_escape` with the letter of each escape it reads.
+fn unquote_reporting(
+    input: &str,
+    encoding: LiteralEncoding,
+    on_escape: &mut dyn FnMut(char),
+) -> Result<KoreString, StringError> {
     if !input.starts_with('"') {
         return Err(error(0, "expected opening quote"));
     }
@@ -166,6 +191,7 @@ pub fn unquote_as(input: &str, encoding: LiteralEncoding) -> Result<KoreString, 
             return Err(error(escape_offset, "truncated escape"));
         };
         offset += escape.len_utf8();
+        on_escape(escape);
         let character = if let Some((character, _)) =
             NAMED_ESCAPES.iter().find(|(_, letter)| *letter == escape)
         {
