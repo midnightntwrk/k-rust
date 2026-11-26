@@ -178,7 +178,7 @@ misunderstanding = "an injection inj{From, To}(..) is well sorted only along a s
 
 [[mutation]]
 id = "equals-axiom-refused"
-misunderstanding = "an \\equals pattern is a construct this definition does not read, so a text that writes one is unsupported instead of being read as written: a one-value fact (kk:t397-functional-attribute-alone basis), an equation axiom (kk:t12-eq-priority-owise [ruling.kore]) or an equality that is a sentence as written [premise: t413]. Restated for KORE-K-EQUATIONS: the step evaluates equation axioms, so the mutant no longer reads as 'the step does not execute an equation'; it reads no \\equals at all"
+misunderstanding = "an \\equals pattern is a construct this definition does not read, so a text that writes one is unsupported instead of being read as written: a one-value fact (kk:t397-functional-attribute-alone basis), an equation axiom (kk:t12-eq-priority-owise [ruling.kore]) or an equality that is a sentence as written [premise: t413]. Restated for KORE-K-EQUATIONS: the step evaluates equation axioms, so the mutant no longer reads as 'the step does not execute an equation'; it reads no \\equals at all. Restated for H0b, the same misunderstanding: KK-WAVE0-S2 is a family of construct tickets and no answer, so the mutant answers the ticket of another form not read, ticketSide()"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -186,7 +186,7 @@ rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePa
     => sorted(S2, sortKnown(Ns, S1)'''
   replace = '''
 rule sortOf(Ns, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => sorted(S2, partial(ticketSlice2()) &&C sortKnown(Ns, S1)'''
+    => sorted(S2, partial(ticketSide()) &&C sortKnown(Ns, S1)'''
 
 # --- priorities (t02 (1)) ---------------------------------------------------------------------
 
@@ -484,3 +484,11 @@ misunderstanding = "a + before an Int literal's digits makes it no literal, so \
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(D, false) requires C ==String "+"'''
   replace = '''rule signedLit(C, _) => noIntLit requires C ==String "+"'''
+
+[[mutation]]
+id = "int-literal-minus-unread"
+misunderstanding = "a - before an Int literal's digits makes it no literal, so \\dv(\"-50\") has no denotation and the application is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): Int's token syntax is an optional sign + or - and then digits, so \"-50\" writes the integer -50) [premise: hooks]. native/controls/c33-h0b-int-negative kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule signedLit(C, D) => digitsLit(D, true) requires C ==String "-"'''
+  replace = '''rule signedLit(C, _) => noIntLit requires C ==String "-"'''

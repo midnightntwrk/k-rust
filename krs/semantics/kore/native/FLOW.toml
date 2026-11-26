@@ -78,6 +78,15 @@ cases = "malformed/*/kore-k.toml"
 [[program]]
 cases = "native/controls/*/kore-k.toml"
 
+# Gaps of the specification (kink-flow's README, "Gaps of the specification"): a program whose
+# expectation states the ruled end, which kore.k does not reach yet; `ends` is what it reaches today,
+# written as an expectation is. The reason names the citation and the ticket in prose until kink's
+# gap form has fields for them (HOOK-PLAN.md section 4 (a)).
+[[spec.gap]]
+program = "native/controls/c31-h0b-int-escape/kore-k.toml"
+reason = "kk:t405-hook-attribute reason (11) rules finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet (ticket KK-WAVE0-S2-ADD-LIT)"
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's three inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
