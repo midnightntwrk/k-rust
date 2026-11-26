@@ -873,6 +873,16 @@ mod kink_tier {
             };
             let end = parse_pattern(end).expect("an end is KORE");
             let content = readers.content(&end, what).clone();
+            // The run's cell as the run states it, its collections ordered and nothing else
+            // done: a leg that compares its own run's cell with cell_kore applies no normal form
+            // of kink's.
+            let mut ordered = content.clone();
+            order_collections(&mut ordered, &readers.laws);
+            assert!(
+                ordered == read[&case.name].cell,
+                "{what}: the run's answer cell, its collections ordered, is not cell_kore: {}",
+                print(&ordered)
+            );
             let ran = readers.canonical(&content);
             let golden = &mut read.get_mut(&case.name).expect("read").golden;
             assert_eq!(

@@ -38,7 +38,7 @@ For each case, after finding its record through kink.lock's `answer` row (the ro
 3. Round trip (a): `cell_k` reads back to `cell_kore`, and kink's match finds it one with the record's reading in both orders; `reason_k` reads back to the same reason.
 4. Round trip (b): each final's yield, encoded as a `$PGM` at `KorePattern` (`ConfigurationAssembler::program_kore`), is the final's term injected from the same sort.
 5. Distinctness: every two readings match by kink's match (`match_reading`) exactly where their `cell_kore` are equal, and every two rejected records agree by `judge_answer_refusals` exactly where their (end, reason) are equal.
-6. Checked against a run (the cases marked `run`): kink runs kore.k on the program on k-rust's backend (`BaselineRunner`), and the run's answer cell, canonicalized the same way, must be `cell_kore` byte for byte. This is what lets Lean compare its own run's cell with `cell_kore`.
+6. Checked against a run (the cases marked `run`): kink runs kore.k on the program on k-rust's backend (`BaselineRunner`). The run's answer cell with only its collections ordered (`order_collections`, no normal form of kink's) must be `cell_kore`, and canonicalized the same way as the record it must be `cell_kore` byte for byte. This is what lets Lean compare its own run's cell, collections ordered, with `cell_kore`.
 7. The goldens and `cut.json` are compared byte for byte.
 
 The test first checks that `cut.json`'s key is `kompiled.toml`'s `current`, and that the current kore-k row's `file_sha256` are the digests of the committed kore.k and kore-syntax.k.
