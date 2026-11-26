@@ -1,0 +1,9 @@
+[]
+module T490-ANYWHERE-SYMBOL-ATTRIBUTE
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+  // anywhere alone: no function, no total, no functional, no axiom of f
+  symbol Lblf{}(SortA{}) : SortA{} [anywhere{}()]
+  // anywhere with total: no function, no functional, no axiom of g
+  symbol Lblg{}(SortA{}) : SortA{} [anywhere{}(), total{}()]
+endmodule []
