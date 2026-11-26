@@ -489,11 +489,6 @@ pub struct CoverageOptions {
     /// flip's recorded killer and rewritten after a run with the manifest's own settings
     /// ([`command`]).
     pub lock: Option<PathBuf>,
-    /// The old file a front end kept the coverage lock in before version 24 (krs's
-    /// `<corpus>/coverage.lock`), read while the record has no `[coverage]` section and refused
-    /// under `--locked` while it is there ([`Lock::adopt_legacy`]); no command-line option sets
-    /// it.
-    pub legacy_lock: Option<PathBuf>,
     /// `--locked`: compare the run with its lock, and leave the lock unwritten.
     pub locked: bool,
 }
@@ -526,18 +521,10 @@ pub fn command(
     options: &CoverageOptions,
     front: &FrontEnd<'_>,
 ) -> (Value, bool) {
-    // Under `--locked`, a lock of another version of the rendering, or an old file the front end
-    // kept the lock in, is refused as one that does not decode is ([`Lock::read_for`]).
+    // A lock that does not decode refuses the command, with or without `--locked`
+    // ([`Lock::read_for`]).
     let read = |path: &Path| {
-        Lock::read_for(
-            path,
-            LockKind::Coverage,
-            options.legacy_lock.as_deref(),
-            options.locked,
-            &front.spelling.verb(crate::Verb::Coverage),
-            manifest.definition.as_deref(),
-        )
-        .map(|lock| {
+        Lock::read_for(path, LockKind::Coverage, manifest.definition.as_deref()).map(|lock| {
             lock.with_assumed_totals(&manifest.assumed_totals)
                 .with_hook_modules(&manifest.hook_modules)
         })
@@ -5301,7 +5288,7 @@ pub fn waived_ids(document: &Value) -> Vec<(&'static str, Vec<String>)> {
 
 /// Each waived item of a coverage document with the standing of its waiver
 /// (`waiver_check.standing`), in the order of [`FAMILIES`], then item order: what its verdicts
-/// rendering lists under `[arguments]` ([`crate::verdicts`]). A standing whose invariant is a
+/// rendering lists in each family's `waived` entries ([`crate::verdicts`]). A standing whose invariant is a
 /// function only by findings `[spec] assume_joined` assumes (`waiver_check.function`, status
 /// [`FUNCTION_ASSUMED`]) names them (`checked-on-runs, assuming joined <name>, ...`): the
 /// premise is part of what the waiver rests on, and the lock records it. The flips family's

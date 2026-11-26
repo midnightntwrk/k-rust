@@ -1069,11 +1069,10 @@ fn pattern_newly(
     if admitted.is_empty() || obligations.is_empty() {
         return Ok((newly, json!({"computed": true, "reason": null})));
     }
-    let verb = front.spelling.verb(crate::Verb::Query);
     let ask = |programs: Vec<Program>, patterns: Vec<crate::pattern::PatternEntry>, full: bool| {
         let mut overlay = manifest.clone();
         overlay.programs = programs;
-        let (document, _) = crate::query::query_spelled(
+        let (document, _) = crate::query::query(
             &overlay,
             &PatternList { patterns },
             &QueryOptions {
@@ -1082,7 +1081,6 @@ fn pattern_newly(
                 no_explain: true,
                 ..QueryOptions::default()
             },
-            &verb,
         );
         if document["spec"]["outcome"] == "refused" {
             return Err((

@@ -189,17 +189,14 @@ krs kink run --package story-plus --definition main --locked > /dev/null || stat
 #    each change: run without --locked,
 #    review kink.lock's diff, and commit it;
 # 2: the run could not be asked (a stale definition.k, a refused corpus, list, record or
-#    mutation, a [run] section another kink version wrote, which a run without --locked
-#    rewrites, or an old verdicts.lock still beside kink.lock): stderr has each refusal's text
+#    mutation, or a [run] section an earlier kink wrote with a `version` line, which reads
+#    once the line is deleted): stderr has each refusal's text
 [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || exit "$status"
 ```
 
 A CI that must not accept an `unknown` fails on 3 too.
 `krs kink coverage --package story-plus --definition main --locked` checks the `[coverage]` section the same way, with the same exit statuses: 1 when an obligation opened or closed or a condition flip's status or killer moved.
 Where `FLOW.toml` declares another implementation of the system, an `[[implementation]]` such as an emulator, `krs kink compare` runs it on every case and compares its answer with the definition's ends ([the corpus loop](/reference/workflow#the-corpus-loop)), and `krs kink compare --package story-plus --definition main --locked` checks the `[compare]` section: 1 when a verdict moved, and 3 when the clock cancelled an implementation's run, which decides no verdict and leaves its rows as recorded.
-
-A corpus of an earlier kink committed two files, `kink/verdicts.lock` and `kink/coverage.lock`.
-The command that kept each (`run`, `coverage`), run without `--locked`, reads its killers, moves them into `kink/kink.lock`, and says on stderr to delete the old file; under `--locked` the command is refused (exit 2) while the old file is there.
 
 ## Reading the emitted K
 

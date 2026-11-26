@@ -252,9 +252,6 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     for line in crate::answer_records::record_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
-    for line in crate::lock::lock_notes(&document) {
-        eprintln!("kink-flow: {line}");
-    }
     // What of the lock rests on a run the clock stopped, and each entry it kept unverified.
     for line in crate::clock::clock_lines(&document) {
         eprintln!("kink-flow: {line}");
@@ -1690,23 +1687,6 @@ impl FlowCommand {
         }
     }
 
-    /// Name the old file a front end kept the command's lock in before version 24 (krs's
-    /// `<corpus>/verdicts.lock` and `<corpus>/coverage.lock`), beside the record the command's
-    /// `--lock` names ([`crate::lock::Lock::adopt_legacy`]): read while the record has no section
-    /// for the command, and refused under `--locked` while it is there. A command with no lock, or
-    /// another verb, is left as it is.
-    pub fn set_legacy_lock(&mut self, path: PathBuf) {
-        match self {
-            Self::Coverage { options, .. } if options.lock.is_some() => {
-                options.legacy_lock = Some(path);
-            }
-            Self::Run { options, .. } if options.lock.is_some() => {
-                options.legacy_lock = Some(path);
-            }
-            _ => {}
-        }
-    }
-
     /// State, for a `prune`, whether each list it reads is its corpus's own (a front end's layout
     /// knowledge, [`crate::prune::PruneOptions::corpus_lists`]), which its document names. Another
     /// verb is left as it is.
@@ -2005,12 +1985,7 @@ pub fn run_command(
                 (document, EXIT_UNASKED)
             }
             Ok(list) => {
-                let (document, ok) = crate::query::query_spelled(
-                    manifest,
-                    &list,
-                    options,
-                    &front.spelling.verb(Verb::Query),
-                );
+                let (document, ok) = crate::query::query(manifest, &list, options);
                 let status = completed(query_status(&document), ok);
                 (document, status)
             }
@@ -2025,7 +2000,6 @@ pub fn run_command(
                 front
                     .implementations
                     .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
-                &front.spelling.verb(Verb::Compare),
             );
             let status = crate::compare::compare_status(&document);
             (document, status)

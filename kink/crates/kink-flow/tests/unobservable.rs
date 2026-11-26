@@ -1042,7 +1042,7 @@ fn views_within(name: &str, domain: &str, named: &str) {
         lock: Some(lock.clone()),
         ..Default::default()
     };
-    let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
+    let document = kink_flow::compare::command(&read, &options, Some(&Equal));
     let views = |implementation: &str, program: &str| -> Vec<(String, String, Value)> {
         let row = document["rows"]
             .as_array()
@@ -1159,7 +1159,6 @@ fn views_within(name: &str, domain: &str, named: &str) {
             ..options
         },
         Some(&Equal),
-        "compare",
     );
     assert_eq!(again["lock"]["status"], "unchanged", "{:#}", again["lock"]);
 }
@@ -1285,7 +1284,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         lock: Some(lock.clone()),
         ..Default::default()
     };
-    let document = kink_flow::compare::command(&read, &options, Some(&Accepting), "compare");
+    let document = kink_flow::compare::command(&read, &options, Some(&Accepting));
     assert!(document["refusal"].is_null(), "{document:#}");
     let class = |program: &str| {
         document["programs"]
@@ -2344,7 +2343,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         lock: Some(lock.clone()),
         ..Default::default()
     };
-    let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
+    let document = kink_flow::compare::command(&read, &options, Some(&Equal));
     assert_eq!(document["refusal"], Value::Null, "{document:#}");
     let entry = |implementation: &str, program: &str, view: &str| {
         document["rows"]
@@ -2489,7 +2488,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         locked: true,
         ..options
     };
-    let again = kink_flow::compare::command(&read, &locked, Some(&Equal), "compare");
+    let again = kink_flow::compare::command(&read, &locked, Some(&Equal));
     assert_eq!(again["lock"]["status"], "unchanged", "{:#}", again["lock"]);
     // Accepting a value for `two` moves its verdict, a lock difference; another message is
     // `different`, with a line diff of the two renderings.
@@ -2498,7 +2497,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         "{\"answer\": \"rejected\", \"message\": \"bad token!\"}",
     )
     .unwrap();
-    let moved = kink_flow::compare::command(&read, &locked, Some(&Equal), "compare");
+    let moved = kink_flow::compare::command(&read, &locked, Some(&Equal));
     assert_eq!(moved["lock"]["status"], "stale", "{:#}", moved["lock"]);
     let row = moved["rows"]
         .as_array()
@@ -2551,7 +2550,6 @@ fn a_crash_is_a_snapshot_value_and_could_not_apply_is_its_own_verdict() {
         &read,
         &kink_flow::compare::CompareOptions::default(),
         Some(&Equal),
-        "compare",
     );
     assert_eq!(document["refusal"], Value::Null, "{document:#}");
     let row = |implementation: &str, program: &str| {
@@ -2650,7 +2648,6 @@ fn accept_writes_the_compared_values_as_snapshots() {
             &read,
             &kink_flow::compare::CompareOptions::default(),
             Some(&Equal),
-            "compare",
         );
         assert_eq!(document["refusal"], Value::Null, "{document:#}");
         document
@@ -2890,7 +2887,7 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
             cache: Some(cache.clone()),
             ..Default::default()
         };
-        let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
+        let document = kink_flow::compare::command(&read, &options, Some(&Equal));
         assert_eq!(document["refusal"], Value::Null, "{document:#}");
         document
     };
@@ -4651,7 +4648,7 @@ fn compare_names_a_view_whose_domain_membership_is_undecided() {
         true,
     );
     let read = FlowManifest::read(&manifest).unwrap();
-    let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal), "compare");
+    let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal));
     let views = |program: &str| {
         document["rows"]
             .as_array()

@@ -130,7 +130,6 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
         &manifest,
         &list,
         &RunOptions {
-            legacy_lock: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
             cache: None,
             compile_workers: None,
@@ -1920,7 +1919,7 @@ note = "go picks any integer"
         write_json(&record, &value);
         fs::write(
             lock_of(&manifest),
-            "schema = \"kink-flow-verdicts\"\ndocument = \"run\"\n\n[[mutation]]\nid = \
+            "schema = \"kink-flow-verdicts\"\n\n[run]\n\n[[run.mutation]]\nid = \
              \"add-becomes-sub\"\nstatus = \"killed\"\nkiller = \"gone\"\n",
         )
         .unwrap();

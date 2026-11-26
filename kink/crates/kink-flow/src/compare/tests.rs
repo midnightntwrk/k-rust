@@ -213,12 +213,7 @@ fn a_declaration_is_refused_naming_its_key() {
 #[test]
 fn kink_flow_refuses_compare_without_a_vocabulary() {
     let manifest = decoded(ONE).unwrap();
-    let document = command(
-        &manifest,
-        &CompareOptions::default(),
-        None,
-        "kink-flow compare",
-    );
+    let document = command(&manifest, &CompareOptions::default(), None);
     assert_eq!(document["schema"], COMPARE_SCHEMA);
     assert_eq!(document["refusal"]["reason"], "unsupported-front-end");
     assert_eq!(compare_status(&document), EXIT_UNASKED);
@@ -2240,12 +2235,7 @@ fn an_end_view_row_summary_and_text_hold_no_trace() {
             .all(|row| row.get("horizon").is_none())
     );
     // The document says what its verdicts are, and names no protocol.
-    let refused = command(
-        &manifest,
-        &CompareOptions::default(),
-        None,
-        "kink-flow compare",
-    );
+    let refused = command(&manifest, &CompareOptions::default(), None);
     assert_eq!(refused["evidence"], "testing");
     assert!(refused.get("protocol").is_none() && refused.get("protocols").is_none());
 }
@@ -2352,12 +2342,7 @@ fn a_trace_document_is_labelled_as_testing() {
              [{TICKS}]\n"
     ))
     .unwrap();
-    let refused = command(
-        &manifest,
-        &CompareOptions::default(),
-        None,
-        "kink-flow compare",
-    );
+    let refused = command(&manifest, &CompareOptions::default(), None);
     assert_eq!(refused["evidence"], "testing");
     assert!(refused.get("protocol").is_none() && refused.get("protocols").is_none());
     // Selecting an implementation of end views alone says the same.
@@ -2365,7 +2350,7 @@ fn a_trace_document_is_labelled_as_testing() {
         only: vec!["cpu".to_owned()],
         ..CompareOptions::default()
     };
-    let refused = command(&manifest, &only, None, "kink-flow compare");
+    let refused = command(&manifest, &only, None);
     assert_eq!(refused["evidence"], "testing");
     assert!(refused.get("protocol").is_none() && refused.get("protocols").is_none());
 
@@ -2393,12 +2378,7 @@ fn a_front_end_without_traces_refuses_a_trace_view() {
         shapes: Err("this front end compares no trace yet".to_owned()),
         ..Mock::judging(Vec::new())
     };
-    let document = command(
-        &manifest,
-        &CompareOptions::default(),
-        Some(&mock),
-        "kink-flow compare",
-    );
+    let document = command(&manifest, &CompareOptions::default(), Some(&mock));
     assert_eq!(
         document["refusal"],
         json!({"stage": "implementation", "reason": "declaration",

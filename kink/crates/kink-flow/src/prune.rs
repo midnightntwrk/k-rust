@@ -900,12 +900,7 @@ impl Inputs<'_> {
         let mut query = None;
         if let Some(list) = self.pattern_list {
             self.announce("prune: query --full of the patterns");
-            let (document, ok) = crate::query::query_spelled(
-                self.manifest,
-                list,
-                &self.query_options(),
-                &self.front.spelling.verb(Verb::Query),
-            );
+            let (document, ok) = crate::query::query(self.manifest, list, &self.query_options());
             if completed(crate::cli::query_status(&document), ok) == EXIT_UNASKED {
                 return Err(self.family_refused("patterns", &document, Verb::Query));
             }

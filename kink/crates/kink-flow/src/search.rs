@@ -382,10 +382,6 @@ pub struct RunOptions {
     /// admission, its killers tried first, and rewritten after a run that judged every mutation of
     /// the list. `None`: no record, and nothing is written outside the cache.
     pub lock: Option<PathBuf>,
-    /// The old file a front end kept the run's killer record in before version 24 (krs's
-    /// `<corpus>/verdicts.lock`), read while the record has no `[run]` section and refused under
-    /// `--locked` while it is there ([`Lock::adopt_legacy`]); no command-line option sets it.
-    pub legacy_lock: Option<PathBuf>,
     /// `--locked`: compare the lock the run would write with the file and leave the lock
     /// unwritten (the cache is written as in any run); a difference is a finding (exit 1).
     pub locked: bool,
@@ -402,7 +398,6 @@ impl Default for RunOptions {
             memo: MemoUse::default(),
             schedule: ScheduleMode::FirstKill,
             lock: None,
-            legacy_lock: None,
             locked: false,
         }
     }

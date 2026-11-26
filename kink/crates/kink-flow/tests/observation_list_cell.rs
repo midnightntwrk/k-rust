@@ -46,7 +46,6 @@ fn a_point_on_a_list_cell_kills_with_both_sides_values() {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let mutations = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
-        legacy_lock: None,
         only: Vec::new(),
         cache: None,
         compile_workers: None,

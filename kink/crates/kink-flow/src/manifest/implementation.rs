@@ -1256,12 +1256,7 @@ mod tests {
             ),
         ] {
             let manifest = decoded(&text).unwrap();
-            let document = command(
-                &manifest,
-                &CompareOptions::default(),
-                Some(&Accepts),
-                "kink-flow compare",
-            );
+            let document = command(&manifest, &CompareOptions::default(), Some(&Accepts));
             let refusal = &document["refusal"];
             assert_eq!(refusal["stage"], "implementation", "{text}\n{document}");
             assert_eq!(refusal["reason"], "declaration", "{text}\n{document}");
@@ -1404,12 +1399,7 @@ mod tests {
             let error = decoded(&x("", views)).unwrap_err().to_string();
             assert!(error.starts_with(expected), "{views}\n{error}");
         }
-        let document = command(
-            &manifest,
-            &CompareOptions::default(),
-            Some(&Accepts),
-            "kink-flow compare",
-        );
+        let document = command(&manifest, &CompareOptions::default(), Some(&Accepts));
         // RTB-1: the definition's missing `finished` end refuses nothing before the runs, where
         // ends at the stop and declared refusals still decide acceptance; the command goes on
         // to the specification (which this manifest names no file of).

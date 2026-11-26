@@ -60,26 +60,18 @@ pub fn front_end_compares(
 /// `compare` on `manifest` with the front end's `vocabulary` (module documentation): the
 /// document, whose status is [`compare_status`]. A result record that could not be written sets
 /// its `cache_error`, which fails the command as it fails `coverage`. With `options.lock` the
-/// record's `[compare]` section is read before anything runs (a record that does not decode, or
-/// under `--locked` one of another version, refuses the command; `verb` is the front end's
-/// spelling of the command, which the refusal names) and settled after ([`Lock::settle`]): the
+/// record's `[compare]` section is read before anything runs (a record that does not decode
+/// refuses the command, with or without `--locked`) and settled after ([`Lock::settle`]): the
 /// document's `lock`.
 pub fn command(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
-    verb: &str,
 ) -> Value {
     let lock = match options.lock.as_deref() {
         None => None,
-        Some(path) => match Lock::read_for(
-            path,
-            LockKind::Compare,
-            None,
-            options.locked,
-            verb,
-            manifest.definition.as_deref(),
-        ) {
+        Some(path) => match Lock::read_for(path, LockKind::Compare, manifest.definition.as_deref())
+        {
             Ok(lock) => Some(
                 lock.with_assumed_totals(&manifest.assumed_totals)
                     .with_hook_modules(&manifest.hook_modules),
