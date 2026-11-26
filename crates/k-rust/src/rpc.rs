@@ -2015,6 +2015,13 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
                 Some(rule_id),
             ),
         },
+        // A stop at an open point met while normalising the state is no internal error: it is
+        // the open answer of a rule's stop above, met outside any rule's attempt, so no rule is
+        // named.
+        HaltReason::Simplification(SimplificationError::OpenPoint { .. }) => (
+            "A state's normalisation stopped at a step depending on a parameter, taking no reading of it",
+            None,
+        ),
         HaltReason::Simplification(_) => ("Internal match error", None),
         // A stop arrival whose condition is undecided ends the path at a stop, as `Stopped`
         // does, and a probe's answer at a point where the probe stopped it: no rewrite failed
@@ -2163,7 +2170,13 @@ fn legacy_execution_log_entries(
         })
         .collect::<Vec<_>>();
     if let Some(failure) = failed_rewrite_log(halt_reason) {
-        let indeterminate = matches!(halt_reason, HaltReason::Indeterminate(_));
+        // A stop at an open point met while normalising the state is indeterminate as one met
+        // in a rule's attempt is (`failed_rewrite_log`).
+        let indeterminate = matches!(
+            halt_reason,
+            HaltReason::Indeterminate(_)
+                | HaltReason::Simplification(SimplificationError::OpenPoint { .. })
+        );
         let names = if indeterminate {
             &["Booster", "Execute", "Failure", "Indeterminate", "Abort"][..]
         } else {
@@ -7055,6 +7068,33 @@ endmodule
             "Uncertain about unification of rule"
         );
         assert_eq!(log["result"]["rule-id"], "uncertain-rule");
+    }
+
+    /// A stop at an open point met while normalising the state is logged as the open answer a
+    /// rule's stop at one is, not as an internal error, and names no rule; its legacy entry
+    /// carries the indeterminate context.
+    #[test]
+    fn a_normalisation_stop_at_an_open_point_is_logged_as_open_with_no_rule() {
+        let sort = BackendSort::simple("SortK");
+        let reason = HaltReason::Simplification(SimplificationError::OpenPoint {
+            point: k_rust_backend::open_point::OpenPoint::COLLECTION_MEMBER_ORDER,
+            term: Term::raw_domain_value(sort, "3"),
+        });
+        let [log] = execute_failed_rewrite_logs(&reason).try_into().unwrap();
+        assert_eq!(log["result"]["tag"], "failure");
+        assert_eq!(
+            log["result"]["reason"],
+            "A state's normalisation stopped at a step depending on a parameter, taking no reading of it"
+        );
+        assert!(log["result"].get("rule-id").is_none(), "{log}");
+        let entries = legacy_execution_log_entries(&["Indeterminate".to_owned()], &[], &reason);
+        let [entry] = entries.as_slice() else {
+            panic!("one failure entry: {entries:?}");
+        };
+        assert_eq!(
+            entry["context"],
+            json!(["booster", "execute", "failure", "indeterminate", "abort"])
+        );
     }
 
     #[test]

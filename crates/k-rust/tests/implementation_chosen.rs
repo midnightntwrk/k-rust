@@ -293,6 +293,122 @@ fn the_collection_member_and_order_points_are_readings_not_marks() {
     }
 }
 
+const NORMALISED_LISTINGS: &str = r#"
+module MAIN
+  imports INT
+  imports MAP
+  imports SET
+  imports LIST
+  imports COLLECTIONS
+  syntax Pgm ::= keys(Int) | s2l() | done(KItem)
+  configuration <k> $PGM:Pgm </k>
+  rule keys(N) => done(keys_list((N |-> 0) (N +Int 1 |-> 0)))
+  rule s2l() => done(Set2List(SetItem(9) SetItem(10)))
+endmodule
+"#;
+
+/// A strict run that stops at collection-member-order while normalising a state, not inside a
+/// rule's attempt, gives the same answer as a stop in a rule's attempt: it took no reading of
+/// the parameter, so what lies past the step is open. Each such leaf is the indeterminate
+/// open-point halt (`reason` `indeterminate`, `cause` `open-point` naming the parameter), with
+/// no rule named and the term the step depends on; a strict search lists the state as an
+/// `indeterminate` entry with that reason. Three places the point is met:
+///
+/// - the starting state, whose `keys_list` of two keys is evaluated when the state is
+///   normalised, before any rule is tried;
+/// - a successor's own normalisation: `s2l`'s right-hand side is the `total` `Set2List` of a
+///   ground set of two distinct elements, defined in every reading, so the step applies and the
+///   stop is met when the successor is simplified;
+/// - a rule's attempt: `keys`' right-hand side holds the partial `keys_list`, whose definedness
+///   the attempt reads, so the stop names the rule.
+///
+/// The default-mode run of each takes `value-order`, records it and does not stop.
+#[test]
+fn a_strict_stop_in_a_states_normalisation_is_the_indeterminate_open_point_halt() {
+    // Each program, whether the stop names a rule, and the depth of the stopped state: the
+    // starting state (0), the successor of `s2l`'s step (1), the state `keys` was tried on (0).
+    for (program, names_rule, depth) in [
+        ("done(keys_list(9 |-> 0 10 |-> 0))", false, 0),
+        ("s2l()", false, 1),
+        ("keys(9)", true, 0),
+    ] {
+        let (kore, initial) = compile(NORMALISED_LISTINGS, program);
+        let strict = execute_edited(
+            &kore,
+            &initial,
+            ResultModalityOutput::PathSet,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = ReadingModeArg::Strict,
+        );
+        let [leaf] = leaves(&strict).as_slice() else {
+            panic!("{program}: one leaf: {strict:#}");
+        };
+        assert_eq!(leaf["reason"], "indeterminate", "{program}: {strict:#}");
+        assert_eq!(leaf["depth"], depth, "{program}: {strict:#}");
+        let cause = &leaf["cause"];
+        assert_eq!(cause["kind"], "open-point", "{program}: {strict:#}");
+        assert_eq!(
+            cause["parameter"], "collection-member-order",
+            "{program}: {strict:#}"
+        );
+        assert_eq!(
+            cause["rule"].is_string(),
+            names_rule,
+            "{program}: {strict:#}"
+        );
+        assert_eq!(
+            !cause["term"].is_null(),
+            !names_rule,
+            "{program}: {strict:#}"
+        );
+        assert!(readings(leaf).is_empty(), "{program}: {strict:#}");
+
+        let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        assert!(!leaves(&default).is_empty(), "{program}: {default:#}");
+        for leaf in leaves(&default) {
+            assert_ne!(leaf["reason"], "indeterminate", "{program}: {default:#}");
+            assert!(leaf.get("cause").is_none(), "{program}: {default:#}");
+            assert_eq!(
+                readings(leaf),
+                [(
+                    "collection-member-order".to_owned(),
+                    "value-order".to_owned()
+                )],
+                "{program}: {default:#}"
+            );
+        }
+
+        let search = serde_json::to_value(
+            backend(&kore)
+                .search_kore(SearchRequest {
+                    search_type: SearchTypeArg::All,
+                    reading_mode: ReadingModeArg::Strict,
+                    ..SearchRequest::new(initial.clone())
+                })
+                .unwrap(),
+        )
+        .unwrap();
+        let incomplete = search["incomplete"].as_array().unwrap();
+        let [entry] = incomplete.as_slice() else {
+            panic!("{program}: one incomplete entry: {search:#}");
+        };
+        assert_eq!(entry["kind"], "indeterminate", "{program}: {search:#}");
+        assert_eq!(
+            entry["reason"]["kind"], "open-point",
+            "{program}: {search:#}"
+        );
+        assert_eq!(
+            entry["reason"]["parameter"], "collection-member-order",
+            "{program}: {search:#}"
+        );
+        assert_eq!(
+            entry["reason"]["rule"].is_string(),
+            names_rule,
+            "{program}: {search:#}"
+        );
+    }
+}
+
 const VALUES: &str = r#"
 requires "substitution.md"
 module MAIN
