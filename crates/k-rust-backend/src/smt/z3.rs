@@ -3324,8 +3324,10 @@ mod tests {
                 "{checked:?} under {known:?}"
             );
         }
-        // Where an integer is the power, the solver still reads it: a nonnegative exponent, and a
-        // base of magnitude 1 with any exponent.
+        // Where an integer is the power, the solver still reads it at a nonnegative exponent. At
+        // a negative one the power of 1 or -1 is the reading `integer-power`'s, which no
+        // translation takes (`smt::guard_powers`): a literal such power is the evaluator's, which
+        // a default-mode run reads and records (`builtin::int_pow_within`).
         let nonnegative = Predicate::Not(Arc::new(negative));
         for (known, checked) in [
             (
@@ -3336,7 +3338,7 @@ mod tests {
                 ),
             ),
             (
-                Vec::new(),
+                vec![nonnegative.clone()],
                 Predicate::Equals(
                     term(
                         &definition,
@@ -3348,20 +3350,6 @@ mod tests {
             (
                 vec![nonnegative],
                 less(&dv(0), &format!("pow{{}}({}, {b})", dv(2))),
-            ),
-            (
-                Vec::new(),
-                Predicate::Equals(
-                    term(&definition, &format!("pow{{}}({}, {})", dv(1), dv(-1))),
-                    int("1"),
-                ),
-            ),
-            (
-                Vec::new(),
-                Predicate::Equals(
-                    term(&definition, &format!("pow{{}}({}, {})", dv(-1), dv(-3))),
-                    int("-1"),
-                ),
             ),
             // `X ^Int 0` is 1 for every integer `X`, 0 included.
             (

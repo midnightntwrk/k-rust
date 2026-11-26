@@ -1256,13 +1256,7 @@ impl TranslationState {
                         .iter()
                         .map(|argument| self.translate_term(argument))
                         .collect::<Result<Vec<_>, _>>()?;
-                    // A power inside `^%Int`'s template is that hook's open point.
-                    let point = if symbol.attributes.hook.as_deref() == Some("INT.powmod") {
-                        crate::open_point::OpenPoint::INT_POWMOD_NEGATIVE
-                    } else {
-                        crate::open_point::OpenPoint::INT_POW_NEGATIVE
-                    };
-                    let (template, powers) = guard_powers(&template, &arguments, point);
+                    let (template, powers) = guard_powers(&template, &arguments);
                     if !powers.is_empty() {
                         // The power's value where no case of the operands fixes it is
                         // `KRUST-POWER`, an uninterpreted function the query's facts constrain
@@ -2119,25 +2113,21 @@ const POWER_FUNCTION: &str = "|KRUST-POWER|";
 /// [`power_value`] whose value is 1 for every base (GAP K16).
 ///
 /// At a negative exponent K's text states no power (kk:t202-int-pow-negative), and so none of
-/// `^%Int`'s remainder (kk:t208-int-powmod-negative): the open point `point`. The power of 1 or
-/// -1 there is the integer power only under the reading `integer-power`, which a default-mode
-/// scope takes and records where the base may be 1 or -1 (`open_point::decides_symbolically`);
-/// anywhere else the guard is `e >= 0` alone, and every negative exponent reads the
-/// uninterpreted value outside the integers, which decides nothing.
-fn guard_powers(
-    expression: &SExpr,
-    arguments: &[SExpr],
-    point: crate::open_point::OpenPoint,
-) -> (SExpr, Vec<(SExpr, SExpr)>) {
+/// `^%Int`'s remainder (kk:t208-int-powmod-negative): the open points int-pow-negative and
+/// int-powmod-negative. The power of 1 or -1 there is the integer power only under the reading
+/// `integer-power`, and a translation, which does not know the path condition its query is
+/// decided under, cannot tell whether a query reaches that region. So in every mode the guard
+/// is `e >= 0` alone, and every negative exponent reads the uninterpreted value outside the
+/// integers, which decides nothing and takes no reading.
+fn guard_powers(expression: &SExpr, arguments: &[SExpr]) -> (SExpr, Vec<(SExpr, SExpr)>) {
     let mut powers = Vec::new();
-    let guarded = guard_powers_into(expression, arguments, point, &mut powers);
+    let guarded = guard_powers_into(expression, arguments, &mut powers);
     (guarded, powers)
 }
 
 fn guard_powers_into(
     expression: &SExpr,
     arguments: &[SExpr],
-    point: crate::open_point::OpenPoint,
     powers: &mut Vec<(SExpr, SExpr)>,
 ) -> SExpr {
     match expression {
@@ -2148,7 +2138,7 @@ fn guard_powers_into(
             let mut inner = Vec::new();
             let items = items
                 .iter()
-                .map(|item| guard_powers_into(item, arguments, point, &mut inner))
+                .map(|item| guard_powers_into(item, arguments, &mut inner))
                 .collect::<Vec<_>>();
             match items.as_slice() {
                 [SExpr::Atom(operator), _, exponent]
@@ -2164,25 +2154,8 @@ fn guard_powers_into(
                 {
                     powers.append(&mut inner);
                     powers.push((base.clone(), exponent.clone()));
-                    let natural =
+                    let condition =
                         SExpr::application(">=", vec![exponent.clone(), SExpr::atom("0")]);
-                    let integer_power = Some(crate::open_point::INTEGER_POWER);
-                    let unit_power_read = integer_literal(base, arguments)
-                        .is_none_or(|literal| literal.magnitude().is_one())
-                        && crate::open_point::chosen_reading(point, true) == integer_power
-                        && crate::open_point::decides_symbolically(point, &[integer_power]);
-                    let condition = if unit_power_read {
-                        SExpr::application(
-                            "or",
-                            vec![
-                                natural,
-                                SExpr::application("=", vec![base.clone(), SExpr::atom("1")]),
-                                SExpr::application("=", vec![base.clone(), negative_one()]),
-                            ],
-                        )
-                    } else {
-                        natural
-                    };
                     let outside = SExpr::application(
                         POWER_OUTSIDE_THE_INTEGERS,
                         vec![base.clone(), exponent.clone()],
@@ -4445,10 +4418,8 @@ mod tests {
     /// value for every base, and is read as itself.
     #[test]
     fn reads_a_power_as_itself_only_where_an_integer_is_its_value() {
-        // The guard of a default-mode run, which takes `integer-power` at the bases 1 and -1
-        // (`a_power_at_a_negative_exponent_is_read_only_in_default_mode`).
-        let _scope =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        // The guard is the exponent's sign in every mode
+        // (`a_power_at_a_negative_exponent_is_read_in_no_mode`).
         let int = Sort::simple("SortInt");
         let power = symbol(
             "power",
@@ -4465,7 +4436,7 @@ mod tests {
         let exponent = Term::variable(Variable::new("B", int));
         let guard = |base: &str, exponent: &str, value: &str| {
             format!(
-                "(ite (or (>= {exponent} 0) (= {base} 1) (= {base} (- 1))) {value} \
+                "(ite (>= {exponent} 0) {value} \
                  (|KRUST-POWER-OUTSIDE-THE-INTEGERS| {base} {exponent}))"
             )
         };
@@ -4568,15 +4539,7 @@ mod tests {
                     vec![integer(base), exponent.clone()],
                 ))
                 .unwrap();
-            // 0 is no unit base: its guard is the exponent's sign alone.
-            let expected = if base == "0" {
-                format!(
-                    "(ite (>= SMT-1 0) {value} (|KRUST-POWER-OUTSIDE-THE-INTEGERS| {base} SMT-1))"
-                )
-            } else {
-                guard(base, "SMT-1", &value)
-            };
-            assert_eq!(translated.to_string(), expected);
+            assert_eq!(translated.to_string(), guard(base, "SMT-1", &value));
         }
 
         // A positive numeral exponent, as the argument or in the template, leaves the power as it
@@ -4730,9 +4693,6 @@ mod tests {
     /// place.
     #[test]
     fn states_each_hook_argument_once_however_hooks_nest() {
-        // The guard of a default-mode run, which names each operand the most.
-        let _scope =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         const DEPTH: usize = 8;
         const LEVEL: usize = 600;
         let int = Sort::simple("SortInt");
@@ -4778,20 +4738,19 @@ mod tests {
         assert_eq!(
             translated.to_string(),
             format!(
-                "(let (({name} (+ SMT-1 1))) (ite (or (>= SMT-2 0) (= {name} 1) (= {name} (- 1))) \
+                "(let (({name} (+ SMT-1 1))) (ite (>= SMT-2 0) \
                  (|KRUST-POWER-VALUE| {name} SMT-2) (|KRUST-POWER-OUTSIDE-THE-INTEGERS| {name} SMT-2)))"
             )
         );
     }
 
     /// kk:t202-int-pow-negative and kk:t208-int-powmod-negative: the power of 1 or -1 at a
-    /// negative exponent is the integer power only under `integer-power`. A default-mode scope
-    /// takes it, guards the power by `e >= 0` or a unit base, and records the reading of the
-    /// hook's own point; a strict scope and work outside every run guard it by `e >= 0` alone,
-    /// taking none and not stopping. A literal base other than 1 and -1 reads no point.
+    /// negative exponent is the integer power only under `integer-power`, and a translation does
+    /// not know whether its query reaches that region. So every scope, a default-mode one
+    /// included, guards the power by `e >= 0` alone, taking no reading and not stopping.
     #[test]
-    fn a_power_at_a_negative_exponent_is_read_only_in_default_mode() {
-        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    fn a_power_at_a_negative_exponent_is_read_in_no_mode() {
+        use crate::open_point::{ReadingMode, ReadingScope};
         let int = Sort::simple("SortInt");
         let hooked = |name: &str, template: &str, hook: &str, arity: usize| {
             let mut symbol = symbol(
@@ -4809,65 +4768,33 @@ mod tests {
         let e = Term::variable(Variable::new("E", int));
         let natural = "(ite (>= SMT-2 0) (|KRUST-POWER-VALUE| SMT-1 SMT-2) \
                        (|KRUST-POWER-OUTSIDE-THE-INTEGERS| SMT-1 SMT-2))";
-        let unit = "(ite (or (>= SMT-2 0) (= SMT-1 1) (= SMT-1 (- 1))) (|KRUST-POWER-VALUE| SMT-1 SMT-2) \
-                    (|KRUST-POWER-OUTSIDE-THE-INTEGERS| SMT-1 SMT-2))";
         let translate = |term: &Term| {
             TranslationState::new()
                 .translate_term(term)
                 .unwrap()
                 .to_string()
         };
-        let pow = Term::application(power.clone(), Vec::new(), vec![x.clone(), e.clone()]);
-        let powmod = Term::application(
-            power_modulo,
-            Vec::new(),
-            vec![x.clone(), e.clone(), integer("5")],
-        );
-        for (term, point, guarded) in [
-            (&pow, OpenPoint::INT_POW_NEGATIVE, unit.to_owned()),
-            (
-                &powmod,
-                OpenPoint::INT_POWMOD_NEGATIVE,
-                format!("(mod {unit} 5)"),
-            ),
+        let pow = Term::application(power, Vec::new(), vec![x.clone(), e.clone()]);
+        let powmod = Term::application(power_modulo, Vec::new(), vec![x, e, integer("5")]);
+        for (term, expected) in [
+            (&pow, natural.to_owned()),
+            (&powmod, format!("(mod {natural} 5)")),
         ] {
-            let scope = ReadingScope::enter(ReadingMode::Default);
-            assert_eq!(translate(term), guarded);
-            assert_eq!(
-                scope.readings(),
-                [ParameterReading {
-                    parameter: point.parameter,
-                    reading: "integer-power",
-                }]
-            );
-            drop(scope);
-            for opened in [Some(ReadingMode::Strict), None, Some(ReadingMode::Default)] {
-                // A strict scope, a withholding one (`Default` here), and none.
-                let scope = opened.map(|mode| match mode {
-                    ReadingMode::Strict => ReadingScope::enter(mode),
-                    ReadingMode::Default => ReadingScope::withholding(),
-                });
-                let unguarded = if term == &pow {
-                    natural.to_owned()
-                } else {
-                    format!("(mod {natural} 5)")
+            // A default-mode scope, a strict one, a withholding one, and none.
+            for opened in [0, 1, 2, 3] {
+                let scope = match opened {
+                    0 => Some(ReadingScope::enter(ReadingMode::Default)),
+                    1 => Some(ReadingScope::enter(ReadingMode::Strict)),
+                    2 => Some(ReadingScope::withholding()),
+                    _ => None,
                 };
-                assert_eq!(translate(term), unguarded);
+                assert_eq!(translate(term), expected, "{opened}");
                 if let Some(scope) = scope {
-                    assert_eq!(scope.readings(), []);
-                    assert_eq!(scope.opened(), None);
+                    assert_eq!(scope.readings(), [], "{opened}");
+                    assert_eq!(scope.opened(), None, "{opened}");
                 }
             }
         }
-        // A base of magnitude 2 has no integer power at a negative exponent under any reading.
-        let scope = ReadingScope::enter(ReadingMode::Default);
-        let two = Term::application(power, Vec::new(), vec![integer("2"), e]);
-        assert!(
-            translate(&two).starts_with("(ite (>= SMT-1 0)"),
-            "{}",
-            translate(&two)
-        );
-        assert_eq!(scope.readings(), []);
     }
 
     #[test]

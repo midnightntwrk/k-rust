@@ -1348,11 +1348,6 @@ fn ceil_equation(
         _ => &[],
     };
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
-    // A ceil equation of a power at an exponent that may be negative states an open point's
-    // reading (`builtin::ceil_equations_may_state`).
-    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
-        return Ok(None);
-    }
     // A decision ends the selection: the unconditional ceil equations after the one that
     // decided are offered (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(
@@ -1367,6 +1362,11 @@ fn ceil_equation(
             // (`crate::literal`): the definedness stays a condition of the state, which states
             // it under every reading. Each ceil equation is an axiom of its own.
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+                continue;
+            }
+            // k-rust's own ceil equation of a power states an open point's reading, read only
+            // where the scope takes it (`builtin::ceil_equation_may_state`).
+            if !crate::builtin::ceil_equation_may_state(rule, term) {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {

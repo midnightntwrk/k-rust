@@ -17,6 +17,7 @@ use k_rust_backend::rewrite::{
 };
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::simplify::SimplificationError;
+use k_rust_backend::term::Term;
 use k_rust_kore::kore::parser::parse_definition;
 
 use crate::support::internal_term;
@@ -85,6 +86,8 @@ const PRELUDE: &str = r#"
   hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
     [function{}(), total{}(), hook{}("BOOL.or")]
   symbol goI{}(SortInt{}) : SortC{} [constructor{}()]
+  symbol doneII{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
+  hooked-symbol sizeList{}(SortList{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
   symbol f{}(SortInt{}) : SortInt{} [function{}()]
 
   sort SortC{} []
@@ -585,22 +588,37 @@ fn rules_discharged(definition: &BackendDefinition) -> Vec<bool> {
         .collect()
 }
 
-/// k-rust's ceil equation of `^Int` (`domains.md`, AM-12):
-/// `⌈I1 ^Int I2⌉ = (I2 >=Int 0 orBool I1 ==Int 1 orBool I1 ==Int -1)`, the policy's readings of
-/// int-pow-negative.
+/// The attributes of a sentence of k-rust's embedded `domains.md` at line `line`, as kompile
+/// writes them.
+fn embedded_domains(line: u32) -> String {
+    format!(
+        r#"org'Stop'kframework'Stop'attributes'Stop'Source{{}}("Source(krust-builtin://domains.md)"), org'Stop'kframework'Stop'attributes'Stop'Location{{}}("Location({line},3,{line},155)")"#
+    )
+}
+
+/// k-rust's ceil equation of `^Int` (`domains.md`:3082, AM-12), as the embedded `domains.md`
+/// gives it: `⌈I1 ^Int I2⌉ = (I2 >=Int 0 orBool I1 ==Int 1 orBool I1 ==Int -1)`, the policy's
+/// readings of int-pow-negative.
 fn power_ceil_equation() -> String {
+    ceil_equation_of_pow(
+        &format!(
+            "orBool{{}}(geInt{{}}(I2:SortInt{{}}, {zero}), orBool{{}}(eqInt{{}}(I1:SortInt{{}}, {one}), eqInt{{}}(I1:SortInt{{}}, {minus})))",
+            zero = int(0),
+            one = int(1),
+            minus = int(-1),
+        ),
+        &embedded_domains(3082),
+    )
+}
+
+/// The ceil equation `⌈I1 ^Int I2⌉ = (condition == true)` with `attributes` beside
+/// `simplification`.
+fn ceil_equation_of_pow(condition: &str, attributes: &str) -> String {
     format!(
         r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
             \ceil{{SortInt{{}}, R}}(pow{{}}(I1:SortInt{{}}, I2:SortInt{{}})),
-            \equals{{SortBool{{}}, R}}(
-                orBool{{}}(geInt{{}}(I2:SortInt{{}}, {zero}),
-                    orBool{{}}(eqInt{{}}(I1:SortInt{{}}, {one}), eqInt{{}}(I1:SortInt{{}}, {minus}))),
-                \dv{{SortBool{{}}}}("true")
-            )
-        )) [simplification{{}}()]"#,
-        zero = int(0),
-        one = int(1),
-        minus = int(-1),
+            \equals{{SortBool{{}}, R}}({condition}, \dv{{SortBool{{}}}}("true"))
+        )) [simplification{{}}(), {attributes}]"#
     )
 }
 
@@ -629,11 +647,12 @@ fn the_load_keeps_the_obligation_of_a_rule_at_an_open_point() {
     }
 }
 
-/// The ceil equation of `^Int` at an exponent that may be negative is read only by a
-/// default-mode run, which takes the policy's reading at the base and records it: from
-/// `goI(V)`, `doneI(1 ^Int V)` is defined (`integer-power`), one successor. A strict run takes
-/// no reading and does not stop: the definedness stays opaque, and the step splits on it, a
-/// successor under it and a trivial leaf under its negation, which holds in every reading.
+/// k-rust's ceil equation of `^Int` at an exponent that may be negative, where the open region
+/// `V < 0` is feasible, is read only by a default-mode run, which takes the policy's reading at
+/// the base and records it: from `goI(V)`, `doneI(1 ^Int V)` is defined (`integer-power`), one
+/// successor. A strict run takes no reading and does not stop: the step splits on what every
+/// reading gives (`V >= 0`, or the opaque atom), a successor under it and a trivial leaf under
+/// its negation, which holds in every reading.
 #[test]
 fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     let x = "X:SortInt{}";
@@ -673,57 +692,337 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     );
 }
 
-/// What no reading disputes holds in a strict run too: from `goI(V)` under `V >=Int 0`,
-/// `goI(X) => doneI(2 ^Int X)` steps to its one successor, with no trivial leaf, no reading and
-/// no stop, since at a non-negative exponent the power is determined and defined.
+/// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
+/// `solver`.
+fn run_under(
+    definition: &BackendDefinition,
+    start: &str,
+    constraint: &str,
+    mode: ReadingMode,
+    solver: &dyn k_rust_backend::smt::SmtSolver,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: vec![Predicate::Term(internal_term(definition, constraint))],
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        solver,
+    )
+}
+
+/// A run's leaves as (term, halt, readings), for messages.
+fn summary(
+    result: &k_rust_backend::rewrite::ExecutionResult,
+) -> Vec<(
+    &Term,
+    &HaltReason,
+    Vec<k_rust_backend::open_point::ParameterReading>,
+)> {
+    result
+        .leaves
+        .iter()
+        .map(|leaf| (&leaf.pattern.term, &leaf.halt_reason, leaf.readings()))
+        .collect()
+}
+
+/// The run from `start` under `constraint` has one leaf, `successor`, stuck, with no reading,
+/// in both modes: the step decided the definedness exactly, splitting on nothing.
+#[cfg(feature = "z3")]
+fn assert_decided_exactly(
+    definition: &BackendDefinition,
+    start: &str,
+    constraint: &str,
+    successor: &str,
+) {
+    let solver = k_rust_backend::smt::Z3Solver::new(definition).expect("the solver starts");
+    let successor = internal_term(definition, successor);
+    for mode in MODES {
+        let result = run_under(definition, start, constraint, mode, &solver);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{mode:?}: one leaf: {:#?}", summary(&result));
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            successor,
+            "{mode:?}: {:#?}",
+            summary(&result)
+        );
+        assert!(
+            matches!(leaf.halt_reason, HaltReason::Stuck),
+            "{mode:?}: {:#?}",
+            summary(&result)
+        );
+        assert!(
+            leaf.readings().is_empty(),
+            "{mode:?}: {:#?}",
+            summary(&result)
+        );
+    }
+}
+
+/// (a) Where the path condition excludes the open region, the domain is decided exactly in
+/// every mode, with no reading and no stop: from `goI(V)` under `V >=Int 0`,
+/// `goI(X) => doneI(1 ^Int X)` steps to its one successor, though `1 ^Int V` is defined under
+/// the default's `integer-power` at a negative `V` too.
 #[cfg(feature = "z3")]
 #[test]
-fn a_power_at_a_known_natural_exponent_is_defined_in_every_mode() {
+fn a_power_whose_open_region_the_path_excludes_is_decided_exactly() {
     let rule = go(
         "goI{}(X:SortInt{})",
         "doneI",
-        &format!("pow{{}}({}, X:SortInt{{}})", int(2)),
+        &format!("pow{{}}({}, X:SortInt{{}})", int(1)),
     );
     let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
-    let successor = internal_term(
+    assert_decided_exactly(
         &definition,
-        &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(2)),
-    );
-    let natural = Predicate::Term(internal_term(
-        &definition,
+        "goI{}(V:SortInt{})",
         &format!("geInt{{}}(V:SortInt{{}}, {})", int(0)),
-    ));
+        &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1)),
+    );
+}
+
+/// (b) The same at a list: from `goL(V)` under `size(V) >=Int 2`, `goL(X) => doneK(X[1])` steps
+/// to its one successor in both modes, with no reading, past the end of `V` being excluded.
+/// Without the condition a default-mode run reads list-off-range's `no-value`, recorded, and a
+/// strict one splits on the definedness.
+#[cfg(feature = "z3")]
+#[test]
+fn a_list_read_whose_open_region_the_path_excludes_is_decided_exactly() {
+    let rule = go(
+        "goL{}(X:SortList{})",
+        "doneK",
+        &format!("get{{}}(X:SortList{{}}, {})", int(1)),
+    );
+    let definition = definition(&rule);
+    let successor = format!("doneK{{}}(get{{}}(V:SortList{{}}, {}))", int(1));
+    assert_decided_exactly(
+        &definition,
+        "goL{}(V:SortList{})",
+        &format!("geInt{{}}(sizeList{{}}(V:SortList{{}}), {})", int(2)),
+        &successor,
+    );
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
-    for mode in MODES {
-        let result = k_rust_backend::rewrite::execute_with_solver(
+    let free = |mode| {
+        k_rust_backend::rewrite::execute_with_solver(
             &definition,
             Pattern {
-                term: internal_term(&definition, "goI{}(V:SortInt{})"),
-                constraints: vec![natural.clone()],
+                term: internal_term(&definition, "goL{}(V:SortList{})"),
+                constraints: Vec::new(),
             },
             ExecutionOptions {
                 reading_mode: mode,
                 ..ExecutionOptions::default()
             },
             &solver,
-        );
-        let summary = result
-            .leaves
+        )
+    };
+    let default = free(ReadingMode::Default);
+    assert!(
+        default.leaves.iter().all(|leaf| leaf
+            .readings()
             .iter()
-            .map(|leaf| (&leaf.pattern.term, &leaf.halt_reason, leaf.readings()))
-            .collect::<Vec<_>>();
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{mode:?}: one leaf: {summary:#?}");
-        };
-        assert_eq!(leaf.pattern.term, successor, "{mode:?}: {summary:#?}");
-        assert!(
-            matches!(leaf.halt_reason, HaltReason::Stuck),
-            "{mode:?}: {summary:#?}"
-        );
-        if mode == ReadingMode::Strict {
-            assert!(leaf.readings().is_empty(), "{summary:#?}");
-        }
+            .any(|reading| reading.parameter == "list-off-range" && reading.reading == "no-value")),
+        "{:#?}",
+        summary(&default)
+    );
+    let strict = free(ReadingMode::Strict);
+    assert_eq!(strict.leaves.len(), 2, "{:#?}", summary(&strict));
+    assert!(
+        strict.leaves.iter().all(|leaf| leaf.readings().is_empty()),
+        "{:#?}",
+        summary(&strict)
+    );
+}
+
+/// A solver that answers every satisfiability question `unknown` and leaves validity to Z3.
+#[cfg(feature = "z3")]
+struct UnknownSatisfiability<'a>(&'a k_rust_backend::smt::Z3Solver);
+
+#[cfg(feature = "z3")]
+impl k_rust_backend::smt::SmtSolver for UnknownSatisfiability<'_> {
+    fn is_sat(
+        &self,
+        _predicates: &[Predicate],
+        _substitution: &k_rust_backend::substitution::Substitution,
+    ) -> k_rust_backend::stop::Stoppable<
+        Result<k_rust_backend::smt::Satisfiability, k_rust_backend::smt::SmtError>,
+    > {
+        Ok(Ok(k_rust_backend::smt::Satisfiability::Unknown(
+            "forced".into(),
+        )))
     }
+
+    fn check_predicates(
+        &self,
+        known: &[Predicate],
+        substitution: &k_rust_backend::substitution::Substitution,
+        checked: &[Predicate],
+    ) -> k_rust_backend::stop::Stoppable<
+        Result<k_rust_backend::smt::Validity, k_rust_backend::smt::SmtError>,
+    > {
+        self.0.check_predicates(known, substitution, checked)
+    }
+}
+
+/// (c) Only `unsat` excludes the open region: under `V >=Int 5`, which excludes `V < 0` only
+/// semantically, Z3's `unsat` decides `1 ^Int V`'s definedness exactly with no reading, while a
+/// solver answering `unknown` leaves the region feasible, so that a default-mode run reads the
+/// policy's `integer-power` there and records it.
+#[cfg(feature = "z3")]
+#[test]
+fn an_unknown_answer_leaves_the_open_region_feasible() {
+    let rule = go(
+        "goI{}(X:SortInt{})",
+        "doneI",
+        &format!("pow{{}}({}, X:SortInt{{}})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let constraint = format!("geInt{{}}(V:SortInt{{}}, {})", int(5));
+    assert_decided_exactly(
+        &definition,
+        start,
+        &constraint,
+        &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1)),
+    );
+    let z3 = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let unknown = UnknownSatisfiability(&z3);
+    let result = run_under(
+        &definition,
+        start,
+        &constraint,
+        ReadingMode::Default,
+        &unknown,
+    );
+    assert!(
+        result.leaves.iter().any(|leaf| leaf
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "int-pow-negative"
+                && reading.reading == "integer-power")),
+        "{:#?}",
+        summary(&result)
+    );
+}
+
+/// A ceil equation of `^Int` the definition writes itself is an axiom of it, no reading of an
+/// open point, and is read in every mode: with `⌈I1 ^Int I2⌉ = (I1 ==Int 7)`,
+/// `goI(X) => doneI(7 ^Int X)` steps to one successor in a strict run too, with no reading.
+/// The same equation as k-rust's own `domains.md` writes it (its `Source`) is read only in
+/// default mode, and a strict run splits on the definedness.
+#[test]
+fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
+    let rule = go(
+        "goI{}(X:SortInt{})",
+        "doneI",
+        &format!("pow{{}}({}, X:SortInt{{}})", int(7)),
+    );
+    let condition = format!("eqInt{{}}(I1:SortInt{{}}, {})", int(7));
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition(&rule),
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(7))
+        )
+    );
+    let own = definition(&format!(
+        "{}\n{rule}",
+        ceil_equation_of_pow(&condition, r#"label{}("user-pow")"#)
+    ));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&run(&own, "goI{}(V:SortInt{})", mode)),
+            [(successor.clone(), vec![], None)],
+            "{mode:?}"
+        );
+    }
+    let builtin = definition(&format!(
+        "{}\n{rule}",
+        ceil_equation_of_pow(&condition, &embedded_domains(3082))
+    ));
+    let strict = leaves(&run(&builtin, "goI{}(V:SortInt{})", ReadingMode::Strict));
+    assert_eq!(strict.len(), 2, "{strict:#?}");
+}
+
+/// kk:t208-int-powmod-negative: `^%Int`'s point is answered by int-pow-negative's policy at the
+/// same base and exponent, and recorded under its own parameter: a default-mode run applying
+/// `1 ^Int -3` and `1 ^%Int -3 5` (and `-1 ^Int -3`, `-1 ^%Int -3 5`) records both parameters at
+/// one pick, `integer-power`.
+#[test]
+fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
+    for (base, power, remainder) in [(1, 1, 1), (-1, -1, 4)] {
+        let definition = definition(&go(
+            "go{}()",
+            "doneII",
+            &format!("{}, {}", pow(base, -3), powmod(base, -3, 5)),
+        ));
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(
+                        &definition,
+                        &format!("doneII{{}}({}, {})", int(power), int(remainder))
+                    )
+                ),
+                vec![
+                    ("int-pow-negative", "integer-power"),
+                    ("int-powmod-negative", "integer-power")
+                ],
+                None
+            )],
+            "{base}"
+        );
+    }
+}
+
+/// A strict run's split at a symbolic power whose open region is feasible: the successor's side,
+/// run to its end, keeps the opaque definedness in its path condition, so its end is no decided
+/// one (k-rust-fuzz's decided end has no constraint and no variable, `exec::run`). From `goI(V)`,
+/// `goI(X) => doneI(#if true #then 0 #else 1 ^Int X #fi)`: the conditional is strict in its
+/// untaken branch, the step's result `doneI(0)` holds no power, and its leaf carries the atom.
+#[test]
+fn a_split_end_keeps_its_opaque_definedness_and_is_no_decided_end() {
+    let rule = go(
+        "goI{}(X:SortInt{})",
+        "doneI",
+        &format!(
+            r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, pow{{}}({}, X:SortInt{{}}))"#,
+            int(0),
+            int(1)
+        ),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let result = run(&definition, "goI{}(V:SortInt{})", ReadingMode::Strict);
+    let end = internal_term(&definition, &format!("doneI{{}}({})", int(0)));
+    let [successor] = result
+        .leaves
+        .iter()
+        .filter(|leaf| leaf.pattern.term == end)
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one end at doneI(0): {:#?}", summary(&result));
+    };
+    assert!(
+        matches!(successor.halt_reason, HaltReason::Stuck),
+        "{:#?}",
+        summary(&result)
+    );
+    let carried = format!("{:?}", successor.pattern.constraints);
+    assert!(
+        carried.contains("Defined(") && carried.contains("\"pow\""),
+        "the end carries the atom: {carried}"
+    );
+    let decided = successor.pattern.constraints.is_empty()
+        && successor.pattern.term.attributes().variables.is_empty();
+    assert!(!decided, "{carried}");
+    assert!(successor.readings().is_empty(), "{carried}");
 }
 
 /// A condition whose decision read an open point is decided again on every path, so that each

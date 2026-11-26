@@ -1172,37 +1172,73 @@ pub(crate) fn apply_ceil_equation(
     value_production_ceil_equations(definition, term)
 }
 
-/// The definedness of `term`, an application of `^Int` or `^%Int` with ceil equations at an
-/// exponent that may be negative, where the scope reads none of them
-/// (`builtin::ceil_equations_may_state`: anywhere but a default-mode run): what every reading of
-/// int-pow-negative (int-powmod-negative) gives. At `E >= 0` (and `C` not 0 for `^%Int`) the
-/// power is determined and defined; elsewhere its definedness is the open point's, the deferred
-/// atom `Predicate::Defined` of the application, which only an evaluation that takes a reading
-/// decides. So a strict run keeps what no reading disputes, `E >= 0` implies defined, without
-/// taking one. `None` for any other term, where the scope reads the equations, and where the
-/// definition declares no total `INT.ge` of `smt-hook` `>=` over the exponent's sort.
-fn power_domain_in_every_reading(
-    definition: &BackendDefinition,
-    term: &Term,
-) -> Option<Vec<Predicate>> {
+/// The definedness of a symbolic application at an open point, as a symbolic decider states it
+/// ([`open_region`]).
+pub(crate) struct OpenRegion {
+    /// The point.
+    pub(crate) point: crate::open_point::OpenPoint,
+    /// The readings the parameter's choice takes there, which a decision by the pick records.
+    pub(crate) readings: Vec<Option<&'static str>>,
+    /// The definedness every reading gives outside the open region: where it holds, the
+    /// application is defined; outside both regions it is undefined in every reading.
+    pub(crate) stated: Predicate,
+    /// The open region, where the application's definedness is the point's.
+    pub(crate) open: Predicate,
+    /// The definedness the parameter's choice gives, `None` where the reading it takes states
+    /// nothing in the open region.
+    pub(crate) picked: Option<Predicate>,
+}
+
+/// The open region of `term`, a symbolic application at an open point: an application of `^Int`
+/// or `^%Int` at an exponent that may be negative whose head's ceil equations are k-rust's own
+/// alone (AM-12, [`power_region`]), or `L[i]` or `range(L, k, 0)` that may be past the end of
+/// `L` (`observation::lists::open_region`). `None` for every other term, a ground one included,
+/// whose evaluation answers the point.
+pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegion> {
+    if term.attributes().variables.is_empty() {
+        return None;
+    }
+    power_region(definition, term)
+        .or_else(|| crate::observation::lists::open_region(definition, term))
+}
+
+/// Whether the ceil equations at `term`'s head are k-rust's own ceil equations of `^Int` or
+/// `^%Int` alone (`builtin::builtin_power_ceil_equation`), at least one: whether the head's
+/// definedness is a reading of an open point. Only the rules are inspected, none is applied.
+fn only_builtin_power_ceil_equations(definition: &BackendDefinition, term: &Term) -> bool {
+    let mut rules = definition
+        .ceil_theory()
+        .get(&term_index(term))
+        .into_iter()
+        .flat_map(|groups| groups.values().flatten())
+        .peekable();
+    rules.peek().is_some()
+        && rules.all(|rule| crate::builtin::builtin_power_ceil_equation(rule).is_some())
+}
+
+/// The open region of `^Int` (`^%Int`) at an exponent `E` that may be negative, where the
+/// head's ceil equations are k-rust's own alone (AM-12): what every reading of
+/// int-pow-negative (int-powmod-negative) gives is that the power is defined at `E >= 0` (and
+/// `C` not 0 for `^%Int`), and the open region is `E < 0` (with `C` not 0), where the policy
+/// picks `integer-power` at `|B| = 1`, a value, and `no-value` elsewhere
+/// (kk:t202-int-pow-negative, kk:t208-int-powmod-negative). `None` where the definition declares
+/// no total `INT.ge` of `smt-hook` `>=` over the exponent's sort.
+fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegion> {
+    use crate::open_point::{INTEGER_POWER, NO_VALUE, chosen_reading};
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
     else {
         return None;
     };
-    let (exponent, modulus) = match (symbol.attributes.hook.as_deref(), arguments.as_slice()) {
-        (Some("INT.pow"), [_, exponent]) => (exponent, None),
-        (Some("INT.powmod"), [_, exponent, modulus]) => (exponent, Some(modulus)),
+    let (base, exponent, modulus) = match (symbol.attributes.hook.as_deref(), arguments.as_slice())
+    {
+        (Some("INT.pow"), [base, exponent]) => (base, exponent, None),
+        (Some("INT.powmod"), [base, exponent, modulus]) => (base, exponent, Some(modulus)),
         _ => return None,
     };
-    // Only whether the head has ceil equations is read here, no equation of them: the
-    // selection that offers them is `ceil_theory_instance`'s.
-    let has_ceil_equations = definition
-        .ceil_theory()
-        .get(&term_index(term))
-        .is_some_and(|groups| groups.values().any(|rules| !rules.is_empty()));
-    if !has_ceil_equations || crate::builtin::ceil_equations_may_state(term) {
+    let (point, readings) = crate::builtin::power_point(term)?;
+    if !only_builtin_power_ceil_equations(definition, term) {
         return None;
     }
     let at_least = definition.symbols().values().find(|candidate| {
@@ -1213,23 +1249,75 @@ fn power_domain_in_every_reading(
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
             && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
     })?;
-    let mut natural = vec![Predicate::Term(Term::application(
+    let natural = Predicate::Term(Term::application(
         at_least.clone(),
         Vec::new(),
         vec![exponent.clone(), Term::int(0)],
-    ))];
-    if let Some(modulus) = modulus {
-        natural.push(Predicate::Not(Arc::new(Predicate::Equals(
-            modulus.clone(),
-            Term::int(0),
-        ))));
-    }
-    Some(vec![Predicate::Or(
+    ));
+    let nonzero = modulus
+        .map(|modulus| Predicate::Not(Arc::new(Predicate::Equals(modulus.clone(), Term::int(0)))));
+    let with_modulus = |region: Predicate| match &nonzero {
+        Some(nonzero) => Predicate::And(vec![region, nonzero.clone()].into()),
+        None => region,
+    };
+    let stated = with_modulus(natural.clone());
+    let open = with_modulus(Predicate::Not(Arc::new(natural)));
+    // Whether the reading the policy takes at a unit base (and at any other) gives a value.
+    let gives = |reading: Option<&str>| match reading {
+        Some(INTEGER_POWER) => Some(true),
+        Some(NO_VALUE) => Some(false),
+        _ => None,
+    };
+    let unit_base = Predicate::Or(
         vec![
-            Predicate::And(natural.into()),
-            Predicate::Defined(term.clone()),
+            Predicate::Equals(base.clone(), Term::int(1)),
+            Predicate::Equals(base.clone(), Term::int(-1)),
         ]
         .into(),
+    );
+    let at_unit = gives(chosen_reading(point, true));
+    // `integer-power` states nothing at a base other than 1 and -1.
+    let elsewhere = match chosen_reading(point, false) {
+        Some(NO_VALUE) => Some(false),
+        _ => None,
+    };
+    let picked = at_unit.zip(elsewhere).map(|(at_unit, elsewhere)| {
+        let defined = match (at_unit, elsewhere) {
+            (true, true) => Predicate::True,
+            (true, false) => unit_base,
+            (false, true) => Predicate::Not(Arc::new(unit_base)),
+            (false, false) => Predicate::False,
+        };
+        Predicate::Or(
+            vec![
+                stated.clone(),
+                Predicate::And(vec![open.clone(), defined].into()),
+            ]
+            .into(),
+        )
+    });
+    Some(OpenRegion {
+        point,
+        readings,
+        stated,
+        open,
+        picked,
+    })
+}
+
+/// The definedness of `term`, a symbolic application at an open point ([`open_region`]), that
+/// every symbolic decider states in every mode: the stated region, or the deferred atom
+/// `Predicate::Defined` of the application, which the predicate simplifier decides with the
+/// path condition (`simplify::defined_arm`): exactly where the solver excludes the open region,
+/// by the parameter's choice, recorded, where a default-mode run meets it feasible, and not at
+/// all elsewhere.
+pub(crate) fn power_domain_in_every_reading(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<Vec<Predicate>> {
+    let region = power_region(definition, term)?;
+    Some(vec![Predicate::Or(
+        vec![region.stated, Predicate::Defined(term.clone())].into(),
     )])
 }
 
@@ -1249,9 +1337,6 @@ fn value_production_ceil_equations(
     term: &Term,
 ) -> Option<Vec<Predicate>> {
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
-    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
-        return None;
-    }
     // An equation that decides ends the selection: the ceil equations after it are offered
     // (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(
@@ -1264,6 +1349,11 @@ fn value_production_ceil_equations(
         // reading `residue` in a default-mode run, which records it, and otherwise leaves the
         // existence opaque, as an undecided matching does (`crate::literal`).
         if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+            return None;
+        }
+        // k-rust's own ceil equation of a power states an open point's reading
+        // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
+        if !crate::builtin::ceil_equation_may_state(rule, term) {
             return None;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
@@ -1360,11 +1450,6 @@ fn ceil_theory_instance(
     term: &Term,
 ) -> Option<(Arc<RewriteRule>, Vec<Predicate>)> {
     let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
-    // A ceil equation of a power at an exponent that may be negative states an open point's
-    // reading (`builtin::ceil_equations_may_state`).
-    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
-        return None;
-    }
     // The first usable instance ends the selection: the unconditional ceil equations after its
     // equation are offered (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(
@@ -1383,6 +1468,11 @@ fn ceil_theory_instance(
             // (`crate::literal`): the obligation stays, stated under every reading. Each ceil
             // equation is an axiom of its own.
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+                continue;
+            }
+            // k-rust's own ceil equation of a power states an open point's reading, read only
+            // where the scope takes it (`builtin::ceil_equation_may_state`).
+            if !crate::builtin::ceil_equation_may_state(rule, term) {
                 continue;
             }
             let written = rule;

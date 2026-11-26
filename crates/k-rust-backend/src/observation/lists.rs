@@ -571,36 +571,54 @@ impl BackendDefinition {
 /// On a defined `L` and for `i >= 0`, `L[i]` is defined where `i < size(L)` (a negative index
 /// counts from the end, so it is not admitted here), and `range(L, k, 0)` where
 /// `0 <= k <= size(L)`. Past the end each is the open point list-off-range
-/// (kk:t356-list-off-range): K's text states neither a value nor its absence there. Under the
-/// reading `no-value`, which a default-mode scope takes and records
-/// (`open_point::decides_symbolically`), the domain is exactly the length bound,
-/// `size(L) >=Int i + 1` or `size(L) >=Int k`. Anywhere else, and under a reading that states
-/// nothing past the end, it is the bound or the unknown definedness past it, the deferred atom
-/// `Predicate::Defined` of the application, which an evaluation of a list past the end decides
-/// only where it takes a reading, and which, unlike its `\ceil`, the walk never expands again.
+/// (kk:t356-list-off-range): K's text states neither a value nor its absence there. So in every
+/// mode the domain is the length bound, `size(L) >=Int i + 1` or `size(L) >=Int k`, or the
+/// definedness past it, the deferred atom `Predicate::Defined` of the application, which,
+/// unlike its `\ceil`, the walk never expands again. The predicate simplifier decides that atom
+/// with the path condition ([`open_region`], `simplify::defined_arm`): where the solver
+/// excludes the end of the list from being reached, by the bound alone; elsewhere a default-mode
+/// run reads the parameter's `no-value`, the bound, and records it, and no other work decides
+/// it.
 pub(crate) fn domain(definition: &BackendDefinition, term: &Term) -> Option<Vec<Predicate>> {
+    let within = length_bound(definition, term)?;
+    Some(vec![Predicate::Or(
+        vec![within, Predicate::Defined(term.clone())].into(),
+    )])
+}
+
+/// The length bound of `L[i]` or `range(L, k, 0)` ([`domain`]).
+fn length_bound(definition: &BackendDefinition, term: &Term) -> Option<Predicate> {
     let TermKind::Application { arguments, .. } = term.kind() else {
         return None;
     };
     let input = arguments.first()?;
     let ops = definition.list_operations(&input.sort())?;
-    let within = match ops.get_parts(term) {
-        Some((list, index)) => ops.length_at_least(list.clone(), index + 1)?,
+    match ops.get_parts(term) {
+        Some((list, index)) => ops.length_at_least(list.clone(), index + 1),
         None => {
             let (list, count) = ops.tail_parts(term)?;
-            ops.length_at_least(list.clone(), count)?
+            ops.length_at_least(list.clone(), count)
         }
-    };
+    }
+}
+
+/// The open region of `L[i]` or `range(L, k, 0)` ([`domain`]): past the end of `L`, where the
+/// reading `no-value` (list-off-range's default) gives no value, so that the bound is the
+/// definedness it picks; under a reading that states nothing there, none is picked.
+pub(crate) fn open_region(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<crate::definedness::OpenRegion> {
+    let within = length_bound(definition, term)?;
     let point = crate::open_point::OpenPoint::LIST_OFF_RANGE;
     let reading = crate::open_point::chosen_reading(point, false);
-    if reading == Some(crate::open_point::NO_VALUE)
-        && crate::open_point::decides_symbolically(point, &[reading])
-    {
-        return Some(vec![within]);
-    }
-    Some(vec![Predicate::Or(
-        vec![within, Predicate::Defined(term.clone())].into(),
-    )])
+    Some(crate::definedness::OpenRegion {
+        point,
+        readings: vec![reading],
+        open: Predicate::Not(std::sync::Arc::new(within.clone())),
+        picked: (reading == Some(crate::open_point::NO_VALUE)).then(|| within.clone()),
+        stated: within,
+    })
 }
 
 #[cfg(test)]
@@ -657,12 +675,11 @@ mod tests {
     }
 
     /// A defined `L[i]` puts `i` within the list only under list-off-range's `no-value`
-    /// (kk:t356-list-off-range), which a default-mode run takes, and so does this test.
+    /// (kk:t356-list-off-range), which the solver's domain does not take: the path condition
+    /// states the length the prefix needs.
     #[cfg(feature = "z3")]
     #[test]
     fn typed_head_values_transport_into_concrete_prefixes_without_explicit_inverse_syntax() {
-        let _scope =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         use crate::{
             smt::{SmtSolver, Validity, Z3Solver},
             substitution::Substitution,
@@ -673,7 +690,7 @@ mod tests {
             .unwrap();
         let list = term(&definition, "L:SortList{}");
         for count in [1, 2] {
-            let mut known = Vec::new();
+            let mut known = vec![ops.length_at_least(list.clone(), count).unwrap()];
             let mut heads = Vec::new();
             for index in 0..count {
                 let typed = definition

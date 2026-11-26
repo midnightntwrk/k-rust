@@ -4519,6 +4519,49 @@ fn defined_arm(
     if assumptions.contains(&Predicate::Ceil(term.clone())) {
         return Ok(Predicate::True);
     }
+    // A symbolic application at an open point (`definedness::open_region`): its step depends
+    // on the parameter only where the open region is feasible under the path condition.
+    if let Some(region) = crate::definedness::open_region(definition, term) {
+        let mut query = assumptions.terms.predicates.to_vec();
+        query.push(region.open.clone());
+        // Only `unsat` excludes the open region; `unknown`, a timeout or a failure leaves it
+        // feasible.
+        let excluded = matches!(
+            solver.is_sat(&query, &crate::substitution::Substitution::new())?,
+            Ok(crate::smt::Satisfiability::Unsat)
+        );
+        let decided = if excluded {
+            // Outside the open region every reading gives the definedness: decided exactly,
+            // with no reading taken.
+            region.stated
+        } else if let Some(picked) = region
+            .picked
+            .filter(|_| crate::open_point::decides_symbolically(region.point, &region.readings))
+        {
+            // A default-mode run decides by the parameter's choice and records it.
+            picked
+        } else {
+            // The split holds under every reading: the opaque atom carries the condition.
+            return Ok(predicate.clone());
+        };
+        if *remaining == 0 {
+            return Err(SimplificationError::PredicateIterationLimit {
+                limit,
+                predicate: decided,
+            }
+            .into());
+        }
+        *remaining -= 1;
+        return simplify_predicate_with_budget(
+            definition,
+            &decided,
+            assumptions,
+            limit,
+            remaining,
+            active_conditions,
+            solver,
+        );
+    }
     // Every deferred atom states the definedness of (part of) an operand a short-circuiting
     // reading skips (`crate::deferred`), and this arm is where one is decided: a refuted atom is
     // an undefined reading, an open one an undecided reading; an established one is none, and a
@@ -5174,12 +5217,13 @@ fn apply_ceil_theory(
     let Predicate::Ceil(term) = predicate else {
         return Ok(None);
     };
-    let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
-    // A ceil equation of a power at an exponent that may be negative states an open point's
-    // reading (`builtin::ceil_equations_may_state`): elsewhere the `\ceil` stays as it is.
-    if !groups.is_empty() && !crate::builtin::ceil_equations_may_state(term) {
-        return Ok(None);
+    // A power whose ceil equations are k-rust's own alone, at an exponent that may be negative:
+    // its `\ceil` is what every reading gives, whose open part the deferred atom's arm decides
+    // with the path condition (`definedness::power_domain_in_every_reading`, `defined_arm`).
+    if let Some(domain) = crate::definedness::power_domain_in_every_reading(definition, term) {
+        return Ok(Some(Predicate::And(domain.into())));
     }
+    let groups = applicable_groups(definition.ceil_theory(), &term_index(term));
     // The scan stops at the group that applies or blocks: the ceil equations it never tries
     // are offered (`crate::coverage::Selection`).
     let selection = Selection::new(
@@ -5205,6 +5249,13 @@ fn apply_ceil_theory(
                 Some(crate::literal::Attempt::Open) => {
                     return Err(crate::literal::open_point_failure(term).into());
                 }
+            }
+            // k-rust's own ceil equation of a power beside a definition's own: read only where
+            // the scope takes its reading (`builtin::ceil_equation_may_state`).
+            if !crate::builtin::ceil_equation_may_state(rule, term) {
+                return Ok(EquationAttempt::Indeterminate(
+                    ConditionIndeterminacy::ImplicationIndeterminate,
+                ));
             }
             apply_ceil_equation(
                 definition,

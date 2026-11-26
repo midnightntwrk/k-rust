@@ -3285,7 +3285,9 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
         }
     };
     // Every refutation rests on the update of a shorter `L` having no value: the reading
-    // `no-value`, which only a default-mode run takes, recording it. A subject that is its own
+    // `no-value`, which only a default-mode run takes, recording it. The open region, a base
+    // list shorter than the index, is always feasible: `L` is the pattern's own variable, which
+    // no path condition constrains, so no solver check can exclude it. A subject that is its own
     // update is matched by value and takes none.
     let point = crate::open_point::OpenPoint::LIST_OFF_RANGE;
     let reading = crate::open_point::chosen_reading(point, false);

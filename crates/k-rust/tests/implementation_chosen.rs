@@ -1678,6 +1678,52 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
     assert!(readings(leaf).is_empty(), "{strict:#}");
 }
 
+/// The ceil equations of `^Int` and `^%Int` the backend reads as k-rust's own, a reading of an
+/// open point (AM-12), are those its loaded rules name by their `Source`, the embedded
+/// `domains.md`: exactly its sentences at :3082 and :3083, one per hook.
+#[test]
+fn k_rusts_own_power_ceil_equations_are_known_by_their_source() {
+    let (kore, _) = compile(OUTSIDE_BOTTOM, "upd(0)");
+    let definition = k_rust_backend::definition::BackendDefinition::internalize(
+        &k_rust::kore::parser::parse_definition(&kore).unwrap(),
+        "MAIN",
+    )
+    .unwrap();
+    let mut found = Vec::new();
+    for rule in definition
+        .ceil_theory()
+        .values()
+        .flat_map(|groups| groups.values().flatten())
+    {
+        let k_rust_backend::term::TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+            continue;
+        };
+        let Some(hook @ ("INT.pow" | "INT.powmod")) = symbol.attributes.hook.as_deref() else {
+            continue;
+        };
+        for origin in &rule.attributes.origins {
+            if origin.source.as_deref() == Some("Source(krust-builtin://domains.md)") {
+                let line = origin
+                    .location
+                    .as_deref()
+                    .and_then(|location| location.strip_prefix("Location("))
+                    .and_then(|location| location.split(',').next())
+                    .unwrap_or_default()
+                    .to_owned();
+                found.push((hook.to_owned(), line));
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            ("INT.pow".to_owned(), "3082".to_owned()),
+            ("INT.powmod".to_owned(), "3083".to_owned())
+        ]
+    );
+}
+
 /// kk:t356-list-off-range and kk:t202-int-pow-negative: a `LIST` operation off its range and a
 /// negative power are open points, whose policy's reading a default-mode run takes and records on
 /// every leaf (no mark): `no-value` off the list (`upd(5)`, the from-end band `upd(-1)`, `rng`,

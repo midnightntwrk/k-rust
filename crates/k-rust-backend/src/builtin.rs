@@ -2469,32 +2469,59 @@ fn negative_power(
     (reading, power)
 }
 
-/// Whether the ceil equations of `term` may state its definedness here. Of an application of
-/// `^Int` or `^%Int` whose exponent is not a non-negative integer, a ceil equation's condition
-/// decides the definedness at a negative exponent, the open point int-pow-negative (or
-/// int-powmod-negative), which K's text leaves open (kk:t202-int-pow-negative,
-/// kk:t208-int-powmod-negative): k-rust's own (`domains.md`, AM-12) states the policy's
-/// readings, defined at `|B| = 1` (`integer-power`) and not elsewhere (`no-value`). So it is
-/// read only where a symbolic decider takes the readings of the base
-/// (`open_point::decides_symbolically`: a default-mode scope, which records them), and every
-/// other ceil equation of such an application is read so too, its condition being a statement
-/// at the same point. Elsewhere the definedness stays the opaque `\ceil`. Every other term's
-/// ceil equations may be read.
-pub(crate) fn ceil_equations_may_state(term: &Term) -> bool {
-    use crate::open_point::{OpenPoint, chosen_reading, decides_symbolically};
+/// The `Source` attribute of a sentence of k-rust's embedded `domains.md`
+/// (`k_rust::builtin::embedded`).
+const EMBEDDED_DOMAINS: &str = "Source(krust-builtin://domains.md)";
+
+/// The open point a ceil equation states a reading of, where `rule` is one of k-rust's own ceil
+/// equations of `^Int` or `^%Int` (AM-12, `domains.md`:3082-3083, read from the embedded
+/// `domains.md`, which the sentence's `Source` names): their conditions are the policy's
+/// readings of int-pow-negative and int-powmod-negative at a negative exponent
+/// (kk:t202-int-pow-negative, kk:t208-int-powmod-negative), no statement of K's text. Any
+/// other ceil equation, one a definition writes for those symbols included, is an axiom of the
+/// definition and names no point (`None`).
+pub(crate) fn builtin_power_ceil_equation(
+    rule: &crate::rule::RewriteRule,
+) -> Option<crate::open_point::OpenPoint> {
+    use crate::open_point::OpenPoint;
+    if !rule
+        .attributes
+        .origins
+        .iter()
+        .any(|origin| origin.source.as_deref() == Some(EMBEDDED_DOMAINS))
+    {
+        return None;
+    }
+    let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+        return None;
+    };
+    match symbol.attributes.hook.as_deref() {
+        Some("INT.pow") => Some(OpenPoint::INT_POW_NEGATIVE),
+        Some("INT.powmod") => Some(OpenPoint::INT_POWMOD_NEGATIVE),
+        _ => None,
+    }
+}
+
+/// The open point an application of `^Int` or `^%Int` may be at, and the readings the policy
+/// takes at its base ([`negative_power`]): `None` for any other term and for an exponent that
+/// is a non-negative integer.
+pub(crate) fn power_point(
+    term: &Term,
+) -> Option<(crate::open_point::OpenPoint, Vec<Option<&'static str>>)> {
+    use crate::open_point::{OpenPoint, chosen_reading};
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
     else {
-        return true;
+        return None;
     };
     let point = match symbol.attributes.hook.as_deref() {
         Some("INT.pow") if arguments.len() == 2 => OpenPoint::INT_POW_NEGATIVE,
         Some("INT.powmod") if arguments.len() == 3 => OpenPoint::INT_POWMOD_NEGATIVE,
-        _ => return true,
+        _ => return None,
     };
     if read_int(&arguments[1]).is_some_and(|exponent| exponent.sign() != Sign::Minus) {
-        return true;
+        return None;
     }
     let readings = match read_int(&arguments[0]) {
         Some(base) => vec![chosen_reading(point, base.magnitude().is_one())],
@@ -2507,7 +2534,24 @@ pub(crate) fn ceil_equations_may_state(term: &Term) -> bool {
             }
         }
     };
-    decides_symbolically(point, &readings)
+    Some((point, readings))
+}
+
+/// Whether the ceil equation `rule` may state `term`'s definedness here. k-rust's own ceil
+/// equations of `^Int` and `^%Int` ([`builtin_power_ceil_equation`]) at an exponent that may be
+/// negative ([`power_point`]) are read only where a symbolic decider takes the policy's readings
+/// at the base (`open_point::decides_symbolically`: a default-mode scope, which records them);
+/// elsewhere that equation is not read, and the definedness every reading gives stands
+/// (`definedness::power_domain_in_every_reading`). Every other ceil equation, a definition's own
+/// for those symbols included, may be read in every mode.
+pub(crate) fn ceil_equation_may_state(rule: &crate::rule::RewriteRule, term: &Term) -> bool {
+    if builtin_power_ceil_equation(rule).is_none() {
+        return true;
+    }
+    match power_point(term) {
+        None => true,
+        Some((point, readings)) => crate::open_point::decides_symbolically(point, &readings),
+    }
 }
 
 /// `^Int` with `floor` as the floor of its result bound (`result_size_limit`).

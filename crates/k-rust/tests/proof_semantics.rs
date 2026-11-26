@@ -3705,7 +3705,11 @@ endmodule
                     }
                 ));
             }
-            let Some(value) = value.filter(|_| smt_hooked) else {
+            // At a negative exponent a power's value is the reading `integer-power`'s (the open
+            // points int-pow-negative and int-powmod-negative), which the solver takes in no
+            // mode (`smt::guard_powers`): only the evaluator answers there.
+            let open = matches!(operation, "^Int" | "^%Int") && point[1] < 0;
+            let Some(value) = value.filter(|_| smt_hooked && !open) else {
                 continue;
             };
             solver_checks += 1;

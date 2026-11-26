@@ -14093,6 +14093,52 @@ fn kprove_proves_nothing_from_a_power_where_no_integer_is_its_value() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A ceil equation of `^Int` the definition writes itself is an axiom of that definition, no
+/// reading of an open point: a strict proof reads it. With `#Ceil(X ^Int Y) => X ==Int 7`,
+/// `go(Y) => done(7 ^Int Y)` is defined for every `Y`, so `power` is proven under
+/// `--strict-readings`. Without that equation only k-rust's own (AM-12, `domains.md`:3082),
+/// whose condition at a negative `Y` is the policy's reading of int-pow-negative, states it, and
+/// a strict proof does not read it (`power` is not proven).
+#[test]
+fn kprove_reads_a_definitions_own_ceil_equation_of_a_power_under_strict_readings() {
+    let source = |equation: &str| {
+        format!(
+            r#"
+module POW
+  imports INT
+  imports BOOL
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= go(Int) | done(Int)
+  rule <k> go(Y) => done(7 ^Int Y) </k>
+  {equation}
+endmodule
+module POW-SPEC
+  imports POW
+  claim [power]: <k> go(Y) => done(7 ^Int Y) </k>
+endmodule
+"#
+        )
+    };
+    let (verdicts, output) = claim_verdicts_with(
+        &source("rule #Ceil(X:Int ^Int _:Int) => {X ==Int 7 #Equals true} [simplification]"),
+        "POW",
+        "POW-SPEC",
+        &["--strict-readings"],
+    );
+    assert_eq!(
+        claim_verdict(&verdicts, "power", &output),
+        "proven",
+        "{output}"
+    );
+    let (verdicts, output) =
+        claim_verdicts_with(&source(""), "POW", "POW-SPEC", &["--strict-readings"]);
+    assert_ne!(
+        claim_verdict(&verdicts, "power", &output),
+        "proven",
+        "{output}"
+    );
+}
+
 const PARTIAL_HALF: &str = r#"
 module HALF
   imports INT
