@@ -151,7 +151,7 @@ member = "rows[].claim"
 stake = { query = "asserted" }
 rename = true
 words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
-note = "Today only `refuted` moves the status (1): an unconfirmed claim's row is the pattern check's, whose `unknown` exits 3."
+note = "Today only `does-not-hold` moves the status (1): an inconclusive claim's row is the pattern check's, whose `unknown` exits 3."
 
 [[check]]
 name = "view"
