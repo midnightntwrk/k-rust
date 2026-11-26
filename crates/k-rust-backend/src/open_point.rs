@@ -221,6 +221,11 @@ impl Parameter {
 /// its left side and its `requires`, so an application whose result has no value still blocks
 /// the rules of a larger priority number.
 pub(crate) const APPLIED_BLOCKS: &str = "applied-blocks";
+/// kk:t207-hook-result-sort's reading `hook-carries`: a collection hook is one operation at
+/// every sort it is declared at, the library's, so at a cell `Set` collection's sort and at any
+/// other `SET.Set` sort the concatenation of two sets with an element in common has no value, as
+/// it has none at the library's `Set`.
+pub(crate) const HOOK_CARRIES: &str = "hook-carries";
 /// kk:t410-two-priority-attributes' reading `priority-smaller`: the least stated number holds.
 pub(crate) const SMALLER_PRIORITY: &str = "priority-smaller";
 /// kk:t424-rewrite-owise-beside-another-priority's reading `priority-attribute`: the priority
@@ -293,7 +298,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "hook-at-declared-sort",
         entry: "kk:t207-hook-result-sort",
-        choice: Choice::Default("hook-carries"),
+        choice: Choice::Default(HOOK_CARRIES),
     },
     Parameter {
         name: "constructor-attribute-meaning",

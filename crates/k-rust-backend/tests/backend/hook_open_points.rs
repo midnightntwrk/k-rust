@@ -2690,3 +2690,223 @@ fn a_memoised_condition_that_read_an_open_point_reads_it_again_on_every_path() {
     );
     assert_eq!(request(ReadingMode::Default), read);
 }
+
+/// A rule whose right side joins two instances of a cell collection of `type="Set"`, at the open
+/// point hook-at-declared-sort. A cell collection's sort is hooked `SET.Set` and so carries the
+/// hook's concatenation, under which (the registry's default, `hook-carries`) two sets sharing an
+/// element have no union that is a set of them: the join of `<x> 1 </x>` with itself has no value,
+/// and the rule that builds it gives no successor there. That is a step with no successor, not a
+/// stop: a default-mode run takes the reading and records it; a strict run stops at the step,
+/// naming the point; two different instances join in every mode, taking no reading.
+mod cell_set_overlap {
+    use k_rust_backend::definition::BackendDefinition;
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+    use k_rust_backend::rewrite::{
+        ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
+    };
+    use k_rust_kore::kore::parser::parse_definition;
+
+    use crate::support::internal_term;
+
+    /// A top cell `<t>` holding a command and the cell `<xs>`, whose content is the collection
+    /// of `<x>` instances (each holding an `Int`), hooked `SET.Set` as K's compiler writes a
+    /// `multiplicity="*" type="Set"` cell; and the rule `join`, at priority 50, which rewrites
+    /// `two(I, J)` with an empty collection to `joined` with `<x> I </x> <x> J </x>`.
+    const CELLS: &str = r#"
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortCmd{} []
+  sort SortXCell{} []
+  sort SortXsCell{} []
+  sort SortTCell{} []
+  hooked-sort SortXCellSet{}
+    [hook{}("SET.Set"), unit{}(Lbl'Stop'XCellSet{}()), element{}(LblXCellSetItem{}()),
+     concat{}(Lbl'Unds'XCellSet'Unds'{}())]
+  hooked-symbol LblXCellSetItem{}(SortXCell{}) : SortXCellSet{}
+    [function{}(), hook{}("SET.element")]
+  hooked-symbol Lbl'Stop'XCellSet{}() : SortXCellSet{} [function{}(), hook{}("SET.unit")]
+  hooked-symbol Lbl'Unds'XCellSet'Unds'{}(SortXCellSet{}, SortXCellSet{}) : SortXCellSet{}
+    [element{}(LblXCellSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(),
+     unit{}(Lbl'Stop'XCellSet{}())]
+  symbol Lbl'-LT-'x'-GT-'{}(SortInt{}) : SortXCell{}
+    [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'xs'-GT-'{}(SortXCellSet{}) : SortXsCell{}
+    [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'t'-GT-'{}(SortCmd{}, SortXsCell{}) : SortTCell{}
+    [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol two{}(SortInt{}, SortInt{}) : SortCmd{} [constructor{}(), functional{}()]
+  symbol joined{}() : SortCmd{} [constructor{}(), functional{}()]
+  symbol done{}() : SortCmd{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortTCell{}}(
+    \and{SortTCell{}}(\top{SortTCell{}}(),
+      Lbl'-LT-'t'-GT-'{}(two{}(I:SortInt{}, J:SortInt{}),
+        Lbl'-LT-'xs'-GT-'{}(Lbl'Stop'XCellSet{}()))),
+    \and{SortTCell{}}(\top{SortTCell{}}(),
+      Lbl'-LT-'t'-GT-'{}(joined{}(),
+        Lbl'-LT-'xs'-GT-'{}(Lbl'Unds'XCellSet'Unds'{}(
+          LblXCellSetItem{}(Lbl'-LT-'x'-GT-'{}(I:SortInt{})),
+          LblXCellSetItem{}(Lbl'-LT-'x'-GT-'{}(J:SortInt{}))))))
+  ) [priority{}("50"), label{}("join")]
+"#;
+
+    /// The definition of [`CELLS`] beside the rule `fallback`, at priority `priority`, which
+    /// rewrites `two(_, _)` to `done` whatever the collection.
+    fn definition(priority: u32) -> BackendDefinition {
+        let fallback = format!(
+            r#"axiom{{}} \rewrites{{SortTCell{{}}}}(
+    \and{{SortTCell{{}}}}(\top{{SortTCell{{}}}}(),
+      Lbl'-LT-'t'-GT-'{{}}(two{{}}(I:SortInt{{}}, J:SortInt{{}}), XS:SortXsCell{{}})),
+    \and{{SortTCell{{}}}}(\top{{SortTCell{{}}}}(),
+      Lbl'-LT-'t'-GT-'{{}}(done{{}}(), XS:SortXsCell{{}}))
+  ) [priority{{}}("{priority}"), label{{}}("fallback")]"#
+        );
+        let source = format!("[]\nmodule CELLS\n{CELLS}\n  {fallback}\nendmodule []\n");
+        let syntax = parse_definition(&source).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "CELLS").expect("the definition loads")
+    }
+
+    fn int(value: i64) -> String {
+        format!(r#"\dv{{SortInt{{}}}}("{value}")"#)
+    }
+
+    /// `<t> command </t>` with the collection holding an `<x>` for each of `values`.
+    fn top(command: &str, values: &[i64]) -> String {
+        let collection = values
+            .iter()
+            .map(|value| format!("LblXCellSetItem{{}}(Lbl'-LT-'x'-GT-'{{}}({}))", int(*value)))
+            .reduce(|left, right| format!("Lbl'Unds'XCellSet'Unds'{{}}({left}, {right})"))
+            .unwrap_or_else(|| "Lbl'Stop'XCellSet{}()".into());
+        format!("Lbl'-LT-'t'-GT-'{{}}({command}, Lbl'-LT-'xs'-GT-'{{}}({collection}))")
+    }
+
+    fn two(left: i64, right: i64) -> String {
+        top(&format!("two{{}}({}, {})", int(left), int(right)), &[])
+    }
+
+    /// How a leaf halted, as far as these tests tell them apart.
+    #[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+    enum Halt {
+        /// A step with no successor (`HaltReason::Trivial`), naming its rule.
+        Undefined(Option<String>),
+        /// The open point of a parameter, taking no reading of it.
+        Open(OpenPoint),
+        /// Any other halt (no rule applies).
+        Other,
+    }
+
+    /// A leaf: its term as the internal term prints, its readings as (parameter, reading), and
+    /// how it halted.
+    type Leaf = (String, Vec<(&'static str, &'static str)>, Halt);
+
+    /// The leaves of the run from `initial` in `mode`, sorted.
+    fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<Leaf> {
+        let result = execute(
+            definition,
+            Pattern {
+                term: internal_term(definition, initial),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                reading_mode: mode,
+                ..ExecutionOptions::default()
+            },
+        );
+        let mut leaves: Vec<Leaf> = result
+            .leaves
+            .iter()
+            .map(|leaf| {
+                (
+                    format!("{:?}", leaf.pattern.term),
+                    leaf.readings()
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect(),
+                    match &leaf.halt_reason {
+                        HaltReason::Trivial { rule_id, .. } => Halt::Undefined(rule_id.clone()),
+                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                            point, ..
+                        }) => Halt::Open(*point),
+                        _ => Halt::Other,
+                    },
+                )
+            })
+            .collect();
+        leaves.sort();
+        leaves
+    }
+
+    fn printed(definition: &BackendDefinition, source: &str) -> String {
+        format!("{:?}", internal_term(definition, source))
+    }
+
+    const HOOK_CARRIES: (&str, &str) = ("hook-at-declared-sort", "hook-carries");
+    const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
+
+    /// `fallback` at `join`'s priority. At `two(1, 1)` the join of `<x> 1 </x>` with itself has
+    /// no value under `hook-carries`, so `join` gives no successor, and `fallback`, which
+    /// applies beside it, gives `done`: a default-mode run ends at `done` with the collection
+    /// empty, recording the reading; a strict run stops at the step, at `two(1, 1)`, naming the
+    /// point. At `two(1, 2)` the instances differ and `join` steps in both modes beside
+    /// `fallback`, taking no reading.
+    #[test]
+    fn a_join_of_equal_cell_set_instances_has_no_successor_beside_a_rule_that_steps() {
+        let definition = definition(50);
+        let done = printed(&definition, &top("done{}()", &[]));
+        assert_eq!(
+            run(&definition, &two(1, 1), ReadingMode::Default),
+            [(done.clone(), vec![HOOK_CARRIES], Halt::Other)]
+        );
+        assert_eq!(
+            run(&definition, &two(1, 1), ReadingMode::Strict),
+            [(
+                printed(&definition, &two(1, 1)),
+                vec![],
+                Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT)
+            )]
+        );
+        let mut both = vec![
+            (
+                printed(&definition, &top("joined{}()", &[1, 2])),
+                vec![],
+                Halt::Other,
+            ),
+            (done, vec![], Halt::Other),
+        ];
+        both.sort();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(run(&definition, &two(1, 2), mode), both, "{mode:?}");
+        }
+    }
+
+    /// `fallback` at a priority after `join`'s. At `two(1, 1)` `join`'s left side matches and
+    /// its right side has no value under `hook-carries`; under `applied-blocks`, the registry's
+    /// default for rule-blocks-with-undefined-result, the applied `join` still blocks
+    /// `fallback`, so the configuration has no successor: a default-mode run ends there, at
+    /// `join`'s step with no successor, recording both readings; a strict run stops at the step,
+    /// naming hook-at-declared-sort. At `two(1, 2)` `join` steps and blocks `fallback` in both
+    /// modes, taking no reading.
+    #[test]
+    fn a_join_of_equal_cell_set_instances_blocks_a_later_rule() {
+        let definition = definition(60);
+        let start = printed(&definition, &two(1, 1));
+        assert_eq!(
+            run(&definition, &two(1, 1), ReadingMode::Default),
+            [(
+                start.clone(),
+                vec![HOOK_CARRIES, APPLIED_BLOCKS],
+                Halt::Undefined(Some("join".to_owned()))
+            )]
+        );
+        assert_eq!(
+            run(&definition, &two(1, 1), ReadingMode::Strict),
+            [(start, vec![], Halt::Open(OpenPoint::HOOK_AT_DECLARED_SORT))]
+        );
+        let joined = printed(&definition, &top("joined{}()", &[1, 2]));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run(&definition, &two(1, 2), mode),
+                [(joined.clone(), vec![], Halt::Other)],
+                "{mode:?}"
+            );
+        }
+    }
+}
