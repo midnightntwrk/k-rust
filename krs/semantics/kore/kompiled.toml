@@ -2815,3 +2815,17 @@ exit = 0
 definition_kore_sha256 = "361dadb1c03aebcda33027f84df40e2bf78466f4aa1bcf5c3e466ab0d227ed89"
 wall_s = 2.7
 peak_kib = 456004
+
+# No catalogue entry: N1's universe text, a module importing every builtin module of K that a
+# semantic module can import (n1/README.md). Its one file is n1/universe.k (committed there, not
+# beside an entry); n1/n1.ts checks its file_sha256 and key. Kompiled in the fixed run directory.
+[[entry]]
+id = "universe"
+key = "ee0af92df5fd5706f60b0208c2d700127a612fc0026507fd9cdca0f2e081ce51"
+command = "kompile --backend haskell universe.k -o out"
+files = ["universe.k"]
+file_sha256 = ["c342f56786595535e18e93a7171e7f9aa07fcd7fd601063df1b49f3e03feaa6a"]
+exit = 0
+definition_kore_sha256 = "3a4008b014375fda14995f0919f96554a8dc4014d5e85e6a8a9b7cf9f69b36b9"
+wall_s = 3.4
+peak_kib = 995596
