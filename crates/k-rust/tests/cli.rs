@@ -9041,9 +9041,11 @@ fn krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_mov
 /// unevaluated with a warning, so a run whose result does not depend on it ends with that result
 /// (`false andBool B` is `false`, a discarded `#if` branch is discarded), while a run that would
 /// decide a condition over it, or end on a configuration holding it, halts with the
-/// unsupported-hook error. A partial hook without an evaluator (`logFloat`) is the error where
-/// the simplifier reaches it: its definedness is unknown too, so even a discarded application
-/// leaves an undecided condition. `i` and `fl` hide the constants from the constant folder.
+/// unsupported-hook error. A partial hook without an evaluator (`logFloat`) is left unevaluated
+/// too, but its definedness is unknown as well: the discarded application leaves its `\ceil` as
+/// the step's obligation, never taken to hold, and the step that would rest on it halts with the
+/// error naming the hook (moved cause, same outcome: the simplifier was the error at once).
+/// `i` and `fl` hide the constants from the constant folder.
 #[test]
 fn krun_refuses_an_application_without_an_evaluator_only_where_a_run_needs_it() {
     let (root, definition) = fixture();

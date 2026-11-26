@@ -527,8 +527,10 @@ fn the_bn128_hooks_evaluate_on_the_pinned_plugin_point_productions() {
 /// diagnostic, so a run whose result does not depend on it ends with that result (in the operand
 /// a decided `#if` discards, `branch`, it is never evaluated, so there is no diagnostic); a run that
 /// decides a condition over it, or ends on a configuration holding it, halts on the
-/// unsupported-hook reason, as does one that reaches a partial hook without an evaluator
-/// (`logFloat`), whose definedness is unknown even where the application is discarded.
+/// unsupported-hook reason, as does one whose step rests on the definedness of a partial hook's
+/// application without an evaluator (`logFloat`), which is unknown even where the application is
+/// discarded (`false andBool B` leaves `\ceil(B)` as the step's obligation; moved cause, same
+/// outcome: the simplifier was the error at once).
 #[cfg(feature = "z3-inference")]
 #[test]
 fn an_application_without_an_evaluator_halts_a_run_only_where_it_is_needed() {

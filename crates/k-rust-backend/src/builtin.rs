@@ -170,6 +170,18 @@ pub enum Undefinedness {
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum UnsupportedHookReason {
+    /// The hook has no evaluator in this backend and the symbol no equation that applies, so the
+    /// application is a term whose value the backend does not compute, nor, at a partial symbol,
+    /// its definedness. Term simplification leaves an application of a pure hook (not declared
+    /// `impure`, not an `IO` operation) unevaluated on constructor-like arguments, without an
+    /// unsupported-hook error, whether or not the symbol is `total`: leaving it unevaluated picks
+    /// nothing, so a proof, a load, a probe, or a subterm whose value is never used fails
+    /// nothing. Its `\ceil` is taken to hold only at a `total` symbol; at a partial one it is
+    /// unknown, and a discarded operand leaves it as an obligation. A run never decides a
+    /// condition over one (its value, or the `\ceil` of a partial one), never ends stuck or final
+    /// on one, and never takes a partial one's `\ceil` as held: the step or search match that
+    /// would is this unsupported-hook error, naming the hook
+    /// (`simplify::refuse_uncomputed_applications`). An effect's application is the error at once.
     NotImplemented,
     ArgumentOutOfRange {
         detail: String,
@@ -183,7 +195,8 @@ pub enum UnsupportedHookReason {
     /// (`simplify::refuse_uncomputed_applications`).
     ///
     /// An evaluator reports it only where the hook is defined (after its undefinedness checks),
-    /// so the simplifier takes the application's `\ceil` to hold.
+    /// so the simplifier takes the application's `\ceil` to hold, unlike a partial
+    /// [`NotImplemented`](Self::NotImplemented) application's.
     ResultTooLarge {
         detail: String,
     },
