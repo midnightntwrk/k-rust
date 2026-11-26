@@ -28438,3 +28438,65 @@ endmodule
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Two sets sharing an element (`krs/semantics/kore/cases/c131-set-overlap-library-and-cell`),
+/// each beside a rule of the same priority whose result always has a value. (a) At the library
+/// Set sort, `S SetItem(1)` at `S = SetItem(1)`: `SET.concat` is stated there, the overlap has no
+/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading. (b) At the cell
+/// collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not the
+/// library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
+/// operation there is the open point hook-at-declared-sort. Default mode takes its default
+/// `hook-carries`, under which the join has no value, so `b(1)` reaches `doneB` with the
+/// collection empty and warns of the reading; `--strict-readings` stops at the step.
+#[test]
+fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_library_set_does_not()
+{
+    let definition = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/cases/c131-set-overlap-library-and-cell/def.k");
+    let run = |program: &str, strict: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command
+            .args([
+                "krun",
+                definition.to_str().unwrap(),
+                "-m",
+                "CASE",
+                "-s",
+                "S",
+            ])
+            .args(["-e", program])
+            .env_remove("KRUST_READING_MODE")
+            .stdin(Stdio::null());
+        if strict {
+            command.arg("--strict-readings");
+        }
+        let output = command.output().unwrap();
+        (
+            output.status.success(),
+            output.stdout,
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let reading =
+        "the run took the reading hook-carries of the open parameter hook-at-declared-sort";
+    // The configurations `doneA` and `doneB` start from: each with the collection empty.
+    let (_, done_a, _) = run("doneA", true);
+    let (_, done_b, _) = run("doneB", true);
+    for strict in [false, true] {
+        let (success, stdout, stderr) = run("a(SetItem(1))", strict);
+        assert!(success && stdout == done_a, "{stderr}");
+        assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
+    }
+    let (success, stdout, stderr) = run("b(1)", false);
+    assert!(success && stdout == done_b, "{stderr}");
+    assert!(stderr.contains(reading), "{stderr}");
+    let (success, stdout, stderr) = run("b(1)", true);
+    assert!(!success && stdout.is_empty(), "{stderr}");
+    assert!(
+        stderr.contains(
+            "stopped at a step depending on hook-at-declared-sort, taking no reading of it \
+             (open-point halt open(hook-at-declared-sort))"
+        ),
+        "{stderr}"
+    );
+}
