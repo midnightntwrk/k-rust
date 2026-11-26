@@ -7,6 +7,7 @@ mod campaign;
 mod expected_ends;
 pub mod fuzz;
 mod lexical_census;
+pub mod pattern_reading;
 
 use std::{
     collections::{BTreeMap, HashMap},
