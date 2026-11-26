@@ -9,6 +9,7 @@ const USAGE: &str = "usage:
   krs-gate session
   krs-gate kore-compare REFERENCE NATIVE MODULE [--label FROM=CANONICAL]... [--reference-claims PATH MODULE]
   krs-gate kore-canonicalize [--compact] [--source-root DIR] INPUT OUTPUT
+      (without --source-root, Source paths outside the Nix store are kept, so a tracked text must use it)
   krs-gate proof split DEFINITION OUTPUT-DIR MODULE SPEC-MODULE LABEL...
   krs-gate proof classify RESULT
   krs-gate proof assert-spec SPEC SPEC-MODULE MODULE LABEL
