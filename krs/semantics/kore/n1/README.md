@@ -22,6 +22,8 @@ bun n1/n1.ts --check    # exit 1 on a difference, naming the first JSON path tha
 node n1/n1.ts --check   # the same under Node (erasable TypeScript only)
 ```
 
+The gate `kore-native-documents` (`scripts/gates.toml`, `native/check-documents.sh`) runs `--check` under bun, on a binding it builds.
+
 The binding is the directory `K_RUST_NAPI` names (a built `crates/k-rust-napi`), else this checkout's; only its native functions are called.
 The catalogue's cache root is the one `tools/excerpt.ts` resolves (`KK_KOMPILED` moves it); the universe build has a root of its own (below).
 It reads every compiled text of the catalogue, so a run takes about a minute and a half.

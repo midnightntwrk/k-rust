@@ -126,7 +126,7 @@ Columns:
 | hook | K symbol | line | total | class | points K's text leaves | entries |
 | --- | --- | --- | --- | --- | --- | --- |
 | INT.Int | sort Int | 1209 | | P | literals (t405 (11)) | t405 D |
-| INT.not | `~Int` | 1248 | yes | P | none ("bitwise complement ... in twos-complement", 1227) | none (G1) |
+| INT.not | `~Int` | 1248 | yes | P | none ("bitwise complement ... in twos-complement", 1227) | t452 |
 | INT.pow | `^Int` | 1250 | | P | B < 0 | t202 (unsettled) |
 | INT.powmod | `^%Int` | 1251 | | P | C = 0; B < 0 with C not 0 | t203; t208 (unsettled) |
 | INT.mul | `*Int` | 1253 | yes | P | none | t237 cites |
@@ -138,9 +138,9 @@ Columns:
 | INT.sub | `-Int` | 1267 | yes | P | none | t398, t405 [ruling.kore] (3) |
 | INT.shr | `>>Int` | 1269 | | P | N < 0: no value (1239-1240) | t200 |
 | INT.shl | `<<Int` | 1270 | | P | N < 0: no value (1241-1242) | t200 |
-| INT.and | `&Int` | 1272 | yes | P | none ("in twos-complement", 1243) | none (G1) |
-| INT.xor | `xorInt` | 1274 | yes | P | none (1244) | none (G1) |
-| INT.or | `\|Int` | 1276 | yes | P | none (1245) | none (G1) |
+| INT.and | `&Int` | 1272 | yes | P | none ("in twos-complement", 1243) | t452 |
+| INT.xor | `xorInt` | 1274 | yes | P | none (1244) | t452 |
+| INT.or | `\|Int` | 1276 | yes | P | none (1245) | t452 |
 | INT.min | `minInt` | 1284 | yes | P | none; rules 1450-1451 | |
 | INT.max | `maxInt` | 1285 | yes | P | none | t12, t398 cite |
 | INT.abs | `absInt` | 1293 | yes | P | none | |
@@ -190,7 +190,7 @@ Columns:
 Syntactic difference alone gives no verdict. Where no fact decides, the answer is the one the matcher gives for a missing apart fact, so host `==K` on two object patterns is never the meaning. A collection's keys raise the same trap (section 5).
 
 ### (c) S1 gaps in family 2
-- **G1.** `~Int`, `&Int`, `xorInt` and `|Int` at negative arguments. The prose says "in twos-complement" of arbitrary-precision integers (domains.md:1227, 1243-1245). No entry pins the reading (an infinite sign extension, so `~Int X = -X - 1`). The hooks are total and described, so this is low risk. A hook-value entry in t31's form would make the values citable.
+- **G1.** `~Int`, `&Int`, `xorInt` and `|Int` at negative arguments. The prose says "in twos-complement" of arbitrary-precision integers (domains.md:1227, 1243-1245). Settled by kk:t452-int-bitwise-twos-complement (2026-11-27): no sentence of K's text admits a width-dependent value, `~Int X = -X - 1` and the other three are bitwise over the width-free bits `(X >>Int k) modInt 2`, so H1's guard may widen to every Int.
 - **G2.** The sort hooks K.K and K.KItem (kast.md:27, 38) are not among t405 (D)'s domains. t405 (2) names `SortK{}` and `SortKItem{}` by name. Two questions are open: whether kore.k tells KEQUAL's argument sorts by those attributes (where the text writes them) or by name, and what the K.K and K.KItem hooks state.
 - **G3.** INT.rand and INT.srand have no entry. a8's ruling makes their values silent points. If KCore or k-rust want the parameter registered, a registry row is owed (R).
 
@@ -431,7 +431,7 @@ Classes and entries, by family:
 
 | gap | hooks | the point |
 | --- | --- | --- |
-| G1 | INT.not, and, xor, or | Two's complement at arbitrary precision, at negative arguments: described, no entry. |
+| G1 | INT.not, and, xor, or | Two's complement at arbitrary precision, at negative arguments: settled by kk:t452-int-bitwise-twos-complement (no width; `~Int X = -X - 1`). |
 | G2 | the K.K and K.KItem sort hooks | Not in t405 (D). How KEQUAL's sorts are told: by the attribute, or by name as in t405 (2). |
 | G3 | INT.rand, INT.srand, STRING.uuid | World-dependent; a registry row of the silent kind, if wanted. |
 | G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. |
