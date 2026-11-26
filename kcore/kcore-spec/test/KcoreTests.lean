@@ -1,0 +1,8 @@
+import KcoreTests.SpecExamples
+import KcoreTests.SpecConvExamples
+import KcoreTests.CollTermsExamples
+import KcoreTests.CollEntailExamples
+import KcoreTests.CollAxEntailExamples
+import KcoreTests.CollAxSetMapExamples
+import KcoreTests.ConsEntailExamples
+import KcoreTests.CollDistinctExamples

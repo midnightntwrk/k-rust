@@ -26,3 +26,8 @@ root = "KcoreGen"
 [[lean_exe]]
 name = "tiecount"
 root = "TieCount"
+
+[[lean_lib]]
+name = "KcoreTests"
+srcDir = "test"
+moreLeanArgs = ["-j1"]
