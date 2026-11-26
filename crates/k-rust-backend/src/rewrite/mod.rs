@@ -1150,7 +1150,9 @@ pub struct ExecutionLeaf {
 
 impl ExecutionLeaf {
     /// The readings of open parameters the steps of this leaf's path took (default mode,
-    /// `crate::open_point`), sorted, each once: those its diagnostics record
+    /// `crate::open_point`), in the attempts of every rule each step tried, those that gave no
+    /// successor or gave another one included, since the step's successor set rests on each
+    /// of them; sorted, each once: those its diagnostics record
     /// ([`BackendDiagnostic::ParameterReading`]), so a `StateSet` leaf lists those of every path
     /// merged into it. Empty where no step met an open parameter, and always in strict mode.
     pub fn readings(&self) -> Vec<crate::open_point::ParameterReading> {
