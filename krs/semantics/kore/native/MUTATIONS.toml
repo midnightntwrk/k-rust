@@ -360,7 +360,7 @@ id = "open-wherever-a-parameter-forks"
 misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end. native/controls/c7-t425-disjoint (a disjoint sibling) and c8-t425-ends-agree (values that differ, ends that agree) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E"
+  find = "rule constEnds(_, _, ListItem(E:RunEnd) L, cmpSame) => keptEnd(E, L)"
   replace = "rule constEnds(_, Pm, ListItem(_:RunEnd) _, cmpSame) => openEnd(SetItem(entryOf(Pm)))"
 
 [[mutation]]
