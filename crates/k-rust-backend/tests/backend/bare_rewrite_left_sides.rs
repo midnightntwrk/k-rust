@@ -6,6 +6,7 @@
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
     rewrite::{ExecutionOptions, ExecutionResult, HaltReason, Pattern, execute},
+    rule::RulePatternError,
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -159,4 +160,73 @@ fn a_bare_left_side_of_any_shape_has_its_conjunction_with_top_outcome() {
     }
     load(r#"axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []"#)
         .expect("a bare term left side loads");
+}
+
+/// The load of the rewrite `L => c` with the bare left side `left`, the axiom the sixth
+/// sentence of the module (index 5).
+fn load_bare(left: &str) -> Result<BackendDefinition, DefinitionError> {
+    load(&format!(
+        r"axiom{{}} \rewrites{{SortS{{}}}} ({left}, Lblc{{}}()) []"
+    ))
+}
+
+/// What each of the six bare left sides above does, since the shared outcome holds for a
+/// refusal and a load alike. `\top`, `\bottom` and the predicate `\equals` state no term,
+/// and a rule's left side is read from its term: refused, the pattern states no term. `\not`
+/// of a term states that the subject is outside a set of configurations, which no rule
+/// condition states: refused. `\exists` is read as a predicate, its body `g(X)` a term of sort
+/// `SortS{}` read as true: refused. `\or` of the terms `a` and `b` loads, and the run from `a`
+/// and the run from `b` each take its one step to `c`; the run from `c`, which the
+/// disjunction does not denote, takes none.
+#[test]
+fn each_bare_left_side_shape_has_its_own_outcome() {
+    for left in [
+        r"\top{SortS{}} ()",
+        r"\bottom{SortS{}} ()",
+        r"\equals{SortS{}, SortS{}} (X:SortS{}, Lbla{}())",
+    ] {
+        let error = load_bare(left)
+            .err()
+            .unwrap_or_else(|| panic!("{left} loads"));
+        assert_eq!(
+            error,
+            DefinitionError::RulePattern(RulePatternError::MissingTerm),
+            "{left}"
+        );
+        assert_eq!(
+            error.to_string(),
+            "Invalid pattern: the pattern states no term, only predicates, where a term is needed",
+            "{left}"
+        );
+    }
+    let negated = load_bare(r"\not{SortS{}} (Lbla{}())").err();
+    assert!(
+        matches!(
+            &negated,
+            Some(DefinitionError::RulePattern(RulePatternError::NegatedConfiguration { sentence, .. }))
+                if (&*sentence.0, sentence.1) == ("M", 5)
+        ),
+        "{negated:?}"
+    );
+    let quantified = load_bare(r"\exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}))").err();
+    assert!(
+        matches!(
+            &quantified,
+            Some(DefinitionError::RulePattern(RulePatternError::NonBoolTermAsPredicate { sort, .. }))
+                if sort.to_string() == "SortS{}"
+        ),
+        "{quantified:?}"
+    );
+
+    let disjunction =
+        load_bare(r"\or{SortS{}} (Lbla{}(), Lblb{}())").expect("a bare disjunction of terms loads");
+    let c = vec![format!("{:?}", internal_term(&disjunction, "Lblc{}()"))];
+    for start in ["Lbla{}()", "Lblb{}()"] {
+        let result = run(&disjunction, start);
+        assert_eq!(finals(&result), c, "{start}");
+        assert!(result.leaves.iter().all(|leaf| leaf.depth == 1), "{start}");
+    }
+    let from_c = run(&disjunction, "Lblc{}()");
+    assert_eq!(finals(&from_c), c);
+    assert!(from_c.leaves.iter().all(|leaf| leaf.depth == 0));
 }
