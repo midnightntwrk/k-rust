@@ -587,6 +587,7 @@ inductive ConsDatum where
   | injUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | funUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | distUnc (N : String) (g g' : KoreAML.Gen) (ug ug' : Option (List (List String))) (swap : Bool)
+  | rightOverlap (N A B : String) (lbs outer : List String)
   | overlap (N A B : String) (lbs branches : List String) (swap : Bool)
   | viaPath (A N : String) (via : List String) (goal : ConsDatum)
   | composedFun (A B C : String)
@@ -602,6 +603,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .injUnc N g covs => KoreAML.Cons.injUncItem N g covs
   | .funUnc N g covs => KoreAML.Cons.funUncItem N g covs
   | .distUnc N g g' ug ug' _ => KoreAML.Cons.distUncItem N g g' ug ug'
+  | .rightOverlap N A B lbs _ => distLbItem N A B lbs
   | .overlap N A B lbs _ _ => distLbItem N A B lbs
   | .viaPath _ _ _ goal => goal.item
   | .composedFun A _ C => KoreAML.Cons.funItem C (.inj A)
@@ -618,6 +620,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .injUnc N g _ => ConsEntail.injPremises N g
   | .funUnc N g _ => ConsEntail.funPremises N g
   | .distUnc N g g' _ _ swap => ConsEntail.distPremises N g g' swap
+  | .rightOverlap N A B lbs outer => ConsEntail.rightOverlapPremises N A B lbs outer
   | .overlap N A B lbs branches swap => ConsEntail.overlapPremises N A B lbs branches swap
   | .viaPath A N via goal =>
     [KoreAML.ceilDefItem.pat, ConsEntail.sortConstPat N] ++ ConsEntail.pathPremises A N via ++
@@ -637,6 +640,7 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .injUnc _ _ covs, h => ConsEntail.injUnc_entailed hD covs h
   | .funUnc _ _ covs, h => ConsEntail.funUnc_entailed hD covs h
   | .distUnc _ _ _ ug ug' _, h => ConsEntail.distUnc_entailed hD ug ug' h
+  | .rightOverlap .., h => ConsEntail.rightOverlap_entailed hD h
   | .overlap .., h => ConsEntail.overlap_entailed hD h
   | .viaPath A N via goal, h => by
     apply ConsDatum.entailed hD goal
@@ -762,7 +766,7 @@ private def consCandidates (G : List (String × List KP)) (X : ConsIndex) (label
       ((G.lookup "spec").getD []).flatMap fun s =>
         match writtenCoverage? A s.pat with
         | some ds => [.overlap N A B lbs ds false, .overlap N A B lbs ds true]
-        | none => []
+        | none => (writtenCoverage? B s.pat).toList.map (.rightOverlap N A B lbs ·)
     | d@(.injUnc N g _) => if hasWritten G (ConsEntail.injPrem N g) then [d] else []
     | d@(.funUnc N g _) => if hasWritten G (ConsEntail.funPrem N g) then [d] else []
     | d@(.distUnc N g g' _ _ swap) =>

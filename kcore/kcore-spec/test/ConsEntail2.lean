@@ -85,3 +85,17 @@ private def pathInj := longPath (.inj "N" (.inj "A"))
 #eval (accepts pathFn pathFn.premises, accepts pathInj pathInj.premises,
   accepts pathFn (pathFn.premises.filter (· != funPrem "C" (.inj "B"))),
   accepts pathInj (pathInj.premises.filter (· != injPrem "N" (.inj "A"))))
+
+#check rightOverlap_entailed
+#print axioms rightOverlap_entailed
+
+private def rightCover := ConsDatum.rightOverlap "N" "A" "B" ["I"] ["I", "V"]
+private def pairIndex : ConsIndex :=
+  ({} : ConsIndex).insert rightCover.item.label [.overlap "N" "A" "B" ["I"] [] false]
+private def rightAccepted (ps : List KoreAML.P) :=
+  consEntailed [("spec", ps.map kp)] pairIndex rightCover.item
+
+/-- info: (true, false) -/
+#guard_msgs in
+#eval (rightAccepted rightCover.premises, rightAccepted (rightCover.premises.filter
+  (· != (KoreAML.Cons.noJunkItem "V" [.inj "I"]).pat)))

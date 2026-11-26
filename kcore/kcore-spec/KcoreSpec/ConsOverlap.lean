@@ -1,4 +1,5 @@
 import KcoreSpec.ConsComposite
+import KcoreSpec.ClosedEntail
 import KcoreSpec.Confined
 import KcoreSpec.TieUnion
 
@@ -71,10 +72,12 @@ private theorem overlapWitness (hD : KoreAML.DefOK I) {N A B : String} {lbs bran
       | false => exact False.elim (dist_of_prem hD apart rfl rfl (singletonSorted hz) (singletonSorted hy) hn ⟨hitD, hitB⟩)
       | true => exact False.elim (dist_of_prem hD apart rfl rfl (singletonSorted hy) (singletonSorted hz) hn ⟨hitB, hitD⟩)
 
-/-- The common-lower-bound item follows from the written coverage, triangles, injectivity
-and branch apartness in every model of definedness. -/
-theorem overlap_entailed (hD : KoreAML.DefOK I) {N A B : String} {lbs branches : List String}
-    {swap : Bool} (h : ∀ φ ∈ overlapPremises N A B lbs branches swap, I ⊧ᴵ φ) :
+/-- Introduce the overlap item from a common sorted witness for any equal images. -/
+private theorem distLb_of_witness (hD : KoreAML.DefOK I) {N A B : String} {lbs : List String}
+    (hw : ∀ {x y : M}, InS I A x → InS I B y →
+      (∀ m, GS I N (.inj A) [x] m ↔ GS I N (.inj B) [y] m) →
+      ∃ D ∈ lbs, ∃ z, InS I D z ∧ (∀ m, GS I A (.inj D) [z] m ↔ m = x) ∧
+        (∀ m, GS I B (.inj D) [z] m ↔ m = y)) :
     I ⊧ᴵ (distLbItem N A B lbs).pat := by
   intro e m
   unfold distLbItem
@@ -88,7 +91,7 @@ theorem overlap_entailed (hD : KoreAML.DefOK I) {N A B : String} {lbs branches :
   have eqs := (KoreAML.interp_equal hD).mp eqn
   change ∀ a, (injAp A N (.evar ⟨1⟩)).interpret I e a ↔ (injAp B N (.evar ⟨2⟩)).interpret I e a at eqs
   simp only [interp_injAp, KoreAML.interp_evar, exists_eq_left] at eqs
-  obtain ⟨D, hd, z, hz, hzx, hzy⟩ := overlapWitness hD h hx hy eqs
+  obtain ⟨D, hd, z, hz, hzx, hzy⟩ := hw hx hy eqs
   apply KoreAML.TieUnion.interp_disjList.mpr
   refine ⟨_, List.mem_map_of_mem hd, KoreAML.interp_sExists.mpr ⟨z, ?_, ?_⟩⟩
   · rw [KoreAML.interp_member hD]
@@ -104,5 +107,59 @@ theorem overlap_entailed (hD : KoreAML.DefOK I) {N A B : String} {lbs branches :
       intro a
       change _ ↔ (injAp D B (.evar ⟨3⟩)).interpret I _ a
       simpa [interp_injAp, KoreAML.interp_evar, Function.update] using (hzy a).symm
+
+/-- The common-lower-bound item follows from the written coverage, triangles, injectivity
+and branch apartness in every model of definedness. -/
+theorem overlap_entailed (hD : KoreAML.DefOK I) {N A B : String} {lbs branches : List String}
+    {swap : Bool} (h : ∀ φ ∈ overlapPremises N A B lbs branches swap, I ⊧ᴵ φ) :
+    I ⊧ᴵ (distLbItem N A B lbs).pat := by
+  exact distLb_of_witness hD (overlapWitness hD h)
+
+/-- Coverage of B by the written outer branches. An intermediate branch outside the
+lower bounds must itself be covered by the lower bounds and have a triangle to B for each. -/
+def refinedCoverPremises (B : String) (lbs outer : List String) : List KoreAML.P :=
+  (KoreAML.Cons.noJunkItem B (outer.map .inj)).pat :: outer.flatMap fun S =>
+    if S ∈ lbs then [] else
+      (KoreAML.Cons.noJunkItem S (lbs.map .inj)).pat :: lbs.flatMap (cohPremises · S B)
+
+private theorem coverAt (hD : KoreAML.DefOK I) {B : String} {ds : List String}
+    (h : I ⊧ᴵ (KoreAML.Cons.noJunkItem B (ds.map .inj)).pat) {y : M} (hy : InS I B y) :
+    ∃ D ∈ ds, ∃ z, InS I D z ∧ GS I B (.inj D) [z] y := by
+  obtain ⟨_, hg, _, args, hv⟩ := noJunk_elim hD h hy
+  obtain ⟨D, hd, rfl⟩ := List.mem_map.mp hg
+  cases args with
+  | cons hz rest => cases rest; exact ⟨D, hd, _, hz, hv⟩
+
+private theorem refinedCover (hD : KoreAML.DefOK I) {B : String} {lbs outer : List String}
+    (h : ∀ p ∈ refinedCoverPremises B lbs outer, I ⊧ᴵ p) :
+    I ⊧ᴵ (KoreAML.Cons.noJunkItem B (lbs.map .inj)).pat := by
+  apply ClosedEntail.noJunkItem_of hD
+  intro y hy
+  obtain ⟨S, hs, x, hx, hxy⟩ := coverAt hD (h _ (.head _)) hy
+  by_cases hl : S ∈ lbs
+  · exact ⟨.inj S, List.mem_map_of_mem hl, [x], .cons hx .nil, hxy⟩
+  · have branch := fun p hp => h p (.tail _ (List.mem_flatMap.mpr ⟨S, hs, hp⟩))
+    simp only [hl, ↓reduceIte] at branch
+    obtain ⟨D, hd, z, hz, hzx⟩ := coverAt hD (branch _ (.head _)) hx
+    have tri := triangleAt (B := S) (C := B) hD
+      (fun p hp => branch p (.tail _ (List.mem_flatMap.mpr ⟨D, hd, hp⟩))) hz y
+    exact ⟨.inj D, List.mem_map_of_mem hd, [z], .cons hz .nil, tri.mpr ⟨x, hzx, hxy⟩⟩
+
+/-- Read the right side's coverage and use the overlap argument in the opposite direction. -/
+def rightOverlapPremises (N A B : String) (lbs outer : List String) : List KoreAML.P :=
+  refinedCoverPremises B lbs outer ++ (overlapPremises N B A lbs lbs false).tail
+
+theorem rightOverlap_entailed (hD : KoreAML.DefOK I) {N A B : String} {lbs outer : List String}
+    (h : ∀ p ∈ rightOverlapPremises N A B lbs outer, I ⊧ᴵ p) :
+    I ⊧ᴵ (distLbItem N A B lbs).pat := by
+  apply distLb_of_witness hD
+  intro x y hx hy eqs
+  have rev : ∀ p ∈ overlapPremises N B A lbs lbs false, I ⊧ᴵ p := by
+    intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact refinedCover hD fun q hq => h q (List.mem_append_left _ hq)
+    · exact h p (List.mem_append_right _ hp)
+  obtain ⟨D, hd, z, hz, hzy, hzx⟩ := overlapWitness hD rev hy hx fun m => (eqs m).symm
+  exact ⟨D, hd, z, hz, hzx, hzy⟩
 
 end KCore.ConsEntail
