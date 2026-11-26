@@ -5,7 +5,7 @@
 # of a mutation's `misunderstanding` is commentary only, and no tool reads it.
 
 # The declared premises, in MUTATIONS.toml's header order.
-premises = ["validity", "t413", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks"]
+premises = ["validity", "t413", "numbers", "final", "t409", "t410", "t424", "equations", "ends", "silent", "commute", "hooks", "kequal"]
 
 # A premise no mutation breaks, with the reason it is exempt. None: every premise is broken.
 [exempt]
@@ -64,3 +64,6 @@ int-literal-leading-zero-unread = ["hooks"]
 int-literal-kept-as-written = ["hooks"]
 bool-non-literal-read-false = ["hooks"]
 int-not-read-as-negation = ["hooks"]
+h3-left-literal-by-spelling = ["hooks"]
+h3-keq-false-without-apart-fact = ["kequal"]
+h3-kne-read-as-keq = ["kequal"]

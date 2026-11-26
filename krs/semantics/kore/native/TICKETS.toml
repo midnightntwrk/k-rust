@@ -82,7 +82,7 @@ ticket = "KK-WAVE0-S2-DV-LHS"
 family = "KK-WAVE0-S2"
 construct = "\\dv in a left side"
 function = "ticketDvLhs"
-prose = "A \\dv in a rule's left side (the gate's walk, lhsGate)."
+prose = "A \\dv in a rule's left side of a sort not declared with the sort hook INT.Int or BOOL.Bool, or with sort parameters (the gate's walk, lhsGate, dvLhsGate). Before H3, any \\dv in a left side; since H3 a \\dv of an Int or Bool sort there, and in an equation's argument pattern, is read and matched by the literal facts (ctorTerm, dvMatch)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-LHS"
@@ -103,7 +103,7 @@ ticket = "KK-WAVE0-S2-HOOK"
 family = "KK-WAVE0-S2"
 construct = "other hook"
 function = "ticketHook"
-prose = "A hooked symbol that is no H1 hook at a passing signature (another hook, an INT or BOOL hook other than INT.add at a failing signature, a hook string with an escape, a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add."
+prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H3, KEQUAL.eq and KEQUAL.ne too."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PARAM"
@@ -166,7 +166,7 @@ ticket = "KK-WAVE0-S2-DV-MATCH"
 family = "KK-WAVE0-S2"
 construct = "\\dv value matched"
 function = "ticketDvMatch"
-prose = "A match that reads a \\dv value against an application, or two \\dv of different sorts: a left side's or an equation's argument pattern against it (kk:t103-ctor-hooked-sort's question; a \\dv in a left side is slice H3's), or two values compared one of which is no \\dv (match, dvMatch). Since H1 two \\dv of one sort are decided by the literal facts."
+prose = "A match that reads a \\dv against an application, or two \\dv of different sorts: a left side's or an equation's argument pattern against a \\dv value, an application at a hooked sort there being kk:t103-ctor-hooked-sort's question, or since H3 a left side's or argument pattern's \\dv against an application value; or two values compared one of which is no \\dv (match, dvMatch). Since H1 two \\dv of one sort are decided by the literal facts, a left side's since H3."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-LIT"
@@ -187,7 +187,7 @@ ticket = "KK-WAVE0-S2-HOOK-EQ"
 family = "KK-WAVE0-S2"
 construct = "H1 hook applied by a sentence"
 function = "ticketHookEq"
-prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-EQ) where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (hookBy, eqTicket)."
+prose = "A hook of the table other than INT.add (which answers KK-WAVE0-S2-ADD-EQ): an H1 hook, or since H3 KEQUAL.eq or KEQUAL.ne, where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (hookBy, eqTicket)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-UNBUILT"
