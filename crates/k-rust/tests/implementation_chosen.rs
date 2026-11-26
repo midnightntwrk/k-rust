@@ -689,12 +689,13 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "st(0, 2, ListItem(1))", &[]);
     assert_marked(OUTSIDE_BOTTOM, "st(5, 0, ListItem(1))", &[]);
     // `replaceAtBytes(B, I, S)` is `#False` where `I + lengthBytes(S)` "is not a valid index".
-    // Moved: a negative `I` whose end is an index (`rpl(-1)`) is
-    // kk:t447-replaceat-memset-negative-start, unsettled with no registry row, so it is refused,
-    // no longer an `outside-domain` `\bottom`; where `I + lengthBytes(S)` is the length of `B`
-    // (`rpl(1)`) it is the open point replaceat-end-bound (kk:t178-replaceat-end-bound), a
-    // reading, no longer AM-7's determined value. Neither is marked. Below 0 or above the length
-    // the `#False` is stated (`rpl(-3)`, `rpl(2)`).
+    // Moved: a negative `I` whose end is an index (`rpl(-1)`) is the open point
+    // bytes-negative-start (kk:t447-replaceat-memset-negative-start), undecided, so a run stops
+    // there in both modes, no longer an `outside-domain` `\bottom` (moved again: it was refused
+    // as unsupported while the entry had no registry row); where `I + lengthBytes(S)` is the
+    // length of `B` (`rpl(1)`) it is the open point replaceat-end-bound
+    // (kk:t178-replaceat-end-bound), a reading, no longer AM-7's determined value. Neither is
+    // marked. Below 0 or above the length the `#False` is stated (`rpl(-3)`, `rpl(2)`).
     assert_marked(OUTSIDE_BOTTOM, "rpl(-1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rpl(1)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "rpl(0)", &[]);

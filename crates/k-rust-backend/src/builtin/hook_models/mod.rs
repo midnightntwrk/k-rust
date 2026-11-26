@@ -618,6 +618,25 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> Result<BuiltinResult, 
     }
 }
 
+/// [`evaluate`] in the models' default-mode scope ([`run`]), where an application at an open
+/// point whose parameter KCore's registry leaves undecided stops, taking no reading of it:
+/// `None` there, which says nothing of the value, as a decline does.
+fn evaluate_unless_undecided(
+    hook: &str,
+    arguments: &[Term],
+) -> Result<Option<BuiltinResult>, String> {
+    match evaluate_hook_into(hook, arguments, result_collection(hook).as_ref()) {
+        Ok(Ok(result)) => Ok(Some(result)),
+        Ok(Err(super::BuiltinError::OpenPoint { point, .. }))
+            if point.parameter().choice == crate::open_point::Choice::Undecided =>
+        {
+            Ok(None)
+        }
+        Ok(Err(error)) => Err(format!("{hook} failed: {error:?}")),
+        Err(stop) => Err(format!("{hook} stopped: {stop:?}")),
+    }
+}
+
 /// Whether a result value `actual` (`None`: undefined) is one `expect` admits.
 fn admits(expect: &Expect, actual: Option<&Val>) -> bool {
     match (expect, actual) {
@@ -687,18 +706,24 @@ pub(super) fn check(
         let _ = write!(report, "model: {spec:?}");
         TestCaseError::fail(report)
     };
-    let concrete = evaluate(case.hook, &concrete_arguments).map_err(fail)?;
+    // `None`: the evaluation stopped at an undecided parameter's point, a decline.
+    let concrete = evaluate_unless_undecided(case.hook, &concrete_arguments).map_err(fail)?;
     if matches!(spec.expect, Expect::Unspecified)
         && !matches!(
             concrete,
-            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+            Some(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified { .. }
+            ))
         )
     {
         return Err(fail(format!(
             "the hook gives {concrete:?} where its value is unspecified"
         )));
     }
-    let concrete_value = outcome(&concrete, &Env::new()).map_err(fail)?;
+    let concrete_value = match &concrete {
+        Some(result) => outcome(result, &Env::new()).map_err(fail)?,
+        None => None,
+    };
     match &concrete_value {
         None if !spec.may_decline => {
             return Err(fail(format!(
@@ -716,7 +741,11 @@ pub(super) fn check(
     if !has_variables(&case.arguments) {
         return Ok(());
     }
-    let symbolic = evaluate(case.hook, &case.arguments).map_err(fail)?;
+    let Some(symbolic) = evaluate_unless_undecided(case.hook, &case.arguments).map_err(fail)?
+    else {
+        tally.symbolic_declined += 1;
+        return Ok(());
+    };
     let Some(symbolic_value) = outcome(&symbolic, &case.env).map_err(fail)? else {
         tally.symbolic_declined += 1;
         return Ok(());

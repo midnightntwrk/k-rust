@@ -211,9 +211,11 @@ enum Replacement {
     /// sentence states one: at `N >= 1`, `INDEX + N > L` or `INDEX + N < 0`, and `INDEX < 0`
     /// with `INDEX + N = L`.
     NoValue,
-    /// `N >= 1`, `INDEX < 0` and `0 <= INDEX + N < L`: kk:t447-replaceat-memset-negative-start.
+    /// `N >= 1`, `INDEX < 0` and `0 <= INDEX + N < L`: the open point bytes-negative-start
+    /// (kk:t447-replaceat-memset-negative-start), undecided.
     NegativeStart,
-    /// `N = 0` and `INDEX < 0` or `INDEX > L`: kk:t448-replaceat-empty-off-range.
+    /// `N = 0` and `INDEX < 0` or `INDEX > L`: the open point replaceat-empty-off-range
+    /// (kk:t448-replaceat-empty-off-range), undecided.
     EmptyOffRange,
 }
 
@@ -248,12 +250,17 @@ impl Replacement {
 ///   `#False` is stated and no sentence names a value (kk:t178-replaceat-end-bound), so no value
 ///   (`Undefinedness::Stated`).
 /// - At `N >= 1`, `INDEX < 0` with `0 <= INDEX + N < L`: `INDEX + N` is a valid index and the
-///   description names no element at a negative start; no sentence rules it
-///   (kk:t447-replaceat-memset-negative-start, unsettled).
-/// - At `N = 0`, `INDEX < 0` or `INDEX > L`: kk:t448-replaceat-empty-off-range, unsettled.
+///   description names no element at a negative start; no sentence rules it. That is the open
+///   point bytes-negative-start (kk:t447-replaceat-memset-negative-start, unsettled between
+///   `no-value` and `rest`).
+/// - At `N = 0`, `INDEX < 0` or `INDEX > L`: the `#False` sentence gives no value, and the
+///   description, where it names `DEST`, gives `DEST`. That is the open point
+///   replaceat-empty-off-range (kk:t448-replaceat-empty-off-range, unsettled between `letter`,
+///   `description` and `rest`).
 ///
-/// The two unsettled regions have no row in KCore's registry yet, so neither mode takes a reading
-/// of them: the application is refused there ([`awaiting_registry_row`]).
+/// Both of the last two parameters are undecided in KCore's registry, so no reading of them is
+/// taken ([`undecided`]): a run stops at a step that depends on the application, in both modes,
+/// and work no run answers with leaves it unevaluated, its definedness unknown.
 fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.replaceAt", arguments, 3)?;
     let Some(mut bytes) = read_bytes(&arguments[0]) else {
@@ -274,14 +281,14 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
         Replacement::Within(start) => Ok(replaced(start)),
         Replacement::EndBound(start) => end_bound(&arguments[1], || replaced(start)),
         Replacement::NoValue => Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
-        Replacement::NegativeStart => Ok(awaiting_registry_row(
-            "kk:t447-replaceat-memset-negative-start",
-            "a negative index whose end index + N is a valid index",
-        )),
-        Replacement::EmptyOffRange => Ok(awaiting_registry_row(
-            "kk:t448-replaceat-empty-off-range",
-            "an empty src at an index below 0 or past the length",
-        )),
+        Replacement::NegativeStart => undecided(
+            crate::open_point::OpenPoint::BYTES_NEGATIVE_START,
+            &arguments[1],
+        ),
+        Replacement::EmptyOffRange => undecided(
+            crate::open_point::OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
+            &arguments[1],
+        ),
     }
 }
 
@@ -297,17 +304,15 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
     })
 }
 
-/// The answer of `replaceAtBytes` in a region `case` that the unsettled catalogue entry `entry`
-/// rules on, and that KCore's registry has no parameter for yet: the application is refused in
-/// both modes, taking no reading of the entry. Once the registry names a parameter for it, the
-/// region is answered through `super::at_open_point` as [`end_bound`] is.
-fn awaiting_registry_row(entry: &str, case: &str) -> BuiltinResult {
-    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
-        detail: format!(
-            "replaceAtBytes at {case}: {entry} is unsettled and awaits its row in KCore's \
-             registry, so no reading of it is taken"
-        ),
-    })
+/// `replaceAtBytes` at the open point `point` (bytes-negative-start, replaceat-empty-off-range;
+/// `at` the index), whose parameter KCore's registry leaves undecided: the choice takes no
+/// reading there, so `super::at_open_point` answers with none. A run stops at the application,
+/// in both modes; work no run answers with (no scope, or a withholding one) leaves it
+/// unevaluated, its definedness unknown. krust states no reading's answer here, since no step
+/// reads one; a decided row would need its reading's answer stated first.
+fn undecided(point: crate::open_point::OpenPoint, at: &Term) -> HookResult<BuiltinResult> {
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || None)
 }
 
 /// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) under the cap that `allowance`
@@ -826,19 +831,27 @@ mod tests {
     /// - at a nonnegative index whose end is the length: the open point replaceat-end-bound
     ///   ([`replace_at_up_to_the_end_is_the_point_replaceat_end_bound`]); `(0, xyz)`, `(1, xy)`
     ///   and `(3, "")` were AM-7's value;
-    /// - at `N >= 1`, a negative index whose end is an index: refused, kk:t447 being unsettled
-    ///   with no registry row (`(-1, xx)`, `(-2, xx)` were `Undescribed`);
-    /// - at `N = 0`, an index below 0 or past the length: refused, kk:t448 likewise (`(4, "")`,
-    ///   `(100, "")` and `(-1, "")` were stated).
+    /// - at `N >= 1`, a negative index whose end is an index: the open point
+    ///   bytes-negative-start (`(-1, xx)`, `(-2, xx)` were `Undescribed`);
+    /// - at `N = 0`, an index below 0 or past the length: the open point
+    ///   replaceat-empty-off-range (`(4, "")`, `(100, "")` and `(-1, "")` were stated).
+    ///
+    /// Moved: the last two regions were refused as unsupported (`ArgumentOutOfRange`) while
+    /// their entries had no registry row. KCore's registry now names their parameters, both
+    /// undecided, so a run's scope stops there in both modes, taking no reading, and outside a
+    /// scope the application is left unevaluated, its definedness unknown.
     #[test]
     fn replace_at_answers_by_region() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OpenPoint, ReadingMode};
         let replace = |index: i64, source: &[u8]| {
             replace_at(&[bytes_term(b"abc"), integer(index), bytes_term(source)])
         };
         let stated = || Some(BuiltinResult::Bottom(Undefinedness::Stated));
         let value = |bytes: &[u8]| Some(BuiltinResult::Value(bytes_term(bytes)));
-        let refused = |entry: &'static str| Err(entry);
-        type Expected = Result<Option<BuiltinResult>, &'static str>;
+        let negative_start = || Err(OpenPoint::BYTES_NEGATIVE_START);
+        let empty_off_range = || Err(OpenPoint::REPLACEAT_EMPTY_OFF_RANGE);
+        type Expected = Result<Option<BuiltinResult>, OpenPoint>;
         let cases: [(i64, &[u8], Expected); 14] = [
             (1, b"", Ok(value(b"abc"))),
             (0, b"", Ok(value(b"abc"))),
@@ -848,34 +861,35 @@ mod tests {
             (-4, b"xx", Ok(stated())),
             (-1, b"xxxx", Ok(stated())),
             (-1, b"xxxxx", Ok(stated())),
-            (
-                -1,
-                b"xx",
-                refused("kk:t447-replaceat-memset-negative-start"),
-            ),
-            (
-                -2,
-                b"xx",
-                refused("kk:t447-replaceat-memset-negative-start"),
-            ),
+            (-1, b"xx", negative_start()),
+            (-2, b"xx", negative_start()),
             (-3, b"x", Ok(stated())),
-            (4, b"", refused("kk:t448-replaceat-empty-off-range")),
-            (100, b"", refused("kk:t448-replaceat-empty-off-range")),
-            (-1, b"", refused("kk:t448-replaceat-empty-off-range")),
+            (4, b"", empty_off_range()),
+            (100, b"", empty_off_range()),
+            (-1, b"", empty_off_range()),
         ];
         for (index, source, expected) in cases {
             let case = format!("replaceAtBytes(abc, {index}, {source:?})");
             match expected {
                 Ok(result) => assert_eq!(replace(index, source).ok(), result, "{case}"),
-                Err(entry) => assert!(
-                    matches!(
-                        replace(index, source),
-                        Ok(BuiltinResult::Unsupported(
-                            UnsupportedHookReason::ArgumentOutOfRange { ref detail }
-                        )) if detail.contains(entry)
-                    ),
-                    "{case}"
-                ),
+                Err(point) => {
+                    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+                        assert_eq!(
+                            in_mode(mode, || replace(index, source)),
+                            Err(point),
+                            "{case} {mode:?}"
+                        );
+                    }
+                    assert!(
+                        matches!(
+                            replace(index, source),
+                            Ok(BuiltinResult::Unsupported(
+                                UnsupportedHookReason::Unspecified { defined: false, .. }
+                            ))
+                        ),
+                        "{case}"
+                    );
+                }
             }
         }
     }

@@ -833,8 +833,10 @@ endmodule []"#;
 /// replaceat-end-bound (kk:t178-replaceat-end-bound): outside a run's reading scope, as here,
 /// they take no reading, and their `\ceil` is neither true nor false in either evaluation mode
 /// (`chrChar(-1)` was false, the end bound true by AM-7). `replaceAtBytes` at a negative index
-/// whose end is an index (kk:t447-replaceat-memset-negative-start, unsettled, no registry row)
-/// is refused, no longer an `outside-domain` `\bottom`.
+/// whose end is an index is the open point bytes-negative-start
+/// (kk:t447-replaceat-memset-negative-start), no longer an `outside-domain` `\bottom`: it was
+/// refused while the entry had no registry row, and its parameter is now named and undecided,
+/// so outside a run its `\ceil` is neither true nor false in either evaluation mode too.
 #[test]
 fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_execution() {
     let syntax = parse_definition(OUTSIDE_BOTTOMS).expect("the fixture parses");
@@ -864,6 +866,7 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
         format!("ord{{}}({})", string("ab")),
         r#"chr{}(\dv{SortInt{}}("-1"))"#.to_owned(),
         rep(1),
+        rep(-1),
     ] {
         for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
             let unknown = definedness(&definition, &source, mode);
