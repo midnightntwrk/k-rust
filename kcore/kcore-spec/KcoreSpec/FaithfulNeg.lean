@@ -1314,6 +1314,33 @@ theorem mem_lowerBounds {c : Semantics} {a b x : Srt} (h : x ∈ c.lowerBounds a
   simp only [Bool.and_eq_true, List.contains_iff_mem] at this
   exact this
 
+/-- The injection-pair branch of Γ uses the relation of this semantics. For
+incomparable sources it emits the unconditional item exactly in the case
+without a common lower bound, and the conditional item in the other case. -/
+theorem injPair_rule {c : Semantics} {N a b : Srt} (hN : N ∈ consSorts c)
+    (hp : (Gen.inj a, Gen.inj b) ∈ pairs ((c.gens N).filter (!c.isOpenGen ·)))
+    (inc : (c.le a b || c.le b a) = false) :
+    ((¬ ∃ d, c.le d a = true ∧ c.le d b = true) ∧
+      KoreAML.Cons.distItem (c.sortName N) (.inj (c.sortName a)) (.inj (c.sortName b)) ∈ consItemsK c) ∨
+    ((∃ d, c.le d a = true ∧ c.le d b = true) ∧
+      distLbItem (c.sortName N) (c.sortName a) (c.sortName b) ((c.lowerBounds a b).map c.sortName) ∈ consItemsK c) := by
+  rcases injPair_mem hN hp inc with ⟨empty, hit⟩ | ⟨nonempty, hit⟩
+  · refine .inl ⟨?_, hit⟩
+    rintro ⟨d, ha, hb⟩
+    obtain ⟨ab, ba⟩ := Bool.or_eq_false_iff.mp inc
+    rcases OvlLaws.le_iff.mp ha with rfl | ha
+    · simp [ab] at hb
+    rcases OvlLaws.le_iff.mp hb with rfl | hb
+    · simp [ba] at *
+    have mem : d ∈ c.lowerBounds a b := by
+      unfold Semantics.lowerBounds
+      rw [mem_sortBy]
+      exact List.mem_filter.mpr ⟨List.mem_eraseDups.mpr (List.mem_map.mpr ⟨_,ha,rfl⟩), by simp [ha,hb]⟩
+    simp [empty] at mem
+  · obtain ⟨d, hd⟩ := List.exists_mem_of_ne_nil _ nonempty
+    obtain ⟨ha,hb⟩ := mem_lowerBounds hd
+    exact .inr ⟨⟨d,OvlLaws.le_of_mem ha,OvlLaws.le_of_mem hb⟩,hit⟩
+
 theorem injNormal_isInj (a b : Srt) (w : GroundTerm) : (injNormal a b w).isInj = true := by
   cases w <;> rfl
 
