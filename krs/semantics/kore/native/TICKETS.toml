@@ -76,7 +76,7 @@ ticket = "KK-WAVE0-S2-DV"
 family = "KK-WAVE0-S2"
 construct = "\\dv not read"
 function = "ticketDv"
-prose = "A \\dv in a rule's right side or the start of a sort not declared with the sort hook INT.Int or BOOL.Bool, or with sort parameters (the gate's walk, rhsGate, dvGate); since H1 also a \\dv of such a sort whose text holds a backslash, an escape no decoder reads, where its one-value or literal fact is needed (litWhy, from valuesIn and dvMatch); since D1 also where an end's canonical order reads the code points of such a \\dv against another token (ordTextBy, section 13). Before H1, any \\dv but as an argument of H0's INT.add."
+prose = "A \\dv in a rule's right side or the start of a sort not declared with the sort hook INT.Int or BOOL.Bool, or with sort parameters (the gate's walk, rhsGate, dvGate); since H1 also a \\dv of such a sort whose text holds a backslash, an escape no decoder reads, where its one-value or literal fact is needed (litWhy, from valuesIn and dvMatch); since D1 also where an end's canonical order reads the code points of such a \\dv against another token (ordTextBy, section 13). Before H1, any \\dv but as an argument of H0's INT.add. The ticket is the gate's interim answer, not the end: where such a \\dv stands in a start no rule applies to, the start is final as written (kk:t06-final-configuration), a \\dv of no domain that no fact is asked of, and native/controls/c80-h1-unhooked-sortint states that end, waived in FLOW.toml until the gate lets a \\dv of no domain stand unstepped (INTEG-D)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-DV-LHS"

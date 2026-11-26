@@ -121,6 +121,18 @@ cites = "kk:t463-start-not-valid-pattern"
 ticket = "KK-WAVE0-L2"
 reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
 
+# A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
+# written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
+# hooked INT.Int or BOOL.Bool there today (TICKETS.toml, KK-WAVE0-S2-DV; unverified by a run when
+# written, the record step confirms it).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c80-h1-unhooked-sortint/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\"))" } }] }
+cites = "kk:t06-final-configuration"
+ticket = "KK-WAVE0-S2-DV"
+reason = "a configuration no rule applies to is final: the start, a \\dv of a sort with no hook and no rule, ends as written; kore.k's gate answers the \\dv's construct ticket"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
