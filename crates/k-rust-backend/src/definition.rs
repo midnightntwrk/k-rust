@@ -1107,6 +1107,30 @@ pub struct PendingAxiom {
     pub attributes: kore::Attributes,
 }
 
+/// The symbol the one `topCellInitializer{}(F{}())` attribute of `attributes` names.
+fn written_top_cell_initializer(attributes: &kore::Attributes) -> Option<Name> {
+    let mut named = attributes.0.iter().filter_map(|attribute| match attribute {
+        kore::Pattern::Application { symbol, arguments }
+            if symbol.name == KoreAttribute::TopCellInitializer.as_str() =>
+        {
+            Some(arguments.as_slice())
+        }
+        _ => None,
+    });
+    let found = named.next()?;
+    if named.next().is_some() {
+        return None;
+    }
+    match found {
+        [kore::Pattern::Application { symbol, arguments }]
+            if arguments.is_empty() && symbol.sort_parameters.is_empty() =>
+        {
+            Some(Name::from(symbol.name.as_str()))
+        }
+        _ => None,
+    }
+}
+
 /// The stops the load's discharge of rewrite-rule definedness met
 /// ([`BackendDefinition::discharge_counts`]), one per rule whose discharge met a stop. A rule
 /// whose discharge stopped stays undischarged: each application of it states the definedness of
@@ -1341,6 +1365,9 @@ pub struct BackendDefinition {
     sort_graph: SortGraph,
     overloads: OverloadGraph,
     axioms: Vec<PendingAxiom>,
+    /// The symbol the definition attribute `topCellInitializer{}(F{}())` names, as written;
+    /// `None` where the definition carries no such attribute or it names no symbol so.
+    top_cell_initializer: Option<Name>,
     classified_axioms: Vec<ClassifiedAxiom>,
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
@@ -1705,6 +1732,13 @@ pub enum DefinitionError {
         value: String,
         bound: DomainValueBound,
     },
+    /// A domain value of a sort declared with domain values, no hook and sort arguments: what it
+    /// denotes is outside kk:t440-hookless-token-dv's scope ([ruling.kore] (3)), so the backend
+    /// builds no value there, in either reading mode, rather than one it would compare by text.
+    HooklessParametricDomainValue {
+        sort: Box<kore::Sort>,
+        value: String,
+    },
     ExpectedTerm(&'static str),
     EmptyAssociativeApplication(String),
     /// A variable whose name is not a KORE identifier (`@` and an identifier for a set
@@ -2026,6 +2060,12 @@ impl fmt::Display for DefinitionError {
                     ),
                 }
             }
+            Self::HooklessParametricDomainValue { sort, value } => write!(
+                formatter,
+                "Domain value {value:?} of sort {sort} is unsupported: the sort has domain values, \
+                 no hook and sort arguments, where what a domain value denotes is outside \
+                 hookless-token-literal's scope (kk:t440-hookless-token-dv)"
+            ),
             Self::DomainValueTooLarge { sort, value, bound } => {
                 write!(
                     formatter,
@@ -2656,6 +2696,15 @@ impl BackendDefinition {
         &self.axioms
     }
 
+    /// The symbol the definition attribute `topCellInitializer{}(F{}())` names, as written; `None`
+    /// where the definition carries no such attribute, carries more than one, or its argument is
+    /// not the nullary application of a symbol with no sort parameter. The attribute names a
+    /// symbol and states nothing else (kk:t439-kompiled-start [ruling.kore] (1)).
+    #[inline]
+    pub fn top_cell_initializer(&self) -> Option<&str> {
+        self.top_cell_initializer.as_deref()
+    }
+
     /// The stored classified axioms of this semantic snapshot.
     #[inline]
     /// How a step from a term of `sort` answers where the order of the rules at `sort` is open
@@ -3153,6 +3202,10 @@ impl BackendDefinition {
                 deepest,
                 hooks,
             )
+            .map(|mut built| {
+                built.top_cell_initializer = written_top_cell_initializer(&definition.attributes);
+                built
+            })
         })?
     }
 
@@ -3335,6 +3388,7 @@ impl BackendDefinition {
             sort_graph,
             overloads,
             axioms,
+            top_cell_initializer: None,
             open_rule_orders,
             classified_axioms,
             claims,
@@ -4418,8 +4472,9 @@ impl BackendDefinition {
     ///   [`DomainKind::Bytes`];
     /// - `MINT.MInt` gives [`DomainKind::MInt`] of the width of `SortMInt{Sort<digits>{}}`, and
     ///   no kind for any other sort with that hook, which names no width;
-    /// - any other sort with domain values gives [`DomainKind::Token`] (an unhooked `SortFloat`
-    ///   included), and a sort without domain values gives none.
+    /// - a sort with domain values and no hook gives [`DomainKind::Token`] (an unhooked
+    ///   `SortFloat` included), one with a hook the backend does not know
+    ///   [`DomainKind::UnknownHook`], and a sort without domain values gives none.
     ///
     /// The kind is never read from a sort's name, with one exception: the sorts named `SortInt`
     /// and `SortBool` are `Int` and `Bool` whether or not they carry the hook. The frontend's
@@ -4496,6 +4551,12 @@ impl BackendDefinition {
                 value: text.unwrap_or_default().to_owned(),
                 bound,
             }),
+            Err(TextRejection::HooklessParametricSort) => {
+                Err(DefinitionError::HooklessParametricDomainValue {
+                    sort: Box::new(externalize::sort(sort)),
+                    value: text.unwrap_or_default().to_owned(),
+                })
+            }
         }
     }
 

@@ -84,7 +84,7 @@ impl Fixture {
         assembler
             .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
             .expect("streams");
-        assembler.finish().expect("input assembled")
+        assembler.finish().expect("input assembled").pattern
     }
 }
 

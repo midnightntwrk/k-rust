@@ -3154,7 +3154,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     // for standard input to end (`docs/compatibility.md`, "Whenever a run takes console input").
     let execution_input = if !io {
         None
-    } else if reads_console_input(&syntax, &initial) {
+    } else if reads_console_input(&syntax, &initial.pattern) {
         if std::io::stdin().is_terminal() {
             eprintln!(
                 "note: pre-buffering standard input until end of file (--io on batch mode); \
@@ -3173,7 +3173,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         k_rust::kompile::assert_frontend_pattern(
             &syntax,
             &compiled.main_module,
-            &initial,
+            &initial.pattern,
             "krun initial configuration ($PGM and configuration bindings)",
         );
         if let Some(MatchTargetSource::Surface(surface)) = &match_target_source {
@@ -3197,6 +3197,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
         &initial,
+        options.reading_mode,
         |backend, term: InitialTerm| -> Result<_, Box<dyn Error>> {
             let match_target = match match_target_source {
                 Some(MatchTargetSource::Surface(compiled)) => {

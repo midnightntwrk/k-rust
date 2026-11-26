@@ -367,7 +367,10 @@ impl<'g> InputAssembler<'g> {
         assembler
             .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
             .map_err(input_error)?;
-        assembler.finish().map_err(input_error)
+        assembler
+            .finish()
+            .map(|start| start.pattern)
+            .map_err(input_error)
     }
 }
 

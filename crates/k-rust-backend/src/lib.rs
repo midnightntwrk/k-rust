@@ -29,6 +29,7 @@ pub mod externalize;
 pub mod fresh;
 pub mod hook_laws;
 pub mod hook_table;
+pub(crate) mod hookless;
 pub mod ill_formed;
 pub mod implication;
 pub mod literal;

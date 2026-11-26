@@ -807,11 +807,15 @@ fn deferred_operand_obligations(
 }
 
 /// Whether the keys (elements) a summary covers share one header and repeat none, so that every
-/// two of them are apart.
+/// two of them are apart. Keys holding a hookless literal are apart only under
+/// kk:t440-hookless-token-dv's sentence (a), which the pairwise walk reads
+/// ([`elements_are_apart`]), so the summary does not decide them.
 fn keys_apart<I: crate::term::chunked::Item<Summary = crate::term::items::ItemSummary>>(
     summary: &crate::term::chunked::NodeSummary<I>,
 ) -> bool {
-    summary.extra.keys_share_one_header() && !summary.collision
+    summary.extra.keys_share_one_header()
+        && !summary.collision
+        && !summary.extra.holds_hookless_key()
 }
 
 /// Fewest keys of one map or set for which [`KeyGroups`] computes skeletons: below it the keys
@@ -859,6 +863,13 @@ impl<'a, 't> KeyGroups<'a, 't> {
         let mut by_hash = FxHashMap::<u64, Vec<usize>>::default();
         let mut last_of_key = FxHashMap::<&Term, usize>::default();
         for (index, key) in keys.iter().enumerate() {
+            // Two keys of one skeleton that differ at a hookless literal are apart only under
+            // kk:t440-hookless-token-dv's sentence (a): such a key is decided pairwise
+            // ([`elements_are_apart`]), which reads the point.
+            if key.holds_hookless_literal() {
+                groups.loose.push(index);
+                continue;
+            }
             let Some(hash) = rigid_apart_skeleton_hash(key, &mut pending) else {
                 groups.loose.push(index);
                 continue;
@@ -1005,17 +1016,39 @@ pub(crate) fn collection_disequalities(
 /// Without a sort graph the callback retains only injection facts that need no subsort lookup:
 /// two injections from one source compare their operands, and two from different sources are
 /// undecided, since one source may be below the other (`match_injection_equality`).
+///
+/// A pair of hookless literals of different texts decides only where no other pair does, and
+/// then only where the work takes kk:t440-hookless-token-dv's reading (`Term::apart_with`).
 pub(crate) fn terms_apart(sorts: Option<&SortGraph>, left: &Term, right: &Term) -> Option<Apart> {
-    left.apart_with(
-        right,
-        &|left, right| match match_injection_equality(sorts, left, right) {
-            Some(InjectionEquality::Distinct) => InjectionComparison::Distinct,
-            Some(
-                InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right),
-            ) => InjectionComparison::Compare(left, right),
-            Some(InjectionEquality::Unknown) | None => InjectionComparison::Undecided,
-        },
-    )
+    left.apart_with(right, &|left, right| {
+        injection_comparison(sorts, left, right)
+    })
+}
+
+/// [`terms_apart`] without a reading: hookless literals decide nothing, and no point is answered
+/// (`Term::apart_reading_free`).
+pub(crate) fn terms_apart_reading_free(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+) -> Option<Apart> {
+    left.apart_reading_free(right, &|left, right| {
+        injection_comparison(sorts, left, right)
+    })
+}
+
+fn injection_comparison(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+) -> InjectionComparison {
+    match match_injection_equality(sorts, left, right) {
+        Some(InjectionEquality::Distinct) => InjectionComparison::Distinct,
+        Some(InjectionEquality::Direct(left, right) | InjectionEquality::Split(left, right)) => {
+            InjectionComparison::Compare(left, right)
+        }
+        Some(InjectionEquality::Unknown) | None => InjectionComparison::Undecided,
+    }
 }
 
 /// R-def: whether two collection keys or elements need no disequality when both are defined.

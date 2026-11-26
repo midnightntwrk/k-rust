@@ -1342,6 +1342,15 @@ impl TranslationState {
             {
                 self.translate_map(definition, entries, rest)
             }
+            // One constant per hookless literal reads it as at most one element, and two
+            // literals' constants as possibly equal: a verdict over them rests on
+            // kk:t440-hookless-token-dv's sentence (b), which the query reads here, or is not
+            // posed where the work takes no reading.
+            TermKind::DomainValue { .. }
+                if term.holds_hookless_literal() && crate::hookless::decides().is_none() =>
+            {
+                Err(TranslationError::MayDenoteSeveral(term.clone()))
+            }
             TermKind::DomainValue { .. }
             | TermKind::Map { .. }
             | TermKind::List { .. }

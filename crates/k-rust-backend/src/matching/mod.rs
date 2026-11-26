@@ -275,6 +275,11 @@ pub enum UndecidedReason {
     /// two injections from sorts neither of which is below the other, whose having a common
     /// subsort depends on a sort variable.
     OpenSorts(Term, Term),
+    /// The match rests on what a hookless literal denotes (kk:t440-hookless-token-dv), and the
+    /// work took no reading of it: it fails only at two literals of different texts (sentence
+    /// (a)), or it binds a variable twice to one term holding such a literal (at most one
+    /// element), and the scope stopped there or withholds the point (`crate::hookless`).
+    HooklessLiteral,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1207,6 +1212,14 @@ struct Matcher<'a> {
     /// Algebraic function decomposition gives a sufficient instance only. Its bindings must
     /// not justify refutation elsewhere in this problem or escape an unresolved match.
     tentative_arguments: bool,
+    /// The first pair the matcher refuted only at hookless literals of different texts, which
+    /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
+    /// past it, as a refutation of another pair refutes the problem in every reading
+    /// ([`crate::hookless`]).
+    hookless_clash: Option<FailReason>,
+    /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
+    /// name one element only where the literal denotes at most one.
+    hookless_shared: bool,
     /// The oracle that classifies subject terms as the values they denote.
     normal_forms: SubjectNormalForms<'a>,
     /// Map frames of the pattern whose binding nothing reads ([`match_equation_in_definition`]).
@@ -1336,6 +1349,8 @@ impl<'a> Matcher<'a> {
             map_queue: VecDeque::new(),
             indeterminate: Vec::new(),
             undecided: None,
+            hookless_clash: None,
+            hookless_shared: false,
             tentative_arguments: false,
             normal_forms: SubjectNormalForms {
                 definition,
@@ -1379,6 +1394,28 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return (MatchResult::Failed(reason), Bindings::Forced);
+        }
+        // A refutation only at hookless literals, or a success that binds a variable twice to a
+        // term holding one, rests on kk:t440-hookless-token-dv: answered here, after every other
+        // pair had its chance to refute the problem in every reading.
+        if let Some(reason) = self.hookless_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return match crate::hookless::decides() {
+                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                None => (
+                    MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                    Bindings::Forced,
+                ),
+            };
+        }
+        if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
+        {
+            return (
+                MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                Bindings::Forced,
+            );
         }
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
@@ -1492,7 +1529,17 @@ impl<'a> Matcher<'a> {
                 },
             ) => {
                 if pattern_value != subject_value {
-                    Err(FailReason::DifferentValues(pattern, subject))
+                    // Hookless literals of different texts are apart only under sentence (a)
+                    // of kk:t440-hookless-token-dv, unless their sorts already are.
+                    if (pattern.holds_hookless_literal() || subject.holds_hookless_literal())
+                        && sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
+                    {
+                        self.hookless_clash
+                            .get_or_insert(FailReason::DifferentValues(pattern, subject));
+                        Ok(())
+                    } else {
+                        Err(FailReason::DifferentValues(pattern, subject))
+                    }
                 } else {
                     match sort_relation(pattern_sort, subject_sort) {
                         SortRelation::Equal => Ok(()),
@@ -2253,10 +2300,16 @@ impl<'a> Matcher<'a> {
         for (key, value) in pattern_entries_written.iter() {
             pattern_entries.push((self.unalias(key, true)?, value.clone()));
         }
-        check_duplicate_keys(&definition, &pattern_entries, &pattern_rest)?;
+        if let Err(reason) = check_duplicate_keys(&definition, &pattern_entries, &pattern_rest) {
+            return self.repeated_key(reason);
+        }
         let subject_binds_each_key_once = binds_each_key_once(subject);
         if !subject_binds_each_key_once {
-            check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)?;
+            if let Err(reason) =
+                check_stored_duplicate_keys(&definition, subject_entries, &subject_rest)
+            {
+                return self.repeated_key(reason);
+            }
         }
 
         // More pattern entries than subject entries, against a subject without a rest that binds
@@ -2333,6 +2386,11 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
+            if self.absent_only_by_hookless(key, subject_entries.iter().map(|(key, _)| key)) {
+                self.hookless_clash
+                    .get_or_insert(FailReason::KeyNotFound(key.clone()));
+                return Ok(());
+            }
             return Err(FailReason::KeyNotFound(key.clone()));
         }
         let CommonKeys {
@@ -2390,8 +2448,13 @@ impl<'a> Matcher<'a> {
                 Term::set_of_items(definition, subject_elements.clone(), subject_rest),
             );
         }
-        check_duplicate_elements(&definition, &pattern_elements, &pattern_rest)?;
-        check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)?;
+        if let Err(reason) = check_duplicate_elements(&definition, &pattern_elements, &pattern_rest)
+            .and_then(|()| {
+                check_stored_duplicate_elements(&definition, subject_elements, &subject_rest)
+            })
+        {
+            return self.repeated_key(reason);
+        }
         // The pattern's elements are pairwise different now, so sorting them gives the set's
         // order, in which the subject's are stored.
         pattern_elements.sort();
@@ -2411,6 +2474,11 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
+                if self.absent_only_by_hookless(element, subject_elements.iter()) {
+                    self.hookless_clash
+                        .get_or_insert(FailReason::KeyNotFound(element.clone()));
+                    return Ok(());
+                }
                 return Err(FailReason::KeyNotFound(element.clone()));
             }
             let subject_only = found.subject_only(subject_elements);
@@ -2675,13 +2743,54 @@ impl<'a> Matcher<'a> {
         }
     }
 
+    /// The refutation `reason` of a collection pair by a repeated key or element
+    /// (`FailReason::DuplicateKeys`). A repeated key holding a hookless literal makes the
+    /// collection `\bottom` only where the literal denotes at most one element
+    /// (kk:t440-hookless-token-dv, sentence (b)): the refutation is kept for the end of the match,
+    /// which reads the point, and the pair is not matched further.
+    fn repeated_key(&mut self, reason: FailReason) -> Result<(), FailReason> {
+        if let FailReason::DuplicateKeys(key, _) = &reason
+            && key.holds_hookless_literal()
+        {
+            self.hookless_clash.get_or_insert(reason);
+            return Ok(());
+        }
+        Err(reason)
+    }
+
+    /// Whether the constructor-like `key`, which none of the constructor-like `keys` is
+    /// syntactically, is apart from some of them only at hookless literals: its absence then
+    /// rests on sentence (a) of kk:t440-hookless-token-dv.
+    fn absent_only_by_hookless<'k>(
+        &self,
+        key: &Term,
+        mut keys: impl Iterator<Item = &'k Term>,
+    ) -> bool {
+        key.holds_hookless_literal()
+            && keys.any(|other| {
+                other.holds_hookless_literal()
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), key, other)
+                        .is_none()
+            })
+    }
+
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
         if let Some(old) = self.substitution.get(&variable) {
             if *old == term {
+                // One element at both bindings only where the literals denote at most one.
+                self.hookless_shared |= term.holds_hookless_literal();
                 return Ok(());
             }
             let old = old.clone();
             if old.attributes().constructor_like && term.attributes().constructor_like {
+                if (old.holds_hookless_literal() || term.holds_hookless_literal())
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
+                        .is_none()
+                {
+                    self.hookless_clash
+                        .get_or_insert(FailReason::VariableConflict(variable, old, term));
+                    return Ok(());
+                }
                 return Err(FailReason::VariableConflict(variable, old, term));
             }
             return self.defer(old, term);

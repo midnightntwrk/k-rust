@@ -1853,7 +1853,7 @@ endmodule
         let mut assembler =
             ConfigurationAssembler::new(&grammar, "P", "P", &artifacts.configuration_variables);
         assembler.program(&Sort::new("Pgm"), program).unwrap();
-        let ground = Printer::compact().print_pattern(&assembler.finish().unwrap());
+        let ground = Printer::compact().print_pattern(&assembler.finish().unwrap().pattern);
         let mut start = ground.replace("\\dv{SortInt{}}(\"777\")", "N:SortInt{}");
         for (operator, bound) in constraints {
             start = format!(

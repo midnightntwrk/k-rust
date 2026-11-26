@@ -141,7 +141,7 @@ fn compile(source: &str, programs: &[&str]) -> (String, Vec<Pattern>) {
                 &artifacts.configuration_variables,
             );
             assembler.program(&Sort::new("Pgm"), program).unwrap();
-            assembler.finish().unwrap()
+            assembler.finish().unwrap().pattern
         })
         .collect();
     (artifacts.definition_kore, initials)

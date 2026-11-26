@@ -108,7 +108,7 @@ fn initial(program: &str) -> Pattern {
         &artifacts.configuration_variables,
     );
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    assembler.finish().unwrap()
+    assembler.finish().unwrap().pattern
 }
 
 /// The initial configuration of `program(7)` with the argument made the variable `N`.

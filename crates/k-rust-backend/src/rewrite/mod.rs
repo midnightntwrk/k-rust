@@ -27,6 +27,7 @@ pub(crate) mod unread_cells;
 pub use unread_cells::{CandidateCell, CellReader, EquationKey, EquationTheory, RuleClause};
 mod work;
 
+pub(crate) use apply::reads_hookless_literal;
 use apply::{
     BooleanSplit, EqualitySplit, MapNotInKeysSplit, PartialRuleMatch, RuleAttempt, apply_rule,
 };

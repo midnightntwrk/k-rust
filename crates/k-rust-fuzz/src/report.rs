@@ -166,7 +166,15 @@ pub const REPORT_SCHEMA: &str = "krust-fuzz-report";
 /// (`end-not-data`) asks the same of an undefined step's configuration as of an end's, and the
 /// summary lists undefined steps among a side's ends. The serialized shape is unchanged; what a
 /// report says of such a case is not.
-pub const REPORT_VERSION: u32 = 16;
+///
+/// Version 17 (hookless literals, `kk:t440-hookless-token-dv`): a campaign's strict run stops,
+/// unjudged as `halt-open-point` naming `hookless-token-literal`, at a step whose outcome rests
+/// on what a domain value of a sort with no hook denotes (two such literals of different texts
+/// apart, a `Map` or `Set` key absent among them, a repeated one making a collection `\bottom`,
+/// `KEQUAL` of one with itself, a variable bound to a term holding one used more than once),
+/// where version 16 decided the step at `distinct-elements` without naming it. The serialized
+/// shape is unchanged; what a report says of such a case is not.
+pub const REPORT_VERSION: u32 = 17;
 
 /// How many hooks a reason or condition names at most ([`ReasonHooks`]); the rest are counted.
 pub const LISTED_HOOKS: usize = 8;

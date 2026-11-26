@@ -1325,6 +1325,11 @@ fn literal_collection(
         match fold_hooks(definition, key)? {
             Folded::Term(key) if matches!(key.kind(), TermKind::DomainValue { .. }) => {
                 if folded.contains(&key) {
+                    // A repeated hookless literal makes the collection `\bottom` only where it
+                    // denotes at most one element (kk:t440-hookless-token-dv, sentence (b)).
+                    if key.holds_hookless_literal() && crate::hookless::decides().is_none() {
+                        return Ok(None);
+                    }
                     return Ok(Some(DeferredDecision::Refuted));
                 }
                 folded.push(key);
@@ -1333,6 +1338,17 @@ fn literal_collection(
             // leaves the condition undecided.
             Folded::Term(_) | Folded::Bottom(_) => return Ok(None),
         }
+    }
+    // Pairwise different literals are pairwise apart, except hookless literals, which are apart
+    // only under kk:t440-hookless-token-dv's sentence (a) (and have an element under (b)).
+    if folded
+        .iter()
+        .filter(|key| key.holds_hookless_literal())
+        .nth(1)
+        .is_some()
+        && crate::hookless::decides().is_none()
+    {
+        return Ok(None);
     }
     Ok(Some(DeferredDecision::Established))
 }

@@ -31,6 +31,8 @@ mod framed_collection_owise;
 mod hook_open_points;
 #[path = "backend/hook_result_sorts.rs"]
 mod hook_result_sorts;
+#[path = "backend/hookless_literals.rs"]
+mod hookless_literals;
 #[path = "backend/issue_4114_overload.rs"]
 mod issue_4114_overload;
 #[path = "backend/left_side_key.rs"]

@@ -77,9 +77,18 @@ pub enum DomainKind {
     /// ([`crate::canonical_float_text`]): the hooks' text for binary32 and binary64, the exact
     /// decimal for every other format.
     Float,
-    /// Every other sort with domain values (an unhooked token sort, `Id`, an unhooked
-    /// `SortFloat`, ...): a text is its own value.
+    /// A sort declared with domain values and no hook (an unhooked token sort, `Id`,
+    /// `KConfigVar`, an unhooked `SortFloat`, ...): a text is its own value. What such a value
+    /// denotes, whether two of different texts are apart and whether each is one element, is the
+    /// open point of kk:t440-hookless-token-dv; a value built at this kind is marked, and a step
+    /// whose outcome rests on that point reads it (the backend's `hookless`). At a sort with
+    /// sort arguments it is outside that entry's scope and no text is read as a value of it
+    /// ([`crate::TextRejection::HooklessParametricSort`]).
     Token,
+    /// A sort declared with domain values and a hook krust does not know: a text is its own
+    /// value, as at [`Self::Token`], but such a value is not marked. Its denotation is the hook's
+    /// (kk:t405-hook-attribute D), outside kk:t440-hookless-token-dv.
+    UnknownHook,
 }
 
 impl DomainKind {
@@ -115,7 +124,8 @@ impl DomainKind {
                 MIntWidth::NoWidth => return None,
                 width => Self::MInt(width),
             },
-            _ => Self::Token,
+            Some(_) => Self::UnknownHook,
+            None => Self::Token,
         })
     }
 
@@ -126,7 +136,7 @@ impl DomainKind {
     pub fn identifies_texts(self) -> bool {
         match self {
             Self::Int | Self::MInt(_) | Self::Float => true,
-            Self::Bool | Self::String | Self::Bytes | Self::Token => false,
+            Self::Bool | Self::String | Self::Bytes | Self::Token | Self::UnknownHook => false,
         }
     }
 

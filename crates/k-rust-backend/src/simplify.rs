@@ -6507,7 +6507,11 @@ fn match_predicate(
         }
         MatchResult::Failed(_) => PredicateMatch::Failed,
         MatchResult::Undecided(UndecidedReason::SharedVariables(_)) => PredicateMatch::SharedNames,
-        MatchResult::Undecided(UndecidedReason::Subsorting(_) | UndecidedReason::OpenSorts(..))
+        MatchResult::Undecided(
+            UndecidedReason::Subsorting(_)
+            | UndecidedReason::OpenSorts(..)
+            | UndecidedReason::HooklessLiteral,
+        )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
     }
 }
@@ -7218,9 +7222,14 @@ fn set_membership_equations(
     };
     // `Term::set` keeps the elements in the order of `Term`, under which equal means identical.
     let identical = elements.search_by(|existing| existing.cmp(element)).is_ok();
+    // A constructor-like element holding a hookless literal may be one of the set's
+    // constructor-like elements under a reading of kk:t440-hookless-token-dv that does not state
+    // its sentence (a): every element is a candidate then, and the equations decide it.
     let candidates: Vec<&Term> = if identical {
         vec![element]
-    } else if element.attributes().constructor_like {
+    } else if element.attributes().constructor_like
+        && !(element.holds_hookless_literal() && elements.summary().extra.holds_hookless_key())
+    {
         elements.symbolic_keyed().collect()
     } else {
         elements.iter().collect()
@@ -9633,7 +9642,9 @@ fn root_builtin(
     // syntactically equal may still denote one element; that stays the definedness condition
     // `ceil_term` states for the node. A `ceil_free` collection has pairwise distinct
     // elements and keys, so only other collections are scanned.
-    if !term.attributes().ceil_free() && term.repeated_collection_key().is_some() {
+    if !term.attributes().ceil_free()
+        && let Some(repeated) = term.repeated_collection_key()
+    {
         // At a `SET.Set` sort other than the library's, whether the repeat has no value is open
         // (`SetSortKind`): the evaluation stops there, naming the point.
         if let TermKind::Set { definition, .. } = term.kind()
@@ -9644,6 +9655,22 @@ fn root_builtin(
                 term: term.clone(),
             }
             .into());
+        }
+        // A repeated key holding a hookless literal makes the collection `\bottom` only where
+        // the literal denotes at most one element (kk:t440-hookless-token-dv, sentence (b)):
+        // under a reading with two, the two bindings are of two elements.
+        if repeated.holds_hookless_literal() {
+            match crate::hookless::answer() {
+                crate::open_point::Answer::Read => {}
+                crate::open_point::Answer::Open => {
+                    return Err(SimplificationError::OpenPoint {
+                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                        term: term.clone(),
+                    }
+                    .into());
+                }
+                crate::open_point::Answer::Withhold => return Ok(ControlFlow::Continue(None)),
+            }
         }
         return Ok(ControlFlow::Break((
             Simplification::repeated_collection(term),
@@ -11744,6 +11771,9 @@ fn apply_literal_equation_instance(
     }
     match classify_equation_instance(rule, term, substitution, Bindings::Forced) {
         Instance::Usable(substitution) => {
+            if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
+                return attempt;
+            }
             let condition = Condition::new(
                 equalities
                     .into_iter()
@@ -12094,6 +12124,9 @@ fn apply_equation_instance(
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>> {
+    if let Some(attempt) = hookless_equation_attempt(rule, term, &substitution) {
+        return attempt;
+    }
     let instance = equation_instance(definition, rule, term, substitution)?;
     apply_prepared_equation_instance(
         definition,
@@ -12105,6 +12138,33 @@ fn apply_equation_instance(
         active_conditions,
         solver,
     )
+}
+
+/// The attempt of the equation `rule` at `term` under `substitution` where the instance rests on
+/// what a hookless literal denotes beyond the subject's premise
+/// (`rewrite::reads_hookless_literal`: it writes one, or uses a variable bound to a term holding
+/// one more than once), and the evaluation takes no reading of kk:t440-hookless-token-dv there:
+/// a strict run stops, naming the point, and work no run answers with leaves the attempt
+/// undecided. `None` where the instance goes on, recorded in a default-mode run.
+fn hookless_equation_attempt(
+    rule: &RewriteRule,
+    term: &Term,
+    substitution: &Substitution,
+) -> Option<SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>>> {
+    if !crate::rewrite::reads_hookless_literal(rule, substitution) {
+        return None;
+    }
+    match crate::hookless::answer() {
+        crate::open_point::Answer::Read => None,
+        crate::open_point::Answer::Open => Some(Err(SimplificationError::OpenPoint {
+            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            term: term.clone(),
+        }
+        .into())),
+        crate::open_point::Answer::Withhold => Some(Ok(EquationAttempt::Indeterminate(
+            ConditionIndeterminacy::ImplicationIndeterminate,
+        ))),
+    }
 }
 
 /// The instance of `rule` at `term` under `substitution` ([`apply_equation_instance`]). Out of

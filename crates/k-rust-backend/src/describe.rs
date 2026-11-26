@@ -570,6 +570,10 @@ impl Display for UndecidedReason {
                 compact_term(pattern),
                 compact_term(subject)
             ),
+            Self::HooklessLiteral => formatter.write_str(
+                "the match rests on what a domain value of a sort with no hook denotes \
+                 (hookless-token-literal), and no reading of it was taken",
+            ),
         }
     }
 }

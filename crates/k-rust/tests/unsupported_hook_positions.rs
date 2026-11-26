@@ -226,7 +226,7 @@ fn assert_each_case_listed(position: Position) {
         assembler
             .program(&Sort::new("Pgm"), &format!("go({index})"))
             .unwrap();
-        let initial = assembler.finish().unwrap();
+        let initial = assembler.finish().unwrap().pattern;
         for modality in [
             ResultModalityOutput::PathSet,
             ResultModalityOutput::StateSet,
@@ -392,7 +392,7 @@ endmodule
         let result = backend
             .execute_kore(ExecuteRequest {
                 strategy: ExecutionStrategy::All,
-                ..ExecuteRequest::new(assembler.finish().unwrap())
+                ..ExecuteRequest::new(assembler.finish().unwrap().pattern)
             })
             .unwrap_or_else(|error| panic!("{program}: {error}"));
         let entries = result

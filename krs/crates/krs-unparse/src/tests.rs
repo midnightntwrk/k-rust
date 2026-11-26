@@ -82,7 +82,10 @@ impl Fixture {
         assembler
             .program(&start, &data(&format!("{name}.pgm")))
             .expect("the program parses");
-        let initial = assembler.finish().expect("the configuration assembles");
+        let initial = assembler
+            .finish()
+            .expect("the configuration assembles")
+            .pattern;
         let grammar_definition = grammar.resolved();
         let parser = ProgramParser::from_resolved(grammar_definition, &format!("{main}-SYNTAX"))
             .expect("program parser");

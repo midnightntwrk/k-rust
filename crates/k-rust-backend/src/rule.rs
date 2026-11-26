@@ -469,6 +469,14 @@ pub struct ComputedRuleAttributes {
     /// left-hand side matches a subject does not depend on any literal's element, so a proof
     /// route decides a failed match before it stops the attempt. Set with `open_literals`.
     pub open_literal_in_lhs: bool,
+    /// The variables an instance of the rule uses more than once outside its left side
+    /// (`crate::hookless::repeated_variables`): a step binding one to a term holding a hookless
+    /// literal reads kk:t440-hookless-token-dv there. Set when the definition is loaded.
+    pub hookless_repeated: BTreeSet<Variable>,
+    /// Whether the rule's right-hand side or `ensures` writes a hookless literal its left side
+    /// does not hold (`crate::hookless::writes_literal`): a step of it reads
+    /// kk:t440-hookless-token-dv there. Set when the definition is loaded.
+    pub writes_hookless_literal: bool,
     /// For a function or simplification equation, what the arguments of its left-hand side
     /// state about the roots of a matching subject's arguments
     /// (`matching::LeftSideKey`): the term scan does not attempt the equation on a subject the
@@ -2620,6 +2628,10 @@ pub fn internalize_axiom(
                 rule.computed_attributes.open_literals = Arc::clone(&open_literals);
                 rule.computed_attributes.open_literal_in_lhs = !open_literals.is_empty()
                     && crate::literal::may_hold_open_literal(definition, &rule.lhs);
+                rule.computed_attributes.hookless_repeated =
+                    crate::hookless::repeated_variables(rule);
+                rule.computed_attributes.writes_hookless_literal =
+                    crate::hookless::writes_literal(rule);
             }
             InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
         }
@@ -4982,6 +4994,8 @@ where
             association_open: computed.association_open,
             open_literals: Arc::clone(&computed.open_literals),
             open_literal_in_lhs: computed.open_literal_in_lhs,
+            hookless_repeated: rename_set(&computed.hookless_repeated),
+            writes_hookless_literal: computed.writes_hookless_literal,
             // The key reads the left-hand side's symbols and sorts, none of its variables.
             left_side_key: computed.left_side_key.clone(),
             lhs_alias_variables: LhsAliasCell::default(),

@@ -153,7 +153,7 @@ fn every_input_is_parsed_expanded_injected_and_converted_by_its_own_grammar() {
     assembler.bind("NAME", "\"abc\"").unwrap();
     assembler.bind("ANY", "done").unwrap();
     assembler.bind("STDIN", "\"text\"").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
 
     let entries = [
         // The program is parsed with the syntax module.
@@ -221,7 +221,7 @@ fn stream_defaults_follow_explicit_bindings_and_read_input_only_when_used() {
             Ok::<_, ConfigurationError>(b"from input".to_vec())
         })
         .unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     let state = rendered.find("\"$STATE\"").unwrap();
     let stdin = rendered.find("\"$STDIN\"").unwrap();
     assert!(state < stdin, "{rendered}");
@@ -238,7 +238,7 @@ fn stream_defaults_follow_explicit_bindings_and_read_input_only_when_used() {
             panic!("input read although $STDIN is bound")
         })
         .unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert!(
         rendered.contains(r#"\dv{SortString{}}("text")"#),
         "{rendered}"
@@ -370,11 +370,11 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assert_eq!(
-        render(&assembler.finish().unwrap()),
+        render(&assembler.finish().unwrap().pattern),
         "LblinitGeneratedTopCell{}()"
     );
     assembler.program(&Sort::new("State"), "ready").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert_eq!(rendered, "LblinitGeneratedTopCell{}()");
     assert!(!compiled.kore.contains("Lbl\'Hash\'KConfigValue"));
 }
@@ -446,7 +446,7 @@ endmodule
         assembler.program(&Sort::new("Foo"), "undef").unwrap();
         assembler.bind("X", "undef").unwrap();
         assembler.bind("Y", "undef").unwrap();
-        render(&assembler.finish().unwrap())
+        render(&assembler.finish().unwrap().pattern)
     };
     let mut reused = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     let first = build(&mut reused);
@@ -491,7 +491,7 @@ endmodule
         assembler.program(&Sort::new("Foo"), program)?;
         assembler.bind("X", "undef")?;
         assembler.bind("Y", "box(undef)")?;
-        assembler.finish().map(|pattern| render(&pattern))
+        assembler.finish().map(|start| render(&start.pattern))
     };
     let programs = ["undef", "box(box(undef))", "foo", "box(foo)"];
     let fresh: Vec<String> = programs
@@ -633,7 +633,7 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("Int"), "undef()").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert!(
         rendered.contains(&entry(
             "PGM",
@@ -658,7 +658,7 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("K"), "undef()").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert!(
         rendered.contains(&entry("PGM", "Lblundef{SortKItem{}}()")),
         "{rendered}"
@@ -814,7 +814,7 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("K"), "m()").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert!(
         rendered.contains(&entry("PGM", "inj{SortFoo{}, SortKItem{}}(Lbla{}())")),
         "{rendered}"
@@ -838,7 +838,7 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("K"), "m()").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert!(
         rendered.contains(&entry("PGM", "inj{SortFoo{}, SortKItem{}}(Lbla{}())")),
         "{rendered}"
@@ -862,7 +862,7 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("KItem"), "id(a)").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     assert!(
         rendered.contains(&entry("PGM", "inj{SortFoo{}, SortKItem{}}(Lblb{}())")),
         "{rendered}"
@@ -890,7 +890,7 @@ endmodule
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("KItem"), "m(c())").unwrap();
     assembler.bind("X", "m(c())").unwrap();
-    let rendered = render(&assembler.finish().unwrap());
+    let rendered = render(&assembler.finish().unwrap().pattern);
     for name in ["PGM", "X"] {
         assert!(
             rendered.contains(&entry(name, "inj{SortFoo{}, SortKItem{}}(Lbla{}())")),
@@ -917,7 +917,7 @@ fn fu24_program_start_synonym_uses_the_denoted_instantiation_position() {
         let mut assembler =
             ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
         assembler.program(&Sort::new(sort), "a").unwrap();
-        assembler.finish().unwrap()
+        assembler.finish().unwrap().pattern
     };
     assert_eq!(assemble("A"), assemble("S"));
 }
@@ -947,12 +947,12 @@ endmodule
     assembler
         .program(&Sort::new("K"), r#"#log("hello from K")"#)
         .unwrap();
-    let initial = assembler.finish().unwrap();
+    let start = assembler.finish().unwrap();
     let theory = parse_definition(&compiled.kore).unwrap();
     let backend = BackendDefinition::internalize(&theory, "MAIN").unwrap();
     // Checked admission requires every injection to follow the emitted theory's subsort paths.
     let input = backend
-        .admit_unverified(&initial, &[])
+        .admit_unverified(&admitted(&backend, &start), &[])
         .internalize_term()
         .expect("checked initial configuration must have only licensed injections");
     let evaluated = simplify(&backend, &input, SimplificationOptions::default())
@@ -1013,11 +1013,11 @@ endmodule
     let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
     let mut assembler = ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
     assembler.program(&Sort::new("Int"), "0").unwrap();
-    let initial = assembler.finish().unwrap();
+    let start = assembler.finish().unwrap();
     let theory = parse_definition(&compiled.kore).unwrap();
     let backend = BackendDefinition::internalize(&theory, "MAIN").unwrap();
     let input = backend
-        .admit_unverified(&initial, &[])
+        .admit_unverified(&admitted(&backend, &start), &[])
         .internalize_term()
         .unwrap();
     let evaluated = simplify(&backend, &input, SimplificationOptions::default())
@@ -1065,7 +1065,7 @@ endmodule
         Err(ConfigurationError::Program(_))
     ));
     assert_eq!(
-        render(&assembler.finish().unwrap()),
+        render(&assembler.finish().unwrap().pattern),
         "LblinitGeneratedTopCell{}()"
     );
 }
@@ -1121,11 +1121,16 @@ endmodule
             ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
         assembler.program(&Sort::new(start), text).unwrap();
         assembler.bind("X", text).unwrap();
-        let initial = assembler.finish().unwrap();
+        let start = assembler.finish().unwrap();
         #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
-        k_rust::kompile::assert_frontend_pattern(&theory, "MAIN", &initial, "PGM and X K payloads");
+        k_rust::kompile::assert_frontend_pattern(
+            &theory,
+            "MAIN",
+            &start.pattern,
+            "PGM and X K payloads",
+        );
         let input = backend
-            .admit_unverified(&initial, &[])
+            .admit_unverified(&admitted(&backend, &start), &[])
             .internalize_term()
             .unwrap();
         let evaluated = simplify(&backend, &input, SimplificationOptions::default())
@@ -1181,9 +1186,9 @@ endmodule
             Ok(b"buffered input".to_vec())
         })
         .unwrap();
-    let initial = assembler.finish().unwrap();
+    let start = assembler.finish().unwrap();
     let input = backend
-        .admit_unverified(&initial, &[])
+        .admit_unverified(&admitted(&backend, &start), &[])
         .internalize_term()
         .unwrap();
     let evaluated = simplify(&backend, &input, SimplificationOptions::default())
@@ -1272,7 +1277,7 @@ endmodule
         assert!(assembler.bind("X", "m").is_err(), "{invalid}");
         assembler.program(&Sort::new("P"), "a").unwrap();
         assembler.bind("X", "a").unwrap();
-        let rendered = render(&assembler.finish().unwrap());
+        let rendered = render(&assembler.finish().unwrap().pattern);
         for name in ["PGM", "X"] {
             assert!(
                 rendered.contains(&entry(name, "inj{SortP{}, SortKItem{}}(Lbla{}())")),
@@ -1335,7 +1340,7 @@ endmodule
             let mut assembler =
                 ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
             assembler.program(&Sort::new("KItem"), &program).unwrap();
-            assembler.finish().unwrap()
+            assembler.finish().unwrap().pattern
         })
         .expect("the assembler should spawn")
         .join()
@@ -1384,8 +1389,8 @@ fn a_term_bound_without_the_parser_is_expanded_and_typed_as_its_text_is() {
         .bind_term("STDIN", token("\"text\"", "String"))
         .unwrap();
     assert_eq!(
-        render(&from_terms.finish().unwrap()),
-        render(&from_text.finish().unwrap())
+        render(&from_terms.finish().unwrap().pattern),
+        render(&from_text.finish().unwrap().pattern)
     );
 }
 
@@ -1458,13 +1463,17 @@ endmodule
     for program in ["foo", "box(bar)", "bar", "barMacro", "box(barMacro)"] {
         let mut text = new();
         text.program(&Sort::new("Foo"), program).unwrap();
-        let expected = render(&text.finish().unwrap());
+        let expected = render(&text.finish().unwrap().pattern);
         let kore = new()
             .program_kore(&Sort::new("Foo"), program, file)
             .unwrap();
         let mut bound = new();
         bound.program_pattern(kore).unwrap();
-        assert_eq!(render(&bound.finish().unwrap()), expected, "{program}");
+        assert_eq!(
+            render(&bound.finish().unwrap().pattern),
+            expected,
+            "{program}"
+        );
     }
     // The KORE is at the sort the program is read at, injected from the sort its typing gives it.
     let at = |sort: &str, program: &str| {
@@ -1483,4 +1492,21 @@ endmodule
         reader.finish(),
         Err(ConfigurationError::Missing { .. })
     ));
+}
+
+/// The start a run of `backend` begins at: the admission of `start`, the constructor pattern of
+/// the initializers with each configuration variable's value in place of its lookup
+/// (`KompiledStart::admit`). Simplifying the assembled application outside a run would compare the
+/// configuration map's keys, hookless literals of `KConfigVar`, and withhold that comparison.
+fn admitted(
+    backend: &k_rust::k_rust_backend::definition::BackendDefinition,
+    start: &k_rust::kompile::KompiledStart,
+) -> k_rust::kore::ast::Pattern {
+    start
+        .admit(
+            backend,
+            k_rust::k_rust_backend::open_point::ReadingMode::Default,
+        )
+        .expect("the start admits")
+        .pattern
 }

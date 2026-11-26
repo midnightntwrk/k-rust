@@ -3289,7 +3289,14 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
         right.sort(),
         "values_differ compares operands of one sort: {left:?} and {right:?}"
     );
-    (left.attributes().constructor_like && right.attributes().constructor_like && left != right)
+    // Two different constructor-like terms holding a hookless literal may differ only there,
+    // where they are apart under kk:t440-hookless-token-dv's sentence (a) alone: the apartness
+    // search decides them, reading the point where no other pair does.
+    (left.attributes().constructor_like
+        && right.attributes().constructor_like
+        && left != right
+        && !left.holds_hookless_literal()
+        && !right.holds_hookless_literal())
         || crate::definedness::terms_apart(sorts, left, right).is_some()
 }
 
@@ -3303,6 +3310,9 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// fixed root too: different roots are different values, and two applications of one
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
+    if left.holds_hookless_literal() || right.holds_hookless_literal() {
+        return evaluate_hookless_equality(left, right, sort_graph);
+    }
     if left.attributes().constructor_like && right.attributes().constructor_like {
         return Some(left == right);
     }
@@ -3312,6 +3322,103 @@ fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
         return Some(false);
     }
     evaluate_equality_by_roots(left, right, sort_graph)
+}
+
+/// [`evaluate_equality`] of operands one of which holds a hookless literal. A pair of literals of
+/// different texts makes the operands different values only under kk:t440-hookless-token-dv's
+/// sentence (a), and a literal equal to itself is one value only where it denotes at most one
+/// element (sentence (b)): `false` needs the first where no other pair separates the operands,
+/// `true` the second where the operands are equal through a literal. Each reads the point
+/// ([`crate::hookless`]); a pair that decides in every reading decides first.
+fn evaluate_hookless_equality(
+    left: &Term,
+    right: &Term,
+    sort_graph: Option<&SortGraph>,
+) -> Option<bool> {
+    if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
+        return Some(false);
+    }
+    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
+    match (equal, hookless) {
+        (Some(equal), false) => Some(equal),
+        (Some(_), true) | (None, true) => crate::hookless::decides().and(equal),
+        (None, false) => None,
+    }
+}
+
+/// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
+/// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
+fn hookless_equality_by_roots(
+    left: &Term,
+    right: &Term,
+    sort_graph: Option<&SortGraph>,
+) -> (Option<bool>, bool) {
+    fn fixed(term: &Term) -> Option<Fixed<'_>> {
+        match classify_value(term, &mut NoEvidence) {
+            Head::Fixed(fixed) => Some(fixed),
+            Head::Open(_) | Head::Residual => None,
+        }
+    }
+    let mut undecided = false;
+    let mut differ_at_hookless = false;
+    let mut equal_at_hookless = false;
+    let mut pending = vec![(left.clone(), right.clone())];
+    while let Some((left, right)) = pending.pop() {
+        let hookless = left.holds_hookless_literal() || right.holds_hookless_literal();
+        if left == right {
+            equal_at_hookless |= hookless;
+            continue;
+        }
+        if !hookless && left.attributes().constructor_like && right.attributes().constructor_like {
+            return (Some(false), false);
+        }
+        if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
+            match compare_roots(left_root, right_root) {
+                RootComparison::Distinct(_) | RootComparison::ArityMismatch
+                    if left_root.root() == FixedRoot::FreeConstructor
+                        || right_root.root() == FixedRoot::FreeConstructor =>
+                {
+                    return (Some(false), false);
+                }
+                RootComparison::SameApplication(same)
+                    if left_root.root() == FixedRoot::FreeConstructor =>
+                {
+                    pending.extend(
+                        same.pairs()
+                            .map(|(left, right)| (left.clone(), right.clone())),
+                    );
+                    continue;
+                }
+                RootComparison::DomainValues => {
+                    // Different texts of one sort: hookless literals here, since a pair of other
+                    // literals was apart above.
+                    differ_at_hookless = true;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        match (left.kind(), right.kind()) {
+            (TermKind::Injection { .. }, TermKind::Injection { .. }) => {
+                match match_injection_equality(sort_graph, &left, &right) {
+                    Some(
+                        InjectionEquality::Direct(left, right)
+                        | InjectionEquality::Split(left, right),
+                    ) => pending.push((left, right)),
+                    Some(InjectionEquality::Distinct) => return (Some(false), false),
+                    Some(InjectionEquality::Unknown) | None => undecided = true,
+                }
+            }
+            _ => undecided = true,
+        }
+    }
+    if differ_at_hookless {
+        (Some(false), true)
+    } else if undecided {
+        (None, false)
+    } else {
+        (Some(true), equal_at_hookless)
+    }
 }
 
 /// Compare operands after the shared apartness walk found no separation.

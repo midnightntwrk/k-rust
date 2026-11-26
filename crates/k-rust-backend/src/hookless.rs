@@ -1,0 +1,176 @@
+//! Hookless literals: the parameter `hookless-token-literal` (kk:t440-hookless-token-dv,
+//! `crate::open_point`).
+//!
+//! A domain value of a sort declared with `hasDomainValues{}()`, no `hook{}()` and no sort
+//! argument (an unhooked token sort, `Id`, `KConfigVar`) is built at the kind
+//! [`DomainKind::Token`](crate::term::DomainKind::Token) and marked
+//! ([`Term::holds_hookless_literal`](crate::term::Term::holds_hookless_literal)). The written
+//! text states nothing of what such a value denotes ([ruling] (2) of the entry); its readings
+//! differ on two sentences:
+//!
+//! - (a) two such values of different decoded strings share no element;
+//! - (b) each such value is exactly one element, which splits into "has an element" and
+//!   "at most one element".
+//!
+//! The mark is a shape fact, as `constructor_like` is: no attribute answers the point. A step that
+//! concludes something from a hookless literal answers it where it concludes, through [`answer`]:
+//!
+//! - (a): two literals of different texts are apart (`Term::apart_with`, which tries every
+//!   reading-free pair first), a match or a unification fails at them, a hook finds a key absent,
+//!   `KEQUAL` is `false`.
+//! - at most one element: a collection with the literal as a key twice is `\bottom`, `KEQUAL` of
+//!   a literal with itself is `true`, a found key is updated or removed in place, a variable bound
+//!   to a term holding a literal is used more than once.
+//! - has an element: covered for the literals of a run's start by the request's premise; a
+//!   literal a rule or an equation writes in its right side needs it at that step.
+//!
+//! In default mode the step takes the registry default, `distinct-elements` (sentences (a) and
+//! (b)), records it, and decides as k-rust always did. A strict run stops there, taking no reading
+//! (the `open(hookless-token-literal)` halt), and work no run answers with (a load analysis, a
+//! `Proof` judgement, a probe) leaves the decision undecided.
+
+use crate::open_point::{self, Answer, DISTINCT_ELEMENTS, OpenPoint, ParameterReading};
+
+/// The reading a default-mode run takes of every hookless literal: `distinct-elements`, the
+/// registry default.
+fn distinct_elements() -> ParameterReading {
+    ParameterReading::of(OpenPoint::HOOKLESS_TOKEN_LITERAL, DISTINCT_ELEMENTS)
+}
+
+/// How work answers where what it decides rests on what a hookless literal denotes ([`Answer`]).
+pub(crate) fn answer() -> Answer {
+    open_point::answer(OpenPoint::HOOKLESS_TOKEN_LITERAL, &[distinct_elements()])
+}
+
+/// Evidence that the work took the reading `distinct-elements` here: minted only by [`decides`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Read(());
+
+/// The evidence of a reading where the work takes one ([`answer`] is [`Answer::Read`]); `None`
+/// where it stops there or withholds the decision, which the caller then leaves undecided.
+pub(crate) fn decides() -> Option<Read> {
+    (answer() == Answer::Read).then_some(Read(()))
+}
+
+/// The variables of `rule` that one of its instances uses more than once outside its left side:
+/// in two of its `requires`, a right-hand side alternative and the `ensures` that go with it, or
+/// twice in one of them. A step that binds such a variable to a term holding a hookless literal
+/// and uses both copies reads both as one element, which they are only where the literal denotes
+/// at most one (kk:t440-hookless-token-dv, sentence (b)); a left side that binds a variable twice
+/// is the matcher's (`matching`).
+pub(crate) fn repeated_variables(
+    rule: &crate::rule::RewriteRule,
+) -> std::collections::BTreeSet<crate::term::Variable> {
+    use std::collections::BTreeMap;
+    let mut base = BTreeMap::<crate::term::Variable, usize>::new();
+    for predicate in rule.requires.iter().chain(rule.ensures.iter()) {
+        count_predicate(predicate, &mut base);
+    }
+    let alternatives: Vec<(Vec<&crate::term::Term>, Vec<&crate::rule::Predicate>)> = match &rule.rhs
+    {
+        crate::rule::RuleRhs::Term(term) => vec![(vec![term], Vec::new())],
+        crate::rule::RuleRhs::Disjunction(alternatives) => alternatives
+            .iter()
+            .map(|alternative| {
+                (
+                    vec![&alternative.term],
+                    alternative.ensures.iter().collect(),
+                )
+            })
+            .collect(),
+        crate::rule::RuleRhs::Predicates(predicates) => {
+            vec![(Vec::new(), predicates.iter().collect())]
+        }
+        crate::rule::RuleRhs::Top | crate::rule::RuleRhs::Bottom => vec![(Vec::new(), Vec::new())],
+    };
+    let mut repeated = std::collections::BTreeSet::new();
+    for (terms, predicates) in alternatives {
+        let mut counts = base.clone();
+        for term in terms {
+            count_term(term, &mut counts);
+        }
+        for predicate in predicates {
+            count_predicate(predicate, &mut counts);
+        }
+        repeated.extend(
+            counts
+                .into_iter()
+                .filter(|(_, count)| *count > 1)
+                .map(|(variable, _)| variable),
+        );
+    }
+    repeated
+}
+
+fn count_predicate(
+    predicate: &crate::rule::Predicate,
+    counts: &mut std::collections::BTreeMap<crate::term::Variable, usize>,
+) {
+    predicate.visit_terms(&mut |term| count_term(term, counts));
+}
+
+fn count_term(
+    term: &crate::term::Term,
+    counts: &mut std::collections::BTreeMap<crate::term::Variable, usize>,
+) {
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if term.attributes().variables.is_empty() {
+            continue;
+        }
+        if let crate::term::TermKind::Variable(variable) = term.kind() {
+            *counts.entry(variable.clone()).or_default() += 1;
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+}
+
+/// Whether a right-hand side or an `ensures` of `rule` writes a hookless literal its left side
+/// does not hold: a step of the rule then states that literal's definedness, which it has only
+/// where the literal denotes an element (kk:t440-hookless-token-dv, sentence (b)). A literal of
+/// the left side matched one of the subject, which the subject's own premise covers.
+pub(crate) fn writes_literal(rule: &crate::rule::RewriteRule) -> bool {
+    let mut held = std::collections::BTreeSet::new();
+    literals(&rule.lhs, &mut |literal| {
+        held.insert(literal.clone());
+    });
+    let mut written = false;
+    let mut visit = |term: &crate::term::Term| {
+        literals(term, &mut |literal| written |= !held.contains(literal));
+    };
+    match &rule.rhs {
+        crate::rule::RuleRhs::Term(term) => visit(term),
+        crate::rule::RuleRhs::Disjunction(alternatives) => {
+            for alternative in alternatives {
+                visit(&alternative.term);
+                for predicate in alternative.ensures.iter() {
+                    predicate.visit_terms(&mut visit);
+                }
+            }
+        }
+        crate::rule::RuleRhs::Predicates(predicates) => {
+            for predicate in predicates {
+                predicate.visit_terms(&mut visit);
+            }
+        }
+        crate::rule::RuleRhs::Top | crate::rule::RuleRhs::Bottom => {}
+    }
+    for predicate in rule.ensures.iter() {
+        predicate.visit_terms(&mut visit);
+    }
+    written
+}
+
+/// Call `found` on each hookless literal of `term`.
+fn literals(term: &crate::term::Term, found: &mut impl FnMut(&crate::term::Term)) {
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if !term.holds_hookless_literal() {
+            continue;
+        }
+        if matches!(term.kind(), crate::term::TermKind::DomainValue { .. }) {
+            found(term);
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+}

@@ -711,6 +711,13 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
         ),
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::And(..) => false,
+        // A hookless literal denotes at most one element only under kk:t440-hookless-token-dv's
+        // sentence (b): the caller that concludes so reads the point here ([`crate::hookless`]);
+        // the load, a probe or a proof judgement withholds it, and takes the literal as a
+        // pattern that may denote several elements.
+        TermKind::DomainValue { .. } if term.holds_hookless_literal() => {
+            crate::hookless::decides().is_some()
+        }
         TermKind::DomainValue { .. }
         | TermKind::Injection { .. }
         | TermKind::Map { .. }
@@ -746,6 +753,7 @@ pub(crate) fn is_functional_pattern(term: &Term) -> bool {
             elements.iter().all(is_functional_pattern)
                 && rest.as_ref().is_none_or(is_functional_pattern)
         }
+        // A hookless literal was answered by `functional_pattern_node` above.
         TermKind::DomainValue { .. } => true,
         // An element variable denotes one element; a set variable denotes an arbitrary pattern.
         TermKind::Variable(_) => true,
@@ -807,8 +815,16 @@ pub(super) fn recover_symbolic_map_key_matches(
             else {
                 return None;
             };
+            // Pairing constructor-like pattern keys with the subject's variable keys alone reads
+            // the subject's constructor-like keys as different values from them, which keys
+            // holding hookless literals are only under kk:t440-hookless-token-dv's sentence (a):
+            // such a pair is not recovered here.
             if pattern_definition != subject_definition
                 || pattern_entries.is_empty()
+                || (subject_entries.summary().extra.holds_hookless_key()
+                    && pattern_entries
+                        .iter()
+                        .any(|(key, _)| key.holds_hookless_literal()))
                 || !pattern_entries.iter().all(|(key, _)| {
                     key.attributes().constructor_like
                         || (!key.attributes().variables.is_empty()

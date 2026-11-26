@@ -754,7 +754,10 @@ fn initial_states(
                     Ok::<_, k_rust::kompile::ConfigurationError>(Vec::new())
                 })
                 .map_err(|error| error.to_string())?;
-            assembler.finish().map_err(|error| error.to_string())
+            assembler
+                .finish()
+                .map(|start| start.pattern)
+                .map_err(|error| error.to_string())
         })
         .collect()
 }

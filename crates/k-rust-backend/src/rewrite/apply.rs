@@ -890,6 +890,18 @@ fn apply_rule_phases(
             },
         )));
     }
+    // A step that writes a hookless literal states its definedness, and one that uses a
+    // variable bound to a term holding one more than once reads both copies as one element:
+    // both rest on kk:t440-hookless-token-dv's sentence (b), read here, once the left-hand side
+    // matched (`crate::hookless`).
+    if reads_hookless_literal(context.rule, &substitution) && crate::hookless::decides().is_none() {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::OpenPoint {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            },
+        )));
+    }
     let (substitution, conditions) = configuration_bindings(
         context,
         substitution,
@@ -928,6 +940,22 @@ fn apply_rule_phases(
         unclear_requires,
         applicability,
     )
+}
+
+/// Whether a step of `rule` under `substitution` rests on what a hookless literal denotes beyond
+/// the subject's premise: the rule writes one its left-hand side does not hold, or binds a
+/// variable it uses more than once outside its left-hand side to a term holding one.
+pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitution) -> bool {
+    rule.computed_attributes.writes_hookless_literal
+        || rule
+            .computed_attributes
+            .hookless_repeated
+            .iter()
+            .any(|variable| {
+                substitution
+                    .get(variable)
+                    .is_some_and(Term::holds_hookless_literal)
+            })
 }
 
 /// Re-enter the attempt with a partial match, the recursion of the invariant above.

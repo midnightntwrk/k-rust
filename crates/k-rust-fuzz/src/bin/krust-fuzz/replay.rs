@@ -67,6 +67,16 @@ const UNDEFINED_ENDS_CHANGE: &str = concat!(
     "of this build; run the campaign again for a witness of this build)",
 );
 
+/// Why a version-16 report is not replayed (hookless literals): appended to its refusal. That
+/// version decided a step resting on what a domain value of a sort with no hook denotes at
+/// `distinct-elements`, where a strict run now stops there (`halt-open-point`).
+const HOOKLESS_CHANGE: &str = concat!(
+    " (since version 17 a strict run stops at a step resting on what a domain value of a sort ",
+    "with no hook denotes (`hookless-token-literal`), where version 16 decided it at ",
+    "`distinct-elements`; so a witness of version 16 need not be one of this build; run the ",
+    "campaign again for a witness of this build)",
+);
+
 /// What a change of `identity.fuzz-revision` means (FZ-REPLAY-WHOLE fix round), appended to its
 /// mismatch: the revision digests the sources byte for byte.
 const FUZZ_REVISION_MISMATCH: &str = concat!(
@@ -162,6 +172,7 @@ impl WitnessFile {
                     (true, ..9) => MODALITY_CHANGE,
                     (true, 9) => SOURCE_NAMES_CHANGE,
                     (true, 10..=15) => UNDEFINED_ENDS_CHANGE,
+                    (true, 16) => HOOKLESS_CHANGE,
                     _ => "",
                 }
             ));

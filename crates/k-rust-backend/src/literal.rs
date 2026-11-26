@@ -54,7 +54,8 @@ pub fn open(kind: DomainKind, text: &str) -> bool {
         | DomainKind::Bool
         | DomainKind::String
         | DomainKind::Bytes
-        | DomainKind::Token => false,
+        | DomainKind::Token
+        | DomainKind::UnknownHook => false,
     }
 }
 
@@ -116,6 +117,7 @@ fn may_be_open(definition: &BackendDefinition, term: &Term) -> bool {
                 | DomainKind::String
                 | DomainKind::Bytes
                 | DomainKind::Token
+                | DomainKind::UnknownHook
         )
     ))
 }

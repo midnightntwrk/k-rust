@@ -159,6 +159,14 @@ impl OpenPoint {
         parameter: "replaceat-empty-off-range",
     };
 
+    /// kk:t440-hookless-token-dv: what a domain value of a sort declared with
+    /// `hasDomainValues{}()`, no `hook{}()` and no sort parameter denotes: whether two of
+    /// different texts are apart ((a)) and whether each is exactly one element ((b)). A step
+    /// whose outcome rests on either reads it (`crate::hookless`).
+    pub const HOOKLESS_TOKEN_LITERAL: Self = Self {
+        parameter: "hookless-token-literal",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -231,6 +239,17 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 /// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
 /// modulo 2^N, whatever its magnitude or sign.
 pub(crate) const RESIDUE: &str = "residue";
+/// kk:t440-hookless-token-dv's reading `distinct-elements`: each domain value of a hookless sort
+/// is one element, and two of different decoded strings are different elements.
+pub(crate) const DISTINCT_ELEMENTS: &str = "distinct-elements";
+/// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
+/// what the equation of the counter cell's initializer states, reached through the equation of
+/// the symbol `topCellInitializer` names. A start that writes that content itself (the
+/// constructor start of a kompiled definition) has taken this reading there.
+pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading = ParameterReading {
+    parameter: "start-counter",
+    reading: "initializer-value",
+};
 /// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";

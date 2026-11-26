@@ -61,7 +61,7 @@ fn compile(source: &str, program: &str) -> (String, Pattern) {
     let mut assembler =
         ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &artifacts.configuration_variables);
     assembler.program(&Sort::new("Pgm"), program).unwrap();
-    (artifacts.definition_kore, assembler.finish().unwrap())
+    (artifacts.definition_kore, assembler.finish().unwrap().pattern)
 }
 
 fn backend(kore: &str) -> Backend {

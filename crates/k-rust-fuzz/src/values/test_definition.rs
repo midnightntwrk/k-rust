@@ -81,7 +81,10 @@ impl TestDefinition {
                 .bind(name, text)
                 .map_err(|error| format!("${name} = {text}: {error:?}"))?;
         }
-        assembler.finish().map_err(|error| format!("{error:?}"))
+        assembler
+            .finish()
+            .map(|start| start.pattern)
+            .map_err(|error| format!("{error:?}"))
     }
 }
 

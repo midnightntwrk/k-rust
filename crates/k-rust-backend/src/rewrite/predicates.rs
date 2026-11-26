@@ -689,8 +689,14 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         Predicate::False => Truth::False,
         Predicate::Term(term) => bool_term_truth(term),
         Predicate::Equals(left, right) if left == right => Truth::True,
+        // Two different constructor-like terms holding no hookless literal denote different
+        // values; with one, they are apart only under kk:t440-hookless-token-dv's sentence (a),
+        // which the apartness search reads where no other pair separates them.
         Predicate::Equals(left, right)
-            if (left.attributes().constructor_like && right.attributes().constructor_like)
+            if (left.attributes().constructor_like
+                && right.attributes().constructor_like
+                && !left.holds_hookless_literal()
+                && !right.holds_hookless_literal())
                 || left.structurally_distinct_after_normalization(right) =>
         {
             Truth::False
@@ -717,7 +723,13 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
             (Truth::True, Truth::False) | (Truth::False, Truth::True) => Truth::False,
             _ => Truth::Unknown,
         },
-        Predicate::Ceil(term) | Predicate::Defined(term) if term.attributes().constructor_like => {
+        // A constructor-like term is defined, except where it holds a collection whose keys are
+        // apart only under kk:t440-hookless-token-dv's sentence (a): such a term is not
+        // `ceil_free`, and the definedness walk reads the point.
+        Predicate::Ceil(term) | Predicate::Defined(term)
+            if term.attributes().constructor_like
+                && (!term.holds_hookless_literal() || term.attributes().ceil_free()) =>
+        {
             Truth::True
         }
         Predicate::Equals(..)

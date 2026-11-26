@@ -476,7 +476,7 @@ impl Harts {
         assembler
             .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
             .unwrap();
-        let initial = assembler.finish().unwrap();
+        let initial = assembler.finish().unwrap().pattern;
         let execution = ExecutionAdapter::with_profile(SolverProfile::BUILD)
             .execute(
                 &mut self.backend,
