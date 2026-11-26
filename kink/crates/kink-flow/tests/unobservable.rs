@@ -931,8 +931,28 @@ fn a_projection_s_compare_is_checked_where_the_record_does_not_narrow_to_it() {
 }
 
 /// A front end for compare whose every end view is `equal`: compare needs one, and kink-flow's
-/// own front end has none.
+/// own front end has none. A program's inputs are its text ([`text_inputs`]), so that each
+/// program's request is its own: a request names no program.
 struct Equal;
+
+/// The inputs [`Equal`] gives `program`: its text (or its file's name) as `PGM`.
+fn text_inputs(program: &kink_flow::manifest::Program) -> Value {
+    match &program.source {
+        Some(kink_corpus::ProgramSource::Text(text)) => json!({"PGM": text}),
+        Some(kink_corpus::ProgramSource::File(file)) => json!({"PGM": {"file": file}}),
+        None => json!({}),
+    }
+}
+
+/// The id of the program of `manifest` that `request` asks of an implementation, by its inputs
+/// ([`text_inputs`]); null where none has them.
+fn program_of(manifest: &FlowManifest, request: &Value) -> Value {
+    manifest
+        .programs
+        .iter()
+        .find(|program| text_inputs(program) == request["inputs"])
+        .map_or(Value::Null, |program| json!(program.id))
+}
 
 impl kink_flow::compare::Vocabulary for Equal {
     fn check(&self, _: &kink_flow::manifest::ImplementationSection) -> Result<(), String> {
@@ -943,10 +963,10 @@ impl kink_flow::compare::Vocabulary for Equal {
     }
     fn inputs(
         &self,
-        _: &kink_flow::manifest::Program,
+        program: &kink_flow::manifest::Program,
         _: &mut dyn kink_flow::admit::InputFiles,
     ) -> Result<Value, String> {
-        Ok(json!({}))
+        Ok(text_inputs(program))
     }
     fn read_answer(
         &self,
@@ -1022,7 +1042,7 @@ fn views_within(name: &str, domain: &str, named: &str) {
         lock: Some(lock.clone()),
         ..Default::default()
     };
-    let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
+    let document = kink_flow::compare::command(&read, &options, Some(&Equal));
     let views = |implementation: &str, program: &str| -> Vec<(String, String, Value)> {
         let row = document["rows"]
             .as_array()
@@ -1086,7 +1106,7 @@ fn views_within(name: &str, domain: &str, named: &str) {
             .unwrap()
             .lines()
             .filter(|line| !line.is_empty())
-            .map(|line| serde_json::from_str::<Value>(line).unwrap()["program"].clone())
+            .map(|line| program_of(&read, &serde_json::from_str::<Value>(line).unwrap()))
             .collect::<Vec<_>>()
     };
     assert_eq!(asked("wide.log"), [json!("both"), json!("two")]);
@@ -1094,7 +1114,8 @@ fn views_within(name: &str, domain: &str, named: &str) {
     // Counted on the programs of the domain only.
     assert_eq!(
         document["summary"]["verdicts"],
-        json!({"equal": 4, "different": 0, "could-not-apply": 0, "not-compared": 0}),
+        json!({"equal": 4, "agree-up-to": 0, "different": 0, "could-not-apply": 0,
+               "not-compared": 0}),
         "{document:#}"
     );
     let compared = document["summary"]["views"]
@@ -1138,7 +1159,6 @@ fn views_within(name: &str, domain: &str, named: &str) {
             ..options
         },
         Some(&Equal),
-        "compare",
     );
     assert_eq!(again["lock"]["status"], "unchanged", "{:#}", again["lock"]);
 }
@@ -1213,7 +1233,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
     };
     let implementation = |name: &str, given: &str, command: &str, views: &str| {
         format!(
-            "\n[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/3\"\n\
+            "\n[[implementation]]\nname = \"{name}\"\n\
              given = \"{given}\"\ncommand = {command}\nviews = [{views}]\n"
         )
     };
@@ -1264,7 +1284,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         lock: Some(lock.clone()),
         ..Default::default()
     };
-    let document = kink_flow::compare::command(&read, &options, Some(&Accepting), "compare");
+    let document = kink_flow::compare::command(&read, &options, Some(&Accepting));
     assert!(document["refusal"].is_null(), "{document:#}");
     let class = |program: &str| {
         document["programs"]
@@ -1385,7 +1405,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
             .unwrap_or_default()
             .lines()
             .filter(|line| !line.is_empty())
-            .map(|line| serde_json::from_str::<Value>(line).unwrap()["program"].clone())
+            .map(|line| program_of(&read, &serde_json::from_str::<Value>(line).unwrap()))
             .collect::<Vec<_>>()
     };
     for log in ["parser.log", "named.log", "acceptor.log", "crasher.log"] {
@@ -2183,21 +2203,21 @@ fn an_expectation_per_projection_is_checked_under_each() {
     );
     assert_eq!(
         rows[0]["expectation"],
-        json!({"verdict": "met", "detail": null, "projections": [
-            {"name": "out", "verdict": "met", "detail": null},
-            {"name": "scratch", "verdict": "met", "detail": null},
+        json!({"verdict": "holds", "detail": null, "projections": [
+            {"name": "out", "verdict": "holds", "detail": null},
+            {"name": "scratch", "verdict": "holds", "detail": null},
         ]}),
         "{:#}",
         rows[0]
     );
-    assert_eq!(rows[1]["expectation"]["verdict"], "unmet", "{:#}", rows[1]);
+    assert_eq!(rows[1]["expectation"]["verdict"], "does-not-hold", "{:#}", rows[1]);
     assert_eq!(
         rows[1]["expectation"]["detail"], "under out: expected to survive, killed by both",
         "{:#}",
         rows[1]
     );
     assert_eq!(
-        document["expectations"]["unmet"],
+        document["expectations"]["does-not-hold"],
         json!(["emit-offset"]),
         "{document:#}"
     );
@@ -2208,7 +2228,7 @@ fn an_expectation_per_projection_is_checked_under_each() {
     );
     // The string form is the row's own status, which a kill under the union decides.
     let row = locked_search(&manifest, &expecting("\"survive\"", ""), false);
-    assert_eq!(row["mutations"][0]["expectation"]["verdict"], "unmet");
+    assert_eq!(row["mutations"][0]["expectation"]["verdict"], "does-not-hold");
     // A name no projection has: the list is refused before anything runs.
     fs::write(
         dir.join("MUTATIONS.toml"),
@@ -2249,16 +2269,16 @@ fn a_flow_without_projections_names_none_in_its_rows() {
     let text = fs::read_to_string(dir.join("kink.lock")).unwrap();
     assert!(!text.contains("projection"), "{text}");
     let rows = locked["mutations"].as_array().unwrap();
-    assert_eq!(rows[0]["expectation"]["verdict"], "met", "{:#}", rows[0]);
+    assert_eq!(rows[0]["expectation"]["verdict"], "holds", "{:#}", rows[0]);
     assert_eq!(
         rows[0]["expectation"]["projections"],
-        json!([{"name": "default", "verdict": "met", "detail": null}]),
+        json!([{"name": "default", "verdict": "holds", "detail": null}]),
         "{:#}",
         rows[0]
     );
     assert_eq!(
         rows[1]["expectation"],
-        json!({"verdict": "met", "detail": null}),
+        json!({"verdict": "holds", "detail": null}),
         "{:#}",
         rows[1]
     );
@@ -2285,8 +2305,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         )
         + &format!(
             "\n[[program]]\nid = \"two\"\ntext = \"emit(2)\"\n\n\
-             [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\nprotocol = \
-             \"kink-implementation/3\"\ncommand = {}\nviews = [{{ projection = \"msg\", required = \
+             [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\ncommand = {}\nviews = [{{ projection = \"msg\", required = \
              true }}]\n\n\
              [[implementation]]\nname = \"ends\"\ngiven = \"inputs\"\ncommand = {}\nviews = [\n  \
              {{ projection = \"end\" }},\n  {{ name = \"all\" }},\n  {{ projection = \"quiet\" }},\n]\n",
@@ -2324,7 +2343,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         lock: Some(lock.clone()),
         ..Default::default()
     };
-    let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
+    let document = kink_flow::compare::command(&read, &options, Some(&Equal));
     assert_eq!(document["refusal"], Value::Null, "{document:#}");
     let entry = |implementation: &str, program: &str, view: &str| {
         document["rows"]
@@ -2469,7 +2488,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         locked: true,
         ..options
     };
-    let again = kink_flow::compare::command(&read, &locked, Some(&Equal), "compare");
+    let again = kink_flow::compare::command(&read, &locked, Some(&Equal));
     assert_eq!(again["lock"]["status"], "unchanged", "{:#}", again["lock"]);
     // Accepting a value for `two` moves its verdict, a lock difference; another message is
     // `different`, with a line diff of the two renderings.
@@ -2478,7 +2497,7 @@ fn a_snapshot_view_judges_the_answer_against_the_accepted_file() {
         "{\"answer\": \"rejected\", \"message\": \"bad token!\"}",
     )
     .unwrap();
-    let moved = kink_flow::compare::command(&read, &locked, Some(&Equal), "compare");
+    let moved = kink_flow::compare::command(&read, &locked, Some(&Equal));
     assert_eq!(moved["lock"]["status"], "stale", "{:#}", moved["lock"]);
     let row = moved["rows"]
         .as_array()
@@ -2514,8 +2533,7 @@ fn a_crash_is_a_snapshot_value_and_could_not_apply_is_its_own_verdict() {
              [[projection]]\nname = \"declined\"\nrelation = \"snapshot\"\n\n[[program]]",
         )
         + "\n[[program]]\nid = \"two\"\ntext = \"emit(2)\"\n\n\
-           [[implementation]]\nname = \"boom\"\ngiven = \"inputs\"\nprotocol = \
-           \"kink-implementation/3\"\ncommand = [\"sh\", \"-c\", \"cat > /dev/null; exit 1\"]\n\
+           [[implementation]]\nname = \"boom\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"-c\", \"cat > /dev/null; exit 1\"]\n\
            views = [{ projection = \"crashed\", required = true }, { projection = \"ended\" }]\n\n\
            [[implementation]]\nname = \"later\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"-c\", \
            \"cat > /dev/null; echo '{\\\"end\\\": \\\"could-not-apply\\\", \\\"reason\\\": \
@@ -2532,7 +2550,6 @@ fn a_crash_is_a_snapshot_value_and_could_not_apply_is_its_own_verdict() {
         &read,
         &kink_flow::compare::CompareOptions::default(),
         Some(&Equal),
-        "compare",
     );
     assert_eq!(document["refusal"], Value::Null, "{document:#}");
     let row = |implementation: &str, program: &str| {
@@ -2597,8 +2614,7 @@ fn accept_writes_the_compared_values_as_snapshots() {
         )
         + &format!(
             "\n[[program]]\nid = \"two\"\ntext = \"emit(2)\"\n\n\
-             [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\nprotocol = \
-             \"kink-implementation/3\"\ncommand = {}\nviews = [{{ projection = \"msg\", required = \
+             [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\ncommand = {}\nviews = [{{ projection = \"msg\", required = \
              true }}]\n\n\
              [[implementation]]\nname = \"ends\"\ngiven = \"inputs\"\ncommand = {}\nviews = [\n  \
              {{ projection = \"end\", required = true }},\n  {{ name = \"all\" }},\n]\n\n\
@@ -2632,7 +2648,6 @@ fn accept_writes_the_compared_values_as_snapshots() {
             &read,
             &kink_flow::compare::CompareOptions::default(),
             Some(&Equal),
-            "compare",
         );
         assert_eq!(document["refusal"], Value::Null, "{document:#}");
         document
@@ -2803,7 +2818,7 @@ fn accept_writes_the_compared_values_as_snapshots() {
 }
 
 /// A view naming a `metric` projection (projections PJ-21) measures a metric the answer states
-/// (`metrics`, `kink-implementation/3`) and reads no side of the definition: a deterministic
+/// (`metrics`) and reads no side of the definition: a deterministic
 /// metric against the baseline accepted for the program, in the projection's direction, a
 /// regression beyond `max_regression` a finding of a required view; a host-dependent metric is
 /// reported only, its answers never cached and its views in no lock row. The lock holds each
@@ -2813,9 +2828,9 @@ fn accept_writes_the_compared_values_as_snapshots() {
 #[test]
 fn a_metric_view_measures_the_answer_against_its_baseline() {
     let meter = "req=$(cat)\nwall=$(date +%s%N)\ncase \"$req\" in\n  \
-                 *'\"program\":\"both\"'*) m=\"\\\"bytes\\\": $(cat both-bytes), \\\"steps\\\": 7\" ;;\n  \
-                 *'\"program\":\"two\"'*) m='\"bytes\": 120' ;;\n  \
-                 *'\"program\":\"three\"'*) m='\"bytes\": 90, \"steps\": 3' ;;\n  \
+                 *'\"PGM\":\"emit(1) ; note(2)\"'*) m=\"\\\"bytes\\\": $(cat both-bytes), \\\"steps\\\": 7\" ;;\n  \
+                 *'\"PGM\":\"emit(2)\"'*) m='\"bytes\": 120' ;;\n  \
+                 *'\"PGM\":\"emit(3)\"'*) m='\"bytes\": 90, \"steps\": 3' ;;\n  \
                  *) m='\"bytes\": 50' ;;\nesac\n\
                  echo \"{\\\"end\\\": \\\"final\\\", \\\"metrics\\\": {$m, \\\"wall_ns\\\": $wall}}\"\n";
     let plain = "cat > /dev/null\necho '{\"end\": \"final\", \"metrics\": {\"work\": 3}}'\n";
@@ -2835,12 +2850,10 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
         + "\n[[program]]\nid = \"two\"\ntext = \"emit(2)\"\n\n\
            [[program]]\nid = \"three\"\ntext = \"emit(3)\"\n\n\
            [[program]]\nid = \"four\"\ntext = \"emit(4)\"\n\n\
-           [[implementation]]\nname = \"meter\"\ngiven = \"inputs\"\nprotocol = \
-           \"kink-implementation/3\"\ncommand = [\"sh\", \"meter.sh\"]\nidentity = { file = \
+           [[implementation]]\nname = \"meter\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"meter.sh\"]\nidentity = { file = \
            \"meter.sh\" }\nviews = [\n  { projection = \"alloc\", required = true },\n  \
            { projection = \"steps\" },\n  { projection = \"wall\" },\n]\n\n\
-           [[implementation]]\nname = \"plain\"\ngiven = \"inputs\"\nprotocol = \
-           \"kink-implementation/3\"\ncommand = [\"sh\", \"plain.sh\"]\nidentity = { file = \
+           [[implementation]]\nname = \"plain\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"plain.sh\"]\nidentity = { file = \
            \"plain.sh\" }\nviews = [{ projection = \"work\" }]\n";
     let dir = fixture("metric", &[("metric", &manifest)]);
     fs::write(dir.join("meter.sh"), meter).unwrap();
@@ -2874,7 +2887,7 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
             cache: Some(cache.clone()),
             ..Default::default()
         };
-        let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
+        let document = kink_flow::compare::command(&read, &options, Some(&Equal));
         assert_eq!(document["refusal"], Value::Null, "{document:#}");
         document
     };
@@ -3122,36 +3135,6 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
         ["both stayed", "two stayed", "three stayed", "four stayed"]
     );
     assert_eq!(kink_flow::compare::compare_status(&after), EXIT_YES);
-}
-
-/// A metric is stated in `metrics`, which only `kink-implementation/3` has: a view measuring one
-/// under another protocol is refused before any run.
-#[test]
-fn a_metric_view_needs_the_third_protocol() {
-    let manifest = fs::read_to_string(flow().join("FLOW.toml"))
-        .unwrap()
-        .replace(
-            "[[program]]",
-            "[[projection]]\nname = \"alloc\"\nkind = \"metric\"\nmetric = \"bytes\"\ndirection = \
-             \"lower\"\n\n[[program]]",
-        )
-        + "\n[[implementation]]\nname = \"old\"\ngiven = \"inputs\"\nprotocol = \
-           \"kink-implementation/2\"\ncommand = [\"true\"]\nviews = [{ projection = \"alloc\" }]\n";
-    let dir = fixture("metric-protocol", &[("metric", &manifest)]);
-    let read = FlowManifest::read(&dir.join("FLOW-metric.toml")).unwrap();
-    let document = kink_flow::compare::command(
-        &read,
-        &kink_flow::compare::CompareOptions::default(),
-        Some(&Equal),
-        "compare",
-    );
-    assert_eq!(document["refusal"]["reason"], "declaration", "{document:#}");
-    let detail = document["refusal"]["detail"].as_str().unwrap();
-    assert!(
-        detail.contains("views[0]: the view `alloc` measures a metric")
-            && detail.contains("declare `protocol = \"kink-implementation/3\"`"),
-        "{detail}"
-    );
 }
 
 /// `FLOW-plain.toml` with an `[observe]` channel of `emit`'s steps (`emits`, counting), the
@@ -4409,7 +4392,7 @@ fn accept_skips_a_case_compare_does_not_ask_as_rejected_before_run() {
     let manifest = fs::read_to_string(flow().join("FLOW.toml")).unwrap()
         + "\n[[program]]\nid = \"bad\"\ntext = \"emit(\"\nexpect = { rejected = \"parse\" }\n\n\
            [[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-           [[implementation]]\nname = \"starter\"\nprotocol = \"kink-implementation/3\"\n\
+           [[implementation]]\nname = \"starter\"\n\
            given = \"start\"\ncommand = [\"sh\", \"-c\", \"echo '{\\\"end\\\": \\\"rejected\\\"}'\"]\n\
            views = [{ projection = \"msg\" }]\n";
     let dir = fixture("accept-rejected", &[("rejected", &manifest)]);
@@ -4665,7 +4648,7 @@ fn compare_names_a_view_whose_domain_membership_is_undecided() {
         true,
     );
     let read = FlowManifest::read(&manifest).unwrap();
-    let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal), "compare");
+    let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal));
     let views = |program: &str| {
         document["rows"]
             .as_array()

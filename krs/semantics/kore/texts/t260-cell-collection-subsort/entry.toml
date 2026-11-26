@@ -119,7 +119,7 @@ text = "KCore reads apart (designs/CC-0-cell-collections.md D1: the reader leave
 parameter = "cell-below-its-collection"
 reading = "one-cell-collection"
 decided_by = "KCore"
-reason = "one-cell-collection is the one reading no written sentence contradicts once kk:t446-cell-collection-nojunk-erratum excludes the injection-only no-junk sentence of the collection sort (kore.txt:240); apart denies kk:t399-inj-coherence-convention's triangle at the written chain XCell < XCellSet < KItem, with or without the erratum. The default names a hypothesis and discharges nothing."
+reason = "one-cell-collection is not contradicted by a written sentence once the compiler's injection-only no-junk sentence at the collection sort is excluded as kk:t446-cell-collection-nojunk-erratum. Under this reading inj{XCell, XCellSet}(c) is the collection of the one instance c (for a Map collection, the binding of the instance's key to it), as when the K text writes a cell where its collection stands (kk:t260-cell-collection-subsort (1), (3)). apart denies the triangle that kk:t399-inj-coherence-convention puts at the written chain XCell < XCellSet < KItem, so it has no model with the written subsort sentence (kk:t260-cell-collection-subsort apart's answer). With the erratum included, both readings contradict a written sentence at all seven texts (L52). A default names a hypothesis; it discharges nothing."
 
 [[observe]]
 file = "kore.txt"

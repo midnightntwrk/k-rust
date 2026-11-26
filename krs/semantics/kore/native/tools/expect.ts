@@ -34,7 +34,8 @@
 // stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
 // Outside that rule, an entry whose end kore.k does not reach yet, because it answers `unsupported`
 // there, is written as any other: its document states the entry's end, and native/FLOW.toml states
-// what kore.k reaches today as the program's `[[spec.gap]]`, with the work that closes it.
+// what kore.k reaches today in the program's expectation waiver (`[[waiver]] check = "expectation"`,
+// its `reaches`), with the work that closes it as its `ticket`.
 //
 // An `open` end is one id or a list of ids, a set (../SCHEMA.md 2.3); either is written as
 // kore.k's `open(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order. A

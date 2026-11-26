@@ -335,7 +335,7 @@ fn query_asks_the_clauses_of_a_krs_patterns_package() {
     let hit = row(&document, "written-then-read", "p1");
     assert_eq!(
         (&hit["answer"], &hit["claim"]),
-        (&json!("hit"), &json!("confirmed")),
+        (&json!("hit"), &json!("holds")),
         "{hit:#}"
     );
     assert_eq!(
@@ -381,7 +381,7 @@ fn chains_and_expectations(document: &Value) {
     let hit = row(document, "marked-read", "p1");
     assert_eq!(
         (&hit["answer"], &hit["claim"], &hit["route"]),
-        (&json!("hit"), &json!("confirmed"), &json!("chain-run")),
+        (&json!("hit"), &json!("holds"), &json!("chain-run")),
         "{hit:#}"
     );
     assert_eq!(
@@ -403,7 +403,7 @@ fn chains_and_expectations(document: &Value) {
             &open["expect"],
             &open["expectation"]["verdict"]
         ),
-        (&json!("open"), &json!("no"), &json!("met")),
+        (&json!("open"), &json!("no"), &json!("holds")),
         "{open:#}"
     );
     assert_eq!(

@@ -78,14 +78,21 @@ cases = "malformed/*/kore-k.toml"
 [[program]]
 cases = "native/controls/*/kore-k.toml"
 
-# Gaps of the specification (kink-flow's README, "Gaps of the specification"): a program whose
-# expectation states the ruled end, which kore.k does not reach yet; `ends` is what it reaches today,
-# written as an expectation is. The reason names the citation and the ticket in prose until kink's
-# gap form has fields for them (HOOK-PLAN.md section 4 (a)).
-[[spec.gap]]
+# Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
+# states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
+# as an expectation is; `cites` is the catalogue entry that rules the end, and `ticket` the work that
+# closes the waiver (HOOK-PLAN.md section 4 (a)). Under `[citations] form = "kk"` such a waiver
+# cites a full catalogue id.
+[citations]
+form = "kk"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c31-h0b-int-escape/kore-k.toml"
-reason = "kk:t405-hook-attribute reason (11) rules finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet (ticket KK-WAVE0-S2-ADD-LIT)"
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-S2-ADD-LIT"
+reason = "reason (11) of the ruling gives finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's three inputs, its answer cell
@@ -94,7 +101,6 @@ ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\"
 # Both projections are required: the answer cell, and acceptance.
 [[implementation]]
 name = "reference-k-kore-k"
-protocol = "kink-implementation/5"
 command = ["bun", "adapters/reference-k-kore-k.mts"]
 given = "inputs"
 identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }

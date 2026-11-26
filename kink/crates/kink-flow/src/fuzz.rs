@@ -658,7 +658,7 @@ fn document() -> Value {
         "spec": null,
         "template": null,
         "job": null,
-        "sides": null,
+        "subjects": null,
         "assembly": null,
         "findings": [],
         "assumed": [],
@@ -1071,7 +1071,7 @@ fn finding_value(
     spelling: &kink_native::data::SentenceNames,
 ) -> Value {
     json!({
-        "side": role_name(finding.side),
+        "subject": role_name(finding.side),
         "name": finding.name.as_deref().map(|name| spelling.spelled(name)),
         "verdict": verdict_name(finding.verdict),
         "assumed": finding.assumed,
@@ -1116,7 +1116,7 @@ fn assumed_value(
                     "from_command_line": options.assume_joined.contains(name),
                     "genuine": matched.iter().any(|f| f.verdict == FindingVerdict::Genuine),
                     "findings": matched.iter().map(|f| json!({
-                        "side": role_name(f.side),
+                        "subject": role_name(f.side),
                         "verdict": verdict_name(f.verdict),
                     })).collect::<Vec<_>>(),
                 })
@@ -1456,7 +1456,7 @@ impl AssemblyCheck {
         match self {
             Self::Match => json!({"status": "match"}),
             Self::Mismatch { sides, detail } => {
-                json!({"status": "mismatch", "sides": sides, "detail": detail})
+                json!({"status": "mismatch", "subjects": sides, "detail": detail})
             }
             Self::Refused { reason, detail } => {
                 json!({"status": "refused", "reason": reason, "detail": detail})
@@ -2864,16 +2864,16 @@ pub fn fuzz_front(
         Err(error) => {
             return refuse(
                 document,
-                Refusal::new("sides", "conversion-failed", error.to_string()),
+                Refusal::new("subjects", "conversion-failed", error.to_string()),
                 "report this: kink's sides do not convert into k-rust-fuzz definitions",
             );
         }
     };
-    document["sides"] = json!({
+    document["subjects"] = json!({
         "baseline": side_value(&spec.compiled, &baseline_side),
     });
     if let (Some(mutant), Some(mutant_side)) = (&mutant, &mutant_side) {
-        document["sides"]["mutant"] = side_value(&mutant.side, mutant_side);
+        document["subjects"]["mutant"] = side_value(&mutant.side, mutant_side);
     }
 
     let target = match kind {
@@ -4327,7 +4327,7 @@ fn confirm(
                 .cloned()
                 .unwrap_or(Value::Null);
             json!({
-                "confirmed": row["claim"] == "confirmed",
+                "confirmed": row["claim"] == "holds",
                 "status": row["claim"],
                 "reason": row["answer"],
                 "answer": row["answer"],

@@ -2,7 +2,7 @@
 //! FILE`, `query --lock FILE`): one file, one section per command. `[run]` holds the killer
 //! record, one recorded killer per killed mutation, kept while it still kills; `[coverage]` holds
 //! the coverage lock, one recorded killer per distinguished flip by the same rule, with each
-//! family's open and argued obligations; `[compare]` holds one verdict per (implementation,
+//! family's open and waived obligations; `[compare]` holds one verdict per (implementation,
 //! program, view) of the corpus's other implementations ([`crate::compare`]); `[query]` holds one
 //! obligation per pattern of the pattern list, its status and, for a hit, its one recorded
 //! witness, kept while it still hits ([`crate::query`], [`LockKind`]).
@@ -21,8 +21,8 @@
 //! is for another definition than the one the file names is refused before anything runs, with
 //! or without `--locked` ([`Lock::for_definition`]). A K flow's record names none, its `[spec]`
 //! being the specification itself. Every value a verdict
-//! depends on, the rendering's `version`, the solver `profile`, the Z3 build and the
-//! specification's admission, is in each section: each command writes its section at its own
+//! depends on, the solver `profile`, the Z3 build and the specification's admission, is in each
+//! section: each command writes its section at its own
 //! time, on the build it runs on, and keeps the other as it is, so a value said once would be
 //! wrong for the section the last command did not write, and a `run` on another Z3 build would
 //! make `coverage --locked` stale for a change `coverage` did not make.
@@ -66,29 +66,24 @@
 //! and kink's build), never of the cache, the host's clock (while no `budget.time_ms` bound
 //! fires) or the order work was done in.
 //!
-//! Reading tolerates any version: `schema` must be `kink-flow-verdicts`, the command's section,
-//! where there is one, must be a table and begin with its own `[run]`, `[coverage]`, `[compare]` or
-//! `[query]` line, and each row (`[[run.mutation]]`, `[[coverage.flip]]`) must have a string `id`
-//! and may have a string `killer`, a run row's `projections` being, where it has one, an array of
-//! tables each with a string `name` (no name twice) and strings `status` and `killer` where it
-//! has them, each `[[query.pattern]]` a string `id` and may have a string
-//! `witness`, and each `[[compare.verdict]]` a string `implementation`, `program` and `view`; its `status` (`verdict`), `reason` and `difference`, when they are strings, are read
-//! only to report what changed. A file that is not TOML, has another schema, or repeats an id does
-//! not decode, and the command is refused ([`Lock::read`]).
+//! Reading: `schema` must be `kink-flow-verdicts`, the command's section, where there is one, must
+//! be a table and begin with its own `[run]`, `[coverage]`, `[compare]` or `[query]` line, and each
+//! row (`[[run.mutation]]`, `[[coverage.flip]]`) must have a string `id` and may have a string
+//! `killer`, a run row's `projections` being, where it has one, an array of tables each with a
+//! string `name` (no name twice) and strings `status` and `killer` where it has them, each
+//! `[[query.pattern]]` a string `id` and may have a string `witness`, and each
+//! `[[compare.verdict]]` a string `implementation`, `program` and `view`; its `status` (`verdict`),
+//! `reason` and `difference`, when they are strings, are read only to report what changed. A file
+//! that is not TOML, has another schema, or repeats an id does not decode, and the command is
+//! refused ([`Lock::read`]).
 //!
-//! A lock written before version 24 is one command's rendering at the top of its file
-//! (`document = "run"` or `"coverage"`, the rows `[[mutation]]` or `[[flip]]`, a coverage lock's
-//! standings under `[arguments]` and its argued ids bare). It is still read, as the section of the
-//! command it names: a command without `--locked` keeps its killers and rewrites the file in the
-//! current layout, which then holds that command's section alone, as the old file held nothing
-//! else. A file of the other command's is refused, since rewriting it would lose that command's
-//! record. A front end that kept the two commands' locks in their own files names the old file
-//! beside the record ([`Lock::adopt_legacy`]): while the record has no section for the command,
-//! its killers are read from the old file, and the next write moves them into the record.
-//!
-//! Under `--locked` an old file a front end names is refused while it is there. A section that
-//! still names `version = N` (written while the rendering had a version) is read without that
-//! line ([`without_version`]): it is current when its verdicts are.
+//! A lock states no `version`: a file whose top level or command's section names one, or whose
+//! top level names a `document` (one command's rendering at the top of the file, rows
+//! `[[mutation]]` or `[[flip]]`), is a record in a layout kink no longer reads, and the command
+//! is refused with or without `--locked`, the file left as it is; deleting it and running the
+//! command without `--locked` records the section anew. A coverage section's family that lists
+//! its waived obligations as `argued` rather than `waived` is read as `waived`, so `--locked`
+//! names what a rewrite would change.
 
 use crate::verdicts::{ASSUMED_TOTALS, VERDICTS_SCHEMA, lock_section_with, record_header};
 use kink_corpus::Store;
@@ -103,13 +98,6 @@ use std::{
 /// and `coverage --lock` (kink-flow itself has no default path): kink's record of the corpus,
 /// named for the tool, as `Cargo.lock` is for Cargo, since it holds every command's section.
 pub const LOCK_FILE: &str = "kink.lock";
-
-/// The file a corpus directory kept `run`'s killer record in before version 24, which the krs
-/// front end names beside [`LOCK_FILE`] ([`Lock::adopt_legacy`]).
-pub const LEGACY_RUN_LOCK_FILE: &str = "verdicts.lock";
-
-/// The file a corpus directory kept the coverage lock in before version 24.
-pub const LEGACY_COVERAGE_LOCK_FILE: &str = "coverage.lock";
 
 /// Which command's section of the record a lock is: a run's verdicts (`[run]`), one row per
 /// mutation, a coverage command's (`[coverage]`), one row per flip, a compare command's
@@ -139,8 +127,7 @@ const SECTIONS: [LockKind; 4] = [
 ];
 
 impl LockKind {
-    /// The command, and the name of its section (`run`, `coverage`); a lock before version 24
-    /// named it as its `document`.
+    /// The command, and the name of its section (`run`, `coverage`, `compare`, `query`).
     #[must_use]
     pub const fn document(self) -> &'static str {
         match self {
@@ -159,17 +146,6 @@ impl LockKind {
             Self::Coverage => "flip",
             Self::Compare => "verdict",
             Self::Query => "pattern",
-        }
-    }
-
-    /// The old file a corpus directory kept this command's lock in before version 24; none for
-    /// `compare` and `query`, whose sections are newer than the record.
-    #[must_use]
-    pub const fn legacy_file(self) -> Option<&'static str> {
-        match self {
-            Self::Run => Some(LEGACY_RUN_LOCK_FILE),
-            Self::Coverage => Some(LEGACY_COVERAGE_LOCK_FILE),
-            Self::Compare | Self::Query => None,
         }
     }
 
@@ -332,8 +308,7 @@ pub struct Lock {
     /// The file's text; `None` when the file is absent.
     pub text: Option<String>,
     /// The command's section's text, from its `[run]` or `[coverage]` line, ending with one
-    /// newline; `None` when the file has none (it is absent, only the other command wrote it, or
-    /// it is a lock before version 24).
+    /// newline; `None` when the file has none (it is absent, or only other commands wrote it).
     pub section: Option<String>,
     /// The line of the file, counted from 1, that `section` starts at.
     pub section_line: u64,
@@ -346,23 +321,20 @@ pub struct Lock {
     /// A coverage section's open obligations by family (`[coverage.rules] open`, ...), read only
     /// to report what changed; empty for a run's.
     pub open: BTreeMap<String, Vec<String>>,
-    /// A coverage section's argued obligations by family (each entry's `id`, or the bare id a
-    /// lock before version 24 writes), read only to report what changed; empty for a run's and for
-    /// a lock written before arguments were rendered.
-    pub argued: BTreeMap<String, Vec<String>>,
-    /// A coverage section's standing of each argued item (an `argued` entry's `standing`, an
-    /// argued flip's; `[arguments]` before version 24), by id, read only to report what changed;
-    /// empty for a run's and for a lock written before standings were rendered. A value that is
-    /// not a string is left out, as an `open` that is not an array of ids is.
-    pub arguments: BTreeMap<String, String>,
-    /// The old file a front end kept this command's lock in, where it is still there
-    /// ([`Lock::adopt_legacy`]).
-    pub legacy: Option<Legacy>,
+    /// A coverage section's waived obligations by family (each `waived` entry's `id`; an `argued`
+    /// entry's in a lock written before waivers), read only to report what changed; empty for a
+    /// run's and for a lock written before waivers were rendered.
+    pub waived: BTreeMap<String, Vec<String>>,
+    /// A coverage section's standing of each waived item (a `waived` entry's `standing`, a
+    /// waived flip's), by id, read only to report what changed; empty for a run's and for a lock
+    /// written before standings were rendered. A value that is not a string is left out, as an
+    /// `open` that is not an array of ids is.
+    pub standings: BTreeMap<String, String>,
     /// The definition the command's flow is for, which a write states in the record's header
     /// ([`Lock::for_definition`]); `None` for a K flow.
     pub definition: Option<String>,
     /// The definition the file's header names; `None` when the file is absent or names none (a K
-    /// flow's record, or one written before version 28).
+    /// flow's record, or one written before records named their definition).
     pub recorded_definition: Option<String>,
     /// The definition's assumed totalities, each its symbol and its reason
     /// ([`Lock::with_assumed_totals`]), which a write states in the command's section.
@@ -370,16 +342,6 @@ pub struct Lock {
     /// The identities of the hook modules the definition is run with, sorted
     /// ([`Lock::with_hook_modules`]), which a write states in the command's section.
     pub hook_modules: Vec<String>,
-}
-
-/// An old file a front end kept a command's lock in before version 24, still beside the record.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Legacy {
-    /// Its path.
-    pub path: PathBuf,
-    /// Whether the record had no section for the command, so the recorded facts were read from
-    /// it, and the next write moves them into the record.
-    pub migrated: bool,
 }
 
 /// One row of a lock's section (`[[run.mutation]]`, `[[coverage.flip]]`, `[[compare.verdict]]`,
@@ -472,10 +434,14 @@ pub struct Settle<'a> {
     pub stopped: bool,
 }
 
-/// The table of a coverage lock written before version 24 that gave each argued item's
-/// standing, one `"<id>" = "<standing>"` line per item; read only to report what changed, and
-/// left out of the header.
-const LEGACY_ARGUMENTS: &str = "arguments";
+/// The keys of a coverage lock's family table that list its waived obligations: `waived`, and
+/// `argued` in a lock written before waivers; read only to report what changed.
+const WAIVED_KEYS: &[&str] = &["waived", "argued"];
+
+/// A coverage lock family table's list of waived obligations ([`WAIVED_KEYS`]).
+fn waived_key(section: &toml::Value) -> Option<&toml::Value> {
+    WAIVED_KEYS.iter().find_map(|key| section.get(*key))
+}
 
 /// The next step of a lock that does not decode.
 const REFUSED_NEXT: &str = "resolve the file, or delete it to start from the search's killers";
@@ -578,26 +544,9 @@ impl Lock {
     }
 
     /// Read `kind`'s section of the record at `path` for a command whose flow is for
-    /// `definition` ([`Lock::for_definition`]): [`Lock::read_kind`], the old
-    /// file `legacy` a front end kept the command's lock in ([`Lock::adopt_legacy`]), and under
-    /// `--locked` ([`Lock::refuse_legacy`]) the refusal that names
-    /// `command`, the front end's spelling of the verb, as the command that rewrites the file.
-    pub fn read_for(
-        path: &Path,
-        kind: LockKind,
-        legacy: Option<&Path>,
-        locked: bool,
-        command: &str,
-        definition: Option<&str>,
-    ) -> Result<Self, String> {
-        let mut lock = Self::read_kind(path, kind)?.for_definition(definition)?;
-        if let Some(legacy) = legacy {
-            lock.adopt_legacy(legacy)?;
-        }
-        if locked {
-            lock.refuse_legacy(command)?;
-        }
-        Ok(lock)
+    /// `definition`: [`Lock::read_kind`], then [`Lock::for_definition`].
+    pub fn read_for(path: &Path, kind: LockKind, definition: Option<&str>) -> Result<Self, String> {
+        Self::read_kind(path, kind)?.for_definition(definition)
     }
 
     /// The lock `text` of the file at `path` decodes to, for `kind`'s section; a text that does
@@ -616,39 +565,38 @@ impl Lock {
             Some(_) => return Err(refused("its definition is not a string".to_owned())),
         };
         let name = kind.document();
-        // A lock before version 24 is one command's rendering at the top of its file.
+        let source = match table.get(name) {
+            None => None,
+            Some(toml::Value::Table(section)) => Some(section),
+            Some(_) => return Err(refused(format!("its {name} is not a table"))),
+        };
+        // A lock states no `version`; one that names it, at its top or in the command's section,
+        // is a record kink no longer reads, as is one with a `document` at its top (one command's
+        // rendering as the whole file).
+        if table.contains_key("version") || source.is_some_and(|s| s.contains_key("version")) {
+            return Err(refused(
+                "it names `version`, which a lock no longer states (delete the line)".to_owned(),
+            ));
+        }
+        if table.contains_key("document") {
+            return Err(refused(
+                "it names a `document` at its top, a layout kink no longer reads".to_owned(),
+            ));
+        }
         let empty = toml::Table::new();
-        let (source, section, section_line) = match table.get("document") {
-            Some(document) if document.as_str() == Some(name) => (&table, None, 0),
-            Some(document) => {
+        let source = source.unwrap_or(&empty);
+        let found = sections(&text)
+            .into_iter()
+            .find(|(found, _, _)| *found == kind);
+        let (section, section_line) = match found {
+            Some((_, line, slice)) => (Some(trimmed(slice)), line),
+            None if table.contains_key(name) => {
                 return Err(refused(format!(
-                    "it is a lock written before version 24 whose document is {document}, not \
-                     {name:?}: the file holds another command's record, which a {name} would \
-                     overwrite; give --lock this command's own file"
+                    "its {name} section does not begin with a line `{}`",
+                    kind.heading()
                 )));
             }
-            None => {
-                let source = match table.get(name) {
-                    None => &empty,
-                    Some(toml::Value::Table(section)) => section,
-                    Some(_) => return Err(refused(format!("its {name} is not a table"))),
-                };
-                let found = sections(&text)
-                    .into_iter()
-                    .find(|(found, _, _)| *found == kind);
-                match found {
-                    Some((_, line, slice)) => {
-                        (source, Some(without_version(&trimmed(slice))), line)
-                    }
-                    None if table.contains_key(name) => {
-                        return Err(refused(format!(
-                            "its {name} section does not begin with a line `{}`",
-                            kind.heading()
-                        )));
-                    }
-                    None => (source, None, 0),
-                }
-            }
+            None => (None, 0),
         };
         let noun = kind.row();
         let listed_rows = match source.get(noun) {
@@ -716,34 +664,30 @@ impl Lock {
                 projections,
             });
         }
-        // A coverage section's open and argued obligations: each family table's `open` and
-        // `argued`, when it is an array of ids; read only to report what changed. An `argued`
-        // entry is `{ id, standing }`; a lock written before version 24 lists bare ids.
-        let entry_id = |entry: &toml::Value| {
-            entry
-                .as_str()
-                .or_else(|| entry.get("id")?.as_str())
-                .map(str::to_owned)
-        };
+        // A coverage section's open and waived obligations: each family table's `open`, an array
+        // of ids, and `waived` (`argued` in a lock written before waivers), an array of
+        // `{ id, standing }` entries; read only to report what changed.
+        let open_id = |entry: &toml::Value| entry.as_str().map(str::to_owned);
+        let entry_id = |entry: &toml::Value| entry.get("id")?.as_str().map(str::to_owned);
         let families = || {
             source
                 .iter()
                 .filter(|(family, _)| crate::coverage::FAMILIES.contains(&family.as_str()))
         };
-        let listed = |key: &str| match kind {
+        let listed = |keys: &[&str], id: &dyn Fn(&toml::Value) -> Option<String>| match kind {
             LockKind::Run | LockKind::Compare | LockKind::Query => BTreeMap::new(),
             LockKind::Coverage => families()
                 .filter_map(|(family, section)| {
-                    let ids = section.get(key)?.as_array()?;
-                    let ids = ids.iter().map(entry_id).collect::<Option<Vec<_>>>()?;
+                    let ids = keys.iter().find_map(|key| section.get(*key))?.as_array()?;
+                    let ids = ids.iter().map(id).collect::<Option<Vec<_>>>()?;
                     Some((family.clone(), ids))
                 })
                 .collect(),
         };
-        // Each argued item's standing: an `argued` entry's, an argued flip's on its row, and, in a
-        // lock written before version 24, its `[arguments]` line. A standing that is not a string
-        // is left out, as an `open` that is not an array of ids is.
-        let arguments = match kind {
+        // Each waived item's standing: a `waived` (`argued`) entry's, and a waived flip's on its
+        // row. A standing that is not a string is left out, as an `open` that is not an array of
+        // ids is.
+        let standings = match kind {
             LockKind::Run | LockKind::Compare | LockKind::Query => BTreeMap::new(),
             LockKind::Coverage => {
                 let standing = |entry: &toml::Value| {
@@ -753,16 +697,10 @@ impl Lock {
                     ))
                 };
                 let entries = families()
-                    .filter_map(|(_, section)| section.get("argued")?.as_array())
+                    .filter_map(|(_, section)| waived_key(section)?.as_array())
                     .flatten()
                     .chain(listed_rows);
-                let legacy = source
-                    .get(LEGACY_ARGUMENTS)
-                    .and_then(toml::Value::as_table)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|(id, standing)| Some((id.clone(), standing.as_str()?.to_owned())));
-                legacy.chain(entries.filter_map(standing)).collect()
+                entries.filter_map(standing).collect()
             }
         };
         Ok(Self {
@@ -772,17 +710,10 @@ impl Lock {
             section,
             section_line,
             rows,
-            header: {
-                // A section written while the rendering had a version names it; it says nothing
-                // of the verdicts ([`without_version`]).
-                let mut header = header_values(source, kind);
-                header.remove("version");
-                header
-            },
-            open: listed("open"),
-            argued: listed("argued"),
-            arguments,
-            legacy: None,
+            header: header_values(source, kind),
+            open: listed(&["open"], &open_id),
+            waived: listed(WAIVED_KEYS, &entry_id),
+            standings,
             definition: None,
             recorded_definition,
             assumed_totals: Vec::new(),
@@ -790,84 +721,23 @@ impl Lock {
         })
     }
 
-    /// The table of the command's recorded facts, as TOML: its section's table, the whole file of
-    /// a lock before version 24, or, where the record has no section of the command, the old file
-    /// [`Lock::adopt_legacy`] read; `None` where nothing is recorded or a file no longer reads.
+    /// The table of the command's recorded facts, as TOML: its section's table; `None` where
+    /// nothing is recorded or the file no longer reads.
     /// [`crate::clock`] reads a kept row's `horizon` and the `undecided` ids from it, which
     /// [`Lock`] does not decode.
     #[must_use]
     pub fn recorded_table(&self) -> Option<toml::Table> {
-        let text = match &self.legacy {
-            Some(legacy) if legacy.migrated => fs::read_to_string(&legacy.path).ok()?,
-            _ => self.text.clone()?,
-        };
-        let table = text.parse::<toml::Table>().ok()?;
-        if table.contains_key("document") {
-            return Some(table);
-        }
+        let table = self.text.as_deref()?.parse::<toml::Table>().ok()?;
         match table.get(self.kind.document()) {
             Some(toml::Value::Table(section)) => Some(section.clone()),
             _ => None,
         }
     }
 
-    /// Whether the file records anything for the command: a section, or a lock before version 24
-    /// of the command (an old file's, read by [`Lock::adopt_legacy`], included).
+    /// Whether the file records anything for the command: a section.
     #[must_use]
     pub fn records(&self) -> bool {
         self.section.is_some() || !self.header.is_empty() || !self.rows.is_empty()
-    }
-
-    /// Note the old file `legacy` a front end kept the command's lock in before version 24, where
-    /// it is still there: while the record has no section for the command, its recorded facts
-    /// (killers, statuses, obligations, the header) are read from it, so a migration loses no
-    /// killer, and the next write moves them into the record ([`Legacy::migrated`]). An old file
-    /// that does not decode refuses the command, as the record would. Nothing is deleted: the
-    /// document's `lock.legacy` says to delete it ([`lock_notes`]).
-    pub fn adopt_legacy(&mut self, legacy: &Path) -> Result<(), String> {
-        if !legacy.exists() {
-            return Ok(());
-        }
-        let migrated = !self.records();
-        if migrated {
-            let old = Self::read_kind(legacy, self.kind)?;
-            self.rows = old.rows;
-            self.header = old.header;
-            self.open = old.open;
-            self.argued = old.argued;
-            self.arguments = old.arguments;
-        }
-        self.legacy = Some(Legacy {
-            path: legacy.to_path_buf(),
-            migrated,
-        });
-        Ok(())
-    }
-
-    /// Refuse, under `--locked`, an old file a front end kept the command's lock in, while it is
-    /// there: the committed record is not the file `--locked` would compare, so the check cannot
-    /// say the corpus's lock is current. While the record has no section for the command, the
-    /// detail names `command` without `--locked` as the command that moves the old file's killers
-    /// into it; once it has one, it says to delete the old file.
-    pub fn refuse_legacy(&self, command: &str) -> Result<(), String> {
-        let Some(legacy) = &self.legacy else {
-            return Ok(());
-        };
-        let (old, record) = (legacy.path.display(), self.path.display());
-        let section = self.kind.heading();
-        Err(if legacy.migrated {
-            format!(
-                "{old}: it is a lock written before version 24, which {record} replaces with \
-                 one {section} section per command, so --locked cannot find the corpus's lock \
-                 current; run `{command}` without --locked once to move its killers into \
-                 {record}, then delete {old}"
-            )
-        } else {
-            format!(
-                "{old}: it is a lock written before version 24, whose verdicts {record}'s \
-                 {section} section now keeps; delete {old}"
-            )
-        })
     }
 
     /// Each mutation (or flip) id with its recorded killer; empty for a compare or query section,
@@ -920,34 +790,18 @@ impl Lock {
     /// The run document's `lock` when nothing was compared or written, for `reason`.
     #[must_use]
     pub fn not_written(&self, reason: &str) -> Value {
-        let mut value = not_written(&self.path, reason);
-        self.with_legacy(&mut value, false);
-        value
-    }
-
-    /// `value` with `legacy`, `{path, status}`, where the command was given an old file that is
-    /// still there: `migrated` where its killers were read and `moved` says the write moved them
-    /// into the record, `superseded` where the record already has the command's section.
-    fn with_legacy(&self, value: &mut Value, moved: bool) {
-        if let Some(legacy) = &self.legacy {
-            value["legacy"] = json!({
-                "path": legacy.path.display().to_string(),
-                "status": if legacy.migrated { "migrated" } else { "superseded" },
-                "moved": legacy.migrated && moved,
-            });
-        }
+        not_written(&self.path, reason)
     }
 
     /// Settle the command's section after a run whose document is `document`: compare the
     /// section the run would write with the file's, and write it after a run that judged every
     /// mutation of its list in search mode without `--locked`. The value is the document's
     /// `lock`: `{path, status, reason, header, header_changes, changes, difference, clock_stopped,
-    /// kept}` (README, "The corpus record"), with `detail` when a write failed, and `legacy` where
-    /// the command was given an old file; the flag is false when a write failed. An entry of the
-    /// command's section that a run the clock stopped could change keeps its recorded value
-    /// ([`crate::clock`]: `clock_stopped`, `kept`), so the section written holds it, and under
-    /// `--locked` a section that differs in nothing else is `undecided`; the other command's
-    /// section is untouched by it, as by every write.
+    /// kept}` (README, "The corpus record"), with `detail` when a write failed; the flag is false
+    /// when a write failed. An entry of the command's section that a run the clock stopped could
+    /// change keeps its recorded value ([`crate::clock`]: `clock_stopped`, `kept`), so the
+    /// section written holds it, and under `--locked` a section that differs in nothing else is
+    /// `undecided`; the other command's section is untouched by it, as by every write.
     ///
     /// Under `--locked` a section that differs from the rendering only in its header is `stale`,
     /// like one whose rows differ. In particular a section recorded on another Z3 build (its
@@ -1007,7 +861,7 @@ impl Lock {
         } else {
             Vec::new()
         };
-        let arguments = (kind == LockKind::Coverage).then(|| self.argument_changes(document));
+        let standings = (kind == LockKind::Coverage).then(|| self.waiver_changes(document));
         let value = |status: &str, reason: Option<&str>, header: bool, changes: Vec<Value>| {
             let mut value = json!({
                 "path": path,
@@ -1023,8 +877,8 @@ impl Lock {
             if let Some(open) = &open {
                 value["open_changes"] = json!(open);
             }
-            if let Some(arguments) = &arguments {
-                value["argument_changes"] = json!(arguments);
+            if let Some(standings) = &standings {
+                value["waiver_changes"] = json!(standings);
             }
             if !pair_changes.is_empty() {
                 value["pair_changes"] = json!(pair_changes);
@@ -1060,13 +914,10 @@ impl Lock {
             if status == "stale" && run.only.is_empty() {
                 locked["rendering_only"] = json!(self.rendering_only(&section));
             }
-            self.with_legacy(&mut locked, false);
             return (locked, true);
         }
         let not_written = |reason: &str, changes: Vec<Value>| {
-            let mut skipped = value("not-written", Some(reason), header, changes);
-            self.with_legacy(&mut skipped, false);
-            (skipped, true)
+            (value("not-written", Some(reason), header, changes), true)
         };
         if run.verify {
             return not_written("verify", changes);
@@ -1081,14 +932,11 @@ impl Lock {
                     Outcome::Created => "created",
                     Outcome::Replaced => "written",
                 };
-                let mut done = value(status, None, header, changes);
-                self.with_legacy(&mut done, true);
-                (done, true)
+                (value(status, None, header, changes), true)
             }
             Err(e) => {
                 let mut failed = value("not-written", Some("write-failed"), header, changes);
                 failed["detail"] = json!(format!("cannot write {path}: {e}"));
-                self.with_legacy(&mut failed, false);
                 (failed, false)
             }
         }
@@ -1341,20 +1189,20 @@ impl Lock {
     }
 
     /// Each obligation of a coverage lock whose state differs between the lock and `document`:
-    /// `{family, obligation, recorded, now}`, each side `"open"` or `"argued"` where that side
+    /// `{family, obligation, recorded, now}`, each side `"open"` or `"waived"` where that side
     /// lists it so and null where it lists it neither way (it is covered, or no longer an
     /// obligation), in family order, then the document's order, then the lock's order.
     fn open_changes(&self, document: &Value) -> Vec<Value> {
         // Each family's ids by state, on one side.
-        let states = |open: Vec<(String, Vec<String>)>, argued: Vec<(String, Vec<String>)>| {
+        let states = |open: Vec<(String, Vec<String>)>, waived: Vec<(String, Vec<String>)>| {
             let mut states = BTreeMap::<String, Vec<(String, &'static str)>>::new();
             for (family, ids) in open {
                 let entry = states.entry(family).or_default();
                 entry.extend(ids.into_iter().map(|id| (id, "open")));
             }
-            for (family, ids) in argued {
+            for (family, ids) in waived {
                 let entry = states.entry(family).or_default();
-                entry.extend(ids.into_iter().map(|id| (id, "argued")));
+                entry.extend(ids.into_iter().map(|id| (id, "waived")));
             }
             states
         };
@@ -1365,11 +1213,11 @@ impl Lock {
         };
         let now = states(
             owned(crate::coverage::open_ids(document)),
-            owned(crate::coverage::argued_ids(document)),
+            owned(crate::coverage::waived_ids(document)),
         );
         let recorded = states(
             self.open.clone().into_iter().collect(),
-            self.argued.clone().into_iter().collect(),
+            self.waived.clone().into_iter().collect(),
         );
         let mut changes = Vec::new();
         for family in crate::coverage::FAMILIES {
@@ -1395,21 +1243,21 @@ impl Lock {
         changes
     }
 
-    /// Each argued item of a coverage lock whose standing differs between the lock's
-    /// `[arguments]` and `document`: `{obligation, recorded, now}`, either side null where that side
-    /// has no line for it, in the document's order, then the lock's ids the document does not argue,
-    /// in id order.
-    fn argument_changes(&self, document: &Value) -> Vec<Value> {
-        let now = crate::coverage::argument_standings(document);
+    /// Each waived item of a coverage lock whose standing differs between the lock's `waived`
+    /// entries and `document`: `{obligation, recorded, now}`, either side null where that side
+    /// has no standing for it, in the document's order, then the lock's ids the document does not
+    /// waive, in id order.
+    fn waiver_changes(&self, document: &Value) -> Vec<Value> {
+        let now = crate::coverage::waiver_standings(document);
         let mut changes = Vec::new();
         for (id, standing) in &now {
-            let recorded = self.arguments.get(id);
+            let recorded = self.standings.get(id);
             if recorded != Some(standing) {
                 changes.push(json!({"obligation": id, "recorded": recorded, "now": standing}));
             }
         }
-        for (id, recorded) in &self.arguments {
-            if !now.iter().any(|(argued, _)| argued == id) {
+        for (id, recorded) in &self.standings {
+            if !now.iter().any(|(waived, _)| waived == id) {
                 changes.push(json!({"obligation": id, "recorded": recorded, "now": null}));
             }
         }
@@ -1495,11 +1343,10 @@ fn count_rows(kind: LockKind, key: &str) -> bool {
     }
 }
 
-/// The header of a decoded section of `kind` (or of a lock before version 24, its whole file):
-/// each key outside its rows (`mutation`, `flip`), the `schema` and `document` of a lock before
-/// version 24, and, for a coverage section, its family tables (`rules`, ...; [`head`]) and an old
-/// lock's `[arguments]`, a sub-table's keys as `table.key`, with its value as JSON (a string, an
-/// integer or a boolean as itself, any other value as its TOML text).
+/// The header of a decoded section of `kind`: each key outside its rows (`mutation`, `flip`) and,
+/// for a coverage section, its family tables (`rules`, ...; [`head`]), a sub-table's keys as
+/// `table.key`, with its value as JSON (a string, an integer or a boolean as itself, any other
+/// value as its TOML text).
 fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value> {
     let json = |value: &toml::Value| match value {
         toml::Value::String(text) => json!(text),
@@ -1511,10 +1358,7 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
     for (key, value) in table {
         match value {
             // The assumed totalities are named by no change: no output prints them.
-            _ if key == kind.row()
-                || key == "schema"
-                || key == "document"
-                || key == ASSUMED_TOTALS => {}
+            _ if key == kind.row() || key == ASSUMED_TOTALS => {}
             // A run section's counts per projection are a function of its rows, whose changes
             // name them.
             // So are a compare section's counts per view, snapshot and metric view
@@ -1526,8 +1370,7 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
                 if kind == LockKind::Compare && key == crate::compare::claims::PAIR_ROW => {}
             toml::Value::Table(_)
                 if kind == LockKind::Coverage
-                    && (crate::coverage::FAMILIES.contains(&key.as_str())
-                        || key == LEGACY_ARGUMENTS) => {}
+                    && crate::coverage::FAMILIES.contains(&key.as_str()) => {}
             toml::Value::Table(section) => {
                 for (inner, value) in section {
                     header.insert(format!("{key}.{inner}"), json(value));
@@ -1545,9 +1388,8 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
 /// [`header_values`] names them: a key of `[<name>]`, or `table.key` in a `[<name>.table]`; none
 /// in a row (`[[<name>.mutation]]`), none from a comment, and none from the continuation lines of
 /// a multi-line array (a value, a string or an inline table, or its closing `]`), which belong to
-/// the key that opened it, nor from a line whose key is quoted (an `[arguments]` line of a lock
-/// written before version 24, whose key is an item id): the rendering quotes no header key, so
-/// such a line is no header line, and [`header_values`] leaves its table out.
+/// the key that opened it, nor from a line whose key is quoted: the rendering quotes no header
+/// key, so such a line is no header line.
 fn header_key_order(text: &str, name: &str) -> Vec<String> {
     let mut keys = Vec::new();
     let mut table: Option<String> = None;
@@ -1627,12 +1469,12 @@ fn in_assumed_totals(text: &str, at: usize) -> bool {
 }
 
 /// The header of a section of `kind`: a run section's lines before its first `[[run.mutation]]`
-/// (the version, profile and build lines and `[run.spec]`, with the comments before the rows), a
-/// coverage section's before its first family table or `[[coverage.flip]]` (the version, profile,
-/// build and `krs_annotation` lines, `[coverage.spec]` and `[coverage.settings]`), a compare
-/// section's before its first `[[compare.verdict]]` (the version, profile, build and `protocol`
-/// lines and `[compare.spec]`), a query section's before its first `[[query.pattern]]` (the
-/// version, profile and build lines and `[query.spec]`).
+/// (the profile and build lines and `[run.spec]`, with the comments before the rows), a coverage
+/// section's before its first family table or `[[coverage.flip]]` (the profile, build and
+/// `krs_annotation` lines, `[coverage.spec]` and `[coverage.settings]`), a compare section's
+/// before its first `[[compare.verdict]]` (the profile, build and `evidence` lines and
+/// `[compare.spec]`), a query section's before its first `[[query.pattern]]` (the profile and
+/// build lines and `[query.spec]`).
 fn head(kind: LockKind, text: &str) -> &str {
     let end = match kind {
         LockKind::Run => text.find("\n[[run.mutation]]"),
@@ -1668,7 +1510,7 @@ fn offset_of(text: &str, slice: &str) -> usize {
 
 /// Each section of a record's text, in the file's order: the command, the line it starts at
 /// (counted from 1), and its text, from its `[run]` or `[coverage]` line to the next such line or
-/// the end of the file. A lock before version 24 has none.
+/// the end of the file.
 fn sections(text: &str) -> Vec<(LockKind, u64, &str)> {
     let mut starts = Vec::new();
     let mut at = 0;
@@ -1696,27 +1538,6 @@ fn trimmed(slice: &str) -> String {
     format!("{}\n", slice.trim_end_matches('\n'))
 }
 
-/// `section` without the header line `version = N` that the rendering wrote while it had a
-/// version (a line before the first row): a lock written then is current when its verdicts are,
-/// so `--locked` compares it as the rendering would write it now, and the next write drops the
-/// line.
-fn without_version(section: &str) -> String {
-    let mut out = String::with_capacity(section.len());
-    let mut in_header = true;
-    for line in section.split_inclusive('\n') {
-        if line.starts_with("[[") {
-            in_header = false;
-        }
-        let is_version = line
-            .trim_end()
-            .strip_prefix("version = ")
-            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        if !(in_header && is_version) {
-            out.push_str(line);
-        }
-    }
-    out
-}
 /// The run document's `lock` of a lock that does not decode: `{path, outcome: "refused",
 /// detail}`.
 #[must_use]
@@ -1732,9 +1553,9 @@ pub fn refused_value(path: &Path, detail: &str) -> Value {
 /// `kink.lock: plus/a: killer t4 -> t2 (t4: not-in-corpus)`, `kink.lock: plus/c:
 /// killed -> survived`, and for a coverage lock one per obligation whose openness differs
 /// (`lock.open_changes`: `kink.lock: rules: rule:x is open`, `kink.lock: requirements:
-/// requirement:x:held is no longer open`, `kink.lock: rules: rule:x is argued (was open)`)
-/// and one per argued item whose standing differs where no such line names it
-/// (`lock.argument_changes`: `kink.lock: rule:x: standing text -> unchecked`) before them;
+/// requirement:x:held is no longer open`, `kink.lock: rules: rule:x is waived (was open)`)
+/// and one per waived item whose standing differs where no such line names it
+/// (`lock.waiver_changes`: `kink.lock: rule:x: standing text -> unchecked`) before them;
 /// when neither the header nor any obligation nor any standing nor any row's verdict differs,
 /// one line naming the first difference
 /// (`lock.difference`: the rows' order, or a line of text); empty otherwise.
@@ -1792,7 +1613,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         .as_array()
         .map_or(&[][..], Vec::as_slice);
     // A standing whose item an obligation's or a row's change already names moved with the item's
-    // argued state (an argument added or removed): that line says so.
+    // waived state (a waiver added or removed): that line says so.
     let named = open
         .iter()
         .map(|change| &change["obligation"])
@@ -1800,7 +1621,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         .filter(|_| kind != LockKind::Compare)
         .filter_map(Value::as_str)
         .collect::<BTreeSet<_>>();
-    let arguments = lock["argument_changes"]
+    let standings = lock["waiver_changes"]
         .as_array()
         .into_iter()
         .flatten()
@@ -1816,7 +1637,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
     if lock["header"] != true
         && changes.is_empty()
         && open.is_empty()
-        && arguments.is_empty()
+        && standings.is_empty()
         && difference.is_object()
     {
         let side = |value: &Value| {
@@ -1865,7 +1686,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         };
         lines.push(format!("{path}: {family}: {id} {what}"));
     }
-    for change in arguments {
+    for change in standings {
         let side = |value: &Value| value.as_str().unwrap_or("none").to_owned();
         lines.push(format!(
             "{path}: {}: standing {} -> {}",
@@ -2042,33 +1863,6 @@ fn compare_change(recorded: &Value, now: &Value) -> String {
     }
 }
 
-/// One line per note on the lock of `document` that is no finding, as `kink-flow` prints them on
-/// stderr whatever the lock's status: where the command was given an old file a front end kept
-/// its lock in before version 24 (`lock.legacy`), that its killers were moved into the record
-/// (`kink/verdicts.lock: its killers are now in kink/kink.lock's [run] section; delete
-/// kink/verdicts.lock`), that they were read but not moved, or that the record already keeps
-/// them. kink-flow deletes no file.
-#[must_use]
-pub fn lock_notes(document: &Value) -> Vec<String> {
-    let lock = &document["lock"];
-    let legacy = &lock["legacy"];
-    let Some(old) = legacy["path"].as_str() else {
-        return Vec::new();
-    };
-    let path = lock["path"].as_str().unwrap_or(LOCK_FILE);
-    let section = LockKind::of(document).heading();
-    vec![match (legacy["status"].as_str(), legacy["moved"] == true) {
-        (Some("migrated"), true) => {
-            format!("{old}: its killers are now in {path}'s {section} section; delete {old}")
-        }
-        (Some("migrated"), false) => format!(
-            "{old}: its killers were read, and the run that rewrites {path} moves them into its \
-             {section} section; then delete {old}"
-        ),
-        _ => format!("{old}: {path}'s {section} section keeps its verdicts now; delete {old}"),
-    }]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2087,13 +1881,13 @@ mod tests {
         })
     }
 
-    /// A coverage document arguing `argued` (`(id, standing)`) and leaving `open` open, of a
+    /// A coverage document waiving `waived` (`(id, standing)`) and leaving `open` open, of a
     /// front end that derives no flips.
-    fn coverage_document(argued: &[(&str, &str)], open: &[&str]) -> Value {
-        let mut items = argued
+    fn coverage_document(waived: &[(&str, &str)], open: &[&str]) -> Value {
+        let mut items = waived
             .iter()
             .map(|(id, standing)| {
-                json!({"id": id, "status": "argued", "argument_check": {"standing": standing}})
+                json!({"id": id, "status": "waived", "waiver_check": {"standing": standing}})
             })
             .collect::<Vec<_>>();
         items.extend(open.iter().map(
@@ -2186,7 +1980,7 @@ mod tests {
         json!({
             "schema": crate::compare::COMPARE_SCHEMA,
             "profile": "no-z3",
-            "protocol": crate::compare::PROTOCOL,
+            "evidence": crate::compare::EVIDENCE,
             "spec": {"outcome": "admitted"},
             "refusal": null,
             "implementations": [{"name": "cpu", "identity": {"file": "bin/cpu", "sha256": "aa"}}],
@@ -2230,8 +2024,7 @@ mod tests {
                       implementation = \"cpu\"\nview = \"parity\"\nrequired = false\n\
                       compared = 2\nagreeing = 0\n";
         format!(
-            "[compare]\n{preamble}profile = \"no-z3\"\n\
-             protocols = [\"kink-implementation/1\"]\n\n[compare.spec]\noutcome = \
+            "[compare]\n{preamble}profile = \"no-z3\"\n\n[compare.spec]\noutcome = \
              \"admitted\"\n\n{legend}{rows}\n{counts_legend}{counts}"
         )
     }
@@ -2239,7 +2032,7 @@ mod tests {
     /// A compare section is one `[[compare.verdict]]` per (implementation, program, view) in
     /// the declarations' order, keyed by its three names, with `required`, the verdict, a
     /// different view's first difference as canonical JSON, and the request's and the
-    /// identity's digests; its header names the protocol. It renders the same bytes every time,
+    /// identity's digests; its header names no protocol. It renders the same bytes every time,
     /// decodes to its rows, and a write then `--locked` finds it unchanged.
     #[test]
     fn a_compare_section_renders_decodes_and_round_trips() {
@@ -2270,7 +2063,8 @@ mod tests {
                  \"path\":\"acc\"}"
             )
         );
-        assert_eq!(lock.header["protocols"], "[\"kink-implementation/1\"]");
+        assert!(!lock.header.contains_key("protocols"), "{:?}", lock.header);
+        assert!(!lock.header.contains_key("protocol"), "{:?}", lock.header);
         assert!(!lock.header.contains_key("version"), "{:?}", lock.header);
         // A row with no implementation, program or view does not decode.
         let broken = text.replacen("view = \"whole\"\n", "", 1);
@@ -2572,10 +2366,6 @@ request_sha256 = "r-p2"
 identity_sha256 = "aa"
 "#;
 
-    /// A section of implementations of the first protocol differs from the one version 28
-    /// wrote in its header, the `version` line, the line that names the protocol, now
-    /// `protocols`, and the comments, which say what a verdict is, and in the per-view counts
-    /// after its rows. Every verdict row is the bytes it was.
     /// A compare section written by a build before its `[[compare.view]]` counts, with another
     /// comment (Foldiboy round 2, R2-2): no verdict moved, so `--locked` finds it stale (the file
     /// is not what this build writes, exit 1) and says it differs only in how its values are
@@ -2633,8 +2423,12 @@ identity_sha256 = "aa"
         assert_eq!(value["rendering_only"], false, "{value:#}");
     }
 
+    /// A compare section differs from the one version 28 wrote in its header, the `version`
+    /// line and the line that names the protocol, which it lacks, and the comments, which say
+    /// what a verdict is, and in the per-view counts after its rows. Every verdict row is the
+    /// bytes it was.
     #[test]
-    fn a_first_protocol_compare_section_differs_from_version_28_in_its_header_only() {
+    fn a_compare_section_differs_from_version_28_in_its_header_only() {
         let document = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
         let section = lock_section(&document).unwrap();
         let parts = |text: &str| {
@@ -2648,27 +2442,20 @@ identity_sha256 = "aa"
                 .collect::<Vec<_>>();
             (stated, rows.to_owned())
         };
-        // The rendering no longer names a version: the old one's line is the one it lacks.
-        let (before, rows_before) = parts(&COMPARE_SECTION_28.replace("version = 28\n", ""));
+        // The rendering names neither a version nor a protocol: the old one's lines are the
+        // ones it lacks.
+        let (before, rows_before) = parts(
+            &COMPARE_SECTION_28
+                .replace("version = 28\n", "")
+                .replace("protocol = \"kink-implementation/1\"\n", ""),
+        );
         let (now, rows_now) = parts(&section);
         let (rows_now, counts) = rows_now
             .split_once("\n\n# Each [[compare.view]]")
             .expect("the section counts each view");
         assert_eq!(format!("{rows_now}\n"), rows_before);
         assert!(counts.contains("\n[[compare.view]]\n"), "{counts}");
-        let moved = before
-            .iter()
-            .zip(&now)
-            .filter(|(before, now)| before != now)
-            .collect::<Vec<_>>();
-        assert_eq!(before.len(), now.len());
-        assert_eq!(
-            moved,
-            [(
-                &"protocol = \"kink-implementation/1\"".to_owned(),
-                &"protocols = [\"kink-implementation/1\"]".to_owned()
-            ),]
-        );
+        assert_eq!(before, now);
         // The comments say that a verdict is a test, and of what.
         for said in [
             "# Each verdict is a test of one build of an implementation on this corpus's programs",
@@ -2677,9 +2464,18 @@ identity_sha256 = "aa"
         ] {
             assert!(section.contains(said), "{said}\n{section}");
         }
-        // A record an older rendering wrote still reads, its rows without what it lacked.
+        // A record that rendering wrote names `version` in its section, and is refused; without
+        // that line it reads, its rows without what it lacked.
         let old = format!("{}\n{COMPARE_SECTION_28}", record_header(None));
-        let lock = decoded(&old, LockKind::Compare);
+        let refused = Lock::decode(Path::new(LOCK_FILE), old.clone(), LockKind::Compare);
+        assert_eq!(
+            refused.unwrap_err(),
+            format!(
+                "{LOCK_FILE}: it names `version`, which a lock no longer states (delete the \
+                 line); {REFUSED_NEXT}"
+            )
+        );
+        let lock = decoded(&old.replace("version = 28\n", ""), LockKind::Compare);
         assert!(lock.rows.iter().all(|row| row.horizon.is_none()));
     }
 
@@ -2701,22 +2497,12 @@ identity_sha256 = "aa"
         )
     }
 
-    /// A compare document of `cpu`, an implementation of the second protocol.
-    fn traced_document(rows: Vec<Value>) -> Value {
-        let mut document = compare_document(rows);
-        let members = document.as_object_mut().unwrap();
-        members.remove("protocol");
-        members.insert("protocols".into(), json!(["kink-implementation/2"]));
-        members.insert("evidence".into(), json!("testing"));
-        document
-    }
-
     /// A trace view's row holds its horizon, as canonical JSON in a literal string, and the
-    /// header names the section's protocols. The section decodes to it and `--locked` finds it
+    /// header names no protocol. The section decodes to it and `--locked` finds it
     /// unchanged; a horizon that moved, the verdict being the same, makes the section stale.
     #[test]
     fn a_moved_horizon_makes_the_compare_section_stale() {
-        let recorded = traced_document(vec![traced("p1", 6), answered("p2", "acc")]);
+        let recorded = compare_document(vec![traced("p1", 6), answered("p2", "acc")]);
         let text = lock_text(&recorded).unwrap();
         let horizon = |elements: u64| {
             format!(
@@ -2734,7 +2520,7 @@ identity_sha256 = "aa"
             "{text}"
         );
         assert!(
-            text.contains("\nprotocols = [\"kink-implementation/2\"]\n"),
+            !text.contains("\nprotocols = ") && !text.contains("\nprotocol = "),
             "{text}"
         );
         let lock = decoded(&text, LockKind::Compare);
@@ -2745,7 +2531,7 @@ identity_sha256 = "aa"
         let (value, _) = lock.settle(&store, &recorded, LOCKED);
         assert_eq!(value["status"], "unchanged", "{value:#}");
 
-        let moved = traced_document(vec![traced("p1", 5), answered("p2", "acc")]);
+        let moved = compare_document(vec![traced("p1", 5), answered("p2", "acc")]);
         let (value, _) = lock.settle(&store, &moved, LOCKED);
         assert_eq!(value["status"], "stale", "{value:#}");
         assert_eq!(
@@ -2775,7 +2561,7 @@ identity_sha256 = "aa"
             "equal",
             json!({"correspondence": "implementation-claim", "horizon": null}),
         );
-        let closed = traced_document(vec![closed, answered("p2", "acc")]);
+        let closed = compare_document(vec![closed, answered("p2", "acc")]);
         let (value, _) = lock.settle(&store, &closed, LOCKED);
         let mut with_lock = closed.clone();
         with_lock["lock"] = value;
@@ -2785,7 +2571,7 @@ identity_sha256 = "aa"
         );
         // A run of the implementation that gave no answer keeps the recorded row, its horizon
         // included: the section is undecided, not stale.
-        let failed = traced_document(vec![
+        let failed = compare_document(vec![
             compare_row(
                 "p1",
                 vec![],
@@ -4027,9 +3813,7 @@ identity_sha256 = "aa"
         let path = dir.join(LOCK_FILE);
         let store = Store::new(&dir);
         let run = run_document(&[("m", "killed", Some("t1"))]);
-        let read = |definition: Option<&str>| {
-            Lock::read_for(&path, LockKind::Run, None, false, "run", definition)
-        };
+        let read = |definition: Option<&str>| Lock::read_for(&path, LockKind::Run, definition);
         let (value, _) = read(Some("plus:main")).unwrap().settle(&store, &run, WRITE);
         assert_eq!(value["status"], "created", "{value:#}");
         let written = fs::read_to_string(&path).unwrap();
@@ -4261,11 +4045,11 @@ identity_sha256 = "aa"
                 "settings.depth",
                 "settings.mcdc",
                 "rules.open",
-                "rules.argued",
+                "rules.waived",
                 "requirements.open",
-                "requirements.argued",
+                "requirements.waived",
                 "syntax.open",
-                "syntax.argued",
+                "syntax.waived",
                 "flips.run",
             ]
         );
@@ -4277,9 +4061,9 @@ identity_sha256 = "aa"
             lock.header.keys().collect::<Vec<_>>(),
             ["profile", "settings.depth", "settings.mcdc", "spec.outcome",]
         );
-        assert_eq!(lock.argued["rules"], ["rule:a"]);
+        assert_eq!(lock.waived["rules"], ["rule:a"]);
         assert_eq!(lock.open["rules"], ["rule:b"]);
-        assert_eq!(lock.arguments["rule:a"], "text");
+        assert_eq!(lock.standings["rule:a"], "text");
         assert!(!head(LockKind::Coverage, &coverage).contains("rule:"));
     }
 
@@ -4381,10 +4165,10 @@ identity_sha256 = "aa"
         );
     }
 
-    /// A coverage section gives each argued item once, in its family's `argued` with its
+    /// A coverage section gives each waived item once, in its family's `waived` with its
     /// standing: a standing that moves makes a `--locked` run stale, with no header change, the
-    /// lock's state naming the item (`argument_changes`) and the line (`difference`), and
-    /// `stale_lines` the move. An argument removed is named once, by its obligation's change.
+    /// lock's state naming the item (`waiver_changes`) and the line (`difference`), and
+    /// `stale_lines` the move. A waiver removed is named once, by its obligation's change.
     #[test]
     fn a_moved_standing_makes_the_lock_stale_and_names_its_line() {
         let recorded = coverage_document(&[("rule:a", "text"), ("rule:b", "text")], &[]);
@@ -4393,7 +4177,7 @@ identity_sha256 = "aa"
             |id: &str, standing: &str| format!("  {{ id = \"{id}\", standing = \"{standing}\" }},");
         assert!(
             recorded_text.contains(&format!(
-                "\n[coverage.rules]\nopen = [\n]\nargued = [\n{}\n{}\n]\n",
+                "\n[coverage.rules]\nopen = [\n]\nwaived = [\n{}\n{}\n]\n",
                 entry("rule:a", "text"),
                 entry("rule:b", "text")
             )),
@@ -4404,7 +4188,7 @@ identity_sha256 = "aa"
         let store = Store::new("/nonexistent");
         let (same, _) = lock.settle(&store, &recorded, LOCKED);
         assert_eq!(same["status"], "unchanged", "{same:#}");
-        assert_eq!(same["argument_changes"], json!([]));
+        assert_eq!(same["waiver_changes"], json!([]));
 
         let moved = coverage_document(&[("rule:a", "text"), ("rule:b", "unchecked")], &[]);
         let (stale, _) = lock.settle(&store, &moved, LOCKED);
@@ -4414,7 +4198,7 @@ identity_sha256 = "aa"
             "{stale:#}"
         );
         assert_eq!(
-            stale["argument_changes"],
+            stale["waiver_changes"],
             json!([{"obligation": "rule:b", "recorded": "text", "now": "unchecked"}])
         );
         let line = recorded_text
@@ -4440,10 +4224,10 @@ identity_sha256 = "aa"
         with_lock["lock"] = stale;
         assert_eq!(
             stale_lines(&with_lock),
-            ["kink.lock: rules: rule:b is open (was argued)"]
+            ["kink.lock: rules: rule:b is open (was waived)"]
         );
 
-        // A standing removed by hand, the item still argued: the standing's change names it.
+        // A standing removed by hand, the item still waived: the standing's change names it.
         let edited = recorded_text.replace(&entry("rule:b", "text"), "  { id = \"rule:b\" },");
         let lock = decoded(&edited, LockKind::Coverage);
         let (stale, _) = lock.settle(&store, &recorded, LOCKED);
@@ -4455,141 +4239,89 @@ identity_sha256 = "aa"
         );
     }
 
-    /// A coverage lock written before version 24 (one command's rendering at the top of its
-    /// file: `document`, bare `argued` ids, the standings under `[arguments]`, `[[flip]]`) still
-    /// decodes as the coverage section: its rows, argued ids and standings are read, and
-    /// `[arguments]` is no part of its header. Under `--locked` it is refused, naming the command
-    /// that rewrites it, as a lock that names no version is; a current section and an absent file
-    /// are not. Read for `run`, the file is another command's record, which a run would
-    /// overwrite: refused.
+    /// A lock states no `version`: one that names it in the command's section, or at its top, is
+    /// refused for every command, as is one whose top level names a `document` (one command's
+    /// rendering as the whole file, rows `[[mutation]]` or `[[flip]]`), whatever else it holds.
+    /// A section that names no `version` reads.
     #[test]
-    fn a_lock_of_another_version_is_read_and_refused_under_locked() {
-        let old = "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"coverage\"\n\n\
-                   [spec]\noutcome = \"admitted\"\n\n[settings]\ntiers = [1, 2]\ndepth = 1\n\
-                   mcdc = [\n]\n\n[rules]\nopen = [\n]\nargued = [\n  \"rule:a\",\n]\n\n\
-                   [arguments]\n\"rule:a\" = \"text\"\n\"flip--a+b--X\" = \"unchecked\"\n\n\
-                   [flips]\nrun = true\n\n[[flip]]\nid = \"flip--a+b--X\"\nstatus = \"argued\"\n\n\
-                   [[flip]]\nid = \"flip--a+b--Y\"\nstatus = \"distinguished\"\nkiller = \"t1\"\n";
-        let kind = LockKind::Coverage;
-        let lock = decoded(old, kind);
-        assert_eq!(lock.section, None);
-        assert_eq!(
-            lock.argued,
-            BTreeMap::from([("rules".to_owned(), vec!["rule:a".to_owned()])])
+    fn a_lock_that_names_a_version_or_a_document_is_refused() {
+        let versioned = format!(
+            "{LOCK_FILE}: it names `version`, which a lock no longer states (delete the line); \
+             {REFUSED_NEXT}"
         );
-        assert_eq!(
-            lock.arguments,
-            BTreeMap::from([
-                ("flip--a+b--X".to_owned(), "unchecked".to_owned()),
-                ("rule:a".to_owned(), "text".to_owned()),
-            ])
-        );
-        assert_eq!(
-            lock.killers(),
-            BTreeMap::from([("flip--a+b--Y".to_owned(), "t1".to_owned())])
-        );
-        assert!(
-            lock.header
-                .keys()
-                .all(|key| !key.starts_with("arguments") && key != "schema" && key != "document"),
-            "{:?}",
-            lock.header
-        );
-        // A section that still names the rendering's old `version` line reads as the rendering
-        // writes it now: `--locked` finds it current when its verdicts are.
-        assert!(!lock.header.contains_key("version"), "{:?}", lock.header);
-        let current = lock_text(&coverage_document(&[], &[])).unwrap();
+        let refusal = |text: &str, kind: LockKind| {
+            Lock::decode(Path::new(LOCK_FILE), text.to_owned(), kind).unwrap_err()
+        };
+        // In the command's section.
+        let current = lock_text(&coverage_document(&[("rule:a", "text")], &[])).unwrap();
         assert!(!current.contains("\nversion = "), "{current}");
-        let versioned = current.replacen("\nprofile = ", "\nversion = 29\nprofile = ", 1);
+        let in_section = current.replacen("\nprofile = ", "\nversion = 29\nprofile = ", 1);
         assert_ne!(
-            versioned, current,
+            in_section, current,
             "the rendering has a `profile` line to put it before"
         );
+        assert_eq!(refusal(&in_section, LockKind::Coverage), versioned);
         assert_eq!(
-            decoded(&versioned, kind).section,
-            decoded(&current, kind).section
+            decoded(&current, LockKind::Coverage).header.get("version"),
+            None
         );
-        let refused = Lock::decode(Path::new(LOCK_FILE), old.to_owned(), LockKind::Run);
-        assert!(
-            refused
-                .unwrap_err()
-                .contains("whose document is \"coverage\", not \"run\""),
+        // Another command's section is not this command's: the run reads no section of its own.
+        assert!(!decoded(&in_section, LockKind::Run).records());
+        // At the top of the file, before every section.
+        let at_top = current.replacen(
+            "schema = \"kink-flow-verdicts\"\n",
+            "schema = \"kink-flow-verdicts\"\nversion = 30\n",
+            1,
         );
+        assert_ne!(at_top, current);
+        for kind in SECTIONS {
+            assert_eq!(refusal(&at_top, kind), versioned, "{kind:?}");
+        }
+        // A lock of one command's rendering as the whole file, which named its version.
+        let whole = "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"coverage\"\n\n\
+                     [spec]\noutcome = \"admitted\"\n\n[rules]\nopen = [\n]\nargued = [\n  \
+                     \"rule:a\",\n]\n\n[arguments]\n\"rule:a\" = \"text\"\n\n[[flip]]\nid = \
+                     \"flip--a+b--Y\"\nstatus = \"distinguished\"\nkiller = \"t1\"\n";
+        for kind in SECTIONS {
+            assert_eq!(refusal(whole, kind), versioned, "{kind:?}");
+        }
+        // Without its version line it is still that layout, and refused.
+        let unversioned = whole.replace("version = 23\n", "");
+        for kind in SECTIONS {
+            assert_eq!(
+                refusal(&unversioned, kind),
+                format!(
+                    "{LOCK_FILE}: it names a `document` at its top, a layout kink no longer \
+                     reads; {REFUSED_NEXT}"
+                ),
+                "{kind:?}"
+            );
+        }
     }
 
-    /// An old file a front end kept the command's lock in: while the record has no section of
-    /// the command, its killers are read (`migrated`), and the write moves them into the record,
-    /// with a note to delete the old file, which is left as it is; once the record has the
-    /// section, the old file is `superseded`. Under `--locked` it refuses the command while it is
-    /// there, naming the command that moves it, or saying to delete it.
+    /// A coverage section written before waivers lists each family's waived obligations as
+    /// `argued`, entries `{ id, standing }`: read as `waived`, so `--locked` names what a rewrite
+    /// changes, and an entry that is a bare id is no list of waived obligations.
     #[test]
-    fn an_old_lock_file_is_migrated_and_refused_under_locked() {
-        let dir = scratch("legacy");
-        let path = dir.join(LOCK_FILE);
-        let old = dir.join(LEGACY_RUN_LOCK_FILE);
-        let old_text = "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"run\"\n\n\
-                        [[mutation]]\nid = \"m\"\nstatus = \"killed\"\nkiller = \"t9\"\n";
-        fs::write(&old, old_text).unwrap();
-        let command = "krs kink run --package p --definition main";
-        let read = |locked| Lock::read_for(&path, LockKind::Run, Some(&old), locked, command, None);
-        assert_eq!(
-            read(true).unwrap_err(),
-            format!(
-                "{}: it is a lock written before version 24, which {} replaces with one [run] \
-                 section per command, so --locked cannot find the corpus's lock current; run \
-                 `{command}` without --locked once to move its killers into {}, then delete {}",
-                old.display(),
-                path.display(),
-                path.display(),
-                old.display()
-            )
+    fn a_coverage_section_that_lists_argued_obligations_reads_them_as_waived() {
+        let current = lock_text(&coverage_document(&[("rule:a", "text")], &["rule:b"])).unwrap();
+        assert!(current.contains("\nwaived = [\n"), "{current}");
+        let argued = current.replacen("\nwaived = [\n", "\nargued = [\n", 1);
+        let (now, then) = (
+            decoded(&current, LockKind::Coverage),
+            decoded(&argued, LockKind::Coverage),
         );
-        let lock = read(false).unwrap();
-        assert_eq!(lock.killers()["m"], "t9");
+        assert_eq!(then.waived["rules"], ["rule:a"]);
+        assert_eq!(then.waived, now.waived);
+        assert_eq!(then.open["rules"], ["rule:b"]);
         assert_eq!(
-            lock.legacy,
-            Some(Legacy {
-                path: old.clone(),
-                migrated: true
-            })
+            then.standings,
+            BTreeMap::from([("rule:a".to_owned(), "text".to_owned())])
         );
-        let document = run_document(&[("m", "killed", Some("t9"))]);
-        let (value, _) = lock.settle(&Store::new(&dir), &document, WRITE);
-        assert_eq!(value["status"], "created", "{value:#}");
-        assert_eq!(value["changes"], json!([]), "{value:#}");
-        assert_eq!(
-            value["legacy"],
-            json!({"path": old.display().to_string(), "status": "migrated", "moved": true})
-        );
-        let mut with_lock = document.clone();
-        with_lock["lock"] = value;
-        assert_eq!(
-            lock_notes(&with_lock),
-            [format!(
-                "{}: its killers are now in {}'s [run] section; delete {}",
-                old.display(),
-                path.display(),
-                old.display()
-            )]
-        );
-        assert_eq!(fs::read_to_string(&old).unwrap(), old_text);
-        assert_eq!(
-            fs::read_to_string(&path).unwrap(),
-            lock_text(&document).unwrap()
-        );
-
-        // The record has the section now: the old file is superseded, and refused under
-        // `--locked` until it is deleted.
-        let lock = read(false).unwrap();
-        assert_eq!(
-            lock.legacy.as_ref().map(|legacy| legacy.migrated),
-            Some(false)
-        );
-        assert!(read(true).unwrap_err().ends_with(&format!(
-            "[run] section now keeps; delete {}",
-            old.display()
-        )),);
-        fs::remove_file(&old).unwrap();
-        assert!(read(true).unwrap().legacy.is_none());
+        let bare = argued.replacen("{ id = \"rule:a\", standing = \"text\" }", "\"rule:a\"", 1);
+        assert_ne!(bare, argued);
+        let bare = decoded(&bare, LockKind::Coverage);
+        assert!(!bare.waived.contains_key("rules"), "{:?}", bare.waived);
+        assert!(bare.standings.is_empty(), "{:?}", bare.standings);
     }
 }

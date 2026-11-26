@@ -2010,7 +2010,7 @@ pub type MutantStarts = BTreeMap<String, Pattern>;
 /// decider to link, and a started test has no pattern oracle, so no pattern side is stepped. The
 /// baseline side runs the test's own initial state, through `session` as in
 /// every call, and the mutant's bound of polls is the one of that baseline run
-/// ([`WorkBudget::limit`]). Before its run the start passes the input gate every baseline start
+/// ([`WorkBudget::limit`]). Before its run the start passes the input check every baseline start
 /// passes (`validate_test_initial_state`), on the mutant's backend; a start it refuses makes the
 /// test's mutant side failed ([`ExecutionFailureKind::InputGate`]), so the test contributes
 /// `unknown` to the fold, never a kill or an agreement. A test `starts` does not name runs exactly
@@ -2101,7 +2101,7 @@ pub struct AloneRun {
     /// withdraws (as a call's plan names them).
     pub claims: Withdrawal,
     /// The mutant's evidence of each test, in the campaign's order; empty with a `failure`. A
-    /// test whose start the input gate refuses on the mutant's definition has
+    /// test whose start the input check refuses on the mutant's definition has
     /// [`ExecutionFailureKind::InputGate`]. Every other run is judged as the mutant side of a
     /// pair is ([`run_tests`]): on the mutant's definition, then its ends under the baseline's
     /// ([`judge_across`], with no baseline end to judge), with no one-sided terminal kept.
@@ -2116,8 +2116,8 @@ pub struct AloneRun {
 /// The call prepares the baseline and the mutant exactly as [`run_campaign_multi_ordered`] does
 /// ([`prepare_call`], [`mutant_sides`]: the baseline's runtime with its stop, observation and data
 /// facts, then the claim-free mutant with the stop and observation resolved on it), but runs no
-/// baseline test: `campaign.tests` are the mutant's tests, and neither the baseline's input gate
-/// nor its admission reads them. Each test's start passes the input gate on the mutant's
+/// baseline test: `campaign.tests` are the mutant's tests, and neither the baseline's input check
+/// nor its admission reads them. Each test's start passes the input check on the mutant's
 /// definition (else [`ExecutionFailureKind::InputGate`]), then runs on the claim-free mutant
 /// under the call's run options, bounded by [`WorkBudget::limit`] of no polls (the floor), with
 /// no baseline record, so no observation probe; its judgement reads the mutant's definition (the
@@ -4166,7 +4166,7 @@ fn run_tests(
             .and_then(|entries| entries.get(&key))
             .cloned();
         // A started test's mutant side runs from its start, once the start passes on the
-        // mutant's backend the input gate every baseline start passed; every other test's runs
+        // mutant's backend the input check every baseline start passed; every other test's runs
         // the test itself ([`run_campaign_multi_started`]).
         let gated = pair.mutant_test.as_ref().is_some_and(|started| {
             validate_test_initial_state(&mut sides.runtime.backend, &started.initial_state).is_err()

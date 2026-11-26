@@ -269,25 +269,29 @@ fn the_coverage_lock_options_parse() {
     );
 }
 
-/// A coverage lock that does not decode refuses the command before admission: not TOML, a run's
-/// lock (another document), or a repeated flip. Exit 2, `lock.outcome` refused, the rendering's
-/// `[lock]` section, no program, and the file is left as it was.
+/// A coverage lock that does not decode refuses the command before admission: not TOML, a
+/// coverage section that names `version`, a lock whose top level names a `document`, or a
+/// repeated flip. Exit 2, `lock.outcome` refused, the rendering's `[lock]` section, no program,
+/// and the file is left as it was.
 #[test]
 fn an_undecodable_coverage_lock_refuses_the_command() {
     let dir = guards("undecodable");
     let lock = dir.join("kink.lock");
-    let flip = "[[flip]]\nid = \"f\"\nstatus = \"unreached\"\n";
+    let flip = "[[coverage.flip]]\nid = \"f\"\nstatus = \"unreached\"\n";
     for (text, detail) in [
         ("not = toml = at all\n".to_owned(), "is not TOML"),
         (
-            "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"run\"\n".to_owned(),
-            "whose document is \"run\", not \"coverage\"",
+            "schema = \"kink-flow-verdicts\"\n\n[coverage]\nversion = 29\nprofile = \"no-z3\"\n"
+                .to_owned(),
+            "it names `version`, which a lock no longer states",
         ),
         (
-            format!(
-                "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"coverage\"\n\n\
-                 {flip}\n{flip}"
-            ),
+            "schema = \"kink-flow-verdicts\"\ndocument = \"coverage\"\n\n[[flip]]\nid = \"f\"\n"
+                .to_owned(),
+            "it names a `document` at its top",
+        ),
+        (
+            format!("schema = \"kink-flow-verdicts\"\n\n[coverage]\n\n{flip}\n{flip}"),
             "the flip \"f\" is listed twice",
         ),
     ] {
@@ -481,13 +485,13 @@ mod kink_tier {
         assert_eq!(
             family["counts"],
             json!({"distinguished": 1, "undistinguished": 2, "unreached": 1, "unknown": 0,
-                   "refused": 1, "equivalent": 0, "not_generated": 1, "argued": 0})
+                   "refused": 1, "equivalent": 0, "not_generated": 1, "waived": 0})
         );
         assert_eq!(family["obligations"], 5);
         assert_eq!(family["measure"], json!(0.25));
         assert_eq!(
             document["summary"]["per_family"]["flips"],
-            json!({"obligations": 4, "covered": 1, "argued": 0, "open": 3})
+            json!({"obligations": 4, "covered": 1, "waived": 0, "open": 3})
         );
         // The verdicts rendering lists each flip with the condition it negates and the rules it
         // edits, its status, a distinguished one's killer and a refused one's reason.
@@ -908,8 +912,8 @@ mod kink_tier {
         // A lock recording `idle` as `H`'s killer, which a run with the manifest's settings would
         // keep but rewrite (its header and open obligations are a hand's).
         let text = format!(
-            "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"coverage\"\n\n\
-             [[flip]]\nid = \"{H}\"\nstatus = \"distinguished\"\nkiller = \"idle\"\n"
+            "schema = \"kink-flow-verdicts\"\n\n[coverage]\n\n\
+             [[coverage.flip]]\nid = \"{H}\"\nstatus = \"distinguished\"\nkiller = \"idle\"\n"
         );
         fs::write(&lock, &text).unwrap();
 

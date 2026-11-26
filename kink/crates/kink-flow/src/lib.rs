@@ -110,7 +110,7 @@ pub use cli::{
     dispatch, on_stack,
 };
 pub use compare::{
-    Acceptance, Answer, AskedChannel, ChannelAgreed, CompareOptions, Distance, EndWord, EndsJudged,
+    Acceptance, AskedChannel, ChannelAgreed, CompareOptions, Distance, EndWord, EndsJudged,
     EndsQuestion, Judged, NotCompared, Question, RefusalJudged, RefusalQuestion, Stated, StatedEnd,
     TraceAnswer, TraceDifference, TraceJudged, TraceQuestion, TraceReach, Vocabulary,
 };
@@ -131,7 +131,7 @@ pub use manifest::{
     HookModule, IdentitySection, ImplementationSection, KrsSpec, LogSection, ManifestError,
     ManifestFile, MaxRegression, Membership, MetricSection, MetricSource, ObserveFunctionsSlot,
     ObserveSection, PatternsEntry, PointSection, Program, ProjectionKind, ProjectionSection,
-    Protocol, RecordCell, RejectedStage, Relation, SpecDecl, SpecSection, StopSection,
+    RecordCell, RejectedStage, Relation, SpecDecl, SpecSection, StopSection,
     StopWhenSection, StopWhenSlot, ViewSection,
 };
 pub use mutation::{

@@ -2743,6 +2743,8 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
+        OpenPoint::BYTES_NEGATIVE_START,
+        OpenPoint::REPLACEAT_EMPTY_OFF_RANGE,
     ]
     .contains(&point)
 }
@@ -6506,8 +6508,11 @@ mod tests {
         // `replaceAtBytes` short of the end of its `Bytes` is the replaced `Bytes`, no class. Moved:
         // at the end bound it is the open point replaceat-end-bound
         // (kk:t178-replaceat-end-bound), no longer AM-7's determined value, and at a negative
-        // index whose end is an index it is refused (kk:t447-replaceat-memset-negative-start),
-        // no longer an `outside-domain` `\bottom` (`bytes::tests`).
+        // index whose end is an index it is the open point bytes-negative-start
+        // (kk:t447-replaceat-memset-negative-start), no longer an `outside-domain` `\bottom`
+        // (`bytes::tests`). Moved again: that region was refused as unsupported while its entry
+        // had no registry row; its parameter is now named and undecided, so outside a run's
+        // scope, as here, the application is left unevaluated, its definedness unknown.
         let replace = |index: i64, source: &[u8]| {
             [
                 bytes::bytes_term(b"abc"),
@@ -6526,7 +6531,7 @@ mod tests {
         assert!(matches!(
             evaluate_hook("BYTES.replaceAt", &replace(-1, b"xy")),
             Ok(Ok(BuiltinResult::Unsupported(
-                UnsupportedHookReason::ArgumentOutOfRange { .. }
+                UnsupportedHookReason::Unspecified { defined: false, .. }
             )))
         ));
         for (hook, arguments) in [

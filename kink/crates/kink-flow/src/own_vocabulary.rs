@@ -34,8 +34,7 @@
 //!
 //! What still needs values a K flow has not is refused before anything runs, stage
 //! `implementation`, reason `unsupported-front-end`, naming it ([`refusal`]): `given = "start"`
-//! (the start as a document), a trace view (channel elements as documents), an end view under an
-//! earlier protocol, one of functions of cell values (`views`, `observer`), one of a snapshot
+//! (the start as a document), a trace view (channel elements as documents), one of functions of cell values (`views`, `observer`), one of a snapshot
 //! projection (a value accepted as a document, where a K text has many spellings), one of a
 //! projection without `compare` (every observable cell), and `omits` (every compared cell is one
 //! the view names or the answer states, so a cell left unstated is said by the view).
@@ -91,7 +90,7 @@ use crate::declared_ends::{KEnds, ReasonReading};
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
 use crate::expect::ends::{EndMatcher, K_CELL_FORMAT, Matched, cell_content};
 use crate::manifest::{
-    EndClass, FlowManifest, Given, ImplementationSection, Program, Protocol, ViewSection,
+    EndClass, FlowManifest, Given, ImplementationSection, Program, ViewSection,
 };
 use crate::pattern::LoweredPattern;
 
@@ -149,9 +148,8 @@ pub fn refusal<'i>(
             "{what}, which needs the definition's values as typed documents, which a front end \
              that reads the definition's values reads (the krs front end, `krs kink compare`); \
              kink-flow's own front end reads K terms, so on a K flow it compares an \
-             implementation given `inputs` by its acceptance views, its metric views and, under \
-             `{}`, end views of K cells, each stated as K text",
-            Protocol::V5.as_str()
+             implementation given `inputs` by its acceptance views, its metric views and end \
+             views of K cells, each stated as K text"
         ))
     };
     for implementation in implementations {
@@ -169,7 +167,6 @@ pub fn refusal<'i>(
                  answer states, so a cell left unstated is said by the view: drop `omits`)"
             ));
         }
-        let k_text = implementation.protocol().is_some_and(Protocol::has_k_text);
         for (index, view) in implementation.views.iter().enumerate() {
             if view.accepts || is_metric(manifest, view) {
                 continue;
@@ -177,13 +174,6 @@ pub fn refusal<'i>(
             let at = format!("implementation `{name}`: views[{index}] `{}`", view.name);
             if view.is_trace() {
                 return needs(format!("{at} is a trace view, comparing channel elements"));
-            }
-            if !k_text {
-                return needs(format!(
-                    "{at} is an end view, comparing cell values (under `{}` a K flow's answer \
-                     states its cells as K text)",
-                    Protocol::V5.as_str()
-                ));
             }
             let projection = view
                 .projection
@@ -304,15 +294,11 @@ impl<'m> OwnVocabulary<'m> {
 
     /// Gives the vocabulary what the admitted specification `spec` resolves: the flow's declared
     /// ends (`crate::admit::AdmittedSpec::ends`), which a refusal is judged against, and, where
-    /// some implementation declares an end view of K cells, the reader of its cells.
+    /// the flow declares an implementation, the reader of K text: of the cells an end view
+    /// compares, and of a refusal's reason.
     pub fn admitted(&self, spec: &AdmittedSpec) {
         let _ = self.ends.set(spec.ends.clone());
-        if self.manifest.definition.is_none()
-            && self.manifest.implementations.iter().any(|implementation| {
-                compares_cells(self.manifest, implementation)
-                    || implementation.protocol().is_some_and(Protocol::has_k_text)
-            })
-        {
+        if self.manifest.definition.is_none() && !self.manifest.implementations.is_empty() {
             let reader =
                 EndMatcher::new(spec, &self.manifest.spec.main_module, self.manifest.budget)
                     .map(|matcher| CellReader {
@@ -496,8 +482,8 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(Value::Object(inputs))
     }
 
-    /// An implementation without an end view of K cells states no cells: `cells = {}` (which
-    /// the first protocol requires of an end) states none. One with such a view states each cell
+    /// An implementation without an end view of K cells states no cells: `cells = {}`, or no
+    /// `cells`, states none. One with such a view states each cell
     /// its views name, and each cell it states is read as K text (module documentation, "End
     /// views of K cells").
     fn read_answer(
@@ -510,7 +496,7 @@ impl Vocabulary for OwnVocabulary<'_> {
                 Some(cells) if cells.is_empty() => Ok(()),
                 _ => Err(format!(
                     "{}; an answer compared on a K flow without an end view states no cells \
-                     (`{{}}`, or none where its protocol allows)",
+                     (`{{}}`, or none)",
                     no_cell_vocabulary("cell value")
                 )),
             };
@@ -829,17 +815,17 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(json!({"end": end, "reason": null}))
     }
 
-    /// [`Self::read_refusal`], and under `kink-implementation/5` a `reason`: K text, read as a
+    /// [`Self::read_refusal`], and a `reason`: K text, read as a
     /// ground term of the declared refused end's reason sort and brought to its normal form
     /// (module documentation, "Refusals"). The canonical document holds that normal form as
     /// kink's printer prints it, so no spelling of one reason changes it.
     fn read_refusal_of(
         &self,
-        implementation: &ImplementationSection,
+        _implementation: &ImplementationSection,
         refused: &Value,
     ) -> Result<Value, String> {
         let reason = refused.get("reason").filter(|reason| !reason.is_null());
-        if reason.is_none() || !implementation.protocol().is_some_and(Protocol::has_k_text) {
+        if reason.is_none() {
             return self.read_refusal(refused);
         }
         let mut without = refused.clone();

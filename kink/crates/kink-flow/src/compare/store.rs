@@ -21,7 +21,7 @@ impl AnswerKey {
     ) -> Self {
         let record = json!({
             "version": IMPLEMENTATION_ANSWER_VERSION,
-            "protocol": implementation.protocol,
+            "protocol": PROTOCOL,
             "identity_sha256": identity,
             "command": implementation.command,
             "request_sha256": request_sha256,

@@ -750,7 +750,7 @@ mod kink_tier {
                     let killer = entry["program"] == row["killer"];
                     let distinguishes = entry["outcome"] == "distinguish";
                     assert_eq!(!entry["difference"].is_null(), distinguishes, "{entry:#}");
-                    let kore = &entry["slots"]["whole-term"]["sides"]["mutant"]["kore"];
+                    let kore = &entry["slots"]["whole-term"]["subjects"]["mutant"]["kore"];
                     assert_eq!(!kore.is_null(), killer, "{id}: {entry:#}");
                 }
             }

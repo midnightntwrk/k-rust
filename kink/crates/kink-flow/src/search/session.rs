@@ -108,15 +108,11 @@ pub(crate) fn run_session(
     };
     // The killer record is an input: read after the manifest and the list decode, before
     // admission; one that does not decode refuses the run, as a list that does not decode does,
-    // and so, under `--locked`, does one of another version of the rendering, or an old file the
-    // front end kept the record in.
+    // with or without `--locked`.
     let read = |path: &Path| {
         Lock::read_for(
             path,
             crate::lock::LockKind::Run,
-            options.legacy_lock.as_deref(),
-            options.locked,
-            &front.spelling.verb(Verb::Run),
             manifest.definition.as_deref(),
         )
         .map(|lock| {

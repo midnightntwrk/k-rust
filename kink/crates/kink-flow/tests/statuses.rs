@@ -163,7 +163,7 @@ fn documents_give_their_exit_statuses() {
     );
     assert_eq!(
         coverage_status(&results(
-            json!([{"class": "comparable", "expectation": {"verdict": "unmet"}}, {"class": "timeout"}]),
+            json!([{"class": "comparable", "expectation": {"verdict": "does-not-hold"}}, {"class": "timeout"}]),
             json!([])
         )),
         EXIT_NO
@@ -188,7 +188,7 @@ fn documents_give_their_exit_statuses() {
     // not write because kink's build identity is unknown does not.
     assert_eq!(
         coverage_status(&results(
-            json!([{"class": "comparable", "expectation": {"verdict": "unmet"}}, {"class": "comparable", "cache_error": "cannot write the result record: x"}]),
+            json!([{"class": "comparable", "expectation": {"verdict": "does-not-hold"}}, {"class": "comparable", "cache_error": "cannot write the result record: x"}]),
             json!([])
         )),
         EXIT_UNASKED
@@ -247,7 +247,7 @@ fn documents_give_their_exit_statuses() {
     );
     assert_eq!(
         query_status(&query(
-            json!([{"answer": "no", "claim": "refuted"}, {"answer": "unknown"}])
+            json!([{"answer": "no", "claim": "does-not-hold"}, {"answer": "unknown"}])
         )),
         EXIT_NO
     );
@@ -263,7 +263,7 @@ fn documents_give_their_exit_statuses() {
     // claim too.
     assert_eq!(
         query_status(&query(json!([
-            {"answer": "no", "claim": "refuted"},
+            {"answer": "no", "claim": "does-not-hold"},
             {"answer": "hit", "cache_error": "cannot write the answer's record: x"}
         ]))),
         EXIT_UNASKED
@@ -272,7 +272,7 @@ fn documents_give_their_exit_statuses() {
         query_status(&json!({
             "spec": admitted,
             "programs": [{"class": "comparable", "cache_error": "cannot write the result record: x"}],
-            "rows": [{"answer": "no", "claim": "refuted"}],
+            "rows": [{"answer": "no", "claim": "does-not-hold"}],
             "mismatches": []
         })),
         EXIT_UNASKED

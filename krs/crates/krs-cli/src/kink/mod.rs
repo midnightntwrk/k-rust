@@ -97,13 +97,6 @@
 //! the corpus's own only when it is the layout's file, and a report of another list holds for
 //! that list, not for the corpus, which the document and `--output text` say.
 //!
-//! Before version 24 the two locks were `<corpus>/verdicts.lock` and `<corpus>/coverage.lock`.
-//! Where the command keeps the record by default and its old file is there, the front end names
-//! it to kink-flow ([`kink_flow::FlowCommand::set_legacy_lock`]): without `--locked` its killers
-//! are read while the record has no section of the command and the write moves them into
-//! `kink.lock`, and stderr says to delete the old file; under `--locked` the command is refused
-//! while it is there, naming the command that moves it. Nothing is deleted.
-//!
 //! `report` builds nothing. The stored run document is a file of the corpus's cache, whose place
 //! depends on the corpus directory and `--cache` alone, so `report` reads the corpus manifest and
 //! prints that document as the run printed it; its `definition` is the run's, since the run
@@ -787,12 +780,6 @@ fn parsed_command(
         .map_or(true, |declared| !declared.patterns.is_empty());
     let mut command = flow_arguments(corpus, verb, options, request.locked, declares_patterns)
         .and_then(|(files, options)| FlowCommand::parse(verb.as_str(), files, &options))?;
-    // A command that keeps the corpus record by default is given the file it kept its lock in
-    // before version 24, so that kink-flow migrates it (its killers are read while the record
-    // has no section of the command) or, under `--locked`, refuses the corpus while it is there.
-    if let Some(legacy) = legacy_lock(corpus, verb, options) {
-        command.set_legacy_lock(legacy);
-    }
     if verb == Verb::Prune {
         command.set_corpus_lists(corpus_lists(corpus, options, declares_patterns));
     }
@@ -1155,8 +1142,7 @@ fn front_syntax(
 }
 
 /// `document`'s lock named by its path as documents show it, `lock.1`, where kink-flow named it
-/// `lock.0`: its `path`, every path of the corpus directory in a refused lock's `detail` (the
-/// record's, which starts it, and an old lock file's), and an old lock file's `legacy.path`, so
+/// `lock.0`: its `path` and every path of the corpus directory in a refused lock's `detail`, so
 /// that the document spells each file one way, relative to the root package.
 fn shown_lock(document: &mut Value, lock: &(String, String)) {
     if document["lock"]["path"] != lock.0.as_str() {
@@ -1175,9 +1161,6 @@ fn shown_lock(document: &mut Value, lock: &(String, String)) {
     let show = |text: &str| text.replace(&full, &shown);
     if let Some(text) = document["lock"]["detail"].as_str() {
         document["lock"]["detail"] = json!(show(text));
-    }
-    if let Some(text) = document["lock"]["legacy"]["path"].as_str() {
-        document["lock"]["legacy"]["path"] = json!(show(text));
     }
 }
 
@@ -1774,20 +1757,6 @@ fn flow_arguments(
     Ok((files, rest))
 }
 
-/// The old file a verb kept its lock in before version 24, `<corpus>/verdicts.lock` for a run of
-/// the corpus's own list and `<corpus>/coverage.lock` for `coverage`, where it exists and the
-/// command keeps the corpus record by default (it names no `--lock`).
-fn legacy_lock(corpus: &Path, verb: Verb, options: &[String]) -> Option<PathBuf> {
-    let named = |flag: &str| options.iter().any(|arg| arg == flag);
-    let kind = match verb {
-        Verb::Run if !named("--mutations") => kink_flow::lock::LockKind::Run,
-        Verb::Coverage => kink_flow::lock::LockKind::Coverage,
-        _ => return None,
-    };
-    let path = corpus.join(kind.legacy_file()?);
-    (!named("--lock") && path.exists()).then_some(path)
-}
-
 /// The files a verb reads from the corpus layout: the mutations directory `mutations/`, else
 /// `MUTATIONS.toml` ([`layout_mutations`]); `PATTERNS.toml`; `TEMPLATES.toml`. A verb that needs
 /// a list gets its layout path even when it is missing, so that kink-flow's refusal names the
@@ -1956,7 +1925,6 @@ fn finish(
         kink_flow::lock::stale_lines(document)
             .into_iter()
             .chain(kink_flow::answer_records::record_lines(document))
-            .chain(kink_flow::lock::lock_notes(document))
             .map(|line| format!("krs kink: {line}")),
     );
     // What of the lock rests on a run the clock stopped, and each entry it kept unverified.
@@ -2022,17 +1990,17 @@ mod tests {
     #[test]
     fn a_lock_is_shown_by_its_root_relative_path() {
         let lock = (
-            "/abs/root/verdicts.lock".to_owned(),
-            "verdicts.lock".to_owned(),
+            "/abs/root/kink.lock".to_owned(),
+            "kink.lock".to_owned(),
         );
         let mut document = json!({"lock": {
-            "path": "/abs/root/verdicts.lock",
+            "path": "/abs/root/kink.lock",
             "status": "refused",
-            "detail": "/abs/root/verdicts.lock: is not TOML",
+            "detail": "/abs/root/kink.lock: is not TOML",
         }});
         shown_lock(&mut document, &lock);
-        assert_eq!(document["lock"]["path"], "verdicts.lock");
-        assert_eq!(document["lock"]["detail"], "verdicts.lock: is not TOML");
+        assert_eq!(document["lock"]["path"], "kink.lock");
+        assert_eq!(document["lock"]["detail"], "kink.lock: is not TOML");
         let mut other = json!({"lock": {"path": "elsewhere.lock", "detail": "elsewhere.lock: x"}});
         let before = other.clone();
         shown_lock(&mut other, &lock);

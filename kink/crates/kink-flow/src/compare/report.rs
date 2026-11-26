@@ -345,16 +345,10 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
     lines
 }
 
-/// The verdicts a summary counts, in the order its line gives them; `agree-up-to` only in the
-/// document of a flow with an implementation of a second protocol (`second_protocol`), since
-/// only a trace view has that verdict, `pending` only in one with a snapshot or a metric view
-/// (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
+/// The verdicts a summary counts, in the order its line gives them; `pending` only in one with a
+/// snapshot or a metric view (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
 /// `stayed` and `measured` only in one with a metric view.
-fn counted(
-    second_protocol: bool,
-    snapshots: bool,
-    metrics: bool,
-) -> impl Iterator<Item = &'static str> {
+fn counted(snapshots: bool, metrics: bool) -> impl Iterator<Item = &'static str> {
     [
         "equal",
         "agree-up-to",
@@ -369,7 +363,6 @@ fn counted(
     ]
     .into_iter()
     .filter(move |verdict| match *verdict {
-        "agree-up-to" => second_protocol,
         "pending" => snapshots || metrics,
         "improved" | "regressed" | "stayed" | "measured" => metrics,
         _ => true,
@@ -562,7 +555,7 @@ pub fn metric_counts<'a>(
 
 /// The counts of the document's verdicts and failures: `{verdicts: {equal, different,
 /// could-not-apply, not-compared}, required: {..the same, of required views}, failures}`, each
-/// with `agree-up-to` under `second_protocol` and `pending` where some snapshot view is among
+/// with `agree-up-to`, and `pending` where some snapshot view is among
 /// `snapshots` ([`counted`]), `views`, each (implementation, view)'s agreement ([`view_counts`]),
 /// and, where some snapshot view is, `snapshots`, each one's counts ([`snapshot_counts`]); where
 /// some metric view is, the metric verdicts ([`counted`]) and `metrics`, each one's counts
@@ -572,13 +565,12 @@ pub fn metric_counts<'a>(
 /// the program.
 pub(super) fn summary(
     rows: &[Value],
-    second_protocol: bool,
     snapshots: &[(String, String)],
     metrics: &[MetricView],
 ) -> Value {
     let mut verdicts = Map::new();
     let mut required = Map::new();
-    for verdict in counted(second_protocol, !snapshots.is_empty(), !metrics.is_empty()) {
+    for verdict in counted(!snapshots.is_empty(), !metrics.is_empty()) {
         let count = |only_required: bool| {
             rows.iter()
                 .flat_map(|row| row["views"].as_array().into_iter().flatten())
@@ -863,16 +855,15 @@ pub fn text(document: &Value) -> Result<String, String> {
             } else {
                 String::new()
             };
-            // What the implementation declares of the verdict (`[[implementation.difference]]`).
-            let expected = &view["expected_difference"];
-            let verdict = match expected["outcome"].as_str() {
-                Some("expected") => format!("{verdict} (expected)"),
+            // What the flow's view waiver declares of the verdict (`[[waiver]] check = "view"`).
+            let waiver = &view["waiver"];
+            let verdict = match waiver["outcome"].as_str() {
                 Some(outcome) => format!("{verdict} ({outcome})"),
                 None => verdict.to_owned(),
             };
-            let reason = expected["reason"]
+            let reason = waiver["reason"]
                 .as_str()
-                .map(|reason| format!("; declared: {}", quoted_line(reason)))
+                .map(|reason| format!("; waiver: {}", quoted_line(reason)))
                 .unwrap_or_default();
             text.push_str(&format!(
                 "{name} {} ({required}): {verdict}{detail}{testing}{reason}\n",
@@ -880,7 +871,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             ));
         }
     }
-    for line in claims::difference_lines(document)
+    for line in claims::waiver_lines(document)
         .into_iter()
         .chain(claims::pair_lines(document))
     {
@@ -891,7 +882,6 @@ pub fn text(document: &Value) -> Result<String, String> {
     if summary.is_object() {
         let counts = |member: &str| {
             counted(
-                summary[member].get("agree-up-to").is_some(),
                 summary[member].get("pending").is_some(),
                 summary[member].get("measured").is_some(),
             )
@@ -950,7 +940,7 @@ pub fn text(document: &Value) -> Result<String, String> {
                 )
             });
         }
-        // A pair's verdicts and the expected differences' outcomes, where the document has them.
+        // A pair's verdicts and the view waivers' outcomes, where the document has them.
         let claimed = |member: &str, words: &[&str], name: &str| {
             summary[member]
                 .as_object()
@@ -968,11 +958,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             "verdicts: {}{}{}; required views: {}; failed runs: {}\n",
             counts("verdicts"),
             claimed(claims::PAIRS, &claims::PAIR_VERDICTS, "pairs"),
-            claimed(
-                "differences",
-                &claims::DIFFERENCE_OUTCOMES,
-                "expected differences"
-            ),
+            claimed("waivers", &claims::WAIVER_OUTCOMES, "waivers"),
             counts("required"),
             summary["failures"]
         ));

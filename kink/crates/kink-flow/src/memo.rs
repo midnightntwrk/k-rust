@@ -126,7 +126,7 @@ pub const RESOLUTION_MEMO_VERSION: &str = "kink-flow/resolution-memo/v5";
 /// (`smt`).
 pub const CENSUS_MEMO_VERSION: &str = "kink-flow/census-memo/v2";
 /// The format and meaning of a connection memo record (its key's `version` and its digest's
-/// domain): the answer of one connection question of an argued item's invariant
+/// domain): the answer of one connection question of a waived item's invariant
 /// ([`connection_key`]).
 pub const CONNECTION_MEMO_VERSION: &str = "kink-flow/connection-memo/v1";
 /// The format and meaning of an evidence memo record (its key's `version` and its digest's
@@ -423,7 +423,7 @@ pub fn write_connection(store: &Store, path: &Path, key: &Value, answer: &Value)
 }
 
 /// The evidence memo key of one program's evidence run of an invariant (`crate::coverage`,
-/// "Argued obligations"): the program's result key `result` (the execution digest, the program,
+/// "Waived obligations"): the program's result key `result` (the execution digest, the program,
 /// the budget, the stop, kink's build and identity: what its baseline run is a function of), the
 /// invariant's `identity` (its function's symbol and its cells' paths in that definition), and
 /// the labels of the rules before whose steps it is read, `rules`. What the run reads is a

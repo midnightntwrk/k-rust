@@ -389,28 +389,16 @@ fn cache_refusal(
 /// infrastructure error; the exit status joins it with the status the document gives
 /// (`crate::cli::query_status`).
 pub fn query(manifest: &FlowManifest, list: &PatternList, options: &QueryOptions) -> (Value, bool) {
-    query_spelled(manifest, list, options, "kink-flow query")
-}
-
-/// [`query`], with `command`, the front end's spelling of the verb, which a refusal of the lock
-/// under `--locked` names as the command that rewrites it.
-pub fn query_spelled(
-    manifest: &FlowManifest,
-    list: &PatternList,
-    options: &QueryOptions,
-    command: &str,
-) -> (Value, bool) {
     query_with(
         manifest,
         list,
         options,
-        command,
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
     )
 }
 
-/// [`query_spelled`], with `adjust` applied to the definition exclusions of the searcher's load
+/// [`query`], with `adjust` applied to the definition exclusions of the searcher's load
 /// before any answer is judged: the unit tests' seam for a load fact a test cannot provoke (a load
 /// stack stop depends on the host's stack); and with `partial_cap` the cap of partial occurrences
 /// per path every chain run keeps, kink's [`kink_campaign::CHAIN_PARTIAL_CAP`] but in the unit
@@ -418,27 +406,19 @@ pub fn query_spelled(
 /// under another.
 ///
 /// With `options.lock` the record's `[query]` section is read before anything runs (a record
-/// that does not decode, or under `--locked` one of another version, refuses the command) and
+/// that does not decode refuses the command, with or without `--locked`) and
 /// settled after ([`Lock::settle`]): the document's `lock`. A query of the whole list (no
 /// `--only`, no `--verify`, not refused) without `--locked` rewrites the section.
 pub(crate) fn query_with(
     manifest: &FlowManifest,
     list: &PatternList,
     options: &QueryOptions,
-    command: &str,
     adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
     partial_cap: usize,
 ) -> (Value, bool) {
     let lock = match options.lock.as_deref() {
         None => None,
-        Some(path) => match Lock::read_for(
-            path,
-            LockKind::Query,
-            None,
-            options.locked,
-            command,
-            manifest.definition.as_deref(),
-        ) {
+        Some(path) => match Lock::read_for(path, LockKind::Query, manifest.definition.as_deref()) {
             Ok(lock) => Some(
                 lock.with_assumed_totals(&manifest.assumed_totals)
                     .with_hook_modules(&manifest.hook_modules),
@@ -631,7 +611,7 @@ impl HitCells for Session<'_, '_, '_> {
     }
 }
 
-/// [`query_spelled`] without a lock, for a command that asks the patterns for facts of its own
+/// [`query`] without a lock, for a command that asks the patterns for facts of its own
 /// (`prune`, [`crate::prune`]): `recorded` is each pattern's recorded witness, asked first; and
 /// `then`, called once the document is built (not when the specification or the list is
 /// refused), with the document, whether the query found no error, and the command's searcher,
@@ -932,7 +912,7 @@ fn query_unnamed(
                 accounting: &mut explain_accounting,
             };
             for (index, at) in claimed_rows {
-                if rows[at]["claim"] == "refuted" {
+                if rows[at]["claim"] == "does-not-hold" {
                     rows[at]["explain"] = asker.explain(&entry.id, lowered, &[index]);
                 }
             }
@@ -1274,11 +1254,11 @@ pub fn pattern_expectation(obligation: &Value) -> Value {
     };
     match obligation["status"].as_str() {
         Some("open") => json!({
-            "verdict": "met",
+            "verdict": "holds",
             "detail": "expected no: every program of the corpus answered a final no",
         }),
         Some("hit") => json!({
-            "verdict": "unmet",
+            "verdict": "does-not-hold",
             "detail": format!(
                 "expected no, but {}'s run reaches a state that matches the pattern",
                 obligation["witness"].as_str().unwrap_or("a program")
@@ -1825,9 +1805,9 @@ fn finish_row(
         "claim".into(),
         if claimed {
             json!(match answer.answer {
-                "hit" => "confirmed",
-                "no" => "refuted",
-                _ => "unconfirmed",
+                "hit" => "holds",
+                "no" => "does-not-hold",
+                _ => "inconclusive",
             })
         } else {
             Value::Null
@@ -1859,7 +1839,7 @@ fn document(
         .collect::<Map<_, _>>();
     let refuted = rows
         .iter()
-        .filter(|row| row["claim"] == "refuted")
+        .filter(|row| row["claim"] == "does-not-hold")
         .map(|row| json!({"pattern": row["pattern"], "program": row["program"]}))
         .collect::<Vec<_>>();
     crate::with_z3_build(json!({
@@ -1967,7 +1947,6 @@ mod tests {
                     &manifest,
                     &list,
                     &options,
-                    "kink-flow query",
                     &adjust,
                     kink_campaign::CHAIN_PARTIAL_CAP,
                 )
@@ -2065,9 +2044,8 @@ mod tests {
             json!([{"program": "B", "run": "search"}])
         );
         let document = obliged(stopped);
-        let text = "schema = \"kink-flow-verdicts\"\n\n[query]\nversion = 29\n\
-                    profile = \"no-z3\"\n\n[[query.pattern]]\nid = \"p\"\nstatus = \"hit\"\n\
-                    witness = \"B\"\n";
+        let text = "schema = \"kink-flow-verdicts\"\n\n[query]\nprofile = \"no-z3\"\n\n\
+                    [[query.pattern]]\nid = \"p\"\nstatus = \"hit\"\nwitness = \"B\"\n";
         let dir = std::env::temp_dir().join(format!("kink-flow-query-keep-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -2177,14 +2155,7 @@ mod tests {
                         cache: Some(cache),
                         ..QueryOptions::default()
                     };
-                    query_with(
-                        &manifest,
-                        &list,
-                        &options,
-                        "kink-flow query",
-                        &|_| {},
-                        partial_cap,
-                    )
+                    query_with(&manifest, &list, &options, &|_| {}, partial_cap)
                 })
                 .unwrap()
                 .join()

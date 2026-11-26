@@ -34,7 +34,7 @@
 //!   functions that the definition means the same without, so no program's run of one tests
 //!   anything a step computes. A claim helper ([`CLAIM_HELPER`]) serves the claims, which a
 //!   proof checks, an invariant-only equation ([`INVARIANT`]) is read off a run's states by an
-//!   argued item's checks and applied by no step, and a rule k-rust's coverage cannot name
+//!   waived item's checks and applied by no step, and a rule k-rust's coverage cannot name
 //!   ([`NO_COVERAGE_SIGNAL`]) cannot be shown matched; none is an obligation. These four
 //!   exclusions are the scope every family shares ([`scope`]), read from the definition, the
 //!   front end's marks and the manifest's invariants alone, so a claim helper or an
@@ -105,8 +105,9 @@
 //!   ignored (kink-native `coverage::may_follow`): the successor of a step of `A` keeps every
 //!   free constructor of `A`'s right-hand side, so a rule that can take the next step has a
 //!   left-hand side that unifies with it, and the universe over-approximates what can be taken.
-//!   A window that no run can take is argued (`[[coverage.argued]]`); a window containing a part
-//!   that is argued while open (a rule, or a shorter window) is `argued` by it (`argued_by`),
+//!   A window that no run can take is waived (`[[waiver]] check = "obligation"`); a window
+//!   containing a part that is waived while open (a rule, or a shorter window) is `waived` by it
+//!   (`waived_by`),
 //!   since a path that takes the window takes the part. The universe is a function of the
 //!   definition; its size is computed before any program runs, and a universe above
 //!   `[coverage] max_obligations` is refused (reason `max-obligations`) with its counts by
@@ -144,13 +145,13 @@
 //!   runs and held to `[coverage] max_obligations` as the rule windows' is. A path is on the
 //!   frontier when it is unreached and its prefix of length `n - 1` is reached (a production of
 //!   the syntax family for `n = 2`); only those have targets. A path whose first production, or
-//!   one of whose prefixes, is argued while open is argued by it (`argued_by`): an instance
+//!   one of whose prefixes, is waived while open is waived by it (`waived_by`): an instance
 //!   records only paths that start at a position it touched, and with a path each of its
 //!   prefixes. A later production of a path is no such part, since it lies below a touched
 //!   position without being touched. A front end with templates adds, at depth 2 and above, the
 //!   joint values of each template's fields as items of kind [`FIELD_VALUES`] (the paths of
 //!   length 2 through the template: its fields are its arguments), each with its frontier, its
-//!   target's text and the field values it joins (`krs.parts`), an argued one of which argues it.
+//!   target's text and the field values it joins (`krs.parts`), a waived one of which waives it.
 //!   The measure is reached / obligations over every length (`counts.by_length`), the paths and
 //!   the joint field values also apart (`counts.paths`, `counts.field_values`).
 //! - `flips` (tier 2, condition flips; [`crate::flips`]): each flip a front end derives from the
@@ -230,31 +231,42 @@
 //! production's declaration. A front end's joint field values state their target's text. Its
 //! `pattern` and its `fuzz` are `null`: no fuzz job's facts name a path.
 //!
-//! # Argued obligations
+//! # Waived obligations
 //!
-//! `[[coverage.argued]]` names obligations by id, each with an argument that stands in for the
-//! program no one can write (`FlowManifest::coverage`). An argued open obligation has status
-//! [`ARGUED`]: it stays in its family's obligations, so the measure (covered / obligations) does
-//! not move, since an argument is no program and the measure states what the programs cover; it
-//! is neither covered nor open, so it has no target, and `summary.open` counts only what is left
-//! to cover or argue. The verdicts rendering lists the argued ids, so adding or removing an
-//! argument moves the coverage lock. An entry no family lists is refused before any mutant runs
-//! ([`stale_argued`]). An entry whose item a program covers, or that is no obligation, is a
-//! needless argument, a finding ([`argue`]): kept, it would turn the item's next regression into
-//! `argued` instead of `open`, hiding the gap the family exists to show.
+//! A `[[waiver]]` of `check = "obligation"` names an obligation by id (`item`), with what it
+//! rests on (`cites`) and a reason that stands in for the program no one can write (`reason`;
+//! `FlowManifest::coverage`). A waived open obligation has status [`WAIVED`]: it stays in its
+//! family's obligations, so the measure (covered / obligations) does not move, since a waiver is
+//! no program and the measure states what the programs cover; it is neither covered nor open, so
+//! it has no target, and `summary.open` counts only what is left to cover or waive. The item
+//! carries the waiver as `waiver` (`{cites, reason, ticket}`, as a waived expectation or view carries
+//! its own), and keeps the status it had as `unwaived_status`. The verdicts rendering lists the waived ids, so adding or removing a
+//! waiver moves the coverage lock. A waiver no family lists is refused before any mutant runs
+//! (reason `waiver-stale`, [`stale_waivers`]). A waiver whose item a program covers, or that is
+//! no obligation, has lapsed, a finding (`waiver_lapsed`, listed in `summary.lapsed_waivers`;
+//! [`waive`]): kept, it would turn the item's next regression into `waived` instead of `open`,
+//! hiding the gap the family exists to show.
 //!
-//! An entry's argument can rest on an invariant (`[[coverage.invariant]]`, named by the entry's
+//! Under `[citations] form = "kk"`, each cite of an obligation waiver is the id of an obligation
+//! of the definition: an item of a family of the derived document that is an obligation, or a
+//! flip of the front end's derived list ([`citation_failures`]). A waiver one of whose cites is
+//! none fails its citation: the item carries `waiver_failed` (`{check: "citation", detail}`, the
+//! detail naming each such cite) and the summary lists it in `failed_waivers`, as a refuted
+//! invariant below; a failed connection or evidence is named first. Without the form a cite is
+//! any nonblank text and is not checked.
+//!
+//! A waiver's reason can rest on an invariant (`[[coverage.invariant]]`, named by the waiver's
 //! `invariant`): a Bool function of cells claimed of every state the baseline definition reaches.
-//! Every argued item states what its argument rests on (`argument_check`) and its standing:
+//! Every waived item states what its reason rests on (`waiver_check`) and its standing:
 //! [`STANDING_TEXT`] without an invariant, else the outcome of the invariant's checks. A rewrite
 //! rule's left-hand side is a whole configuration, so an invariant reads its cells there and
-//! argues a `rule:` item of a rewrite rule or a held, refuted or node requirement of one; on any
+//! supports a `rule:` item of a rewrite rule or a held, refuted or node requirement of one; on any
 //! other item it is refused before any mutant runs ([`unsupported_kind`]), and so is an invariant
-//! no entry names ([`invariant_refusal`]). The front end then resolves each invariant's function
+//! no waiver names ([`invariant_refusal`]). The front end then resolves each invariant's function
 //! and cells to the definition's KORE symbol and cell paths ([`InvariantResolver`]), refusing one
 //! it cannot resolve (`invariant-unresolved`, with the front end's message), one whose function's
 //! result is not Bool (`invariant-not-bool`), and every invariant where it resolves none
-//! (`invariant-unsupported-front-end`). Each argued item under an invariant is checked by its
+//! (`invariant-unsupported-front-end`). Each waived item under an invariant is checked by its
 //! connection (`invariants`, "The connection"): whether the invariant excludes, at the left-hand
 //! side of each axiom of the item's rule, the valuation of each fact of a run's records that
 //! would cover the item. A connection that holds shows only that the invariant excludes the item,
@@ -270,14 +282,14 @@
 //! (`invariants`, "The function"): where the baseline's critical-pair check has a finding no
 //! `[spec] assume_joined` name assumes at an equation the invariant reaches, or is incomplete,
 //! every item naming it is [`STANDING_UNCHECKED`] with that reason, and no check refutes it; an
-//! assumed finding keeps the standing, which `argument_check.function` and the coverage lock's
-//! `[arguments]` line record as its premise. A connection that fails refutes the
-//! argument: a state the rule matches satisfies the invariant and has the item's valuation; so
+//! assumed finding keeps the standing, which `waiver_check.function` and the coverage lock's
+//! `waived` entry record as its premise. A connection that fails refutes the
+//! waiver: a state the rule matches satisfies the invariant and has the item's valuation; so
 //! does an evidence that fails, a state of a run where the invariant is false, which is then no
-//! invariant. Either way the argument stands in for nothing: the item goes back to its status,
-//! with its target, carries `argument_failed` (`{check, detail}`, the check [`CHECK_CONNECTION`]
-//! or [`CHECK_EVIDENCE`]), and the summary lists it in `failed_arguments`; the command exits 1.
-//! The verdicts rendering gives each argued item's standing, so a standing that moves moves the
+//! invariant. Either way the waiver stands in for nothing: the item goes back to its status,
+//! with its target, carries `waiver_failed` (`{check, detail}`, the check [`CHECK_CONNECTION`]
+//! or [`CHECK_EVIDENCE`]), and the summary lists it in `failed_waivers`; the command exits 1.
+//! The verdicts rendering gives each waived item's standing, so a standing that moves moves the
 //! coverage lock.
 //!
 //! # Unique-cause MC/DC
@@ -313,8 +325,8 @@
 //! valuation needed (`needed`): a recorded combination with the atom's truth negated, where the
 //! condition, evaluated on the definition's skeleton of it, then takes the other outcome,
 //! against the combination it pairs with. Where the atom is a function of the other atoms
-//! (`X >Int 0` beside `X >Int 10`), no valuation can pair, and the obligation is argued
-//! (`[[coverage.argued]]`). The requirements family gains `mcdc` (`rules`, the rule ids
+//! (`X >Int 0` beside `X >Int 10`), no valuation can pair, and the obligation is waived
+//! (`[[waiver]] check = "obligation"`). The requirements family gains `mcdc` (`rules`, the rule ids
 //! selected, and the level's `obligations` and `covered`) and its counts `undecided`; a selected
 //! rule's guard keeps its combinations and every other guard drops them, so without a selection
 //! the document is what it was. A name that selects no rule whose condition states requirements
@@ -332,7 +344,7 @@ use crate::{
     evidence::EndReader,
     flips::{Derived, DerivedList, FLIPS_TIER_ONE, Judged},
     lock::{Lock, LockKind, Settle},
-    manifest::FlowManifest,
+    manifest::{CitationForm, FlowManifest},
     results::{
         BaselineRunner, ProgramRow, RESULT_SCHEMA_VERSION, ResultClass, cache_directory,
         data_marked, result_cache_value, runner_refusal, sentence_value, update_results,
@@ -387,26 +399,27 @@ pub const DECLARED_END: &str = "declared-end";
 /// The status of a rule none of whose compiled ids k-rust's run coverage can name: no
 /// obligation.
 pub const NO_COVERAGE_SIGNAL: &str = "no-coverage-signal";
-/// The status of an obligation of any family that no program covers and `[[coverage.argued]]`
-/// argues: counted in its family's obligations, neither covered nor open, and no target.
-pub const ARGUED: &str = "argued";
+/// The status of an obligation of any family that no program covers and a `[[waiver]]` of
+/// `check = "obligation"` waives: counted in its family's obligations, neither covered nor open,
+/// and no target.
+pub const WAIVED: &str = "waived";
 /// The status of a unique-cause requirement no recorded pair covers while some program's record
 /// of the condition left a valuation combination out: the record cannot say whether it is
 /// covered. Not covered, not open; it keeps its target.
 pub const UNDECIDED: &str = "undecided";
-/// The standing of an argued item whose argument is its text alone: no invariant is named, so
-/// nothing is checked (`argument_check.standing`; module documentation, "Argued obligations").
+/// The standing of a waived item whose reason is its text alone: no invariant is named, so
+/// nothing is checked (`waiver_check.standing`; module documentation, "Waived obligations").
 pub const STANDING_TEXT: &str = "text";
-/// The standing of an argued item whose connection holds and whose evidence is vacuous.
+/// The standing of a waived item whose connection holds and whose evidence is vacuous.
 pub const STANDING_CONNECTED: &str = "connected";
-/// The standing of an argued item whose connection holds and whose evidence holds.
+/// The standing of a waived item whose connection holds and whose evidence holds.
 pub const STANDING_CHECKED_ON_RUNS: &str = "checked-on-runs";
-/// The standing of an argued item whose invariant also has a valid proof.
+/// The standing of a waived item whose invariant also has a valid proof.
 pub const STANDING_PROVED: &str = "proved";
-/// The standing of an argued item that names an invariant whose checks did not decide: a
+/// The standing of a waived item that names an invariant whose checks did not decide: a
 /// connection not run or undecided, or an evidence not run or incomplete.
 pub const STANDING_UNCHECKED: &str = "unchecked";
-/// Every standing, in the order the summary's `argued_by_standing` lists them.
+/// Every standing, in the order the summary's `waived_by_standing` lists them.
 pub const STANDINGS: [&str; 5] = [
     STANDING_TEXT,
     STANDING_CONNECTED,
@@ -414,22 +427,29 @@ pub const STANDINGS: [&str; 5] = [
     STANDING_PROVED,
     STANDING_UNCHECKED,
 ];
-/// The status of a check of an argued item's invariant that this build does not run.
+/// The status of a check of a waived item's invariant that this build does not run.
 pub const CHECK_NOT_RUN: &str = "not-run";
-/// The document member that holds, by argued item id, the connection of the item's invariant
-/// (`{invariant, connection}`), which [`derive`] reads into each item's `argument_check`.
-pub const ARGUMENT_CHECKS: &str = "argument_checks";
-/// The check of an argued item whose refutation `argument_failed` names: the connection.
+/// The document member that holds, by waived item id, the connection of the item's invariant
+/// (`{invariant, connection}`), which [`derive`] reads into each item's `waiver_check`.
+pub const WAIVER_CHECKS: &str = "waiver_checks";
+/// The document member that holds, by waived item id, why the waiver's citation fails under
+/// `[citations] form = "kk"`: each cite that is no obligation of the definition, in words
+/// ([`citation_failures`]), which [`derive`] reads into the item's `waiver_failed`.
+pub const WAIVER_CITATIONS: &str = "waiver_citations";
+/// The check of a waived item whose failure `waiver_failed` names: the connection.
 pub const CHECK_CONNECTION: &str = "connection";
-/// The check of an argued item whose refutation `argument_failed` names: the evidence on runs.
+/// The check of a waived item whose failure `waiver_failed` names: the evidence on runs.
 pub const CHECK_EVIDENCE: &str = "evidence";
+/// The check of a waived item whose failure `waiver_failed` names: the citation, under
+/// `[citations] form = "kk"`.
+pub const CHECK_CITATION: &str = "citation";
 /// The document member that holds the evidence runs of the command's invariants, `{run,
 /// cached}`, which [`derive`] reads into the summary's `invariant_runs`.
 pub const INVARIANT_RUNS: &str = "invariant_runs";
 
-/// Why an argued item's argument is needless (`argument_needless`): a program covers it.
+/// Why a waiver of an obligation has lapsed (`waiver_lapsed`): a program covers its item.
 pub const NEEDLESS_COVERED: &str = "covered";
-/// Why an argued item's argument is needless: the item is listed but is no obligation.
+/// Why a waiver of an obligation has lapsed: the item is listed but is no obligation.
 pub const NEEDLESS_NOT_OBLIGATION: &str = "not-an-obligation";
 
 /// The families of the document, in target order.
@@ -469,11 +489,6 @@ pub struct CoverageOptions {
     /// flip's recorded killer and rewritten after a run with the manifest's own settings
     /// ([`command`]).
     pub lock: Option<PathBuf>,
-    /// The old file a front end kept the coverage lock in before version 24 (krs's
-    /// `<corpus>/coverage.lock`), read while the record has no `[coverage]` section and refused
-    /// under `--locked` while it is there ([`Lock::adopt_legacy`]); no command-line option sets
-    /// it.
-    pub legacy_lock: Option<PathBuf>,
     /// `--locked`: compare the run with its lock, and leave the lock unwritten.
     pub locked: bool,
 }
@@ -506,18 +521,10 @@ pub fn command(
     options: &CoverageOptions,
     front: &FrontEnd<'_>,
 ) -> (Value, bool) {
-    // Under `--locked`, a lock of another version of the rendering, or an old file the front end
-    // kept the lock in, is refused as one that does not decode is ([`Lock::read_for`]).
+    // A lock that does not decode refuses the command, with or without `--locked`
+    // ([`Lock::read_for`]).
     let read = |path: &Path| {
-        Lock::read_for(
-            path,
-            LockKind::Coverage,
-            options.legacy_lock.as_deref(),
-            options.locked,
-            &front.spelling.verb(crate::Verb::Coverage),
-            manifest.definition.as_deref(),
-        )
-        .map(|lock| {
+        Lock::read_for(path, LockKind::Coverage, manifest.definition.as_deref()).map(|lock| {
             lock.with_assumed_totals(&manifest.assumed_totals)
                 .with_hook_modules(&manifest.hook_modules)
         })
@@ -761,7 +768,8 @@ pub fn coverage_front(
             Err(reason) => windows::unread(window_depth, reason),
         };
     }
-    // The ids the argued entries name are the derived document's: derived once for both checks.
+    // The ids the obligation waivers name are the derived document's: derived once for every
+    // check.
     let section = &manifest.coverage;
     let probe = (!section.argued.is_empty() || !section.invariants.is_empty()).then(|| {
         let mut probe = document.clone();
@@ -771,15 +779,22 @@ pub fn coverage_front(
     if let Some(refusal) = probe
         .as_ref()
         .and_then(|probe| {
-            stale_argued(probe, manifest, derived).or_else(|| invariant_refusal(probe, manifest))
+            stale_waivers(probe, manifest, derived).or_else(|| invariant_refusal(probe, manifest))
         })
         .or_else(|| stale_mcdc(&document, manifest, front.spelling))
     {
         record.refusal = Some(refusal);
         return (refused(&record), false);
     }
-    // Each invariant resolved by the front end, and each argued item's connection to its own,
-    // before any mutant runs (module documentation, "Argued obligations").
+    // Under `[citations] form = "kk"`, each cite of an obligation waiver is an obligation of the
+    // definition, or the waiver fails (module documentation, "Waived obligations").
+    if section.citations == CitationForm::Kk
+        && let Some(probe) = probe.as_ref()
+    {
+        document[WAIVER_CITATIONS] = citation_failures(probe, manifest, derived);
+    }
+    // Each invariant resolved by the front end, and each waived item's connection to its own,
+    // before any mutant runs (module documentation, "Waived obligations").
     if let Some(probe) = probe.as_ref().filter(|_| !section.invariants.is_empty()) {
         let checked = invariants::resolve(manifest, &spec, front.invariants, &execution).and_then(
             |resolved| {
@@ -849,7 +864,7 @@ pub fn coverage_front(
                 for (id, value) in found.items {
                     checks[id.as_str()]["evidence"] = value;
                 }
-                document[ARGUMENT_CHECKS] = checks;
+                document[WAIVER_CHECKS] = checks;
                 document[INVARIANT_RUNS] = found.runs;
             }
             Err(refusal) => {
@@ -1112,14 +1127,17 @@ fn settings(manifest: &FlowManifest, depth: NonZeroU64, flips: bool) -> Value {
                 })
             })
             .collect::<Vec<_>>(),
-        "argued": section
+        "waivers": section
             .argued
             .iter()
-            .map(|argued| {
+            .map(|waiver| {
                 json!({
-                    "item": argued.item,
-                    "argument": argued.argument,
-                    "invariant": argued.invariant,
+                    "check": "obligation",
+                    "item": waiver.item,
+                    "cites": waiver.cites,
+                    "reason": waiver.argument,
+                    "ticket": waiver.ticket,
+                    "invariant": waiver.invariant,
                 })
             })
             .collect::<Vec<_>>(),
@@ -1127,14 +1145,15 @@ fn settings(manifest: &FlowManifest, depth: NonZeroU64, flips: bool) -> Value {
     })
 }
 
-/// The refusal of `[[coverage.argued]]` entries that name no item, or `None`. `probe` is the
-/// coverage document as the front end annotated it, before the flips run, as [`derive`] derives
-/// it, so that the ids are those [`derive`] gives it, and a flip's are the front end's derived list's (`derived`), whatever the
-/// tier, so that a manifest valid under tier 2 is valid under tier 1. An entry no family lists
-/// argues nothing: it is a misspelling, or an item the definition no longer has, and either way
-/// the argument it carries is about no obligation the document counts. It is refused before any
-/// mutant runs (stage `coverage`, reason `argued-stale`), naming every such entry.
-fn stale_argued(
+/// The refusal of `[[waiver]] check = "obligation"` entries that name no item, or `None`.
+/// `probe` is the coverage document as the front end annotated it, before the flips run, as
+/// [`derive`] derives it, so that the ids are those [`derive`] gives it, and a flip's are the
+/// front end's derived list's (`derived`), whatever the tier, so that a manifest valid under
+/// tier 2 is valid under tier 1. A waiver no family lists
+/// waives nothing: it is a misspelling, or an item the definition no longer has, and either way
+/// the reason it carries is about no obligation the document counts. It is refused before any
+/// mutant runs (stage `coverage`, reason `waiver-stale`), naming every such waiver.
+fn stale_waivers(
     probe: &Value,
     manifest: &FlowManifest,
     derived: Derived<'_>,
@@ -1184,22 +1203,78 @@ fn stale_argued(
     }
     Some(AdmissionRefusal {
         stage: "coverage".into(),
-        reason: "argued-stale".into(),
+        reason: "waiver-stale".into(),
         detail: format!(
-            "[[coverage.argued]] names {} that no family lists: {}; an argued item is named by \
-             its `id` in the coverage document, so correct the id or remove the entry",
+            "[[waiver]] check = \"obligation\" names {} that no family lists: {}; a waived item \
+             is named by its `id` in the coverage document, so correct the id or remove the \
+             waiver",
             if stale.len() == 1 { "an item" } else { "items" },
             stale.join("; ")
         ),
     })
 }
 
+/// Why each obligation waiver whose citation fails under `[citations] form = "kk"` fails, by its
+/// item's id: the cites that are no obligation of the definition, each named. An obligation
+/// waiver reasons from the specification's own structure, so what it cites is the obligations its
+/// reason rests on: an item of a family of the derived document `probe` that is an obligation
+/// (`obligation` not false), or a flip of the front end's derived list (`derived`), whatever the
+/// tier, as [`stale_waivers`] reads the ids. A waiver none of whose cites fails is absent.
+fn citation_failures(probe: &Value, manifest: &FlowManifest, derived: Derived<'_>) -> Value {
+    let mut obligations = BTreeSet::new();
+    for family in [
+        "rules",
+        "requirements",
+        "syntax",
+        "rule_windows",
+        "syntax_paths",
+    ] {
+        for item in probe["families"][family]["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|item| item["obligation"] != false)
+        {
+            if let Some(id) = item["id"].as_str() {
+                obligations.insert(id.to_owned());
+            }
+        }
+    }
+    let no_flips = match derived {
+        Derived::Flips(list) => {
+            obligations.extend(list.entries.iter().map(|entry| entry.id.clone()));
+            None
+        }
+        Derived::None(reason) => Some(reason),
+    };
+    manifest
+        .coverage
+        .argued
+        .iter()
+        .filter_map(|waiver| {
+            let failing = waiver
+                .cites
+                .iter()
+                .filter(|cite| !obligations.contains(*cite))
+                .map(|cite| match no_flips.filter(|_| cite.starts_with("flip")) {
+                    Some(reason) => {
+                        format!("`{cite}` is no obligation of the definition ({reason})")
+                    }
+                    None => format!("`{cite}` is no obligation of the definition"),
+                })
+                .collect::<Vec<_>>();
+            (!failing.is_empty()).then(|| (waiver.item.clone(), json!(failing.join("; "))))
+        })
+        .collect::<Map<_, _>>()
+        .into()
+}
+
 /// The refusal of `[[coverage.invariant]]` tables and of the entries that name them, or `None`,
-/// once every entry names an item ([`stale_argued`]); `probe` is the derived document
-/// [`stale_argued`] reads. It is refused before any mutant runs, at stage `coverage`:
+/// once every waiver names an item ([`stale_waivers`]); `probe` is the derived document
+/// [`stale_waivers`] reads. It is refused before any mutant runs, at stage `coverage`:
 ///
 /// - Where an entry names an invariant on an item the connection cannot be stated for (reason
-///   `argued-invariant-unsupported`, naming each such entry with what its item is,
+///   `waiver-invariant-unsupported`, naming each such entry with what its item is,
 ///   [`unsupported_kind`]).
 /// - Where a table no entry names, apart from those entries, would be checked on no item's
 ///   behalf (reason `invariant-unused`, naming each such table): it is a misspelt name or a
@@ -1234,9 +1309,9 @@ fn invariant_refusal(probe: &Value, manifest: &FlowManifest) -> Option<Admission
         .collect::<Vec<_>>();
     let unused_text = |what: &str| {
         format!(
-            "[[coverage.invariant]] declares {} no{what} [[coverage.argued]] entry names: {}; \
-             name it in the `invariant` of the entries whose argument rests on it, or remove the \
-             table",
+            "[[coverage.invariant]] declares {} no{what} [[waiver]] check = \"obligation\" \
+             names: {}; name it in the `invariant` of the waivers whose reason rests on it, or \
+             remove the table",
             if unused.len() == 1 {
                 "an invariant"
             } else {
@@ -1247,14 +1322,14 @@ fn invariant_refusal(probe: &Value, manifest: &FlowManifest) -> Option<Admission
     };
     let (reason, detail) = if !unsupported.is_empty() {
         let mut detail = format!(
-            "[[coverage.argued]] names an invariant for {}: {}; an invariant is read at a \
-             rewrite rule's left-hand side, so it argues only the `rule:` items and the \
-             held, refuted and node requirements of rewrite rules: remove the entry's \
+            "[[waiver]] check = \"obligation\" names an invariant for {}: {}; an invariant is \
+             read at a rewrite rule's left-hand side, so it supports only the `rule:` items and \
+             the held, refuted and node requirements of rewrite rules: remove the waiver's \
              `invariant`",
             if unsupported.len() == 1 {
-                "an item it cannot argue"
+                "an item it cannot support"
             } else {
-                "items it cannot argue"
+                "items it cannot support"
             },
             unsupported
                 .iter()
@@ -1266,7 +1341,7 @@ fn invariant_refusal(probe: &Value, manifest: &FlowManifest) -> Option<Admission
             detail.push_str("; then ");
             detail.push_str(&unused_text(" other"));
         }
-        ("argued-invariant-unsupported", detail)
+        ("waiver-invariant-unsupported", detail)
     } else if !unused.is_empty() {
         ("invariant-unused", unused_text(""))
     } else {
@@ -1279,13 +1354,13 @@ fn invariant_refusal(probe: &Value, manifest: &FlowManifest) -> Option<Admission
     })
 }
 
-/// What the item `id` of the derived document `probe` is, where an invariant cannot argue it, or
-/// `None` where it can (module documentation, "Argued obligations"). An invariant is a property
-/// of states, and an item's argument rests on it through a rewrite rule's left-hand side, a whole
+/// What the item `id` of the derived document `probe` is, where an invariant cannot support it,
+/// or `None` where it can (module documentation, "Waived obligations"). An invariant is a property
+/// of states, and a waiver's reason rests on it through a rewrite rule's left-hand side, a whole
 /// configuration whose cells the invariant reads, with the valuation that defines the item: the
 /// rule's whole condition, its negation, a node's truth with the truths that reach it, or the
-/// left-hand side alone. So it argues a `rule:` item of a rewrite rule and a requirement of one
-/// that is held, refuted or a node's truth. It cannot argue:
+/// left-hand side alone. So it supports a `rule:` item of a rewrite rule and a requirement of one
+/// that is held, refuted or a node's truth. It cannot support:
 ///
 /// - a function equation's items (`equation`), whose left-hand side binds the function's
 ///   arguments, not cells;
@@ -1296,7 +1371,7 @@ fn invariant_refusal(probe: &Value, manifest: &FlowManifest) -> Option<Admission
 /// - a syntax item, a rule window or a syntax path (its family: `syntax`, `rule_windows`,
 ///   `syntax_paths`), none of which is one left-hand side with a valuation;
 /// - a flip (`flip`), which changes the definition, of whose runs an invariant of the baseline
-///   says nothing. A listed id no tier-1 family has is a flip's ([`stale_argued`]).
+///   says nothing. A listed id no tier-1 family has is a flip's ([`stale_waivers`]).
 fn unsupported_kind(probe: &Value, id: &str) -> Option<&'static str> {
     let items = |family: &str| {
         probe["families"][family]["items"]
@@ -2366,7 +2441,7 @@ fn syntax_family(
 /// items.
 ///
 /// - A flip (tier 2) that kink's verdict makes an obligation (`distinguished`, `undistinguished`,
-///   `unreached`, `unknown`, or `argued` while one of these) is one: its discharger is its
+///   `unreached`, `unknown`, or `waived` while one of these) is one: its discharger is its
 ///   `killer`, the one program the kill search established (the first-kill search: the flip's
 ///   other programs' cells are not asked, so the killer is its only decided discharger); its
 ///   unknown cells are the programs a cause left undecided (`causes`) and those whose run on the
@@ -2404,8 +2479,8 @@ pub fn cover_cells(
         }
     };
     if family == "flips" {
-        let status = if item["status"] == ARGUED {
-            &item["unargued_status"]
+        let status = if item["status"] == WAIVED {
+            &item["unwaived_status"]
         } else {
             &item["status"]
         };
@@ -2464,17 +2539,17 @@ pub fn cover_cells(
     })
 }
 
-/// What an argued `item`'s invariant evidence states of each program ([`crate::prune`]): an
+/// What a waived `item`'s invariant evidence states of each program ([`crate::prune`]): an
 /// evidence that `holds` is non-vacuous by any one of the programs whose run read a step of the
 /// item's rules (`stepped_by`), so it is an existential over the corpus, whose dischargers those
 /// programs are (removing a program removes only what its run read: no failure and no reason
 /// that makes the evidence incomplete can appear); an evidence that `fails` refutes the
-/// argument by the program whose run gave the failing state, a finding it is evidence of; every
+/// waiver by the program whose run gave the failing state, a finding it is evidence of; every
 /// other evidence states none.
 #[must_use]
-pub fn argument_cells(item: &Value) -> crate::prune::Reading {
+pub fn waiver_cells(item: &Value) -> crate::prune::Reading {
     use crate::prune::{Cells, Reading};
-    let evidence = &item["argument_check"]["evidence"];
+    let evidence = &item["waiver_check"]["evidence"];
     match evidence["status"].as_str() {
         Some(EVIDENCE_HOLDS) => {
             let dischargers = ids(&evidence["stepped_by"]);
@@ -3461,7 +3536,7 @@ fn mcdc_target(name: &str, requirement: &Value) -> String {
             "two cases that enter {name}, differ only in {operand}, and differ in whether its \
              condition holds; no recorded valuation with every other atom decided lets \
              {operand} alone change the condition: where {operand} is a function of the other \
-             operands, argue the obligation"
+             operands, waive the obligation"
         ),
     };
     if requirement["status"] == UNDECIDED {
@@ -3569,12 +3644,12 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         "computed": programs.iter().filter(|p| p["cached"] == false).count(),
         "mismatches": document["mismatches"].as_array().map_or(0, Vec::len),
     });
-    unargue(document);
-    // A refuted argument stands in for nothing: its item is open, with its target, wherever
-    // the derived part reads the entries.
-    let failed = failed_arguments(document);
-    let mut argued_entries = argued_entries(document);
-    argued_entries.retain(|id, _| !failed.contains_key(id));
+    unwaive(document);
+    // A failed waiver stands in for nothing: its item is open, with its target, wherever the
+    // derived part reads the waivers.
+    let failed = failed_waivers(document);
+    let mut waived_entries = waived_entries(document);
+    waived_entries.retain(|id, _| !failed.contains_key(id));
     let mcdc = document["settings"]["mcdc"].clone();
     let mcdc_on = mcdc == true || mcdc.as_array().is_some_and(|names| !names.is_empty());
     let selects = |name: &str| {
@@ -3704,7 +3779,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             }));
         } else if obligation && !covered {
             let (text, job) = if status == MATCHED {
-                let requirement = !argued_entries.contains_key(&held_id)
+                let requirement = !waived_entries.contains_key(&held_id)
                     && requirements
                         .iter()
                         .any(|r| r["id"] == held_id.as_str() && r["covered"] == false);
@@ -3881,7 +3956,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         Some(windows::derive(
             &mut families["rule_windows"],
             &rule_items_now,
-            &argued_entries,
+            &waived_entries,
         ))
     } else {
         families["rule_windows"] = Value::Null;
@@ -3897,7 +3972,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         Some(paths::derive(
             &mut families["syntax_paths"],
             &syntax_items_now,
-            &argued_entries,
+            &waived_entries,
         ))
     } else {
         families["syntax_paths"] = Value::Null;
@@ -3948,23 +4023,23 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         &rule_names,
         &requirement_ids,
         &fuzz,
-        &argued_entries,
+        &waived_entries,
     );
     targets.extend(flips.iter().map(|(_, target)| target.clone()));
-    let applied = argue(document, &argued_entries, &failed);
+    let applied = waive(document, &failed);
     targets.retain(|target| {
         target["item"]
             .as_str()
-            .is_none_or(|id| !applied.argued.contains(id))
+            .is_none_or(|id| !applied.waived.contains(id))
     });
-    let argued_in = |family: &str| applied.counts.get(family).copied().unwrap_or(0);
+    let waived_in = |family: &str| applied.counts.get(family).copied().unwrap_or(0);
     let per_family = |family: &str, covered: usize, obligations: usize| {
-        let argued = argued_in(family);
+        let waived = waived_in(family);
         json!({
             "obligations": obligations,
             "covered": covered,
-            "argued": argued,
-            "open": obligations - covered - argued,
+            "waived": waived,
+            "open": obligations - covered - waived,
         })
     };
     let mut per = Map::new();
@@ -3977,7 +4052,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         per.insert(
             "rule_windows".into(),
             derived.counts.map_or_else(
-                || json!({"obligations": null, "covered": null, "argued": 0, "open": null}),
+                || json!({"obligations": null, "covered": null, "waived": 0, "open": null}),
                 |(covered, obligations)| per_family("rule_windows", covered, obligations),
             ),
         );
@@ -3985,7 +4060,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     per.insert(
         "syntax".into(),
         syntax_counts.map_or_else(
-            || json!({"obligations": null, "covered": null, "argued": 0, "open": null}),
+            || json!({"obligations": null, "covered": null, "waived": 0, "open": null}),
             |(covered, obligations)| per_family("syntax", covered, obligations),
         ),
     );
@@ -3993,7 +4068,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         per.insert(
             "syntax_paths".into(),
             derived.counts.map_or_else(
-                || json!({"obligations": null, "covered": null, "argued": 0, "open": null}),
+                || json!({"obligations": null, "covered": null, "waived": 0, "open": null}),
                 |(covered, obligations)| per_family("syntax_paths", covered, obligations),
             ),
         );
@@ -4015,12 +4090,12 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         .sum::<u64>();
     let mut summary = summary_programs;
     summary["covered"] = json!(covered);
-    summary["argued"] = json!(applied.argued.len());
+    summary["waived"] = json!(applied.waived.len());
     summary["open"] = json!(targets.len());
     summary["per_family"] = Value::Object(per);
-    summary["needless_arguments"] = json!(applied.needless);
-    summary["argued_by_standing"] = argued_by_standing(document);
-    summary["failed_arguments"] = json!(applied.failed);
+    summary["lapsed_waivers"] = json!(applied.lapsed);
+    summary["waived_by_standing"] = waived_by_standing(document);
+    summary["failed_waivers"] = json!(applied.failed);
     summary["invariant_runs"] = if document[INVARIANT_RUNS].is_object() {
         document[INVARIANT_RUNS].clone()
     } else {
@@ -4030,8 +4105,8 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     document["summary"] = summary;
 }
 
-/// The families whose items an argued entry can name, in target order.
-pub(crate) const ARGUABLE: [&str; 6] = [
+/// The families whose items an obligation waiver can name, in target order.
+pub(crate) const WAIVABLE: [&str; 6] = [
     "rules",
     "requirements",
     "syntax",
@@ -4040,25 +4115,30 @@ pub(crate) const ARGUABLE: [&str; 6] = [
     "flips",
 ];
 
-/// The `[[coverage.argued]]` entries a document's settings state, argument by item id.
-fn argued_entries(document: &Value) -> BTreeMap<String, String> {
-    document["settings"]["argued"]
+/// The obligation waivers a document's settings state (`settings.waivers`), by item id: what a
+/// waived item carries as its `waiver`, `{cites, reason, ticket}`.
+fn waived_entries(document: &Value) -> BTreeMap<String, Value> {
+    document["settings"]["waivers"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|entry| {
             Some((
                 entry["item"].as_str()?.to_owned(),
-                entry["argument"].as_str()?.to_owned(),
+                json!({
+                    "cites": entry["cites"],
+                    "reason": entry["reason"].as_str()?,
+                    "ticket": entry["ticket"],
+                }),
             ))
         })
         .collect()
 }
 
-/// The invariant each `[[coverage.argued]]` entry a document's settings state names, by item id;
-/// an entry that names none is absent.
-fn argued_invariants(document: &Value) -> BTreeMap<String, String> {
-    document["settings"]["argued"]
+/// The invariant each obligation waiver a document's settings state names, by item id; a waiver
+/// that names none is absent.
+fn waiver_invariants(document: &Value) -> BTreeMap<String, String> {
+    document["settings"]["waivers"]
         .as_array()
         .into_iter()
         .flatten()
@@ -4071,11 +4151,25 @@ fn argued_invariants(document: &Value) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The refuted arguments of a document's checks ([`ARGUMENT_CHECKS`]), by item id: the check
-/// that refutes each and its detail, the connection where it fails, else the evidence where it
-/// fails.
-fn failed_arguments(document: &Value) -> BTreeMap<String, (&'static str, String)> {
-    document[ARGUMENT_CHECKS]
+/// The failed waivers of a document's checks, by item id: the check that fails each and its
+/// detail, the connection where it fails ([`WAIVER_CHECKS`]), else the evidence where it fails,
+/// else the citation where a cite is no obligation of the definition ([`WAIVER_CITATIONS`]).
+fn failed_waivers(document: &Value) -> BTreeMap<String, (&'static str, String)> {
+    let mut failed = invariant_failures(document);
+    for (id, detail) in document[WAIVER_CITATIONS].as_object().into_iter().flatten() {
+        if let Some(detail) = detail.as_str() {
+            failed
+                .entry(id.clone())
+                .or_insert_with(|| (CHECK_CITATION, detail.to_owned()));
+        }
+    }
+    failed
+}
+
+/// The waivers whose invariant's checks ([`WAIVER_CHECKS`]) refute them, by item id
+/// ([`failed_waivers`]).
+fn invariant_failures(document: &Value) -> BTreeMap<String, (&'static str, String)> {
+    document[WAIVER_CHECKS]
         .as_object()
         .into_iter()
         .flatten()
@@ -4102,7 +4196,7 @@ fn failed_arguments(document: &Value) -> BTreeMap<String, (&'static str, String)
         .collect()
 }
 
-/// Where an argued item's evidence fails, in words: the invariant is false at a state of a
+/// Where a waived item's evidence fails, in words: the invariant is false at a state of a
 /// program's run.
 fn evidence_failure(check: &Value) -> String {
     let failure = &check["evidence"]["failure"];
@@ -4136,16 +4230,16 @@ fn evidence_failure(check: &Value) -> String {
     )
 }
 
-/// An argued item's `argument_check`, what its argument rests on (module documentation, "Argued
-/// obligations"): the standing [`STANDING_TEXT`] where its entry names no invariant; under the
+/// A waived item's `waiver_check`, what its reason rests on (module documentation, "Waived
+/// obligations"): the standing [`STANDING_TEXT`] where its waiver names no invariant; under the
 /// invariant `invariant`, whether the invariant is shown to be a function, the connection and the
-/// evidence `check` gives for the item ([`ARGUMENT_CHECKS`], `not-run` where none was asked), no
+/// evidence `check` gives for the item ([`WAIVER_CHECKS`], `not-run` where none was asked), no
 /// proof, and the standing: [`STANDING_UNCHECKED`] with the function's `reason` where it is not
 /// shown to be one, else [`STANDING_CHECKED_ON_RUNS`] where the connection holds and the
 /// evidence holds, [`STANDING_CONNECTED`] where the connection holds and the evidence is
-/// vacuous, else [`STANDING_UNCHECKED`] with its `reason`. A refuted argument has no
-/// `argument_check`.
-fn argument_check(invariant: Option<&String>, check: Option<&Value>) -> Value {
+/// vacuous, else [`STANDING_UNCHECKED`] with its `reason`. A refuted waiver has no
+/// `waiver_check`.
+fn waiver_check(invariant: Option<&String>, check: Option<&Value>) -> Value {
     match invariant {
         None => json!({"standing": STANDING_TEXT}),
         Some(name) => {
@@ -4204,19 +4298,19 @@ fn argument_check(invariant: Option<&String>, check: Option<&Value>) -> Value {
     }
 }
 
-/// The number of argued items of each standing (the summary's `argued_by_standing`, keyed by
-/// [`STANDINGS`] with `_` for `-`): every item of an arguable family whose status is [`ARGUED`],
-/// so that the numbers add up to the summary's `argued`.
-fn argued_by_standing(document: &Value) -> Value {
+/// The number of waived items of each standing (the summary's `waived_by_standing`, keyed by
+/// [`STANDINGS`] with `_` for `-`): every item of an arguable family whose status is [`WAIVED`],
+/// so that the numbers add up to the summary's `waived`.
+fn waived_by_standing(document: &Value) -> Value {
     let mut counts = STANDINGS.map(|standing| (standing, 0_u64));
-    for family in ARGUABLE {
+    for family in WAIVABLE {
         for item in document["families"][family]["items"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|item| item["status"] == ARGUED)
+            .filter(|item| item["status"] == WAIVED)
         {
-            let standing = item["argument_check"]["standing"]
+            let standing = item["waiver_check"]["standing"]
                 .as_str()
                 .unwrap_or(STANDING_TEXT);
             if let Some((_, count)) = counts.iter_mut().find(|(known, _)| *known == standing) {
@@ -4232,11 +4326,11 @@ fn argued_by_standing(document: &Value) -> Value {
     )
 }
 
-/// Undo [`argue`] on the items [`derive`] keeps from one application to the next (the rules',
+/// Undo [`waive`] on the items [`derive`] keeps from one application to the next (the rules',
 /// the syntax family's and the flips'; the requirements are rebuilt), so that deriving twice
 /// gives what deriving once does.
-fn unargue(document: &mut Value) {
-    for family in ARGUABLE {
+fn unwaive(document: &mut Value) {
+    for family in WAIVABLE {
         let Some(items) = document
             .get_mut("families")
             .and_then(|families| families.get_mut(family))
@@ -4246,57 +4340,54 @@ fn unargue(document: &mut Value) {
             continue;
         };
         for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            if let Some(status) = item.remove("unargued_status") {
+            if let Some(status) = item.remove("unwaived_status") {
                 item.insert("status".into(), status);
             }
-            item.remove("argument");
-            item.remove("argument_needless");
-            item.remove("argument_check");
-            item.remove("argument_failed");
+            item.remove("waiver");
+            item.remove("waiver_lapsed");
+            item.remove("waiver_check");
+            item.remove("waiver_failed");
         }
     }
 }
 
-/// What [`argue`] applied: the ids now `argued`, their number per family, the needless
-/// arguments (`{family, item, reason}`) and the refuted ones (`{family, item, check, detail}`),
-/// in family then item order.
+/// What [`waive`] applied: the ids now `waived`, their number per family, the lapsed waivers
+/// (`{family, item, reason}`) and the failed ones (`{family, item, check, detail}`), in family
+/// then item order.
 struct Applied {
-    argued: BTreeSet<String>,
+    waived: BTreeSet<String>,
     counts: BTreeMap<&'static str, usize>,
-    needless: Vec<Value>,
+    lapsed: Vec<Value>,
     failed: Vec<Value>,
 }
 
-/// Apply the argued entries `entries` to the derived items of `document` (module documentation,
-/// "Argued obligations"). An open obligation an entry names takes status [`ARGUED`], keeps the
-/// status it had as `unargued_status`, and carries its `argument`; it stays in its family's
-/// obligations, is not covered, and gives no target. An entry naming an item that is covered, or
-/// that is no obligation, is needless (`argument_needless`, [`NEEDLESS_COVERED`] or
-/// [`NEEDLESS_NOT_OBLIGATION`]): the item keeps its status and carries the argument, and the
-/// summary lists it, since an argument kept on a covered item would turn the item's next
-/// regression into `argued` instead of `open`. An open obligation whose entry's argument a check
-/// refuted (`failed`, its detail by id) keeps its status, carries its argument and
-/// `argument_failed` (`{check, detail}`), and the summary lists it: the argument stands in for
-/// nothing, and the item gives its target. Each family's counts gain `argued`, taken from the
-/// status the item had.
-fn argue(
-    document: &mut Value,
-    entries: &BTreeMap<String, String>,
-    failed: &BTreeMap<String, (&'static str, String)>,
-) -> Applied {
+/// Apply the obligation waivers of the document's settings to the derived items of `document` (module
+/// documentation, "Waived obligations"). Every item a waiver names carries the waiver as
+/// `waiver` (`{cites, reason, ticket}`). An open obligation a waiver names takes status [`WAIVED`], keeps
+/// the status it had as `unwaived_status`, and its `waiver_check`; it stays in its family's
+/// obligations, is not covered, and gives no target. A waiver naming an item that is covered, or
+/// that is no obligation, has lapsed (`waiver_lapsed`, [`NEEDLESS_COVERED`] or
+/// [`NEEDLESS_NOT_OBLIGATION`]): the item keeps its status, and the summary lists it, since a
+/// waiver kept on a covered item would turn the item's next regression into `waived` instead of
+/// `open`. An open obligation whose waiver a check failed (`failed`, its detail by id) keeps its
+/// status and carries `waiver_failed` (`{check, detail}`), and the summary lists it: the waiver
+/// stands in for nothing, and the item gives its target. A failed citation of a waiver whose item
+/// is not open is no failure: the waiver has lapsed whatever it cites. Each family's counts gain
+/// `waived`, taken from the status the item had.
+fn waive(document: &mut Value, failed: &BTreeMap<String, (&'static str, String)>) -> Applied {
     use crate::flips::{
         DISTINGUISHED, UNDISTINGUISHED, UNKNOWN as FLIP_UNKNOWN, UNREACHED as FLIP_UNREACHED,
     };
     let mut applied = Applied {
-        argued: BTreeSet::new(),
+        waived: BTreeSet::new(),
         counts: BTreeMap::new(),
-        needless: Vec::new(),
+        lapsed: Vec::new(),
         failed: Vec::new(),
     };
-    let invariants = argued_invariants(document);
-    let checks = document[ARGUMENT_CHECKS].clone();
-    let all = argued_entries(document);
-    for family in ARGUABLE {
+    let invariants = waiver_invariants(document);
+    let checks = document[WAIVER_CHECKS].clone();
+    let all = waived_entries(document);
+    for family in WAIVABLE {
         let value = &mut document["families"][family];
         if family == "flips" && value["run"] != true {
             continue;
@@ -4304,25 +4395,12 @@ fn argue(
         let Some(items) = value.get_mut("items").and_then(Value::as_array_mut) else {
             continue;
         };
-        let mut argued_from = Vec::<(String, Value)>::new();
+        let mut waived_from = Vec::<(String, Value)>::new();
         for item in items.iter_mut() {
             let Some(id) = item["id"].as_str().map(str::to_owned) else {
                 continue;
             };
-            if let Some((check, detail)) = failed.get(&id) {
-                if let Some(argument) = all.get(&id) {
-                    item["argument"] = json!(argument);
-                    item["argument_failed"] = json!({"check": check, "detail": detail});
-                    applied.failed.push(json!({
-                        "family": family,
-                        "item": id,
-                        "check": check,
-                        "detail": detail,
-                    }));
-                }
-                continue;
-            }
-            let Some(argument) = entries.get(&id) else {
+            let Some(waiver) = all.get(&id) else {
                 continue;
             };
             let status = item["status"].clone();
@@ -4338,60 +4416,73 @@ fn argue(
                     item["covered"] == true,
                 )
             };
-            item["argument"] = json!(argument);
+            item["waiver"] = waiver.clone();
+            if let Some((check, detail)) = failed
+                .get(&id)
+                .filter(|(check, _)| *check != CHECK_CITATION || open)
+            {
+                item["waiver_failed"] = json!({"check": check, "detail": detail});
+                applied.failed.push(json!({
+                    "family": family,
+                    "item": id,
+                    "check": check,
+                    "detail": detail,
+                }));
+                continue;
+            }
             if open {
-                item["unargued_status"] = status.clone();
-                item["status"] = json!(ARGUED);
-                item["argument_check"] = argument_check(invariants.get(&id), checks.get(&id));
-                applied.argued.insert(id.clone());
+                item["unwaived_status"] = status.clone();
+                item["status"] = json!(WAIVED);
+                item["waiver_check"] = waiver_check(invariants.get(&id), checks.get(&id));
+                applied.waived.insert(id.clone());
                 *applied.counts.entry(family).or_default() += 1;
-                argued_from.push((id, status));
+                waived_from.push((id, status));
             } else {
                 let reason = if covered {
                     NEEDLESS_COVERED
                 } else {
                     NEEDLESS_NOT_OBLIGATION
                 };
-                item["argument_needless"] = json!(reason);
+                item["waiver_lapsed"] = json!(reason);
                 applied
-                    .needless
+                    .lapsed
                     .push(json!({"family": family, "item": id, "reason": reason}));
             }
         }
-        // The kind of each argued syntax item, for the counts by kind.
+        // The kind of each waived syntax item, for the counts by kind.
         let kinds = items
             .iter()
-            .filter(|item| item["status"] == ARGUED)
+            .filter(|item| item["status"] == WAIVED)
             .map(|item| item["kind"].as_str() == Some(FIELD_VALUE))
             .collect::<Vec<_>>();
-        // A window argued by a part it contains (`argued_by`, `windows::derive`) is argued with
-        // no entry of its own.
-        // Its argument is the entry's, and so is what the argument rests on.
+        // A window waived by a part it contains (`waived_by`, `windows::derive`) is waived with
+        // no waiver of its own.
+        // Its reason is the part's waiver's, and so is what the reason rests on.
         for item in items
             .iter_mut()
-            .filter(|item| item["argued_by"].is_string())
+            .filter(|item| item["waived_by"].is_string())
         {
-            let by = item["argued_by"].as_str().unwrap_or_default();
-            item["argument_check"] = argument_check(invariants.get(by), checks.get(by));
+            let by = item["waived_by"].as_str().unwrap_or_default();
+            item["waiver_check"] = waiver_check(invariants.get(by), checks.get(by));
             if let Some(id) = item["id"].as_str() {
-                applied.argued.insert(id.to_owned());
+                applied.waived.insert(id.to_owned());
                 *applied.counts.entry(family).or_default() += 1;
             }
         }
-        let argued = applied.counts.get(family).copied().unwrap_or(0);
-        value["argued"] = json!(argued);
+        let waived = applied.counts.get(family).copied().unwrap_or(0);
+        value["waived"] = json!(waived);
         let counts = &mut value["counts"];
         if !counts.is_object() {
             continue;
         }
-        counts["argued"] = json!(argued);
-        // The status each argued item had leaves its count.
+        counts["waived"] = json!(waived);
+        // The status each waived item had leaves its count.
         let less = |counts: &mut Value, key: &str| {
             if let Some(n) = counts[key].as_u64() {
                 counts[key] = json!(n.saturating_sub(1));
             }
         };
-        for (_, status) in &argued_from {
+        for (_, status) in &waived_from {
             match family {
                 "rules" | "flips" => {
                     if let Some(status) = status.as_str() {
@@ -4405,7 +4496,7 @@ fn argue(
         }
         if family == "syntax" {
             for kind_key in ["productions", "field_values"] {
-                counts[kind_key]["argued"] = json!(0);
+                counts[kind_key]["waived"] = json!(0);
             }
             for field_value in kinds {
                 let key = if field_value {
@@ -4413,8 +4504,8 @@ fn argue(
                 } else {
                     "productions"
                 };
-                let n = counts[key]["argued"].as_u64().unwrap_or(0);
-                counts[key]["argued"] = json!(n + 1);
+                let n = counts[key]["waived"].as_u64().unwrap_or(0);
+                counts[key]["waived"] = json!(n + 1);
             }
         }
     }
@@ -4616,7 +4707,7 @@ fn derive_flips(
     rules: &BTreeMap<(String, u64), Value>,
     requirements: &BTreeMap<(String, String), Vec<String>>,
     fuzz: &str,
-    argued: &BTreeMap<String, String>,
+    waived: &BTreeMap<String, Value>,
 ) -> Vec<(String, Value)> {
     use crate::flips::{DISTINGUISHED, EQUIVALENT, REFUSED, UNDISTINGUISHED, UNKNOWN, UNREACHED};
     if family["run"] != true {
@@ -4734,7 +4825,7 @@ fn derive_flips(
                     format!(
                         "a case that reaches {text}{in_names}: no comparable program does, so \
                          no program can tell the flip apart ({})",
-                        waiting(&waits_on, argued)
+                        waiting(&waits_on, waived)
                     ),
                     Vec::new(),
                     Value::Null,
@@ -4802,27 +4893,27 @@ fn no_verdict(item: &Value) -> String {
 }
 
 /// The tier-1 obligations an unreached flip waits on, as its target states them: the open ones,
-/// then those `[[coverage.argued]]` argues (`X open; Y argued`).
-fn waiting(waits_on: &[String], argued: &BTreeMap<String, String>) -> String {
-    let (argued, open): (Vec<String>, Vec<String>) = waits_on
+/// then those an obligation waiver waives (`X open; Y waived`).
+fn waiting(waits_on: &[String], waived: &BTreeMap<String, Value>) -> String {
+    let (waived, open): (Vec<String>, Vec<String>) = waits_on
         .iter()
         .cloned()
-        .partition(|id| argued.contains_key(id));
+        .partition(|id| waived.contains_key(id));
     let mut parts = Vec::new();
     if !open.is_empty() {
         parts.push(format!("{} open", listed(&open)));
     }
-    if !argued.is_empty() {
-        parts.push(format!("{} argued", listed(&argued)));
+    if !waived.is_empty() {
+        parts.push(format!("{} waived", listed(&waived)));
     }
     parts.join("; ")
 }
 
-/// What a family's line of the text rendering adds for its argued items: `, N argued`, or
-/// nothing when none is argued.
-fn argued_note(family: &Value) -> String {
-    match family["argued"].as_u64() {
-        Some(n) if n > 0 => format!(", {n} argued"),
+/// What a family's line of the text rendering adds for its waived items: `, N waived`, or
+/// nothing when none is waived.
+fn waived_note(family: &Value) -> String {
+    match family["waived"].as_u64() {
+        Some(n) if n > 0 => format!(", {n} waived"),
         _ => String::new(),
     }
 }
@@ -4850,8 +4941,8 @@ fn expectations_line(document: &Value) -> Option<String> {
             .filter(|program| program["expectation"]["verdict"] == verdict)
             .count()
     };
-    // `waived` (a `[[spec.gap]]`'s, `crate::expect::WAIVED`) is counted where a program is, so a
-    // flow without a gap prints the line it printed.
+    // `waived` (an expectation waiver's, `crate::expect::WAIVED`) is counted where a program is,
+    // so a flow without one prints the line it printed.
     let waived = count(crate::expect::WAIVED);
     let verdicts = [
         ExpectationVerdict::Met.as_str(),
@@ -4914,9 +5005,9 @@ pub fn text(document: &Value) -> Result<String, String> {
     }
     let summary = &document["summary"];
     out.push_str(&format!(
-        "coverage: {} covered, {} argued, {} open; {} programs, {} comparable\n",
+        "coverage: {} covered, {} waived, {} open; {} programs, {} comparable\n",
         summary["covered"],
-        summary["argued"],
+        summary["waived"],
         summary["open"],
         summary["programs"],
         summary["comparable"]
@@ -4937,7 +5028,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             value["covered"],
             value["obligations"],
             percent(&value["measure"]),
-            argued_note(value)
+            waived_note(value)
         ));
         if let Some(level) = value["mcdc"].as_object() {
             out.push_str(&format!(
@@ -4972,7 +5063,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             syntax["covered"],
             syntax["obligations"],
             percent(&syntax["measure"]),
-            argued_note(syntax),
+            waived_note(syntax),
             counts["productions"]["covered"],
             counts["productions"]["obligations"],
             counts["field_values"]["covered"],
@@ -5003,7 +5094,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             windows["covered"],
             windows["obligations"],
             percent(&windows["measure"]),
-            argued_note(windows),
+            waived_note(windows),
             counts["frontier"],
             windows["nodes"],
             windows["edges"],
@@ -5032,7 +5123,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             paths["covered"],
             paths["obligations"],
             percent(&paths["measure"]),
-            argued_note(paths),
+            waived_note(paths),
             counts["field_values"]["covered"],
             counts["field_values"]["obligations"],
             counts["frontier"],
@@ -5065,7 +5156,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             flips["covered"],
             flips["counted"],
             percent(&flips["measure"]),
-            argued_note(flips),
+            waived_note(flips),
             counts["undistinguished"],
             counts["unreached"],
             counts["unknown"],
@@ -5099,52 +5190,50 @@ pub fn text(document: &Value) -> Result<String, String> {
             ));
         }
     }
-    let mut argued = Vec::new();
-    let mut needless = Vec::new();
+    let mut waived = Vec::new();
+    let mut lapsed = Vec::new();
     let mut failed = Vec::new();
-    for family in ARGUABLE {
+    for family in WAIVABLE {
         for item in families[family]["items"].as_array().into_iter().flatten() {
-            let Some(argument) = item["argument"].as_str() else {
+            let Some(reason) = item["waiver"]["reason"].as_str() else {
                 continue;
             };
             let id = item["id"].as_str().unwrap_or("?");
-            if let Some(detail) = item["argument_failed"]["detail"].as_str() {
+            if let Some(detail) = item["waiver_failed"]["detail"].as_str() {
                 failed.push(format!(
                     "  {id} [the {} fails]: {detail}; it is open again\n",
-                    item["argument_failed"]["check"]
+                    item["waiver_failed"]["check"]
                         .as_str()
                         .unwrap_or(CHECK_CONNECTION)
                 ));
-            } else if item["status"] == ARGUED {
-                let check = &item["argument_check"];
+            } else if item["status"] == WAIVED {
+                let check = &item["waiver_check"];
                 let standing = check["standing"].as_str().unwrap_or(STANDING_TEXT);
                 let rests = match check["invariant"].as_str() {
                     Some(invariant) => format!("{standing}, invariant {invariant}"),
                     None => standing.to_owned(),
                 };
-                argued.push(format!("  {id} [{rests}]: {argument}\n"));
+                waived.push(format!("  {id} [{rests}]: {reason}\n"));
             } else {
-                let why = if item["argument_needless"] == NEEDLESS_COVERED {
+                let why = if item["waiver_lapsed"] == NEEDLESS_COVERED {
                     "a program covers it"
                 } else {
                     "it is no obligation"
                 };
-                needless.push(format!(
-                    "  {id}: {why}; remove its [[coverage.argued]] entry\n"
-                ));
+                lapsed.push(format!("  {id}: {why}; remove its [[waiver]]\n"));
             }
         }
     }
-    if !argued.is_empty() {
-        out.push_str("argued:\n");
-        out.push_str(&argued.concat());
+    if !waived.is_empty() {
+        out.push_str("waived:\n");
+        out.push_str(&waived.concat());
     }
-    if !needless.is_empty() {
-        out.push_str("needless arguments:\n");
-        out.push_str(&needless.concat());
+    if !lapsed.is_empty() {
+        out.push_str("lapsed waivers:\n");
+        out.push_str(&lapsed.concat());
     }
     if !failed.is_empty() {
-        out.push_str("failed arguments:\n");
+        out.push_str("failed waivers:\n");
         out.push_str(&failed.concat());
     }
     let targets = document["targets"]
@@ -5174,11 +5263,11 @@ pub fn text(document: &Value) -> Result<String, String> {
 }
 
 /// The open ids of each family of a coverage document, in item order: what its verdicts
-/// rendering lists ([`crate::verdicts`]). An argued item is not open, nor is an undecided one.
+/// rendering lists ([`crate::verdicts`]). A waived item is not open, nor is an undecided one.
 #[must_use]
 pub fn open_ids(document: &Value) -> Vec<(&'static str, Vec<String>)> {
     tier_one_ids(document, |item| {
-        item["covered"] == false && item["status"] != ARGUED && item["status"] != UNDECIDED
+        item["covered"] == false && item["status"] != WAIVED && item["status"] != UNDECIDED
     })
 }
 
@@ -5189,24 +5278,24 @@ pub fn undecided_ids(document: &Value) -> Vec<(&'static str, Vec<String>)> {
     tier_one_ids(document, |item| item["status"] == UNDECIDED)
 }
 
-/// The argued ids of each tier-1 family of a coverage document, in item order: what its verdicts
-/// rendering lists beside the open ones ([`crate::verdicts`]). A flip's argued status is its
+/// The waived ids of each tier-1 family of a coverage document, in item order: what its verdicts
+/// rendering lists beside the open ones ([`crate::verdicts`]). A flip's waived status is its
 /// row's.
 #[must_use]
-pub fn argued_ids(document: &Value) -> Vec<(&'static str, Vec<String>)> {
-    tier_one_ids(document, |item| item["status"] == ARGUED)
+pub fn waived_ids(document: &Value) -> Vec<(&'static str, Vec<String>)> {
+    tier_one_ids(document, |item| item["status"] == WAIVED)
 }
 
-/// Each argued item of a coverage document with the standing of its argument
-/// (`argument_check.standing`), in the order of [`FAMILIES`], then item order: what its verdicts
-/// rendering lists under `[arguments]` ([`crate::verdicts`]). A standing whose invariant is a
-/// function only by findings `[spec] assume_joined` assumes (`argument_check.function`, status
+/// Each waived item of a coverage document with the standing of its waiver
+/// (`waiver_check.standing`), in the order of [`FAMILIES`], then item order: what its verdicts
+/// rendering lists in each family's `waived` entries ([`crate::verdicts`]). A standing whose invariant is a
+/// function only by findings `[spec] assume_joined` assumes (`waiver_check.function`, status
 /// [`FUNCTION_ASSUMED`]) names them (`checked-on-runs, assuming joined <name>, ...`): the
-/// premise is part of what the argument rests on, and the lock records it. The flips family's
-/// argued flips are listed where it ran.
+/// premise is part of what the waiver rests on, and the lock records it. The flips family's
+/// waived flips are listed where it ran.
 #[must_use]
-pub fn argument_standings(document: &Value) -> Vec<(String, String)> {
-    ARGUABLE
+pub fn waiver_standings(document: &Value) -> Vec<(String, String)> {
+    WAIVABLE
         .into_iter()
         .filter(|family| *family != "flips" || document["families"]["flips"]["run"] == true)
         .flat_map(|family| {
@@ -5215,9 +5304,9 @@ pub fn argument_standings(document: &Value) -> Vec<(String, String)> {
                 .into_iter()
                 .flatten()
         })
-        .filter(|item| item["status"] == ARGUED)
+        .filter(|item| item["status"] == WAIVED)
         .filter_map(|item| {
-            let check = &item["argument_check"];
+            let check = &item["waiver_check"];
             let standing = check["standing"].as_str().unwrap_or(STANDING_TEXT);
             // A standing that rests on an assumed finding says so, so that a lock records the
             // premise and moves when it does.
@@ -5296,7 +5385,138 @@ pub fn rule_item<'d>(document: &'d Value, at: &SentenceRef) -> Option<&'d Map<St
 mod tests {
     use super::*;
 
-    /// What an invariant cannot argue is named by what it is, read from the derived document:
+    /// Under `[citations] form = "kk"`, each cite of an obligation waiver is an obligation of the
+    /// definition: an item of a family of the derived document that is not marked `obligation =
+    /// false`, or a flip of the front end's derived list, whatever the tier. A waiver with a cite
+    /// that is none fails, its detail naming each such cite; one all of whose cites are
+    /// obligations is absent.
+    #[test]
+    fn a_kk_cite_is_an_obligation_of_the_definition() {
+        let probe = json!({"families": {
+            "rules": {"items": [
+                {"id": "rule:a", "obligation": true},
+                {"id": "rule:b", "obligation": true},
+                {"id": "rule:s", "obligation": false},
+            ]},
+            "requirements": {"items": [{"id": "requirement:a:held"}]},
+            "syntax": {"items": [{"id": "syntax:p", "obligation": true}]},
+        }});
+        let manifest = FlowManifest::decode(
+            "[spec]\nentry = \"m.k\"\nmain_module = \"M\"\n[[program]]\nid = \"p\"\ntext = \"a\"\n\
+             [citations]\nform = \"kk\"\n\
+             [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\n\
+             cites = [\"rule:b\", \"requirement:a:held\", \"syntax:p\", \"flip--x\"]\nreason = \"r\"\n\
+             [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:b\"\n\
+             cites = [\"rule:s\", \"rule:a\", \"rule:gone\"]\nreason = \"r\"\n\
+             [[waiver]]\ncheck = \"obligation\"\nitem = \"syntax:p\"\ncites = \"flip--x\"\n\
+             reason = \"r\"\n",
+            Path::new("corpus"),
+        )
+        .unwrap();
+        assert_eq!(manifest.coverage.citations, CitationForm::Kk);
+        let list = crate::flips::DerivedList {
+            entries: vec![crate::flips::DerivedEntry {
+                id: "flip--x".to_owned(),
+                operator: "flip".to_owned(),
+                text: "X".to_owned(),
+                atom: json!({}),
+                occurrences: Vec::new(),
+                judged: Judged::Refused {
+                    reason: "r".to_owned(),
+                    next: None,
+                    detail: "d".to_owned(),
+                },
+            }],
+            not_generated: Vec::new(),
+            none: None,
+        };
+        assert_eq!(
+            citation_failures(&probe, &manifest, Derived::Flips(&list)),
+            json!({"rule:b": "`rule:s` is no obligation of the definition; `rule:gone` is no \
+                              obligation of the definition"})
+        );
+        // A front end that derives no flips: a flip's id is no obligation it lists, and the
+        // detail says why it lists none.
+        assert_eq!(
+            citation_failures(&probe, &manifest, Derived::None("none")),
+            json!({
+                "rule:a": "`flip--x` is no obligation of the definition (none)",
+                "rule:b": "`rule:s` is no obligation of the definition; `rule:gone` is no \
+                           obligation of the definition",
+                "syntax:p": "`flip--x` is no obligation of the definition (none)",
+            })
+        );
+    }
+
+    /// A waiver whose citation fails stands in for nothing: its open item keeps its status and
+    /// carries `waiver_failed` (`{check: "citation", detail}`) beside its `waiver`, and
+    /// the summary's `failed_waivers` lists it. A failed connection of the same item is named
+    /// instead; a failed citation of an item a program covers is no failure, the waiver having
+    /// lapsed whatever it cites.
+    #[test]
+    fn a_failed_citation_fails_the_waiver() {
+        let document = |citations: Value, checks: Value| {
+            json!({
+                "settings": {"waivers": [
+                    {"check": "obligation", "item": "rule:a", "cites": ["rule:x"],
+                     "reason": "r", "invariant": null},
+                    {"check": "obligation", "item": "rule:b", "cites": ["rule:x"],
+                     "reason": "s", "invariant": null},
+                    {"check": "obligation", "item": "rule:c", "cites": ["rule:a"],
+                     "reason": "t", "invariant": null},
+                ]},
+                "families": {"rules": {"items": [
+                    {"id": "rule:a", "status": "matched", "obligation": true, "covered": false},
+                    {"id": "rule:b", "status": "fired", "obligation": true, "covered": true},
+                    {"id": "rule:c", "status": "matched", "obligation": true, "covered": false},
+                ], "counts": {"matched": 2, "fired": 1}}},
+                WAIVER_CITATIONS: citations,
+                WAIVER_CHECKS: checks,
+            })
+        };
+        let citations = json!({
+            "rule:a": "`rule:x` is no obligation of the definition",
+            "rule:b": "`rule:x` is no obligation of the definition",
+        });
+        let mut cited = document(citations.clone(), Value::Null);
+        let failed = failed_waivers(&cited);
+        let applied = waive(&mut cited, &failed);
+        let rules = &cited["families"]["rules"]["items"];
+        assert_eq!(rules[0]["status"], "matched", "{rules:#}");
+        assert_eq!(
+            rules[0]["waiver_failed"],
+            json!({"check": "citation", "detail": "`rule:x` is no obligation of the definition"})
+        );
+        assert_eq!(
+            (&rules[0]["waiver"]["reason"], &rules[0]["waiver"]["cites"]),
+            (&json!("r"), &json!(["rule:x"]))
+        );
+        assert_eq!(
+            applied.failed,
+            [
+                json!({"family": "rules", "item": "rule:a", "check": "citation",
+                    "detail": "`rule:x` is no obligation of the definition"})
+            ]
+        );
+        assert_eq!(rules[1]["waiver_lapsed"], NEEDLESS_COVERED, "{rules:#}");
+        assert!(rules[1]["waiver_failed"].is_null(), "{rules:#}");
+        assert_eq!(rules[2]["status"], WAIVED, "{rules:#}");
+        assert_eq!(applied.waived, BTreeSet::from(["rule:c".to_owned()]));
+        // The connection is named first.
+        let mut both = document(
+            citations,
+            json!({"rule:a": {"invariant": "i", "connection": {"status": CONNECTION_FAILS,
+                                                                "reason": "a state"}}}),
+        );
+        let failed = failed_waivers(&both);
+        waive(&mut both, &failed);
+        assert_eq!(
+            both["families"]["rules"]["items"][0]["waiver_failed"],
+            json!({"check": "connection", "detail": "a state"})
+        );
+    }
+
+    /// What an invariant cannot support is named by what it is, read from the derived document:
     /// an item of a rewrite rule, or a held, refuted or node requirement of one, is arguable; an
     /// equation's items, a rule that is no obligation, a unique-cause requirement, the deeper
     /// families and a flip are not.
@@ -5355,19 +5575,21 @@ mod tests {
             "[spec]\nentry = \"m.k\"\nmain_module = \"M\"\n[[program]]\nid = \"a\"\ntext = \"a\"\n\
              [[coverage.invariant]]\nname = \"i\"\nfunction = \"f\"\ncells = [\"k\"]\n\
              [[coverage.invariant]]\nname = \"j\"\nfunction = \"g\"\ncells = [\"k\"]\n\
-             [[coverage.argued]]\nitem = \"rule:r\"\nargument = \"x\"\ninvariant = \"i\"\n\
-             [[coverage.argued]]\nitem = \"syntax:p\"\nargument = \"x\"\ninvariant = \"j\"\n",
+             [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:r\"\ncites = \"c\"\n\
+             reason = \"x\"\ninvariant = \"i\"\n\
+             [[waiver]]\ncheck = \"obligation\"\nitem = \"syntax:p\"\ncites = \"c\"\n\
+             reason = \"x\"\ninvariant = \"j\"\n",
             Path::new("corpus"),
         )
         .unwrap();
         let refusal = invariant_refusal(&probe, &manifest).unwrap();
-        assert_eq!(refusal.reason, "argued-invariant-unsupported");
+        assert_eq!(refusal.reason, "waiver-invariant-unsupported");
         assert!(
             refusal.detail.contains(": `syntax:p` (syntax); ")
                 && refusal.detail.ends_with(
-                    "; then [[coverage.invariant]] declares an invariant no other \
-                     [[coverage.argued]] entry names: `j`; name it in the `invariant` of the \
-                     entries whose argument rests on it, or remove the table"
+                    "; then [[coverage.invariant]] declares an invariant no other [[waiver]] \
+                     check = \"obligation\" names: `j`; name it in the `invariant` of the \
+                     waivers whose reason rests on it, or remove the table"
                 ),
             "{}",
             refusal.detail

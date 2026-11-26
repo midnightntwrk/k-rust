@@ -109,9 +109,10 @@ endmodule
 /// `ordChar` off one code point (`ord`, and `cnd`, the condition whose rule gives way to its
 /// `owise` rule) is the parameter chr-ord-off-range (kk:t174-chr-off-range), and
 /// `replaceAtBytes` (`rpl`) no longer has an `outside-domain` region: at a negative index whose
-/// end is an index it is refused (kk:t447-replaceat-memset-negative-start, no registry row), and
-/// at the end bound it is the parameter replaceat-end-bound (kk:t178-replaceat-end-bound); each
-/// stays as a control.
+/// end is an index it is the undecided parameter bytes-negative-start
+/// (kk:t447-replaceat-memset-negative-start; it was refused while the entry had no registry
+/// row), and at the end bound it is the parameter replaceat-end-bound
+/// (kk:t178-replaceat-end-bound); each stays as a control.
 const GAP: &str = r#"
 module MAIN
   imports INT
@@ -162,9 +163,10 @@ endmodule
 /// strictly inside its string (`outside-domain`, defined in every model: the symbol is
 /// `total`), a failed `ECDSARecover` (`outside-domain` at a partial symbol, which a model may
 /// leave undefined), and `replaceAtBytes` at a negative start at a symbol `RA` declared `total`
-/// (kk:t447-replaceat-memset-negative-start, unsettled with no registry row, so it is refused
-/// and k-rust takes no outcome at all; it was an undescribed `\bottom`, no model at a `total`
-/// symbol), discarded (`rs`) and as a step's result (`ra`).
+/// (the open point bytes-negative-start, kk:t447-replaceat-memset-negative-start, undecided, so
+/// k-rust takes no reading and no outcome at all; it was an undescribed `\bottom`, no model at a
+/// `total` symbol, and then refused while the entry had no registry row), discarded (`rs`) and
+/// as a step's result (`ra`).
 const SUSPENDED: &str = r#"
 module MAIN
   imports INT
@@ -277,11 +279,12 @@ const CONTROLS: &[Program] = &[
     program("AM-2", GAP, r#"kec(b"")"#),
     program("AM-2", GAP, r#"kraw(b"")"#),
     program("AM-3", GAP, "add(1, 2)"),
-    // Moved from the probes or from AM-7's controls: open points and a refusal, which no seed
-    // changes (kk:t178-replaceat-end-bound, kk:t447-replaceat-memset-negative-start,
-    // kk:t174-chr-off-range).
+    // Moved from the probes or from AM-7's controls: open points, which no seed changes
+    // (kk:t178-replaceat-end-bound, kk:t447-replaceat-memset-negative-start,
+    // kk:t174-chr-off-range). `rpl(-1)` was a refusal, labelled `t447`, while its entry had no
+    // registry row; it is now the undecided point bytes-negative-start.
     program("replaceat-end-bound", GAP, "rpl(1)"),
-    program("t447", GAP, "rpl(-1)"),
+    program("bytes-negative-start", GAP, "rpl(-1)"),
     program("chr-ord-off-range", GAP, r#"ord("ab")"#),
     program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
     program("float-rounding", GAP, "i2f(3)"),
@@ -552,10 +555,12 @@ fn exempt_classes_are_marked_and_no_seed_takes_another_value_of_them() {
 /// application (`substrString`, `total`) the value does not reach the run's result, the mark is
 /// dropped, and the chooser counts no value taken, so an unmarked run takes none. Where a model
 /// may leave it undefined (a failed `ECDSARecover` at a partial symbol) the definedness read is
-/// the pick: the run is marked and the value is counted. Where the application is refused
-/// (`replaceAtBytes` at a negative start, kk:t447-replaceat-memset-negative-start, at a `total`
-/// symbol), k-rust takes no outcome, discarded (`rs(-1)`) or as a step's result (`ra(-1)`): no
-/// seed takes one, and the run is unchanged and unmarked.
+/// the pick: the run is marked and the value is counted. Where the application is at an
+/// undecided parameter's point (`replaceAtBytes` at a negative start, bytes-negative-start,
+/// kk:t447-replaceat-memset-negative-start, at a `total` symbol; moved: it was refused while the
+/// entry had no registry row), k-rust takes no reading and no outcome: as a step's result
+/// (`ra(-1)`) the run stops at the point, and discarded (`rs(-1)`) the declaration defines the
+/// operand, so nothing stops. No seed takes an outcome, and the run is unchanged and unmarked.
 #[test]
 fn a_value_taken_where_only_definedness_is_read_is_counted_as_its_mark_is() {
     let cases = [

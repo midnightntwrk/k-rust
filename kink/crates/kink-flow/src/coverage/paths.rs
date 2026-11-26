@@ -2,7 +2,7 @@
 //! paths"): its universe, read from the definition's grammar graph before any program runs, its
 //! items before [`super::derive`] names them, and their derived part.
 
-use super::{ARGUED, FIELD_VALUE, HEATING, PRODUCTION, REACHED, UNREACHED, at_of, ids, measure};
+use super::{FIELD_VALUE, HEATING, PRODUCTION, REACHED, UNREACHED, WAIVED, at_of, ids, measure};
 use super::{FIRED, MATCHED, UNMATCHED, position, without};
 use crate::results::ProgramRow;
 use kink_corpus::admission::AdmissionRefusal;
@@ -272,23 +272,23 @@ pub(super) struct Derived {
 /// `obligation`, `covered` and `touched_only_by`, the counts and the measure, and a target per
 /// open path on the frontier. `syntax` are the syntax family's items as [`super::derive`] named
 /// them, whose names a path's id spells (`path:<production>/<position>/<production>...`), and
-/// `argued` the `[[coverage.argued]]` entries. An item a front end added (kind [`FIELD_VALUES`])
+/// `waived` the obligation waivers (`[[waiver]] check = "obligation"`), reason by item id. An item a front end added (kind [`FIELD_VALUES`])
 /// is named by its front end (`path:<krs.item>`), states its own frontier, its target's text
 /// (`krs.target`) and the field values it joins (`krs.parts`, their `krs.item`s): a field value
-/// argued while unreached argues every joint value that holds it, since an instance that binds
+/// waived while unreached waives every joint value that holds it, since an instance that binds
 /// the joint value binds each of its field values.
 ///
-/// A path no entry names whose first production an entry argues while it is unreached, or one of
-/// whose prefixes (a path of its first symbols, two or more) an entry argues while no program
-/// covers it, is `argued` too, with `argued_by` naming that item: a fired instance touches the
+/// A path no waiver names whose first production a waiver waives while it is unreached, or one of
+/// whose prefixes (a path of its first symbols, two or more) a waiver waives while no program
+/// covers it, is `waived` too, with `waived_by` naming that item: a fired instance touches the
 /// first position of each path it records (a position of its own text, or the root of a value it
-/// reads), so the argument that no instance touches the production, or no instance records the
-/// prefix, is one that no instance records the path. No other part argues it: a path's later
+/// reads), so the reason that no instance touches the production, or no instance records the
+/// prefix, is one that no instance records the path. No other part waives it: a path's later
 /// symbols lie below a touched position without being touched themselves.
 pub(super) fn derive(
     family: &mut Value,
     syntax: &[Value],
-    argued: &BTreeMap<String, String>,
+    waived: &BTreeMap<String, Value>,
 ) -> Derived {
     let none = Derived {
         counts: None,
@@ -297,7 +297,7 @@ pub(super) fn derive(
     if !family.is_object() {
         return none;
     }
-    // Each production's name, its syntax item's id without `syntax:`, and whether it is argued
+    // Each production's name, its syntax item's id without `syntax:`, and whether it is waived
     // while unreached.
     let productions = syntax
         .iter()
@@ -326,17 +326,17 @@ pub(super) fn derive(
     let mut by_length = BTreeMap::<u64, [usize; 2]>::new();
     let mut covered_count = 0;
     let mut frontier_count = 0;
-    // The paths argued while open, by their symbols and positions.
-    let mut argued_paths = BTreeMap::<Path, String>::new();
+    // The paths waived while open, by their symbols and positions.
+    let mut waived_paths = BTreeMap::<Path, String>::new();
     let mut prefix_programs = BTreeMap::<Path, Value>::new();
     for item in items.iter_mut() {
         if let Some(object) = item.as_object_mut() {
             for derived in [
-                "argument",
-                "argument_needless",
-                "argument_check",
-                "unargued_status",
-                "argued_by",
+                "waiver",
+                "waiver_lapsed",
+                "waiver_check",
+                "unwaived_status",
+                "waived_by",
             ] {
                 object.remove(derived);
             }
@@ -359,10 +359,10 @@ pub(super) fn derive(
         if item["kind"] == FIELD_VALUES {
             let id = format!("path:{}", item["krs"]["item"].as_str().unwrap_or_default());
             item["id"] = json!(id);
-            if covered || argued.contains_key(&id) {
+            if covered || waived.contains_key(&id) {
                 continue;
             }
-            // A field value of the joint values argued while unreached argues them.
+            // A field value of the joint values waived while unreached waives them.
             let by_part = item["krs"]["parts"]
                 .as_array()
                 .into_iter()
@@ -371,13 +371,13 @@ pub(super) fn derive(
                 .find_map(|part| {
                     let value = field_values.get(part)?;
                     let id = value["id"].as_str()?;
-                    (value["covered"] == false && argued.contains_key(id)).then(|| id.to_owned())
+                    (value["covered"] == false && waived.contains_key(id)).then(|| id.to_owned())
                 });
             if let Some(by) = by_part {
-                item["unargued_status"] = json!(UNREACHED);
-                item["status"] = json!(ARGUED);
-                item["argument"] = json!(argued.get(&by).cloned().unwrap_or_default());
-                item["argued_by"] = json!(by);
+                item["unwaived_status"] = json!(UNREACHED);
+                item["status"] = json!(WAIVED);
+                item["waiver"] = waived.get(&by).cloned().unwrap_or_default();
+                item["waived_by"] = json!(by);
                 continue;
             }
             if item["frontier"] != true {
@@ -431,29 +431,29 @@ pub(super) fn derive(
             prefix_programs.insert(path, item["covered_by"].clone());
             continue;
         }
-        if argued.contains_key(&id) {
-            argued_paths.insert(path.clone(), id.clone());
+        if waived.contains_key(&id) {
+            waived_paths.insert(path.clone(), id.clone());
         }
-        // The first production argued while unreached, then a prefix argued while open, which
+        // The first production waived while unreached, then a prefix waived while open, which
         // precedes this path in item order.
         let first = productions.get(symbols[0].as_str()).and_then(|(id, item)| {
-            (item["covered"] == false && argued.contains_key(*id)).then(|| (*id).to_owned())
+            (item["covered"] == false && waived.contains_key(*id)).then(|| (*id).to_owned())
         });
         let by_part = first.or_else(|| {
             (2..symbols.len()).rev().find_map(|length| {
-                argued_paths
+                waived_paths
                     .get(&(symbols[..length].to_vec(), positions[..length - 1].to_vec()))
                     .cloned()
             })
         });
-        if !argued.contains_key(&id)
+        if !waived.contains_key(&id)
             && let Some(by) = by_part
         {
-            argued_paths.insert(path, by.clone());
-            item["unargued_status"] = json!(UNREACHED);
-            item["status"] = json!(ARGUED);
-            item["argument"] = json!(argued.get(&by).cloned().unwrap_or_default());
-            item["argued_by"] = json!(by);
+            waived_paths.insert(path, by.clone());
+            item["unwaived_status"] = json!(UNREACHED);
+            item["status"] = json!(WAIVED);
+            item["waiver"] = waived.get(&by).cloned().unwrap_or_default();
+            item["waived_by"] = json!(by);
             continue;
         }
         if item["frontier"] != true {
@@ -515,7 +515,7 @@ pub(super) fn derive(
         }));
     }
     let obligations = items.len();
-    let argued_count = items.iter().filter(|item| item["status"] == ARGUED).count();
+    let waived_count = items.iter().filter(|item| item["status"] == WAIVED).count();
     let mut lengths = Map::new();
     for (length, [obligations, covered]) in by_length {
         lengths.insert(
@@ -539,8 +539,8 @@ pub(super) fn derive(
     family["measure"] = measure(covered_count, obligations);
     family["counts"] = json!({
         "reached": covered_count,
-        "unreached": obligations - covered_count - argued_count,
-        "argued": argued_count,
+        "unreached": obligations - covered_count - waived_count,
+        "waived": waived_count,
         "frontier": frontier_count,
         "by_length": lengths,
         "paths": paths,

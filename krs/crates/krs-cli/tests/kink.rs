@@ -1413,9 +1413,9 @@ fn coverage_names_each_rule_by_its_rust_item_and_position() {
     );
     assert_eq!(
         document["summary"]["per_family"],
-        json!({"rules": {"obligations": 2, "covered": 2, "argued": 0, "open": 0},
-               "requirements": {"obligations": 0, "covered": 0, "argued": 0, "open": 0},
-               "syntax": {"obligations": 2, "covered": 2, "argued": 0, "open": 0}})
+        json!({"rules": {"obligations": 2, "covered": 2, "waived": 0, "open": 0},
+               "requirements": {"obligations": 0, "covered": 0, "waived": 0, "open": 0},
+               "syntax": {"obligations": 2, "covered": 2, "waived": 0, "open": 0}})
     );
     assert_eq!(document["targets"], json!([]));
     // The story's equations have no guard and no `k::bits!` argument, so krs derives no condition
@@ -1438,8 +1438,8 @@ fn coverage_names_each_rule_by_its_rust_item_and_position() {
     );
     assert!(
         verdicts.ends_with(
-            "\n[coverage.rules]\nopen = [\n]\nargued = [\n]\n\n[coverage.requirements]\nopen = [\n]\nargued = [\n]\n\n\
-             [coverage.syntax]\nopen = [\n]\nargued = [\n]\n\n# No condition flip ran: the front end derives \
+            "\n[coverage.rules]\nopen = [\n]\nwaived = [\n]\n\n[coverage.requirements]\nopen = [\n]\nwaived = [\n]\n\n\
+             [coverage.syntax]\nopen = [\n]\nwaived = [\n]\n\n# No condition flip ran: the front end derives \
              none, or `--tier 1` runs none.\n[coverage.flips]\nrun = false\n"
         ),
         "{verdicts}"
@@ -1587,7 +1587,7 @@ fn coverage_names_heating_rules_by_the_strict_variant_and_field() {
     );
     assert_eq!(
         document["summary"]["per_family"]["rules"],
-        json!({"obligations": 6, "covered": 3, "argued": 0, "open": 3})
+        json!({"obligations": 6, "covered": 3, "waived": 0, "open": 3})
     );
     // The verdicts rendering lists the open heating rules by these ids.
     let output = project.kink("coverage", &["--output", "verdicts"]);
@@ -1655,7 +1655,7 @@ fn coverage_names_rule_windows_by_their_rust_items() {
     assert_status(&output, 0);
     let verdicts = stdout(&output);
     assert!(
-        verdicts.contains("\n[coverage.rule_windows]\nopen = [\n]\nargued = [\n]\n"),
+        verdicts.contains("\n[coverage.rule_windows]\nopen = [\n]\nwaived = [\n]\n"),
         "{verdicts}"
     );
 }
@@ -2063,9 +2063,9 @@ fn a_kills_evidence_compares_the_cells_the_slot_compares() {
             difference["right"]["value"]["document"], 3,
             "{difference:#}"
         );
-        // The kill's slot sides, read from the run, are unchanged by the format.
+        // The kill's slot subjects, read from the run, are unchanged by the format.
         assert_eq!(
-            row["executed"][0]["slots"]["cells"]["sides"]["baseline"]["final_configurations"], 1,
+            row["executed"][0]["slots"]["cells"]["subjects"]["baseline"]["final_configurations"], 1,
             "{row:#}"
         );
     }
@@ -3390,7 +3390,7 @@ text = "count(1)"
     let (omitted, by_hand) = (&first["cases/omitted.toml"], &first["cases/by-hand.toml"]);
     for row in [omitted, by_hand] {
         assert_eq!(row["class"], "comparable", "{document:#}");
-        assert_eq!(row["expectation"]["verdict"], "met", "{document:#}");
+        assert_eq!(row["expectation"]["verdict"], "holds", "{document:#}");
     }
     assert_eq!(omitted["ends"], by_hand["ends"], "{document:#}");
     let refused = &first["no-seed"];
@@ -3411,11 +3411,14 @@ text = "count(1)"
     assert_ne!(omitted_now["digest"], omitted["digest"], "{document:#}");
     assert_eq!(omitted_now["cached"], false, "{document:#}");
     assert_eq!(
-        omitted_now["expectation"]["verdict"], "unmet",
+        omitted_now["expectation"]["verdict"], "does-not-hold",
         "{document:#}"
     );
     assert_eq!(by_hand_now["digest"], by_hand["digest"], "{document:#}");
-    assert_eq!(by_hand_now["expectation"]["verdict"], "met", "{document:#}");
+    assert_eq!(
+        by_hand_now["expectation"]["verdict"], "holds",
+        "{document:#}"
+    );
 }
 
 /// The definition the front end's mutation checks judge (its module doc says what it holds).
@@ -6007,8 +6010,8 @@ pub fn Ordered(low: Term<Int>, high: Term<Int>) -> Term<Bool> {
 }
 "#;
 
-/// [`BUMPER`] with a corpus (`kink`) that argues `bump`'s condition on the invariant
-/// `crate::Ordered` of the cells `low` and `high`, named as its argued item names `bump`, and two
+/// [`BUMPER`] with a corpus (`kink`) that waives `bump`'s condition on the invariant
+/// `crate::Ordered` of the cells `low` and `high`, named as its waived item names `bump`, and two
 /// whose invariant names a function the definition does not hold: one no declaration ends with
 /// (`corpora/nothing`), and one at a path of the root package that holds no `Ordered`
 /// (`corpora/misplaced`).
@@ -6024,7 +6027,7 @@ fn bumper() -> Arc<Project> {
             files.push((
                 format!("{corpus}/FLOW.toml"),
                 format!(
-                    "[spec]\nkrs = {{ definition = \"main\" }}\n\n[[coverage.invariant]]\nname = \"ordered\"\nfunction = \"{function}\"\ncells = [\"low\", \"high\"]\n\n[[coverage.argued]]\nitem = \"requirement:crate::bump:held\"\nargument = \"no state has low above high\"\ninvariant = \"ordered\"\n\n[[program]]\nid = \"idle\"\nfile = \"cases/idle.b\"\n"
+                    "[spec]\nkrs = {{ definition = \"main\" }}\n\n[[coverage.invariant]]\nname = \"ordered\"\nfunction = \"{function}\"\ncells = [\"low\", \"high\"]\n\n[[waiver]]\ncheck = \"obligation\"\nitem = \"requirement:crate::bump:held\"\ncites = \"the invariant `ordered`\"\nreason = \"no state has low above high\"\ninvariant = \"ordered\"\n\n[[program]]\nid = \"idle\"\nfile = \"cases/idle.b\"\n"
                 )
                 .into_bytes(),
             ));
@@ -6034,7 +6037,7 @@ fn bumper() -> Arc<Project> {
     })
 }
 
-/// An argued item's invariant named with KRS's spellings, the function by its KRS path
+/// A waived item's invariant named with KRS's spellings, the function by its KRS path
 /// (`crate::Ordered`, the root package's item as the manifest names `crate::bump`) and the
 /// cells by Rust field path: the front end resolves it through krs-exec's resolver to the K
 /// symbol and the KORE cell paths, its identity names the function's full path and the
@@ -6047,11 +6050,11 @@ fn bumper() -> Arc<Project> {
 /// message (`invariant-unresolved`), which suggests a root package's function of that name by its
 /// `crate::` path.
 #[test]
-fn an_argued_items_krs_invariant_is_resolved_and_its_connection_holds() {
+fn a_waived_items_krs_invariant_is_resolved_and_its_connection_holds() {
     let project = bumper();
     let output = project.kink("coverage", &[]);
     let document = json(&output);
-    let check = &requirement_of(&document, "requirement:crate::bump:held")["argument_check"];
+    let check = &requirement_of(&document, "requirement:crate::bump:held")["waiver_check"];
     assert_eq!(check["evidence"]["status"], "vacuous", "{check:#}");
     // `Ordered` has no finding of the critical-pair check, so it is shown to be a function; and
     // no rule applies it, so its equation is no obligation (`invariant`).
@@ -7325,17 +7328,17 @@ fn program_row(document: &Value, id: &str) -> Value {
 }
 
 /// A case document's named cases are programs `<path>#<name>`, and each case's expectation is
-/// checked against its baseline run by KRS's comparison of ends and reported in its row: `met`,
-/// `unmet` with the first difference by Rust field path (`expected` against `baseline`), or
-/// `inconclusive` with why (an end stopped where the corpus has no stop). A baseline that misses
+/// checked against its baseline run by KRS's comparison of ends and reported in its row: `holds`,
+/// `does-not-hold` with the first difference by Rust field path (`expected` against `baseline`),
+/// or `inconclusive` with why (an end stopped where the corpus has no stop). A baseline that misses
 /// its own expectation is reported, and the case kept, but it kills nothing: a run the ruling
 /// refutes counts towards no kill (kink-flow README, "Expectations"), while an inconclusive run
 /// still kills: the ruling does not refute it. Under `[stop]` the halt of a stuck end or of one
 /// stopped at a stop rule is not observed: ends that agree on the compared cells are inconclusive,
-/// ends that differ on them unmet, and the row says the halt was not compared; an expectation of a
-/// halt no end of the truncated system has is unmet at the class, with the baseline's class left
-/// unstated. `check` reports each expectation from the case's current result record, and refuses a
-/// case whose expectation is no expectation of the definition.
+/// ends that differ on them do not hold, and the row says the halt was not compared; an
+/// expectation of a halt no end of the truncated system has does not hold at the class, with the
+/// baseline's class left unstated. `check` reports each expectation from the case's current
+/// result record, and refuses a case whose expectation is no expectation of the definition.
 #[test]
 fn a_case_expectation_is_reported_and_its_case_kept() {
     let project = project_of(
@@ -7347,8 +7350,8 @@ fn a_case_expectation_is_reported_and_its_case_kept() {
     assert_status(&output, 1);
     let results = json(&output);
     let expected = [
-        ("cases/runs.toml#met", "met"),
-        ("cases/runs.toml#unmet", "unmet"),
+        ("cases/runs.toml#met", "holds"),
+        ("cases/runs.toml#unmet", "does-not-hold"),
         ("cases/runs.toml#stopped", "inconclusive"),
     ]
     .map(|(id, verdict)| (id.to_owned(), Some(verdict.to_owned())));
@@ -7404,8 +7407,8 @@ fn a_case_expectation_is_reported_and_its_case_kept() {
 
 /// [`a_case_expectation_is_reported_and_its_case_kept`] under `[stop]`: the halt of a stuck end or
 /// of one stopped at a stop rule is not observed, so ends that agree on the compared cells are
-/// inconclusive and ends that differ on them unmet, and a halt no end of the truncated system has
-/// differs at the class.
+/// inconclusive and ends that differ on them do not hold, and a halt no end of the truncated
+/// system has differs at the class.
 fn expectations_under_a_stop(project: &Project) {
     let output = project.kink("coverage", &["--corpus", "corpora/stopped"]);
     assert_status(&output, 1);
@@ -7414,8 +7417,8 @@ fn expectations_under_a_stop(project: &Project) {
         verdicts(&results),
         [
             ("cases/runs.toml#stopped", "inconclusive"),
-            ("cases/runs.toml#undefined", "unmet"),
-            ("cases/runs.toml#differs", "unmet"),
+            ("cases/runs.toml#undefined", "does-not-hold"),
+            ("cases/runs.toml#differs", "does-not-hold"),
         ]
         .map(|(id, verdict)| (id.to_owned(), Some(verdict.to_owned()))),
         "{results:#}"
@@ -7663,10 +7666,10 @@ fn a_case_expectation_is_checked_through_its_views_as_krs_run_checks_it() {
     assert_status(&output, 1);
     let results = json(&output);
     let expected = [
-        ("met", "met"),
-        ("unmet", "unmet"),
-        ("observed", "met"),
-        ("unviewed", "unmet"),
+        ("met", "holds"),
+        ("unmet", "does-not-hold"),
+        ("observed", "holds"),
+        ("unviewed", "does-not-hold"),
         ("partial", "inconclusive"),
         ("stopped", "inconclusive"),
     ];
@@ -7678,8 +7681,14 @@ fn a_case_expectation_is_checked_through_its_views_as_krs_run_checks_it() {
     );
     let [compared @ .., _, _] = expected;
     for (name, verdict) in compared {
+        // kink's determination, in the words `krs run --case` states its own verdict in.
+        let word = match verdict {
+            "holds" => "met",
+            "does-not-hold" => "unmet",
+            other => other,
+        };
         let (run, stderr) = run_case_verdict(&project, "kink/cases/views.toml", name);
-        assert_eq!(run, Some(verdict), "krs run --case of `{name}`:\n{stderr}");
+        assert_eq!(run, Some(word), "krs run --case of `{name}`:\n{stderr}");
     }
     let row = |name: &str| program_row(&results, &format!("cases/views.toml#{name}"));
     assert_eq!(
@@ -8530,83 +8539,6 @@ fn a_killer_that_stops_killing_or_leaves_is_replaced() {
         );
         assert_full_agrees(&project, &[]);
     }
-}
-
-/// FB48-ONE-LOCK: a corpus whose killer record is still the `kink/verdicts.lock` an earlier kink
-/// wrote. Under `--locked` the run is refused (exit 2) while the old file is there, naming the
-/// command that moves it; a run without `--locked` reads its killers, so each killed mutation runs
-/// its recorded killer alone, writes them into `kink/kink.lock`'s `[run]` section, says on stderr
-/// to delete the old file and leaves it as it was; `--locked` then asks for the deletion, and
-/// passes once the old file is gone.
-#[test]
-fn an_old_verdicts_lock_is_moved_into_the_corpus_record() {
-    let project = locked_story("story-plus-lock-legacy");
-    assert_status(&project.kink("emit", &[]), 0);
-    let mut old = "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"run\"\n".to_owned();
-    for id in ["plus/a", "plus/b", "plus/c"] {
-        write!(
-            old,
-            "\n[[mutation]]\nid = \"{id}\"\nstatus = \"killed\"\nkiller = \"t4\"\n"
-        )
-        .unwrap();
-    }
-    project.write("kink/verdicts.lock", &old);
-    let refused = project.kink("run", &["--locked"]);
-    assert_status(&refused, 2);
-    let detail = json(&refused)["lock"]["detail"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    assert!(
-        detail.starts_with("kink/verdicts.lock: it is a lock written before version 24")
-            && detail.contains("run `krs kink run")
-            && detail.ends_with(
-                "without --locked once to move its killers into kink/kink.lock, then delete \
-                 kink/verdicts.lock"
-            ),
-        "{detail}"
-    );
-    assert!(!project.path().join("kink/kink.lock").exists());
-
-    let ran = project.kink("run", &[]);
-    assert_status(&ran, 0);
-    let document = json(&ran);
-    for row in document["mutations"].as_array().unwrap() {
-        let id = row["id"].as_str().unwrap();
-        assert_eq!(row_calls(&document, id), [["t4"]], "{id}");
-        assert_eq!(row["killer_source"], "record", "{id}");
-    }
-    assert_eq!(document["lock"]["status"], "created", "{document:#}");
-    assert_eq!(
-        document["lock"]["legacy"],
-        json!({"path": "kink/verdicts.lock", "status": "migrated", "moved": true})
-    );
-    assert!(
-        stderr(&ran).contains(
-            "krs kink: kink/verdicts.lock: its killers are now in kink/kink.lock's [run] \
-             section; delete kink/verdicts.lock"
-        ),
-        "{}",
-        stderr(&ran)
-    );
-    assert_eq!(
-        project.read("kink/kink.lock"),
-        story_lock("story-plus-lock-legacy", ["t4", "t4", "t4"])
-    );
-    assert_eq!(project.read("kink/verdicts.lock"), old);
-
-    let superseded = project.kink("run", &["--locked"]);
-    assert_status(&superseded, 2);
-    assert!(
-        json(&superseded)["lock"]["detail"]
-            .as_str()
-            .unwrap()
-            .ends_with("[run] section now keeps; delete kink/verdicts.lock"),
-        "{:#}",
-        json(&superseded)
-    );
-    std::fs::remove_file(project.path().join("kink/verdicts.lock")).unwrap();
-    assert_status(&project.kink("run", &["--locked"]), 0);
 }
 
 /// The front end's lock: `--locked` with no lock file is a finding (exit 1) and creates nothing;

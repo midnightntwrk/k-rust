@@ -146,6 +146,19 @@ impl OpenPoint {
         parameter: "replaceat-end-bound",
     };
 
+    /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
+    /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
+    /// (`builtin::bytes`). The entry's `memsetBytes` half has no evaluator and meets no point.
+    pub const BYTES_NEGATIVE_START: Self = Self {
+        parameter: "bytes-negative-start",
+    };
+
+    /// kk:t448-replaceat-empty-off-range: `replaceAtBytes(DEST, INDEX, SRC)` at an empty `SRC`
+    /// with `INDEX < 0` or `INDEX > L` (`L` the length of `DEST`) (`builtin::bytes`).
+    pub const REPLACEAT_EMPTY_OFF_RANGE: Self = Self {
+        parameter: "replaceat-empty-off-range",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -388,6 +401,16 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "memset-value-range",
         entry: "kk:t450-memset-value-range",
         choice: Choice::Default("letter"),
+    },
+    Parameter {
+        name: "bytes-negative-start",
+        entry: "kk:t447-replaceat-memset-negative-start",
+        choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "replaceat-empty-off-range",
+        entry: "kk:t448-replaceat-empty-off-range",
+        choice: Choice::Undecided,
     },
     Parameter {
         name: "rangemap-off-domain",

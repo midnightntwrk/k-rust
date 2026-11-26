@@ -186,7 +186,6 @@ fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let mutations = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
-        legacy_lock: None,
         only: Vec::new(),
         cache: None,
         compile_workers: None,
@@ -259,7 +258,7 @@ fn a_settled_end_beside_open_paths_kills_one_sidedly() {
         let slot = whole_term(fork);
         assert_eq!(slot["outcome"], "distinguish", "{fork:#}");
         // Only the slot distinguishes: the mutant's side stays incomplete.
-        assert_eq!(slot["sides"]["mutant"]["complete"], false, "{fork:#}");
+        assert_eq!(slot["subjects"]["mutant"]["complete"], false, "{fork:#}");
         let difference = &fork["executed"][0]["difference"];
         assert_eq!(difference["outside"], "mutant", "{fork:#}");
         assert_eq!(difference["mutant"]["complete"], false, "{fork:#}");
@@ -309,7 +308,7 @@ fn a_settled_end_beside_an_open_path_and_an_undefined_step_kills_one_sidedly() {
     assert_eq!(undef["killer"], "five", "{undef:#}");
     let slot = whole_term(undef);
     assert_eq!(slot["outcome"], "distinguish", "{undef:#}");
-    assert_eq!(slot["sides"]["mutant"]["complete"], false, "{undef:#}");
+    assert_eq!(slot["subjects"]["mutant"]["complete"], false, "{undef:#}");
 }
 
 /// `zop(5)`'s rule has an undefined result and its `owise` rule would apply there: under
@@ -376,11 +375,11 @@ fn a_difference_settled_before_the_open_point_still_kills() {
         "{louder:#}"
     );
     assert_eq!(
-        slots["observations"]["sides"]["baseline"]["item"]["text"],
+        slots["observations"]["subjects"]["baseline"]["item"]["text"],
         "5"
     );
     assert_eq!(
-        slots["observations"]["sides"]["mutant"]["item"]["text"],
+        slots["observations"]["subjects"]["mutant"]["item"]["text"],
         "6"
     );
     // The mutant's end is open: its end slots decide nothing.

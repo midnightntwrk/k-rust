@@ -90,11 +90,11 @@ fn executable(path: &Path, text: &str) {
     }
 }
 
-/// One `/5` implementation `name`, the script `./<name>`, its answers recorded under `answers/`
+/// One implementation `name`, the script `./<name>`, its answers recorded under `answers/`
 /// and cached by the identity `pin`, with one required acceptance view and `keys` after it.
 fn implementation(name: &str, keys: &str) -> String {
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+        "[[implementation]]\nname = \"{name}\"\n\
          command = [\"./{name}\"]\ngiven = \"inputs\"\nidentity = {{ file = \"pin\" }}\n\
          answers = \"answers\"\ntime_ms = 5000\n\
          views = [{{ name = \"accepts\", kind = \"accepts\", required = true }}]\n{keys}\n"
@@ -122,16 +122,14 @@ fn flow(name: &str, implementations: &str) -> PathBuf {
 }
 
 /// The implementations of the flow of [`admit_compare_runs_the_implementations_on_each_candidate`]:
-/// `run`, which expects a difference on the corpus program `cand/four.toml`, and `twin`, which
-/// agrees with it.
+/// `run`, whose difference on the corpus program `cand/four.toml` the flow waives, and `twin`,
+/// which agrees with it.
 fn both() -> String {
     format!(
-        "{}{}",
-        implementation(
-            "run",
-            "[[implementation.difference]]\nprogram = \"cand/four.toml\"\nview = \"accepts\"\n\
-             reason = \"four is refused by the build\"\n"
-        ),
+        "{}{}[[waiver]]\ncheck = \"view\"\nimplementation = \"run\"\nprogram = \
+         \"cand/four.toml\"\nview = \"accepts\"\ncites = \"the build\"\nreason = \"four is \
+         refused by the build\"\n",
+        implementation("run", ""),
         implementation("twin", "agrees_with = \"run\"\n")
     )
 }
@@ -224,8 +222,8 @@ fn without_compare(document: &Value) -> Value {
 
 /// Each implementation runs on each admitted candidate as compare runs it on a case: a candidate
 /// both implementations accept as the definition does is `equal` and its pair `agree`; one `run`
-/// rejects is `different` with no expected difference, though an
-/// `[[implementation.difference]]` names its id, and its pair `disagree`, and neither decides a
+/// rejects is `different` with no view waiver, though a `[[waiver]] check = "view"` names its id,
+/// and its pair `disagree`, and neither decides a
 /// status (exit 0). A refused candidate has no `compare`. The answers are cached and read back
 /// (`answer_source` `cache`), the committed records are neither read nor written, and nothing
 /// else under the flow changes. Without `--compare` the document is the same but for `compare`.
@@ -251,7 +249,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     let before = tree(&dir);
     let (document, status) = command(&dir, "admit", &args);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    // `print 3 ;`'s request is the corpus program's (`/5` names no program), and its record in
+    // `print 3 ;`'s request is the corpus program's (a request names no program), and its record in
     // `answers/` is not read: the implementation runs.
     assert_eq!(
         verdicts(&document, "cand/three.toml"),
@@ -263,7 +261,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     );
     assert_eq!(
         pairs(&document, "cand/three.toml"),
-        [json!(["agree", 0])],
+        [json!(["holds", 0])],
         "{document:#}"
     );
     let three_part = &row(&document, "cand/three.toml")["compare"];
@@ -272,7 +270,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         three_part["summary"]["verdicts"]["equal"], 2,
         "{document:#}"
     );
-    assert_eq!(three_part["summary"]["pairs"]["agree"], 1, "{document:#}");
+    assert_eq!(three_part["summary"]["pairs"]["holds"], 1, "{document:#}");
     // `run` rejects `print 4 ;`, which the definition accepts: a plain difference.
     assert_eq!(
         verdicts(&document, "cand/four.toml"),
@@ -284,9 +282,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     );
     let four_part = &row(&document, "cand/four.toml")["compare"];
     assert!(
-        four_part["rows"][0]["views"][0]
-            .get("expected_difference")
-            .is_none(),
+        four_part["rows"][0]["views"][0].get("waiver").is_none(),
         "{document:#}"
     );
     assert_eq!(
@@ -294,12 +290,12 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         "{document:#}"
     );
     assert!(
-        four_part["summary"].get("differences").is_none(),
+        four_part["summary"].get("waivers").is_none(),
         "{document:#}"
     );
     assert_eq!(
         pairs(&document, "cand/four.toml"),
-        [json!(["disagree", EXIT_NO])],
+        [json!(["does-not-hold", EXIT_NO])],
         "{document:#}"
     );
     let refused = row(&document, "cand/bad.toml");
