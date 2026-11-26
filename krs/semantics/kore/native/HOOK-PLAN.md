@@ -7,7 +7,7 @@ This is S2's interface for hooks, family by family (GOAL-DAG node HP). It is to 
 **Rulings this plan follows** (k-rust-a8, 2026-11-26):
 - Family order: (1) kore.k's own hooks; (2) INT, BOOL and KEQUAL; (3) MAP, LIST and SET; (4) STRING, BYTES, FLOAT, MINT and BUFFER; (5) the rest, IO and KREFLECTION last.
 - IO, KREFLECTION and BUFFER are in the theory. What K states of them (sorts, totality, constants, stated laws) is meaning. StringBuffer is pure, an ordinary library family.
-- World- or interpreter-dependent values are silent points. They take no reading. An executor carries an unknown or answers unsupported there, never `open` and never `refused`.
+- World- or interpreter-dependent values are silent points. They take no reading. An executor carries an unknown or answers unsupported there, never `open` and never `refused`. (Revised 2026-11-27 for a hook whose results an unsettled entry rules, as kk:t468-rand-uuid-results rules INT.rand, INT.srand and STRING.uuid: strict mode answers `open` on that entry, per SCHEMA.md section 2.4; section 7.)
 - Each hook is classed **stated-pure** or **world-dependent**.
 
 All line numbers of `domains.md` and the other builtin files are of K 7.1.337 (`k-distribution/include/kframework/builtin/`), read with the Read tool.
@@ -408,7 +408,7 @@ Classes and entries, by family:
   - printKORE (`#unparseKORE`) is pure, but the printed form is the implementation's.
   - sort and getKLabel: no value is described, so they are HOOK-UNDESCRIBED's.
 
-**How a world-dependent hook is read** (a8's ruling). No reading is given, and the answer is never `open` or `refused`. For INT.rand, INT.srand and STRING.uuid, kk:t468-rand-uuid-results states what K's text admits (one value or none per application, readings closure-none, any-member, rest); this execution rule is unchanged by it.
+**How a world-dependent hook is read** (a8's ruling, revised 2026-11-27 to follow SCHEMA.md section 2.4). Where an unsettled entry rules the hook's results, its open point is met as any other: strict mode answers `open` on that entry, and a value comes only in default mode, under a named reading of the registry's default, recorded in the result. For INT.rand, INT.srand and STRING.uuid that entry is kk:t468-rand-uuid-results (one value or none per application; readings closure-none, any-member, rest), so strict mode answers `open` on t468 there; t468 has no registry row yet, and until one is decided default mode answers `open` too. The two cases below are for a world-dependent hook that no unsettled entry rules.
 - **Total, or with a stated one-value fact.** The application is an unnamed value: the term itself, as for t14's and t296's silent points. Examples are `#remove` (declared total) and `#time` if a one-value fact is written. Where a match inspects it, `KK-EQ-SILENT` answers.
 - **Otherwise.** The answer is `unsupported("KK-HOOK-WORLD")`. Examples are `#read` and `#system`, which are `function` and not total.
 
@@ -427,6 +427,7 @@ Classes and entries, by family:
   - STRING.category and STRING.directionality (family 4);
   - KREFLECTION.sort and KREFLECTION.getKLabel (family 5);
   - any hook string in an object text that names no builtin hook. Until it is ruled, kore.k answers that case `unsupported("KK-HOOK-UNDESCRIBED")`, a ticket.
+- STRING.uuid (`newUUID`), though no sentence describes it, is not HOOK-UNDESCRIBED's: what its results are is kk:t468-rand-uuid-results's (section 6.1's row; section 7).
 - So it stays queued after N1. It must land before the STRING slice reads category and directionality, and before family 5's KREFLECTION.
 - A note for its lane: t405 [ruling.kore] (2) already ends "A hook K's text states nothing of (an operation no sentence describes) adds nothing". With t296, that may be its first branch (a reason point, no new entry). Its lane decides that.
 
