@@ -475,7 +475,7 @@ Section 9's rules still unreached, and why:
 - **`[run]`:** no row moved; 47 mutations, 47 killed under `answer`, 27 under `kore-text`. c31, waived, counts towards no kill.
 - **`[coverage]`:** :3092 (the backslash) is open again: its one program, c31, is waived and counts towards no obligation. `priorityText`'s rewritten rules are covered (c36 reaches the empty text). Rules 765 of 1139, requirements 390 of 639.
 - **`[compare]`:** every row's `identity_sha256` (`443fc282…` to `ccde8222…`); c36's two rows added. 142 of 142 `equal`. c31's two rows did not move: both legs answer `unsupported("KK-WAVE0-S2-ADD-LIT")`, what its gap states.
-- **`check --mutations`** on a fresh cache: see the progress of record (below, Verdicts).
+- **`check --mutations`** on a fresh cache: the spec is admitted, no exclusion, 47 mutations well formed, and no `spec.short_circuit` finding. The `--locked` rechecks on fresh caches (compare, coverage, run) left `kink.lock` unchanged.
 
 **H0b's re-record** (kore.k sha256 `67a6d946…`, reference build key `62c99a87…`).
 - **`[run]`:** `int-literal-minus-unread` was added, killed by c33 under `answer` and `kore-text`; the projections count 47 killed under `answer` and 27 under `kore-text`. No other row moved: `equals-axiom-refused`, whose mutant now answers `KK-WAVE0-S2-SIDE`, keeps its killer.
@@ -627,7 +627,7 @@ The reference leg is a second implementation of the flow: the same `kore.k`, kom
   - Each had its own systemd user scope (MemoryMax 16G, 8G for a parser, no swap), an 8 GiB JVM heap and `GHCRTS=-M8G`, under nice 19.
   - The kompile of KK-POSTL6's kore.k took 7.5 s, scope peak 1.61 GB, with one warning: `_KORE-NATIVE-SYNTAX_#Layout` defined but not used. Each parser took 1.1 to 1.2 s, peak at most 0.18 GB. The builds of the earlier kore.k stay in the cache, and no row names them (kompiled.toml's header).
 - **`adapters/reference-k-kore-k.mts`** (bun): `kink-implementation/5`, `given = "inputs"`. Its header is its specification (below).
-- **`answers/`**: the answers, committed records (R15), one per program (70 since H0b).
+- **`answers/`**: the answers, committed records (R15), one per program (71 since H0b's Addendum 1).
   - A host without the reference reads them, so `compare --locked` needs no reference K.
   - The identity is the adapter, the pin, `kore.k` and `kore-syntax.k` (R16, R17), so an edit of any of them orphans every record (R2). kink lists no orphaned record as stale; delete the old ones by hand.
 
@@ -751,6 +751,9 @@ Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, t
   - c33 is `final` on the reference leg too, `done(SetItem(Lblc{}(\dv{SortN{}}("-42"))))`: the negative literal's decoding and the negative write-back agree on both backends. c31, c32, c34 and c35 refuse at `answerUnsupported` with their tickets on both.
   - krun wall 728 to 2630 ms, scope peak 990 to 1183 MiB, every `oom_kill` 0; the whole compare took 116 s. `compare --locked` (fresh cache, neither variable set) read all 70 from the records and exits 0.
   - The narrow check before it was a scratch flow of c29 to c35, c25, c13, c21 and t412 against the new build: 22 of 22 `equal`.
+- H0b Addendum 1 (identity changed: `kore.k`; the reference build of key `dc17e60f…`). The 70 records were deleted by hand. `compare --lock kink.lock` (kink-flow of main `4c66e2aec3` with the lane's commits, evidence set) ran all 71 programs and wrote 71 records of the new identity `ccde8222…`.
+  - Both views are `equal` on all 71 (142 verdicts). The section's changes are every row's `identity_sha256` and c36's two rows; c31's rows did not move (both legs answer what its gap states).
+  - krun wall 749 to 3485 ms, scope peak 992 to 1185 MiB, every `oom_kill` 0; the whole compare took 137 s. `compare --locked` (fresh cache, neither variable set) read all 71 from the records and exits 0.
 
 The table below is KK-POSTL6's and C6-OWISE-200-CONTROL's (the 39 programs before the equation slice; their verdicts are unchanged).
 
