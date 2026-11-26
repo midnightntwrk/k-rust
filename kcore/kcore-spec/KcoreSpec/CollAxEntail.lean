@@ -41,8 +41,8 @@
 
   The datum (`CollAxDatum`) names the item, the finite premises family 1 must certify, and the
   collection of the text whose schema (c) is read (`CollAxDatum.at`, with the gate
-  `CollAxDatum.gate`: it is one of `Spec.collAts k`, and no alias has one of its three names). The
-  ruled sentences are at items of `SortKItem{}`, so the datum is at that key (and value) sort only:
+  `CollAxDatum.gate`: it is one of `Spec.collAts k`, and no alias has one of its three names). This
+  checker uses the library signature with `SortKItem{}` as its key (and value) sort:
   a collection of the semantics at another key sort gets no datum, and stays uncertified.
 -/
 import KcoreSpec.CollDistinctImage
@@ -378,7 +378,7 @@ list-only kind's datum is of a LIST.List collection. A set-only kind's is of a S
 at which the text's theory states nilpotence (`nilpotentStated`). A map-only kind's is of a
 MAP.Map collection. -/
 def CollAxDatum.gate (k : Kore.Definition) (d : CollAxDatum) : Bool :=
-  decide (d.at ∈ Spec.collAts k) && !k.aliasNames.contains d.u && !k.aliasNames.contains d.e &&
+  decide (Spec.CollSignature.mk d.at none ∈ Spec.collAts k) && !k.aliasNames.contains d.u && !k.aliasNames.contains d.e &&
     !k.aliasNames.contains d.cc && (!d.kind.listOnly || d.dom == "LIST.List") &&
     (!d.kind.setOnly || (d.dom == "SET.Set" && d.nilpotentStated k)) &&
     (!d.kind.mapOnly || d.dom == "MAP.Map")
@@ -457,7 +457,7 @@ theorem CollAxDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAM
   have hcd : CollDistinct I (decide (d.at.dom = "LIST.List")) d.S (itemSorts d.at) d.u d.e d.cc :=
     (collDistinctImage I hD hc k.symbolDecls k.aliasNames "kk:t34-collection-values" d.at d.S rfl
       (named hS) (named hK) hu he hcc).mp fun n m =>
-        hI _ (.inr (.inl (.inr (.inr (.inr (.inl ⟨d.at, hmem, n, m, rfl⟩))))))
+        hI _ (.inr (.inl (.inr (.inr (.inr (.inl (Spec.collDistinct_of_mem hmem n m)))))))
   unfold CollAxDatum.item
   unfold CollAxDatum.extra at hex
   cases hk : d.kind with

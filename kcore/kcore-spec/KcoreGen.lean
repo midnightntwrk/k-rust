@@ -3557,7 +3557,7 @@ def gapCmd (koreFile : String) (all : Bool) : IO UInt32 := do
     | .ok d => pure d
     | .error r => IO.println s!"cannot {koreFile}: KCore's parse refuses it ({r.toText})"; return 3
   let e := d.emit
-  let P := (k.modules.getLast?.map fun m => Parse.scanCtx m.sentences).getD ⟨[], []⟩
+  let P := (k.modules.getLast?.map fun m => Parse.scanCtx m.sentences).getD { pairs := [], macros := [] }
   -- the text's sentences not emitted (module name, index in the module, sentence), the emitted not in the text
   let mut ts : Array (String × Nat × Kore.Sentence) := #[]
   let mut es : Array (String × Kore.Sentence) := #[]
