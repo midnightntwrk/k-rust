@@ -33,16 +33,18 @@ The retired korek encoder (`../README.md`, "Retired") is no part of it.
 
 ### (a) The encoding
 
-A case is a triple: a KORE text, a start pattern, and the name of the module whose theory is read.
+A case is a KORE text, a start pattern, the name of the module whose theory is read, and the hypotheses its end is taken under (DD-S1, design (a) of `D-DEFAULT-ENDS`, accepted by k-rust-a8 2026-11-27).
 It enters as kore.k's configuration declares it:
 
 ```k
 <k> start($DEF:KoreDefinition, $PGM:KorePattern, $MODULE:KoreId) </k>
+<readings> $READINGS:KorePattern </readings>
 ```
 
 - Each input is `kore-syntax.k`'s parse of its text at its sort, in module `KORE-NATIVE-SYNTAX`.
-  - In the reference leg this is the GLR parser of that sort: `kompiled.toml`'s `kore-k-parser-*` rows, given to krun as `-pNAME`.
-  - In the specification it is the program parser of krust's kcompile of `kore.k`, reading each `{"$text": ..}` input of a case document (`kore-k.toml`: `DEF` the `.kore` file, `PGM` `start.kore`, `MODULE` the module's name).
+  - In the reference leg this is the GLR parser of that sort: `kompiled.toml`'s `kore-k-parser-*` rows, given to krun as `-pNAME`. `$PGM` and `$READINGS` share the `KorePattern` row.
+  - In the specification it is the program parser of krust's kcompile of `kore.k`, reading each `{"$text": ..}` input of a case document (`kore-k.toml`: `DEF` the `.kore` file, `PGM` `start.kore`, `MODULE` the module's name, `READINGS` the hypotheses).
+- **`$READINGS`** is a set of named hypotheses, each `kk:<entry>#<reading>`, with the reading one of the entry's `[[reading]]` names: that reading of the entry's open point is assumed. It is written as the KORE pattern `readings{}("kk:..", ..)`, one string literal per hypothesis, so the `KorePattern` parser reads it and no grammar is added. `readings{}()`, the empty set, is the strict run, and its answer is the one kore.k gave before `$READINGS`. The answer cell holds the end under the given hypotheses: one run per assignment, and no run computes two. Which reading is a default is never in kore.k (NORTH-STAR): the entry's `[default]` states it, and the document's author writes the reading as a hypothesis. kore.k reads the hypotheses of its read-table, `READINGS.toml` (slice 1: `kk:t03-applied-rule-blocks`'s two readings); an input holding any other hypothesis, or two readings of one open point, is refused before the text is read (`KK-READINGS-UNREAD`, `KK-READINGS-INADMISSIBLE`, kore.k section 14), never run with a hypothesis ignored. `$READINGS` is a fourth configuration variable; `start` keeps its three arguments.
   - Both are parses by the one grammar, so a text has the same term on both sides; the reference leg's identity check (below, "Symbol identity") makes sure both name its symbols alike.
 - **What the parse keeps.** Every production of `kore-syntax.k`, as written:
   - the definition's attributes, the modules in order, and each module's sentences in order, each by its kind (a `hooked-` form is a sentence kind of its own);
@@ -58,11 +60,22 @@ It enters as kore.k's configuration declares it:
 ### (b) The start configuration
 
 Two forms, one normative:
-1. **Normative:** `initGeneratedTopCell` applied to the Map of `$DEF`, `$PGM` and `$MODULE` to their parses, evaluated through the initializers' equations, which are in the theory by `kk:t231-generated-symbol-definition` [ruling.kore] (5). This is what K's text states: the cells are initialized from the configuration variables (t231 [ruling] (1)).
+1. **Normative:** `initGeneratedTopCell` applied to the Map of `$DEF`, `$PGM`, `$MODULE` and `$READINGS` to their parses, evaluated through the initializers' equations, which are in the theory by `kk:t231-generated-symbol-definition` [ruling.kore] (5). This is what K's text states: the cells are initialized from the configuration variables (t231 [ruling] (1)).
 2. **Derived fixture:** the initialized ground top cell, the value of (1) under those equations, before the first rewrite.
    - It is equal to (1) in the theory by those equations; that equality is checked when the fixture is produced. It is what KCore's start reader takes until it reads initializers: that reader refuses `LblinitGeneratedTopCell`.
-   - By kore.k's configuration it holds `<k> start(D, P, M) </k>` with D, P and M the three parses, and every other cell of `<kore>` at its declared initial value: `<start>` `.K`, `<sorts>` `.Map`, `<symbols>` `.Map`, `<rules>` `.List`, `<stated>` `.List`, `<missing>` `.Set`, `<attrs>` `.Map`, `<answer>` `.K`; inside the generated top cell, beside the generated counter.
+   - By kore.k's configuration it holds `<k> start(D, P, M) </k>` with D, P and M the first three parses, `<readings> H </readings>` with H the parse of `$READINGS`, and every other cell of `<kore>` at its declared initial value: `<start>` `.K`, `<sorts>` `.Map`, `<symbols>` `.Map`, `<rules>` `.List`, `<stated>` `.List`, `<missing>` `.Set`, `<attrs>` `.Map`, `<answer>` `.K`; inside the generated top cell, beside the generated counter. No rule rewrites `<readings>`, so the final configuration carries the hypotheses its end was taken under. The fixture cut before DD-S1 has no `<readings>` cell, and is re-cut from the new text of record.
    - Its exact KORE term (the injections, the generated cells, the parses) is printed by the pinned reference toolchain from the text of record. That fixture is a lane of its own and is not produced here.
+
+**Who writes `$READINGS`.** `tools/expect.ts` writes it into every case document, as `READINGS = "<the pattern>"` under `[inputs]`, the pattern built as typed KORE JSON and printed by the binding (`printKore`), then read back at `KorePattern` by kore.k's grammar:
+- an entry (`../texts/`) and a malformed program bind `readings{}()`, the strict run;
+- a control states its hypotheses in its `end.toml`, the optional key `readings`, a list of hypothesis ids (for example `readings = ["kk:t03-applied-rule-blocks#applied-blocks"]`); without the key it binds `readings{}()`. Its `[end]` is the end under those hypotheses, and its `argument` argues it from the reading's statement.
+
+expect.ts looks each id up whole in the read-table `READINGS.toml`, which lists each hypothesis kore.k reads with its entry, its reading and its open point (`point`, a whole name stated in the table, never derived from the id). It checks each row against its entry: the id is `kk:` + entry + `#` + reading, composed from the two fields, and the reading is one of the entry's `[[reading]]` names. Then:
+- **an unknown hypothesis** (an id of no row, a `kk:t411-rewrite-free-set-variable` reading among them, or an id listed twice) is refused, and expect.ts writes nothing (exit 2): a hypothesis is never passed and ignored;
+- **two hypotheses of one open point** are inadmissible together (at most one reading per point, k-rust-a8 with KCore, 2026-11-27): the program is not run and has no document. A control whose end is `unsupported = "KK-READINGS-INADMISSIBLE"` states that, and `--check` names a `kore-k.toml` beside it as unwritten (`c79-dd-t03-inadmissible`).
+- `expect.ts --self-test` (no binding) checks both rules on fixed cases.
+
+A check of the table's ids and points against KCore's reading map is pending: KCore emits no TOML or JSON form of that map yet.
 
 The L0-K9 change (below, (e)) touched kore.k's declared-end functions only: the configuration, the initializers and every rule of the run are the same as in the text of key `3058e50c…`, from which KCore's L33 fixture (`kcore/kcore-spec/test/fixtures/kore-k-native`) was cut. The text of record is now the new key, and a fixture that certifies it is cut from it. `kompiled.toml` keeps the `3058e50c…` rows beside the current ones, and KCore's `check-kk.sh` compares the fixture with the row of the key its `FIXTURE.txt` names.
 
@@ -113,36 +126,25 @@ kink compares `done(Set)` as a ground term up to the `Set`'s structure and reads
 - No program of the flow is known to reach it.
 - **Proposed:** combine no-model ends by a rule that does not read the order, for example `nomodel(Id)` of the least id where any reading names a settled entry, and `KK-EQ-NO-MODEL` only where none does. That is a kore.k change, not made here.
 
-### (d) Default readings (proposed; not implemented)
+### (d) Readings: the end under named hypotheses (design (a), accepted; slice 1, DD-S1)
 
-**Today.** There is no `<readings>` cell.
-- The readings are a Map, `Sg`, carried as an argument of the step's items (`begin`, `explore`, `judged`, `stepAt`, `stepped`). It starts at `.Map` (`prepared(ready(..))`).
+**The ruling** (k-rust-a8, 2026-11-27, on `draft-personal/krs-notation/designs/D-DEFAULT-ENDS.md`): of the three designs (the assignment as an input, a table of ends per assignment in a cell, the combination composed by the expectation side), the first. The assignment of readings is the fourth input, `$READINGS` ((a)), held in `<readings>`, which no rule rewrites ((b)). The answer cell holds the end under that assignment; the strict run is the empty set, and its answer is the one before `$READINGS`. One run takes one assignment, and a set holding two readings of one open point is refused (`KK-READINGS-INADMISSIBLE`). The registry never enters kore.k: a document names the readings it assumes, and kore.k computes what the written text gives under them. The set of ends across assignments is enumerated outside kore.k, one program per assignment.
+
+**What kore.k reads in slice 1** (section 14). The hypotheses `kk:t03-applied-rule-blocks#applied-blocks` and `kk:t03-applied-rule-blocks#undefined-rhs-does-not-block`, by whole-value equality. Before the text is read (`start`), `readingsCheck` refuses any other hypothesis or form (`KK-READINGS-UNREAD`) and two readings of one point (`KK-READINGS-INADMISSIBLE`), and no step runs. Otherwise `readingsMap` turns them into the readings the step begins with (`prepared(ready(..))`): `pBlocks |-> true` for applied-blocks, `pBlocks |-> false` for the other. The guards at t03's point (`stepAt` at `stepEmpty`) already skip a fork where `Sg` fixes `pBlocks` and take its reading, so with a t03 hypothesis no fork is made there. A parameter no hypothesis fixes forks as below. expect.ts refuses both kinds of refused input before any run ((b), "Who writes `$READINGS`"), so no document of the flow reaches section 14's tickets.
+
+**Controls** (`controls/c75-*` to `c79-*`, each argued in its `end.toml`): c75 and c76 are c12's text under each t03 reading, ending {} and {d} (c12's strict document stays `open("kk:t03-applied-rule-blocks")`); c77 and c78 are c11's text under each t03 reading, where the point is never met, ending c11's {b}; c79 is c12's text with both readings, which expect.ts refuses (`KK-READINGS-INADMISSIBLE`), so it has no document. Mutations (premise `readings`): `dd-assume-ignored` (the hypotheses never read) and `dd-assume-t03-swapped` (the two readings swapped), each killed by c75 and c76.
+
+**Not in slice 1.** t425's pick at `numNeed` and t410 and t424 by `ruleList` by reading (slice 2), t396's and t397's facts (later), `[ruling.kore.default_end].readings` of case entries, a policy's per-instance pick where it differs between two instances of one text (it has no catalogue spelling), hypotheses discharged where an input is written (t439's `start-counter`, which needs kink's /6 to reach a record), and a record's `readings` field (kink-implementation/6, the integration lane's).
+
+**The fork machinery, unchanged by slice 1.**
+- The readings are a Map, `Sg`, carried as an argument of the step's items (`begin`, `explore`, `judged`, `stepAt`, `stepped`). It starts as the readings `$READINGS` fixes (`prepared(ready(..))`, `readingsMap`): `.Map` for the strict run.
 - At a point where a parameter may bear and `Sg` holds no reading of it, the run forks: `fork(Pm, Rds, St)` runs the state under each reading in turn (`withReading` sets `Pm |-> R`), `branch` collects each reading's `RunEnd` in a List, and `endsOf` combines them into one `RunEnd`, the one place that decides `open` (section 8). A fork inside a branch is combined before the outer one.
 - The parameters are `pNum(I, Id)`, `pNonExec` and `pBlocks`:
   - `pNum(I, Id)` is the number of the equation at place I, with Int readings (`numReadings`). Under t425's form they are the stated numbers, 200 among them beside `owise{}()`. Under t409's form they are one number per class of the order against f's other numbers, with unread-is-50's number and as-integer's integer.
   - `pNonExec` and `pBlocks` have Bool readings: true is in-order, and applied-blocks.
 - The rewrite axioms' open points (t409, t410, t424, t411 on rules) are not forked at all: `prepareAt` answers `open(..)` directly, and no reading is run.
 
-So the answer cell holds the combination only, and which end belongs to which assignment is lost at each `endsOf`. KCore's condition for default selection after the run (option (c) of K9-INTERFACE) is not met.
-
-**The design, proposed:**
-- A per-assignment ends table, beside the answer, in a cell of its own (`<branches>`, say). The answer cell and its comparisons stay as they are. The table is a tree:
-  - a run with no fork is a leaf, its answer;
-  - a fork is its parameter and, for each reading in the order run, the reading's subtree.
-- `branch` keeps the fork's whole reading list. Each branch's end carries its subtree, and `endsOf` reads the combined end of a subtree where it reads an end today.
-- A projection of the new cell exposes the tree to kink and the adapter.
-- The default assignment's ends are read off the tree by its consumer. At each fork it follows the registry's decided reading (`kcore/open-points.toml`), mapped onto kore.k's reading values. That mapping is part of the design and not one to one:
-  - t03's and t214's readings are Bools;
-  - t425's are the stated numbers;
-  - t409's `unstated` is every class of numbers, a set of branches, not one.
-- The rule-level open points have no branches until `prepareAt`'s `open(..)` answers become forks ("Next", below: reading them by ends).
-- The catalogue already states the end the default path must reach: `[ruling.kore.default_end]`, beside an open end, one of the L0 ends with its table of parameter = reading, each the registry's decided default (`../tools/check.py:104-106`, its `default_end_faults`; `../SCHEMA.md` 2.3, "The default-mode end"). No entry writes one yet. With the tree, `tools/expect.ts` would write that end as a second expectation, of the default path, beside the answer's.
-
-**Why it is not done here.** It is not small or local:
-- It adds a cell, which changes the configuration and with it (b)'s start configuration.
-- It rewrites the fork machinery of sections 5 and 8. The mutations that act there (`open-wherever-a-parameter-forks`, `t03-applied-blocks-taken`, by their descriptions in "The kink flow" below) would need their anchors checked.
-- It needs the whole flow re-recorded.
-- The alternatives are: defaults carried in an input that exists (a definition attribute of `$DEF`, which makes the text's attributes change its run), or a fourth configuration variable (`$DEFAULTS`, which changes the three-input contract (a)). Each changes (a). Either one, or the tree, is the owner's or k-rust-a8's call.
+So in a strict run the answer cell holds the combination only, and which end belongs to which assignment is lost at each `endsOf`; the end under one assignment is the answer of the run whose `$READINGS` names it. The table of ends per assignment in a cell of its own (design (b)) was not chosen: no catalogue field states the whole tree, and selecting its default leaf would need a view kink refuses on a K flow, or the registry in kore.k. It stays the route to strict exactness at the rule-level points, a later change.
 
 ### (e) The L0 vocabulary
 
@@ -196,9 +198,9 @@ The krust used was a release build of main `fda11df14`, from `cargo +stable buil
 
 ## The reader
 
-`kore.k` reads three inputs: `configuration <k> start($DEF:KoreDefinition, $PGM:KorePattern, $MODULE:KoreId) </k>`.
+`kore.k` reads four inputs: `configuration <k> start($DEF:KoreDefinition, $PGM:KorePattern, $MODULE:KoreId) </k>` and, since DD-S1, `<readings> $READINGS:KorePattern </readings>` ("The interface", (a) and (d)).
 `$MODULE` names the module whose theory is read.
-Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing`, `attrs` (each symbol's and, since H0, each sort's attributes, by name, which the step reads) and `answer`.
+Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing`, `attrs` (each symbol's and, since H0, each sort's attributes, by name, which the step reads), `answer` and `readings`.
 
 ### Validity, over the whole text (L2b)
 
