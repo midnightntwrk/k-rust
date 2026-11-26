@@ -76,6 +76,21 @@ open ML Faithful
 export OwiseEntail (owiseEntailed owiseEntailed_sound)
 export RhsEntail (rhsEntailed rhsEntailed_sound)
 
+/-- Group entries by key, preserving input order within each bucket. -/
+private def buckets {α κ : Type} [BEq κ] [Hashable κ] (f : α → κ) (xs : List α) :
+    Std.HashMap κ (List α) :=
+  xs.foldr (fun x m => m.insert (f x) (x :: m.getD (f x) [])) {}
+
+/-- A bucket is exactly the corresponding subsequence of the input. -/
+private theorem bucket_eq_filter {α κ : Type} [BEq κ] [LawfulBEq κ] [Hashable κ]
+    (f : α → κ) (xs : List α) (k : κ) :
+    (buckets f xs).getD k [] = xs.filter (fun x => f x == k) := by
+  induction xs with
+  | nil => simp [buckets]
+  | cons x xs ih =>
+    change ((buckets f xs).insert (f x) (x :: (buckets f xs).getD (f x) [])).getD k [] = _
+    by_cases h : f x = k <;> simp [Std.HashMap.getD_insert, h, ih]
+
 /-! ## The detached names -/
 
 /-- The registry sorts the text does not declare without sort parameters. -/
@@ -492,6 +507,29 @@ def eqK (s q : KP) : Bool :=
 /-- `renLeB` on keyed patterns. -/
 def leK (s q : KP) : Bool :=
   Rename.renLe TieAlpha.acFuel (s.fe.zip q.fe) (s.fs.zip q.fs) s.pat q.pat
+
+/-- Equality preserves the cached symbol mask, including for arbitrary keyed patterns. -/
+def key (s : KP) : Nat := s.mask
+
+theorem key_eq_of_eqK {s q : KP} (h : eqK s q = true) : key s = key q := by
+  simp only [eqK, Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1
+
+/-- One source in its original position, with the ordered equality candidates for each mask.
+Inclusion can drop either conjunct, so its search still needs the full source. -/
+structure IndexedGroup where
+  source : String
+  sentences : List KP
+  byMask : Std.HashMap Nat (List KP)
+
+/-- The original groups for written-premise checks and their family-1 search index. -/
+structure TieIndex where
+  groups : List (String × List KP)
+  sources : List IndexedGroup
+
+/-- Index the equality candidates independently for each occurrence of a source group. -/
+def index (G : List (String × List KP)) : TieIndex :=
+  ⟨G, G.map fun g => ⟨g.1, g.2, buckets key g.2⟩⟩
 
 theorem eqK_kp (ψ φ : KoreAML.P) : eqK (kp ψ) (kp φ) = Rename.renEqB ψ φ := by
   have e : eqK (kp ψ) (kp φ) = (symMask ψ == symMask φ && Rename.renEqB ψ φ) := rfl
