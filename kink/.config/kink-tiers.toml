@@ -59,8 +59,15 @@
 # - One budget for both solver profiles: the light tier's instructions under Z3 are 1.031 times
 #   the portable profile's (gate run of both profiles, 2026-11-27), under the 10% that would call
 #   for a budget per profile.
-# - No light instruction total is set yet (`instructions_total_g`, judged when present): the
-#   light tier's total stays `wall_s`, and a measured run prints the light sum.
+# - `instructions_total_g`: the light tier's tests together retire at most 20000 G
+#   instructions:u. It is the old light total, `wall_s` = 120 s (decision D1 of the test-gate
+#   plan, 611706e104, set before the light tier existed and stating no ratio of its own), read as
+#   instructions on this host: 120 s x 32 CPUs x 5.29 G instructions:u per CPU-second, the rate
+#   of the measured gate run of 2026-11-27 (light tier: 13064 G in 2471 CPU-s), which is 20314 G,
+#   rounded down. That rate was measured under load, where a CPU-second retires fewer
+#   instructions than on a quiet host, so the total is the stricter reading. It leaves 1.67x
+#   headroom over the light tier's 11969 G (Z3; portable 11570 G) after the twelve tests over
+#   76 G moved to the kink tier.
 # The wall-time budgets above stay as they are, the check on blocking and scheduling that
 # instructions do not see. The instruction budgets are re-based only by an explicit commit that
 # cites the measured shift (a new rate, host or toolchain), never to admit a test.
@@ -69,6 +76,7 @@
 wall_s = 120
 per_test_s = 30
 instructions_g = 76
+instructions_total_g = 20000
 protected_instructions_g = 128
 protected = [
   "kink-campaign::replay counter_reproduces_in_first_kill",

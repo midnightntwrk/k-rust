@@ -548,7 +548,7 @@ The tests of the kink crates are in three tiers (`kink/.config/kink-tiers.toml`)
 
 | tier | marked | runs | budget |
 |---|---|---|---|
-| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone; 13.5 s for the replay rows `kink/.config/kink-tiers.toml` names); in a `--measure` run, no test over 76 G user-mode instructions (128 G for those replay rows) |
+| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone; 13.5 s for the replay rows `kink/.config/kink-tiers.toml` names); in a `--measure` run, no test over 76 G user-mode instructions (128 G for those replay rows) and at most 20000 G together |
 | kink | `#[ignore = "kink"]` inside a `kink_tier` module | a change to a kink crate, its test data or this gate | 600 s wall together with light |
 | heavy | `#[ignore = "heavy"]` inside a `heavy` module | nightly, before an integration merge, when a work package closes | 3,600 s wall |
 
@@ -575,11 +575,13 @@ Every commit to a kink crate must pass the gate tier in both solver profiles. Fr
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 KRUST_GATE_Z3=system with-z3-static-5.3.3 kink/scripts/kink-tier.py lint
-KRUST_GATE_Z3=system with-z3-static-5.3.3 kink/scripts/kink-tier.py run gate
+KRUST_GATE_Z3=system with-z3-static-5.3.3 kink/scripts/kink-tier.py run gate --measure
 kink/scripts/kink-tier.py clippy
 kink/scripts/kink-tier.py lint --portable
-kink/scripts/kink-tier.py run gate --portable
+kink/scripts/kink-tier.py run gate --portable --measure
 ```
+
+`--measure` is what judges the instruction budgets; where perf cannot count, it prints `instruction budgets NOT judged` and the run is as without it.
 
 `kink-tier.py clippy` is the portable profile's Clippy: every kink package, and k-rust-backend and k-rust-fuzz, whose code compiled only without the backend's `z3` feature no Z3 build lints, with `--no-default-features --all-targets` and warnings denied.
 The heavy gate adds `kink/scripts/kink-tier.py run heavy` in both profiles.
