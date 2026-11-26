@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c33-h0b-int-negative.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("-50"), \dv{N}("8"))).
+#   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
+#   c29-h0-int-add: the theory holds plus(v1, v2) = the sum, one element, at every two values v1, v2.
+#   The literals. "-50" and "8" are literals of Int (an optional sign, then decimal digits;
+#   kk:t405-hook-attribute reason (11)), writing -50 and 8; by [ruling.kore] (3) each \dv of them is one
+#   element, the integer it writes. So plus(\dv{N}("-50"), \dv{N}("8")) is the integer -42, one
+#   element, which \dv{N}("-42") denotes.
+#   The step. go is go's left side, and the result c(-42) denotes one element by c's one-value axiom,
+#   so go steps to that element and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)).
+#   At c(-42) the one rule's left side is go, and no c-term is go's element by the apart axiom; so no
+#   rule applies there and it is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("-42")). An end is compared as a term, so it is written in the
+#   one spelling of the value, Int2String's, which writes a - before a negative integer's digits and no
+#   leading zero (domains.md:1822-1823; README.md, "The interface", (c)). No unsettled entry bears: the
+#   end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c33-h0b-int-negative.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C33-H0B-INT-NEGATIVE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-42\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

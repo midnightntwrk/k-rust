@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c31-h0b-int-escape.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("\x37"), \dv{N}("35"))).
+#   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
+#   c29-h0-int-add.
+#   At plus's first argument. \x37 is KORE's escape of the character 7 (kore-syntax.md:31-77, the
+#   escapes of a string literal), so the literal's decoded string is "7", a literal of Int
+#   (kk:t405-hook-attribute reason (11)). A \dv is read by its decoded string, so \dv{N}("\x37") and
+#   \dv{N}("7") are one pattern, the integer 7 ([ruling.kore] (3)), and the theory holds that go steps
+#   to c(42), as at c29-h0-int-add.
+#   The end: unsupported("KK-WAVE0-S2-ADD-LIT"), the interim answer of the hook slices
+#   (native/HOOK-PLAN.md section 4 (a)): kore.k decodes no escape yet, a decoder is owed, and until it
+#   exists a backslash in a \dv answers a ticket, before any host operation. The ticket stands until the
+#   decoder lands; the end then becomes the finals c(\dv{N}("42")), which the entries rule.
+
+[inputs]
+DEF = { "$file" = "c31-h0b-int-escape.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C31-H0B-INT-ESCAPE"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
