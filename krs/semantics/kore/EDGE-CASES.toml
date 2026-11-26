@@ -396,7 +396,7 @@ trigger = "Native kore.k reading the four hooks at every Int by this entry (nati
 [[edge]]
 id = "t459-memset-empty-off-range"
 subject = "memsetBytes with count 0 at an index outside dest (index < 0 or index >= its length), v within -128 to 127, as memsetBytes(b\"abcd\", 5, 0, 0), memsetBytes(b\"abcd\", 4, 0, 0) and memsetBytes(b\"abcd\", -1, 0, 0): the exception sentence is met and states nothing, and whether the description, which names no byte, names dest there or nothing (an empty run starting at no position of dest) the text does not say."
-found = "k-rust-a8, ticket BYTES-G10 (2026-11-27): a point kk:t179-memset-bounds (6) lists as ruled by no entry, kk:t448-replaceat-empty-off-range's question asked of memsetBytes"
+found = "Ticket BYTES-G10 (2026-11-27), for e1's memset evaluator (native/HOOK-PLAN.md 6.2 and G10): a point kk:t179-memset-bounds (6) lists as ruled by no entry, kk:t448-replaceat-empty-off-range's question asked of memsetBytes"
 ruling = "kk:t459-memset-empty-off-range"
 reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: BYTES.memset is outside its hook list (tools/korek.py, HOOKS), and a Bytes value is a domain value it refuses (kk:t357-endianness-extended's row). The encoder is retired and gains no hook, so no encoded case can hold the point."
 trigger = "Native kore.k gaining BYTES.memset with an end at count 0 off the range (a refusal naming the open point in strict mode); then a native control at memsetBytes(b\"abcd\", 5, 0, 0) whose readings description (b\"abcd\"), no-value (no successor) and rest give different ends."
@@ -404,7 +404,7 @@ trigger = "Native kore.k gaining BYTES.memset with an end at count 0 off the ran
 [[edge]]
 id = "t460-memset-negative-count"
 subject = "memsetBytes with a negative count, at any index and v, as memsetBytes(b\"abcd\", 2, -1, 0) (end 1, a valid index), memsetBytes(b\"abcd\", 0, -1, 0) (end -1) and memsetBytes(b\"abcd\", 2, -1, 200): the description names no run of -1 bytes, the exception sentence states nothing where it is met, and the range sentence adds no candidate, so no sentence states a value or settles its absence."
-found = "k-rust-a8, ticket BYTES-G10 (2026-11-27): a point kk:t179-memset-bounds (6) lists as ruled by no entry"
+found = "Ticket BYTES-G10 (2026-11-27), for e1's memset evaluator (native/HOOK-PLAN.md 6.2 and G10): a point kk:t179-memset-bounds (6) lists as ruled by no entry"
 ruling = "kk:t460-memset-negative-count"
 reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: BYTES.memset is outside its hook list (tools/korek.py, HOOKS), and a Bytes value is a domain value it refuses (kk:t357-endianness-extended's row). The encoder is retired and gains no hook, so no encoded case can hold the point."
 trigger = "Native kore.k gaining BYTES.memset with an end at a negative count (a refusal naming the open point in strict mode); then a native control at memsetBytes(b\"abcd\", 2, -1, 0) whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest."
@@ -412,7 +412,7 @@ trigger = "Native kore.k gaining BYTES.memset with an end at a negative count (a
 [[edge]]
 id = "t461-bytes-string-char-map"
 subject = "Bytes2String and String2Bytes (both total) at bytes from 128 to 255 and code points above 127, as Bytes2String of the bytes 0xc3, 0xa9 and String2Bytes(\"\\xe9\"): the result \"is a copy of the original\", read of the content (latin1: \"\\xc3\\xa9\", the byte 0xe9) or of the storage only (rest: the map is each interpretation's); no sentence admits utf8, and at a code point above 255 String2Bytes is one unnamed Bytes under every reading."
-found = "k-rust-a8 and KCore's registry readings latin1, utf8 and rest, ticket BYTES-G10 (2026-11-27): native/HOOK-PLAN.md 6.2(b)'s gap G10"
+found = "Ticket BYTES-G10 (2026-11-27), question 3, on KCore's registry names latin1, utf8 and rest: native/HOOK-PLAN.md 6.2(b)'s gap G10"
 ruling = "kk:t461-bytes-string-char-map"
 reason = "A declaration entry with no K text of its own. A text applying either hook is refused by the encoder: BYTES.bytes2string and BYTES.string2bytes are outside its hook list (tools/korek.py, HOOKS), and a Bytes value is a domain value it refuses (kk:t357-endianness-extended's row). The encoder is retired and gains no hook, so no encoded case can hold the point."
 trigger = "Native kore.k gaining BYTES.bytes2string and BYTES.string2bytes with an end at a byte from 128 to 255 (a refusal naming the open point in strict mode); then a native control at Bytes2String of the bytes 0xc3, 0xa9 whose reading latin1 (\"\\xc3\\xa9\") is compared by its end and rest as reading:rest, and one at lengthString(Bytes2String(...)) of those bytes, 2 under latin1, which a map through UTF-8 fails."
