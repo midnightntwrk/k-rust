@@ -434,6 +434,47 @@ pub fn implementations_checked(
     ))
 }
 
+/// The check document's `checks`, `None` where the flow declares none: per declared `[[check]]`,
+/// in the order written, `{check, outcome, stage, reason, detail}`, `outcome` `ok` where the front
+/// end can compare its subjects with each other, else `refused` with the stage, reason and detail
+/// `compare` refuses it with ([`crate::compare::checks_compare`], the one rule both apply; stage
+/// `check`). A check is a promise of `compare` determinations, so one `compare` cannot give is a
+/// question that cannot be asked (exit 2, [`implementations_status`], which reads entries of
+/// either list alike).
+#[must_use]
+pub fn checks_checked(
+    manifest: &FlowManifest,
+    vocabulary: Option<&dyn crate::compare::Vocabulary>,
+) -> Option<Value> {
+    if manifest.checks.is_empty() {
+        return None;
+    }
+    Some(Value::Array(
+        manifest
+            .checks
+            .iter()
+            .map(
+                |check| match crate::compare::checks_compare(manifest, [check], vocabulary) {
+                    Ok(()) => json!({
+                        "check": check.name,
+                        "outcome": "ok",
+                        "stage": null,
+                        "reason": null,
+                        "detail": null,
+                    }),
+                    Err(refusal) => json!({
+                        "check": check.name,
+                        "outcome": "refused",
+                        "stage": "check",
+                        "reason": refusal.reason,
+                        "detail": refusal.detail,
+                    }),
+                },
+            )
+            .collect(),
+    ))
+}
+
 /// The status the check document's `implementations` adds: [`crate::cli::EXIT_UNASKED`] where
 /// one is refused (`compare` could not be asked about it), else [`crate::cli::EXIT_YES`].
 #[must_use]
