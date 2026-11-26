@@ -144,8 +144,8 @@ status = 'exists'
 [[term]]
 name = 'waiver'
 definition = 'A recorded, reasoned acceptance of one determination, so that it is tracked and not a failure.'
-in_kink = '[[implementation.difference]]; [[coverage.argued]]; an argued surviving mutant'
-status = 'rename'
+in_kink = '[[waiver]]'
+status = 'exists'
 
 # ---------------------------------------------------------------------------------------------
 # What the corpus must reach

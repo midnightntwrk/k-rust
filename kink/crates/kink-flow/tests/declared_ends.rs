@@ -571,15 +571,16 @@ fn admit_reads_a_candidate_s_acceptance_by_the_declared_classes() {
     );
 }
 
-/// An implementation of `ENDS_K` under `kink-implementation/3`: its request appended to
-/// `requests.log`, then the answer `answers` gives for the program id (`print`, `fail`).
+/// An implementation of `ENDS_K`: its request appended to `requests.log`, then the answer
+/// `print` for the program whose `PGM` input is `print 3 ;` (a request names no program), and
+/// `fail` for any other.
 fn implementation(name: &str, given: &str, views: &str, print: &str, fail: &str) -> String {
     let script = format!(
-        "cat >> requests.log; echo >> requests.log; tail -n 1 requests.log | grep -q \
-         '\"program\":\"print\"' && echo '{print}' || echo '{fail}'"
+        "cat >> requests.log; echo >> requests.log; tail -n 1 requests.log | grep -qF \
+         '\"PGM\":{{\"$text\":\"print 3 ;\"}}' && echo '{print}' || echo '{fail}'"
     );
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/3\"\n\
+        "[[implementation]]\nname = \"{name}\"\n\
          given = \"{given}\"\ncommand = [\"sh\", \"-c\", {}]\nviews = [{views}]\n\n",
         toml::Value::String(script)
     )
@@ -589,8 +590,9 @@ fn implementation(name: &str, given: &str, views: &str, print: &str, fail: &str)
 /// request's `inputs` are the program's K texts by configuration variable, the definition
 /// accepts `print 3 ;` (`finished`) and rejects `fail 4` (`refused`, by `failed`), and an
 /// answer's `refused` names a declared refused end by its function's K label. An implementation
-/// with an end view, or given `start`, needs the cell vocabulary a K flow has not: the command is
-/// refused (`implementation`, `unsupported-front-end`), and `--only` an acceptance-only one runs.
+/// given `start` needs the cell vocabulary a K flow has not: the command is refused
+/// (`implementation`, `unsupported-front-end`), and `--only` another one runs, one with an end
+/// view among them.
 #[test]
 fn compare_runs_on_a_k_flow_by_acceptance_alone() {
     const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\", required = true }";
@@ -653,12 +655,12 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
     let request: Value = serde_json::from_str(requests.lines().next().unwrap()).unwrap();
     assert_eq!(
         request,
-        json!({"protocol": "kink-implementation/3", "program": "print",
+        json!({"protocol": "kink-implementation/5",
                "inputs": {"PGM": {"$text": "print 3 ;"}}}),
         "{requests}"
     );
 
-    // An end view, or `start`, needs the cell vocabulary.
+    // `start` needs the cell vocabulary; an end view does not.
     let mixed = flow(
         "compare-mixed",
         &format!(
@@ -677,16 +679,17 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
         let (document, _) = command(&mixed, "compare", CommandFiles::default(), args);
         document["refusal"].clone()
     };
-    let ends = refusal(&[]);
+    let all = refusal(&[]);
     assert_eq!(
-        (&ends["stage"], &ends["reason"]),
+        (&all["stage"], &all["reason"]),
         (&json!("implementation"), &json!("unsupported-front-end")),
-        "{ends:#}"
+        "{all:#}"
     );
     assert!(
-        ends["detail"].as_str().unwrap().contains("`ends`"),
-        "{ends:#}"
+        all["detail"].as_str().unwrap().contains("`starts`"),
+        "{all:#}"
     );
+    assert!(refusal(&["--only", "ends"]).is_null());
     let starts = refusal(&["--only", "starts"]);
     assert_eq!(starts["reason"], "unsupported-front-end", "{starts:#}");
     assert!(
@@ -763,41 +766,41 @@ fn declared_ends_and_k_pattern_expectations_read_one_flow() {
         json!(["finished", "done", null, null]),
         "{document:#}"
     );
-    assert_eq!(print["expectation"]["verdict"], "met", "{document:#}");
+    assert_eq!(print["expectation"]["verdict"], "holds", "{document:#}");
     let fail = program_row(&document, "cases/fail.toml");
     assert_eq!(
         declared(fail),
         json!(["refused", "failed", "\"fail 4\"", null]),
         "{document:#}"
     );
-    assert_eq!(fail["expectation"]["verdict"], "unmet", "{document:#}");
+    assert_eq!(fail["expectation"]["verdict"], "does-not-hold", "{document:#}");
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
 
-/// An implementation of `kink-implementation/4` that answers by the file `mode` beside the flow:
-/// `ok`, the definition's acceptance of `print` and `fail`; `unavailable`, that it is not set up on
-/// this host; `crash`, exit 1 on `fail`.
+/// An implementation that answers by the file `mode` beside the flow: `ok`, the definition's
+/// acceptance of `print` and `fail` (told apart by their `PGM` input, a request naming no
+/// program); `unavailable`, that it is not set up on this host; `crash`, exit 1 on `fail`.
 const MODED: &str = r#"req=$(cat); mode=$(cat mode)
 case "$mode:$req" in
   unavailable:*) echo '{"end": "unavailable", "reason": "no toolchain\non this host"}' ;;
-  crash:*'"program":"fail"'*) exit 1 ;;
-  *'"program":"print"'*) echo '{"end": "final"}' ;;
+  crash:*'"$text":"fail 4"'*) exit 1 ;;
+  *'"$text":"print 3 ;"'*) echo '{"end": "final"}' ;;
   *) echo '{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}' ;;
 esac"#;
 
-/// R11 (kc2): an answer `unavailable` under `kink-implementation/4` is a failure of the run, kind
+/// R11 (kc2): an answer `unavailable` is a failure of the run, kind
 /// `unavailable` with its reason as the detail, and no verdict: on `fail`, which the definition
 /// rejects, it has no view where a crash is `different`. It is never cached (the next run on a
 /// host that is set up answers), and `compare --lock`, `--locked` and `accept` treat it as they
 /// treat a command that cannot be started (`spawn`): the recorded rows stay byte for byte,
 /// `lock.failed` names each run, `--locked` exits as it does for `spawn`, and `accept` leaves the
-/// snapshot and gives `not-accepted` with the failure's kind. Under `/3` the word is `malformed`.
+/// snapshot and gives `not-accepted` with the failure's kind.
 #[test]
 fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let declaration = |protocol: &str, command: &str| {
+    let declaration = |command: &str| {
         format!(
-            "[[implementation]]\nname = \"moded\"\nprotocol = \"{protocol}\"\ngiven = \"inputs\"\n\
+            "[[implementation]]\nname = \"moded\"\ngiven = \"inputs\"\n\
              identity = {{ file = \"mode\" }}\ncommand = {command}\n\
              views = [{{ name = \"accepts\", kind = \"accepts\", required = true }}, \
              {{ projection = \"msg\" }}]\n"
@@ -807,14 +810,14 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
         "[\"sh\", \"-c\", {}]",
         toml::Value::String(MODED.to_owned())
     );
-    let manifest = |protocol: &str, command: &str| {
+    let manifest = |command: &str| {
         format!(
             "{ENDS}\n{programs}[[projection]]\nname = \"default\"\n\n\
              [[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n{}",
-            declaration(protocol, command)
+            declaration(command)
         )
     };
-    let dir = flow("unavailable", &manifest("kink-implementation/4", &sh));
+    let dir = flow("unavailable", &manifest(&sh));
     let mode = |mode: &str| write(&dir.join("mode"), mode);
     let lock = dir.join("kink.lock");
     let lock_arg = lock.to_str().unwrap().to_owned();
@@ -935,10 +938,7 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
     let (statuses, values) = settled(&dir);
     write(
         &dir.join("FLOW.toml"),
-        &format!(
-            "{SPEC}\n{}",
-            manifest("kink-implementation/4", "[\"./absent\"]")
-        ),
+        &format!("{SPEC}\n{}", manifest("[\"./absent\"]")),
     );
     let (spawn_statuses, spawn_values) = settled(&dir);
     assert_eq!(statuses, spawn_statuses, "{values:#?} {spawn_values:#?}");
@@ -984,28 +984,12 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
     };
     assert_eq!(values[2], cases("unavailable"), "{values:#?}");
     assert_eq!(spawn_values[2], cases("spawn"), "{spawn_values:#?}");
-
-    // Under `/3` the word is no answer.
-    write(
-        &dir.join("FLOW.toml"),
-        &format!("{SPEC}\n{}", manifest("kink-implementation/3", &sh)),
-    );
-    let (third, _) = compare(&[]);
-    let fail = row(&third, "fail");
-    assert_eq!(fail["failure"]["kind"], "malformed", "{third:#}");
-    assert!(
-        fail["failure"]["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("`end` is `unavailable`, not"),
-        "{third:#}"
-    );
 }
 
-/// An implementation of `ENDS_K` under `kink-implementation/5`, the script `impl.sh` beside the
-/// flow: its request appended to `requests.log`, then the answer for the program's text (a `/5`
-/// request names no program): `print` for `print 3 ;`, `fail` for any other.
-fn fifth(dir: &Path, name: &str, views: &str, print: &str, fail: &str) -> String {
+/// An implementation of `ENDS_K`, the script `<name>.sh` beside the flow: its request appended
+/// to `requests.log`, then the answer for the program's text (a request names no program):
+/// `print` for `print 3 ;`, `fail` for any other.
+fn scripted(dir: &Path, name: &str, views: &str, print: &str, fail: &str) -> String {
     let script = format!("{name}.sh");
     write(
         &dir.join(&script),
@@ -1016,7 +1000,7 @@ fn fifth(dir: &Path, name: &str, views: &str, print: &str, fail: &str) -> String
         ),
     );
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+        "[[implementation]]\nname = \"{name}\"\n\
          given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{views}]\n\n"
     )
 }
@@ -1032,14 +1016,14 @@ fn compare_row<'d>(document: &'d Value, implementation: &str, program: &str) -> 
         .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"))
 }
 
-/// R14 (kc3): under `kink-implementation/5` an end view of a K flow names K cells, and the
+/// R14 (kc3): an end view of a K flow names K cells, and the
 /// answer states each as K text, read as `[expect] ends` reads a pattern and compared with the
 /// definition's end as the expectation matcher compares: `3` is `<out>`'s content (equal), `4` is
 /// not (different, naming the cell and both texts), and a text that is no ground content of the
 /// cell (a variable, one that opens another cell, a term of another sort, unstated) makes the
 /// answer `malformed`. An inline view without `compare` compares every cell the answer states.
 /// The end views of a program the definition refuses at every end are judged by acceptance, as
-/// before. An end view under an earlier protocol, or of a snapshot projection, is still refused.
+/// before. An end view of a snapshot projection is still refused.
 #[test]
 fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     const OUT: &str = "{ name = \"out\", compare = [\"out\"], required = true }";
@@ -1048,25 +1032,25 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     let dir = scratch("k-cells");
     let cells = |out: &str| format!(r#"{{"end": "final", "cells": {{"out": {out}}}}}"#);
     let implementations = [
-        fifth(&dir, "agrees", OUT, &cells("\"3\""), REJECTS),
-        fifth(&dir, "differs", OUT, &cells("\"4\""), REJECTS),
-        fifth(&dir, "variable", OUT, &cells("\"_\""), REJECTS),
-        fifth(
+        scripted(&dir, "agrees", OUT, &cells("\"3\""), REJECTS),
+        scripted(&dir, "differs", OUT, &cells("\"4\""), REJECTS),
+        scripted(&dir, "variable", OUT, &cells("\"_\""), REJECTS),
+        scripted(
             &dir,
             "escapes",
             OUT,
             &cells("\"3 </out> <k> .K </k> <out> 3\""),
             REJECTS,
         ),
-        fifth(&dir, "sorted", OUT, &cells("\"\\\"three\\\"\""), REJECTS),
-        fifth(
+        scripted(&dir, "sorted", OUT, &cells("\"\\\"three\\\"\""), REJECTS),
+        scripted(
             &dir,
             "unstated",
             OUT,
             r#"{"end": "final", "cells": {}}"#,
             REJECTS,
         ),
-        fifth(
+        scripted(
             &dir,
             "inline",
             "{ name = \"end\", required = true }",
@@ -1149,27 +1133,20 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     assert!(request.get("program").is_none(), "{requests}");
     assert_eq!(request["protocol"], "kink-implementation/5", "{requests}");
 
-    // Under an earlier protocol, or of a snapshot projection, an end view is still refused.
-    for (name, declaration) in [
-        (
-            "fourth",
-            fifth(&dir, "fourth", OUT, &cells("\"3\""), REJECTS)
-                .replace("kink-implementation/5", "kink-implementation/4"),
+    // Of a snapshot projection, an end view is still refused.
+    for (name, declaration) in [(
+        "snapshot",
+        format!(
+            "[[projection]]\nname = \"outs\"\nrelation = \"snapshot\"\n\n{}",
+            scripted(
+                &dir,
+                "snapshot",
+                "{ projection = \"outs\" }",
+                &cells("\"3\""),
+                REJECTS
+            )
         ),
-        (
-            "snapshot",
-            format!(
-                "[[projection]]\nname = \"outs\"\nrelation = \"snapshot\"\n\n{}",
-                fifth(
-                    &dir,
-                    "snapshot",
-                    "{ projection = \"outs\" }",
-                    &cells("\"3\""),
-                    REJECTS
-                )
-            ),
-        ),
-    ] {
+    )] {
         write(
             &dir.join("FLOW.toml"),
             &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
@@ -1230,7 +1207,7 @@ fn an_answer_cell_spelled_as_a_token_is_malformed_naming_both_readings() {
         ("other", cells(other, lbla)),
     ]
     .iter()
-    .map(|(name, answer)| fifth(&dir, name, VIEWS, answer, answer))
+    .map(|(name, answer)| scripted(&dir, name, VIEWS, answer, answer))
     .collect::<String>();
     write(&dir.join("tokens.k"), TOKENS_K);
     write(
@@ -1282,7 +1259,7 @@ fn an_answer_cell_spelled_as_a_token_is_malformed_naming_both_readings() {
     assert_eq!(verdicts("other"), ["different", "equal"]);
 }
 
-/// `kink-implementation/5`'s `exhausted` (kc3): the run spent the implementation's own budget, a
+/// An `exhausted` answer (kc3): the run spent the implementation's own budget, a
 /// failure of kind `exhausted` with no verdict on any view (on `fail`, which the definition
 /// rejects, no acceptance view is `different`), status 3 for a required view, cached under its key
 /// like any answer (a second run reads it), and kept by the lock as a run without an answer is:
@@ -1306,8 +1283,8 @@ fn an_exhausted_answer_is_cached_and_decides_nothing() {
         &format!(
             "{SPEC}\n{ENDS}\n{programs}[[projection]]\nname = \"default\"\n\n\
              [[projection]]\nname = \"msg\"\nkind = \"accepts\"\n\
-             relation = \"snapshot\"\n\n[[implementation]]\nname = \"fuel\"\nprotocol = \
-             \"kink-implementation/5\"\ngiven = \"inputs\"\nidentity = {{ files = [\"mode\", \
+             relation = \"snapshot\"\n\n[[implementation]]\nname = \"fuel\"\n\
+             given = \"inputs\"\nidentity = {{ files = [\"mode\", \
              \"pin\"] }}\ncommand = [\"sh\", \"impl.sh\"]\nviews = [{{ name = \"accepts\", kind \
              = \"accepts\", required = true }}, {{ projection = \"msg\" }}]\n"
         ),
@@ -1437,7 +1414,7 @@ endmodule
             &format!("cat > /dev/null; printf '%s\\n' '{}'\n", answer(seen)),
         );
         format!(
-            "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+            "[[implementation]]\nname = \"{name}\"\n\
              given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{view}]\n\n"
         )
     })
@@ -1459,13 +1436,12 @@ endmodule
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
 
-/// R19 (kc3): under `kink-implementation/5` a `rejected` answer's `refused.reason` on a K flow is
+/// R19 (kc3): a `rejected` answer's `refused.reason` on a K flow is
 /// K text, read as a ground term at the sort of the declared end's reason function (`why`, a
 /// `String`) and compared with its value at the end, both in their normal form: `"fail 4"` and
 /// `"fail " +String "4"` agree, and the entry holds the one normal form for both, so no spelling
 /// changes the record;
-/// `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`. Under `/4` a
-/// reason is still refused.
+/// `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`.
 #[test]
 fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\", required = true }";
@@ -1480,20 +1456,12 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
         ("other", r#""\"fail 5\"""#),
         ("sorted", r#""4""#),
     ]
-    .map(|(name, reason)| fifth(&dir, name, ACCEPTS, r#"{"end": "final"}"#, &rejects(reason)))
+    .map(|(name, reason)| scripted(&dir, name, ACCEPTS, r#"{"end": "final"}"#, &rejects(reason)))
     .concat();
-    let fourth = fifth(
-        &dir,
-        "fourth",
-        ACCEPTS,
-        r#"{"end": "final"}"#,
-        &rejects(r#""\"fail 4\"""#),
-    )
-    .replace("kink-implementation/5", "kink-implementation/4");
     write(&dir.join("ends.k"), ENDS_K);
     write(
         &dir.join("FLOW.toml"),
-        &format!("{SPEC}\n{ENDS}\n{programs}{implementations}{fourth}"),
+        &format!("{SPEC}\n{ENDS}\n{programs}{implementations}"),
     );
     let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
     assert!(document["refusal"].is_null(), "{document:#}");
@@ -1514,16 +1482,10 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
                "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""}}),
         "{document:#}"
     );
-    for (name, expected) in [
-        (
-            "sorted",
-            "`refused`: `refused.reason` does not read as a ground term of `String`, the sort of `why`: ",
-        ),
-        (
-            "fourth",
-            "`refused`: `refused.reason`: a K flow's reasons have no typed document",
-        ),
-    ] {
+    for (name, expected) in [(
+        "sorted",
+        "`refused`: `refused.reason` does not read as a ground term of `String`, the sort of `why`: ",
+    )] {
         let row = compare_row(&document, name, "fail");
         assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
         assert!(
@@ -1576,7 +1538,7 @@ endmodule
             ),
         );
         format!(
-            "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+            "[[implementation]]\nname = \"{name}\"\n\
              given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{views}]\n\n"
         )
     };
@@ -1640,7 +1602,7 @@ endmodule
 }
 
 /// R19 (kc3) where the definition's reason reads a cell the corpus's ends leave out (`seen`, which
-/// no projection compares): the reason is not decided at the end, so a `/5` answer's reason is
+/// no projection compares): the reason is not decided at the end, so an answer's reason is
 /// read (no `malformed`) and decides nothing: the view is `not-compared` (`undecided`), its
 /// detail naming the reason's evaluation, never `different`. Under the class rule the end's class
 /// is itself undecided there.
@@ -1680,7 +1642,7 @@ endmodule
             "[spec]\nentry = \"seen.k\"\nmain_module = \"SEEN\"\nsyntax_module = \
              \"SEEN-SYNTAX\"\n\n[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \
              \"why\"\n\n[[projection]]\nname = \"outs\"\ncompare = [\"k\", \"out\"]\n\n{}\
-             [[implementation]]\nname = \"left\"\nprotocol = \"kink-implementation/5\"\ngiven = \
+             [[implementation]]\nname = \"left\"\ngiven = \
              \"inputs\"\ncommand = [\"sh\", \"impl.sh\"]\nviews = [{{ name = \"accepts\", kind = \
              \"accepts\", required = true }}]\n",
             program("fail", "fail 4")
@@ -1710,7 +1672,7 @@ endmodule
 fn an_end_view_naming_an_undeclared_cell_is_refused() {
     let programs = program("print", "print 3 ;");
     let dir = scratch("k-cells-undeclared");
-    let declaration = fifth(
+    let declaration = scripted(
         &dir,
         "typo",
         "{ name = \"out\", compare = [\"outt\"], required = true }",
@@ -1739,7 +1701,7 @@ fn an_end_view_naming_an_undeclared_cell_is_refused() {
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
 }
 
-/// R19 (kc3): an `accepts` snapshot of a `/5` answer stores its refusal as kink read it, the
+/// R19 (kc3): an `accepts` snapshot of an answer stores its refusal as kink read it, the
 /// reason's normal form as kink prints it, so an answer that respells the same reason is `equal`
 /// to the snapshot `accept` wrote.
 #[test]
@@ -1747,7 +1709,7 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
     let dir = scratch("k-reasons-snapshot");
     let declaration = |reason: &str| {
-        fifth(
+        scripted(
             &dir,
             "diag",
             "{ projection = \"msg\" }",

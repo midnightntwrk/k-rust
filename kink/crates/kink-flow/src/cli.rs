@@ -252,9 +252,6 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     for line in crate::answer_records::record_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
-    for line in crate::lock::lock_notes(&document) {
-        eprintln!("kink-flow: {line}");
-    }
     // What of the lock rests on a run the clock stopped, and each entry it kept unverified.
     for line in crate::clock::clock_lines(&document) {
         eprintln!("kink-flow: {line}");
@@ -1161,8 +1158,8 @@ impl Verb {
             }
             Self::Prune => {
                 "Which programs of the corpus are redundant: each obligation the corpus \
-                 discharges (a mutation killed, a pattern hit, a coverage item covered, an \
-                 argument's evidence read) has another decided discharger. Computed by coverage, \
+                 discharges (a mutation killed, a pattern hit, a coverage item covered, a \
+                 waiver's evidence read) has another decided discharger. Computed by coverage, \
                  the kill search and the pattern walk in process, each further cell asked only \
                  where a decision needs it (--full: run --full and query --full), never from a \
                  stored document; lists \
@@ -1181,7 +1178,7 @@ impl Verb {
                  root found elsewhere (an implementation-side fuzzer, a person): refused by \
                  today's admission (with its reason), accepted, rejected (with the stage), or \
                  unknown; the obligations its baseline run would newly discharge (coverage's \
-                 tier-1 families, argued evidence, declared patterns; no flip, which needs \
+                 tier-1 families, waived items' evidence, declared patterns; no flip, which needs \
                  mutant runs), each against the corpus alone; with --mutations, the mutations \
                  it kills and those of them no corpus case kills; with --compare, what the \
                  flow's implementations answer on it, compared with the definition and with \
@@ -1690,23 +1687,6 @@ impl FlowCommand {
         }
     }
 
-    /// Name the old file a front end kept the command's lock in before version 24 (krs's
-    /// `<corpus>/verdicts.lock` and `<corpus>/coverage.lock`), beside the record the command's
-    /// `--lock` names ([`crate::lock::Lock::adopt_legacy`]): read while the record has no section
-    /// for the command, and refused under `--locked` while it is there. A command with no lock, or
-    /// another verb, is left as it is.
-    pub fn set_legacy_lock(&mut self, path: PathBuf) {
-        match self {
-            Self::Coverage { options, .. } if options.lock.is_some() => {
-                options.legacy_lock = Some(path);
-            }
-            Self::Run { options, .. } if options.lock.is_some() => {
-                options.legacy_lock = Some(path);
-            }
-            _ => {}
-        }
-    }
-
     /// State, for a `prune`, whether each list it reads is its corpus's own (a front end's layout
     /// knowledge, [`crate::prune::PruneOptions::corpus_lists`]), which its document names. Another
     /// verb is left as it is.
@@ -1795,7 +1775,7 @@ pub struct FrontEnd<'a> {
     /// ([`crate::flips::DERIVES_NONE`]).
     pub derived: Derived<'a>,
     /// How the front end resolves the function and the cells a `[[coverage.invariant]]` names to
-    /// the definition's KORE symbol and cell paths, which `coverage` checks an argued item's
+    /// the definition's KORE symbol and cell paths, which `coverage` checks a waived item's
     /// invariant with ([`crate::coverage::InvariantResolver`]); `None` for a front end that
     /// resolves none, whose corpus `coverage` refuses where it declares an invariant
     /// (`invariant-unsupported-front-end`). kink-flow's own front end reads K, so it resolves the
@@ -2005,12 +1985,7 @@ pub fn run_command(
                 (document, EXIT_UNASKED)
             }
             Ok(list) => {
-                let (document, ok) = crate::query::query_spelled(
-                    manifest,
-                    &list,
-                    options,
-                    &front.spelling.verb(Verb::Query),
-                );
+                let (document, ok) = crate::query::query(manifest, &list, options);
                 let status = completed(query_status(&document), ok);
                 (document, status)
             }
@@ -2025,7 +2000,6 @@ pub fn run_command(
                 front
                     .implementations
                     .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
-                &front.spelling.verb(Verb::Compare),
             );
             let status = crate::compare::compare_status(&document);
             (document, status)
@@ -2055,7 +2029,7 @@ pub fn run_command(
     if matches!(command, FlowCommand::Coverage { .. }) {
         // A front end's annotation may rebuild the items it adds, each with the status its
         // records give (krs's field values); deriving again restores what the derived part
-        // decides of them, such as an argued item's status. Both steps are idempotent.
+        // decides of them, such as a waived item's status. Both steps are idempotent.
         crate::coverage::derive(&mut document, front.spelling);
     }
     (document, status)
@@ -2112,13 +2086,13 @@ fn spec_refused(document: &Value) -> bool {
 /// The status of a row's expectation in `command`, the check `check`
 /// ([`crate::determination`]): a case's (`expectation`, `crate::expect`), a mutation's
 /// (`mutation-expectation`, `crate::report::mutation_expectation`) or a pattern's
-/// (`pattern-expectation`). Each is asserted, so met is [`EXIT_YES`], unmet [`EXIT_NO`] (a
+/// (`pattern-expectation`). Each is asserted, so holds is [`EXIT_YES`], does-not-hold [`EXIT_NO`] (a
 /// finding: about the specification against the reference the case was written from, or about
 /// the corpus or the definition against what the mutation claims of them), inconclusive
 /// [`EXIT_UNANSWERED`], waived [`EXIT_YES`]; [`EXIT_YES`] for a row without one. A waiver whose
-/// check holds has lapsed (`gap-closed`): [`EXIT_NO`].
+/// check holds has lapsed (`waiver.outcome = "lapsed"`): [`EXIT_NO`].
 fn expectation_status(check: &str, command: &str, row: &Value) -> u8 {
-    if row["expectation"]["gap"]["finding"] == crate::expect::GAP_CLOSED {
+    if crate::expect::lapsed(&row["expectation"]) {
         return EXIT_NO;
     }
     row["expectation"]["verdict"]
@@ -2199,12 +2173,12 @@ fn baseline_status(command: &str, row: &Value) -> u8 {
 /// ([`expectation_status`]) and declared ends ([`declared_status`]), [`EXIT_NO`] for a `--verify`
 /// mismatch, [`EXIT_UNASKED`] for a flip whose search ended
 /// in an error (`kink_status` `error`: a corpus error, a failed run or an unwritten record),
-/// [`EXIT_NO`] for a needless argument (`summary.needless_arguments`: a `[[coverage.argued]]`
-/// entry whose item a program covers or that is no obligation, which would turn the item's next
-/// regression into `argued` instead of `open`), [`EXIT_NO`] for a refuted argument
-/// (`summary.failed_arguments`: an invariant a check showed does not exclude the item, which is
-/// open again), [`EXIT_UNANSWERED`] for an argued item whose
-/// argument rests on an invariant no check decided (`summary.argued_by_standing.unchecked`: the
+/// [`EXIT_NO`] for a lapsed waiver (`summary.lapsed_waivers`: a `[[waiver]] check =
+/// "obligation"` whose item a program covers or that is no obligation, which would turn the
+/// item's next regression into `waived` instead of `open`), [`EXIT_NO`] for a failed waiver
+/// (`summary.failed_waivers`: an invariant a check showed does not exclude the item, or a cite
+/// that is no obligation under `[citations] form = "kk"`; the item is open again),
+/// [`EXIT_UNANSWERED`] for a waived item whose reason rests on an invariant no check decided (`summary.waived_by_standing.unchecked`: the
 /// corpus is done only by a claim nothing confirmed, so the answer is inconclusive, as an
 /// `unknown` program's is), and [`EXIT_UNASKED`] for a refused
 /// specification. An open obligation is no finding: coverage states the gap, and the corpus's
@@ -2245,16 +2219,16 @@ pub fn coverage_status(document: &Value) -> u8 {
             }
         })
         .fold(EXIT_YES, exit_join);
-    let needless = if document["summary"]["needless_arguments"]
+    let lapsed = if document["summary"]["lapsed_waivers"]
         .as_array()
-        .is_some_and(|needless| !needless.is_empty())
+        .is_some_and(|lapsed| !lapsed.is_empty())
     {
         EXIT_NO
     } else {
         EXIT_YES
     };
-    // A refuted argument stands in for nothing, and its item is open again: a finding.
-    let failed = if document["summary"]["failed_arguments"]
+    // A failed waiver stands in for nothing, and its item is open again: a finding.
+    let failed = if document["summary"]["failed_waivers"]
         .as_array()
         .is_some_and(|failed| !failed.is_empty())
     {
@@ -2262,7 +2236,7 @@ pub fn coverage_status(document: &Value) -> u8 {
     } else {
         EXIT_YES
     };
-    let unchecked = if document["summary"]["argued_by_standing"]["unchecked"]
+    let unchecked = if document["summary"]["waived_by_standing"]["unchecked"]
         .as_u64()
         .is_some_and(|unchecked| unchecked > 0)
     {
@@ -2273,7 +2247,7 @@ pub fn coverage_status(document: &Value) -> u8 {
     [
         mismatch_status(document),
         lock_status(document),
-        needless,
+        lapsed,
         failed,
         unchecked,
     ]

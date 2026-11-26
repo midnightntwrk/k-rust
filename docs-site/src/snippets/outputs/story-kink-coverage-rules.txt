@@ -2,6 +2,7 @@ $ krs kink --package story-plus --definition main coverage --locked  # the docum
 [
   {
     "covered": true,
+    "determination": "holds",
     "end_line": 39,
     "file": "definition.k",
     "fired_by": [
@@ -40,6 +41,7 @@ $ krs kink --package story-plus --definition main coverage --locked  # the docum
   },
   {
     "covered": true,
+    "determination": "holds",
     "end_line": 41,
     "file": "definition.k",
     "fired_by": [

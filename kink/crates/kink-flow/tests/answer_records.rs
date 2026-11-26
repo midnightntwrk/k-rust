@@ -48,8 +48,8 @@ const SPEC: &str = "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\nsyntax_m
      [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n";
 
 /// The implementation, `./run`: it answers by the file `mode` beside the flow, `ok` the
-/// definition's acceptance of both programs (and, under `/5`, `<out>` as K text), every other
-/// mode one way an answer fails, or `exhausted`.
+/// definition's acceptance of both programs (and `<out>` as K text), every other mode one way an
+/// answer fails, or `exhausted`.
 const RUN: &str = r#"#!/bin/sh
 req=$(cat); mode=$(cat mode)
 case "$mode:$req" in
@@ -59,7 +59,6 @@ case "$mode:$req" in
   timeout:*) exec sleep 5 ;;
   unavailable:*) echo '{"end": "unavailable", "reason": "no toolchain"}' ;;
   exhausted:*) echo '{"end": "exhausted", "reason": "out of fuel"}' ;;
-  *'"print 3 ;"'*'kink-implementation/4'*) echo '{"end": "final"}' ;;
   *'"print 3 ;"'*) echo '{"end": "final", "cells": {"out": "3"}}' ;;
   *) echo '{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}' ;;
 esac
@@ -83,17 +82,12 @@ fn program(id: &str, text: &str) -> String {
     format!("[[program]]\nid = \"{id}\"\ntext = \"{text}\"\n\n")
 }
 
-/// The manifest of `programs` and one implementation `run` of `protocol` whose answers are
-/// recorded under `answers/`, named by the file `pin`: an acceptance view, and under `/5` an end
-/// view of `<out>` as K text.
-fn manifest(programs: &str, protocol: &str) -> String {
-    let out = if protocol == "kink-implementation/5" {
-        ", { name = \"out\", compare = [\"out\"] }"
-    } else {
-        ""
-    };
+/// The manifest of `programs` and one implementation `run` whose answers are recorded under
+/// `answers/`, named by the file `pin`: an acceptance view, and an end view of `<out>` as K text.
+fn manifest(programs: &str) -> String {
+    let out = ", { name = \"out\", compare = [\"out\"] }";
     format!(
-        "{SPEC}{programs}[[implementation]]\nname = \"run\"\nprotocol = \"{protocol}\"\n\
+        "{SPEC}{programs}[[implementation]]\nname = \"run\"\n\
          command = [\"./run\"]\ngiven = \"inputs\"\nidentity = {{ file = \"pin\" }}\n\
          answers = \"answers\"\ntime_ms = 2000\n\
          views = [{{ name = \"accepts\", kind = \"accepts\", required = true }}{out}]\n"
@@ -110,12 +104,12 @@ fn install_run(dir: &Path) {
 }
 
 /// A flow of `ENDS_K` with `run`, its pin, and the mode `ok`.
-fn flow(name: &str, programs: &str, protocol: &str) -> PathBuf {
+fn flow(name: &str, programs: &str) -> PathBuf {
     let dir = scratch(name);
     write(&dir.join("ends.k"), ENDS_K);
     write(&dir.join("pin"), "build 1\n");
     write(&dir.join("mode"), "ok");
-    write(&dir.join("FLOW.toml"), &manifest(programs, protocol));
+    write(&dir.join("FLOW.toml"), &manifest(programs));
     install_run(&dir);
     dir
 }
@@ -202,7 +196,7 @@ fn remove_cache(dir: &Path) {
 #[test]
 fn answers_are_recorded_beside_the_flow_and_read_first() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let dir = flow("recorded", &programs, "kink-implementation/5");
+    let dir = flow("recorded", &programs);
 
     let (first, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{first:#}");
@@ -356,7 +350,7 @@ fn answers_are_recorded_beside_the_flow_and_read_first() {
     // A program removed: its record is stale, listed and kept.
     write(
         &dir.join("FLOW.toml"),
-        &manifest(&program("print", "print 3 ;"), "kink-implementation/5"),
+        &manifest(&program("print", "print 3 ;")),
     );
     let (removed, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{removed:#}");
@@ -372,7 +366,7 @@ fn answers_are_recorded_beside_the_flow_and_read_first() {
         "{text}"
     );
 
-    // Renamed under `/5`, whose request names no program: the record answers the new name.
+    // Renamed: a request names no program, so the record answers the new name.
     write(
         &dir.join("FLOW.toml"),
         &manifest(
@@ -381,7 +375,6 @@ fn answers_are_recorded_beside_the_flow_and_read_first() {
                 program("failing", "fail 4"),
             ]
             .concat(),
-            "kink-implementation/5",
         ),
     );
     fs::remove_file(dir.join("run")).unwrap();
@@ -396,46 +389,12 @@ fn answers_are_recorded_beside_the_flow_and_read_first() {
     assert_eq!(records(&dir), written);
 }
 
-/// Under `kink-implementation/4` the request names the program, so a renamed case is another
-/// request: it is asked again, its record written, and the old name's record is stale.
-#[test]
-fn a_renamed_case_under_protocol_4_is_another_request() {
-    let dir = flow(
-        "renamed-4",
-        &program("print", "print 3 ;"),
-        "kink-implementation/4",
-    );
-    let (first, status) = compare(&dir, &[]);
-    assert_eq!(status, EXIT_YES, "{first:#}");
-    let old = listed(&first, "written")[0][2].clone();
-    write(
-        &dir.join("FLOW.toml"),
-        &fs::read_to_string(dir.join("FLOW.toml"))
-            .unwrap()
-            .replace("id = \"print\"", "id = \"printed\""),
-    );
-    let (renamed, status) = compare(&dir, &[]);
-    assert_eq!(status, EXIT_YES, "{renamed:#}");
-    assert_eq!(
-        sources(&renamed),
-        json!([["printed", "run", false]]),
-        "{renamed:#}"
-    );
-    assert_eq!(listed(&renamed, "written").len(), 1, "{renamed:#}");
-    assert_eq!(
-        listed(&renamed, "stale"),
-        vec![json!(["run", old])],
-        "{renamed:#}"
-    );
-    assert_eq!(records(&dir).len(), 2);
-}
-
 /// A failure is never recorded (`malformed` by the protocol or by the front end's reading of
 /// `refused`, `exit`, `timeout`, `unavailable`, `spawn`); an `exhausted` answer is.
 #[test]
 fn failures_are_never_recorded_and_exhausted_is() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let dir = flow("failures", &programs, "kink-implementation/5");
+    let dir = flow("failures", &programs);
     for (mode, kind, status) in [
         ("malformed", "malformed", EXIT_UNASKED),
         ("refusal", "malformed", EXIT_UNASKED),
@@ -500,7 +459,7 @@ fn failures_are_never_recorded_and_exhausted_is() {
 #[test]
 fn no_record_file_is_ever_written_over() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let dir = flow("no-overwrite", &programs, "kink-implementation/5");
+    let dir = flow("no-overwrite", &programs);
     let (first, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{first:#}");
     let record = |program: &str| {
@@ -597,7 +556,7 @@ fn no_record_file_is_ever_written_over() {
 #[test]
 fn stale_is_undecided_where_a_request_was_not_built() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let dir = flow("undecided", &programs, "kink-implementation/5");
+    let dir = flow("undecided", &programs);
     let (first, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{first:#}");
     assert_eq!(first["records"]["stale"], json!([]), "{first:#}");
@@ -630,7 +589,7 @@ fn stale_is_undecided_where_a_request_was_not_built() {
 #[test]
 fn accept_reads_records_and_writes_none() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
-    let dir = flow("accept", &programs, "kink-implementation/5");
+    let dir = flow("accept", &programs);
     with_views(
         &dir,
         "[[projection]]\nname = \"default\"\n\n[[projection]]\nname = \"msg\"\nkind = \

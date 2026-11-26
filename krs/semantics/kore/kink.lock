@@ -583,10 +583,9 @@ projections = [
 
 [[run.mutation]]
 id = "owise-beside-above-200-read"
-status = "killed"
-killer = "cases/c60-eq-owise-prio250/case.toml"
+status = "survived"
 projections = [
-  { name = "default", status = "killed", killer = "cases/c60-eq-owise-prio250/case.toml" },
+  { name = "default", status = "survived" },
 ]
 
 [[run.mutation]]
@@ -633,14 +632,13 @@ projections = [
 # killed under it, and `survivors`, those that survived, timed out or are unknown under it.
 [[run.projection]]
 name = "default"
-killed = 75
-survivors = 1
+killed = 74
+survivors = 2
 
 [coverage]
 # The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
 # next run tries each flip's `killer` first, a run without --locked rewrites this section, and
 # `coverage --locked` checks that it is current.
-version = 29
 profile = "no-z3"
 
 [coverage.spec]
@@ -652,14 +650,15 @@ mcdc = [
 ]
 work_factor = 4
 
-# Each family lists its obligations by id: `open`, those no program covers; `argued`, those an
-# argument of FLOW.toml ([[coverage.argued]]) stands in for, each with the `standing` it rests
-# on (text: its text alone; connected, checked-on-runs or proved: its invariant's checks hold;
-# unchecked: a check did not decide); `undecided`, those the records cannot decide.
+# Each family lists its obligations by id: `open`, those no program covers; `waived`, those a
+# waiver of FLOW.toml ([[waiver]] check = "obligation") stands in for, each with the
+# `standing` it rests on (text: its text alone; connected, checked-on-runs or proved: its
+# invariant's checks hold; unchecked: a check did not decide); `undecided`, those the records
+# cannot decide.
 [coverage.rules]
 open = [
 ]
-argued = [
+waived = [
   { id = "rule:KORE.tag-other", standing = "text" },
   { id = "rule:KORE.ins-dup", standing = "text" },
 ]
@@ -667,7 +666,7 @@ argued = [
 [coverage.requirements]
 open = [
 ]
-argued = [
+waived = [
   { id = "requirement:KORE.m-tok:S:Int ==Int T:Int:false", standing = "text" },
   { id = "requirement:KORE.ins-dup:held", standing = "text" },
 ]
@@ -675,7 +674,7 @@ argued = [
 [coverage.syntax]
 open = [
 ]
-argued = [
+waived = [
 ]
 
 # No condition flip ran: the front end derives none, or `--tier 1` runs none.

@@ -1,6 +1,6 @@
-//! `krs kink compare` under `kink-implementation/2`: an implementation's record of the corpus's
-//! `[observe]` channels compared with the definition's, element by element, up to the horizon
-//! the definition's run was cut at.
+//! `krs kink compare` on a trace view (`kink-implementation/5`): an implementation's record of
+//! the corpus's `[observe]` channels compared with the definition's, element by element, up to
+//! the horizon the definition's run was cut at.
 //!
 //! The fixture counts down as `kink_compare.rs`'s does (`tick` while `n > 0`, `done` at `n = 0`),
 //! and counts up forever from a negative `n` (`spin`: `acc` gains 1 and `n` stays), so a case of
@@ -38,8 +38,8 @@
 //!   channel at all): records that are none of the declaration.
 //!
 //! On `maps` an element is `seen` as an array of pairs with its values as `$int` forms, another
-//! spelling of the value than the canonical object. A `/1` implementation in the same flow is
-//! `kink_compare.rs`'s `fake.sh`, answering as the definition ends.
+//! spelling of the value than the canonical object. An implementation with an end view alone in
+//! the same flow is `kink_compare.rs`'s `fake.sh`, answering as the definition ends.
 
 #![cfg(feature = "kink")]
 
@@ -123,7 +123,7 @@ k::rules! {
 }
 "##;
 
-/// The `/2` implementation (module documentation).
+/// The tracing implementation (module documentation).
 const FAKE2: &str = r#"#!/bin/sh
 mode=$1
 channel=$2
@@ -205,7 +205,7 @@ else
 fi
 "#;
 
-/// `kink_compare.rs`'s `/1` implementation, answering as the definition ends, each request
+/// `kink_compare.rs`'s end-only implementation, answering as the definition ends, each request
 /// appended to its second argument.
 const FAKE1: &str = r#"#!/bin/sh
 request=$(cat)
@@ -222,7 +222,7 @@ done
 printf '{"end":"%s","cells":{"n":%s,"acc":%s}}\n' "$end" "$n" "$acc"
 "#;
 
-/// One `/2` `[[implementation]]` `name` running `fake2.sh ARGUMENTS`, with one required trace
+/// One `[[implementation]]` `name` running `fake2.sh ARGUMENTS`, with one required trace
 /// view over `channel`, named after it, and `more` (other keys of the declaration, each on a
 /// line).
 fn traced(name: &str, arguments: &[&str], channel: &str, more: &str) -> String {
@@ -233,9 +233,9 @@ fn traced(name: &str, arguments: &[&str], channel: &str, more: &str) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/2\"\ncommand = \
-         [{command}]\ngiven = \"inputs\"\nomits = [\"k\", \"seen\"]\n{more}views = [{{ name = \
-         \"{channel}\", channels = [\"{channel}\"], required = true }}]\n\n"
+        "[[implementation]]\nname = \"{name}\"\ncommand = [{command}]\ngiven = \"inputs\"\n\
+         omits = [\"k\", \"seen\"]\n{more}views = [{{ name = \"{channel}\", channels = \
+         [\"{channel}\"], required = true }}]\n\n"
     )
 }
 
@@ -244,10 +244,10 @@ fn main_implementations() -> String {
     let mut text = String::new();
     // A required end view beside the required trace view, its requests recorded.
     text.push_str(
-        "[[implementation]]\nname = \"agree\"\nprotocol = \"kink-implementation/2\"\ncommand = \
-         [\"sh\", \"fake2.sh\", \"agree\", \"ticks\", \"-\", \"agree.log\"]\ngiven = \
-         \"inputs\"\nomits = [\"k\", \"seen\"]\nviews = [{ name = \"whole\", required = true }, { \
-         name = \"ticks\", channels = [\"ticks\"], required = true }]\n\n",
+        "[[implementation]]\nname = \"agree\"\ncommand = [\"sh\", \"fake2.sh\", \
+         \"agree\", \"ticks\", \"-\", \"agree.log\"]\ngiven = \"inputs\"\nomits = [\"k\", \
+         \"seen\"]\nviews = [{ name = \"whole\", required = true }, { name = \"ticks\", \
+         channels = [\"ticks\"], required = true }]\n\n",
     );
     for (name, arguments, channel) in [
         ("differ", &["differ", "ticks", "1"][..], "ticks"),
@@ -264,7 +264,7 @@ fn main_implementations() -> String {
     ] {
         text.push_str(&traced(name, arguments, channel, ""));
     }
-    // A `/1` implementation in the same flow, its requests recorded.
+    // An implementation with an end view alone in the same flow, its requests recorded.
     text.push_str(
         "[[implementation]]\nname = \"v1\"\ncommand = [\"sh\", \"fake1.sh\", \"equal\", \
          \"v1.log\"]\ngiven = \"inputs\"\nomits = [\"k\", \"seen\"]\nviews = [{ name = \"whole\", \
@@ -431,11 +431,16 @@ fn requests(package: &Package, corpus: &str, name: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The request `log` holds for the case `case`.
+/// The request `log` holds for the case `case` of [`CASES`], found by its input: a request names
+/// no program.
 fn request_of(log: &[String], case: &str) -> Value {
+    let (_, n) = CASES
+        .iter()
+        .find(|(name, _)| *name == case)
+        .unwrap_or_else(|| panic!("no case {case}"));
     log.iter()
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .find(|request| request["program"] == program(case))
+        .find(|request| request["inputs"] == json!({"n": n}))
         .unwrap_or_else(|| panic!("no request for {case}: {log:#?}"))
 }
 
@@ -478,7 +483,8 @@ fn assert_agreement(package: &Package, document: &Value) {
     // The request: the channel in the declaration's vocabulary, and the positions to state.
     let log = requests(package, "kink", "agree.log");
     let request = request_of(&log, "s");
-    assert_eq!(request["protocol"], "kink-implementation/2");
+    assert_eq!(request["protocol"], "kink-implementation/5");
+    assert_eq!(request.get("program"), None, "{request:#}");
     assert_eq!(
         request["observe"],
         json!({"channels": [{
@@ -665,14 +671,15 @@ fn assert_values(document: &Value) {
     );
 }
 
-/// A `/1` implementation in a flow with `/2` ones: its request and its rows are `/1`'s.
+/// An implementation with an end view alone, in a flow whose others declare trace views: its
+/// request asks for no channel, and its rows are end views'.
 fn assert_v1(package: &Package, document: &Value) {
     let log = requests(package, "kink", "v1.log");
     // No request on the program with no end.
     assert_eq!(log.len(), 3, "{log:#?}");
     assert!(
         log.contains(
-            &r#"{"inputs":{"n":5},"program":"cases/b/case.toml","protocol":"kink-implementation/1","stop":{"count":3}}"#
+            &r#"{"inputs":{"n":5},"protocol":"kink-implementation/5","stop":{"count":3}}"#
                 .to_owned()
         ),
         "{log:#?}"
@@ -683,13 +690,15 @@ fn assert_v1(package: &Package, document: &Value) {
             row["views"],
             json!([{"view": "whole", "required": true, "verdict": "equal", "difference": null,
                     "reason": null, "detail": null, "omitted": ["k", "seen"], "status": null,
-                    "distance": {"differing_cells": 0, "compared_cells": 2}}]),
+                    "distance": {"differing_cells": 0, "compared_cells": 2},
+                    "determination": "holds"}]),
             "{row:#}"
         );
     }
+    // The bounds cut the definition's run of `s`: an end view has no end to compare there.
     let spin = verdict(row(document, "v1", "s"), "whole");
     assert_eq!(spin["verdict"], "not-compared", "{spin:#}");
-    assert_eq!(spin["reason"], "definition", "{spin:#}");
+    assert_eq!(spin["reason"], "no-end", "{spin:#}");
 }
 
 /// Every trace verdict, on one corpus, and the exit policy.
@@ -703,11 +712,8 @@ fn a_trace_view_compares_the_channels_up_to_the_horizon() {
     let document = json_of(&output);
     assert_eq!(document["schema"], "kink-flow-compare", "{document:#}");
     assert_eq!(document["evidence"], "testing", "{document:#}");
-    assert_eq!(
-        document["protocols"],
-        json!(["kink-implementation/1", "kink-implementation/2"]),
-        "{document:#}"
-    );
+    assert_eq!(document.get("protocols"), None, "{document:#}");
+    assert_eq!(document.get("protocol"), None, "{document:#}");
     let classes = document["programs"]
         .as_array()
         .unwrap()
@@ -777,9 +783,12 @@ fn a_trace_view_compares_the_channels_up_to_the_horizon() {
     );
 }
 
-/// A trace view under `/1` is refused before any run: a trace view is never run as an end view.
+/// An implementation that declares a required trace view and answers without `observations` is
+/// run like any other: its request asks the view's channel (`observe`), and its `final` answer,
+/// which states no element of it, is a malformed answer. So the row is a failure that holds no
+/// verdict, and `compare` exits 2.
 #[test]
-fn a_trace_view_is_never_run_under_the_first_protocol() {
+fn a_trace_view_answered_without_observations_is_a_malformed_answer() {
     let package = Package::new();
     package.corpus(
         "corpora/v1-trace",
@@ -790,10 +799,25 @@ fn a_trace_view_is_never_run_under_the_first_protocol() {
     );
     let output = package.compare("corpora/v1-trace", &[]);
     assert_status(&output, 2);
-    let refusal = &json_of(&output)["refusal"];
-    assert_eq!(refusal["stage"], "implementation", "{refusal:#}");
-    assert_eq!(refusal["reason"], "declaration", "{refusal:#}");
-    assert!(requests(&package, "corpora/v1-trace", "x.log").is_empty());
+    let document = json_of(&output);
+    assert_eq!(document["refusal"], Value::Null, "{document:#}");
+    let row = row(&document, "x", "a");
+    assert_eq!(row["failure"]["kind"], "malformed", "{row:#}");
+    assert_eq!(
+        row["failure"]["detail"],
+        "a `final` answer to a request with `observe` states its `observations`",
+        "{row:#}"
+    );
+    assert_eq!(row["views"], json!([]), "{row:#}");
+    assert_eq!(document["summary"]["failures"], 1, "{document:#}");
+    // The request was sent, and it asks the trace view's channel.
+    let log = requests(&package, "corpora/v1-trace", "x.log");
+    assert_eq!(log.len(), 1, "{log:?}");
+    let request: Value = serde_json::from_str(&log[0]).unwrap();
+    assert_eq!(
+        request["observe"]["channels"][0]["name"], "ticks",
+        "{request:#}"
+    );
 }
 
 /// A trace view over a channel a component of which has no value with a document: no
@@ -849,7 +873,7 @@ fn a_channel_no_implementation_can_state_is_refused() {
     assert!(requests(&package, corpus, "x.log").is_empty());
 }
 
-/// The trace verdicts are rows of the corpus record's `[compare]` section, version 29, each
+/// The trace verdicts are rows of the corpus record's `[compare]` section, each
 /// horizon with its row; an implementation with `identity` is answered from the cache with the
 /// same verdict; and a horizon that moved makes `--locked` find the record stale.
 #[test]
@@ -875,10 +899,7 @@ fn a_horizon_is_recorded_and_a_moved_one_is_stale() {
     let written = fs::read_to_string(&record).unwrap();
     let section = &written[written.find("[compare]\n").expect("a compare section")..];
     assert!(!section.contains("\nversion = "), "{section}");
-    assert!(
-        section.contains("protocols = [\"kink-implementation/2\"]\n"),
-        "{section}"
-    );
+    assert!(!section.contains("protocol"), "{section}");
     let request = |document: &Value, case: &str| {
         row(document, "named", case)["request_sha256"]
             .as_str()
@@ -1107,8 +1128,8 @@ fn an_end_view_that_compares_no_cell_is_not_compared() {
     package.corpus(
         trace_only,
         "[[projection]]\nname = \"ticks\"\nkind = \"trace\"\nchannels = [\"ticks\"]\n\n\
-         [[implementation]]\nname = \"agree\"\nprotocol = \"kink-implementation/2\"\ncommand = \
-         [\"sh\", \"fake2.sh\", \"agree\", \"ticks\"]\ngiven = \"inputs\"\nomits = [\"k\", \
+         [[implementation]]\nname = \"agree\"\ncommand = [\"sh\", \"fake2.sh\", \"agree\", \
+         \"ticks\"]\ngiven = \"inputs\"\nomits = [\"k\", \
          \"seen\"]\nviews = [{ name = \"whole\", required = true }, { name = \"ticks\", channels \
          = [\"ticks\"], required = true }]\n",
         &[("a", 2), ("b", 5)],

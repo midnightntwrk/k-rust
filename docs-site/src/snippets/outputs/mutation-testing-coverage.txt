@@ -1,43 +1,43 @@
 $ krs kink --package story-plus --definition main coverage --locked  # the document's "summary"
 {
-  "argued": 0,
-  "argued_by_standing": {
+  "comparable": 4,
+  "computed": 0,
+  "covered": 4,
+  "failed_waivers": [],
+  "invariant_runs": {
+    "cached": 0,
+    "run": 0
+  },
+  "lapsed_waivers": [],
+  "mismatches": 0,
+  "open": 0,
+  "per_family": {
+    "requirements": {
+      "covered": 0,
+      "obligations": 0,
+      "open": 0,
+      "waived": 0
+    },
+    "rules": {
+      "covered": 2,
+      "obligations": 2,
+      "open": 0,
+      "waived": 0
+    },
+    "syntax": {
+      "covered": 2,
+      "obligations": 2,
+      "open": 0,
+      "waived": 0
+    }
+  },
+  "programs": 4,
+  "waived": 0,
+  "waived_by_standing": {
     "checked_on_runs": 0,
     "connected": 0,
     "proved": 0,
     "text": 0,
     "unchecked": 0
-  },
-  "comparable": 4,
-  "computed": 0,
-  "covered": 4,
-  "failed_arguments": [],
-  "invariant_runs": {
-    "cached": 0,
-    "run": 0
-  },
-  "mismatches": 0,
-  "needless_arguments": [],
-  "open": 0,
-  "per_family": {
-    "requirements": {
-      "argued": 0,
-      "covered": 0,
-      "obligations": 0,
-      "open": 0
-    },
-    "rules": {
-      "argued": 0,
-      "covered": 2,
-      "obligations": 2,
-      "open": 0
-    },
-    "syntax": {
-      "argued": 0,
-      "covered": 2,
-      "obligations": 2,
-      "open": 0
-    }
-  },
-  "programs": 4
+  }
 }

@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """KCore as an implementation of the kink corpus (FLOW.toml, `[[implementation]] kcore`): answers
-whether KCore accepts each case, under kink's protocol `kink-implementation/4` (kink-flow README,
-"Comparing implementations", "Acceptance", "Not set up on this host" and "Comparing implementations
-on a K flow").
+whether KCore accepts each case, under kink's protocol `kink-implementation/5` (kink-flow README,
+"Comparing implementations", "The protocol", "Acceptance", "Not set up on this host" and "Comparing
+implementations on a K flow").
 
   kink-flow compare FLOW.toml        runs  python3 -I tools/kcore.py  once per case, in this directory
 
 The malformed programs (malformed/<id>/) are outside the domain of KCore's view (FLOW.toml,
 projection `kore-text`): they are encodings of no KORE text, so kink does not ask about them.
 
-The request (JSON on stdin) names the case by its program id, cases/<id>/case.toml, and gives its
-inputs, the text of cases/<id>/kore.pgm as PGM. kore.pgm is kore.k's encoding of the case; KCore
-reads the case's own object definition, kompile's definition.kore of cases/<id>/def.k, and its
-initial configuration, kompile's initGeneratedTopCell at $PGM |-> pgm.kore, unfolded by the
-corpus's encoder (tools/korek.py, Encoder.unfold) as kcore-spec's kk/agree-kore-in-k.py builds it.
+The request (JSON on stdin) names no program: it gives the case's inputs, the text of
+cases/<id>/kore.pgm as PGM. The case is the one whose kore.pgm has the SHA-256 of the PGM's bytes
+(UTF-8); a PGM that is no case's kore.pgm, or that is the kore.pgm of two cases, names no case, and
+the answer is `could-not-apply`. The digest is of bytes: nothing here reads the encoding.
+
+kore.pgm is kore.k's encoding of the case; KCore reads the case's own object definition, kompile's
+definition.kore of cases/<id>/def.k, and its initial configuration, kompile's initGeneratedTopCell
+at $PGM |-> pgm.kore, unfolded by the corpus's encoder (tools/korek.py, Encoder.unfold) as
+kcore-spec's kk/agree-kore-in-k.py builds it.
 `kcore oracle` searches every final configuration from it (mode search-final). The answer:
 
   {"end": "final"}                    KCore read the text and its search ended: KCore accepts the
@@ -27,9 +31,9 @@ corpus's encoder (tools/korek.py, Encoder.unfold) as kcore-spec's kk/agree-kore-
   {"end": "could-not-apply", "reason": R}
                                       KCore read the text and gave no answer (for example its fuel
                                       ran out: `outOfFuel`, a bound of KCore's own), or
-                                      the program is not one KCore can be given (no case document,
-                                      the inputs are not the case's kore.pgm, a malformed program:
-                                      no KORE text); R says which
+                                      the program is not one KCore can be given (its PGM is no
+                                      case's kore.pgm, as a malformed program's, which has no KORE
+                                      text, is not; or it is two cases'); R says which
   {"end": "unavailable", "reason": R}
                                       KCore is not set up on this host: no kcore (or one that
                                       cannot be started), no build directory, or no kompiled text
@@ -67,8 +71,6 @@ import korek  # noqa: E402
 BUILD = os.environ.get('KORE_IN_K_BUILD', os.path.join(tempfile.gettempdir(), 'kore-in-k'))
 KCORE = os.environ.get('KCORE') or os.path.join(REPOSITORY, 'kcore', 'kcore-spec', '.lake', 'build', 'bin', 'kcore')
 TIMEOUT_S = 50
-PROGRAM = re.compile(r'cases/(c\d\d+-[a-z0-9-]+)/case\.toml\Z')
-MALFORMED = re.compile(r'malformed/[a-z0-9-]+/case\.toml\Z')
 READER = re.compile(r'refused by the reader \(.*?: (\w+)')
 # KCore's reader refusals that are kore.k's refusals, by KCore's reason, to the K label of kore.k's
 # declared refused end (flow.k, FLOW.toml). Each pair is one fault of the text, so the two refuse for
@@ -124,23 +126,23 @@ def initial(defn, pgm):
 
 
 def case_of(request):
-    """(the case's directory, its id), or NotApplied."""
-    m = PROGRAM.match(request.get('program') or '')
-    if not m and MALFORMED.match(request.get('program') or ''):
-        raise NotApplied(f'{request.get("program")} is a hand-written malformed program of kore.k: it has no '
-                         'KORE text to put to KCore')
-    if not m:
-        raise NotApplied(f'the program {request.get("program")!r} is no case document cases/<id>/case.toml')
-    cid = m.group(1)
-    directory = os.path.join(PACKAGE, 'cases', cid)
+    """(the case's directory, its id), or NotApplied: the one case whose kore.pgm has the digest of
+    the request's PGM. A case without kore.pgm (an entry added after the encoded flow was frozen) is
+    no program of the flow and is never found."""
     pgm = ((request.get('inputs') or {}).get('PGM') or {}).get('$text')
-    try:
-        own = open(os.path.join(directory, 'kore.pgm')).read()
-    except OSError as err:
-        raise NotApplied(f'{cid}: {err}')
-    if pgm != own:
-        raise NotApplied(f"{cid}: the request's PGM is not the case's kore.pgm, so its def.k is not the program asked about")
-    return directory, cid
+    if not isinstance(pgm, str):
+        raise NotApplied("the request's inputs hold no PGM text")
+    digest = hashlib.sha256(pgm.encode('utf-8')).hexdigest()
+    cases = os.path.join(PACKAGE, 'cases')
+    found = [cid for cid in sorted(os.listdir(cases))
+             if os.path.isfile(os.path.join(cases, cid, 'kore.pgm')) and sha(os.path.join(cases, cid, 'kore.pgm')) == digest]
+    if not found:
+        raise NotApplied("the request's PGM is no case's kore.pgm, so no def.k is the program asked about (a "
+                         'hand-written malformed program of kore.k has no KORE text to put to KCore)')
+    if len(found) > 1:
+        raise NotApplied(f"the request's PGM is the kore.pgm of {len(found)} cases ({', '.join(found)}), so which "
+                         'def.k is the program asked about is not determined')
+    return os.path.join(cases, found[0]), found[0]
 
 
 def kompiled(directory, cid):

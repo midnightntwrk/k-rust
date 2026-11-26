@@ -245,7 +245,7 @@ fn a_flow_with_a_hook_module_is_admitted_and_runs_the_modules_hook() {
 
     let (document, status) = coverage(&dir);
     let row = case_row(&document).unwrap_or_else(|| panic!("no case row: {document:#}"));
-    assert_eq!(row["expectation"]["verdict"], "met", "{document:#}");
+    assert_eq!(row["expectation"]["verdict"], "holds", "{document:#}");
     assert_eq!(row["class"], "comparable", "{document:#}");
     assert_eq!(status, EXIT_YES, "{document:#}");
 }
@@ -264,7 +264,7 @@ fn without_its_module_the_hook_is_not_evaluated() {
     let (document, _) = coverage(&dir);
     assert_ne!(
         case_row(&document).map(|row| &row["expectation"]["verdict"]),
-        Some(&Value::from("met")),
+        Some(&Value::from("holds")),
         "{document:#}"
     );
 }

@@ -15,7 +15,7 @@ to c(42), as at c29-h0-int-add: at c(42) no rule applies (the apart axiom), so i
 (kk:t06-final-configuration).
 The end: the finals pattern c(\dv{N}("42")), in Int2String's one spelling (domains.md:1822-1823).
 kore.k decodes no escape yet (native/HOOK-PLAN.md section 4 (a)), so what it reaches today is stated
-apart, as this program's [[spec.gap]] in native/FLOW.toml, not here.
+apart, as this program's expectation waiver in native/FLOW.toml, not here.
 '''
 
 [end]

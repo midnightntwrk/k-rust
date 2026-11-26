@@ -285,8 +285,9 @@ fn two_definitions_read_one_corpus_root() {
         assert!(recorded_programs(lock).contains("cases/t2.nat"), "{lock}");
     }
 
-    // `compare`: the request of each case states its input from the file under the root, and
-    // the implementation's command is the flow's own file.
+    // `compare`: the request of each case states its input from the file under the root and
+    // names no program (the cases run in corpus order), and the implementation's command is the
+    // flow's own file.
     let compare = workspace.kink("spec", "compare", &[]);
     // The recorder applies no program, which is a disagreement on each (projections D6).
     assert_status(&compare, 1);
@@ -303,14 +304,12 @@ fn two_definitions_read_one_corpus_root() {
         .lines()
         .map(|line| {
             let request: Value = serde_json::from_str(line).unwrap();
-            (request["program"].clone(), request["inputs"].clone())
+            (request.get("program").cloned(), request["inputs"].clone())
         })
         .collect::<Vec<_>>();
-    let expected = IDS
-        .iter()
-        .zip(STORY_CASES)
-        .map(|(id, (_, text))| (json!(id), json!({"pgm": {"$text": text}})))
-        .collect::<Vec<_>>();
+    let expected = STORY_CASES
+        .map(|(_, text)| (None, json!({"pgm": {"$text": text}})))
+        .to_vec();
     assert_eq!(requests, expected);
     let lock = workspace.read("spec/kink/kink.lock");
     assert_eq!(

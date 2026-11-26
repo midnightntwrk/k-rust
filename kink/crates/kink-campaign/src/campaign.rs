@@ -231,7 +231,7 @@ pub enum ExecutionFailureKind {
     /// state), or could not be asked: whether the run ended where the condition says is not
     /// known, so it is no evidence for any slot, on the mutant's side or the baseline's.
     StopCondition,
-    /// kink's input gate (kink-native `validate_test_initial_state`, the gate every baseline
+    /// kink's input check (kink-native `validate_test_initial_state`, the gate every baseline
     /// start passes) refused, on the mutant's definition, a start the mutant side was given in
     /// place of the test's own (a grammar mutant's parse of the program, PJ-34): the run was not
     /// made. A function of the start and the definition, but no evidence of the mutant's run or

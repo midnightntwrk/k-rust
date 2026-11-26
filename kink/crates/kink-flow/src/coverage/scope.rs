@@ -19,7 +19,7 @@
 //!   the universe depend on the corpus;
 //! - [`Excluded::Invariant`]: an equation of a function only the manifest's invariants reach
 //!   (`[[coverage.invariant]]`, "Invariant-only functions" below). The invariant is read off a
-//!   run's states by the argued items' checks, never applied by a step of a run, so its
+//!   run's states by the waived items' checks, never applied by a step of a run, so its
 //!   equations and those of the functions only it applies are no behaviour of the definition a
 //!   program exercises, and an edit of them changes no step of any run that does not apply them
 //!   through an input. As for a claim helper, such a sentence is no obligation whatever the

@@ -1584,9 +1584,9 @@ fn a_case_expectation_is_checked_by_the_front_ends_renderer() {
             })
             .collect::<Vec<_>>()
     };
-    let met = serde_json::json!({"verdict": "met", "detail": null, "difference": null});
+    let met = serde_json::json!({"verdict": "holds", "detail": null, "difference": null});
     let unmet = serde_json::json!({
-        "verdict": "unmet",
+        "verdict": "does-not-hold",
         "detail": null,
         "difference": {"format": "test/1", "ends": 1},
     });
@@ -1730,12 +1730,12 @@ fn a_flow_checks_the_expectation_scoped_to_its_definition() {
     };
     assert_eq!(
         checked("cases/runs.toml#scoped"),
-        Some(serde_json::json!({"verdict": "met", "detail": null, "difference": null})),
+        Some(serde_json::json!({"verdict": "holds", "detail": null, "difference": null})),
         "{check:#}"
     );
     assert_eq!(
         checked("cases/runs.toml#both").map(|both| both["verdict"].clone()),
-        Some(Value::from("unmet")),
+        Some(Value::from("does-not-hold")),
         "{check:#}"
     );
     assert_eq!(checked("cases/runs.toml#other"), None, "{check:#}");
@@ -1751,14 +1751,14 @@ fn a_flow_checks_the_expectation_scoped_to_its_definition() {
     };
     assert_eq!(
         expectation("cases/runs.toml#scoped"),
-        Some(serde_json::json!({"verdict": "met", "detail": null, "difference": null})),
+        Some(serde_json::json!({"verdict": "holds", "detail": null, "difference": null})),
         "{results:#}"
     );
     assert_eq!(
         expectation("cases/runs.toml#both"),
         Some(serde_json::json!({
-            "verdict": "unmet",
-            "detail": "`expect_for.CASES` is unmet",
+            "verdict": "does-not-hold",
+            "detail": "`expect_for.CASES`: does-not-hold",
             "difference": {"format": "test/1", "ends": 1},
         })),
         "{results:#}"
@@ -2147,14 +2147,14 @@ id = "plain"
                 "input-met",
                 Some("input"),
                 refusal("inputs/input-value"),
-                verdict("met")
+                verdict("holds")
             ),
-            ("input-unmet", Some("input"), None, verdict("unmet")),
+            ("input-unmet", Some("input"), None, verdict("does-not-hold")),
             (
                 "parse-met",
                 Some("parse"),
                 refusal("inputs/parse"),
-                verdict("met")
+                verdict("holds")
             ),
             (
                 "input-missing-file",
@@ -2972,7 +2972,7 @@ fn admit_takes_a_k_case_document() {
     // `finished` one): not told from an end the run completed at (RTB-1).
     assert_eq!(rows[0]["reason"], "no-finished-end", "{document:#}");
     assert_eq!(rows[1]["reason"], "parse", "{document:#}");
-    assert_eq!(rows[2]["expectation"]["verdict"], "unmet", "{document:#}");
+    assert_eq!(rows[2]["expectation"]["verdict"], "does-not-hold", "{document:#}");
     // The corpus's `1` applies no rule; the candidate's `1 + 2` applies `add`.
     let rules = rows[0]["newly_discharged"]
         .as_array()

@@ -550,7 +550,7 @@ pub fn input_backend(
         .map_err(|e| {
             AdmissionRefusal::new(
                 "inputs",
-                "input-gate",
+                "input-refused",
                 format!("could not parse KORE definition: {e}"),
             )
         })?;
@@ -560,7 +560,7 @@ pub fn input_backend(
             k_rust::kast::identifier::encode(main_module),
             kink_native::BACKEND_OPTIONS,
         )
-        .map_err(|e| AdmissionRefusal::new("inputs", "input-gate", e))
+        .map_err(|e| AdmissionRefusal::new("inputs", "input-refused", e))
 }
 
 /// Input assembly of one program: a parse failure refuses with reason `parse`, a binding of `$IO`
@@ -595,7 +595,7 @@ pub fn input_refusal(e: crate::InputError) -> AdmissionRefusal {
 /// The most free variables a concrete-state refusal's detail names.
 const FREE_VARIABLE_DETAIL: usize = 8;
 
-/// The concrete-state check and the input gate of one initial state.
+/// The concrete-state check and the input check of one initial state.
 ///
 /// kink runs programs from concrete configurations only: a configuration with a free variable
 /// is a set of starts, not one, so it is refused, naming its free variables (in variable order,
@@ -622,7 +622,7 @@ pub fn check_initial_state(
         };
         return Err(AdmissionRefusal::new(
             "inputs",
-            "input-gate",
+            "input-refused",
             format!(
                 "the initial configuration is not concrete: it holds the {noun} {names}; kink runs \
                  programs from concrete configurations only, so give every input a value, or make \
@@ -631,7 +631,7 @@ pub fn check_initial_state(
         ));
     }
     validate_test_initial_state(backend, initial_state)
-        .map_err(|e| AdmissionRefusal::new("inputs", "input-gate", format!("{e:?}")))
+        .map_err(|e| AdmissionRefusal::new("inputs", "input-refused", format!("{e:?}")))
 }
 fn all_normal(_: &Pattern) -> ExecutionTerminalKind {
     ExecutionTerminalKind::Normal

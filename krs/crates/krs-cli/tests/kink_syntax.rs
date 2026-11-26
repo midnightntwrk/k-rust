@@ -637,27 +637,28 @@ fn an_aliased_templates_flips_are_placed_in_its_guard() {
     );
 }
 
-/// An argued syntax item is named by its KRS id: an unreached variant by its Rust path and a
-/// field value by its template's rule and field. Each has status `argued` with its argument, stays
-/// among the family's obligations, and gives no target; the verdicts rendering lists both. The
-/// K-level name of the variant names no item, so it refuses the command.
+/// A waived syntax item is named by its KRS id: an unreached variant by its Rust path and a
+/// field value by its template's rule and field. Each has status `waived` with its waiver's
+/// reason, stays among the family's obligations, and gives no target; the verdicts rendering lists
+/// both. The K-level name of the variant names no item, so it refuses the command.
 #[test]
-fn an_argued_syntax_item_is_named_by_its_krs_id() {
+fn a_waived_syntax_item_is_named_by_its_krs_id() {
     let package = Package::new();
     let manifest = package.directory.path().join("kink/FLOW.toml");
     let flow = fs::read_to_string(&manifest).unwrap();
-    let argue = |entries: &[(&str, &str)]| {
+    let waive = |entries: &[(&str, &str)]| {
         let mut text = flow.clone();
-        for (item, argument) in entries {
+        for (item, reason) in entries {
             write!(
                 text,
-                "\n[[coverage.argued]]\nitem = \"{item}\"\nargument = \"{argument}\"\n"
+                "\n[[waiver]]\ncheck = \"obligation\"\nitem = \"{item}\"\ncites = \"the decode \
+                 table\"\nreason = \"{reason}\"\n"
             )
             .unwrap();
         }
         fs::write(&manifest, text).unwrap();
     };
-    argue(&[
+    waive(&[
         ("syntax:crate::Instr::Jump", "no opcode decodes to a jump"),
         (
             "syntax:crate::decode_ld:r=2",
@@ -667,7 +668,7 @@ fn an_argued_syntax_item_is_named_by_its_krs_id() {
     let output = package.coverage(&["--tier", "1"]);
     let document = json(&output);
     assert_eq!(output.status.code(), Some(0), "{document:#}");
-    for (id, argument, kind) in [
+    for (id, reason, kind) in [
         (
             "syntax:crate::Instr::Jump",
             "no opcode decodes to a jump",
@@ -679,11 +680,11 @@ fn an_argued_syntax_item_is_named_by_its_krs_id() {
             "field-value",
         ),
     ] {
-        let argued = item(&document, id);
-        assert_eq!(argued["kind"], kind, "{argued:#}");
-        assert_eq!(argued["status"], "argued", "{argued:#}");
-        assert_eq!(argued["unargued_status"], "unreached", "{argued:#}");
-        assert_eq!(argued["argument"], argument, "{argued:#}");
+        let waived = item(&document, id);
+        assert_eq!(waived["kind"], kind, "{waived:#}");
+        assert_eq!(waived["status"], "waived", "{waived:#}");
+        assert_eq!(waived["unwaived_status"], "unreached", "{waived:#}");
+        assert_eq!(waived["waiver"]["reason"], reason, "{waived:#}");
         assert!(
             document["targets"]
                 .as_array()
@@ -695,26 +696,26 @@ fn an_argued_syntax_item_is_named_by_its_krs_id() {
         );
     }
     let counts = &document["families"]["syntax"]["counts"];
-    assert_eq!(counts["productions"]["argued"], 1, "{counts}");
-    assert_eq!(counts["field_values"]["argued"], 1, "{counts}");
-    assert_eq!(document["summary"]["per_family"]["syntax"]["argued"], 2);
+    assert_eq!(counts["productions"]["waived"], 1, "{counts}");
+    assert_eq!(counts["field_values"]["waived"], 1, "{counts}");
+    assert_eq!(document["summary"]["per_family"]["syntax"]["waived"], 2);
     let verdicts = stdout(&package.coverage(&["--tier", "1", "--output", "verdicts"]));
     assert!(
         verdicts.contains(
-            "\nargued = [\n  { id = \"syntax:crate::decode_ld:r=2\", standing = \"text\" },\n  \
+            "\nwaived = [\n  { id = \"syntax:crate::decode_ld:r=2\", standing = \"text\" },\n  \
              { id = \"syntax:crate::Instr::Jump\", standing = \"text\" },\n]\n"
         ) || verdicts.contains(
-            "\nargued = [\n  { id = \"syntax:crate::Instr::Jump\", standing = \"text\" },\n  \
+            "\nwaived = [\n  { id = \"syntax:crate::Instr::Jump\", standing = \"text\" },\n  \
              { id = \"syntax:crate::decode_ld:r=2\", standing = \"text\" },\n]\n"
         ),
         "{verdicts}"
     );
 
-    argue(&[("syntax:Jump", "no opcode decodes to a jump")]);
+    waive(&[("syntax:Jump", "no opcode decodes to a jump")]);
     let output = package.coverage(&["--tier", "1"]);
     let refused = json(&output);
     assert_eq!(output.status.code(), Some(2), "{refused:#}");
-    assert_eq!(refused["spec"]["reason"], "argued-stale", "{refused:#}");
+    assert_eq!(refused["spec"]["reason"], "waiver-stale", "{refused:#}");
     assert!(
         refused["spec"]["detail"]
             .as_str()

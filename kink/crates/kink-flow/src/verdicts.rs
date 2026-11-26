@@ -28,26 +28,26 @@
 //! ]
 //! work_factor = 5
 //!
-//! # Each family lists its obligations by id: `open`, those no program covers; `argued`, those an
+//! # Each family lists its obligations by id: `open`, those no program covers; `waived`, those a
 //! # ...
 //! [coverage.rules]
 //! open = [
 //!   "rule:crate::plus_succ",
 //! ]
-//! argued = [
+//! waived = [
 //! ]
 //!
 //! [coverage.requirements]
 //! open = [
 //! ]
-//! argued = [
+//! waived = [
 //!   { id = "requirement:crate::wake:held", standing = "text" },
 //! ]
 //!
 //! [coverage.syntax]
 //! open = [
 //! ]
-//! argued = [
+//! waived = [
 //! ]
 //!
 //! # Each [[coverage.flip]] is a condition flip: a mutant kink generates from the definition by
@@ -72,7 +72,7 @@
 //!   "rule:crate::halted",
 //!   "rule:crate::wake",
 //! ]
-//! status = "argued"
+//! status = "waived"
 //! standing = "text"
 //! ```
 //!
@@ -111,32 +111,32 @@
 //! A `run` section names the work budget (`work_factor`) after the solver lines. A `coverage`
 //! document gives its settings (`depth`, `mcdc`, `work_factor`; not the tiers computed, since a
 //! lock is written only where both ran and `[flips] run` says whether tier 2 did), then per
-//! family the ids of its open obligations and its argued ones, in item order (`[rules]`,
+//! family the ids of its open obligations and its waived ones, in item order (`[rules]`,
 //! `[requirements]`, `[syntax]`, and `[rule_windows]` and `[syntax_paths]` where the document has
-//! the family, at a depth above 1; [`crate::coverage::open_ids`], [`crate::coverage::argued_ids`]),
-//! each argued one with the standing of its argument (`{ id = "<id>", standing = "<standing>" }`,
+//! the family, at a depth above 1; [`crate::coverage::open_ids`], [`crate::coverage::waived_ids`]),
+//! each waived one with the standing of its waiver (`{ id = "<id>", standing = "<standing>" }`,
 //! a standing that rests on findings of the critical-pair check that `[spec] assume_joined`
 //! assumes followed by `, assuming joined` and their names;
-//! [`crate::coverage::argument_standings`]), and, where it has any, its undecided ones
+//! [`crate::coverage::waiver_standings`]), and, where it has any, its undecided ones
 //! (`undecided`; [`crate::coverage::undecided_ids`]); then for the flips family whether it ran
 //! and, when it ran, each flip (`[[flip]]`, in item order) with its id, the condition it negates
 //! as the source writes it (`negates`) or the bit it toggles (`toggles`; the item's `text`), the
-//! rules it edits by their ids in the rules family (`rules`), its status (`argued` for an argued
+//! rules it edits by their ids in the rules family (`rules`), its status (`waived` for a waived
 //! one, with its `standing`), a refused flip's reason, a distinguished flip's `killer`, and an
 //! undistinguished flip's `horizon` where it rests on one, as a run rendering gives a survivor's.
-//! An argued item is written once, where its family lists it, so a standing that moves changes
+//! A waived item is written once, where its family lists it, so a standing that moves changes
 //! that item's line alone. A flip's id is the front end's (`flip--<sentences>--<atom>`,
 //! `bitflip--<sentences>--bit<k>`), stable while the definition's guard families are, since it
-//! keys the flip's recorded killer and its argued entry; `negates` and `rules` resolve it without
+//! keys the flip's recorded killer and its waiver; `negates` and `rules` resolve it without
 //! the coverage document, and are functions of the definition, as the id is.
-//! It lists no programs and no counts, so that it moves only when a gap opens or closes, an
-//! argument is added or removed or its standing moves, or a killer changes: a case that covers
-//! nothing new renders the same bytes. An argument's text is not rendered, since it explains a
-//! verdict rather than records one; its id is, since an argued obligation leaves the open ones
+//! It lists no programs and no counts, so that it moves only when a gap opens or closes, a
+//! waiver is added or removed or its standing moves, or a killer changes: a case that covers
+//! nothing new renders the same bytes. A waiver's reason and cites are not rendered, since they
+//! explain a verdict rather than record one; its id is, since a waived obligation leaves the open ones
 //! without any program covering it, and a lock that did not say so would show a gap closing that
-//! no program closed. Its standing is, since it is what the argument rests on, a function of the
+//! no program closed. Its standing is, since it is what the waiver rests on, a function of the
 //! specification, the corpus and the checks the build runs: a lock that did not say so would
-//! show an argument resting on its text alone the same as one a check decided. A flip's
+//! show a waiver resting on its text alone the same as one a check decided. A flip's
 //! killer is the recorded one (the coverage lock's) while it kills, else the first killing
 //! program in the search's order, a function of the inputs and the record, as a run's is. A
 //! `run` row of a flow that declares `[[projection]]` also gives `projections`, one inline table
@@ -177,13 +177,13 @@
 //! `killed_by` lines, and a full rendering of a run with no kill is the first-kill rendering. A
 //! `timeout` class or status depends on the host by its nature.
 //!
-//! Every array of strings or inline tables the rendering writes (`open`, `argued`, `undecided`,
+//! Every array of strings or inline tables the rendering writes (`open`, `waived`, `undecided`,
 //! `[settings] mcdc`, a flip's `rules`, `horizon`, `killed_by`) has one value per line, with a
 //! trailing comma, from the key's line to a `]` on its own, an empty array included: so a lock's
 //! diff of a set that changed is exactly the lines of the values that joined or left it, in the
-//! set's order, and no other line moves. An `argued` entry is an inline table, one per line, so that each item's
+//! set's order, and no other line moves. A `waived` entry is an inline table, one per line, so that each item's
 //! line carries its standing: a standing that moves changes that item's line alone, and an
-//! argument added moves its item's line from `open` to `argued`.
+//! waiver added moves its item's line from `open` to `waived`.
 
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -246,13 +246,13 @@ pub const QUERY_LEGEND: &[&str] = &[
 /// verdict says, what a trace view's verdict rests on, and what the digests name.
 pub const COMPARE_LEGEND: &[&str] = &[
     "Each [[compare.verdict]] is one view of one implementation on one program, and its verdict:",
-    "equal (its end agrees with the definition's under the view; for a trace view, both sides",
+    "equal (its end agrees with the definition's under the view; for a trace view, both subjects",
     "close every channel after the same elements), agree-up-to (a trace view: no difference up",
-    "to `horizon`, which names per channel the elements that agree and the side that states no",
+    "to `horizon`, which names per channel the elements that agree and the subject that states no",
     "more), different (`difference`, the first difference), could-not-apply (it declined the",
     "program, a disagreement whose reason is reported, never recorded) or not-compared (`reason`",
-    "says why). An acceptance view compares whether each side accepts the program (`refused`,",
-    "the parts of a rejection both sides stated). A trace view is a test at equal indices:",
+    "says why). An acceptance view compares whether each subject accepts the program (`refused`,",
+    "the parts of a rejection both subjects stated). A trace view is a test at equal indices:",
     "that the implementation's element k is its state at the definition's",
     "point k is the implementation's claim. `request_sha256` names the request it was given, and",
     "`identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.",
@@ -262,7 +262,7 @@ pub const COMPARE_LEGEND: &[&str] = &[
 pub const PAIR_LEGEND: &[&str] = &[
     "Each [[compare.pair]] is one view on one program of two implementations one of which",
     "declares that they compute the same function (`agrees_with`), their two answers compared",
-    "with each other as an answer is compared with the definition: agree, disagree",
+    "with each other as an answer is compared with the definition: holds, does-not-hold",
     "(`difference`, the first difference), both-differ-from-definition (they agree, and both",
     "are different from the definition there) or not-compared (`reason` says why); a pair a run",
     "gave no answer to keeps its row.",
@@ -322,13 +322,14 @@ pub const PROJECTION_COUNTS_LEGEND: &[&str] = &[
     "killed under it, and `survivors`, those that survived, timed out or are unknown under it.",
 ];
 
-/// The comment before a coverage rendering's first family: what `open`, `argued` and
+/// The comment before a coverage rendering's first family: what `open`, `waived` and
 /// `undecided` list, and what each standing says.
 pub const FAMILIES_LEGEND: &[&str] = &[
-    "Each family lists its obligations by id: `open`, those no program covers; `argued`, those an",
-    "argument of FLOW.toml ([[coverage.argued]]) stands in for, each with the `standing` it rests",
-    "on (text: its text alone; connected, checked-on-runs or proved: its invariant's checks hold;",
-    "unchecked: a check did not decide); `undecided`, those the records cannot decide.",
+    "Each family lists its obligations by id: `open`, those no program covers; `waived`, those a",
+    "waiver of FLOW.toml ([[waiver]] check = \"obligation\") stands in for, each with the",
+    "`standing` it rests on (text: its text alone; connected, checked-on-runs or proved: its",
+    "invariant's checks hold; unchecked: a check did not decide); `undecided`, those the records",
+    "cannot decide.",
 ];
 
 /// The comment before `[coverage.flips]` where the flips ran: what a `[[coverage.flip]]` is and what each status
@@ -338,8 +339,8 @@ pub const FLIPS_LEGEND: &[&str] = &[
     "negating one condition (`negates`, as the source writes it) or toggling one bit of an encoding",
     "(`toggles`) in the `rules` it lists, and runs as `run` runs a mutation. Its status:",
     "distinguished (a program's result differs on it; `killer` names it), undistinguished (every",
-    "comparable program agreed), unreached (no program reaches the condition), argued (an",
-    "argument stands in for a program; its `standing`), equivalent (no program can tell it",
+    "comparable program agreed), unreached (no program reaches the condition), waived (a waiver",
+    "stands in for a program; its `standing`), equivalent (no program can tell it",
     "apart), refused (the flipped definition is not admitted; `reason`), unknown (no verdict).",
 ];
 
@@ -518,28 +519,6 @@ fn section(
     {
         line(&mut text, "krs_annotation", &annotation.to_string());
     }
-    // The protocols the section's requests were written in and their answers read by: the
-    // document's `protocols`, or its one `protocol`.
-    if kind == "compare" {
-        let protocols = match document["protocols"].as_array() {
-            Some(protocols) => protocols.iter().filter_map(Value::as_str).collect(),
-            None => document["protocol"]
-                .as_str()
-                .into_iter()
-                .collect::<Vec<_>>(),
-        };
-        if !protocols.is_empty() {
-            let protocols = protocols
-                .iter()
-                .map(|protocol| string(protocol))
-                .collect::<Vec<_>>();
-            line(
-                &mut text,
-                "protocols",
-                &format!("[{}]", protocols.join(", ")),
-            );
-        }
-    }
     // A compare document refused before any run says so under `[compare.refusal]`.
     let tables: &[&str] = match kind {
         "compare" => &["spec", "refusal", "lock"],
@@ -654,7 +633,7 @@ pub fn refusal_details(document: &Value) -> Vec<String> {
     details
 }
 
-/// A coverage document's settings, each family's open, argued and undecided ids, and the flips
+/// A coverage document's settings, each family's open, waived and undecided ids, and the flips
 /// (module documentation); nothing for a refused specification, which has no families.
 fn coverage(text: &mut String, document: &Value) {
     let settings = &document["settings"];
@@ -685,7 +664,7 @@ fn coverage(text: &mut String, document: &Value) {
     if !document["families"].is_object() {
         return;
     }
-    let standings = crate::coverage::argument_standings(document)
+    let standings = crate::coverage::waiver_standings(document)
         .into_iter()
         .collect::<std::collections::BTreeMap<_, _>>();
     let standing = |id: &str| {
@@ -693,14 +672,14 @@ fn coverage(text: &mut String, document: &Value) {
             .get(id)
             .map_or(crate::coverage::STANDING_TEXT, String::as_str)
     };
-    let argued = crate::coverage::argued_ids(document);
+    let waived = crate::coverage::waived_ids(document);
     let undecided = crate::coverage::undecided_ids(document);
     text.push('\n');
     comment(text, FAMILIES_LEGEND);
     let mut first = true;
-    for (((family, open), (_, argued)), (_, undecided)) in crate::coverage::open_ids(document)
+    for (((family, open), (_, waived)), (_, undecided)) in crate::coverage::open_ids(document)
         .into_iter()
-        .zip(argued)
+        .zip(waived)
         .zip(undecided)
     {
         if !first {
@@ -709,8 +688,8 @@ fn coverage(text: &mut String, document: &Value) {
         first = false;
         let _ = writeln!(text, "[coverage.{family}]");
         line(text, "open", &strings(&open));
-        // Each argued item once, with the standing its argument rests on.
-        let argued = argued
+        // Each waived item once, with the standing its waiver rests on.
+        let waived = waived
             .iter()
             .map(|id| {
                 format!(
@@ -720,7 +699,7 @@ fn coverage(text: &mut String, document: &Value) {
                 )
             })
             .collect::<Vec<_>>();
-        line(text, "argued", &list(&argued));
+        line(text, "waived", &list(&waived));
         if !undecided.is_empty() {
             line(text, "undecided", &strings(&undecided));
         }
@@ -760,7 +739,7 @@ fn coverage(text: &mut String, document: &Value) {
                 line(text, key, &string(value));
             }
         }
-        if rendered["status"] == crate::coverage::ARGUED {
+        if rendered["status"] == crate::coverage::WAIVED {
             line(text, "standing", &string(standing(id)));
         }
         if let Some(horizons) = rendered["horizon"].as_array() {

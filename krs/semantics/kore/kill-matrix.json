@@ -492,10 +492,8 @@
   "undecided": []
  },
  "owise-beside-above-200-read": {
-  "killed_by": [
-   "c60-eq-owise-prio250"
-  ],
-  "status": "killed",
+  "killed_by": [],
+  "status": "survived",
   "undecided": []
  },
  "owise-first": {

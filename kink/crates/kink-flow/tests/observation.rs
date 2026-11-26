@@ -489,7 +489,7 @@ fn mutations_of_the_console_are_judged_by_its_channels() {
         killed["slots"]["observations"],
         json!({"outcome": "distinguish",
                "position": {"channel": "clock", "index": 1, "at_end": false},
-               "sides": {"baseline": {"cells": {"n": printed("1")}},
+               "subjects": {"baseline": {"cells": {"n": printed("1")}},
                          "mutant": {"cells": {"n": printed("2")}}}}),
         "{killed:#}"
     );

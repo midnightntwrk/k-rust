@@ -35,8 +35,8 @@ use std::{
 /// `report::mutation_expectation` argues it.
 fn expected(status: &str, expect: &str) -> &'static str {
     match (status, expect) {
-        ("killed", "kill") | ("survived" | "equivalent" | UNKILLABLE, "survive") => "met",
-        ("killed", "survive") | ("survived" | "equivalent" | UNKILLABLE, "kill") => "unmet",
+        ("killed", "kill") | ("survived" | "equivalent" | UNKILLABLE, "survive") => "holds",
+        ("killed", "survive") | ("survived" | "equivalent" | UNKILLABLE, "kill") => "does-not-hold",
         _ => "inconclusive",
     }
 }
@@ -70,7 +70,7 @@ fn every_status_meets_fails_or_leaves_open_each_expectation() {
             assert_eq!(checked["verdict"], verdict, "{status} {expect}: {checked}");
             let own = mutation_exit_status(status, None);
             let expectation = match verdict {
-                "unmet" => EXIT_NO,
+                "does-not-hold" => EXIT_NO,
                 "inconclusive" => EXIT_UNANSWERED,
                 _ => EXIT_YES,
             };
@@ -86,7 +86,7 @@ fn every_status_meets_fails_or_leaves_open_each_expectation() {
             );
             // A line names the mutation exactly when the expectation fails or stays open.
             let lines = expectation_lines(&document);
-            if verdict == "met" {
+            if verdict == "holds" {
                 assert!(lines.is_empty(), "{status} {expect}: {lines:?}");
             } else {
                 assert_eq!(lines.len(), 1, "{status} {expect}: {lines:?}");
@@ -164,8 +164,8 @@ fn an_expectation_says_what_the_row_shows_against_it() {
     assert_eq!(
         document["expectations"],
         json!({
-            "met": ["horizon", "hidden", "control", "vacuous"],
-            "unmet": ["first", "full", "gap", "impossible"],
+            "holds": ["horizon", "hidden", "control", "vacuous"],
+            "does-not-hold": ["first", "full", "gap", "impossible"],
             "inconclusive": ["open", "refused"],
             "unchecked": [],
         })
@@ -291,8 +291,8 @@ expect = "survive"
     assert_eq!(
         expectations,
         json!({
-            "met": ["ran"],
-            "unmet": [],
+            "holds": ["ran"],
+            "does-not-hold": [],
             "inconclusive": [],
             "unchecked": ["left-out", "also-left-out"],
         })
@@ -477,8 +477,8 @@ mod kink_tier {
             assert_eq!(
                 document["expectations"],
                 json!({
-                    "met": [],
-                    "unmet": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                    "holds": [],
+                    "does-not-hold": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                     "inconclusive": [],
                     "unchecked": ["add-unbound"],
                 }),
@@ -556,7 +556,7 @@ mod kink_tier {
             document["lock"]
         );
         assert_eq!(
-            document["expectations"]["unmet"],
+            document["expectations"]["does-not-hold"],
             json!(["add-becomes-sub", "add-commutes", "add-in-a-group"])
         );
         assert_eq!(
@@ -584,8 +584,8 @@ mod kink_tier {
         assert_eq!(
             document["expectations"],
             json!({
-                "met": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
-                "unmet": [],
+                "holds": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                "does-not-hold": [],
                 "inconclusive": [],
                 "unchecked": [],
             })
@@ -652,8 +652,8 @@ mod kink_tier {
         assert_eq!(
             document["expectations"],
             json!({
-                "met": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
-                "unmet": [],
+                "holds": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                "does-not-hold": [],
                 "inconclusive": [],
                 "unchecked": [],
             })

@@ -1116,7 +1116,6 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1453,7 +1452,6 @@ fn joint_grammar_and_rule_mutants_are_judged_by_the_one_judgement() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1556,7 +1554,6 @@ fn a_rule_mutation_of_a_macro_rule_is_judged_on_its_own_expansion() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1766,7 +1763,6 @@ fn locked_run(manifest: &Path, mutations: &Path, lock: &Path, locked: bool) -> (
         &FlowManifest::read(manifest).unwrap(),
         &kink_flow::MutationList::read(mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -1942,7 +1938,6 @@ fn full_run(manifest: &Path, mutations: &Path, lock: Option<&Path>, locked: bool
         &FlowManifest::read(manifest).unwrap(),
         &kink_flow::MutationList::read(mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -2561,7 +2556,6 @@ fn a_projection_that_leaves_out_the_cell_a_parse_change_affects_lets_the_mutant_
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -2882,7 +2876,6 @@ fn run_judges_each_row_of_a_generated_grammar_set_and_locks_it() {
             &FlowManifest::read(&manifest).unwrap(),
             &kink_flow::MutationList::read(&mutations).unwrap(),
             &kink_flow::search::RunOptions {
-                legacy_lock: None,
                 only: ids.iter().map(|id| (*id).to_owned()).collect(),
                 cache: None,
                 compile_workers: None,
@@ -2942,7 +2935,6 @@ fn a_generated_token_narrowing_is_killed_by_the_case_it_no_longer_parses() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::MutationList::read(&mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: vec![narrow.to_owned(), inserted.to_owned()],
             cache: None,
             compile_workers: None,
@@ -2978,7 +2970,6 @@ fn run_only(manifest: &Path, mutations: &Path, only: &[&str]) -> Value {
         &FlowManifest::read(manifest).unwrap(),
         &kink_flow::MutationList::read(mutations).unwrap(),
         &kink_flow::search::RunOptions {
-            legacy_lock: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
             cache: None,
             compile_workers: None,
@@ -4337,7 +4328,6 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 &manifest,
                 &list,
                 &kink_flow::search::RunOptions {
-                    legacy_lock: None,
                     only: Vec::new(),
                     cache: None,
                     compile_workers: Some(1),
@@ -4855,7 +4845,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
         assert_eq!(
             document["spec"]["detail"],
             "spec.mode: unknown key; the table takes `entry`, `main_module`, `syntax_module`, \
-             `include_dirs`, `md_selector`, `assume_joined`, `hook_modules`, `krs`, `gap`"
+             `include_dirs`, `md_selector`, `assume_joined`, `hook_modules`, `krs`"
         );
 
         for args in [
@@ -4940,7 +4930,7 @@ fn check_reports_a_program_rejected_at_the_stage_it_states() {
     let met = (
         "rejected".to_owned(),
         Value::from("parse"),
-        Some(Value::from("met")),
+        Some(Value::from("holds")),
     );
     assert_eq!(outcome("inline"), ("ok".to_owned(), Value::Null, None));
     assert_eq!(outcome("bad-inline"), met);
@@ -4950,7 +4940,7 @@ fn check_reports_a_program_rejected_at_the_stage_it_states() {
         (
             "accepted".to_owned(),
             Value::Null,
-            Some(Value::from("unmet"))
+            Some(Value::from("does-not-hold"))
         )
     );
     let unmet = rows.iter().find(|row| row["id"] == "bad/b.calc").unwrap();
@@ -5098,8 +5088,7 @@ fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\nprotocol = \
-         \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
+         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
     );
     write(
         &manifest,
@@ -5137,7 +5126,6 @@ fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::compare::CompareOptions::default(),
         None,
-        "kink-flow compare",
     );
     assert_eq!(
         (
@@ -5184,8 +5172,7 @@ fn accept_reads_its_projection_from_the_command_line() {
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\nprotocol = \
-         \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
+         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
     );
     fs::write(&manifest, text).unwrap();
     let accept = |extra: &[&str]| {

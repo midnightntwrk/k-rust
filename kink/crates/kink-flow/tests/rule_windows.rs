@@ -217,7 +217,7 @@ mod kink_tier {
         let per = &document["summary"]["per_family"]["rule_windows"];
         assert_eq!(
             per,
-            &json!({"obligations": obligations, "covered": 9, "argued": 0,
+            &json!({"obligations": obligations, "covered": 9, "waived": 0,
                     "open": obligations - 9}),
         );
 
@@ -355,32 +355,32 @@ mod kink_tier {
         assert!(!manifest.parent().unwrap().join(".kink-flow").exists());
     }
 
-    /// An argued window, and a window containing an argued open rule, argue every window that
-    /// contains them: a path that takes the window takes the part.
+    /// A waived window, and a waived open rule, waive every window that contains them: a path that takes the window takes the part.
     #[test]
     #[ignore = "kink"]
-    fn a_window_containing_an_argued_part_is_argued_by_it() {
+    fn a_window_containing_a_waived_part_is_waived_by_it() {
         let j_c1 = window_id(&["j", "c1"]);
         let manifest = corpus(
-            "argued",
+            "waived",
             &format!(
-                "[coverage]\ndepth = 3\n\n[[coverage.argued]]\nitem = \"{j_c1}\"\nargument = \
-                 \"no program ends a diamond before a chain\"\n\n[[coverage.argued]]\nitem = \
-                 \"rule:WIN.lone\"\nargument = \"no program holds lone\"\n"
+                "[coverage]\ndepth = 3\n\n[[waiver]]\ncheck = \"obligation\"\nitem = \"{j_c1}\"\n\
+                 cites = \"the fixture\"\nreason = \"no program ends a diamond before a chain\"\n\n\
+                 [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:WIN.lone\"\ncites = \
+                 \"the fixture\"\nreason = \"no program holds lone\"\n"
             ),
             &[("diamond", "start()"), ("chain", "c1()")],
         );
         let document = document(&manifest);
-        let argued = window(&document, &j_c1);
-        assert_eq!(argued["status"], "argued", "{argued:#}");
+        let waived = window(&document, &j_c1);
+        assert_eq!(waived["status"], "waived", "{waived:#}");
         let extension = window(&document, &window_id(&["j", "c1", "c2"]));
         assert_eq!(
-            (&extension["status"], &extension["argued_by"]),
-            (&json!("argued"), &json!(j_c1)),
+            (&extension["status"], &extension["waived_by"]),
+            (&json!("waived"), &json!(j_c1)),
             "{extension:#}"
         );
         let lone = window(&document, &window_id(&["j", "lone"]));
-        assert_eq!(lone["argued_by"], "rule:WIN.lone", "{lone:#}");
+        assert_eq!(lone["waived_by"], "rule:WIN.lone", "{lone:#}");
         assert!(
             window_targets(&document)
                 .iter()
@@ -388,18 +388,18 @@ mod kink_tier {
             "{document:#}"
         );
         let family = &document["families"]["rule_windows"];
-        let argued_items = family["items"]
+        let waived_items = family["items"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|item| item["status"] == "argued")
+            .filter(|item| item["status"] == "waived")
             .count();
-        assert_eq!(family["counts"]["argued"], argued_items, "{family:#}");
+        assert_eq!(family["counts"]["waived"], waived_items, "{family:#}");
         assert_eq!(
-            document["summary"]["per_family"]["rule_windows"]["argued"],
-            argued_items
+            document["summary"]["per_family"]["rule_windows"]["waived"],
+            waived_items
         );
-        // The verdicts rendering lists them as argued, not open.
+        // The verdicts rendering lists them as waived, not open.
         let verdicts = kink_flow::verdicts::verdicts(&document).unwrap();
         let section = verdicts
             .split("[coverage.rule_windows]")
@@ -416,7 +416,7 @@ mod kink_tier {
         };
         let quoted = format!("\"{j_c1}\"");
         assert!(
-            items("argued").iter().any(|line| line.contains(&quoted)),
+            items("waived").iter().any(|line| line.contains(&quoted)),
             "{verdicts}"
         );
         assert!(
@@ -425,24 +425,24 @@ mod kink_tier {
         );
     }
 
-    /// A window argued by a rule whose argument rests on an invariant has the rule's
-    /// `argument_check`: here an invariant false exactly where `<k>` begins with `lone()`, whose
+    /// A window waived by a rule whose waiver rests on an invariant has the rule's
+    /// `waiver_check`: here an invariant false exactly where `<k>` begins with `lone()`, whose
     /// connection holds (the simplification alone shows it) and whose evidence is vacuous (no
     /// program steps `lone`, and it holds at every initial state and end), so the rule is
     /// `connected`. An invariant named on a window itself is refused, the window named as
     /// `rule_windows`, before any invariant is resolved.
     #[test]
     #[ignore = "kink"]
-    fn a_window_argued_by_a_rule_has_its_check_and_a_window_takes_no_invariant() {
+    fn a_window_waived_by_a_rule_has_its_check_and_a_window_takes_no_invariant() {
         let j_c1 = window_id(&["j", "c1"]);
         let invariant =
             "[[coverage.invariant]]\nname = \"i\"\nfunction = \"f\"\ncells = [\"k\"]\n\n";
         let never = "[[coverage.invariant]]\nname = \"i\"\nfunction = \"notLone\"\ncells = \
                      [\"k\"]\n\n";
-        let lone = "[[coverage.argued]]\nitem = \"rule:WIN.lone\"\nargument = \"no program \
-                    holds lone\"\ninvariant = \"i\"\n";
+        let lone = "[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:WIN.lone\"\ncites = \
+                    \"the fixture\"\nreason = \"no program holds lone\"\ninvariant = \"i\"\n";
         let manifest = corpus(
-            "argued-invariant",
+            "waived-invariant",
             &format!("[coverage]\ndepth = 3\n\n{never}{lone}"),
             &[("diamond", "start()"), ("chain", "c1()")],
         );
@@ -474,34 +474,35 @@ mod kink_tier {
             .unwrap();
         assert_eq!(
             (
-                &rule["argument_check"]["standing"],
-                &rule["argument_check"]["connection"]["status"]
+                &rule["waiver_check"]["standing"],
+                &rule["waiver_check"]["connection"]["status"]
             ),
             (&json!("connected"), &json!("holds")),
             "{rule:#}"
         );
         assert_eq!(
-            rule["argument_check"]["evidence"]["status"], "vacuous",
+            rule["waiver_check"]["evidence"]["status"], "vacuous",
             "{rule:#}"
         );
         let by = window(&document, &window_id(&["j", "lone"]));
         assert_eq!(
-            (&by["argued_by"], &by["argument_check"]),
-            (&json!("rule:WIN.lone"), &rule["argument_check"]),
+            (&by["waived_by"], &by["waiver_check"]),
+            (&json!("rule:WIN.lone"), &rule["waiver_check"]),
             "{by:#}"
         );
 
         let manifest = corpus(
             "window-invariant",
             &format!(
-                "[coverage]\ndepth = 3\n\n{invariant}[[coverage.argued]]\nitem = \"{j_c1}\"\n\
-                 argument = \"no program ends a diamond before a chain\"\ninvariant = \"i\"\n"
+                "[coverage]\ndepth = 3\n\n{invariant}[[waiver]]\ncheck = \"obligation\"\n\
+                 item = \"{j_c1}\"\ncites = \"the fixture\"\n\
+                 reason = \"no program ends a diamond before a chain\"\ninvariant = \"i\"\n"
             ),
             &[("diamond", "start()"), ("chain", "c1()")],
         );
         let (refused, status) = run(&manifest, &CoverageOptions::default());
         assert_eq!(status, EXIT_UNASKED, "{refused:#}");
-        assert_eq!(refused["spec"]["reason"], "argued-invariant-unsupported");
+        assert_eq!(refused["spec"]["reason"], "waiver-invariant-unsupported");
         let detail = refused["spec"]["detail"].as_str().unwrap();
         assert!(
             detail.contains(&format!("`{j_c1}` (rule_windows)")),

@@ -5,8 +5,8 @@
 #   holds          the proposition holds
 #   does-not-hold  it does not
 #   inconclusive   whether it holds is not decided (a clock, a bound, an undecided step)
-#   waived         it does not hold, and a waiver the author wrote covers it ([[spec.gap]], an
-#                  argued item, an expected difference)
+#   waived         it does not hold, and a waiver the author wrote covers it ([[waiver]] of an
+#                  expectation, an obligation or a view)
 #
 # A word under `not_run` is no determination: the check did not run, and the word's number is
 # the exit status it gives under every stake.
@@ -35,8 +35,8 @@ oracle = "the ruling (the case document's [expect], or [expect_for.<definition>]
 member = "programs[].expectation.verdict"
 stake = { coverage = "asserted", run = "measured", query = "measured", check = "measured" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
-note = "A waiver whose check holds has lapsed: `expectation.gap.finding` `gap-closed` exits 1."
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
+note = "A waiver whose check holds has lapsed: `expectation.waiver.outcome` `lapsed` exits 1."
 
 [[check]]
 name = "rejection-statement"
@@ -45,7 +45,7 @@ oracle = "the case's `expect = { rejected = STAGE }`"
 member = "programs[].expectation.verdict (with programs[].class)"
 stake = { coverage = "asserted" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 note = "The class says what admission did (`rejected`, `accepted`); the expectation's verdict decides the check."
 
 [[check]]
@@ -88,7 +88,7 @@ oracle = "the mutation's `expect`"
 member = "mutations[].expectation.verdict"
 stake = { run = "asserted" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 
 [[check]]
 name = "obligation"
@@ -97,9 +97,9 @@ oracle = "the definition's obligations (rules, requirements, syntax, paths, wind
 member = "families.<family>.items[].status"
 stake = { coverage = "measured" }
 rename = false
-words = { fired = "holds", matched = "holds", covered = "holds", reached = "holds", unmatched = "does-not-hold", open = "does-not-hold", unreached = "does-not-hold", undecided = "inconclusive", argued = "waived" }
+words = { fired = "holds", matched = "holds", covered = "holds", reached = "holds", unmatched = "does-not-hold", open = "does-not-hold", unreached = "does-not-hold", undecided = "inconclusive", waived = "waived" }
 not_run = { out-of-scope = 0, claim-helper = 0, invariant = 0, declared-end = 0, no-coverage-signal = 0 }
-note = "matched: matched, not fired. argued: waived by [[coverage.argued]], whose argument is its own check. A not-run word here is no obligation."
+note = "matched: matched, not fired. waived: waived by [[waiver]] check = \"obligation\", whose reason is its own check (waiver-argument). A not-run word here is no obligation."
 
 [[check]]
 name = "flip"
@@ -108,20 +108,20 @@ oracle = "the specification's baseline run"
 member = "families.flips.items[].status"
 stake = { coverage = "measured" }
 rename = false
-words = { distinguished = "does-not-hold", undistinguished = "holds", equivalent = "holds", unreached = "holds", unknown = "inconclusive" }
+words = { distinguished = "does-not-hold", undistinguished = "holds", equivalent = "holds", unreached = "holds", unknown = "inconclusive", waived = "waived" }
 not_run = { refused = 0 }
 note = "A flip whose search ended in an error (`kink_status` `error`: a corpus error, a failed run, an unwritten record) exits 2. A refused flip is a disagreement between the flips' generator and an admission, not a fault of the corpus."
 
 [[check]]
-name = "argument"
-proposition = "an argued obligation's argument holds on the runs (connection and evidence)"
-oracle = "the argument's invariant"
-member = "argument_check.standing"
+name = "waiver-argument"
+proposition = "a waived obligation's reason holds on the runs (connection and evidence)"
+oracle = "the reason's invariant"
+member = "waiver_check.standing"
 stake = { coverage = "asserted" }
 rename = false
 words = { checked-on-runs = "holds", connected = "holds", unchecked = "inconclusive" }
 not_run = { text = 0 }
-note = "connected: holds with vacuous evidence. text: the argument rests on its text, and nothing checks it. A refuted argument (summary.failed_arguments) does not hold, and a needless one (summary.needless_arguments) is a lapsed waiver: each exits 1."
+note = "connected: holds with vacuous evidence. text: the reason rests on its text, and nothing checks it. A failed waiver (summary.failed_waivers: its connection, its evidence or, under [citations] form = \"kk\", its citation) does not hold, and a lapsed one (summary.lapsed_waivers) is a waiver that accepts nothing: each exits 1."
 
 [[check]]
 name = "pattern"
@@ -141,7 +141,7 @@ oracle = "the pattern's `expect`"
 member = "obligations[].expectation.verdict"
 stake = { query = "asserted" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 
 [[check]]
 name = "claim"
@@ -150,8 +150,8 @@ oracle = "the pattern's `programs`"
 member = "rows[].claim"
 stake = { query = "asserted" }
 rename = true
-words = { confirmed = "holds", refuted = "does-not-hold", unconfirmed = "inconclusive" }
-note = "Today only `refuted` moves the status (1): an unconfirmed claim's row is the pattern check's, whose `unknown` exits 3."
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
+note = "Today only `does-not-hold` moves the status (1): an inconclusive claim's row is the pattern check's, whose `unknown` exits 3."
 
 [[check]]
 name = "view"
@@ -162,7 +162,7 @@ stake = { compare = "asserted" }
 rename = false
 words = { equal = "holds", different = "does-not-hold", could-not-apply = "does-not-hold", pending = "inconclusive", improved = "holds", stayed = "holds", regressed = "does-not-hold" }
 not_run = { measured = 0 }
-note = "Statuses are compare's own (compare/rows.rs `row_statuses`), not yet derived from this table. could-not-apply: the implementation declines the case. agree-up-to holds up to the horizon: status 0 where the definition bounds it, 3 where the implementation does. pending: no oracle yet, required views exit 0. regressed does not hold beyond max_regression, else holds. measured: a host-dependent metric, reported. not-compared exits by its reason: outside-domain and rejected-before-run 0; omitted, left-out, compared-nothing, unreadable, snapshot-unreadable, metric-unstated, no-finished-end 2; several-ends, several-paths, observed-nothing, domain-undecided, undecided, no-end 3. An expected difference ([[implementation.difference]]) waives a different verdict; difference-gone is a lapsed waiver (1)."
+note = "Statuses are compare's own (compare/rows.rs `row_statuses`), not yet derived from this table. could-not-apply: the implementation declines the case. agree-up-to holds up to the horizon: status 0 where the definition bounds it, 3 where the implementation does. pending: no oracle yet, required views exit 0. regressed does not hold beyond max_regression, else holds. measured: a host-dependent metric, reported. not-compared exits by its reason: outside-domain and rejected-before-run 0; omitted, left-out, compared-nothing, unreadable, snapshot-unreadable, metric-unstated, no-finished-end 2; several-ends, several-paths, observed-nothing, domain-undecided, undecided, no-end 3. A view waiver ([[waiver]] check = \"view\") waives a different verdict (waiver.outcome waived); an equal verdict makes it lapsed (1), any other not-waived (the view's own status)."
 
 [[check]]
 name = "pair"
@@ -171,7 +171,7 @@ oracle = "none: the relation is symmetric"
 member = "rows[].pairs[].verdict"
 stake = { compare = "asserted" }
 rename = true
-words = { agree = "holds", disagree = "does-not-hold" }
+words = { holds = "holds", does-not-hold = "does-not-hold" }
 note = "Statuses are compare's own (compare/rows.rs). both-differ-from-definition holds between the two, and both do not hold against the specification. Landing 7 replaces pairs by a relation across subjects."
 
 [[check]]

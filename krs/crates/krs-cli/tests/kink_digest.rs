@@ -166,7 +166,7 @@ impl Package {
             serde_json::json!([{"class": "normal", "head": null}]),
             "{program:#}"
         );
-        assert_eq!(program["expectation"]["verdict"], "met", "{program:#}");
+        assert_eq!(program["expectation"]["verdict"], "holds", "{program:#}");
         let definition = self.read("kink/definition.k");
         assert!(
             definition.contains("hook(KRYPTO.sha256raw)"),

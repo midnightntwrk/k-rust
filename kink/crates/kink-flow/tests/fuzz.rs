@@ -2011,7 +2011,7 @@ note = "narrows the pattern to a nonzero second argument"
             assert_eq!(strict["spec"]["has_data"], false, "{name}");
             let mut names = findings
                 .iter()
-                .filter(|f| f["side"] == "baseline")
+                .filter(|f| f["subject"] == "baseline")
                 .map(|f| f["name"].as_str().unwrap().to_owned())
                 .collect::<Vec<_>>();
             names.sort();
@@ -3048,7 +3048,7 @@ endmodule
         );
         let confirmation = &confirmed["attempts"][0]["confirmation"];
         assert_eq!(confirmation["confirmed"], true, "{confirmation:#}");
-        assert_eq!(confirmation["status"], "confirmed");
+        assert_eq!(confirmation["status"], "holds");
         assert_eq!(confirmation["answer"], "hit");
         assert_eq!(document["assumed"], Value::Array(Vec::new()));
         assert!(
@@ -3097,7 +3097,7 @@ endmodule
             .iter()
             .find(|row| row["program"] == id.as_str())
             .unwrap_or_else(|| panic!("{answers:#}"));
-        assert_eq!(row["claim"], "confirmed", "{row:#}");
+        assert_eq!(row["claim"], "holds", "{row:#}");
     }
 
     /// Final review ux S6 (FZ-ENGINE-R4): `run-holes` has 10 assignments (X in 0..=9), none of

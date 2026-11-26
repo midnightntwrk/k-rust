@@ -1725,7 +1725,7 @@ mod tests {
             &difference,
         );
         assert_eq!(
-            slots["whole-term"]["sides"],
+            slots["whole-term"]["subjects"],
             json!({
                 "baseline": {"final_configurations": 1},
                 "mutant": {"final_configurations": 1, "complete": false},
@@ -1798,7 +1798,7 @@ mod tests {
             &record.difference,
         );
         assert_eq!(
-            slots["whole-term"]["sides"],
+            slots["whole-term"]["subjects"],
             json!({
                 "baseline": {"final_configurations": 1},
                 "mutant": {"final_configurations": 1},
@@ -1932,7 +1932,7 @@ mod tests {
             &document,
         );
         assert_eq!(
-            slots["whole-term"]["sides"],
+            slots["whole-term"]["subjects"],
             json!({
                 "baseline": {"final_configurations": 2},
                 "mutant": {"final_configurations": 1, "complete": false},

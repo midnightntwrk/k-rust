@@ -169,7 +169,6 @@ fn kink_run(dir: &Path, only: &str) -> Value {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
-        legacy_lock: None,
         only: vec![only.to_owned()],
         cache: Some(dir.join("cache")),
         compile_workers: None,
@@ -468,7 +467,7 @@ endmodule
         // explored, so its side is not complete.
         let whole = &executed["slots"]["whole-term"];
         assert_eq!(whole["outcome"], "distinguish", "{executed:#}");
-        assert_eq!(whole["sides"]["mutant"]["complete"], false, "{executed:#}");
+        assert_eq!(whole["subjects"]["mutant"]["complete"], false, "{executed:#}");
         assert_eq!(executed["difference"]["outside"], "mutant", "{executed:#}");
         assert_eq!(
             executed["difference"]["mutant"]["complete"], false,
@@ -569,7 +568,7 @@ endmodule
                 let answer = kink_query(dir, pattern, "witness");
                 assert_eq!(
                     (&answer["answer"], &answer["claim"]),
-                    (&json!("hit"), &json!("confirmed")),
+                    (&json!("hit"), &json!("holds")),
                     "{pattern} at {at} on {witness}: {answer:#}"
                 );
             }
@@ -1109,7 +1108,7 @@ endmodule
         assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
         assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
         assert_eq!(
-            slots["whole-term"]["sides"]["baseline"],
+            slots["whole-term"]["subjects"]["baseline"],
             json!({"final_configurations": 1}),
             "{slots:#}"
         );
@@ -1211,7 +1210,7 @@ endmodule
         assert_eq!(one["exit-stop"], json!({"outcome": "agree"}), "{one:#}");
         assert_eq!(one["whole-term"]["outcome"], "distinguish", "{one:#}");
         assert_eq!(
-            one["whole-term"]["sides"]["baseline"],
+            one["whole-term"]["subjects"]["baseline"],
             json!({"final_configurations": 2}),
             "{one:#}"
         );
@@ -1227,12 +1226,12 @@ endmodule
         assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
         assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
         assert_eq!(
-            slots["whole-term"]["sides"]["baseline"],
+            slots["whole-term"]["subjects"]["baseline"],
             json!({"final_configurations": 2}),
             "{slots:#}"
         );
         assert_eq!(
-            slots["whole-term"]["sides"]["mutant"]["final_configurations"], 2,
+            slots["whole-term"]["subjects"]["mutant"]["final_configurations"], 2,
             "{slots:#}"
         );
     }

@@ -269,58 +269,77 @@ fn a_run_refused_before_its_lock_names_the_lock_it_left_unwritten() {
     assert_eq!(fs::read_to_string(&lock).unwrap(), "# kept\n");
 }
 
-/// A lock that does not decode refuses the run before admission: not TOML, another schema or
-/// document, a repeated id, or a killer that is not a string. Exit 2, `lock.outcome` refused, the
+/// A lock that does not decode refuses the run before admission, with or without `--locked`: not
+/// TOML, another schema, a `version` at its top or in its `[run]` section (a record kink no
+/// longer reads), a `document` at its top (one command's rendering as the whole file), a
+/// repeated id, or a killer that is not a string. Exit 2, `lock.outcome` refused, the
 /// rendering's `[lock]` section, no row, and the file is left as it was.
 #[test]
 fn an_unreadable_lock_refuses_the_run() {
     let manifest = calc("unreadable", &CALC);
     let lock = lock_of(&manifest);
-    let header = "schema = \"kink-flow-verdicts\"\ndocument = \"run\"\n";
-    for (text, what) in [
+    let header = "schema = \"kink-flow-verdicts\"\n\n[run]\n";
+    let versioned = "it names `version`, which a lock no longer states (delete the line)";
+    let cases = [
         ("<<<<<<< HEAD\nkiller = \"t1\"\n", "is not TOML"),
-        (
-            "schema = \"kink-flow-run\"\ndocument = \"run\"\n",
-            "its schema is not",
-        ),
-        (
-            "schema = \"kink-flow-verdicts\"\ndocument = \"results\"\n",
-            "whose document is \"results\", not \"run\"",
-        ),
+        ("schema = \"kink-flow-run\"\n", "its schema is not"),
         (
             "schema = \"kink-flow-verdicts\"\nrun = 3\n",
             "its run is not a table",
         ),
         (
-            "schema = \"kink-flow-verdicts\"\n[ run ]\nversion = 25\n",
+            "schema = \"kink-flow-verdicts\"\n[ run ]\nprofile = \"no-z3\"\n",
             "its run section does not begin with a line `[run]`",
         ),
         (
-            &format!("{header}\n[[mutation]]\nid = \"no-mul\"\n\n[[mutation]]\nid = \"no-mul\"\n"),
+            &format!("{header}version = 29\nprofile = \"no-z3\"\n"),
+            versioned,
+        ),
+        (
+            "schema = \"kink-flow-verdicts\"\nversion = 23\ndocument = \"run\"\n\n[[mutation]]\nid \
+             = \"add-becomes-sub\"\nstatus = \"killed\"\nkiller = \"add\"\n",
+            versioned,
+        ),
+        (
+            "schema = \"kink-flow-verdicts\"\ndocument = \"run\"\n\n[[mutation]]\nid = \
+             \"add-becomes-sub\"\nstatus = \"killed\"\nkiller = \"add\"\n",
+            "it names a `document` at its top, a layout kink no longer reads",
+        ),
+        (
+            &format!(
+                "{header}\n[[run.mutation]]\nid = \"no-mul\"\n\n[[run.mutation]]\nid = \"no-mul\"\n"
+            ),
             "the mutation \"no-mul\" is listed twice",
         ),
         (
-            &format!("{header}\n[[mutation]]\nid = \"no-mul\"\nkiller = 3\n"),
+            &format!("{header}\n[[run.mutation]]\nid = \"no-mul\"\nkiller = 3\n"),
             "the killer of \"no-mul\" is not a string",
         ),
-    ] {
+    ];
+    for ((text, what), locked) in cases
+        .into_iter()
+        .flat_map(|case| [(case, false), (case, true)])
+    {
         fs::write(&lock, text).unwrap();
         let (document, status) = run_mode(
             &manifest,
             &manifest.with_file_name("MUTATIONS.toml"),
-            &options(Some(&lock)),
+            &RunOptions {
+                locked,
+                ..options(Some(&lock))
+            },
             RunMode::Search,
         );
-        assert_eq!(status, EXIT_UNASKED, "{what}: {document:#}");
-        assert_eq!(document["lock"]["outcome"], "refused", "{what}");
+        assert_eq!(status, EXIT_UNASKED, "{what} ({locked}): {document:#}");
+        assert_eq!(document["lock"]["outcome"], "refused", "{what} ({locked})");
         let detail = document["lock"]["detail"].as_str().unwrap();
         assert!(detail.contains(what), "{detail}");
         assert!(
             detail.ends_with("resolve the file, or delete it to start from the search's killers"),
             "{detail}"
         );
-        assert!(document.get("mutations").is_none(), "{what}");
-        assert!(document.get("spec").is_none(), "{what}");
+        assert!(document.get("mutations").is_none(), "{what} ({locked})");
+        assert!(document.get("spec").is_none(), "{what} ({locked})");
         let rendering = verdicts(&document).unwrap();
         assert!(
             rendering.ends_with("\n[run.lock]\noutcome = \"refused\"\n"),
@@ -330,19 +349,19 @@ fn an_unreadable_lock_refuses_the_run() {
     }
 }
 
-/// `Lock::read`: an absent file is an empty record; a version-5 lock (no `killer` lines) records
-/// no killer; only `id` and `killer` decide anything.
+/// `Lock::read`: an absent file is an empty record; a `[run]` section whose rows have no `killer`
+/// lines records no killer; only `id` and `killer` decide anything.
 #[test]
-fn a_version_5_lock_records_no_killer() {
-    let dir = scratch("version-5");
+fn a_section_without_killer_lines_records_no_killer() {
+    let dir = scratch("no-killer");
     let absent = Lock::read(&dir.join("kink.lock")).unwrap();
     assert_eq!((absent.text, absent.rows.len()), (None, 0));
     let path = dir.join("old.lock");
     fs::write(
         &path,
-        "schema = \"kink-flow-verdicts\"\nversion = 5\ndocument = \"run\"\nschedule = \
-         \"first-kill\"\nprofile = \"no-z3\"\n\n[spec]\noutcome = \"admitted\"\n\n[[mutation]]\nid = \
-         \"add-becomes-sub\"\nstatus = \"killed\"\n\n[[mutation]]\nid = \"add-swaps-operands\"\n\
+        "schema = \"kink-flow-verdicts\"\n\n[run]\nschedule = \"first-kill\"\nprofile = \
+         \"no-z3\"\n\n[run.spec]\noutcome = \"admitted\"\n\n[[run.mutation]]\nid = \
+         \"add-becomes-sub\"\nstatus = \"killed\"\n\n[[run.mutation]]\nid = \"add-swaps-operands\"\n\
          status = \"survived\"\n",
     )
     .unwrap();
@@ -354,54 +373,6 @@ fn a_version_5_lock_records_no_killer() {
 
 mod kink_tier {
     use super::*;
-
-    /// A lock written while the rendering named its version (`version = N` in the section's
-    /// header) is current under `--locked` when its verdicts are, with and without `--only`, and
-    /// is left as it is; a run without `--locked` rewrites it without the line.
-    #[test]
-    #[ignore = "kink"]
-    fn a_section_that_still_names_a_version_is_current_under_locked() {
-        let manifest = calc("versioned", &CALC);
-        let first = locked_run(&manifest);
-        assert_eq!(first["lock"]["status"], "created", "{:#}", first["lock"]);
-        let lock = lock_of(&manifest);
-        let written = fs::read_to_string(&lock).unwrap();
-        assert!(!written.contains("\nversion = "), "{written}");
-        let at = written.find("\n[run]\n").expect("a run section");
-        let profile = at + written[at..].find("\nprofile = ").expect("a profile line") + 1;
-        let versioned = format!(
-            "{}version = 29\n{}",
-            &written[..profile],
-            &written[profile..]
-        );
-        fs::write(&lock, &versioned).unwrap();
-        for only in [Vec::new(), vec!["add-becomes-sub".to_owned()]] {
-            let (document, ok) = run_as(
-                &manifest,
-                "MUTATIONS.toml",
-                &RunOptions {
-                    locked: true,
-                    only: only.clone(),
-                    ..options(Some(&lock))
-                },
-                RunMode::Search,
-            );
-            assert!(ok, "{only:?}: {document:#}");
-            assert_eq!(
-                document["lock"]["status"], "unchanged",
-                "{only:?}: {:#}",
-                document["lock"]
-            );
-            assert_eq!(fs::read_to_string(&lock).unwrap(), versioned, "{only:?}");
-        }
-        let rewritten = locked_run(&manifest);
-        assert_eq!(
-            rewritten["lock"]["status"], "written",
-            "{:#}",
-            rewritten["lock"]
-        );
-        assert_eq!(fs::read_to_string(&lock).unwrap(), written);
-    }
 
     /// CF-23 §3.3's example inverted: corpus `[nested, inline]` records `nested` as the killer of
     /// `add-becomes-sub`; with `add`, also a killer and first in the search's order, prepended,
@@ -1390,7 +1361,7 @@ mod kink_tier {
             assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
         }
 
-        /// An argued item's evidence run that the clock stops: `rule:unused` is argued by an
+        /// A waived item's evidence run that the clock stops: `rule:unused` is waived by an
         /// invariant false wherever `unused` heads the computation, so its connection holds, and the
         /// evidence of `countdown(20000)`, which steps no rule that can step where `unused` matches, is
         /// vacuous: `connected`. The program's baseline record does not name `time_ms`, so under a
@@ -1424,8 +1395,9 @@ mod kink_tier {
             let mut text = fs::read_to_string(&manifest).unwrap();
             text.push_str(
                 "\n[[coverage.invariant]]\nname = \"no-unused\"\nfunction = \"noUnused\"\ncells = \
-             [\"k\"]\n\n[[coverage.argued]]\nitem = \"rule:LOOP.unused\"\nargument = \"no \
-             program writes unused\"\ninvariant = \"no-unused\"\n",
+             [\"k\"]\n\n[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:LOOP.unused\"\n\
+             cites = \"the fixture\"\nreason = \"no program writes unused\"\n\
+             invariant = \"no-unused\"\n",
             );
             fs::write(&manifest, text).unwrap();
             let lock = manifest.with_file_name("kink.lock");
@@ -1435,7 +1407,7 @@ mod kink_tier {
                 .unwrap()
                 .iter()
                 .find(|item| item["id"] == "rule:LOOP.unused")
-                .unwrap()["argument_check"]
+                .unwrap()["waiver_check"]
                 .clone();
             assert_eq!(
                 (&unused["standing"], &unused["evidence"]["clock_stopped"]),
@@ -1469,11 +1441,11 @@ mod kink_tier {
             assert_eq!(status, EXIT_UNANSWERED, "{:#}", locked["lock"]);
             assert_eq!(
                 locked["lock"]["kept"],
-                json!([{"argument": "rule:LOOP.unused", "recorded": "connected", "now": "unchecked"}])
+                json!([{"waiver": "rule:LOOP.unused", "recorded": "connected", "now": "unchecked"}])
             );
             assert_eq!(
                 locked["lock"]["clock_stopped"],
-                json!([{"program": "long", "run": "evidence", "argument": "rule:LOOP.unused"}])
+                json!([{"program": "long", "run": "evidence", "waiver": "rule:LOOP.unused"}])
             );
             assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
             let (kept, _) = coverage(&manifest, false);

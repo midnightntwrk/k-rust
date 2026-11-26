@@ -589,7 +589,6 @@ fn search(manifest: &Path) -> Value {
         &FlowManifest::read(manifest).unwrap(),
         &MutationList::read(&manifest.with_file_name("MUTATIONS.toml")).unwrap(),
         &SearchOptions {
-            legacy_lock: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
@@ -621,7 +620,7 @@ fn entry(document: &Value) -> (Value, Value, Value, Value, Value, Value, Value) 
         executed["outcome"].clone(),
         executed["slots"]["exit-stop"]["outcome"].clone(),
         executed["slots"]["whole-term"]["outcome"].clone(),
-        executed["slots"]["whole-term"]["sides"].clone(),
+        executed["slots"]["whole-term"]["subjects"].clone(),
         executed["cached"].clone(),
     )
 }

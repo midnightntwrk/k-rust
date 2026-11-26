@@ -517,7 +517,7 @@ fn known_keys(table: &Table, prefix: &str, known: &[&str]) -> Result<(), Manifes
     match table.keys().find(|key| !known.contains(&key.as_str())) {
         Some(key) => Err(ManifestError::new(
             join(prefix, key),
-            crate::manifest::unknown_key(known),
+            crate::manifest::refused_key("MUTATIONS.toml", &join(prefix, key), known),
         )),
         None => Ok(()),
     }

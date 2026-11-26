@@ -662,7 +662,7 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     assert_eq!(obligations(&document), chain_obligations());
     assert_eq!(
         obligation(&document, "alarm-then-four")["expectation"]["verdict"],
-        "met"
+        "holds"
     );
 
     // The witness: the last step at the top level, every variable once, and each step.
@@ -1196,7 +1196,7 @@ fn the_initial_and_the_final_states_count() {
     assert_eq!(status, UNREACHED_STATUS, "{document:#}");
     let start = row(&document, "countdown-starts", "countdown");
     assert_eq!(start["answer"], "hit");
-    assert_eq!(start["claim"], "confirmed");
+    assert_eq!(start["claim"], "holds");
     assert_eq!(start["witness"]["depth"], 0);
     assert_eq!(start["witness"]["rules"], json!([]));
     // countdown(3) => countdown(2) => countdown(1) => countdown(0) => 0: only the final state.
@@ -2209,7 +2209,7 @@ fn the_first_query_records_one_witness_per_pattern() {
     assert_eq!(obligations(&document), first, "{document:#}");
     assert_eq!(
         obligation(&document, "result-ninety-nine")["expectation"]["verdict"],
-        "met"
+        "holds"
     );
     assert_eq!(
         obligation(&document, "above-five")["witness_change"],
@@ -2231,7 +2231,7 @@ fn the_first_query_records_one_witness_per_pattern() {
             ("result-three", "A", "hit"),
         ])
     );
-    assert_eq!(row(&document, "result-three", "A")["claim"], "confirmed");
+    assert_eq!(row(&document, "result-three", "A")["claim"], "holds");
     assert_eq!(document["lock"]["status"], "created", "{document:#}");
     assert_eq!(locked_rows(&dir), first);
     let text = fs::read_to_string(dir.join("kink.lock")).unwrap();
@@ -2355,7 +2355,7 @@ fn an_expected_no_is_unmet_on_a_hit_and_only_leaves_the_lock_unwritten() {
     let seven = obligation(&document, "seven");
     assert_eq!(seven["status"], "hit");
     assert_eq!(seven["witness"], "B");
-    assert_eq!(seven["expectation"]["verdict"], "unmet", "{seven:#}");
+    assert_eq!(seven["expectation"]["verdict"], "does-not-hold", "{seven:#}");
     assert_eq!(
         kink_flow::report::expectation_lines(&document),
         vec!["pattern seven: expected no, but B's run reaches a state that matches the pattern"]
@@ -2560,7 +2560,7 @@ fn a_refuted_claim_is_explained_by_the_parts_of_its_pattern() {
 
     // A confirmed claim, the rows of the walk and an obligation with a witness: no explanation.
     let confirmed = row(&document, "low-write", "boot");
-    assert_eq!(confirmed["claim"], "confirmed");
+    assert_eq!(confirmed["claim"], "holds");
     assert!(confirmed["explain"].is_null(), "{confirmed:#}");
     assert!(obligation(&document, "low-write")["explain"].is_null());
     let walked = row(&document, "request-during-write", "mismatch");
@@ -2640,7 +2640,7 @@ fn an_open_obligation_is_explained_over_the_corpus() {
     // Expected open: met, so not explained.
     let expected = obligation(&document, "seven-two-expected");
     assert_eq!(expected["status"], "open");
-    assert_eq!(expected["expectation"]["verdict"], "met");
+    assert_eq!(expected["expectation"]["verdict"], "holds");
     assert!(expected["explain"].is_null(), "{expected:#}");
 }
 
@@ -3285,7 +3285,7 @@ programs = ["add"]
         let refuted = row(&document, "four", "add");
         assert_eq!(refuted["witness"], Value::Null);
         assert_eq!(refuted["answer"], "no");
-        assert_eq!(refuted["claim"], "refuted");
+        assert_eq!(refuted["claim"], "does-not-hold");
         assert_eq!(refuted["cause"], no_cause());
         assert_eq!(
             document["refuted_claims"],
@@ -3327,7 +3327,7 @@ programs = ["add"]
         let hit = row(&document, "above-two", "add");
         assert_eq!(hit["answer"], "hit");
         assert_eq!(hit["claimed"], true);
-        assert_eq!(hit["claim"], "confirmed");
+        assert_eq!(hit["claim"], "holds");
         assert_eq!(hit["cause"], Value::Null);
         assert_eq!(hit["cached"], false);
         let witness = &hit["witness"];
@@ -3430,7 +3430,7 @@ programs = ["add"]
         );
         let never = row(&document, "never", "start");
         assert_eq!(never["answer"], "unknown");
-        assert_eq!(never["claim"], "unconfirmed");
+        assert_eq!(never["claim"], "inconclusive");
         assert!(
             never["cause"]
                 .as_str()
@@ -3585,7 +3585,7 @@ programs = ["add"]
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
         let partial = row(&document, "g-holds-an-int", "partial");
         assert_eq!(partial["answer"], "unknown", "{partial:#}");
-        assert_eq!(partial["claim"], "unconfirmed");
+        assert_eq!(partial["claim"], "inconclusive");
         assert_eq!(partial["witness"], Value::Null);
         let cause = partial["cause"].as_str().unwrap();
         assert!(
@@ -3949,7 +3949,7 @@ programs = ["add"]
             );
         }
         assert_eq!(row(&edited, "result-three", "add")["answer"], NO);
-        assert_eq!(row(&edited, "result-three", "add")["claim"], "refuted");
+        assert_eq!(row(&edited, "result-three", "add")["claim"], "does-not-hold");
 
         // A comment and blank lines: every cached answer stands.
         let spec = fs::read_to_string(dir.join("calc.k")).unwrap();
@@ -4457,7 +4457,7 @@ fn a_front_end_provides_the_patterns_of_a_krs_entry() {
         ]
     );
     assert_eq!(row(&document, "three", "add")["answer"], "hit");
-    assert_eq!(row(&document, "three", "add")["claim"], "confirmed");
+    assert_eq!(row(&document, "three", "add")["claim"], "holds");
 
     let (document, status) = ask(KrsPatterns::from([(
         "calc-patterns".to_owned(),

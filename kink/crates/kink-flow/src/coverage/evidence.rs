@@ -1,5 +1,5 @@
-//! The evidence of an argued item's invariant on the corpus's runs (module documentation of
-//! [`crate::coverage`], "Argued obligations"): whether the invariant holds at every state of the
+//! The evidence of a waived item's invariant on the corpus's runs (module documentation of
+//! [`crate::coverage`], "Waived obligations"): whether the invariant holds at every state of the
 //! baseline's runs where the item's rule can match ([`evidence`]).
 //!
 //! # Which states
@@ -95,7 +95,7 @@
 //!
 //! # Answers
 //!
-//! For an argued item, over every program:
+//! For a waived item, over every program:
 //! - `fails`: some state read gives `false`; the failure names the program, where (`initial`,
 //!   before the step of a rule, or an `end`), the rule's arrival index or the end's index, and the
 //!   cells read there as KORE, or why they are not known;
@@ -148,7 +148,7 @@ use kink_native::invariant::{
 use kink_patch::payload_digest;
 use serde_json::{Value, json};
 
-use super::ARGUED;
+use super::WAIVED;
 use super::invariants::{CONNECTION_FAILS, FUNCTION_NOT_SHOWN, ResolvedInvariant};
 use crate::admit::{AdmittedSpec, InputSession};
 use crate::digest::ExecutionDigest;
@@ -438,7 +438,7 @@ impl Evaluator<'_> {
     }
 }
 
-/// The rules of an argued item's `S_R`: the labels a run observes them by, and the ids of those
+/// The rules of a waived item's `S_R`: the labels a run observes them by, and the ids of those
 /// that have none.
 #[derive(Clone, Debug, Default)]
 struct Steps {
@@ -446,7 +446,7 @@ struct Steps {
     unlabeled: BTreeSet<String>,
 }
 
-/// What [`evidence`] gives: each argued item's evidence by id, and the summary's
+/// What [`evidence`] gives: each waived item's evidence by id, and the summary's
 /// `invariant_runs`.
 pub(super) struct Evidence {
     pub(super) items: BTreeMap<String, Value>,
@@ -465,7 +465,7 @@ pub(super) struct Context<'c, 'i> {
     pub(super) verify: bool,
 }
 
-/// The evidence of each argued item of the derived document `probe` whose entry names an
+/// The evidence of each waived item of the derived document `probe` whose entry names an
 /// invariant of `resolved`, whose connection (`checks`, by item id) does not fail and whose
 /// function check is not `not-shown` (module documentation): `{status, rules, states, steps,
 /// programs, stepped_by, failure, reason, cached, clock_stopped}` by item id, and
@@ -481,7 +481,7 @@ pub(super) fn evidence(
         Ok(definition) => Some(Arc::clone(definition)),
         Err(_) => None,
     };
-    // Each argued item that rests on an invariant, with its rule's axioms.
+    // Each waived item that rests on an invariant, with its rule's axioms.
     let mut items = BTreeMap::<String, (String, Result<Steps, String>)>::new();
     for entry in &manifest.coverage.argued {
         let Some(invariant) = &entry.invariant else {
@@ -492,7 +492,7 @@ pub(super) fn evidence(
                 .as_array()
                 .into_iter()
                 .flatten()
-                .any(|item| item["id"] == entry.item.as_str() && item["status"] == ARGUED)
+                .any(|item| item["id"] == entry.item.as_str() && item["status"] == WAIVED)
         });
         let check = &checks[entry.item.as_str()];
         let connection = &check["connection"];

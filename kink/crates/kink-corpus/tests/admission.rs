@@ -400,7 +400,7 @@ fn corpus_v1_refuses_symbolic_kore_inputs_at_the_input_gate() {
     let refusal = result.record.refusal.unwrap();
     assert_eq!(
         (&*refusal.stage, &*refusal.reason),
-        ("inputs", "input-gate")
+        ("inputs", "input-refused")
     );
     // The detail names the free variable and no harness format version.
     assert_eq!(
