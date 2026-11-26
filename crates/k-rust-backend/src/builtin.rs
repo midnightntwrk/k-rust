@@ -1249,7 +1249,7 @@ fn evaluate_composed(
     mode: Option<EvaluationMode>,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
-    let _application = choice_sampling::Application::enter(total);
+    let _application = Application::enter(total);
     // The record of the provided hooks this evaluation reads (`crate::provided_hooks`): the
     // entry of the table the dispatch consults, at every exit but the ones that read nothing of
     // its provider beyond its declaration, which pass the result through `exit`. A failure or a
@@ -1692,7 +1692,7 @@ fn evaluate_hook_with_context(
     total: bool,
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
-    let _application = choice_sampling::Application::enter(total);
+    let _application = Application::enter(total);
     crate::stop::check()?;
     // A name the hook table serves is its provider's, before any namespace of the dispatch.
     let hooks = match definition {
@@ -2448,6 +2448,48 @@ fn int_pow(arguments: &[Term]) -> HookResult<BuiltinResult> {
     int_pow_within(arguments, bounded_floor(MAX_INT_RESULT_BITS))
 }
 
+thread_local! {
+    /// Whether the symbol of the innermost hook application under evaluation on this thread is
+    /// declared `total` ([`Application`]).
+    static DECLARED_TOTAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The evaluation of one hook application, whose symbol is declared `total` exactly when `total`
+/// holds, for as long as the value lives: a site inside an evaluator reads the declaration
+/// through [`declared_total`] ([`at_open_point`], and the test-only chooser,
+/// `crate::choice_sampling`) without every evaluator on the way taking it as an argument. The
+/// dispatch of each application enters one ([`evaluate_hook_with_context`], and the composition
+/// around it, [`evaluate_composed`]), so a nested evaluation, a context-free one included, reads
+/// its own application's declaration and never its caller's. Scopes are dropped innermost first,
+/// as local guards are; the guard is not `Send`, since the scope belongs to the thread that
+/// entered it.
+#[must_use = "the declaration holds only while the scope is alive"]
+pub(crate) struct Application {
+    enclosing: bool,
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl Application {
+    pub(crate) fn enter(total: bool) -> Self {
+        Self {
+            enclosing: DECLARED_TOTAL.replace(total),
+            _thread: std::marker::PhantomData,
+        }
+    }
+}
+
+impl Drop for Application {
+    fn drop(&mut self) {
+        DECLARED_TOTAL.set(self.enclosing);
+    }
+}
+
+/// Whether the symbol of the hook application under evaluation on this thread is declared `total`
+/// ([`Application`]); `false` outside one, where no declaration is read.
+pub(crate) fn declared_total() -> bool {
+    DECLARED_TOTAL.get()
+}
+
 /// How a hook's evaluator answers at `point`, an open point of the application whose argument
 /// `at` holds it, where the choice of the point's parameter takes `readings` there
 /// ([`crate::open_point::chosen_reading`]): a run in default mode takes them, records them, and
@@ -2455,7 +2497,44 @@ fn int_pow(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// which leaves the application unevaluated with its definedness unknown); work that must hold
 /// in every reading leaves the application unevaluated with its definedness unknown; a strict
 /// run stops there ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`).
+///
+/// At a symbol the definition declares `total` ([`declared_total`]), where the readings the
+/// choice takes give the application no value (`outcome` is `\bottom`): the declaration states
+/// a value in every model, which excludes those readings. Every reading it leaves gives the
+/// application a value, and krust computes none of theirs here, so what it concludes, a defined
+/// application left unevaluated (`Unspecified` with `defined`), holds under each of them: no
+/// step depends on the parameter there. No reading is taken or recorded, and nothing stops, in
+/// every reading mode and scope; the point is not answered. Where the choice gives a value, or
+/// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
+/// the point is answered as above.
 fn at_open_point(
+    point: crate::open_point::OpenPoint,
+    readings: &[Option<&'static str>],
+    at: &Term,
+    outcome: impl FnOnce() -> Option<BuiltinResult>,
+) -> HookResult<BuiltinResult> {
+    if declared_total() && readings.iter().all(Option::is_some) {
+        // The outcome is a function of the readings alone: computing it takes and records none.
+        let outcome = outcome();
+        if let Some(BuiltinResult::Bottom(_)) = outcome {
+            return Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified {
+                    detail: format!(
+                        "the application is at the open point {point}, declared total: the \
+                         declaration excludes the reading that gives it no value, and the value \
+                         is one the definition does not determine"
+                    ),
+                    defined: true,
+                },
+            ));
+        }
+        return answered_at_open_point(point, readings, at, || outcome);
+    }
+    answered_at_open_point(point, readings, at, outcome)
+}
+
+/// [`at_open_point`] where no declaration excludes the readings taken: the point is answered.
+fn answered_at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[Option<&'static str>],
     at: &Term,
@@ -5323,6 +5402,86 @@ mod tests {
         assert_eq!(
             evaluate_hook("INT.pow", &[int_term(-BigInt::one()), int_term(huge)]),
             Ok(Ok(BuiltinResult::Value(int_term(-BigInt::one()))))
+        );
+    }
+
+    /// At a hook's open point of a symbol declared `total` where the reading the parameter's
+    /// choice takes gives the application no value (`2 ^Int -1`, `2 ^%Int -1 5`, `chrChar(-1)`),
+    /// the declaration excludes that reading ([`at_open_point`]): the application is
+    /// `Unspecified` and defined in a strict and a default-mode run, in work that withholds, and
+    /// outside every scope, taking no reading and stopping nowhere. Where the reading gives a
+    /// value (`1 ^Int -3`, `integer-power`) the point is answered as at a partial symbol. The
+    /// scope nests: an evaluation of another application, one not declared `total`, inside a
+    /// `total` application's scope reads its own declaration, not the enclosing one.
+    #[test]
+    fn a_total_declaration_excludes_a_chosen_reading_without_a_value_in_every_scope() {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        use open_point_scopes::{assert_reads, in_mode};
+        let declared = |total: bool| {
+            move |hook: &str, arguments: &[Term]| {
+                evaluate_hook_with_context(
+                    hook,
+                    arguments,
+                    None,
+                    ResultCollection::undeclared(None),
+                    None,
+                    None,
+                    None,
+                    None,
+                    total,
+                    &mut None,
+                )
+            }
+        };
+        let at_total = declared(true);
+        let int = |value: i64| int_term(BigInt::from(value));
+        let excluded = |result: &HookResult<BuiltinResult>| {
+            matches!(
+                result,
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { defined: true, .. }
+                ))
+            )
+        };
+        for (hook, arguments) in [
+            ("INT.pow", vec![int(2), int(-1)]),
+            ("INT.powmod", vec![int(2), int(-1), int(5)]),
+            ("STRING.chr", vec![int(-1)]),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let result = in_mode(mode, || at_total(hook, &arguments));
+                assert!(
+                    matches!(
+                        &result,
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                defined: true,
+                                ..
+                            }),
+                            readings
+                        )) if readings.is_empty()
+                    ),
+                    "{hook} {mode:?}: {result:?}"
+                );
+            }
+            let withholding = ReadingScope::withholding();
+            assert!(excluded(&at_total(hook, &arguments)), "{hook}: withholding");
+            assert_eq!(withholding.opened(), None, "{hook}: withholding");
+            drop(withholding);
+            assert!(excluded(&at_total(hook, &arguments)), "{hook}: no scope");
+        }
+        assert_reads(
+            OpenPoint::INT_POW_NEGATIVE,
+            "integer-power",
+            &BuiltinResult::Value(int(1)),
+            || at_total("INT.pow", &[int(1), int(-3)]),
+        );
+        let _application = Application::enter(true);
+        assert_reads(
+            OpenPoint::INT_POW_NEGATIVE,
+            "no-value",
+            &BuiltinResult::Bottom(Undefinedness::Stated),
+            || declared(false)("INT.pow", &[int(2), int(-1)]),
         );
     }
 

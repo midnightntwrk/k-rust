@@ -1326,6 +1326,277 @@ fn a_replacement_up_to_the_end_is_the_point_replaceat_end_bound() {
     }
 }
 
+/// Hooked symbols declared `total` at the hooks' points, beside [`PRELUDE`]'s and [`SCALARS`]'
+/// partial ones.
+const TOTALS: &str = r#"
+  hooked-symbol totalGet{}(SortList{}, SortInt{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("LIST.get")]
+  hooked-symbol totalSdivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), total{}(), hook{}("MINT.sdiv")]
+  hooked-symbol totalSremMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), total{}(), hook{}("MINT.srem")]
+  hooked-symbol totalPow{}(SortInt{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("INT.pow")]
+  hooked-symbol totalPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("INT.powmod")]
+  hooked-symbol totalRoundFloat{}(SortFloat{}, SortInt{}, SortInt{}) : SortFloat{}
+    [function{}(), total{}(), hook{}("FLOAT.round")]
+  hooked-symbol totalSetChoice{}(SortSet{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("SET.choice")]
+  hooked-symbol totalMapChoice{}(SortMap{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("MAP.choice")]
+  hooked-symbol totalChrChar{}(SortInt{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.chr")]
+  hooked-symbol totalOrdChar{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.ord")]
+  hooked-symbol totalReplaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
+    [function{}(), total{}(), hook{}("BYTES.replaceAt")]
+"#;
+
+/// The definition of [`PRELUDE`], [`SCALARS`], [`TOTALS`] and `go() => wrap(application)`.
+fn totals_definition(wrap: &str, application: &str) -> BackendDefinition {
+    definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{}",
+        go("go{}()", wrap, application)
+    ))
+}
+
+/// The run of `definition` from `go()` in reading mode `mode` and evaluation mode `evaluation`.
+fn run_in(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+    evaluation: EvaluationMode,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    execute(
+        definition,
+        Pattern {
+            term: internal_term(definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            evaluation,
+            ..ExecutionOptions::default()
+        },
+    )
+}
+
+/// The `\ceil` of `source` simplified in evaluation mode `evaluation`, outside any reading scope.
+fn definedness(
+    definition: &BackendDefinition,
+    source: &str,
+    evaluation: EvaluationMode,
+) -> Predicate {
+    let predicate = Predicate::Ceil(internal_term(definition, source));
+    k_rust_backend::evaluation::with_evaluation(evaluation, || {
+        crate::support::unstopped::simplify_predicate_with_solver(
+            definition,
+            &predicate,
+            &[],
+            k_rust_backend::simplify::SimplificationOptions::default(),
+            &k_rust_backend::smt::NoSolver,
+        )
+        .expect("the definedness simplifies")
+    })
+}
+
+/// `application`, at a hook's open point whose parameter's choice gives it no value, of a symbol
+/// declared `total`: the declaration excludes that reading, so the application is a defined
+/// value left unevaluated. In both reading modes and both evaluation modes the step applies and
+/// its successor `wrap(application)` is stuck, with no stop and no reading; its `\ceil` is
+/// `\top` in both evaluation modes.
+fn assert_excluded_at_total(wrap: &str, application: &str) {
+    let definition = totals_definition(wrap, application);
+    let successor = internal_term(&definition, &format!("{wrap}{{}}({application})"));
+    for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        for mode in MODES {
+            let result = run_in(&definition, mode, evaluation);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!(
+                    "{application} {mode:?} {evaluation:?}: {:#?}",
+                    summary(&result)
+                );
+            };
+            assert_eq!(
+                leaf.pattern.term,
+                successor,
+                "{application} {mode:?} {evaluation:?}: {:#?}",
+                summary(&result)
+            );
+            assert!(
+                matches!(leaf.halt_reason, HaltReason::Stuck),
+                "{application} {mode:?} {evaluation:?}: {:#?}",
+                summary(&result)
+            );
+            assert!(
+                leaf.readings().is_empty(),
+                "{application} {mode:?} {evaluation:?}: {:#?}",
+                summary(&result)
+            );
+        }
+        assert_eq!(
+            definedness(&definition, application, evaluation),
+            Predicate::True,
+            "{application} {evaluation:?}"
+        );
+    }
+}
+
+/// At every hook's open point whose parameter's choice gives the application no value, a symbol
+/// declared `total` states a value in every model, which excludes that reading: the application
+/// is a defined value left unevaluated, with no stop in a strict run, no reading in a
+/// default-mode run, and the same in `Proof` and `Execution`. The same applications at the
+/// partial symbols are the points as before: a strict run stops before the step, a default-mode
+/// run takes the choice's reading and records it.
+#[test]
+fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
+    let pair = list(&[1, 2]);
+    let one = r#"\dv{SortFloat{}}("1.0")"#;
+    let quotient = format!("{}, {}", mint("7p8"), mint("0p8"));
+    let ab = r#"\dv{SortString{}}("ab")"#;
+    // (wrap, the application at the total symbol, at the partial one, the point, the reading
+    // the partial symbol's run records)
+    let cases: [(&str, String, String, OpenPoint, &str); 9] = [
+        (
+            "doneK",
+            format!("totalGet{{}}({pair}, {})", int(2)),
+            format!("get{{}}({pair}, {})", int(2)),
+            OpenPoint::LIST_OFF_RANGE,
+            "no-value",
+        ),
+        (
+            "doneM",
+            format!("totalSdivMInt{{}}({quotient})"),
+            format!("sdivMInt{{}}({quotient})"),
+            OpenPoint::MINT_DIVISION_BY_ZERO,
+            "no-value",
+        ),
+        // No reading states a value of `2 ^Int -1`: the policy takes `no-value`.
+        (
+            "doneI",
+            format!("totalPow{{}}({}, {})", int(2), int(-1)),
+            pow(2, -1),
+            OpenPoint::INT_POW_NEGATIVE,
+            "no-value",
+        ),
+        (
+            "doneI",
+            format!("totalPowmod{{}}({}, {}, {})", int(2), int(-1), int(5)),
+            powmod(2, -1, 5),
+            OpenPoint::INT_POWMOD_NEGATIVE,
+            "no-value",
+        ),
+        (
+            "doneF",
+            format!("totalRoundFloat{{}}({one}, {}, {})", int(0), int(11)),
+            format!("roundFloat{{}}({one}, {}, {})", int(0), int(11)),
+            OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
+            "no-value",
+        ),
+        (
+            "doneK",
+            format!("totalSetChoice{{}}({})", set_of(&[])),
+            format!("setChoice{{}}({})", set_of(&[])),
+            OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+            "empty-no-value",
+        ),
+        (
+            "doneK",
+            format!("totalMapChoice{{}}({})", map_of(&[])),
+            format!("mapChoice{{}}({})", map_of(&[])),
+            OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+            "empty-no-value",
+        ),
+        (
+            "doneS",
+            format!("totalChrChar{{}}({})", int(-1)),
+            format!("chrChar{{}}({})", int(-1)),
+            OpenPoint::CHR_ORD_OFF_RANGE,
+            "no-value",
+        ),
+        (
+            "doneI",
+            format!("totalOrdChar{{}}({ab})"),
+            format!("ordChar{{}}({ab})"),
+            OpenPoint::CHR_ORD_OFF_RANGE,
+            "no-value",
+        ),
+    ];
+    let declarations = format!("{SCALARS}\n{TOTALS}");
+    for (wrap, total, partial, point, reading) in cases {
+        assert_excluded_at_total(wrap, &total);
+        assert_reads_beside(&declarations, wrap, &partial, point, reading, Pick::NoValue);
+    }
+}
+
+/// At a symbol declared `total` where the reading the parameter's choice takes gives the
+/// application a value, the declaration excludes no reading that is read, and the point is
+/// answered as at a partial symbol, except that the step applies first, its result defined
+/// under every reading: a strict run stops at the point when it simplifies the step's result,
+/// the application left as written, taking no reading; a default-mode run takes the reading,
+/// records it, and gives its value. So `1 ^Int -3` (`integer-power`), `7p8 %sMInt 0p8`
+/// (`modulus-dividend`) and `replaceAtBytes(abc, 1, xy)` (`description`) at total symbols, as
+/// `Bytes2Int(.Bytes, E, S)` (`zero`) at the library's total `Bytes2Int`
+/// (`bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty`).
+#[test]
+fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
+    for (wrap, application, point, reading, value) in [
+        (
+            "doneI",
+            format!("totalPow{{}}({}, {})", int(1), int(-3)),
+            OpenPoint::INT_POW_NEGATIVE,
+            "integer-power",
+            int(1),
+        ),
+        (
+            "doneM",
+            format!("totalSremMInt{{}}({}, {})", mint("7p8"), mint("0p8")),
+            OpenPoint::MINT_DIVISION_BY_ZERO,
+            "modulus-dividend",
+            mint("7p8"),
+        ),
+        (
+            "doneB",
+            format!(
+                "totalReplaceAtBytes{{}}({}, {}, {})",
+                bytes("abc"),
+                int(1),
+                bytes("xy")
+            ),
+            OpenPoint::REPLACEAT_END_BOUND,
+            "description",
+            bytes("axy"),
+        ),
+    ] {
+        let definition = totals_definition(wrap, &application);
+        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        assert_eq!(
+            strict_leaves(&result),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("{wrap}{{}}({application})"))
+                ),
+                vec![],
+                Some(point)
+            )],
+            "{application}: strict"
+        );
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("{wrap}{{}}({value})"))
+                ),
+                vec![(point.parameter, reading)],
+                None
+            )],
+            "{application}: default"
+        );
+    }
+}
+
 /// The regions of `replaceAtBytes` whose entries are unsettled and have no row in KCore's
 /// registry, kk:t447-replaceat-memset-negative-start (`replaceAtBytes(abc, -1, xy)`) and
 /// kk:t448-replaceat-empty-off-range (`replaceAtBytes(abc, -1, "")`, `replaceAtBytes(abc, 4, "")`),

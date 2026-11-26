@@ -54,8 +54,8 @@ pub(super) fn evaluate(
         "STRING.base2string" => base_to_string(arguments),
         "STRING.string2int" => string_to_int(arguments),
         "STRING.int2string" => int_to_string(arguments),
-        "STRING.chr" => chr(arguments, declaration.total),
-        "STRING.ord" => ord(arguments, declaration.total),
+        "STRING.chr" => chr(arguments),
+        "STRING.ord" => ord(arguments),
         "STRING.token2string" => token_to_string(arguments),
         "STRING.string2token" => string_to_token(arguments, declaration),
         _ => Ok(BuiltinResult::Unsupported(
@@ -497,23 +497,10 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// point (`at`): the open point chr-ord-off-range (kk:t174-chr-off-range). Neither is `total`
 /// in K's text, and there the text states neither a value nor that there is none; the reading
 /// `no-value` gives none, which a default-mode run takes and records
-/// (`super::absent_at_open_point`).
-///
-/// At a symbol a definition declares `total` (`total`), the declaration states a value in every
-/// model, which excludes `no-value`; every reading it leaves (`some-value`, `rest`) gives a value
-/// no sentence names, so no step depends on the parameter there: the application is a defined
-/// value left unevaluated, and no reading is taken.
-fn off_the_characters(at: &Term, total: bool) -> HookResult<BuiltinResult> {
-    if total {
-        return Ok(BuiltinResult::Unsupported(
-            UnsupportedHookReason::Unspecified {
-                detail: "chrChar or ordChar off the code points, declared total: a value the \
-                         definition does not determine"
-                    .into(),
-                defined: true,
-            },
-        ));
-    }
+/// (`super::absent_at_open_point`). At a symbol a definition declares `total` the declaration
+/// excludes `no-value`, and the application is a defined value left unevaluated, taking no
+/// reading (`super::at_open_point`).
+fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
@@ -529,14 +516,14 @@ fn off_the_characters(at: &Term, total: bool) -> HookResult<BuiltinResult> {
 /// every `String` domain value is written, cannot. The definition does not settle whether a
 /// String holds one, so neither a value nor `\bottom` follows from it; the unevaluated
 /// application denotes whichever it is.
-fn chr(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.chr", arguments, 1)?;
     // A symbolic code point may be valid on some instances and invalid on others.
     let Some(value) = read_int(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let Some(value) = value.to_u32().filter(|value| *value <= 0x10ffff) else {
-        return off_the_characters(&arguments[0], total);
+        return off_the_characters(&arguments[0]);
     };
     Ok(char::from_u32(value).map_or_else(
         || {
@@ -554,14 +541,14 @@ fn chr(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
 
 /// `ordChar(S)` is the number of the one code point of S. A string of any other length is the
 /// open point [`off_the_characters`].
-fn ord(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.ord", arguments, 1)?;
     let Some(value) = read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let mut characters = value.chars();
     let (Some(character), None) = (characters.next(), characters.next()) else {
-        return off_the_characters(&arguments[0], total);
+        return off_the_characters(&arguments[0]);
     };
     Ok(BuiltinResult::Value(int_term(BigInt::from(u32::from(
         character,
@@ -1012,8 +999,9 @@ mod tests {
                 super::evaluate("STRING.chr", &[int_term(number.into())], declared(None))
             });
         }
-        // At a symbol declared `total` the declaration excludes `no-value`, and every reading it
-        // leaves gives an unnamed value: defined, unevaluated, in both modes, with no reading.
+        // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
+        // the declaration excludes `no-value`, and every reading it leaves gives an unnamed
+        // value: defined, unevaluated, in both modes, with no reading.
         let total = Declaration {
             result_sort: None,
             facts: None,
@@ -1026,11 +1014,10 @@ mod tests {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 assert!(
                     matches!(
-                        in_mode(mode, || super::evaluate(
-                            hook,
-                            std::slice::from_ref(&argument),
-                            total
-                        )),
+                        in_mode(mode, || {
+                            let _application = crate::builtin::Application::enter(true);
+                            super::evaluate(hook, std::slice::from_ref(&argument), total)
+                        }),
                         Ok((
                             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                                 defined: true,
