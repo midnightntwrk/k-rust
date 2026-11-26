@@ -62,7 +62,7 @@ theorem replaceRhs {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
     ((interp_sImp.mp ((src v).mpr hv)).2 (hp e v hpre))
 
 
-private def named (s : String) : P := sym (.sort s)
+private abbrev named (s : String) : P := sym (.sort s)
 private def dv (s l : String) : P := sym (.dv l) ⬝ named s
 private def R : P := .evar ⟨1⟩
 
@@ -159,9 +159,245 @@ private theorem emptyMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs :
   rw [src, interp_sAnd, sBot, interp_sNot, interp_sAnd]
   exact ⟨fun h => (h.1.1 h.2).elim, fun h => (falseEnsures hI hb ht hook e a h.2).elim⟩
 
+
+private abbrev bindVal {M : Type} (e : Valuation M) (x : EVar) (a : M) : Valuation M :=
+  ⟨Function.update e.evalEvar x a, e.evalSvar⟩
+
+private theorem fresh {M : Type} {I : Interpretation KoreAML.Sym M} {p : P} {x : EVar}
+    (h : p.isFreeEvar x = false) (e : Valuation M) (a m : M) :
+    p.interpret I (bindVal e x a) m ↔ p.interpret I e m :=
+  only_free_var_relevant (φ := p) (Function.update e.evalEvar x a) e.evalEvar e.evalSvar e.evalSvar (fun y hy => Function.update_noteq (show y ≠ x from fun he => by
+    subst y; simp [h] at hy) ..) (fun _ _ => rfl) m
+
+private theorem existsAt {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
+    {s : String} {x : EVar} {p : P} {e : Valuation M} {m : M} :
+    (sExists x (named s) p).interpret I e m ↔
+      ∃ a, (inhOf (named s)).interpret I e a ∧ p.interpret I (bindVal e x a) m := by
+  rw [interp_sExists]
+  apply exists_congr
+  intro a
+  rw [interp_member hD]
+  simp only [Function.update_same]
+  rfl
+
+private def singletonBody (s : String) (x : EVar) (p : P) : P :=
+  sExists x (named s) (sEquals (named s) R (.evar x) p)
+
+/-- A sorted functional witness identifies exactly one point on the result carrier. -/
+private theorem singletonAt {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {s : String} {x : EVar} {p : P} {e : Valuation M} {σ v : M}
+    (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) (hs : IsSort I σ)
+    (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hR : IsSort I (e.evalEvar ⟨1⟩))
+    (hx : x ≠ ⟨1⟩) (hf : p.isFreeEvar x = false) (h : (singletonBody s x p).interpret I e v) :
+    ∃ w, Inh I σ w ∧ ∀ a, Inh I σ a → (p.interpret I e a ↔ a = w) := by
+  obtain ⟨w, hw, he⟩ := (existsAt hD).mp h
+  have hr : ∀ a, R.interpret I (bindVal e x w) a ↔ a = e.evalEvar ⟨1⟩ := by
+    simp [R, interp_evar, Function.update_noteq (Ne.symm hx)]
+  have eq := ((interp_sEquals (S := named s) hD hc hS hr hs hR v).mp he).2
+  refine ⟨w, (interp_inhOf_of hS).mp hw, fun a ha => ?_⟩
+  rw [← fresh hf e w a]
+  simpa only [interp_evar, Function.update_same] using (eq a ha).symm
+
+private theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
+    {I : Interpretation KoreAML.Sym M} {s l : String} {σ n : M}
+    (hI : I ⊧ᴵP Spec.specFull k) (hb : hookedBool k s = true) (hl : l = "true" ∨ l = "false")
+    (hs : IsSort I σ) (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hn : Inh I σ n)
+    (e : Valuation M) :
+    ∃ w, Inh I σ w ∧ ∀ a, Inh I σ a → ((dv s l).interpret I e a ↔ a = w) := by
+  have ax := boolLaw hI hb (ax := Spec.dvOneAx (Spec.namedSort s) l) (by
+    rcases hl with rfl | rfl <;> simp [Spec.boolAxioms])
+  let u : Valuation M := ⟨fun _ => σ, e.evalSvar⟩
+  have one : I ⊧ᴵ (sortGuard ⟨1⟩ ⇒ (singletonBody s ⟨2⟩ (dv s l) ≡ inhOf R)) := by
+    let X := evarKey (Spec.evarK "X" (Spec.namedSort s))
+    let r := sortVarKey Spec.sortR
+    have hRX : (r == X) = false := rfl
+    have hXR : (X == r) = false := rfl
+    have ht : [r, r, X, r, X].eraseDups = [r, X] := by
+      simp [List.eraseDups, List.eraseDupsBy, List.eraseDupsBy.loop, hRX, hXR]
+    have hi : VarTable.ev [r, X] X = ⟨2⟩ := by
+      simp [VarTable.ev, VarTable.index, List.idxOf, List.findIdx_cons, hRX]
+    let t : VarTable := [r,r,X,r,X].eraseDups
+    let f := ([r] ++ ((if [X].contains X then [] else [X]) ++ [])).eraseDups
+    change I ⊧ᴵ (conjList (f.map (guardOf t)) ⇒ (sExists (t.ev X) (named s)
+      (sEquals (named s) (.evar (t.ev r)) (.evar (t.ev X)) (dv s l)) ≡ inhOf (.evar (t.ev r)))) at ax
+    dsimp only [t, f] at ax
+    rw [ht, show [X].contains X = true by simp, hi] at ax
+    exact ax
+  have hg : (sortGuard ⟨1⟩).interpret I u n := (interp_member (definedLaw hI)).mpr (interp_sortsDomain.mpr hs)
+  have h := ((interp_equal (definedLaw hI)).mp (one u n hg) n).mpr
+    ((interp_inhOf_of (S := R) (σ := σ) (e := u) (fun _ => Iff.rfl)).mpr hn)
+  obtain ⟨w, hw, he⟩ := singletonAt (definedLaw hI) (ceilLaw hI) hs hS hs (by decide) rfl h
+  exact ⟨w, hw, fun a ha => ((Closed.app (Closed.sym _) (Closed.sym _)).interp e u a).trans (he a ha)⟩
+
+private def inputs (q : Equation) :=
+  (conjChain acFuel q.guards).filter fun g =>
+    (freeOcc [] g).all fun x => (freeOcc [] q.lhs).contains x || x == ⟨1⟩
+
+private def functional (k : Kore.Definition) (q : Equation) (x : EVar) :=
+  let claim := conjList (inputs q) ⇒ (singletonBody q.result x q.lhs ≡ inhOf R)
+  k.axiomDecls.any fun ad => (attrNames ad.ax.attributes).contains "functional" &&
+    (Spec.dropOf? k ad).isNone && renEqB (Spec.axiomItem k ad).pat claim
+
+private theorem functionalAt {k : Kore.Definition} {q : Equation} {x : EVar}
+    (h : functional k q x = true) {M : Type} {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) {e : Valuation M} {m v : M}
+    (hg : q.guards.interpret I e m) (hv : (inhOf R).interpret I e v) :
+    (singletonBody q.result x q.lhs).interpret I e v := by
+  obtain ⟨ad, had, h⟩ := List.any_eq_true.mp h
+  obtain ⟨⟨_, keep⟩, eq⟩ := (by simpa only [Bool.and_eq_true] using h)
+  have hax := hI _ (.inl (.inl ⟨_, List.mem_append_left _ (List.mem_append_right _
+    (List.mem_map.mpr ⟨ad, List.mem_filter.mpr ⟨had, keep⟩, rfl⟩)), rfl⟩))
+  have one := (renEqB_sat eq).mp hax
+  apply ((interp_equal (definedLaw hI)).mp (one e m ?_) v).mpr hv
+  exact interp_conjList fun p hp => (conjChain_interp m _ _).mp hg p (List.mem_filter.mp hp).1
+
+private structure BoolCases where
+  x : EVar
+  term : P
+  negated : Bool
+
+private def BoolCases.test (c : BoolCases) (s out arg : P) :=
+  let eq := sEquals s out arg c.term
+  if c.negated then sNot out eq else eq
+
+private def BoolCases.body (c : BoolCases) (s : P) :=
+  sAnd (sExists c.x s (sAnd (.evar c.x) (c.test s s (.evar c.x)))) (sTop s)
+
+private def readCases (q : Equation) : Option BoolCases := do
+  let (.existential x g, _) ← conjParts q.rhs | none
+  let (_, inner) ← conjParts g
+  let (_, test) ← conjParts inner
+  let (a, _) ← notParts test
+  let negative := (notParts a).isSome
+  let (ceil, _) ← notParts (if negative then a else test)
+  let .application _ negIff := ceil | none
+  let (iffPat, _) ← notParts negIff
+  let (imp, _) ← conjParts iffPat
+  let (_, term) ← impArgs imp
+  return ⟨x, term, negative⟩
+
+private def BoolCases.eligible (c : BoolCases) (s arg : P) :=
+  sAnd (sCeil s R arg) (c.test s R arg)
+
+private def BoolCases.noCase (c : BoolCases) (s : P) :=
+  sNot R (sExists c.x s (c.eligible s (.evar c.x)))
+
+/-- Equality and its sorted negation test the same proposition at every result sort. -/
+private theorem testAt {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) (c : BoolCases)
+    {s : String} {out arg : P} {e : Valuation M} {σ ρ m : M}
+    (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hO : ∀ a, out.interpret I e a ↔ a = ρ)
+    (hs : IsSort I σ) (ho : IsSort I ρ) (hm : Inh I ρ m) :
+    (c.test (named s) out arg).interpret I e m ↔
+      (if c.negated then ¬ (∀ a, Inh I σ a → (arg.interpret I e a ↔ c.term.interpret I e a))
+       else ∀ a, Inh I σ a → (arg.interpret I e a ↔ c.term.interpret I e a)) := by
+  unfold BoolCases.test
+  split <;> simp only [interp_sNot, interp_sEquals (S := named s) (e := e) hD hc hS hO hs ho, interp_inhOf_of hO, hm,
+    true_and, and_true]
+
+
+private theorem transferTest {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hD : DefOK I) (hc : I ⊧ᴵ ceilDefItem.pat) {c : BoolCases} {s : String}
+    {e f : Valuation M} {out out' arg arg' : P} {σ ρ ρ' m m' : M}
+    (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hs : IsSort I σ)
+    (ho : ∀ a, out.interpret I e a ↔ a = ρ) (hs₁ : IsSort I ρ) (hm : Inh I ρ m)
+    (ho' : ∀ a, out'.interpret I f a ↔ a = ρ') (hs₂ : IsSort I ρ') (hm' : Inh I ρ' m')
+    (argEq : ∀ a, Inh I σ a → (arg.interpret I e a ↔ arg'.interpret I f a))
+    (termEq : ∀ a, c.term.interpret I e a ↔ c.term.interpret I f a) :
+    (c.test (named s) out arg).interpret I e m ↔ (c.test (named s) out' arg').interpret I f m' := by
+  rw [testAt hD hc c hS ho hs hs₁ hm, testAt hD hc c hS ho' hs hs₂ hm']
+  have eq := forall_congr' fun a => forall_congr' fun ha => iff_congr (argEq a ha) (termEq a)
+  split <;> first | exact not_congr eq | exact eq
+
+private def BoolCases.pre (c : BoolCases) (q : Equation) (branch : Option Bool) :=
+  sAnd q.premise (match branch with
+    | some b => c.eligible q.sort (dv q.result (toString b))
+    | none => c.noCase q.sort)
+
+private def branchRhs (q : Equation) (branch : Option Bool) :=
+  match branch with
+  | some b => sAnd (dv q.result (toString b)) (sTop q.sort)
+  | none => sAnd (dv q.result "true")
+      (sEquals q.sort q.sort (dv q.result "false") (dv q.result "true"))
+
+private def caseMatch (k : Kore.Definition) (q : Equation) (pre rhs : P) :=
+  (readCases q).any fun c => q.rhs == c.body q.sort && q.predSort == R &&
+    (conjChain acFuel q.guards).contains (sortGuard ⟨1⟩) && c.x != ⟨1⟩ &&
+    !c.term.isFreeEvar c.x && !q.lhs.isFreeEvar c.x &&
+    declared k q.result && hookedBool k q.result &&
+    [some true, some false, none].any fun b => pre == c.pre q b && rhs == branchRhs q b &&
+      (b.isNone || functional k q c.x)
+
+private theorem caseMatch_sound {k : Kore.Definition} {q : Equation} {pre rhs : P}
+    (h : caseMatch k q pre rhs = true) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Spec.specFull k) (src : I ⊧ᴵ q.pat) :
+    I ⊧ᴵ ({ q with premise := pre, rhs := rhs } : Equation).pat := by
+  simp only [caseMatch, Option.any_eq_true, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq,
+    List.contains_iff_mem, bne_iff_ne, List.any_eq_true] at h
+  obtain ⟨c, _, ⟨⟨⟨⟨⟨⟨⟨hq, hR⟩, hguard⟩, hx⟩, ht⟩, hL⟩, hdecl⟩, hook⟩,
+    branch, _, ⟨rfl, rfl⟩, hfn⟩ := h
+  apply replaceRhs (definedLaw hI) src (fun _ _ h => (interp_sAnd.mp h).1)
+  intro e m hw v hv pre a ha
+  obtain ⟨σ, hs, hS, n, hn⟩ := carrier hI hdecl
+  have hD := definedLaw hI
+  have hc := ceilLaw hI
+  have hr : IsSort I (e.evalEvar ⟨1⟩) := interp_sortsDomain.mp
+    ((interp_member hD).mp ((conjChain_interp m _ _).mp hw _ hguard))
+  have hRv : ∀ u, R.interpret I e u ↔ u = e.evalEvar ⟨1⟩ := fun _ => Iff.rfl
+  rw [hR] at hv
+  have hv' := (interp_inhOf_of hRv).mp hv
+  have hai := (interp_inhOf_of (S := q.sort) hS).mp ha
+  have htop := interp_sTop (I := I) (s := q.sort) (e := e) hD (by rfl)
+  obtain ⟨hpre, hbranch⟩ := interp_sAnd.mp pre
+  have row := ((interp_equal hD).mp (src e m hw) v).mpr (hR ▸ hv)
+  have eqn := (interp_sImp.mp row).2 hpre
+  rw [hR] at eqn
+  have he := ((interp_sEquals (S := q.sort) hD hc hS hRv hs hr v).mp eqn).2
+  cases branch with
+  | some b =>
+    let lit := dv q.result (toString b)
+    obtain ⟨w, hwS, hlit⟩ := literalAt hI hook (l := toString b) (by cases b <;> decide) hs hS hn e
+    obtain ⟨y, _, hy⟩ := singletonAt hD hc hs hS hr hx hL
+      (functionalAt (by simpa using hfn) hI hw hv)
+    let f := bindVal e c.x w
+    have gw : (inhOf q.sort).interpret I e w := (interp_inhOf_of hS).mpr hwS
+    have argEq (u : M) (hu : Inh I σ u) : lit.interpret I e u ↔ (.evar c.x : P).interpret I f u := by
+      simpa [f, lit, interp_evar] using hlit u hu
+    have test : (c.test q.sort q.sort (.evar c.x)).interpret I f w :=
+      (transferTest hD hc (s := q.result) hS hs hRv hr hv' (out' := q.sort) hS hs hwS argEq
+        (fun u => (fresh ht e w u).symm)).mp (interp_sAnd.mp hbranch).2
+    have hwritten : q.rhs.interpret I e w := by
+      rw [hq, BoolCases.body, interp_sAnd, existsAt (s := q.result) hD]
+      exact ⟨⟨w, gw, interp_sAnd.mpr ⟨by simp, test⟩⟩, (htop w).mpr gw⟩
+    have hwy := (hy w hwS).mp ((he w hwS).mpr hwritten)
+    change _ ↔ (sAnd lit (sTop q.sort)).interpret I e a
+    rw [interp_sAnd, htop, and_iff_left ha, ← he a hai, hy a hai, ← hwy]
+    exact (hlit a hai).symm
+  | none =>
+    have hempty : ¬ q.rhs.interpret I e a := by
+      rw [hq, BoolCases.body, interp_sAnd, existsAt (s := q.result) hD]
+      rintro ⟨⟨w, gw, hb⟩, _⟩
+      obtain ⟨aw, test⟩ := interp_sAnd.mp hb
+      have haw : a = w := by simpa [interp_evar] using aw
+      subst w
+      apply (interp_sNot.mp hbranch).1
+      apply (existsAt hD).mpr
+      refine ⟨a, gw, interp_sAnd.mpr ⟨?_, ?_⟩⟩
+      · have hr' : ∀ u, R.interpret I (bindVal e c.x a) u ↔ u = e.evalEvar ⟨1⟩ := by
+          simp [R, interp_evar, Function.update_noteq (Ne.symm hx)]
+        apply (interp_sCeil (S := q.sort) (φ := .evar c.x) hD hc hS hr' hs hr ?_ v).mpr
+        · exact ⟨⟨a, by simp⟩, hv'⟩
+        · intro u hu
+          have : u = a := by simpa [interp_evar] using hu
+          exact this ▸ hai
+      · apply (transferTest hD hc hS hs (out := q.sort) hS hs hai
+          (out' := R) (ρ' := e.evalEvar ⟨1⟩) (by simp [R, interp_evar, Function.update_noteq (Ne.symm hx)])
+          hr hv' (fun _ _ => Iff.rfl) (fun _ => Iff.rfl)).mp test
+    exact ⟨fun h => (hempty h).elim, fun h => (falseEnsures hI hdecl hdecl hook e a (interp_sAnd.mp h).2).elim⟩
+
 private def equationMatch (k : Kore.Definition) (s t : Equation) : Bool :=
   ({s with premise := t.premise, rhs := t.rhs} : Equation).pat == t.pat &&
-    emptyMatch k s t.premise t.rhs
+    (emptyMatch k s t.premise t.rhs || caseMatch k s t.premise t.rhs)
 
 private def source (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩
@@ -190,6 +426,8 @@ theorem rhsEntailed_sound {k : Kore.Definition} {it : Item} (h : rhsEntailed k i
   intro e m
   letI : Inhabited M := ⟨m⟩
   rw [← equation?_pat ht, ← heq]
-  exact emptyMatch_sound hm hI hsrc e m
+  rcases Bool.or_eq_true_iff.mp hm with hm | hm
+  · exact emptyMatch_sound hm hI hsrc e m
+  · exact caseMatch_sound hm hI hsrc e m
 
 end KCore.RhsEntail
