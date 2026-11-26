@@ -195,21 +195,47 @@ fn string_to_token_without_a_definition_is_not_applicable() {
     );
 }
 
-/// A sort named `SortMInt` without the `MINT.MInt` hook is a token sort on every route: the
-/// literal `256p8` loaded and the token `String2W("256p8")` built at run time are one term,
-/// with that text, distinct from `0p8`.
+/// A sort named `SortMInt{S}` without the `MINT.MInt` hook is a hookless sort with a sort
+/// argument, outside kk:t440-hookless-token-dv's scope: the written text says nothing of what its
+/// domain values denote, so no route builds one. The literal `256p8` is refused where it is
+/// internalized, and `String2W("256p8")` builds no value at run time. Contrast: at a hookless
+/// sort without sort arguments both routes build one term of that text.
 #[test]
-fn an_unhooked_sort_named_sort_mint_is_a_token_sort_on_every_route() {
+fn an_unhooked_sort_named_sort_mint_builds_no_value_on_any_route() {
     let definition = load(UNHOOKED_MINT_DEFINITION);
-    let loaded = term(&definition, r#"\dv{SortMInt{Sort8{}}}("256p8")"#);
-    let BuiltinResult::Value(built) = evaluated(&definition, &string_to("LblString2W", "256p8"))
+    assert!(matches!(
+        definition.internalize_term(
+            &parse_pattern(r#"\dv{SortMInt{Sort8{}}}("256p8")"#).unwrap(),
+            &[]
+        ),
+        Err(crate::definition::DefinitionError::HooklessParametricDomainValue { .. })
+    ));
+    assert_eq!(
+        evaluated(&definition, &string_to("LblString2W", "256p8")),
+        BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented)
+    );
+
+    let unparameterized = load(UNHOOKED_UNPARAMETERIZED_DEFINITION);
+    let loaded = term(&unparameterized, r#"\dv{SortW{}}("256p8")"#);
+    let BuiltinResult::Value(built) =
+        evaluated(&unparameterized, &string_to("LblString2W", "256p8"))
     else {
-        panic!("String2W(\"256p8\") is not a value");
+        panic!("String2W(\"256p8\") is not a value at a hookless sort without sort arguments");
     };
     assert_eq!(built, loaded);
-    assert_eq!(value_text(&BuiltinResult::Value(built.clone())), "256p8");
-    assert_ne!(built, term(&definition, r#"\dv{SortMInt{Sort8{}}}("0p8")"#));
+    assert_eq!(value_text(&BuiltinResult::Value(built)), "256p8");
 }
+
+/// The contrast of [`UNHOOKED_MINT_DEFINITION`]: a hookless sort without sort arguments.
+const UNHOOKED_UNPARAMETERIZED_DEFINITION: &str = indoc! {r#"
+    []
+    module MAIN
+        hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+        sort SortW{} [hasDomainValues{}()]
+        hooked-symbol LblString2W{}(SortString{}) : SortW{}
+            [function{}(), total{}(), hook{}("STRING.string2token")]
+    endmodule []
+"#};
 
 /// A sort hooked `BYTES.Bytes` under another name holds its payload in the encoding of its KORE
 /// name, UTF-8 code points, on every route: a loaded literal and a `string2token` value with a
@@ -959,11 +985,10 @@ fn evaluate_declared_agrees_with_the_entry() {
         ),
         (
             unhooked_scalars.as_str(),
-            vec![
-                r#"eqW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("1p8"))"#
-                    .to_owned(),
-                "widthW{}(VarX:SortMInt{Sort8{}})".to_owned(),
-            ],
+            // A literal of the unhooked `SortMInt{S}` is refused where it is internalized
+            // (`mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin`), so
+            // only an application to a variable reaches the entry here.
+            vec!["widthW{}(VarX:SortMInt{Sort8{}})".to_owned()],
         ),
         (
             UNHOOKED_FLOAT_DEFINITION,

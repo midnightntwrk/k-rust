@@ -25,11 +25,14 @@ use crate::support::{
     },
 };
 
+/// `SortS` is hooked `STRING.String`: the tests read its literals of different texts as different
+/// values and each as one element, which a hookless sort's literals are only under a reading of
+/// kk:t440-hookless-token-dv.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
             module MAIN
-                sort SortS{{}} [hasDomainValues{{}}()]
+                hooked-sort SortS{{}} [hook{{}}("STRING.String"), hasDomainValues{{}}()]
                 hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
                 symbol wrap{{}}(SortS{{}}) : SortS{{}}
                     [function{{}}(), total{{}}(), injective{{}}(), no-evaluators{{}}()]
