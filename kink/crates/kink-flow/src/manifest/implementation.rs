@@ -67,9 +67,9 @@ pub struct ImplementationSection {
     pub time_ms: Option<u64>,
     /// `views`: the views it is compared under, in the order written; at least one.
     pub views: Vec<ViewSection>,
-    /// `[[implementation.difference]]`: the programs on which the implementation is declared to
-    /// differ from the definition under one of its views, each with the reason
-    /// ([`DifferenceSection`]), in the order written; empty: none.
+    /// The flow's `[[waiver]]`s of `check = "view"` naming the implementation: the programs on
+    /// which it is declared to differ from the definition under one of its views, each with its
+    /// citation and reason ([`DifferenceSection`]), in the order written; empty: none.
     pub differences: Vec<DifferenceSection>,
     /// `agrees_with`: the other implementations of the flow the declaration says compute the
     /// same function as it (`crate::compare`, "Pairs"), in the order written, each once; a
@@ -77,25 +77,33 @@ pub struct ImplementationSection {
     pub agrees_with: Vec<String>,
 }
 
-/// One `[[implementation.difference]]`: the implementation's answer on `program` is declared to
+/// One `[[waiver]]` of `check = "view"`: the implementation's answer on `program` is declared to
 /// differ from the definition under the view `view`, for `reason`. Its `different` verdict there
-/// is expected (status 0), and its `equal` verdict a finding (`crate::compare`, "Expected
-/// differences").
+/// is waived (status 0), and its `equal` verdict a finding, the waiver `lapsed` (`crate::compare`,
+/// "Waived views").
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DifferenceSection {
     /// `program`: the id of a program of the flow.
     pub program: String,
     /// `view`: the name of a view of the implementation.
     pub view: String,
-    /// `reason`: why the difference is expected, as written; reported, never compared.
+    /// `reason`: why the difference is waived, as written; reported, never compared.
     pub reason: String,
+    /// `cites`: what the waiver rests on, as written (under `[citations] form = "kk"`, a
+    /// catalogue entry's full id).
+    pub cites: String,
 }
 
 impl DifferenceSection {
-    /// The entry as documents name it: `{program, view, reason}`.
+    /// The waiver as documents name it: `{program, view, cites, reason}`.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
-        serde_json::json!({"program": self.program, "view": self.view, "reason": self.reason})
+        serde_json::json!({
+            "program": self.program,
+            "view": self.view,
+            "cites": self.cites,
+            "reason": self.reason,
+        })
     }
 }
 
@@ -182,7 +190,7 @@ impl ImplementationSection {
     /// trace view's `channels`. The value is a function of what is declared: every trace view's
     /// channels are in it, so a changed declaration has another.
     ///
-    /// `differences` and `agrees_with` are in the value only where they are declared, so a
+    /// `waivers` and `agrees_with` are in the value only where they are declared, so a
     /// declaration without them has the value it had before they existed.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
@@ -192,7 +200,7 @@ impl ImplementationSection {
             value["answers"] = serde_json::json!(answers);
         }
         if !self.differences.is_empty() {
-            value["differences"] = self
+            value["waivers"] = self
                 .differences
                 .iter()
                 .map(DifferenceSection::value)
@@ -376,7 +384,6 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             "answers",
             "time_ms",
             "views",
-            "difference",
             "agrees_with",
         ],
     )?;
@@ -513,30 +520,6 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         }
         views.push(view);
     }
-    let differences = match entry.get("difference") {
-        None => Vec::new(),
-        Some(Value::Array(entries)) => entries
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| {
-                let key = format!("{}[{index}]", join(prefix, "difference"));
-                let entry = table(entry, &key)?;
-                known_keys(entry, &key, &["program", "view", "reason"])?;
-                Ok(DifferenceSection {
-                    program: required_string(entry, &key, "program")?,
-                    view: required_string(entry, &key, "view")?,
-                    reason: nonblank(entry, &key, "reason")?,
-                })
-            })
-            .collect::<Result<Vec<_>, ManifestError>>()?,
-        Some(_) => {
-            return Err(ManifestError::new(
-                join(prefix, "difference"),
-                "expected [[implementation.difference]] tables, each `program`, `view` and \
-                 `reason`",
-            ));
-        }
-    };
     let agrees_with = agrees_with(entry, prefix)?;
     Ok(ImplementationSection {
         name,
@@ -547,7 +530,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         answers,
         time_ms,
         views,
-        differences,
+        differences: Vec::new(),
         agrees_with,
     })
 }
@@ -881,66 +864,16 @@ pub fn agreement_pairs(implementations: &[ImplementationSection]) -> Vec<(usize,
     pairs
 }
 
-/// Every implementation's `[[implementation.difference]]` names a program of `programs` (by its
-/// id) and a view of the implementation, once per (program, view), and each name of its
-/// `agrees_with` is another implementation of the flow, with which it shares a view a pair is
-/// compared under, each such view declared alike by both but for `required`; or the manifest is
-/// refused at the entry (at the item of an array). A
-/// claim that names nothing the flow compares is a mistake, as a domain pattern that matches no
-/// program is.
+/// Each name of every implementation's `agrees_with` is another implementation of the flow, with
+/// which it shares a view a pair is compared under, each such view declared alike by both but for
+/// `required`; or the manifest is refused at the entry (at the item of an array). A claim that
+/// names nothing the flow compares is a mistake, as a domain pattern that matches no program is.
 pub(super) fn claims_hold(
     implementations: &[ImplementationSection],
-    programs: &[super::Program],
     projections: &[ProjectionSection],
 ) -> Result<(), ManifestError> {
     for (index, implementation) in implementations.iter().enumerate() {
         let prefix = format!("implementation[{index}]");
-        for (position, difference) in implementation.differences.iter().enumerate() {
-            let key = format!("{prefix}.difference[{position}]");
-            if !programs
-                .iter()
-                .any(|program| program.id == difference.program)
-            {
-                return Err(ManifestError::new(
-                    join(&key, "program"),
-                    format!(
-                        "`{}` is no program of the flow (a program's id, as `compare` names it)",
-                        difference.program
-                    ),
-                ));
-            }
-            if implementation.view(&difference.view).is_none() {
-                return Err(ManifestError::new(
-                    join(&key, "view"),
-                    format!(
-                        "`{}` is no view of the implementation `{}` (its views: {})",
-                        difference.view,
-                        implementation.name,
-                        implementation
-                            .views
-                            .iter()
-                            .map(|view| format!("`{}`", view.name))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                ));
-            }
-            if let Some(first) = implementation.differences[..position]
-                .iter()
-                .position(|other| {
-                    other.program == difference.program && other.view == difference.view
-                })
-            {
-                return Err(ManifestError::new(
-                    key,
-                    format!(
-                        "the difference of `{}` under `{}` is declared twice \
-                         ({prefix}.difference[{first}] declares it first)",
-                        difference.program, difference.view
-                    ),
-                ));
-            }
-        }
         for (position, other) in implementation.agrees_with.iter().enumerate() {
             let key = if implementation.agrees_with.len() == 1 {
                 join(&prefix, "agrees_with")
@@ -1074,9 +1007,12 @@ mod tests {
 
     #[test]
     fn the_protocol_key_is_refused_naming_the_one_protocol() {
-        let error = decoded(&x("protocol = \"kink-implementation/5\"\n", "{ name = \"end\" }"))
-            .unwrap_err()
-            .to_string();
+        let error = decoded(&x(
+            "protocol = \"kink-implementation/5\"\n",
+            "{ name = \"end\" }",
+        ))
+        .unwrap_err()
+        .to_string();
         assert_eq!(
             error,
             "implementation[0].protocol: removed: kink speaks one protocol, \

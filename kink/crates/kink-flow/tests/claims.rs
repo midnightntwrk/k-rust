@@ -1,6 +1,6 @@
-//! What an `[[implementation]]` declares of its verdicts (kc3, KC3-C; README "Expected
-//! differences and pairs"): `[[implementation.difference]]`, a difference from the definition
-//! the corpus expects (R20), and `agrees_with`, the claim that two implementations compute the
+//! What a flow declares of an `[[implementation]]`'s verdicts (kc3, KC3-C; README "Waived
+//! views and pairs"): `[[waiver]] check = "view"`, a difference from the definition the flow
+//! waives (R20), and `agrees_with`, the claim that two implementations compute the
 //! same function, their answers compared with each other (R21), on a K flow with kink-flow's own
 //! front end.
 
@@ -89,7 +89,7 @@ const RIGHT: Answers<'static> = Answers {
 
 /// An implementation `name`, the script `<name>.sh` beside the flow
 /// answering `answers` by the program's text, with `keys` after its views (a
-/// `[[implementation.difference]]`, `agrees_with`).
+/// `agrees_with`, or a top-level `[[waiver]]` naming it).
 fn implementation(dir: &Path, name: &str, answers: Answers<'_>, keys: &str) -> String {
     let script = format!("{name}.sh");
     fs::write(
@@ -154,31 +154,27 @@ fn pair(document: &Value, program: &str, view: &str) -> Value {
     json!([pair["verdict"], pair["difference"], pair["reason"]])
 }
 
-/// R20: a difference declared on the implementation (`[[implementation.difference]]`) makes the
-/// row's `different` expected: the verdict and its first difference stay, the entry has
-/// `expected_difference`, and the required view decides status 0. The entry is a claim about
-/// that verdict: an `equal` there is `difference-gone` (status 1, required or not), and a verdict
-/// that is neither, a `not-compared` or a failed run, is `unconfirmed` with the row's own status.
-/// A flow without an entry gives the verdicts it gave.
+/// R20: a view waiver of the implementation (`[[waiver]] check = "view"`) makes the row's
+/// `different` waived: the verdict and its first difference stay, the entry has `waiver`
+/// (`{cites, reason, outcome: "waived"}`), and the required view decides status 0. The waiver is
+/// a claim about that verdict: an `equal` there makes it `lapsed` (status 1, required or not),
+/// and a verdict that is neither, a `not-compared` or a failed run, is `not-waived` with the
+/// row's own status. A flow without a waiver gives the verdicts it gave.
 #[test]
-fn an_expected_difference_is_a_claim_about_one_verdict() {
+fn a_view_waiver_is_a_claim_about_one_verdict() {
     let dir = scratch("differences");
-    const OFF: &str = "[[implementation.difference]]\nprogram = \"print\"\nview = \"out\"\nreason \
-                       = \"it prints one more\"\n";
+    const OFF: &str = "[[waiver]]\ncheck = \"view\"\nimplementation = \"off\"\nprogram = \
+                       \"print\"\nview = \"out\"\ncites = \"KC3-C\"\nreason = \"it prints one more\"\n";
     let wrong = Answers {
         print: r#"{"end": "final", "cells": {"out": "4", "seen": ".Set"}}"#,
         ..RIGHT
     };
-    // Without the entry, the difference is a finding.
+    // Without the waiver, the difference is a finding.
     let (plain, status) = compare(&dir, &implementation(&dir, "off", wrong, ""), &[]);
     assert_eq!(status, EXIT_NO, "{plain:#}");
-    assert!(plain.get("differences").is_none(), "{plain:#}");
-    assert!(plain["summary"].get("differences").is_none(), "{plain:#}");
-    assert!(
-        entry(&plain, "off", "print", "out")
-            .get("expected_difference")
-            .is_none()
-    );
+    assert!(plain.get("waivers").is_none(), "{plain:#}");
+    assert!(plain["summary"].get("waivers").is_none(), "{plain:#}");
+    assert!(entry(&plain, "off", "print", "out").get("waiver").is_none());
 
     let (document, status) = compare(&dir, &implementation(&dir, "off", wrong, OFF), &[]);
     assert_eq!(status, EXIT_YES, "{document:#}");
@@ -189,31 +185,30 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
         plain["rows"][0]["views"][1]["difference"]
     );
     assert_eq!(
-        off["expected_difference"],
-        json!({"reason": "it prints one more", "outcome": "expected"})
+        off["waiver"],
+        json!({"cites": "KC3-C", "reason": "it prints one more", "outcome": "waived"})
     );
     assert_eq!(
-        document["differences"],
-        json!([{"implementation": "off", "program": "print", "view": "out",
-                "reason": "it prints one more", "outcome": "expected", "verdict": "different"}])
+        document["waivers"],
+        json!([{"check": "view", "implementation": "off", "program": "print", "view": "out",
+                "cites": "KC3-C", "reason": "it prints one more", "outcome": "waived",
+                "verdict": "different"}])
     );
     assert_eq!(
-        document["summary"]["differences"],
-        json!({"expected": 1, "difference-gone": 0, "unconfirmed": 0})
+        document["summary"]["waivers"],
+        json!({"waived": 1, "lapsed": 0, "not-waived": 0})
     );
     let text = kink_flow::compare::text(&document).unwrap();
     assert!(
-        text.contains(
-            "off print out (required): different (expected); declared: it prints one more\n"
-        ),
+        text.contains("off print out (required): different (waived); waiver: it prints one more\n"),
         "{text}"
     );
     assert!(
-        text.contains("; expected differences: 1 expected, 0 difference-gone, 0 unconfirmed;"),
+        text.contains("; waivers: 1 waived, 0 lapsed, 0 not-waived;"),
         "{text}"
     );
 
-    // The implementation now agrees: the entry outlives its difference, even on a view that is
+    // The implementation now agrees: the waiver outlives its difference, even on a view that is
     // not required.
     let reported = implementation(&dir, "off", RIGHT, OFF).replace(
         "compare = [\"out\", \"seen\"], required = true",
@@ -222,10 +217,10 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
     let (gone, status) = compare(&dir, &reported, &[]);
     assert_eq!(status, EXIT_NO, "{gone:#}");
     assert_eq!(
-        entry(&gone, "off", "print", "out")["expected_difference"]["outcome"],
-        "difference-gone"
+        entry(&gone, "off", "print", "out")["waiver"]["outcome"],
+        "lapsed"
     );
-    assert_eq!(gone["differences"][0]["verdict"], "equal", "{gone:#}");
+    assert_eq!(gone["waivers"][0]["verdict"], "equal", "{gone:#}");
 
     // The run fails: no verdict, and the row's own status (a required view without one).
     let crash = Answers {
@@ -236,21 +231,19 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
     assert_eq!(status, EXIT_UNASKED, "{failed:#}");
     assert_eq!(
         json!([
-            failed["differences"][0]["outcome"],
-            failed["differences"][0]["verdict"]
+            failed["waivers"][0]["outcome"],
+            failed["waivers"][0]["verdict"]
         ]),
-        json!(["unconfirmed", null]),
+        json!(["not-waived", null]),
         "{failed:#}"
     );
     let text = kink_flow::compare::text(&failed).unwrap();
     assert!(
-        text.contains(
-            "off print out: expected difference unconfirmed (no verdict): it prints one more\n"
-        ),
+        text.contains("off print out: waiver not-waived (no verdict): it prints one more\n"),
         "{text}"
     );
 
-    // A comparison of nothing is `not-compared` (status 2), which the entry leaves as it is.
+    // A comparison of nothing is `not-compared` (status 2), which the waiver leaves as it is.
     let empty = Answers {
         print: r#"{"end": "final", "cells": {}}"#,
         ..RIGHT
@@ -266,37 +259,45 @@ fn an_expected_difference_is_a_claim_about_one_verdict() {
         json!([
             entry["verdict"],
             entry["reason"],
-            entry["expected_difference"]["outcome"]
+            entry["waiver"]["outcome"]
         ]),
-        json!(["not-compared", "compared-nothing", "unconfirmed"]),
+        json!(["not-compared", "compared-nothing", "not-waived"]),
         "{nothing:#}"
     );
 }
 
-/// R20: an entry naming no program of the flow or no view of its implementation, and a second
-/// entry for one (program, view), refuse the manifest, naming the entry.
+/// R20: a view waiver naming no implementation, no program of the flow or no view of its
+/// implementation, and a second waiver of one (implementation, program, view), refuse the
+/// manifest, naming the waiver.
 #[test]
-fn an_expected_difference_names_a_program_and_a_view_once() {
+fn a_view_waiver_names_a_program_and_a_view_once() {
     let dir = scratch("difference-errors");
-    let entry = |program: &str, view: &str| {
+    let entry = |implementation: &str, program: &str, view: &str| {
         format!(
-            "[[implementation.difference]]\nprogram = \"{program}\"\nview = \"{view}\"\nreason = \
-             \"r\"\n"
+            "[[waiver]]\ncheck = \"view\"\nimplementation = \"{implementation}\"\nprogram = \
+             \"{program}\"\nview = \"{view}\"\ncites = \"c\"\nreason = \"r\"\n"
         )
     };
     for (keys, expected) in [
         (
-            entry("missing", "out"),
-            "implementation[0].difference[0].program: `missing` is no program of the flow",
+            entry("y", "print", "out"),
+            "waiver[0].implementation: `y` is no implementation of the flow",
         ),
         (
-            entry("print", "cells"),
-            "implementation[0].difference[0].view: `cells` is no view of the implementation `x`",
+            entry("x", "missing", "out"),
+            "waiver[0].program: `missing` is no program of the flow",
         ),
         (
-            format!("{}{}", entry("print", "out"), entry("print", "out")),
-            "implementation[0].difference[1]: the difference of `print` under `out` is declared \
-             twice",
+            entry("x", "print", "cells"),
+            "waiver[0].view: `cells` is no view of the implementation `x`",
+        ),
+        (
+            format!(
+                "{}{}",
+                entry("x", "print", "out"),
+                entry("x", "print", "out")
+            ),
+            "waiver[1]: the verdict of `x` on `print` under `out` is waived twice",
         ),
     ] {
         let error = refused(&dir, &implementation(&dir, "x", RIGHT, &keys));
@@ -1024,5 +1025,9 @@ fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
         .filter(|change| change["program"] == "spin" && change["view"] == "accepts")
         .map(|change| json!([change["recorded"]["verdict"], change["now"]["verdict"]]))
         .collect::<Vec<_>>();
-    assert_eq!(changed, vec![json!(["holds", "does-not-hold"])], "{moved:#}");
+    assert_eq!(
+        changed,
+        vec![json!(["holds", "does-not-hold"])],
+        "{moved:#}"
+    );
 }

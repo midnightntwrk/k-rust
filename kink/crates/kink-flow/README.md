@@ -22,7 +22,7 @@ the mutations directory, anchors by a suffix of a label's components and the req
 the resolve-only check of a mutation list, `check --mutations` (CF-18; "Checking mutations" below),
 the definition exclusions read at admission, each named with its causes by one formatter for every command, with `check` failing when a fact known before any mutant runs makes a verdict impossible (CF-02; "When `check` fails" below),
 the compared cells: the specification's unobservable cells left out of every comparison, a manifest's narrowing, and every document naming the cells compared ("Which cells are compared" below),
-the corpus record, a `kink.lock` with one section per command that `run --lock`, `coverage --lock` and `compare --lock` read and rewrite, each its own: `[run]`, one recorded killer per killed mutation, kept while it still kills, `[coverage]`, the same for the condition flips with each family's open and argued obligations, and `[compare]`, one verdict per implementation, program and view ("The corpus record" below),
+the corpus record, a `kink.lock` with one section per command that `run --lock`, `coverage --lock` and `compare --lock` read and rewrite, each its own: `[run]`, one recorded killer per killed mutation, kept while it still kills, `[coverage]`, the same for the condition flips with each family's open and waived obligations, and `[compare]`, one verdict per implementation, program and view ("The corpus record" below),
 the comparison of other implementations of a corpus's system with the definition, over its programs, inputs and `[stop]`, under declared views, with `compare` (FB-47; "Comparing implementations" below),
 the report of which programs are redundant, from the mutations the corpus kills, the patterns it hits and the items `coverage` covers, each cell of the kill and pattern matrices asked only where a decision needs it (`--full`: `run --full` and `query --full`, with the same decisions), with `prune` (FB54-PRUNE, FB56; "Redundant programs" below),
 the admission of a case found elsewhere: what the flow says of a candidate case document, the obligations its baseline run would newly discharge, and the case document to save, written nowhere, with `admit` (PJ-22; "Admitting a case found elsewhere" below),
@@ -365,25 +365,27 @@ A corpus whose expectations are all met counts what it counted before this rule.
 `coverage` exits by an expectation: 1 for a `does-not-hold` one, 3 for an `inconclusive` one ("Exit status").
 No run depends on one: it is in no digest, no cache key and no stored record, and every command that reads it checks it again from the baseline's ends.
 
-#### Gaps of the specification
+#### Waived expectations
 
-A case's expectation is the ruling, true of every flow that reads the case; a flow whose specification does not meet it yet states so in `FLOW.toml`, not in the case:
+A case's expectation is the ruling, true of every flow that reads the case; a flow whose specification does not meet it yet states so in `FLOW.toml`, not in the case, as a waiver of the expectation ("Waivers"):
 
 ```toml
-[[spec.gap]]
+[[waiver]]
+check = "expectation"
 program = "cases/t425/case.toml"
+cites = "kk:t425-owise-order"
 reason = "the specification does not order owise equations yet"
-ends = ["<k> refused(owise) </k>"]
+reaches = { ends = ["<k> refused(owise) </k>"] }
 ```
 
-`program` names a program of the flow that states an expectation the flow checks and no rejection, at most once; `reason` is reported, never compared; the other keys state what the specification reaches today, written as an expectation is (`ends` on a K flow) and read when the program is admitted, which refuses the case where they do not read (`inputs`/`expectation-value`, naming `spec.gap`).
+`program` names a program of the flow that states an expectation the flow checks and no rejection, waived at most once; `cites` and `reason` are reported, never compared; `reaches` states what the specification reaches today, written as an expectation is (`ends` on a K flow), and is read when the program is admitted, which refuses the case where it does not read (`inputs`/`expectation-value`, naming `waiver.reaches`).
 Against the baseline:
 
-- an unmet expectation whose gap is met is `waived`: no finding (status 0), counted apart in the `expectations:` line, and, as an unmet one, counted towards no obligation and no kill;
-- an unmet expectation whose gap is not met stays `does-not-hold` (status 1);
-- a met expectation makes the gap a finding, `gap-closed` (status 1): the specification does what the ruling says, and the gap should go.
+- an expectation that does not hold and whose `reaches` holds is `waived` (outcome `waived`): no finding (status 0), counted apart in the `expectations:` line, and, as one that does not hold, counted towards no obligation and no kill;
+- an expectation that does not hold and whose `reaches` does not hold either stays `does-not-hold` (status 1), and an `inconclusive` one stays `inconclusive` (status 3): outcome `not-waived`;
+- an expectation that holds keeps its verdict, and the waiver has lapsed (outcome `lapsed`, status 1): the specification does what the ruling says, and the waiver should go.
 
-The row's `expectation` has `gap`: its `reason`, and `reaches` with its `detail` where the expectation is unmet, or `finding` where it is met.
+The row's `expectation` has `waiver`: its `cites`, `reason` and `outcome`, and, where the expectation does not hold, `reaches`, the verdict of what the waiver states, with its `detail`.
 
 #### Expectations of a K flow
 
@@ -462,7 +464,7 @@ Its program row in the `coverage`, `run` and `query` documents has the class `re
 Every command but `compare` skips it:
 
 - `run` never runs it on a mutant, and it is no failure of the run;
-- `coverage` counts it towards no obligation and reads no run of it for an argued item's evidence; its class exits 0, and an unmet statement exits 1, as an unmet expectation does;
+- `coverage` counts it towards no obligation and reads no run of it for a waived item's evidence; its class exits 0, and an unmet statement exits 1, as an unmet expectation does;
 - `query` asks no pattern of it (it has no row), an obligation is `open` when every other program answered a final `no`, and a claim (`programs`) naming it refuses the pattern list;
 - `fuzz` refuses a template whose `program` is it (`template-refused`);
 - `prune` keeps it (`rejected-before-run`): it is in the corpus for what prune does not read, the implementation's acceptance and the kill of a grammar mutation.
@@ -817,6 +819,45 @@ Its one effect on a query is indirect: a program a bound cuts is `comparable-pre
 `fuzz` admits a corpus with `[observe]` for its single-definition jobs (rule, coverage-gap and pattern jobs), which run their cases as without it and say why (`job.observe`, `{ignored}`): they ask what one definition's run reaches, matches or fires, which no channel changes, and a rule or coverage-gap witness is confirmed when `coverage` counts it, `comparable-prefix` included (the search itself finds `comparable` witnesses only).
 It refuses a kill job there (stage `observe`, reason `unsupported-verb`): its campaign compares the two definitions' ends, while a kill of such a corpus is a decided difference of a channel, so a search judged by ends would look for another kill than the one `run` judges.
 
+### Waivers
+
+A waiver is a recorded, reasoned acceptance of one determination that does not hold (kink/terminology.toml, "waiver"). Each is a top-level `[[waiver]]` of `FLOW.toml` naming the check whose determination it accepts (`check`) and that determination's key, with what it rests on (`cites`) and why (`reason`):
+
+```toml
+[citations]
+form = "kk"              # optional: the form every `cites` takes; without it a cite is any nonblank text
+
+[[waiver]]
+check = "expectation"    # a case's expectation ("Waived expectations")
+program = "cases/t425/case.toml"
+reaches = { ends = ["<k> refused(owise) </k>"] }
+cites = "kk:t425-owise-order"
+reason = "the specification does not order owise equations yet"
+
+[[waiver]]
+check = "obligation"     # a coverage obligation ("Waived obligations")
+item = "rule:LOOP.spin"
+invariant = "spin-bounded" # optional: the [[coverage.invariant]] the reason rests on
+cites = ["requirement:LOOP.spin:held"]
+reason = "a defence against a state the definition never builds"
+
+[[waiver]]
+check = "view"           # one view's verdict on one program ("Waived views and pairs")
+implementation = "cli"
+program = "print"
+view = "out"
+cites = "kk:t241-layout-kitem"
+reason = "the build prints one more"
+```
+
+- `check` is `expectation`, `obligation` or `view`, and a waiver takes `check`, `cites`, `reason` and that check's keys alone: `program` and `reaches` for an expectation, `item` and optionally `invariant` for an obligation, `implementation`, `program` and `view` for a view. Any other key is refused, naming the key.
+- `cites` is required and nonblank: a string, or for an obligation waiver a string or a nonempty array of strings, none twice. `reason` is required and nonblank. Both are reported, never compared, and neither is in a lock.
+- One determination is waived at most once: a program's expectation, an obligation's item, an (implementation, program, view).
+- Under `[citations] form = "kk"`, the catalogue's form, an expectation or a view waiver accepts a difference in meaning, so it cites a catalogue entry by its full id, `kk:` then `t` or `c`, digits, `-` and a name of lowercase letters and digits joined by single hyphens (`kk:t241-layout-kitem`); kink checks the shape, refusing the manifest otherwise, and whether the entry exists is the catalogue's to say. An obligation waiver argues from the specification's own structure, so it cites the coverage ids of the obligations its reason rests on, never the item it waives (refused); `coverage` checks that each is an obligation of the definition, and a cite that is none fails the waiver (`summary.failed_waivers`, check `citation`; "Waived obligations"). A ticket is never a citation. Without `form` a citation is any nonblank string, and nothing checks it.
+
+What became of a waiver against the determination it names is its outcome, one vocabulary for every check: `waived`, the check does not hold as the waiver states (status 0); `lapsed`, the waiver accepts nothing, since the check holds or the item is no obligation, so it should go (status 1, whether or not the check is required); `not-waived`, the check does not hold otherwise than the waiver states, or is inconclusive (the check's own status).
+An expectation's and a view's `waiver` member states it as `outcome`; an obligation's item states it by its status (`waived`), `waiver_lapsed` or `waiver_failed`.
+
 ## Exit status
 
 Every command exits with what its caller does next, one of four statuses, as krs's executing commands do:
@@ -840,7 +881,7 @@ What else is a finding, or no answer, follows from what each command asks:
 | Command | It asks | 1 (a finding) | 3 (no answer) |
 | --- | --- | --- | --- |
 | `check` | whether every verdict the corpus promises is possible before any mutant runs, and whether each gated definition-sourced metric stays within its accepted baselines | a program every baseline run of which is `excluded`, or a baseline without data (`spec.baseline_findings`); a gated definition-sourced metric that regressed beyond its `max_regression` | a case of a gated definition-sourced metric with no baseline accepted or no value (`pending`, `value-undecided`, `no-record`) |
-| `coverage` | what the corpus covers, whether each program's baseline run can count, and whether it meets its expectation | a `does-not-hold` expectation; an end in no declared class the case does not expect (`undeclared-end`, "Declared ends"); a needless argument (an argued item a program covers, or that is no obligation); a refuted argument (an invariant whose connection or evidence fails, "Argued obligations"); under `--locked`, a coverage lock the command would change (an open obligation is no finding) | a program that is `timeout` or `unknown` (a `comparable-prefix` program is an answer); an `inconclusive` expectation; an end whose declared class is not decided (`end-undecided`); an argued item whose standing is `unchecked` ("Argued obligations") |
+| `coverage` | what the corpus covers, whether each program's baseline run can count, and whether it meets its expectation | a `does-not-hold` expectation; an end in no declared class the case does not expect (`undeclared-end`, "Declared ends"); a lapsed waiver (a waived item a program covers, or that is no obligation); a failed waiver (an invariant whose connection or evidence fails, or under `[citations] form = "kk"` a cite that is no obligation, "Waived obligations"); under `--locked`, a coverage lock the command would change (an open obligation is no finding) | a program that is `timeout` or `unknown` (a `comparable-prefix` program is an answer); an `inconclusive` expectation; an end whose declared class is not decided (`end-undecided`); a waived item whose standing is `unchecked` ("Waived obligations") |
 | `run` | each selected mutation's verdict, and whether it is the verdict the mutation expects | a `does-not-hold` expectation (`expect`, "`MUTATIONS.toml`"), with or without `--locked`; under `--locked`, a lock the run would change (a stored record that differs from the live value, as a `--verify` mismatch is); a verdict alone is no finding: `killed`, `survived`, `equivalent` and `unkillable` are answers | a mutation that is `timeout` or `unknown`; an `inconclusive` expectation |
 | `report` | what the last `run` answered | as that run | as that run |
 | `query` | whether each asked program reaches a state matching each pattern, and whether each pattern's obligation is discharged ("Checking a pattern") | a refuted claim (`no` for a program the pattern claims); a `does-not-hold` expectation (`expect = "no"` on a hit); under `--locked`, a `[query]` section the query would change (an `open` or `undecided` obligation is no finding) | an `unknown` answer; an `inconclusive` expectation; under `--locked`, a section whose only differences rest on runs the clock stopped |
@@ -868,12 +909,12 @@ A run the work budget cuts is `unknown` (or a one-sided kill the part it ran jus
 So a `timeout` is never cached ("Programs and the result cache"), and a cancelled run is reported as not decided on this host, never as a fact about the corpus.
 
 An entry of a lock is decided on this host only when it would be the same whatever each cancelled run would have given; a run the clock cancelled changes no recorded status, killer or obligation (kink-flow `clock`):
-- A run the clock stops is a program's baseline run (the program is then `timeout` and not comparable, so it can kill and cover nothing on this host), its run on a mutant (its executed entry is `timeout`), or an argued item's evidence run of a program (the item's `argument_check.evidence.clock_stopped` names it), which leaves the evidence unread there.
+- A run the clock stops is a program's baseline run (the program is then `timeout` and not comparable, so it can kill and cover nothing on this host), its run on a mutant (its executed entry is `timeout`), or a waived item's evidence run of a program (the item's `waiver_check.evidence.clock_stopped` names it), which leaves the evidence unread there.
 - A mutation's status decided before any run (`equivalent`, `unkillable`, a refusal, `error`) depends on no run, and neither does a kill by its recorded killer: that run ended and distinguished.
 - Any other kill is still a kill, since the program that killed ended, but the killer is not decided when the clock stopped the recorded killer's run (it could have killed: the killer rule's first case), a run of a program before the killer in the search order, or any program's baseline (that program would be comparable, somewhere in the order).
 - Every other status (`survived`, `unknown`, `timeout`) depends on every program whose run on the mutant or baseline the clock stopped, since each could have killed.
-- A flip's entry in the coverage lock follows the same rule (`distinguished` is a kill; `undistinguished`, `unreached`, `argued` and an `unknown` of a survivor, unknown or timeout depend on the stopped runs), its row naming the programs whose run on its mutant timed out (`timed_out`).
-- An obligation is covered when some comparable program covers it, so a covered obligation is decided, and one that is not depends on every program whose baseline the clock stopped. So is an argued item's standing (its evidence reads the comparable programs' runs), unless it is `text`, and so is a standing one of whose own evidence runs the clock stopped.
+- A flip's entry in the coverage lock follows the same rule (`distinguished` is a kill; `undistinguished`, `unreached`, `waived` and an `unknown` of a survivor, unknown or timeout depend on the stopped runs), its row naming the programs whose run on its mutant timed out (`timed_out`).
+- An obligation is covered when some comparable program covers it, so a covered obligation is decided, and one that is not depends on every program whose baseline the clock stopped. So is a waived item's standing (its evidence reads the comparable programs' runs), unless it is `text`, and so is a standing one of whose own evidence runs the clock stopped.
 - A `compare` row rests on the implementation's run of its program and on the program's baseline and depth-0 runs: where the implementation's run gave no answer (it failed, or its `time_ms` cancelled it) or the clock stopped a definition run, the rows of that implementation and program keep their recorded values ("Comparing implementations").
 
 Where an entry depends on a stopped run, the lock keeps its recorded value: the lock compared and written is the rendering with that value, and the document's `lock.kept` lists each entry kept over another value (`{mutation | flip, recorded, now}`, `{family, obligation, recorded, now}`, `{argument, recorded, now}`), and `lock.clock_stopped` each stopped run some entry depends on (`{program, run: "baseline"}`, `{program, run: "mutant", mutation | flip}`, `{program, run: "evidence", argument}`).
@@ -1101,7 +1142,7 @@ The flips come from a front end that derives them from the definition's source a
 A document states only the tiers it computed: `settings.tiers` is `[1, 2]` where the flips ran, else `[1]`.
 `--depth N` computes depth N in place of `[coverage] depth`, to explore another depth without editing the manifest; `settings.depth` is the depth computed.
 `--lock FILE` and `--locked` keep the `[coverage]` section of the corpus record, the coverage lock ("The corpus record").
-`--output text` prints a summary for a reader: the covered, argued and open counts; where some program has an expectation, one line of the programs whose expectation is met, unmet and inconclusive and of those that state none their flow checks (`expectations: 2 met, 1 unmet, 0 inconclusive; 1 program states none`; every program that states one has its `expectation`, so none is stated and unchecked as a mutation can be in `run`; a corpus with no expectation prints no such line); one line per family with covered / obligations and the measure, the programs that count for nothing with their causes, each argued item with its argument, each needless argument, and one line per open target with its position, its pattern and its fuzz job; its wording may change with no coverage changing, so it is no lock.
+`--output text` prints a summary for a reader: the covered, waived and open counts; where some program has an expectation, one line of the programs whose expectation is met, unmet and inconclusive and of those that state none their flow checks (`expectations: 2 met, 1 unmet, 0 inconclusive; 1 program states none`; every program that states one has its `expectation`, so none is stated and unchecked as a mutation can be in `run`; a corpus with no expectation prints no such line); one line per family with covered / obligations and the measure, the programs that count for nothing with their causes, each waived item with its reason, each lapsed and each failed waiver, and one line per open target with its position, its pattern and its fuzz job; its wording may change with no coverage changing, so it is no lock.
 `--output verdicts` is the lock format ("Verdicts").
 
 ### Programs and the result cache
@@ -1290,7 +1331,7 @@ The claims it serves are what tell its equations apart, and a proof of the claim
 An item that became an obligation because a typed input applied it would make the universe depend on the corpus: a case that applies a helper would raise the measure without testing any run of the definition, and a corpus would not be done until it did.
 
 An invariant-only function is outside the scope for the same reason.
-An invariant ("Argued obligations") is read off a run's states by the argued items' checks, after the run and outside it, never applied by a step: no run of the semantics applies its function, nor a function only it applies, except through an input that applies one, so their equations are no behaviour a program exercises, and an edit of them changes no step of any other run.
+An invariant ("Waived obligations") is read off a run's states by the waived items' checks, after the run and outside it, never applied by a step: no run of the semantics applies its function, nor a function only it applies, except through an input that applies one, so their equations are no behaviour a program exercises, and an edit of them changes no step of any other run.
 The reach is that of the compiled equations, the relation kink's consistency gate reads (kink-native `consistency::EquationReach`): evaluating an application of a symbol can apply every symbol its equations and its `simplification` and ceil lemmas apply, in their sides and conditions, transitively, both ways within an `overload` family, and whatever an equation indexed at no symbol or a predicate lemma applies.
 A run of a result record can evaluate everything that reach gives from: every rewrite rule of the compiled definition (heating, cooling and stream rules included), `initGeneratedTopCell` and the `configuration` sentences, every labelled production of the syntax module programs are parsed in and of the modules it imports, every symbol the rules of such a production's macro apply (`macro`, `macro-rec`, `alias`, `alias-rec`, transitively through the macros those rules apply: a macro is expanded before the run and has no equations, so the reach of its label gives nothing, while every program that writes it applies what its expansion applies), and the front end's functions of an observer, `[stop] when` and the `[observe]` views, components, filters and log elements, as the front end names them (taking these in keeps more sentences obligations, since an observer is not the definition being run; a front end that cannot name them leaves no sentence invariant-only).
 A function is invariant-only when the reach from the resolved invariants' functions gives it and the reach from those does not, and a sentence is `invariant` when every compiled id it authored is an equation or lemma of such a function, with its `reason`.
@@ -1364,7 +1405,7 @@ An atom is covered by a unique-cause pair: two valuation combinations the compar
   Letting a masked atom differ, as the short-circuit reading would, gives the pairs the outcome classes already count; fixing it states what they cannot.
 - A combination holds every atom's truth under the strict reading, also an atom the short-circuit reading did not reach, so the pairs are read from the records with no run; an `undecided` atom has no known truth and fixes nothing.
 - An atom without a pair is `open`, and its target names the valuation needed (`needed`, each `{valuation, outcome, against}`): a recorded combination with the atom's truth negated, where the condition, evaluated on the definition's skeleton of it, takes the other outcome, against the combination it pairs with (`a case that enters MCDC.both with A:Bool false and B:Bool true, where its condition is false: against one's A:Bool true and B:Bool true, where it holds, A:Bool alone decides it`, the mcdc fixture's).
-- An atom whose truth is a function of the others (`X >Int 0` beside `X >Int 10`, which implies it) has no possible pair; its target says so, and the obligation is argued ("Argued obligations"), as any other.
+- An atom whose truth is a function of the others (`X >Int 0` beside `X >Int 10`, which implies it) has no possible pair; its target says so, and the obligation is waived ("Waived obligations"), as any other.
 - Where a comparable program's record of the condition left a combination out (`truncated_by`: the record keeps the least combinations up to a bound, "Guard outcomes"), an atom without a pair is `undecided`: the pair may be among those left out.
   An undecided requirement is neither covered nor open (`counts.undecided`); it keeps its target, which says why, and counts in `summary.open`, since nothing has settled it.
 
@@ -1436,7 +1477,7 @@ The successor of a step of `A` is the normal form of an instance of `A`'s right-
 A `K` sequence whose first element is a `K`-sorted variable or computed term is read as a fresh variable too: that element may be the empty sequence or several items, which shifts every later element.
 A window of authored rules that a comparable record holds and the graph lacks would be a failure of that argument: it is listed in `outside_universe` and not counted.
 A window is `covered` when some comparable program's record holds it, else `open`.
-The measure is covered / obligations over every length, and `counts` gives `covered`, `open`, `argued`, `frontier` and `by_length` (`{"2": {obligations, covered}, ...}`); `nodes` and `edges` give the graph's size.
+The measure is covered / obligations over every length, and `counts` gives `covered`, `open`, `waived`, `frontier` and `by_length` (`{"2": {obligations, covered}, ...}`); `nodes` and `edges` give the graph's size.
 
 The universe's size is computed from the graph before any program runs, as a count of walks.
 A universe above `[coverage] max_obligations` refuses the command at stage `coverage`, reason `max-obligations`, before any program runs, its detail giving the count of each length and the graph's size: the count grows with the graph's branching to the power `d - 1`, and a budget is the author's statement of how many obligations a corpus is meant to answer, so the command does not guess a smaller depth.
@@ -1445,7 +1486,7 @@ A target is listed only for a window on the frontier (`frontier`): an open windo
 A window off the frontier extends an open rule or an open window, whose own target comes first, so an agent extends what the corpus already does.
 The target asks for a case whose run takes a step of the window's last rule right after its other rules, names the programs that took those as its templates (`programs`), and carries as `pattern` the unifier of the right-hand side of the last rule but one with the left-hand side of the last rule, every abstracted subterm and every variable a fresh variable (`W0`, `W1`, ...), printed as K: a `PATTERNS.toml` pattern of the configurations a step of the one leaves that the other can match, which `query` and `fuzz --pattern` take; null where the printer cannot print it.
 Its `fuzz` is `null`: no fuzz job's facts name a window.
-A window no run can take is argued (`[[coverage.argued]]`, by its id); a window containing a part (a rule, or a shorter window) that an entry argues while no program covers it is `argued` too, with `argued_by` naming the part and its argument: a path that takes the window takes each of its parts as consecutive steps.
+A window no run can take is waived (`[[waiver]] check = "obligation"`, by its id); a window containing a part (a rule, or a shorter window) that a waiver waives while no program covers it is `waived` too, with `waived_by` naming the part and carrying its reason: a path that takes the window takes each of its parts as consecutive steps.
 Each window id is `window:<rule>,<rule>,...`, each rule by the name its rule id gives it, so a front end's names are in it (`window:crate::step,crate::stop`).
 
 **Syntax paths (depth above 1).** At depth `d` above 1, each path of length `2..=d` of the grammar graph of the syntax family's productions is an item `{kind: "path", id, length, symbols, positions, status, covered, covered_by, uncounted, touched_only_by, frontier}`, `symbols` the productions' symbols outermost first and `positions` the 0-based argument positions between them; at depth 1 the family is `null`.
@@ -1461,48 +1502,55 @@ The universe is the walks of the grammar graph (kink-native `coverage::grammar_g
 A well-sorted term holds an application of `Q` at that argument directly or below a subsort injection, so every path a run records is a walk of the graph, and the graph, which reads sorts alone, over-approximates what a run can touch: it never omits a path a run can take.
 A path a comparable record holds and the graph lacks would be a failure of that argument: it is listed in `outside_universe` and not counted.
 The universe's size is computed before any program runs, as a count of walks, and held to `[coverage] max_obligations` as the rule windows' is ("Rule windows"): a universe above it refuses the command at stage `coverage`, reason `max-obligations`, its detail giving the count of each length and the graph's size (`productions`, `edges`); where both families exceed it, the detail gives both.
-The measure is reached / obligations over every length, and `counts` gives `reached`, `unreached`, `argued`, `frontier`, `by_length` (`{"2": {obligations, covered}, ...}`), and the paths and the joint field values apart (`paths`, `field_values`: `{obligations, covered}`).
+The measure is reached / obligations over every length, and `counts` gives `reached`, `unreached`, `waived`, `frontier`, `by_length` (`{"2": {obligations, covered}, ...}`), and the paths and the joint field values apart (`paths`, `field_values`: `{obligations, covered}`).
 
 A target is listed only for a path on the frontier (`frontier`): an unreached path whose first `length - 1` productions are reached, as a path, or, for a path of two, as a production of the syntax family.
 It asks for a case in which a fired step touches the path's first production holding the next at its argument, and so on (`a case in which a fired step touches exec holding neg at argument 0; the comparable cases that reach exec: mov`), names the programs that reached its prefix (`programs`), and is placed at its first production's declaration; its `pattern` and its `fuzz` are `null`: no fuzz job's facts name a path.
 A path off the frontier extends an unreached path or production, whose own target comes first.
-A path no run can take is argued (`[[coverage.argued]]`, by its id); a path whose first production, or one of whose prefixes, an entry argues while nothing reaches it is `argued` too, with `argued_by` naming that item and its argument: an instance records only paths that start at a position it touched, and with a path each of its prefixes. A later production of a path argues nothing: it lies below a touched position without being touched itself, so a production no step touches can still be reached by a path.
+A path no run can take is waived (`[[waiver]] check = "obligation"`, by its id); a path whose first production, or one of whose prefixes, a waiver waives while nothing reaches it is `waived` too, with `waived_by` naming that item and carrying its reason: an instance records only paths that start at a position it touched, and with a path each of its prefixes. A later production of a path waives nothing: it lies below a touched position without being touched itself, so a production no step touches can still be reached by a path.
 Each path id is `path:<production>/<position>/<production>...`, each production by the name its syntax id gives it, so a front end's names are in it (`path:crate::Instr::Ld/0/crate::R8::B`).
 
 The joint values of a template's fields are a front end's, as its field values are: kink-flow builds none.
-A front end that has `k::bits!` templates adds, at a depth above 1, one item of kind `field-values` per combination of a template's field values its arm domain gives, for a template with several fields (the paths of length 2 through the template, whose fields are its arguments), `{kind, length: 2, status, covered_by, uncounted, frontier, programs, krs}`, with its own frontier, its target's text (`krs.target`) and the field values it joins by name (`krs.parts`); kink-flow names it `path:<krs.item>`, and a field value argued while unreached argues every combination that holds it.
+A front end that has `k::bits!` templates adds, at a depth above 1, one item of kind `field-values` per combination of a template's field values its arm domain gives, for a template with several fields (the paths of length 2 through the template, whose fields are its arguments), `{kind, length: 2, status, covered_by, uncounted, frontier, programs, krs}`, with its own frontier, its target's text (`krs.target`) and the field values it joins by name (`krs.parts`); kink-flow names it `path:<krs.item>`, and a field value waived while unreached waives every combination that holds it.
 
 The measure is per family: no weighted total is given, since nothing weighs a rule against an operand's truth.
-`summary.open`, the count of open targets, is the one scalar, and zero means done: every obligation is covered or argued ("Argued obligations"); an open rule window off the frontier has no target, but it extends an open rule or window, which has one, or an argued part, which argues it, and so does an unreached syntax path off the frontier, which extends an unreached production, path or field value, or an argued one.
+`summary.open`, the count of open targets, is the one scalar, and zero means done: every obligation is covered or waived ("Waived obligations"); an open rule window off the frontier has no target, but it extends an open rule or window, which has one, or a waived part, which waives it, and so does an unreached syntax path off the frontier, which extends an unreached production, path or field value, or a waived one.
 
 Every item has a stable `id`: `rule:<name>`, `requirement:<name>:<detail>`, `syntax:<production>`, `window:<rule>,...` and `path:<production>/<position>/<production>...`.
 A rule's name is its KRS item where a front end named it (`krs.item`), else its label, else its `file:line`, with `:<label>` added where two rules share a name; a requirement's detail is `held`, `refuted`, or the node's text (the front end's source text where it gives one, else the K text, with `@<path>` added where two nodes of one condition share a text) and its truth; a production is named by its front end (`krs.item`) where it names it, else by its K label, with `@<sort>` added where two share a name, `@<symbol>` where two share a name and a sort, and `#<n>` for the `n`th of items that share all three; two declarations of one label build terms of one symbol and are one production, listed at its first declaration.
 
-### Argued obligations
+### Waived obligations
 
 Some obligations no program can cover: a requirement whose truth no reachable state gives, a rule kept as a defence against a state the definition never builds, a flip whose atom no reachable state decides.
-The corpus's author argues such an item instead of chasing it, in `FLOW.toml`:
+The corpus's author waives such an item instead of chasing it, with a waiver of the obligation in `FLOW.toml` ("Waivers"):
 
 ```toml
-[[coverage.argued]]
+[[waiver]]
+check = "obligation"
 item = "requirement:GUARDS.wake:held"
-argument = "no program halts the machine, and only a halted machine wakes"
+cites = ["rule:GUARDS.halted"]
+reason = "no program halts the machine, and only a halted machine wakes"
 ```
 
 `item` is the obligation's `id` as the document names it, in any family: a rule, a requirement, a syntax production or field value, or a flip (a front end's ids where it names the items, such as krs's `syntax:crate::Instr::Jump`).
-`argument` is a nonempty text for the reader, which nothing parses; an entry has exactly these two keys and, optionally, `invariant` (below), and an item is argued at most once.
+`reason` is a nonempty text for the reader, which nothing parses; `cites` is what the reason rests on, a string or an array, which under `[citations] form = "kk"` names obligations of the definition (below); a waiver of an obligation takes these keys and, optionally, `invariant` (below), and an item is waived at most once.
+`settings.waivers` lists them as written, `{check: "obligation", item, cites, reason, invariant}`.
 
-- An argued open obligation has status `argued`, keeps the status it would have as `unargued_status`, and carries its `argument`.
-  It stays in its family's obligations, so the measure, covered / obligations, does not move: an argument is not a program, and the measure states what the programs cover.
-  It is neither covered nor open, so it has no target; each family has `argued` and `counts.argued` (taken from the count of the status it had), and the summary counts it apart.
-- An entry whose item no family lists refuses the command at stage `coverage`, reason `argued-stale`, naming each such entry, before any mutant runs: it is a misspelt id or an item the definition no longer has, and its argument is about no obligation the document counts.
+- A waived open obligation has status `waived`, keeps the status it would have as `unwaived_status`, and carries the waiver as `waiver` (`{cites, reason}`, the shape a waived expectation or view carries); a window or path waived through a part it contains (`waived_by`) carries that part's.
+  It stays in its family's obligations, so the measure, covered / obligations, does not move: a waiver is not a program, and the measure states what the programs cover.
+  It is neither covered nor open, so it has no target; each family has `waived` and `counts.waived` (taken from the count of the status it had), and the summary counts it apart.
+- A waiver whose item no family lists refuses the command at stage `coverage`, reason `waiver-stale`, naming each such waiver, before any mutant runs: it is a misspelt id or an item the definition no longer has, and its reason is about no obligation the document counts.
   A flip's id is listed where the front end derives the flip, under `--tier 1` too, so a manifest is valid under one tier where it is under the other.
-- An entry whose item a program covers, or that is listed but no obligation (an out-of-scope rule, a refused or equivalent flip), is a needless argument: the item keeps its status and carries the argument with `argument_needless` (`covered` or `not-an-obligation`), `summary.needless_arguments` lists it (`{family, item, reason}`), and the command exits 1.
-  An argument kept on a covered item would turn its next regression into `argued` instead of `open`, hiding the gap coverage exists to show; and where the argument claimed the item cannot be covered, the program refutes it.
-  Remove the entry.
-- A flip's argument is judged where the flips run; under `--tier 1` the family shows its obligations alone.
+- A waiver whose item a program covers, or that is listed but no obligation (an out-of-scope rule, a refused or equivalent flip), has lapsed: the item keeps its status and carries the waiver's reason and cites with `waiver_lapsed` (`covered` or `not-an-obligation`), `summary.lapsed_waivers` lists it (`{family, item, reason}`), and the command exits 1.
+  A waiver kept on a covered item would turn its next regression into `waived` instead of `open`, hiding the gap coverage exists to show; and where the waiver claimed the item cannot be covered, the program refutes it.
+  Remove the waiver.
+- A flip's waiver is judged where the flips run; under `--tier 1` the family shows its obligations alone.
+- Under `[citations] form = "kk"`, each cite is the id of an obligation of the definition: an item of a family of the derived document that is an obligation (a rule, a requirement, a syntax production or field value, a rule window or a syntax path not marked `obligation: false`), or a flip the front end derives, under `--tier 1` too.
+  A waiver one of whose cites is none fails its citation: the item is not waived but keeps its status and its target, and gains `waiver_failed`, `{check: "citation", detail}`, the detail naming each such cite (`` `rule:x` is no obligation of the definition ``); `summary.failed_waivers` lists it and `coverage` exits 1, as for a refuted invariant (below), which is named instead where both fail.
+  A waiver whose item a program covers has lapsed whatever it cites.
+  The id of the waived item itself is refused when the manifest is read: a waiver rests on other obligations, not on the one it waives.
 
-An argument can rest on an invariant, a property claimed of every state the baseline definition reaches, which the entry names:
+A waiver's reason can rest on an invariant, a property claimed of every state the baseline definition reaches, which the waiver names:
 
 ```toml
 [[coverage.invariant]]
@@ -1510,34 +1558,36 @@ name = "memory-outside-rom"
 function = "crate::machine::MemoryOutsideRom"   # krs: a KRS path; kink-flow's K front end: a K label
 cells = ["memory", "rom_end"]                   # krs: Rust field paths; K front end: K cell names
 
-[[coverage.argued]]
+[[waiver]]
+check = "obligation"
 item = "requirement:crate::micro::read_z:refuted"
-argument = "a write into the ROM region stores nothing, so memory never holds a ROM address"
+cites = "the ROM's write rule"
+reason = "a write into the ROM region stores nothing, so memory never holds a ROM address"
 invariant = "memory-outside-rom"
 ```
 
-- A `[[coverage.invariant]]` table has exactly `name`, unique among the tables, `function`, a Bool function of the cells compiled into the baseline definition, and `cells`, the cells it reads, one per parameter, nonempty and without repeats; an entry's `invariant` names a table the manifest declares.
-  Entries share an invariant by its name.
-- An invariant argues the `rule:` items of rewrite rules and their held, refuted and node requirements: it is a property of states, and an item's argument rests on it through the rule's left-hand side, a whole configuration whose cells the invariant reads, with the valuation that defines the item.
-  An entry that names one on any other item is refused at stage `coverage`, reason `argued-invariant-unsupported`, naming each such item with what it is:
+- A `[[coverage.invariant]]` table has exactly `name`, unique among the tables, `function`, a Bool function of the cells compiled into the baseline definition, and `cells`, the cells it reads, one per parameter, nonempty and without repeats; a waiver's `invariant` names a table the manifest declares.
+  Waivers share an invariant by its name.
+- An invariant supports the `rule:` items of rewrite rules and their held, refuted and node requirements: it is a property of states, and a waiver's reason rests on it through the rule's left-hand side, a whole configuration whose cells the invariant reads, with the valuation that defines the item.
+  A waiver that names one on any other item is refused at stage `coverage`, reason `waiver-invariant-unsupported`, naming each such item with what it is:
   `equation`, whose left-hand side binds a function's arguments, not cells;
   `out-of-scope`, `claim-helper`, `invariant` or `no-coverage-signal`, a rule that is no obligation, or a requirement of one;
   `mcdc`, a unique-cause requirement, whose obligation is a pair of runs showing one operand's independent effect, not a valuation at one left-hand side;
   `syntax`, `rule_windows` or `syntax_paths`, none of which is one left-hand side with a valuation;
   `flip`, which changes the definition, of whose runs an invariant of the baseline says nothing.
-- A table no entry names is refused at stage `coverage`, reason `invariant-unused`: it would be resolved and checked on no item's behalf.
-  Where both apply, the first refusal also names the tables that only its refused entries name, which removing those entries' `invariant` would leave unused, so that one run names both.
-- Each argued item has `argument_check`, what its argument rests on, and its `standing`: `text` where its entry names no invariant (`{standing: "text"}`); under an invariant, `{invariant, standing, reason, function, connection, evidence, proof}`.
+- A table no waiver names is refused at stage `coverage`, reason `invariant-unused`: it would be resolved and checked on no item's behalf.
+  Where both apply, the first refusal also names the tables that only its refused waivers name, which removing those waivers' `invariant` would leave unused, so that one run names both.
+- Each waived item has `waiver_check`, what its reason rests on, and its `standing`: `text` where its waiver names no invariant (`{standing: "text"}`); under an invariant, `{invariant, standing, reason, function, connection, evidence, proof}`.
   The standings are `text`, `connected` (the connection holds and the evidence is vacuous), `checked-on-runs` (both hold), `proved` (also a proof) and `unchecked` (a check did not decide, or did not run).
-  An item argued by a part (`argued_by`) has the part's `argument_check`.
-- Once every entry names an item an invariant can argue, the front end resolves each table's `function` and `cells` to the definition's KORE symbol and cell paths, before any mutant runs.
+  An item waived by a part (`waived_by`) has the part's `waiver_check`.
+- Once every waiver names an item an invariant can support, the front end resolves each table's `function` and `cells` to the definition's KORE symbol and cell paths, before any mutant runs.
   kink-flow's own front end reads K: the function by its K label, the cells by their K names; `krs kink` reads KRS: the function by its KRS path, the cells by Rust field path, through krs-exec's resolver, as `[stop] when` is.
   Refused at stage `coverage`: a function or a cell the front end cannot resolve (reason `invariant-unresolved`, with the front end's message: a function the definition does not hold, not a function, parametric, or not one parameter per cell; a cell the configuration does not have, or one that is or lies below a `*`, `?` or unobservable cell), a function whose result is not Bool (`invariant-not-bool`), and any invariant where the front end resolves none (`invariant-unsupported-front-end`).
   `settings.invariants[].identity` is what the checks are about: `{definition, symbol, cells}`, the execution digest, the KORE symbol and the cell paths, and under `krs kink` also `function`, the KRS path it resolved to, and `definition_ir`, the Definition IR digest.
-- The connection checks each argued item under an invariant: a run covers the item with one of the facts `fuzz --cover` searches for (a guard node reached with a truth, a guard outcome, a firing), each a valuation of one compiled axiom at its left-hand side; for a `rule:` item, which only a firing covers, its condition holding, whether or not the rule was matched.
+- The connection checks each waived item under an invariant: a run covers the item with one of the facts `fuzz --cover` searches for (a guard node reached with a truth, a guard outcome, a firing), each a valuation of one compiled axiom at its left-hand side; for a `rule:` item, which only a firing covers, its condition holding, whether or not the rule was matched.
   A fact that names its rule otherwise than by its `UNIQUE_ID` is kink-flow's own error, which refuses the command (`internal-error`).
   For each fact, kink-native asks whether the invariant applied to the left-hand side's cells and the valuation have a model there.
-  `argument_check.connection` is `{status, axioms, reason, model, cached, smt_unknown}`: `holds` where no fact has one, `fails` where kink shows a state the axiom matches that satisfies the invariant and the fact, else `undecided` with `reason`, the first undecided fact's cause; `axioms` lists each fact `{axiom, valuation, answer, reason, cached}`, `model` is null (no model is reported), and `smt_unknown` counts the solver's `Unknown`s.
+  `waiver_check.connection` is `{status, axioms, reason, model, cached, smt_unknown}`: `holds` where no fact has one, `fails` where kink shows a state the axiom matches that satisfies the invariant and the fact, else `undecided` with `reason`, the first undecided fact's cause; `axioms` lists each fact `{axiom, valuation, answer, reason, cached}`, `model` is null (no model is reported), and `smt_unknown` counts the solver's `Unknown`s.
   Each rule's decision is bounded by a budget of the backend's polls, kink-native `invariant::EVALUATION_POLLS` (10,000,000; kink-native `invariant`, "The work bound"): the simplifier's iteration budget does not count a determined step of a ground function application, so without it a question that applies a function rewriting a ground term without end would never be answered; a decision that spends it is undecided, with a reason naming the bound.
   Each answer is kept in the cache's connection memo under the execution digest, the axiom, the valuation, the symbol and the cells, kink's build and the solver, where each of its rules' answers is connected, not connected, or the solver's `Unknown` (a missing solver, a solver or simplification failure, a stop, the work bound, an approximate model or an instance not shown is asked again); `--verify` reads and writes none, and `cached` is true where every answer was read from it.
   `proof` is null.
@@ -1546,8 +1596,8 @@ invariant = "memory-outside-rom"
   At a state the left-hand side matches, some rule takes a step and its left-hand side matches too, so it unifies with the item's (kink's may-follow unification, every function application, builtin value and collection read as a fresh variable), or the state is an end.
   So a state of a path where the left-hand side matches is before a step of a rule of `S_R`, the rewrite rules whose left-hand side unifies with one of the item's axioms', or an end, or the last state of a path that ends at an undefined step, or the state at which a bound cut the path.
   The evidence reads the invariant at the initial state, before every step of `S_R` and at every end; it reads no state of the last two kinds, so a run with an undefined step, or a `comparable-prefix` program's run, leaves it incomplete.
-- One evidence run per invariant and comparable or `comparable-prefix` program, over the union of the `S_R` of its entries whose function check is not `not-shown` (below): the program's baseline run with the corpus's `[stop]` and budget, observing one point class per rule label, each before its rule's steps, every event an element, whose content is the invariant evaluated in the baseline definition with its equations on the proof route; a value is decided only at a ground `true` or `false`.
-  The corpus's `[observe]` plays no part, and the run is not the program's result record: no invariant channel takes part in a comparison, and editing an argued entry changes no record `run` reads.
+- One evidence run per invariant and comparable or `comparable-prefix` program, over the union of the `S_R` of its waivers whose function check is not `not-shown` (below): the program's baseline run with the corpus's `[stop]` and budget, observing one point class per rule label, each before its rule's steps, every event an element, whose content is the invariant evaluated in the baseline definition with its equations on the proof route; a value is decided only at a ground `true` or `false`.
+  The corpus's `[observe]` plays no part, and the run is not the program's result record: no invariant channel takes part in a comparison, and editing a waiver changes no record `run` reads.
   The budget's `time_ms` bounds the program's run, not the reading of it: each evaluation of the invariant is off the run's clock, so a program the baseline ran within its bound is read at the states of that run, whatever the invariant costs to evaluate; an evidence run the watchdog stops all the same gives no sides, and the reason says so, with how many evaluations the run made and their time, and the evidence's `clock_stopped` names the program, so that the coverage lock keeps the standing it recorded ("What decides a verdict").
   Each evaluation, at a point, at the initial state and at an end, is bounded instead by its own work bound, the connection's budget of polls: the simplifier's iteration budget does not count a determined step of a ground function application, which every evaluation of ground cells takes, so it bounds nothing here.
   The bound is spent by the evaluation's own polls, not by the host's time; an evaluation it cuts is undecided, and the state leaves the evidence `incomplete`, never `fails`.
@@ -1558,22 +1608,22 @@ invariant = "memory-outside-rom"
   Only states of real, clean paths count (the channels' leaf rule, "What a run observes").
   A run of several paths is read through its prefix sets, which keep only the nearest index at which some path stops being explored: where a channel has one, what the other paths hold past their own such point is not known, and the channel is undecided.
   What each run reads is kept in the cache's evidence memo under the program's result key, the invariant's identity and the labels observed, except a record with an evaluation the work bound cut or the host decided (the simplifier ran out of native stack, or the system refused a stack): where the bound cuts is the count of the evaluation's polls, which is not shown to depend on the cells, the definition and the bound alone (kink-flow `coverage::evidence`, "The cache"), so such a record is computed again by the next command; `--verify` reads and writes none, and `summary.invariant_runs` is `{run, cached}`, the evidence runs this command ran and read from the memo.
-- `argument_check.evidence` is `{status, rules, states, steps, programs, stepped_by, failure, reason, cached, clock_stopped}`: `rules` the item's `S_R` (labels, or `UNIQUE_ID`s of rules with none), `states` the states read for the item (each program's initial state, its steps of `S_R` and its ends), `steps` those before a step of `S_R`, `programs` the programs read, `stepped_by` those of them whose run read a step of `S_R` (since coverage document version 24), `cached` whether every program's record was read from the memo, `clock_stopped` the programs whose evidence run the clock (`budget.time_ms`) stopped (since coverage document version 21), and `status`:
+- `waiver_check.evidence` is `{status, rules, states, steps, programs, stepped_by, failure, reason, cached, clock_stopped}`: `rules` the item's `S_R` (labels, or `UNIQUE_ID`s of rules with none), `states` the states read for the item (each program's initial state, its steps of `S_R` and its ends), `steps` those before a step of `S_R`, `programs` the programs read, `stepped_by` those of them whose run read a step of `S_R` (since coverage document version 24), `cached` whether every program's record was read from the memo, `clock_stopped` the programs whose evidence run the clock (`budget.time_ms`) stopped (since coverage document version 21), and `status`:
   `fails` where some state read gives `false`, with `failure`, `{program, at, rule, index, cells, cells_missing}`, the first such state in path order (the initial state, the steps, the ends; `at` `initial`, `step` with the rule's label and its arrival index, or `end` with the end's index; `cells` the cells read there as KORE, or null with `cells_missing` saying why: in a run of several paths, whose record orders no state across rules, or where the run's log of its evaluations is not its record, the failure is the first `false` of the first rule in label order that has one);
   `incomplete` otherwise where a state of the item's set is undecided, a program is not comparable or its evidence run gave no sides, a bound cut a prefix program's run, a path of a run of several paths stops being explored, or a rule of `S_R` has no label a run observes it by, with `reason`;
   `holds` where every state read gives `true` and one is before a step of `S_R`;
   `vacuous` where every state read gives `true` and none is: nothing tested the premise at a state the item's rule can match.
 - Both checks evaluate the invariant's function with the backend's choice of matching, and the connection also the functions of the item's valuation, the rule's guard functions among them, since it simplifies the whole question; each check presupposes that the equations it uses define functions: one value at each input, whichever equation and whichever binding of a collection pattern is chosen.
-  `argument_check.function` is `{status, findings, reason}`: `findings` lists every finding of the baseline's full critical-pair check (the document's `data`) that involves an equation of a function the item's connection question applies, the invariant's function and its valuation's, or that such a function reaches (the reach of "Families"), `{name, verdict, assumed, description}`; `status` is `shown` where there is none and the check is complete, `assumed` where each is assumed by a `[spec] assume_joined` name, and `not-shown` where one is not, or the check is incomplete, with `reason` naming each function of the question whose reach holds such a finding, the findings, and for the invariant's own function the canonical form below.
+  `waiver_check.function` is `{status, findings, reason}`: `findings` lists every finding of the baseline's full critical-pair check (the document's `data`) that involves an equation of a function the item's connection question applies, the invariant's function and its valuation's, or that such a function reaches (the reach of "Families"), `{name, verdict, assumed, description}`; `status` is `shown` where there is none and the check is complete, `assumed` where each is assumed by a `[spec] assume_joined` name, and `not-shown` where one is not, or the check is incomplete, with `reason` naming each function of the question whose reach holds such a finding, the findings, and for the invariant's own function the canonical form below.
   An item not shown to rest on functions is `unchecked` with that reason (so `coverage` exits 3), and refutes nothing: a failing connection or evidence read the functions at one choice, and another could give them other values there.
-  The function is checked before the evidence, and such an item's evidence is not read (`argument_check.evidence` is `{status: "not-run"}`): no state's value could refute or credit it, so the evidence runs of an invariant observe only the rules of its other items, an invariant whose every item is `not-shown` makes none, and `summary.invariant_runs` counts only the runs made.
+  The function is checked before the evidence, and such an item's evidence is not read (`waiver_check.evidence` is `{status: "not-run"}`): no state's value could refute or credit it, so the evidence runs of an invariant observe only the rules of its other items, an invariant whose every item is `not-shown` makes none, and `summary.invariant_runs` counts only the runs made.
   An `assumed` function keeps the standing the checks give, which rests on that premise besides: the verdicts rendering, so the coverage lock, names it (`{ id = "<id>", standing = "checked-on-runs, assuming joined <name>, ..." }`), so that a premise added or removed moves the lock.
-- The standing is `checked-on-runs` where the function is not `not-shown` and the connection and the evidence hold, `connected` where the connection holds and the evidence is vacuous, and otherwise `unchecked`, with `argument_check.reason` naming the function's, the connection's or the evidence's cause (what each standing trusts: kink's `trust.md`, "What an argued item's standing trusts").
-  An `unchecked` item makes `coverage` exit 3: a corpus whose argument rests on an invariant no check confirmed is done only by its own claim, so the answer is inconclusive.
-- A connection that fails refutes the argument, and so does an evidence that fails: the invariant is false at a state of a run, so it is no invariant of the definition.
-  The item is not argued but keeps its status, its target and its argument, and gains `argument_failed`, `{check, detail}` (`check` `connection` or `evidence`); `summary.failed_arguments` lists it, `{family, item, check, detail}`, and `coverage` exits 1, with or without `--locked`. An argument stands in for a program, and a refuted one stands in for nothing.
-- `summary.argued_by_standing` counts the argued items by standing, `{text, connected, checked_on_runs, proved, unchecked}`, adding up to `summary.argued`.
-- The text rendering states each argued item's standing, and its invariant where it names one (`  requirement:x:held [unchecked, invariant ordered]: <argument>`), and lists each refuted argument under `failed arguments:` (`  rule:x [the connection fails]: <detail>; it is open again`).
+- The standing is `checked-on-runs` where the function is not `not-shown` and the connection and the evidence hold, `connected` where the connection holds and the evidence is vacuous, and otherwise `unchecked`, with `waiver_check.reason` naming the function's, the connection's or the evidence's cause (what each standing trusts: kink's `trust.md`, "What a waived item's standing trusts").
+  An `unchecked` item makes `coverage` exit 3: a corpus whose waiver rests on an invariant no check confirmed is done only by its own claim, so the answer is inconclusive.
+- A connection that fails refutes the waiver, and so does an evidence that fails: the invariant is false at a state of a run, so it is no invariant of the definition.
+  The item is not waived but keeps its status, its target, and its waiver's reason and cites, and gains `waiver_failed`, `{check, detail}` (`check` `connection` or `evidence`, or `citation` above); `summary.failed_waivers` lists it, `{family, item, check, detail}`, and `coverage` exits 1, with or without `--locked`. A waiver stands in for a program, and a failed one stands in for nothing.
+- `summary.waived_by_standing` counts the waived items by standing, `{text, connected, checked_on_runs, proved, unchecked}`, adding up to `summary.waived`.
+- The text rendering lists each waived item under `waived:` with its standing, and its invariant where it names one (`  requirement:x:held [unchecked, invariant ordered]: <reason>`), each lapsed waiver under `lapsed waivers:` (`  rule:x: a program covers it; remove its [[waiver]]`), and each failed one under `failed waivers:` (`  rule:x [the connection fails]: <detail>; it is open again`).
 
 Write an invariant that holds of every binding of a collection as its violation: one equation that gives `false` where some binding breaks it, under a condition on that binding, and an `owise` equation that gives `true`.
 In K, for a memory whose keys lie outside a ROM region below `E`:
@@ -1597,11 +1647,11 @@ Why it is a function: the map pattern can match one map at any of its bindings, 
 The `owise` equation is a priority group of its own, applied only where no binding satisfies the condition, so it overlaps nothing.
 The connection decides it at a rule's map pattern: the `false` equation applies at the rule's own binding under the obligation's condition.
 A recursive walk, `outsideRom((K |-> _) M, E) => notBool inRom(E, K) andBool outsideRom(M, E)`, reads the binding the pattern chose, and the check's model does not join its two-binding peak: in it a total function's stuck application is a normal form and `andBool`'s executable equations are literal-first, so `g1 andBool (g2 andBool F(R))` and `g2 andBool (g1 andBool F(R))` are distinct normal forms.
-The walk is reported as a finding, which leaves every argued item on it `unchecked`, and makes every mutation `unknown` (`baseline-findings`) unless `[spec] assume_joined` names it.
+The walk is reported as a finding, which leaves every waived item on it `unchecked`, and makes every mutation `unknown` (`baseline-findings`) unless `[spec] assume_joined` names it.
 The same violation form covers several bound entries, pairwise properties and nested collections; combine two invariants as a function `G(..) andBool H(..)` of two such functions rather than two `false` equations in one function.
 The invariant's function and any function only it applies are no obligation of any family ("Families"); a function the semantics also applies (`inRom`, which a read rule's condition applies) stays one.
 
-The verdicts rendering lists each family's argued ids beside its open ones, each with its standing (`{ id, standing }`), and an argued flip's status `argued` with its `standing`, so adding or removing an argument, or a standing that moves, moves the coverage lock; rewording one does not ("Verdicts").
+The verdicts rendering lists each family's waived ids beside its open ones (`waived`), each with its standing (`{ id, standing }`), and a waived flip's status `waived` with its `standing`, so adding or removing a waiver, or a standing that moves, moves the coverage lock; rewording its reason or its cites does not ("Verdicts").
 
 ### Targets
 
@@ -1614,7 +1664,7 @@ The verdicts rendering lists each family's argued ids beside its open ones, each
 - An unreached production asks for `a case in which a step takes <production> as an operand, or inspects or builds it`, naming the rules that inspect it and those that build it (`rules`, both), each a thing to make fire; a production no rule writes says that only a step that takes it as an operand reaches it. A field value states the front end's text. Both have the `fuzz --cover <item>` job, a field value only where its item names the binder it reads (`binder: {axiom, variable, encodings}`, the front end's).
 - An item with `touched_only_by` adds the programs that touch it but are not comparable, and asks to make one comparable.
 - An `undistinguished` flip asks for `a case whose result changes when <atom> is negated in <rules>` (`toggled` for a bit), naming the values of the atom the corpus reached in each rule, with the programs that reached an occurrence (`programs`, the templates of a fuzz job) and the `fuzz --kill <flip id>` job.
-- An `unreached` flip asks for `a case that reaches <atom> in <rules>`, naming the tier-1 obligations it waits on, the open ones then the argued ones.
+- An `unreached` flip asks for `a case that reaches <atom> in <rules>`, naming the tier-1 obligations it waits on, the open ones then the waived ones.
 - An `unknown` flip asks for a comparable run of its mutant, with why kink gave no verdict: kink's reason, else its status where it is not `unknown` (`timeout`, `error`), then each executed program's cause (`kink gave no verdict (timeout; p1: <cause>; p2: <cause>)`).
 
 `file` and `line` are the front end's position of the rule where it gives one, else the K source's.
@@ -1625,10 +1675,10 @@ It is `null` for every other target, where the rule's text cannot be read, and f
 ### The document
 
 `{schema: "kink-flow-coverage", k_rust_revision, profile, result_schema_version, spec, settings, programs, families, targets, summary, mismatches, baseline_runs, data, result, lock, stop?, observe?}`.
-`settings` is `{tiers, depth, mcdc, max_obligations, invariants, argued, source}` (`mcdc` the names as written, or `true`; `invariants` the tables as written, `{name, function, cells, identity}`, `identity` what the checks are about once the front end resolved the invariant, null on a document refused before that; `argued` the entries as written, `{item, argument, invariant}`, `invariant` null where the entry names none) (`source` `manifest` when `FLOW.toml` has a `[coverage]` section, else `default`).
+`settings` is `{tiers, depth, mcdc, max_obligations, invariants, waivers, source}` (`mcdc` the names as written, or `true`; `invariants` the tables as written, `{name, function, cells, identity}`, `identity` what the checks are about once the front end resolved the invariant, null on a document refused before that; `waivers` the obligation waivers as written, `{check: "obligation", item, cites, reason, invariant}`, `cites` an array, `invariant` null where the waiver names none) (`source` `manifest` when `FLOW.toml` has a `[coverage]` section, else `default`).
 `programs` lists every program `{id, digest, class, cause, cached, verify, wall_ms, specification_diagnostics, smt_unknowns, decider_smt_unknowns, ends, short_circuit_readings, expectation?, provenance?, observations?, not_cached?, cache_error?, unable_to_kill?}` (`observations` under `[observe]`, "What a run observes") (`ends` from the result record, null unless comparable; `short_circuit_readings` the readings that excluded the baseline run, empty for every other run; `specification_diagnostics` and `smt_unknowns` absent on a `refused` row; a `comparable` row has `unable_to_kill: "baseline-findings"` while the baseline has a finding `[spec] assume_joined` leaves unnamed, its class and coverage being facts of the run k-rust made).
-`families` holds each family by name: `{tier, obligations, covered, argued, measure, counts, items}` where built.
-`summary` is `{programs, comparable, computed, mismatches, covered, argued, open, per_family, needless_arguments, argued_by_standing, failed_arguments}`, `per_family` giving each built family's `{obligations, covered, argued, open}` (the flips' where they ran, their obligations less the refused and equivalent ones), `open` being obligations less covered less argued; `covered`, `argued` and `open` are the sums over the families computed, `open` the number of targets.
+`families` holds each family by name: `{tier, obligations, covered, waived, measure, counts, items}` where built.
+`summary` is `{programs, comparable, computed, mismatches, covered, waived, open, per_family, lapsed_waivers, waived_by_standing, failed_waivers}`, `per_family` giving each built family's `{obligations, covered, waived, open}` (the flips' where they ran, their obligations less the refused and equivalent ones), `open` being obligations less covered less waived; `covered`, `waived` and `open` are the sums over the families computed, `open` the number of targets.
 The exit status is `coverage`'s (above), joined with 2 for a flip whose search ended in an error. A flip is measured, as every coverage obligation is ("Exit status"), so an `unknown` flip, like an `undecided` obligation, moves no status; a refused flip is no finding about the corpus.
 `baseline_runs` counts the command's baseline runs (`coverage --verify` runs every program live: `live` is the number of programs, `reused` 0).
 `spec.execution_digest` (`{kind, digest}`, the result cache's key, beside `spec.digest`), `spec.exclusion`, `spec.short_circuit` and `result_cache: {enabled, reason}` are as in the run document.
@@ -1644,15 +1694,17 @@ depth = 1                # the length of the sequences the deeper families count
 mcdc = []                # the rules whose requirements gain unique-cause obligations, by name, or true for every rule
 max_obligations = 100000 # the most obligations a universe of depth above 1 may hold
 
-[[coverage.invariant]]   # any number, each named by an entry; "Argued obligations"
+[[coverage.invariant]]   # any number, each named by an obligation waiver; "Waived obligations"
 name = "spin-bounded"
 function = "spinBounded"
 cells = ["k", "counter"]
 
-[[coverage.argued]]      # any number; "Argued obligations"
+[[waiver]]               # top level, any number; an obligation's: "Waived obligations", "Waivers"
+check = "obligation"
 item = "rule:LOOP.spin"
-argument = "a defence against a state the definition never builds"
-invariant = "spin-bounded" # optional: the invariant the argument rests on
+cites = ["requirement:LOOP.spin:held"]
+reason = "a defence against a state the definition never builds"
+invariant = "spin-bounded" # optional: the invariant the reason rests on
 ```
 
 Every command decodes the section, and refuses a malformed one as it refuses any manifest key; `coverage` refuses a depth whose rule windows or syntax paths outnumber `max_obligations`, at stage `coverage` before any program runs (`max-obligations`, "Rule windows", "Syntax paths").
@@ -2592,7 +2644,7 @@ the end, in pre-order, that fails its own test there, as a refused baseline's ca
 ## The corpus record: `--lock FILE`
 
 `run --lock FILE`, `coverage --lock FILE`, `compare --lock FILE` and `query --lock FILE` name the corpus record, conventionally `kink.lock`: one file, one section per command.
-`[run]` is the killer record, one recorded killer per killed mutation, kept while it still kills; `[coverage]` is the coverage lock, one recorded killer per distinguished flip by the same rule, with each family's open and argued obligations; `[compare]` holds the verdicts of the corpus's other implementations, one per implementation, program and view ("Comparing implementations"); `[query]` holds each pattern's obligation, with one recorded witness per hit, kept while it still hits ("Checking a pattern").
+`[run]` is the killer record, one recorded killer per killed mutation, kept while it still kills; `[coverage]` is the coverage lock, one recorded killer per distinguished flip by the same rule, with each family's open and waived obligations; `[compare]` holds the verdicts of the corpus's other implementations, one per implementation, program and view ("Comparing implementations"); `[query]` holds each pattern's obligation, with one recorded witness per hit, kept while it still hits ("Checking a pattern").
 kink-flow has no default path, since one corpus is routinely run with several mutation lists, whose rows would overwrite each other in one section; the krs front end gives `<corpus>/kink.lock` to a run of the corpus's own mutation list, to a query of its own pattern list, to `coverage` and to `compare`, unless the command names a lock.
 The name is the tool's, as `Cargo.lock` is Cargo's: the file holds every command's section, so it is named for none of them, and a new name lets a front end tell the two files an earlier kink kept apart ("Old files" below).
 A library run (`RunOptions::default()`, `fuzz`'s confirmation) has no lock and writes nothing outside the cache.
@@ -2645,12 +2697,12 @@ mcdc = [
 ]
 work_factor = 5
 
-# Each family lists its obligations by id: `open`, those no program covers; `argued`, those an
+# Each family lists its obligations by id: `open`, those no program covers; `waived`, those a
 # ...
 [coverage.rules]
 open = [
 ]
-argued = [
+waived = [
   { id = "rule:crate::wake", standing = "checked-on-runs" },
 ]
 
@@ -2849,12 +2901,12 @@ A reordered `[run] projections` moves every row's entries and no verdict: the se
 `--locked` prints one line per moved entry: `kink.lock: call-no-idle: under writes: survived -> killed (killer idle-loop)`.
 A flow that declares no projection has neither, so its section is the one it was; `VERDICTS_VERSION` did not move for them, as for `[[compare.view]]`.
 
-**The `[coverage]` section.** It gives each family's open and argued obligations, each argued one with the standing its argument rests on (`{ id, standing }`), and each flip with what it changes, its status, a refused flip's reason, a distinguished flip's killer and an argued flip's standing.
-A flip is a mutant kink generates, not one a mutation list states: its id is the front end's (`flip--<rules>--<atom>`, `bitflip--<rules>--bit<k>`, more than three rules written as the first and the number of the others), which keys its recorded killer and the `[[coverage.argued]]` entry that argues it, so it stays as it is; `negates` (or `toggles`) and `rules` resolve it without the coverage document, and are functions of the definition, as the id is.
-It moves only when an obligation opens or closes, an argument is added or removed or its standing moves, a flip's status moves or its killer stops killing, or the definition's text of a flipped condition changes; a case that covers nothing new leaves it as it is.
-Each family's `open`, `argued` and `undecided` list one entry per line ("Verdicts"), so a case that closes obligations removes exactly their lines from the diff, and an argument added moves one line from `open` to `argued`.
-The argued ids belong in it: an argued obligation leaves the open ones with no program covering it, and a section that listed only the open ones would record that change as a gap a program closed.
-The standings belong in it too, each beside its id, so that an argued item is named in one place: a section that did not record them would show an argument resting on its text alone the same as one a check decided, and a lost check would move no line.
+**The `[coverage]` section.** It gives each family's open and waived obligations, each waived one with the standing its waiver rests on (`{ id, standing }`), and each flip with what it changes, its status, a refused flip's reason, a distinguished flip's killer and a waived flip's standing.
+A flip is a mutant kink generates, not one a mutation list states: its id is the front end's (`flip--<rules>--<atom>`, `bitflip--<rules>--bit<k>`, more than three rules written as the first and the number of the others), which keys its recorded killer and the obligation waiver that waives it, so it stays as it is; `negates` (or `toggles`) and `rules` resolve it without the coverage document, and are functions of the definition, as the id is.
+It moves only when an obligation opens or closes, a waiver is added or removed or its standing moves, a flip's status moves or its killer stops killing, or the definition's text of a flipped condition changes; a case that covers nothing new leaves it as it is.
+Each family's `open`, `waived` and `undecided` list one entry per line ("Verdicts"), so a case that closes obligations removes exactly their lines from the diff, and a waiver added moves one line from `open` to `waived`.
+The waived ids belong in it: a waived obligation leaves the open ones with no program covering it, and a section that listed only the open ones would record that change as a gap a program closed.
+The standings belong in it too, each beside its id, so that a waived item is named in one place: a section that did not record them would show a waiver resting on its text alone the same as one a check decided, and a lost check would move no line.
 It has no `[coverage.settings] tiers`: the section is written only after a run of both tiers, and `[coverage.flips] run` says whether the flips ran.
 `coverage` writes it (atomically, as above) after a run with the manifest's own settings that judged every flip: both tiers, the manifest's depth, an admitted specification, and no corpus error that stopped the search.
 Otherwise it is left as it was (`not-written`, with `reason` `tier-1`, `depth`, `verify`, `stopped`, `refused` or `write-failed`): a run of other settings computes another document, which the section does not describe; those runs still read it, so the recorded killers are tried first.
@@ -2886,7 +2938,7 @@ So is a command of a K flow on a record that names a definition.
 A record that names none is read: it is a K flow's, or one written before version 28, whose header a command without `--locked` rewrites with the name.
 `prune`, which writes no record, refuses the record of another definition as well.
 
-**Reading.** Reading tolerates any version: `schema` must be `kink-flow-verdicts`; the command's section, where there is one, must be a table and begin with its own `[run]`, `[coverage]`, `[compare]` or `[query]` line; each row (`[[run.mutation]]`, `[[coverage.flip]]`) must have a string `id` and may have a string `killer`, and each `[[query.pattern]]` a string `id` and may have a string `witness`; a run row's `projections`, where it has one, must be an array of tables each with a string `name` (no name twice) and a string `status` and `killer` where it has them, else the record is refused as a row without a string `id` is; and nothing else decides anything (a row's `status` and `reason`, an entry's `status`, a family's `open` and `argued` and the standings are read only to report what changed).
+**Reading.** Reading tolerates any version: `schema` must be `kink-flow-verdicts`; the command's section, where there is one, must be a table and begin with its own `[run]`, `[coverage]`, `[compare]` or `[query]` line; each row (`[[run.mutation]]`, `[[coverage.flip]]`) must have a string `id` and may have a string `killer`, and each `[[query.pattern]]` a string `id` and may have a string `witness`; a run row's `projections`, where it has one, must be an array of tables each with a string `name` (no name twice) and a string `status` and `killer` where it has them, else the record is refused as a row without a string `id` is; and nothing else decides anything (a row's `status` and `reason`, an entry's `status`, a family's `open` and `waived` and the standings are read only to report what changed).
 A version-5 lock has no `killer` lines, so it records no killer.
 
 **`--locked`.** With `--locked` the command leaves the file unwritten (the cache is written as in any run) and compares the section it would write with the file's (under `run --only`, the selected rows and the section's header), and the record's header with the one a write gives; a file with no section for the command counts as different, as Cargo's `--locked` counts an absent file.
@@ -2894,8 +2946,8 @@ A difference is a finding, exit 1 (`lock.status` `stale`), as a `--verify` misma
 An entry of the section (a row, an obligation, a standing) whose recorded value a run the clock stopped could have given is no difference: it is kept, in the section compared and in the section written, and `lock.status` is `undecided`, exit 3, where nothing else differs (`lock.kept`, `lock.clock_stopped`; "What decides a verdict").
 Only the command's own section is kept so; the other section is neither compared nor written.
 No separate check command exists: answering it is a run, and `--locked` is that run.
-`kink-flow` prints one line per change on stderr: `kink.lock: add-becomes-sub: killer nested -> add (nested: not-in-corpus)`, `kink.lock: add-swaps-operands: killed -> survived`, `kink.lock: flip--b: unreached -> distinguished`, `kink.lock: rules: rule:x is open`, `kink.lock: requirements: requirement:x:held is no longer open`, `kink.lock: rules: rule:y is argued (was open)`, `kink.lock: rule:z: standing text -> unchecked` (a standing that moved, where no other line names its item), and one line per section header key that differs, `` kink.lock: [run] z3_library_sha256 differs: recorded "7ca2…", now "1f0e…" (another Z3 build) ``, or one line when the header differs in no value (the file has no section of the command, or the record's header, or a comment or spacing before the first row or family, differs).
-`lock.changes` lists each row whose `(status, killer, reason)` differs, `{mutation, recorded, now}` (`{flip, ...}` for a flip; for a compare row `{implementation, program, view, recorded, now}`, each side `{verdict, reason, difference}`, so a reported view whose first difference moved is a change; either side null for a row only the other has); `lock.open_changes` each obligation whose state differs, `{family, obligation, recorded, now}` (`"open"`, `"argued"`, or null where that side lists it neither way); `lock.argument_changes` each argued item whose standing differs, `{obligation, recorded, now}` (null where that side has none).
+`kink-flow` prints one line per change on stderr: `kink.lock: add-becomes-sub: killer nested -> add (nested: not-in-corpus)`, `kink.lock: add-swaps-operands: killed -> survived`, `kink.lock: flip--b: unreached -> distinguished`, `kink.lock: rules: rule:x is open`, `kink.lock: requirements: requirement:x:held is no longer open`, `kink.lock: rules: rule:y is waived (was open)`, `kink.lock: rule:z: standing text -> unchecked` (a standing that moved, where no other line names its item), and one line per section header key that differs, `` kink.lock: [run] z3_library_sha256 differs: recorded "7ca2…", now "1f0e…" (another Z3 build) ``, or one line when the header differs in no value (the file has no section of the command, or the record's header, or a comment or spacing before the first row or family, differs).
+`lock.changes` lists each row whose `(status, killer, reason)` differs, `{mutation, recorded, now}` (`{flip, ...}` for a flip; for a compare row `{implementation, program, view, recorded, now}`, each side `{verdict, reason, difference}`, so a reported view whose first difference moved is a change; either side null for a row only the other has); `lock.open_changes` each obligation whose state differs, `{family, obligation, recorded, now}` (`"open"`, `"waived"`, or null where that side lists it neither way); `lock.waiver_changes` each waived item whose standing differs, `{obligation, recorded, now}` (null where that side has none).
 `lock.header` says whether the record's header or the section's lines before its first row or family differ; `lock.header_changes` names each section header key whose value differs, `{key, recorded, now}` (a sub-table's key as `spec.outcome`; either side null where that side has no such key), in the section's line order and then the keys only the file has; it is empty when the file records nothing for the command or only a comment or spacing differs.
 `lock.difference` names where the file's section first differs from the one the command would write, `{kind, line, recorded, now}` (`line` counted from 1 in the file), null when they are equal, when the file has no section of the command, or under `--only`.
 `kind` is `order` when the section holds the same rows in another order: `line` is then the file's line of the `id` of its first row out of the rendering's order, `recorded` that line and `now` the `id` line of the row the rendering puts there, whatever comment or spacing differs before it, since the order is what a run changes.
@@ -2963,19 +3015,19 @@ mcdc = [                      # or the names, one per line, or true
 ]
 work_factor = 5               # coverage: [budget] work_factor, the flips' work budget
 
-# Each family lists its obligations by id: `open`, those no program covers; `argued`, those an
+# Each family lists its obligations by id: `open`, those no program covers; `waived`, those a
 # ...                         (the comment saying what each list and standing is)
-[coverage.rules]              # coverage: each family's open and argued obligations, by id, in item order
+[coverage.rules]              # coverage: each family's open and waived obligations, by id, in item order
 open = [
   "rule:calc.k:23",
 ]
-argued = [                    # an empty array too opens and closes on lines of its own
+waived = [                    # an empty array too opens and closes on lines of its own
 ]
 
 [coverage.requirements]
 open = [
 ]
-argued = [                    # [[coverage.argued]] items, each with the standing its argument rests on; its text is not rendered
+waived = [                    # obligation waivers' items, each with the standing its waiver rests on; its reason and cites are not rendered
   { id = "requirement:CALC.div:refuted", standing = "text" },
 ]
 undecided = [                 # only where a family has undecided items, which open leaves out
@@ -2985,20 +3037,20 @@ undecided = [                 # only where a family has undecided items, which o
 [coverage.syntax]
 open = [
 ]
-argued = [
+waived = [
 ]
 
 [coverage.rule_windows]       # coverage at a depth above 1 only: every open window, on the frontier or not
 open = [
   "window:CALC.seq,CALC.div",
 ]
-argued = [
+waived = [
 ]
 
 [coverage.syntax_paths]       # coverage at a depth above 1 only: every open path and joint field value
 open = [
 ]
-argued = [
+waived = [
 ]
 
 # Each [[coverage.flip]] is a condition flip: a mutant kink generates from the definition by
@@ -3033,8 +3085,8 @@ rules = [
   "rule:CALC.wake",
   "rule:CALC.halted",
 ]
-status = "argued"             # an argued flip
-standing = "text"             # its argument's standing
+status = "waived"             # a waived flip
+standing = "text"             # its waiver's standing
 
 # Each [[run.mutation]] is a mutation of the list, by its id, and its verdict: killed (a
 # ...                         (run: the comment saying what a row and each status is)
@@ -3064,10 +3116,10 @@ horizon = [                   # [observe]: agreed only up to it, one program and
 The comments say what the rendering is to a reader who has not read this README: the record's says what the file is and who writes each section, the section's names the command whose verdicts it holds and what that command does with it as a lock (`run --lock`, `coverage --lock`), and one before a run's first `[[run.mutation]]`, a coverage section's first family and its `[coverage.flips]` says what each entry, list and status word is.
 Each is a constant of the rendering's version, so it moves no line of a lock between runs.
 
-Every array of strings or inline tables the rendering writes (`open`, `argued`, `undecided`, `mcdc`, a flip's `rules`, `horizon`, `killed_by`) has one value per line, with a trailing comma, from its key's line to a `]` on its own line, an empty array included.
+Every array of strings or inline tables the rendering writes (`open`, `waived`, `undecided`, `mcdc`, a flip's `rules`, `horizon`, `killed_by`) has one value per line, with a trailing comma, from its key's line to a `]` on its own line, an empty array included.
 A lock is reviewed as a diff, and in this layout the diff of a set that changed is exactly the lines of the values that joined or left it: closing one open obligation of many removes its line, closing the last one too, and no other line moves.
 The values keep their order (item order, list order, `FLOW.toml`'s order), so a case that closes a gap removes lines and moves none.
-An `argued` entry is an inline table, `{ id, standing }`, so that each argued item is written once, with what its argument rests on: a standing that moves changes that item's line alone.
+An `waived` entry is an inline table, `{ id, standing }`, so that each waived item is written once, with what its waiver rests on: a standing that moves changes that item's line alone.
 
 A run document of a mutation list that does not decode has no `[run.spec]` but `[run.mutation_list]` with `outcome = "refused"`, and one of a lock that does not decode has `[run.lock]` (`[coverage.lock]`) with `outcome = "refused"`;
 a run that a corpus error stopped ends with `[run.stopped]`, the mutation and the reason (the mutations after it have no status).
@@ -3075,7 +3127,7 @@ An `invalid-mutation` or `not-admitted` mutation, which its author must fix befo
 A refusal's or a stop's text is not part of the rendering, since it explains a refusal rather than records a verdict: `kink-flow` prints it on stderr (`kink_flow::verdicts::refusal_details`), one line per refused specification or list, per mutation its author must fix (`mutation <id>: <status> <reason>: <detail>`), and for a stop.
 
 A coverage rendering lists ids, which name a rule by its KRS item when a front end annotated it (`krs.item`), else by its label, else by `file:line` ("The document" under `coverage`); it lists no program and no count, so it moves only when a gap opens or closes or a flip's status or killer moves, and a case that covers nothing new renders the same bytes.
-Where the flips ran, each is listed (`[[coverage.flip]]`) with the condition it negates as the source writes it (`negates`, the flip item's `text`; `toggles` for a bit of an encoding), the rules it edits by their ids in the rules family (`rules`), its status, a refused flip's reason, a distinguished flip's killer, which follows the killer rule over the coverage lock ("The corpus record"), and an argued flip's `standing`.
+Where the flips ran, each is listed (`[[coverage.flip]]`) with the condition it negates as the source writes it (`negates`, the flip item's `text`; `toggles` for a bit of an encoding), the rules it edits by their ids in the rules family (`rules`), its status, a refused flip's reason, a distinguished flip's killer, which follows the killer rule over the coverage lock ("The corpus record"), and a waived flip's `standing`.
 A family with undecided obligations lists them as `undecided`, which `open` leaves out ("Unique-cause MC/DC"): a pair the records cannot decide is another verdict than one no program shows, so a lock moves when one becomes the other.
 The KRS front end's annotation has a version of its own (the document's `krs.version`), which the header renders as `krs_annotation`, because the spelling of an item follows it: from version 2 an item is spelled as a stop reads it (`crate::plus_zero`, `lang::step`), and a document with no version named it as the `// KRS` line does (`plus_zero`); version 3 adds `stop.krs.when`, the stop condition as the corpus wrote it, and spells items as version 2 does; version 4 named a `results` document's guard nodes by KRS construct, and version 5 annotates the `coverage` document that replaced it, whose item ids spell items as version 2 does.
 Two renderings of the same verdicts under different annotation versions differ in that line and in the rule names only.
@@ -3445,9 +3497,9 @@ A corpus discharges existential obligations, each of the shape "some program doe
 | `rules`, `requirements`, `syntax`, `rule_windows`, `syntax_paths` | each item the family counts, but a unique-cause requirement | when covered, the programs its covering list names (`fired_by`, `covered_by`, `reached_by`) | a requirement's `undecided_by`; a field value's binder's `truncated_by` |
 | `requirements`, unique-cause level (`[coverage] mcdc`) | each unique-cause requirement | a pair of programs together ("Pair obligations" below) | the programs whose record left a combination out (`truncated_by`) or holds a combination with an undecided outcome or truth |
 | `flips` | each flip kink's verdict makes one (`distinguished`, `undistinguished`, `unreached`, `unknown`) | its `killer` | its `causes` and `timed_out` programs |
-| `arguments` | each argued item whose invariant evidence `holds` | the programs whose run read a step of the item's rules (`stepped_by`) | none |
+| `waiver_arguments` | each waived item whose invariant evidence `holds` | the programs whose run read a step of the item's rules (`stepped_by`) | none |
 
-Each item of the coverage families but a unique-cause requirement is covered by one program's own run or record: a rule's firing, an outcome class of a condition or of an operand, a production or field value a fired instance touched, a window one path took as consecutive steps, a syntax path one fired instance touched, a flip's killer, an argued item's stepped rule.
+Each item of the coverage families but a unique-cause requirement is covered by one program's own run or record: a rule's firing, an outcome class of a condition or of an operand, a production or field value a fired instance touched, a window one path took as consecutive steps, a syntax path one fired instance touched, a flip's killer, a waived item's stepped rule.
 An unknown cell never discharges.
 An obligation no program of any corpus can discharge (an `equivalent`, `unkillable`, `not-admitted` or `invalid-mutation` mutation, a refused or equivalent flip, an out-of-scope rule) is none.
 A flip's kill search stops at its first killer, so its killer is its only decided discharger.
@@ -3486,7 +3538,7 @@ Only a front end with a corpus layout knows its corpus's own lists, so `corpus_o
 ### What is never prunable
 
 - A program a claim names: a pattern's `programs`, since removing it makes the pattern list refuse (`no program of the manifest has the id`). Nothing else of the manifest, the mutation lists or the pattern lists names a program: a mutation's `expect` states a verdict, not a program.
-- A program whose decided cell refutes a universal claim, since removing it would hide a finding: a killer of a mutation that expects to survive, a hitter of a pattern that expects `no`, the program whose run gave an argued item's evidence its failing state, a program whose own expectation is unmet.
+- A program whose decided cell refutes a universal claim, since removing it would hide a finding: a killer of a mutation that expects to survive, a hitter of a pattern that expects `no`, the program whose run gave a waived item's evidence its failing state, a program whose own expectation is unmet.
 - A program that is the only decided discharger of an obligation; of a pair obligation, a program without which no decided pair discharges it.
 - A program whose cell on an obligation is unknown while no other program discharges that obligation: removing it could lose the only potential discharger.
 - A program whose decided combination is a side of a pair obligation that no decided pair discharges without it, while another program's cell on it is unknown or its baseline undecided (`unknown-partner`): what that program holds may be the other side of a pair with it.
@@ -3750,7 +3802,7 @@ A candidate's `expectation`, where it has one its flow checks, is its row's in `
 The document is `schema: kink-flow-admit`.
 
 `newly_discharged` lists the obligations the candidate's baseline run would newly discharge, each `{family, item}` (with `corpus_unknown`, the corpus cases whose cell on it is unknown, a case whose baseline is `timeout` or `unknown` among them, and which may discharge it too).
-An obligation is one of the corpus's existential obligations as `prune` reads them ("Redundant programs"), among those a baseline run decides: the tier-1 coverage families (`rules`, `requirements` with the unique-cause level, `syntax`, `rule_windows`, `syntax_paths`), argued items' evidence (`arguments`) and the declared patterns (`patterns`).
+An obligation is one of the corpus's existential obligations as `prune` reads them ("Redundant programs"), among those a baseline run decides: the tier-1 coverage families (`rules`, `requirements` with the unique-cause level, `syntax`, `rule_windows`, `syntax_paths`), waived items' evidence (`waiver_arguments`) and the declared patterns (`patterns`).
 A candidate newly discharges an obligation when its decided cell discharges it and no case of the corpus does; a pair obligation, when a pair over the corpus and the candidate discharges it and no pair over the corpus does.
 The corpus is the flow's programs as it reads them now, without the cases of the candidates' own documents (a candidate already placed where a `cases` pattern matches it is judged as if absent), and each candidate is judged against the corpus alone, so the answer does not depend on the other candidates or their order.
 The corpus record is not the reference: a lock does not list a covered obligation ("What decides a verdict"), so it cannot tell a newly covered obligation from one covered already.
@@ -3782,7 +3834,7 @@ A grammar mutation's cell is judged as a cell asked alone is ("Grammar edits"): 
 
 With `--compare`, every `[[implementation]]` of the flow is run on each admitted candidate as `compare` runs it on a corpus program ("Comparing implementations: `kink-flow compare`"): the same request (under `kink-implementation/5` it names no `program`, so a candidate's request is the one a corpus case of the same inputs sends), the same views and domains, the same reading of the answer, `exhausted` and the failure kinds included.
 It is one run of compare's own over an overlay that holds the candidates alone, so a candidate's verdicts depend on no corpus case and no other candidate.
-A candidate is no corpus case: the committed answer records (`[[implementation]] answers`, "Committed answer records") are neither read nor written, and no `[[implementation.difference]]` applies, since each names a corpus program, so a candidate's verdicts are plain; `agrees_with` pairs apply, and each pair's verdict on the candidate is given.
+A candidate is no corpus case: the committed answer records (`[[implementation]] answers`, "Committed answer records") are neither read nor written, and no view waiver (`[[waiver]] check = "view"`) applies, since each names a corpus program, so a candidate's verdicts are plain; `agrees_with` pairs apply, and each pair's verdict on the candidate is given.
 The answers are cached in the cache (`--cache DIR`, else `.kink-flow/`) and read from it as `compare` caches them (an implementation that declares `identity`), so a second run of the same candidate reads its answers (`cached: true`, `answer_source: "cache"`).
 Each admitted candidate's row then has `compare`:
 
@@ -4054,9 +4106,9 @@ Its entry has `metric`, and, for a deterministic metric, `snapshot`, its baselin
 
 A metric view is judged where the implementation is asked and answers, as a snapshot view is.
 
-### Expected differences and pairs
+### Waived views and pairs
 
-An `[[implementation]]` may state what it claims of its own verdicts, beside its views:
+An `[[implementation]]` may state that it computes the same function as another, beside its views, and the flow may waive one of its verdicts ("Waivers"):
 
 ```toml
 [[implementation]]
@@ -4065,22 +4117,25 @@ name = "kore-k"
 agrees_with = "rust-kore"               # optional: another implementation computing the same function,
                                         # or an array of them: ["rust-kore", "kcore"]
 
-[[implementation.difference]]           # optional, any number
+[[waiver]]                              # top level, optional, any number
+check = "view"
+implementation = "kore-k"               # an implementation of the flow, by its name
 program = "cases/c39/case.toml"         # a program of the flow, by its id
-view = "kore-text"                      # a view of this implementation
-reason = "the definition's side is wrong here (issue 39)"
+view = "kore-text"                      # a view of that implementation
+cites = "kk:c39-kore-text-escapes"      # under [citations] form = "kk", a catalogue entry's full id
+reason = "the definition's side is wrong here"
 ```
 
-A case document is shared by every flow that includes it, and an implementation's name is its flow's, so a difference is declared where the implementation is, never in the case.
+A case document is shared by every flow that includes it, and an implementation's name is its flow's, so a difference is waived where the implementation is, never in the case.
 
-*An expected difference* (`[[implementation.difference]]`) is a claim about one verdict, the implementation's on `program` under `view`:
+*A view waiver* (`[[waiver]] check = "view"`) is a claim about one verdict, the implementation's on `program` under `view`; its outcome is one of the waivers' ("Waivers"):
 
-- `different`: the claim holds. The verdict and its first difference stay as they are (the lock pins them as it pins any row, so a moved first difference is a lock difference), the entry has `expected_difference: {reason, outcome: "expected"}`, and its status is 0 where a required view's `different` is 1. `--output text` prints `different (expected)` and the reason.
-- `equal`: the claim is false: the entry outlives its difference, the finding `difference-gone` (status 1, whether or not the view is required). Remove the entry.
-- any other verdict (`not-compared`, `pending`, `could-not-apply`, a metric's), or none (the run failed, the view is outside its domain): `unconfirmed`, no evidence either way, with the row's own status. It is neither a pass nor a finding by itself.
+- `different`: the claim holds, `waived`. The verdict and its first difference stay as they are (the lock pins them as it pins any row, so a moved first difference is a lock difference), the entry has `waiver: {cites, reason, outcome: "waived"}` and the determination `waived`, and its status is 0 where a required view's `different` is 1. `--output text` prints `different (waived)` and the reason.
+- `equal`: the claim is false: the waiver outlives its difference, `lapsed` (status 1, whether or not the view is required). Remove the waiver.
+- any other verdict (`not-compared`, `pending`, `could-not-apply`, a metric's), or none (the run failed, the view is outside its domain): `not-waived`, no evidence either way, with the row's own status. It is neither a pass nor a finding by itself.
 
-An entry naming no program of the flow or no view of its implementation, and a second entry for one (program, view), refuse the manifest.
-The document lists every entry of a selected implementation with its outcome and verdict (`differences`: `{implementation, program, view, reason, outcome, verdict}`), and `summary.differences` counts the outcomes.
+A waiver naming no implementation, no program of the flow or no view of its implementation, and a second waiver of one (implementation, program, view), refuse the manifest.
+The document lists every view waiver of a selected implementation with its outcome and verdict (`waivers`: `{check: "view", implementation, program, view, cites, reason, outcome, verdict}`), and `summary.waivers` counts the outcomes (`{waived, lapsed, not-waived}`); `--output text` counts them on its `verdicts:` line (`waivers: N waived, N lapsed, N not-waived`) and prints a waiver whose row has no verdict of its view (`waiver not-waived (no verdict)`).
 
 *A pair* (`agrees_with`) is the claim that two implementations compute the same function: for instance a semantics run through a definition of KORE beside a native implementation of KORE.
 The relation is symmetric, and a pair declared on both sides is one pair, its first the implementation declared first.
@@ -4105,7 +4160,7 @@ Each (pair, program, view) has one verdict, in the document's `pairs` (`{impleme
 | --- | --- |
 | `holds` | The two answers are one, on every part both state. |
 | `does-not-hold` | They differ, first at `difference`, `{format: "kink-pair/1", at, implementation, agrees_with}`: `at` is `accepts` (each side `accepts` or `rejects`), `end` (the two words), `refused` (the two refusals) or `cell` (with `cell`, both contents as K text on one line, cut; under krs, `path` too, the place inside the cell, each side krs's rendered value). Status 1. |
-| `both-differ-from-definition` | They agree, and both are `different` from the definition there (an expected difference included): the definition's side, or both implementations, is wrong, which two independent `different` rows cannot show. Status 0: the rows carry their own. |
+| `both-differ-from-definition` | They agree, and both are `different` from the definition there (a waived one included): the definition's side, or both implementations, is wrong, which two independent `different` rows cannot show. Status 0: the rows carry their own. |
 | `not-compared` | `reason` says why: `no-answer` (a side's run failed, `exhausted` and the clock included, it was not asked, or it answered `could-not-apply` or `horizon`), or the reason of a comparison both sides answered that did not conclude (`undecided`, `compared-nothing`). `no-answer` is status 0, since that side's own row carries its failure's status; any other reason has a definition row's status for it (`undecided` 3, `compared-nothing` 2). |
 
 A pair is compared only where `compare` runs both implementations: under `--only` naming one of them the pair is left out.
@@ -4151,7 +4206,7 @@ A snapshot view is 3 where it is `pending` and 2 where it is `snapshot-unreadabl
 A metric view is 1 for a regression beyond its projection's `max_regression`, 3 where it is `pending`, 2 where it is `metric-unstated` or `snapshot-unreadable`, and 0 otherwise; only a view of a projection with `max_regression` may be required, so without one no metric decides the status.
 An `outside-domain` view is 0: the projection does not apply to the program, and a row's `required` (whether its failure decides the status) says whether some required view applies to it.
 A `rejected-before-run` view is 0: neither the declaration nor the corpus is at fault, and no run can answer it.
-A `different` an `[[implementation.difference]]` expects is 0, and an entry whose verdict is `equal` (`difference-gone`) is 1 whether or not its view is required; a pair's `does-not-hold` is 1, a pair's `not-compared` has its reason's status (`no-answer` 0, `undecided` 3, `compared-nothing` 2), and `agree` and `both-differ-from-definition` are 0 ("Expected differences and pairs").
+A `different` a view waiver covers is 0, and a waiver whose verdict is `equal` (`lapsed`) is 1 whether or not its view is required; a pair's `does-not-hold` is 1, a pair's `not-compared` has its reason's status (`no-answer` 0, `undecided` 3, `compared-nothing` 2), and `agree` and `both-differ-from-definition` are 0 ("Expected differences and pairs").
 The command exits with the join of its rows, of its pairs, of its lock ("Exit status"; `stale` 1, `undecided` 3, a lock that does not decode or cannot be written 2) and of its answer records (a record `--locked` finds missing 1, one that cannot be written or an unreadable file 2), 2 for a refusal: an implementation the front end cannot compare (`unsupported-front-end`: under kink-flow's own, which reads K terms, one that needs typed values ("Comparing implementations on a K flow"); run `krs kink compare`), a manifest with no `[[implementation]]` (`no-implementation`), an `--only` name it does not declare (`unknown-implementation`), a declaration the definition refutes (`declaration`), an unreadable `identity` file (`identity`), and a refused specification.
 
 ### The document
@@ -4183,10 +4238,10 @@ A verdict is a function of the definition, the corpus, the request and the imple
 Under `--locked` the command writes nothing and compares the section it would write with the file's: a row whose verdict, reason, first difference or horizon differs (`kink.lock: rust-cpu cases/loop/case.toml boundary: agree-up-to: its horizon moved: recorded ..., now ...`), a reported view's included, is a lock difference (a moved count of a `[[compare.view]]` too, which moves only with a row; `lock.status` `stale`, exit 1, one line per change on stderr: `kink.lock: rust-cpu cases/irq/case.toml accesses: different: its first difference moved: recorded ..., now ...`, `kink.lock: rust-cpu cases/irq/case.toml writes: equal -> different`), and so is a row only one side has (`added, equal`, `removed, was different`), a moved digest, or another order or text, which the first difference names.
 A run of an implementation that gave no answer, because it failed (`spawn`, `exit`, `malformed`, `unavailable`) or the clock cancelled it (`timeout`), decides no verdict, and neither does a definition run the clock stopped: the rows of that (implementation, program) keep their recorded values, so the run is never a lock difference and never rewrites a row, and under `--locked` a section that differs in nothing else is `undecided`, exit 3, not decided on this host, as the clock's rule is for `run` ("What decides a verdict").
 A crash's acceptance views are the exception ("Acceptance"): their rows are decided, written and compared as any verdict, the implementation's other views keep their recorded rows, and the pair counts as `failed` only where such a view exists.
-After the `[[compare.verdict]]` rows, a section of a flow that compares a pair ("Expected differences and pairs") has one `[[compare.pair]]` per pair verdict, `{implementation, agrees_with, program, view, verdict, reason, difference}` (`reason` a `not-compared` verdict's, `difference` canonical JSON), which `--locked` compares as it compares the rows, under `--only` naming both sides too, `lock.pair_changes` naming each pair row that moved (`{implementation, agrees_with, program, view, recorded, now}`, each side `{verdict, reason, difference}`) and stderr a line for each (`kink.lock: a ~ b cases/x.toml out: pair recorded agree, now disagree ...`); a pair one of whose (implementation, program) rows rests on a run that gave no answer keeps its recorded row, as those rows do.
+After the `[[compare.verdict]]` rows, a section of a flow that compares a pair ("Waived views and pairs") has one `[[compare.pair]]` per pair verdict, `{implementation, agrees_with, program, view, verdict, reason, difference}` (`reason` a `not-compared` verdict's, `difference` canonical JSON), which `--locked` compares as it compares the rows, under `--only` naming both sides too, `lock.pair_changes` naming each pair row that moved (`{implementation, agrees_with, program, view, recorded, now}`, each side `{verdict, reason, difference}`) and stderr a line for each (`kink.lock: a ~ b cases/x.toml out: pair recorded agree, now disagree ...`); a pair one of whose (implementation, program) rows rests on a run that gave no answer keeps its recorded row, as those rows do.
 They were added at verdicts version 29: only a flow that declares `agrees_with` has them, and every other section is the bytes it was.
 A pair one of whose (implementation, program) rows keeps its recorded values (above) keeps its recorded pair row too, but where the run now gives `does-not-hold`: both answers are there and differ, which holds whatever end another host's definition run reaches (that only turns an `agree` into `both-differ-from-definition`), so that verdict is decided and compared. A run asked only for a pair, on a program where the definition gives no end, that fails gave the pair no answer, and keeps its record as any failed run does.
-An expected difference adds nothing to the section: its row is the `different` row it was, and the claim is the manifest's.
+A view waiver adds nothing to the section: its row is the `different` row it was, and the claim is the manifest's.
 stderr names each such run (`kink.lock: rust-cpu cases/irq/case.toml: the clock (time_ms) cancelled the implementation's run: its rows are not decided on this host`).
 
 An implementation that declares `identity` has its answers cached in the result cache (`--cache DIR`, `implementation-answers/`): the stdout of a run that exited 0 with an answer the protocol reads is stored under the protocol, the digest of the `identity` file, the `command` and the request's digest, and a later run with the same four reads it instead of starting the implementation (`cached: true`).

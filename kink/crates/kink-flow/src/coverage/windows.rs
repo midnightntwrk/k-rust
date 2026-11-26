@@ -3,7 +3,7 @@
 //! its items before [`super::derive`] names them, and their derived part.
 
 use super::{
-    ARGUED, FIRED, HEATING, RULE, at_of, ids, listed, measure, position, rule_status, without,
+    FIRED, HEATING, RULE, WAIVED, at_of, ids, listed, measure, position, rule_status, without,
 };
 use crate::results::{BaselineRunner, ProgramRow};
 use k_rust::definition::Sentence;
@@ -295,16 +295,16 @@ pub(super) struct Derived {
 /// (`window:<rule>,<rule>,...`, each rule by the name its id gives it), `rule_ids`, `status`,
 /// `obligation`, `covered` and `touched_only_by`, the counts and the measure, and a target per
 /// open window on the frontier. `rules` are the rules family's items as [`super::derive`] named
-/// them, `argued` the `[[coverage.argued]]` entries.
+/// them, `waived` the obligation waivers (`[[waiver]] check = "obligation"`), reason by item id.
 ///
-/// A window no entry names, whose sub-window (a contiguous part of it, a single rule included) an
-/// entry argues while no program covers it, is `argued` too, with `argued_by` naming that item:
-/// a path that takes the window takes each of its parts as consecutive steps, so the argument that
+/// A window no waiver names, whose sub-window (a contiguous part of it, a single rule included) an
+/// entry waives while no program covers it, is `waived` too, with `waived_by` naming that item:
+/// a path that takes the window takes each of its parts as consecutive steps, so the reason that
 /// no path takes the part is one that no path takes the window.
 pub(super) fn derive(
     family: &mut Value,
     rules: &[Value],
-    argued: &BTreeMap<String, String>,
+    waived: &BTreeMap<String, Value>,
 ) -> Derived {
     let none = Derived {
         counts: None,
@@ -318,12 +318,12 @@ pub(super) fn derive(
         .filter(|rule| rule["kind"] == RULE)
         .filter_map(|rule| Some((at_of(rule)?, rule)))
         .collect::<BTreeMap<_, _>>();
-    // A rule argued while open: the windows that contain it are argued by it.
-    let argued_rules = by_sentence
+    // A rule waived while open: the windows that contain it are waived by it.
+    let waived_rules = by_sentence
         .iter()
         .filter_map(|(at, rule)| {
             let id = rule["id"].as_str()?;
-            (rule["covered"] == false && argued.contains_key(id)).then(|| (at.clone(), id))
+            (rule["covered"] == false && waived.contains_key(id)).then(|| (at.clone(), id))
         })
         .collect::<BTreeMap<_, _>>();
     let Some(items) = family.get_mut("items").and_then(Value::as_array_mut) else {
@@ -333,8 +333,8 @@ pub(super) fn derive(
     let mut by_length = BTreeMap::<u64, [usize; 2]>::new();
     let mut covered_count = 0;
     let mut frontier_count = 0;
-    // The windows argued while open, by their sentences.
-    let mut argued_windows = BTreeMap::<Vec<SentenceRef>, String>::new();
+    // The windows waived while open, by their sentences.
+    let mut waived_windows = BTreeMap::<Vec<SentenceRef>, String>::new();
     for item in items.iter_mut() {
         let window = item["rules"]
             .as_array()
@@ -364,11 +364,11 @@ pub(super) fn derive(
         covered_count += usize::from(covered);
         if let Some(object) = item.as_object_mut() {
             for derived in [
-                "argument",
-                "argument_needless",
-                "argument_check",
-                "unargued_status",
-                "argued_by",
+                "waiver",
+                "waiver_lapsed",
+                "waiver_check",
+                "unwaived_status",
+                "waived_by",
             ] {
                 object.remove(derived);
             }
@@ -391,29 +391,29 @@ pub(super) fn derive(
         if covered {
             continue;
         }
-        if argued.contains_key(&id) {
-            argued_windows.insert(window.clone(), id.clone());
+        if waived.contains_key(&id) {
+            waived_windows.insert(window.clone(), id.clone());
         }
-        // A part argued while open argues this window: the rules first, then the shorter
+        // A part waived while open waives this window: the rules first, then the shorter
         // windows, which precede this one in item order.
         let by_part = window
             .iter()
-            .find_map(|at| argued_rules.get(at).map(|id| (*id).to_owned()))
+            .find_map(|at| waived_rules.get(at).map(|id| (*id).to_owned()))
             .or_else(|| {
                 (2..window.len()).find_map(|length| {
                     window
                         .windows(length)
-                        .find_map(|part| argued_windows.get(part).cloned())
+                        .find_map(|part| waived_windows.get(part).cloned())
                 })
             });
-        if !argued.contains_key(&id)
+        if !waived.contains_key(&id)
             && let Some(by) = by_part
         {
-            argued_windows.insert(window.clone(), by.clone());
-            item["unargued_status"] = json!(OPEN);
-            item["status"] = json!(ARGUED);
-            item["argued_by"] = json!(by);
-            item["argument"] = json!(argued.get(&by).cloned().unwrap_or_default());
+            waived_windows.insert(window.clone(), by.clone());
+            item["unwaived_status"] = json!(OPEN);
+            item["status"] = json!(WAIVED);
+            item["waived_by"] = json!(by);
+            item["waiver"] = waived.get(&by).cloned().unwrap_or_default();
             continue;
         }
         if item["frontier"] != true {
@@ -486,7 +486,7 @@ pub(super) fn derive(
         })
         .collect::<Vec<_>>();
     let obligations = items.len();
-    let argued_count = items.iter().filter(|item| item["status"] == ARGUED).count();
+    let waived_count = items.iter().filter(|item| item["status"] == WAIVED).count();
     let mut lengths = Map::new();
     for (length, [obligations, covered]) in by_length {
         lengths.insert(
@@ -499,8 +499,8 @@ pub(super) fn derive(
     family["measure"] = measure(covered_count, obligations);
     family["counts"] = json!({
         "covered": covered_count,
-        "open": obligations - covered_count - argued_count,
-        "argued": argued_count,
+        "open": obligations - covered_count - waived_count,
+        "waived": waived_count,
         "frontier": frontier_count,
         "by_length": lengths,
     });

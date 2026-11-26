@@ -2,7 +2,7 @@
 //! FILE`, `query --lock FILE`): one file, one section per command. `[run]` holds the killer
 //! record, one recorded killer per killed mutation, kept while it still kills; `[coverage]` holds
 //! the coverage lock, one recorded killer per distinguished flip by the same rule, with each
-//! family's open and argued obligations; `[compare]` holds one verdict per (implementation,
+//! family's open and waived obligations; `[compare]` holds one verdict per (implementation,
 //! program, view) of the corpus's other implementations ([`crate::compare`]); `[query]` holds one
 //! obligation per pattern of the pattern list, its status and, for a hit, its one recorded
 //! witness, kept while it still hits ([`crate::query`], [`LockKind`]).
@@ -78,7 +78,7 @@
 //!
 //! A lock written before version 24 is one command's rendering at the top of its file
 //! (`document = "run"` or `"coverage"`, the rows `[[mutation]]` or `[[flip]]`, a coverage lock's
-//! standings under `[arguments]` and its argued ids bare). It is still read, as the section of the
+//! standings under `[arguments]` and its waived ids bare, as `argued`). It is still read, as the section of the
 //! command it names: a command without `--locked` keeps its killers and rewrites the file in the
 //! current layout, which then holds that command's section alone, as the old file held nothing
 //! else. A file of the other command's is refused, since rewriting it would lose that command's
@@ -346,15 +346,16 @@ pub struct Lock {
     /// A coverage section's open obligations by family (`[coverage.rules] open`, ...), read only
     /// to report what changed; empty for a run's.
     pub open: BTreeMap<String, Vec<String>>,
-    /// A coverage section's argued obligations by family (each entry's `id`, or the bare id a
-    /// lock before version 24 writes), read only to report what changed; empty for a run's and for
-    /// a lock written before arguments were rendered.
-    pub argued: BTreeMap<String, Vec<String>>,
-    /// A coverage section's standing of each argued item (an `argued` entry's `standing`, an
-    /// argued flip's; `[arguments]` before version 24), by id, read only to report what changed;
+    /// A coverage section's waived obligations by family (each `waived` entry's `id`; an `argued`
+    /// entry's in a lock written before waivers, or the bare id a lock before version 24 writes),
+    /// read only to report what changed; empty for a run's and for a lock written before
+    /// waivers were rendered.
+    pub waived: BTreeMap<String, Vec<String>>,
+    /// A coverage section's standing of each waived item (a `waived` entry's `standing`, a
+    /// waived flip's; `[arguments]` before version 24), by id, read only to report what changed;
     /// empty for a run's and for a lock written before standings were rendered. A value that is
     /// not a string is left out, as an `open` that is not an array of ids is.
-    pub arguments: BTreeMap<String, String>,
+    pub standings: BTreeMap<String, String>,
     /// The old file a front end kept this command's lock in, where it is still there
     /// ([`Lock::adopt_legacy`]).
     pub legacy: Option<Legacy>,
@@ -472,10 +473,19 @@ pub struct Settle<'a> {
     pub stopped: bool,
 }
 
-/// The table of a coverage lock written before version 24 that gave each argued item's
+/// The table of a coverage lock written before version 24 that gave each waived item's
 /// standing, one `"<id>" = "<standing>"` line per item; read only to report what changed, and
 /// left out of the header.
 const LEGACY_ARGUMENTS: &str = "arguments";
+
+/// The keys of a coverage lock's family table that list its waived obligations: `waived`, and
+/// `argued` in a lock written before waivers; read only to report what changed.
+const WAIVED_KEYS: &[&str] = &["waived", "argued"];
+
+/// A coverage lock family table's list of waived obligations ([`WAIVED_KEYS`]).
+fn waived_key(section: &toml::Value) -> Option<&toml::Value> {
+    WAIVED_KEYS.iter().find_map(|key| section.get(*key))
+}
 
 /// The next step of a lock that does not decode.
 const REFUSED_NEXT: &str = "resolve the file, or delete it to start from the search's killers";
@@ -716,9 +726,10 @@ impl Lock {
                 projections,
             });
         }
-        // A coverage section's open and argued obligations: each family table's `open` and
-        // `argued`, when it is an array of ids; read only to report what changed. An `argued`
-        // entry is `{ id, standing }`; a lock written before version 24 lists bare ids.
+        // A coverage section's open and waived obligations: each family table's `open` and
+        // `waived` (`argued` in a lock written before waivers), when it is an array of ids; read
+        // only to report what changed. A `waived` entry is `{ id, standing }`; a lock written
+        // before version 24 lists bare ids.
         let entry_id = |entry: &toml::Value| {
             entry
                 .as_str()
@@ -730,20 +741,20 @@ impl Lock {
                 .iter()
                 .filter(|(family, _)| crate::coverage::FAMILIES.contains(&family.as_str()))
         };
-        let listed = |key: &str| match kind {
+        let listed = |keys: &[&str]| match kind {
             LockKind::Run | LockKind::Compare | LockKind::Query => BTreeMap::new(),
             LockKind::Coverage => families()
                 .filter_map(|(family, section)| {
-                    let ids = section.get(key)?.as_array()?;
+                    let ids = keys.iter().find_map(|key| section.get(*key))?.as_array()?;
                     let ids = ids.iter().map(entry_id).collect::<Option<Vec<_>>>()?;
                     Some((family.clone(), ids))
                 })
                 .collect(),
         };
-        // Each argued item's standing: an `argued` entry's, an argued flip's on its row, and, in a
-        // lock written before version 24, its `[arguments]` line. A standing that is not a string
-        // is left out, as an `open` that is not an array of ids is.
-        let arguments = match kind {
+        // Each waived item's standing: a `waived` (`argued`) entry's, a waived flip's on its row,
+        // and, in a lock written before version 24, its `[arguments]` line. A standing that is
+        // not a string is left out, as an `open` that is not an array of ids is.
+        let standings = match kind {
             LockKind::Run | LockKind::Compare | LockKind::Query => BTreeMap::new(),
             LockKind::Coverage => {
                 let standing = |entry: &toml::Value| {
@@ -753,7 +764,7 @@ impl Lock {
                     ))
                 };
                 let entries = families()
-                    .filter_map(|(_, section)| section.get("argued")?.as_array())
+                    .filter_map(|(_, section)| waived_key(section)?.as_array())
                     .flatten()
                     .chain(listed_rows);
                 let legacy = source
@@ -779,9 +790,9 @@ impl Lock {
                 header.remove("version");
                 header
             },
-            open: listed("open"),
-            argued: listed("argued"),
-            arguments,
+            open: listed(&["open"]),
+            waived: listed(WAIVED_KEYS),
+            standings,
             legacy: None,
             definition: None,
             recorded_definition,
@@ -834,8 +845,8 @@ impl Lock {
             self.rows = old.rows;
             self.header = old.header;
             self.open = old.open;
-            self.argued = old.argued;
-            self.arguments = old.arguments;
+            self.waived = old.waived;
+            self.standings = old.standings;
         }
         self.legacy = Some(Legacy {
             path: legacy.to_path_buf(),
@@ -1007,7 +1018,7 @@ impl Lock {
         } else {
             Vec::new()
         };
-        let arguments = (kind == LockKind::Coverage).then(|| self.argument_changes(document));
+        let standings = (kind == LockKind::Coverage).then(|| self.waiver_changes(document));
         let value = |status: &str, reason: Option<&str>, header: bool, changes: Vec<Value>| {
             let mut value = json!({
                 "path": path,
@@ -1023,8 +1034,8 @@ impl Lock {
             if let Some(open) = &open {
                 value["open_changes"] = json!(open);
             }
-            if let Some(arguments) = &arguments {
-                value["argument_changes"] = json!(arguments);
+            if let Some(standings) = &standings {
+                value["waiver_changes"] = json!(standings);
             }
             if !pair_changes.is_empty() {
                 value["pair_changes"] = json!(pair_changes);
@@ -1341,20 +1352,20 @@ impl Lock {
     }
 
     /// Each obligation of a coverage lock whose state differs between the lock and `document`:
-    /// `{family, obligation, recorded, now}`, each side `"open"` or `"argued"` where that side
+    /// `{family, obligation, recorded, now}`, each side `"open"` or `"waived"` where that side
     /// lists it so and null where it lists it neither way (it is covered, or no longer an
     /// obligation), in family order, then the document's order, then the lock's order.
     fn open_changes(&self, document: &Value) -> Vec<Value> {
         // Each family's ids by state, on one side.
-        let states = |open: Vec<(String, Vec<String>)>, argued: Vec<(String, Vec<String>)>| {
+        let states = |open: Vec<(String, Vec<String>)>, waived: Vec<(String, Vec<String>)>| {
             let mut states = BTreeMap::<String, Vec<(String, &'static str)>>::new();
             for (family, ids) in open {
                 let entry = states.entry(family).or_default();
                 entry.extend(ids.into_iter().map(|id| (id, "open")));
             }
-            for (family, ids) in argued {
+            for (family, ids) in waived {
                 let entry = states.entry(family).or_default();
-                entry.extend(ids.into_iter().map(|id| (id, "argued")));
+                entry.extend(ids.into_iter().map(|id| (id, "waived")));
             }
             states
         };
@@ -1365,11 +1376,11 @@ impl Lock {
         };
         let now = states(
             owned(crate::coverage::open_ids(document)),
-            owned(crate::coverage::argued_ids(document)),
+            owned(crate::coverage::waived_ids(document)),
         );
         let recorded = states(
             self.open.clone().into_iter().collect(),
-            self.argued.clone().into_iter().collect(),
+            self.waived.clone().into_iter().collect(),
         );
         let mut changes = Vec::new();
         for family in crate::coverage::FAMILIES {
@@ -1395,21 +1406,21 @@ impl Lock {
         changes
     }
 
-    /// Each argued item of a coverage lock whose standing differs between the lock's
-    /// `[arguments]` and `document`: `{obligation, recorded, now}`, either side null where that side
-    /// has no line for it, in the document's order, then the lock's ids the document does not argue,
-    /// in id order.
-    fn argument_changes(&self, document: &Value) -> Vec<Value> {
-        let now = crate::coverage::argument_standings(document);
+    /// Each waived item of a coverage lock whose standing differs between the lock's `waived`
+    /// entries and `document`: `{obligation, recorded, now}`, either side null where that side
+    /// has no standing for it, in the document's order, then the lock's ids the document does not
+    /// waive, in id order.
+    fn waiver_changes(&self, document: &Value) -> Vec<Value> {
+        let now = crate::coverage::waiver_standings(document);
         let mut changes = Vec::new();
         for (id, standing) in &now {
-            let recorded = self.arguments.get(id);
+            let recorded = self.standings.get(id);
             if recorded != Some(standing) {
                 changes.push(json!({"obligation": id, "recorded": recorded, "now": standing}));
             }
         }
-        for (id, recorded) in &self.arguments {
-            if !now.iter().any(|(argued, _)| argued == id) {
+        for (id, recorded) in &self.standings {
+            if !now.iter().any(|(waived, _)| waived == id) {
                 changes.push(json!({"obligation": id, "recorded": recorded, "now": null}));
             }
         }
@@ -1732,9 +1743,9 @@ pub fn refused_value(path: &Path, detail: &str) -> Value {
 /// `kink.lock: plus/a: killer t4 -> t2 (t4: not-in-corpus)`, `kink.lock: plus/c:
 /// killed -> survived`, and for a coverage lock one per obligation whose openness differs
 /// (`lock.open_changes`: `kink.lock: rules: rule:x is open`, `kink.lock: requirements:
-/// requirement:x:held is no longer open`, `kink.lock: rules: rule:x is argued (was open)`)
-/// and one per argued item whose standing differs where no such line names it
-/// (`lock.argument_changes`: `kink.lock: rule:x: standing text -> unchecked`) before them;
+/// requirement:x:held is no longer open`, `kink.lock: rules: rule:x is waived (was open)`)
+/// and one per waived item whose standing differs where no such line names it
+/// (`lock.waiver_changes`: `kink.lock: rule:x: standing text -> unchecked`) before them;
 /// when neither the header nor any obligation nor any standing nor any row's verdict differs,
 /// one line naming the first difference
 /// (`lock.difference`: the rows' order, or a line of text); empty otherwise.
@@ -1792,7 +1803,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         .as_array()
         .map_or(&[][..], Vec::as_slice);
     // A standing whose item an obligation's or a row's change already names moved with the item's
-    // argued state (an argument added or removed): that line says so.
+    // waived state (a waiver added or removed): that line says so.
     let named = open
         .iter()
         .map(|change| &change["obligation"])
@@ -1800,7 +1811,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         .filter(|_| kind != LockKind::Compare)
         .filter_map(Value::as_str)
         .collect::<BTreeSet<_>>();
-    let arguments = lock["argument_changes"]
+    let standings = lock["waiver_changes"]
         .as_array()
         .into_iter()
         .flatten()
@@ -1816,7 +1827,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
     if lock["header"] != true
         && changes.is_empty()
         && open.is_empty()
-        && arguments.is_empty()
+        && standings.is_empty()
         && difference.is_object()
     {
         let side = |value: &Value| {
@@ -1865,7 +1876,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         };
         lines.push(format!("{path}: {family}: {id} {what}"));
     }
-    for change in arguments {
+    for change in standings {
         let side = |value: &Value| value.as_str().unwrap_or("none").to_owned();
         lines.push(format!(
             "{path}: {}: standing {} -> {}",
@@ -2087,13 +2098,13 @@ mod tests {
         })
     }
 
-    /// A coverage document arguing `argued` (`(id, standing)`) and leaving `open` open, of a
+    /// A coverage document waiving `waived` (`(id, standing)`) and leaving `open` open, of a
     /// front end that derives no flips.
-    fn coverage_document(argued: &[(&str, &str)], open: &[&str]) -> Value {
-        let mut items = argued
+    fn coverage_document(waived: &[(&str, &str)], open: &[&str]) -> Value {
+        let mut items = waived
             .iter()
             .map(|(id, standing)| {
-                json!({"id": id, "status": "argued", "argument_check": {"standing": standing}})
+                json!({"id": id, "status": "waived", "waiver_check": {"standing": standing}})
             })
             .collect::<Vec<_>>();
         items.extend(open.iter().map(
@@ -4244,11 +4255,11 @@ identity_sha256 = "aa"
                 "settings.depth",
                 "settings.mcdc",
                 "rules.open",
-                "rules.argued",
+                "rules.waived",
                 "requirements.open",
-                "requirements.argued",
+                "requirements.waived",
                 "syntax.open",
-                "syntax.argued",
+                "syntax.waived",
                 "flips.run",
             ]
         );
@@ -4260,9 +4271,9 @@ identity_sha256 = "aa"
             lock.header.keys().collect::<Vec<_>>(),
             ["profile", "settings.depth", "settings.mcdc", "spec.outcome",]
         );
-        assert_eq!(lock.argued["rules"], ["rule:a"]);
+        assert_eq!(lock.waived["rules"], ["rule:a"]);
         assert_eq!(lock.open["rules"], ["rule:b"]);
-        assert_eq!(lock.arguments["rule:a"], "text");
+        assert_eq!(lock.standings["rule:a"], "text");
         assert!(!head(LockKind::Coverage, &coverage).contains("rule:"));
     }
 
@@ -4364,10 +4375,10 @@ identity_sha256 = "aa"
         );
     }
 
-    /// A coverage section gives each argued item once, in its family's `argued` with its
+    /// A coverage section gives each waived item once, in its family's `waived` with its
     /// standing: a standing that moves makes a `--locked` run stale, with no header change, the
-    /// lock's state naming the item (`argument_changes`) and the line (`difference`), and
-    /// `stale_lines` the move. An argument removed is named once, by its obligation's change.
+    /// lock's state naming the item (`waiver_changes`) and the line (`difference`), and
+    /// `stale_lines` the move. A waiver removed is named once, by its obligation's change.
     #[test]
     fn a_moved_standing_makes_the_lock_stale_and_names_its_line() {
         let recorded = coverage_document(&[("rule:a", "text"), ("rule:b", "text")], &[]);
@@ -4376,7 +4387,7 @@ identity_sha256 = "aa"
             |id: &str, standing: &str| format!("  {{ id = \"{id}\", standing = \"{standing}\" }},");
         assert!(
             recorded_text.contains(&format!(
-                "\n[coverage.rules]\nopen = [\n]\nargued = [\n{}\n{}\n]\n",
+                "\n[coverage.rules]\nopen = [\n]\nwaived = [\n{}\n{}\n]\n",
                 entry("rule:a", "text"),
                 entry("rule:b", "text")
             )),
@@ -4387,7 +4398,7 @@ identity_sha256 = "aa"
         let store = Store::new("/nonexistent");
         let (same, _) = lock.settle(&store, &recorded, LOCKED);
         assert_eq!(same["status"], "unchanged", "{same:#}");
-        assert_eq!(same["argument_changes"], json!([]));
+        assert_eq!(same["waiver_changes"], json!([]));
 
         let moved = coverage_document(&[("rule:a", "text"), ("rule:b", "unchecked")], &[]);
         let (stale, _) = lock.settle(&store, &moved, LOCKED);
@@ -4397,7 +4408,7 @@ identity_sha256 = "aa"
             "{stale:#}"
         );
         assert_eq!(
-            stale["argument_changes"],
+            stale["waiver_changes"],
             json!([{"obligation": "rule:b", "recorded": "text", "now": "unchecked"}])
         );
         let line = recorded_text
@@ -4423,10 +4434,10 @@ identity_sha256 = "aa"
         with_lock["lock"] = stale;
         assert_eq!(
             stale_lines(&with_lock),
-            ["kink.lock: rules: rule:b is open (was argued)"]
+            ["kink.lock: rules: rule:b is open (was waived)"]
         );
 
-        // A standing removed by hand, the item still argued: the standing's change names it.
+        // A standing removed by hand, the item still waived: the standing's change names it.
         let edited = recorded_text.replace(&entry("rule:b", "text"), "  { id = \"rule:b\" },");
         let lock = decoded(&edited, LockKind::Coverage);
         let (stale, _) = lock.settle(&store, &recorded, LOCKED);
@@ -4440,7 +4451,7 @@ identity_sha256 = "aa"
 
     /// A coverage lock written before version 24 (one command's rendering at the top of its
     /// file: `document`, bare `argued` ids, the standings under `[arguments]`, `[[flip]]`) still
-    /// decodes as the coverage section: its rows, argued ids and standings are read, and
+    /// decodes as the coverage section: its rows, waived ids and standings are read, and
     /// `[arguments]` is no part of its header. Under `--locked` it is refused, naming the command
     /// that rewrites it, as a lock that names no version is; a current section and an absent file
     /// are not. Read for `run`, the file is another command's record, which a run would
@@ -4457,11 +4468,11 @@ identity_sha256 = "aa"
         let lock = decoded(old, kind);
         assert_eq!(lock.section, None);
         assert_eq!(
-            lock.argued,
+            lock.waived,
             BTreeMap::from([("rules".to_owned(), vec!["rule:a".to_owned()])])
         );
         assert_eq!(
-            lock.arguments,
+            lock.standings,
             BTreeMap::from([
                 ("flip--a+b--X".to_owned(), "unchecked".to_owned()),
                 ("rule:a".to_owned(), "text".to_owned()),

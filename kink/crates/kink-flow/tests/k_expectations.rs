@@ -230,7 +230,11 @@ fn an_end_no_pattern_matches_is_unmet() {
     );
     let (document, status) = coverage(&dir);
     assert_eq!(status, EXIT_NO, "{document:#}");
-    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
+    assert_eq!(
+        verdict(&document, "cases/met.toml"),
+        "holds",
+        "{document:#}"
+    );
     let wrong = &row(&document, "cases/wrong.toml")["expectation"];
     assert_eq!(wrong["verdict"], "does-not-hold", "{document:#}");
     assert_eq!(wrong["difference"]["format"], "kink-k-ends/1", "{wrong:#}");
@@ -261,7 +265,9 @@ fn an_end_no_pattern_matches_is_unmet() {
     // The text rendering counts the expectations' verdicts.
     let text = kink_flow::coverage::text(&document).unwrap();
     assert!(
-        text.contains("\nexpectations: 1 holds, 2 does-not-hold, 0 inconclusive; 0 programs state none\n"),
+        text.contains(
+            "\nexpectations: 1 holds, 2 does-not-hold, 0 inconclusive; 0 programs state none\n"
+        ),
         "{text}"
     );
     // `check` runs nothing, so its expectations decide no exit status.
@@ -344,7 +350,11 @@ fn an_undecided_match_is_inconclusive() {
             .contains("whether `ends[0]` does is not decided"),
         "{partial:#}"
     );
-    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
+    assert_eq!(
+        verdict(&document, "cases/met.toml"),
+        "holds",
+        "{document:#}"
+    );
     assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
 }
 
@@ -432,7 +442,10 @@ fn an_expectation_is_in_no_key() {
     let (after, status) = coverage(&dir);
     assert_eq!(status, EXIT_NO, "{after:#}");
     let after = row(&after, "cases/case.toml");
-    assert_eq!(after["expectation"]["verdict"], "does-not-hold", "{after:#}");
+    assert_eq!(
+        after["expectation"]["verdict"], "does-not-hold",
+        "{after:#}"
+    );
     assert_eq!(after["digest"], before["digest"], "{after:#}");
     assert_eq!(after["cached"], true, "{after:#}");
 }
@@ -495,7 +508,11 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
             assert_eq!(verdict(document, id), "inconclusive", "{id}: {document:#}");
         }
     }
-    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
+    assert_eq!(
+        verdict(&document, "cases/met.toml"),
+        "holds",
+        "{document:#}"
+    );
 }
 
 /// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
@@ -758,7 +775,9 @@ fn an_expectation_may_state_cells_by_name_and_content() {
     // The text rendering reads a document whose difference holds a table element.
     let text = kink_flow::coverage::text(&document).unwrap();
     assert!(
-        text.contains("\nexpectations: 4 holds, 1 does-not-hold, 4 inconclusive; 0 programs state none\n"),
+        text.contains(
+            "\nexpectations: 4 holds, 1 does-not-hold, 4 inconclusive; 0 programs state none\n"
+        ),
         "{text}"
     );
     for document in [&document, &checked] {
@@ -800,20 +819,23 @@ fn an_expectation_may_state_cells_by_name_and_content() {
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
 }
 
-/// The flow's `[[spec.gap]]` for `program`: the specification reaches `ends` today.
+/// The flow's expectation waiver of `program`: the specification reaches `ends` today.
 fn gap(program: &str, ends: &str) -> String {
     format!(
-        "\n[[spec.gap]]\nprogram = \"cases/{program}\"\nreason = \"the text rules otherwise; \
-         the specification is behind\"\nends = [\"{ends}\"]\n"
+        "\n[[waiver]]\ncheck = \"expectation\"\nprogram = \"cases/{program}\"\n\
+         cites = \"kk:t1-the-text\"\nreason = \"the text rules otherwise; the specification is \
+         behind\"\nreaches = {{ ends = [\"{ends}\"] }}\n"
     )
 }
 
-/// `[[spec.gap]]` (`kink_flow::manifest::SpecGap`): an unmet expectation whose gap the baseline
-/// reaches is `waived`, status 0, counted on its own; one whose gap it does not reach stays
-/// `unmet` (status 1), the gap's own verdict beside it; a met expectation with a gap is met with
-/// the finding `gap-closed` (status 1). `check` reads the same from the records.
+/// `[[waiver]] check = "expectation"` (`kink_flow::manifest::SpecGap`): an expectation that does
+/// not hold and whose `reaches` the baseline reaches is `waived` (outcome `waived`), status 0,
+/// counted on its own; one whose `reaches` it does not reach stays `does-not-hold` (status 1,
+/// outcome `not-waived`), the waiver's own verdict beside it; an expectation that holds under a
+/// waiver holds, and the waiver has lapsed (outcome `lapsed`, status 1). `check` reads the same
+/// from the records.
 #[test]
-fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
+fn an_expectation_waiver_waives_what_the_specification_reaches() {
     let waived = flow(
         "gap-waived",
         "",
@@ -826,15 +848,30 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
     let (document, status) = coverage(&waived);
     let wrong = &row(&document, "cases/wrong.toml")["expectation"];
     assert_eq!(wrong["verdict"], "waived", "{document:#}");
-    // The ruling's difference is kept: the gap explains it, it does not erase it.
+    // The ruling's difference is kept: the waiver explains it, it does not erase it.
     assert_eq!(
         wrong["difference"]["ends"],
         serde_json::json!(["<k> 4 </k>"]),
         "{wrong:#}"
     );
-    assert_eq!(wrong["gap"]["reaches"], "holds", "{wrong:#}");
+    assert_eq!(
+        (
+            &wrong["waiver"]["reaches"],
+            &wrong["waiver"]["outcome"],
+            &wrong["waiver"]["cites"]
+        ),
+        (
+            &serde_json::json!("holds"),
+            &serde_json::json!("waived"),
+            &serde_json::json!("kk:t1-the-text")
+        ),
+        "{wrong:#}"
+    );
     assert!(
-        wrong["gap"]["reason"].as_str().unwrap().contains("behind"),
+        wrong["waiver"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("behind"),
         "{wrong:#}"
     );
     assert_eq!(status, EXIT_YES, "{document:#}");
@@ -861,11 +898,18 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
     let (document, status) = coverage(&missed);
     let wrong = &row(&document, "cases/wrong.toml")["expectation"];
     assert_eq!(wrong["verdict"], "does-not-hold", "{document:#}");
-    assert_eq!(wrong["gap"]["reaches"], "does-not-hold", "{wrong:#}");
+    assert_eq!(
+        (&wrong["waiver"]["reaches"], &wrong["waiver"]["outcome"]),
+        (
+            &serde_json::json!("does-not-hold"),
+            &serde_json::json!("not-waived")
+        ),
+        "{wrong:#}"
+    );
     assert_eq!(status, EXIT_NO, "{document:#}");
 
     let closed = flow(
-        "gap-closed",
+        "gap-lapsed",
         "",
         &gap("met.toml", "<k> 5 </k>"),
         &[("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]"))],
@@ -873,14 +917,15 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
     let (document, status) = coverage(&closed);
     let met = &row(&document, "cases/met.toml")["expectation"];
     assert_eq!(met["verdict"], "holds", "{document:#}");
-    assert_eq!(met["gap"]["finding"], "gap-closed", "{met:#}");
+    assert_eq!(met["waiver"]["outcome"], "lapsed", "{met:#}");
+    assert!(met["waiver"]["reaches"].is_null(), "{met:#}");
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
 
-/// What a gap states is read as an expectation is: a pattern that does not parse refuses the
-/// case, naming `spec.gap`.
+/// What an expectation waiver's `reaches` states is read as an expectation is: a pattern that
+/// does not parse refuses the case, naming `waiver.reaches`.
 #[test]
-fn a_spec_gap_that_does_not_read_refuses_the_case() {
+fn an_expectation_waiver_that_does_not_read_refuses_the_case() {
     let dir = flow(
         "gap-unread",
         "",
@@ -894,15 +939,16 @@ fn a_spec_gap_that_does_not_read_refuses_the_case() {
         wrong["cause"]
             .as_str()
             .unwrap()
-            .contains("expectation-value: spec.gap"),
+            .contains("expectation-value: waiver.reaches"),
         "{wrong:#}"
     );
 }
 
-/// A gap names one program of the flow, once, which states an expectation the flow checks, with
-/// a reason and something the specification reaches; anything else refuses the manifest.
+/// An expectation waiver names one program of the flow, once, which states an expectation the
+/// flow checks, with a reason and something the specification reaches; anything else refuses the
+/// manifest.
 #[test]
-fn a_spec_gap_names_a_program_with_an_expectation() {
+fn an_expectation_waiver_names_a_program_with_an_expectation() {
     let refusal = |name: &str, extra: &str| {
         let dir = flow(
             name,
@@ -928,17 +974,19 @@ fn a_spec_gap_names_a_program_with_an_expectation() {
             gap("wrong.toml", "<k> 3 </k>")
         ),
     );
-    assert!(twice.contains("has two gaps"), "{twice}");
+    assert!(twice.contains("is waived twice"), "{twice}");
     let nothing = refusal("gap-nothing", &gap("bare.toml", "<k> 3 </k>"));
-    assert!(nothing.contains("the gap waives nothing"), "{nothing}");
+    assert!(nothing.contains("the waiver accepts nothing"), "{nothing}");
     let blank = refusal(
         "gap-blank",
-        "\n[[spec.gap]]\nprogram = \"cases/wrong.toml\"\nreason = \" \"\nends = [\"<k> 3 </k>\"]\n",
+        "\n[[waiver]]\ncheck = \"expectation\"\nprogram = \"cases/wrong.toml\"\ncites = \"c\"\n\
+         reason = \" \"\nreaches = { ends = [\"<k> 3 </k>\"] }\n",
     );
-    assert!(blank.contains("spec.gap[0].reason"), "{blank}");
+    assert!(blank.contains("waiver[0].reason"), "{blank}");
     let empty = refusal(
         "gap-empty",
-        "\n[[spec.gap]]\nprogram = \"cases/wrong.toml\"\nreason = \"r\"\n",
+        "\n[[waiver]]\ncheck = \"expectation\"\nprogram = \"cases/wrong.toml\"\ncites = \"c\"\n\
+         reason = \"r\"\nreaches = {}\n",
     );
     assert!(
         empty.contains("states nothing the specification reaches"),

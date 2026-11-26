@@ -71,6 +71,7 @@ mod ends;
 mod implementation;
 mod pattern_sources;
 mod projection;
+mod waiver;
 
 use crate::admit::InputDecoder;
 use crate::evidence::{EndRenderer, Renderer};
@@ -78,8 +79,8 @@ use case_pattern::CasePattern;
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
-    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection,
-    agreement_pairs, pairable, paired_views,
+    DifferenceSection, Given, IdentitySection, ImplementationSection, ViewSection, agreement_pairs,
+    pairable, paired_views,
 };
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
@@ -96,6 +97,7 @@ use std::{
     sync::Arc,
 };
 use toml::{Table, Value};
+pub use waiver::{CitationForm, WaiverOutcome, is_catalogue_id};
 
 /// Default wall-clock budget of one program run, in milliseconds.
 pub const DEFAULT_TIME_MS: u64 = 10_000;
@@ -362,16 +364,19 @@ pub struct CoverageSection {
     /// `max_obligations`: the most obligations a universe of depth above 1 may hold before
     /// `coverage` refuses with the counts rather than guess a depth; 100 000 by default.
     pub max_obligations: NonZeroU64,
-    /// `[[coverage.argued]]`: the obligations the corpus's author argues instead of covering, in
-    /// the order written, each item at most once; empty by default. Whether each names an item a
+    /// The flow's `[[waiver]]`s of `check = "obligation"`: the obligations the corpus's author
+    /// waives instead of covering, in the order written, each item at most once; empty by default. Whether each names an item a
     /// family lists is the `coverage` command's to say, since the ids are the document's.
     pub argued: Vec<ArguedItem>,
-    /// `[[coverage.invariant]]`: the invariants argued entries name, in the order written, each
-    /// name at most once; empty by default. Whether an entry uses each, and whether the front end
+    /// `[[coverage.invariant]]`: the invariants obligation waivers name, in the order written,
+    /// each name at most once; empty by default. Whether a waiver uses each, and whether the front end
     /// resolves its function and cells, is the `coverage` command's to say.
     pub invariants: Vec<Invariant>,
     /// Whether the manifest has a `[coverage]` section (the document's `settings.source`).
     pub declared: bool,
+    /// `[citations] form`: under `kk`, `coverage` checks that each coverage id an obligation
+    /// waiver cites is an obligation of the definition.
+    pub citations: CitationForm,
 }
 
 /// `[coverage] mcdc`: which guarded rules' conditions gain the unique-cause obligations
@@ -422,28 +427,31 @@ impl Mcdc {
     }
 }
 
-/// One `[[coverage.argued]]` entry: an obligation that no program is written for, with the
-/// argument that stands in for the program (`crate::coverage`, "Argued obligations").
+/// One `[[waiver]]` of `check = "obligation"`: an obligation that no program is written for,
+/// with the reason that stands in for the program (`crate::coverage`, "Waived obligations").
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArguedItem {
     /// `item`: the obligation's id as the coverage document names it (`rule:..`,
     /// `requirement:..`, `syntax:..`, a flip's id).
     pub item: String,
-    /// `argument`: why no program covers it, for the reader of the document; never parsed.
+    /// `reason`: why no program covers it, for the reader of the document; never parsed.
     pub argument: String,
-    /// `invariant`: the name of the `[[coverage.invariant]]` the argument rests on, a table the
-    /// manifest declares; `None`: the argument is its text alone.
+    /// `invariant`: the name of the `[[coverage.invariant]]` the reason rests on, a table the
+    /// manifest declares; `None`: the reason is its text alone.
     pub invariant: Option<String>,
+    /// `cites`: what the waiver rests on, as written, each nonblank and once (under `[citations]
+    /// form = "kk"`, coverage ids of the definition).
+    pub cites: Vec<String>,
 }
 
 /// One `[[coverage.invariant]]` table: a property claimed of every state the baseline definition
-/// reaches, which an argued entry names (`invariant`) so that its argument rests on more than its
-/// text (`crate::coverage`, "Argued obligations"). The names are the front end's: a KRS corpus
+/// reaches, which an obligation waiver names (`invariant`) so that its reason rests on more than
+/// its text (`crate::coverage`, "Waived obligations"). The names are the front end's: a KRS corpus
 /// names the function by KRS path and the cells by Rust field path, kink-flow's K front end by
 /// K label and K cell name. kink-flow reads neither; a front end that resolves invariants does.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Invariant {
-    /// `name`: how argued entries name it; nonempty, unique among the tables.
+    /// `name`: how obligation waivers name it; nonempty, unique among the tables.
     pub name: String,
     /// `function`: the invariant, a function of the cells of result `Bool`, compiled into the
     /// baseline definition.
@@ -465,6 +473,7 @@ impl Default for CoverageSection {
             argued: Vec::new(),
             invariants: Vec::new(),
             declared: false,
+            citations: CitationForm::Free,
         }
     }
 }
@@ -844,21 +853,21 @@ pub struct ExpectFor {
     /// The name of every definition the case scopes an expectation to, the flow's own included,
     /// as written.
     pub definitions: BTreeSet<String>,
-    /// The flow's `[[spec.gap]]` for the program, when it declares one ([`SpecGap`]).
+    /// The flow's `[[waiver]]` of the program's expectation, when it declares one ([`SpecGap`]).
     pub gap: Option<SpecGap>,
 }
 
-/// A `[[spec.gap]]` entry: the flow waives the program's expectation, which states what the
-/// language's text rules and which the specification does not meet yet, and states instead what
-/// the specification reaches today, `reaches` (the entry's keys but `program` and `reason`, read
-/// as an expectation is: `ends` on a K flow, a front end's own keys on a flow it reads). The
-/// expectation stays the ruling, true of every flow that reads the case: the gap is this flow's
-/// account of its specification, so it lives in the flow, not in the case.
+/// A `[[waiver]]` of `check = "expectation"`: the flow waives the program's expectation, which
+/// states what the language's text rules and which the specification does not meet yet, and
+/// states instead what the specification reaches today, `reaches` (read as an expectation is:
+/// `ends` on a K flow, a front end's own keys on a flow it reads). The
+/// expectation stays the ruling, true of every flow that reads the case: the waiver is this
+/// flow's account of its specification, so it lives in the flow, not in the case.
 ///
-/// Against the baseline, an unmet expectation whose `reaches` is met is `waived` (status 0); one
-/// whose `reaches` is not met either stays `unmet`; a met expectation makes the gap a finding,
-/// `gap-closed` (status 1), since the specification now does what the ruling says and the gap
-/// should go. A waived program, as an unmet one, counts towards no obligation and no kill
+/// Against the baseline, an expectation that does not hold and whose `reaches` holds is `waived`
+/// (status 0, outcome `waived`); one whose `reaches` does not hold either stays `does-not-hold`
+/// (outcome `not-waived`); an expectation that holds makes the waiver a finding, outcome `lapsed`
+/// (status 1), since the specification now does what the ruling says and the waiver should go. A waived program, as an unmet one, counts towards no obligation and no kill
 /// (`crate::expect`, module documentation).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpecGap {
@@ -866,6 +875,9 @@ pub struct SpecGap {
     pub reason: String,
     /// What the specification reaches today, as an expectation table.
     pub reaches: Table,
+    /// `cites`: what the waiver rests on, as written (under `[citations] form = "kk"`, a
+    /// catalogue entry's full id).
+    pub cites: String,
 }
 
 /// A case's `provenance`, `{ found_by, reason }`: which tool or person found the case, and why it
@@ -1199,6 +1211,8 @@ impl ManifestFile {
                 "end",
                 "patterns",
                 "mutations",
+                "waiver",
+                "citations",
             ],
         )?;
         let spec_value = top.get("spec").ok_or_else(|| missing("spec"))?;
@@ -1238,7 +1252,7 @@ impl ManifestFile {
             })
             .transpose()?
             .flatten();
-        let coverage = top
+        let mut coverage = top
             .get("coverage")
             .map(coverage)
             .transpose()?
@@ -1296,13 +1310,19 @@ impl ManifestFile {
                 programs.push(program);
             }
         }
-        if let Some(gaps) = table(spec_value, "spec")?.get("gap") {
-            attach_gaps(gaps, &mut programs)?;
+        coverage.citations = waiver::citation_form(top.get("citations"))?;
+        if let Some(waivers) = top.get("waiver") {
+            waiver::distribute(
+                waivers,
+                coverage.citations,
+                &mut programs,
+                &mut implementations,
+                &mut coverage,
+            )?;
         }
         projection::domains_hold(&projections, &programs)?;
         implementation::claims_hold(
             &implementations,
-            &programs,
             &effective_projections(&projections, observe.as_ref()),
         )?;
         Ok(Self {
@@ -2066,7 +2086,6 @@ fn spec(value: &Value) -> Result<SpecDecl, ManifestError> {
             "assume_joined",
             "hook_modules",
             "krs",
-            "gap",
         ],
     )?;
     if let Some(krs) = spec.get("krs") {
@@ -2264,14 +2283,14 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
 }
 
 /// `[coverage]`: `depth` and `max_obligations` positive integers, `mcdc` a Boolean or an array
-/// of nonempty names without repeats, `invariant` and `argued` arrays of tables ([`invariants`],
-/// [`argued`]).
+/// of nonempty names without repeats, `invariant` an array of tables ([`invariants`]). Its
+/// obligation waivers are the top-level `[[waiver]]`s' (`waiver::distribute`).
 fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
     let section = table(value, "coverage")?;
     known_keys(
         section,
         "coverage",
-        &["depth", "mcdc", "max_obligations", "invariant", "argued"],
+        &["depth", "mcdc", "max_obligations", "invariant"],
     )?;
     let positive = |name: &str, default: NonZeroU64| match section.get(name) {
         None => Ok(default),
@@ -2322,17 +2341,14 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         .map(invariants)
         .transpose()?
         .unwrap_or_default();
-    let argued = section
-        .get("argued")
-        .map(|value| argued(value, &invariants))
-        .transpose()?;
     Ok(CoverageSection {
         depth,
         mcdc,
         max_obligations,
-        argued: argued.unwrap_or_default(),
+        argued: Vec::new(),
         invariants,
         declared: true,
+        citations: CitationForm::Free,
     })
 }
 
@@ -2391,132 +2407,6 @@ fn invariants(value: &Value) -> Result<Vec<Invariant>, ManifestError> {
         });
     }
     Ok(invariants)
-}
-
-/// `[[coverage.argued]]`: tables of `item`, a nonempty id, `argument`, a text that is not blank,
-/// and optionally `invariant`, the name of one of `invariants`; no item named twice. An argument
-/// stands in for a program, so one that says nothing is no argument; one item argued twice would
-/// leave its document to choose between two texts; an invariant no table declares is nothing the
-/// argument can rest on.
-/// `[[spec.gap]]` ([`SpecGap`]): each entry names a program of the flow that states an
-/// expectation the flow checks and no rejection, at most one entry per program, with a
-/// nonblank `reason` and at least one key of what the specification reaches; attached to its
-/// program's [`ExpectFor::gap`]. What `reaches` states is read when the program is admitted, as
-/// its expectation is.
-fn attach_gaps(value: &Value, programs: &mut [Program]) -> Result<(), ManifestError> {
-    let Value::Array(entries) = value else {
-        return Err(ManifestError::new(
-            "spec.gap",
-            "expected [[spec.gap]] tables",
-        ));
-    };
-    let mut first = BTreeMap::<String, usize>::new();
-    for (index, entry) in entries.iter().enumerate() {
-        let prefix = format!("spec.gap[{index}]");
-        let entry = table(entry, &prefix)?;
-        let key = join(&prefix, "program");
-        let id = string(entry.get("program").ok_or_else(|| missing(&key))?, &key)?;
-        let reason_key = join(&prefix, "reason");
-        let reason = string(
-            entry.get("reason").ok_or_else(|| missing(&reason_key))?,
-            &reason_key,
-        )?;
-        if reason.trim().is_empty() {
-            return Err(ManifestError::new(
-                reason_key,
-                "is blank: say why the specification does not meet the ruling yet",
-            ));
-        }
-        let mut reaches = entry.clone();
-        reaches.remove("program");
-        reaches.remove("reason");
-        if reaches.is_empty() {
-            return Err(ManifestError::new(
-                prefix,
-                "states nothing the specification reaches: write it as an expectation is \
-                 written (`ends = [..]` on a K flow)",
-            ));
-        }
-        if let Some(earlier) = first.insert(id.clone(), index) {
-            return Err(ManifestError::new(
-                key,
-                format!("`{id}` has two gaps (spec.gap[{earlier}] declares it first)"),
-            ));
-        }
-        let Some(program) = programs.iter_mut().find(|program| program.id == id) else {
-            return Err(ManifestError::new(
-                key,
-                format!("`{id}` is no program of the flow"),
-            ));
-        };
-        if program.rejected.is_some() {
-            return Err(ManifestError::new(
-                key,
-                format!(
-                    "`{id}` states that it is rejected before it runs: it has no end, so no \
-                     gap of its ends"
-                ),
-            ));
-        }
-        if program.expect.is_none() && program.expect_for.scoped.is_none() {
-            return Err(ManifestError::new(
-                key,
-                format!("`{id}` states no expectation this flow checks: the gap waives nothing"),
-            ));
-        }
-        program.expect_for.gap = Some(SpecGap { reason, reaches });
-    }
-    Ok(())
-}
-
-fn argued(value: &Value, invariants: &[Invariant]) -> Result<Vec<ArguedItem>, ManifestError> {
-    let Value::Array(entries) = value else {
-        return Err(ManifestError::new(
-            "coverage.argued",
-            "expected [[coverage.argued]] tables",
-        ));
-    };
-    let mut argued = Vec::<ArguedItem>::new();
-    for (index, entry) in entries.iter().enumerate() {
-        let prefix = format!("coverage.argued[{index}]");
-        let entry = table(entry, &prefix)?;
-        known_keys(entry, &prefix, &["item", "argument", "invariant"])?;
-        let item = string(
-            entry
-                .get("item")
-                .ok_or_else(|| missing(&join(&prefix, "item")))?,
-            &join(&prefix, "item"),
-        )?;
-        let key = join(&prefix, "argument");
-        let argument = string(entry.get("argument").ok_or_else(|| missing(&key))?, &key)?;
-        if argument.trim().is_empty() {
-            return Err(ManifestError::new(
-                key,
-                "is blank: say why no program covers the item",
-            ));
-        }
-        if let Some(first) = argued.iter().position(|a| a.item == item) {
-            return Err(ManifestError::new(
-                join(&prefix, "item"),
-                format!("`{item}` is argued twice (coverage.argued[{first}] argues it first)"),
-            ));
-        }
-        let invariant = optional_string(entry, &prefix, "invariant")?;
-        if let Some(name) = &invariant
-            && !invariants.iter().any(|declared| &declared.name == name)
-        {
-            return Err(ManifestError::new(
-                join(&prefix, "invariant"),
-                format!("`{name}` names no [[coverage.invariant]] table"),
-            ));
-        }
-        argued.push(ArguedItem {
-            item,
-            argument,
-            invariant,
-        });
-    }
-    Ok(argued)
 }
 
 /// `[stop]`: `before` and `after`, each an array of nonempty rule names without repeats, sorted,

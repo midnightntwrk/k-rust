@@ -170,11 +170,11 @@ fn lock_refused(manifest: &FlowManifest, path: &Path, detail: &str) -> Value {
 #[derive(Clone, Copy)]
 enum Subjects<'a> {
     /// The flow's corpus: the committed answer records are read and written as the mode says
-    /// ([`crate::answer_records`]), and each expected difference is read against its verdict
+    /// ([`crate::answer_records`]), and each view waiver is read against its verdict
     /// ([`claims`]).
     Corpus(RecordMode),
     /// Candidates `admit --compare` asks about ([`crate::candidates`]), no corpus cases: no
-    /// answer record is read or written and no expected difference applies, since both name
+    /// answer record is read or written and no view waiver applies, since both name
     /// corpus cases. The answers are cached in `answers`, the flow's cache, while the baselines'
     /// records and the definition traces stay in the run's cache (`--cache`, admit's scratch).
     Candidates { answers: &'a Path },
@@ -699,9 +699,7 @@ fn compared_selected(
             }
             let ends = match &definition {
                 Definition::Ends { ends, words, .. } => Some((ends, words)),
-                Definition::None { .. }
-                | Definition::Prefix
-                | Definition::Rejected { .. } => None,
+                Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => None,
             };
             // The channels to ask for with their positions, or why the trace views are not
             // compared on this program; `None` for an implementation without a trace view.
@@ -1140,9 +1138,9 @@ fn compared_selected(
             }
         }
     }
-    // Each expected difference read against its verdict (`claims`); none names a candidate.
-    let differences = if corpus {
-        claims::with_differences(&selected, &mut rows)
+    // Each view waiver read against its verdict (`claims`); none names a candidate.
+    let waivers = if corpus {
+        claims::with_waivers(&selected, &mut rows)
     } else {
         Vec::new()
     };
@@ -1152,20 +1150,20 @@ fn compared_selected(
         document["stop"] = stop;
     }
     document["result"] = json!({"not_compared": not_compared});
-    // A flow without a selected pair or an expected difference has neither member.
+    // A flow without a selected pair or a view waiver has neither member.
     let declares_pairs = !pairs.is_empty();
     document["summary"] = summarized(
         manifest,
         &document["implementations"],
         &rows,
         declares_pairs.then_some(pair_verdicts.as_slice()),
-        (!differences.is_empty()).then_some(differences.as_slice()),
+        (!waivers.is_empty()).then_some(waivers.as_slice()),
     );
     if declares_pairs {
         document[claims::PAIRS] = json!(pair_verdicts);
     }
-    if !differences.is_empty() {
-        document["differences"] = json!(differences);
+    if !waivers.is_empty() {
+        document["waivers"] = json!(waivers);
     }
     document["rows"] = json!(rows);
     if let Some(records) = records.value() {
@@ -1179,13 +1177,13 @@ fn compared_selected(
 
 /// A compare document's `summary` over `rows`, the rows of the implementations `declared`
 /// (`implementations`, their declarations as the document states them), with the counts of
-/// `pairs` and `differences` where the document has those members (`None`: it has not).
+/// `pairs` and `waivers` where the document has those members (`None`: it has not).
 fn summarized(
     manifest: &FlowManifest,
     declared: &Value,
     rows: &[Value],
     pairs: Option<&[Value]>,
-    differences: Option<&[Value]>,
+    waivers: Option<&[Value]>,
 ) -> Value {
     let declarations = json!({
         "implementations": declared,
@@ -1194,12 +1192,12 @@ fn summarized(
     let snapshots = snapshot_views(&declarations);
     let metrics = metric_views(&declarations);
     let mut summary = summary(rows, &snapshots, &metrics);
-    let [pair_counts, difference_counts] = claims::counts(pairs, differences);
+    let [pair_counts, waiver_counts] = claims::counts(pairs, waivers);
     if let Some(counts) = pair_counts {
         summary[claims::PAIRS] = counts;
     }
-    if let Some(counts) = difference_counts {
-        summary["differences"] = counts;
+    if let Some(counts) = waiver_counts {
+        summary["waivers"] = counts;
     }
     summary
 }
@@ -1208,7 +1206,7 @@ fn summarized(
 /// ([`crate::candidates`]): compare's own run with `cache` as its result cache (admit's scratch,
 /// whose records of the candidates' baselines admit's coverage wrote), caching the answers in
 /// `answers` (the flow's cache, read and written as `compare` reads and writes it), and reading
-/// and writing no committed answer record and no expected difference ([`Subjects::Candidates`]).
+/// and writing no committed answer record and no view waiver ([`Subjects::Candidates`]).
 /// [`program_part`] gives what it says of each candidate.
 pub(crate) fn candidates(
     manifest: &FlowManifest,
@@ -1245,13 +1243,13 @@ pub(crate) fn program_part(manifest: &FlowManifest, document: &Value, program: &
     };
     let rows = of("rows");
     let pairs = of(claims::PAIRS);
-    let differences = of("differences");
+    let waivers = of("waivers");
     let summary = summarized(
         manifest,
         &document["implementations"],
         &rows,
         document.get(claims::PAIRS).map(|_| pairs.as_slice()),
-        document.get("differences").map(|_| differences.as_slice()),
+        document.get("waivers").map(|_| waivers.as_slice()),
     );
     json!({"rows": rows, "pairs": pairs, "summary": summary})
 }

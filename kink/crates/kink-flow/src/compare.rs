@@ -118,9 +118,10 @@
 //! the clock stopped the definition's baseline or depth-0 run) keeps its recorded value
 //! ([`keep`]): no verdict was decided, so none can contradict the record.
 //!
-//! An implementation may also declare what it claims of its verdicts ([`claims`]): a difference
-//! from the definition the corpus expects on one (program, view) (`[[implementation.difference]]`,
-//! whose `different` is then status 0 and whose `equal` a finding), and that it computes the same
+//! A flow may also declare what it claims of an implementation's verdicts ([`claims`]): a
+//! difference from the definition it waives on one (program, view) (`[[waiver]] check = "view"`,
+//! whose `different` is then status 0 and whose `equal` a finding, the waiver `lapsed`), and that
+//! it computes the same
 //! function as another implementation (`agrees_with`), whose two answers are then compared with
 //! each other under every view both declare, as an answer is compared with the definition, also on
 //! a program where the definition gives no end.
@@ -169,8 +170,7 @@ use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
     FlowManifest, Given, IdentitySection, ImplementationSection, Membership, MetricSection,
-    ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage,
-    ViewSection,
+    ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage, ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{

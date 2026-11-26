@@ -22,8 +22,8 @@
 //! - the unique-cause level of the `requirements` family (`[coverage] mcdc`), which no list of
 //!   single dischargers states: a pair of cases may discharge it together ("Pair obligations"
 //!   below);
-//! - `arguments`: an argued item's invariant evidence that holds, discharged by every case whose
-//!   run read a step of the item's rules ([`crate::coverage::argument_cells`]).
+//! - `waiver_arguments`: a waived item's invariant evidence that holds, discharged by every case whose
+//!   run read a step of the item's rules ([`crate::coverage::waiver_cells`]).
 //!
 //! Each obligation's row gives, per case, a decided discharge, a decided non-discharge, or an
 //! unknown cell (an answer neither decided nor refuted: a timeout, an unknown, a record that left
@@ -112,7 +112,7 @@
 //!   (`no program of the manifest has the id`). Nothing else of the manifest, the mutation lists
 //!   or the pattern lists names a case: a mutation's `expect` states a verdict, not a case.
 //! - A case whose decided cell refutes a universal claim: a killer of a mutation that expects to
-//!   survive, a hitter of a pattern that expects `no`, the case whose run gave an argued item's
+//!   survive, a hitter of a pattern that expects `no`, the case whose run gave a waived item's
 //!   invariant evidence its failing state, and a case whose own expectation is unmet. Removing
 //!   it would hide the finding, not a redundancy.
 //! - A case that is the only decided discharger of an obligation; of a pair obligation, a case
@@ -164,7 +164,7 @@
 //! - baseline-undecided: when not P(S ∖ {c}), as for every obligation;
 //! - refutes: no unique-cause outcome refutes a universal claim. The requirement states no
 //!   expectation; `open` and `undecided` state only that no recorded pair discharges it, which a
-//!   case added to the corpus can change; an argued one's evidence is read with `arguments`.
+//!   case added to the corpus can change; a waived one's evidence is read with `waiver_arguments`.
 //!
 //! Removing a case c that no rule keeps from S loses no pair that may hold over S. Either P(S ∖
 //! {c}), and a decided pair discharges the obligation without c; or neither P(S ∖ {c}) nor
@@ -329,7 +329,7 @@
 
 use crate::{
     cli::{EXIT_UNASKED, EXIT_YES, FrontEnd, Verb, completed},
-    coverage::{ARGUED, CoverageOptions, FAMILIES},
+    coverage::{CoverageOptions, FAMILIES, WAIVED},
     flips::DISTINGUISHED,
     lock::{Lock, LockKind},
     manifest::FlowManifest,
@@ -367,7 +367,7 @@ pub const PRUNE_FAMILIES: [&str; 9] = [
     "rule_windows",
     "syntax_paths",
     "flips",
-    "arguments",
+    "waiver_arguments",
 ];
 
 /// What the report does not read, each `{limit, detail}` in the document's `limits`.
@@ -2359,8 +2359,8 @@ impl Facts {
                 keeps[at].push(Keep::Rejected(class.clone()));
             }
         }
-        // A case's own expectation that its run does not meet, waived by a `[[spec.gap]]` or not:
-        // the case is the evidence of the gap, which shows it closed once the specification
+        // A case's own expectation that its run does not meet, waived by a `[[waiver]]` or not:
+        // the case is the evidence of the waiver, which shows it lapsed once the specification
         // meets the ruling.
         for row in rows {
             if (row["expectation"]["verdict"] == "does-not-hold"
@@ -2552,9 +2552,9 @@ impl Facts {
                 .flatten()
             {
                 facts.add(
-                    "arguments",
+                    "waiver_arguments",
                     &item["id"],
-                    crate::coverage::argument_cells(item),
+                    crate::coverage::waiver_cells(item),
                     None,
                 );
             }
@@ -3050,16 +3050,16 @@ impl Facts {
     }
 }
 
-/// A flip item's status as its reading takes it: an argued flip's `unargued_status`.
+/// A flip item's status as its reading takes it: a waived flip's `unwaived_status`.
 fn flip_status(item: &Value) -> &str {
-    if item["status"] == ARGUED {
-        item["unargued_status"].as_str().unwrap_or_default()
+    if item["status"] == WAIVED {
+        item["unwaived_status"].as_str().unwrap_or_default()
     } else {
         item["status"].as_str().unwrap_or_default()
     }
 }
 
-/// Why the coverage document computed no family `name` (a coverage family, or `arguments`,
+/// Why the coverage document computed no family `name` (a coverage family, or `waiver_arguments`,
 /// which every computed document reads); `None` for a family it computed or that is not one of
 /// its own.
 fn coverage_skipped(coverage: &Value, name: &str) -> Option<(&'static str, String)> {

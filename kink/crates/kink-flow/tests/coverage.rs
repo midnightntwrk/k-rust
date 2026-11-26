@@ -1236,7 +1236,7 @@ mod kink_tier {
         assert_eq!(
             document["settings"],
             json!({"tiers": [1], "depth": 1, "mcdc": [], "max_obligations": 10,
-                   "invariants": [], "argued": [], "source": "manifest", "work_factor": 5})
+                   "invariants": [], "waived": [], "source": "manifest", "work_factor": 5})
         );
         write(&manifest, &format!("[coverage]\nwidth = 1\n\n{text}"));
         let (document, status) = run(&manifest, false);
@@ -1487,7 +1487,7 @@ text = 'h(opaque(1), 2)'
         assert_eq!(
             family["counts"],
             json!({"fired": 4, "matched": 2, "unmatched": 4, "out_of_scope": 0,
-                   "claim_helper": 0, "no_coverage_signal": 1, "invariant": 0, "argued": 0,
+                   "claim_helper": 0, "no_coverage_signal": 1, "invariant": 0, "waived": 0,
                    "heating": {"obligations": 4, "fired": 0}})
         );
     }
@@ -1780,13 +1780,13 @@ text = 'h(opaque(1), 2)'
                 &summary["comparable"],
                 &summary["computed"],
                 &summary["mismatches"],
-                &summary["argued"],
+                &summary["waived"],
             ),
             (&json!(2), &json!(2), &json!(2), &json!(0), &json!(0))
         );
         assert_eq!(
             summary["per_family"]["rules"],
-            json!({"obligations": 10, "covered": 4, "argued": 0, "open": 6})
+            json!({"obligations": 10, "covered": 4, "waived": 0, "open": 6})
         );
         assert_eq!(
             summary["open"],
@@ -2084,7 +2084,7 @@ text = 'h(opaque(1), 2)'
         // integer as each argument.
         assert_eq!(
             document["summary"]["per_family"]["rules"],
-            json!({"obligations": 7, "covered": 3, "argued": 0, "open": 4})
+            json!({"obligations": 7, "covered": 3, "waived": 0, "open": 4})
         );
         assert_eq!(document["families"]["rules"]["counts"]["claim_helper"], 3);
         assert_eq!(
@@ -2688,7 +2688,7 @@ endmodule
             text.lines()
                 .next()
                 .is_some_and(|line| line.starts_with("coverage: ")
-                    && line.ends_with(" covered, 0 argued, 3 open; 4 programs, 4 comparable")),
+                    && line.ends_with(" covered, 0 waived, 3 open; 4 programs, 4 comparable")),
             "{text}"
         );
         // calc's three rules fire, and so do the heating rules of the left operands; no program

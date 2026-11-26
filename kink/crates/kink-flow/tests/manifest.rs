@@ -1646,3 +1646,182 @@ fn a_definition_metric_projection_is_decoded_and_named() {
         assert_error(&format!("{SPEC}{text}"), key, message);
     }
 }
+
+/// The programs and the implementation the waiver tests name: `p`, which states no expectation,
+/// `bad`, which states that it is rejected before it runs, and `cli`, with the view `accepts`.
+const WAIVED: &str = "[[program]]\nid = \"p\"\ntext = \"1\"\n[[program]]\nid = \"bad\"\n\
+                      text = \"1 +\"\nexpect = { rejected = \"parse\" }\n[[implementation]]\n\
+                      name = \"cli\"\ngiven = \"inputs\"\ncommand = [\"cli\"]\n\
+                      views = [{ name = \"accepts\", kind = \"accepts\" }]\n";
+
+/// `[[waiver]]` decodes to what each check reads: a view waiver to its implementation, an
+/// obligation waiver to the coverage section, with `cites` as written (a string, or an
+/// obligation's array) and `[citations] form`.
+#[test]
+fn waivers_decode_to_what_each_check_reads() {
+    use kink_flow::manifest::CitationForm;
+    let manifest = decode(&format!(
+        "{SPEC}{WAIVED}[citations]\nform = \"kk\"\n\
+         [[waiver]]\ncheck = \"view\"\nimplementation = \"cli\"\nprogram = \"p\"\n\
+         view = \"accepts\"\ncites = \"kk:t241-layout-kitem\"\nreason = \"the build refuses it\"\n\
+         [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\n\
+         cites = [\"rule:b\", \"requirement:b:held\"]\nreason = \"b decides a\"\n"
+    ))
+    .unwrap();
+    assert_eq!(manifest.coverage.citations, CitationForm::Kk);
+    assert_eq!(
+        manifest.implementations[0].differences[0].value(),
+        serde_json::json!({"program": "p", "view": "accepts", "cites": "kk:t241-layout-kitem",
+                           "reason": "the build refuses it"})
+    );
+    let waived = &manifest.coverage.argued[0];
+    assert_eq!(
+        (
+            waived.item.as_str(),
+            waived.argument.as_str(),
+            &waived.cites
+        ),
+        (
+            "rule:a",
+            "b decides a",
+            &vec!["rule:b".to_owned(), "requirement:b:held".to_owned()]
+        )
+    );
+    // Without the form a citation is any nonblank text.
+    let free = decode(&format!(
+        "{SPEC}{WAIVED}[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\n\
+         cites = \"rule:a\"\nreason = \"r\"\n"
+    ))
+    .unwrap();
+    assert_eq!(free.coverage.citations, CitationForm::Free);
+    assert_eq!(free.coverage.argued[0].cites, ["rule:a"]);
+}
+
+/// A waiver names a check a waiver accepts and takes only that check's keys, with `cites` and
+/// `reason` nonblank; under `[citations] form = "kk"` an expectation or a view waiver cites a
+/// catalogue entry by its full id, and an obligation waiver never cites the item it waives; one
+/// determination is waived once, and an expectation waiver names a program whose expectation
+/// the flow checks. Each refusal names the waiver's key.
+#[test]
+fn a_waiver_states_its_check_its_key_its_cites_and_its_reason() {
+    let at = |rest: &str| format!("{SPEC}{WAIVED}{rest}");
+    let kk = "[citations]\nform = \"kk\"\n";
+    let view = |cites: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"view\"\nimplementation = \"cli\"\nprogram = \"p\"\n\
+             view = \"accepts\"\ncites = {cites}\nreason = \"r\"\n"
+        )
+    };
+    let obligation = |item: &str, cites: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"obligation\"\nitem = \"{item}\"\ncites = {cites}\nreason = \"r\"\n"
+        )
+    };
+    let expectation = |program: &str, cites: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"expectation\"\nprogram = \"{program}\"\ncites = {cites}\n\
+             reason = \"r\"\nreaches = {{ ends = [\"<k> 3 </k>\"] }}\n"
+        )
+    };
+    for (text, key, message) in [
+        (
+            at("[[waiver]]\ncheck = \"kill\"\ncites = \"c\"\nreason = \"r\"\n"),
+            "waiver[0].check",
+            "`kill` is no check a waiver accepts: `expectation`, `obligation` or `view`",
+        ),
+        (
+            at("[[waiver]]\nitem = \"rule:a\"\ncites = \"c\"\nreason = \"r\"\n"),
+            "waiver[0].check",
+            "missing required key",
+        ),
+        (
+            at(
+                "[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\nprogram = \"p\"\n\
+                cites = \"c\"\nreason = \"r\"\n",
+            ),
+            "waiver[0].program",
+            "is no key of a waiver of `obligation`, which takes `item`, `invariant`",
+        ),
+        (
+            at(
+                "[[waiver]]\ncheck = \"view\"\nimplementation = \"cli\"\nprogram = \"p\"\n\
+                view = \"accepts\"\nreason = \"r\"\n",
+            ),
+            "waiver[0].cites",
+            "missing required key",
+        ),
+        (at(&view("\" \"")), "waiver[0].cites", "is blank"),
+        (
+            at(&obligation("rule:a", "[\"rule:b\", \"  \"]")),
+            "waiver[0].cites[1]",
+            "is blank",
+        ),
+        (
+            at(&obligation("rule:a", "[\"rule:b\", \"rule:b\"]")),
+            "waiver[0].cites[1]",
+            "cites `rule:b` twice",
+        ),
+        (
+            at(&view("[\"kk:t1-a\"]")),
+            "waiver[0].cites",
+            "expected a string",
+        ),
+        (
+            at(
+                "[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\ncites = \"c\"\n\
+                reason = \"\\t\"\n",
+            ),
+            "waiver[0].reason",
+            "is blank",
+        ),
+        (
+            at(&format!("{kk}{}", view("\"KK-WAVE0-S2\""))),
+            "waiver[0].cites",
+            "`KK-WAVE0-S2` is no catalogue entry's id",
+        ),
+        (
+            at(&format!("{kk}{}", expectation("p", "\"kk:t241\""))),
+            "waiver[0].cites",
+            "`kk:t241` is no catalogue entry's id",
+        ),
+        (
+            at(&format!(
+                "{kk}{}",
+                obligation("rule:a", "[\"rule:b\", \"rule:a\"]")
+            )),
+            "waiver[0].cites",
+            "cites `rule:a`, the item it waives",
+        ),
+        (
+            at(&format!(
+                "{}{}",
+                obligation("rule:a", "\"c\""),
+                obligation("rule:a", "\"d\"")
+            )),
+            "waiver[1].item",
+            "`rule:a` is waived twice",
+        ),
+        (
+            at(&format!("{}{}", view("\"c\""), view("\"d\""))),
+            "waiver[1]",
+            "the verdict of `cli` on `p` under `accepts` is waived twice",
+        ),
+        (
+            at(&expectation("p", "\"c\"")),
+            "waiver[0].program",
+            "`p` states no expectation this flow checks: the waiver accepts nothing",
+        ),
+        (
+            at(&expectation("bad", "\"c\"")),
+            "waiver[0].program",
+            "`bad` states that it is rejected before it runs",
+        ),
+        (
+            at("[citations]\nform = \"free\"\n"),
+            "citations.form",
+            "expected \"kk\"",
+        ),
+    ] {
+        assert_error(&text, key, message);
+    }
+}

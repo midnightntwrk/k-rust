@@ -1,10 +1,11 @@
-//! Argued obligations (`[[coverage.argued]]`): an obligation of any family that no program covers
-//! and the corpus's author argues stays in its family's obligations with status `argued` and its
-//! argument, is neither covered nor open, and gives no target; an entry no family lists refuses
-//! the command; an argument whose item a program covers is needless, a finding; and the verdicts
-//! rendering, so the coverage lock, lists the argued ids. The guards fixture's corpus never halts,
-//! so `wake` is matched and never fires, its condition never holds, the flip of `I` is unreached,
-//! and no program writes the production `nop` a test adds.
+//! Waived obligations (`[[waiver]] check = "obligation"`): an obligation of any family that no
+//! program covers and the corpus's author waives stays in its family's obligations with status
+//! `waived`, its reason and its cites, is neither covered nor open, and gives no target; a waiver
+//! no family lists refuses the command; a waiver whose item a program covers has lapsed, a
+//! finding; under `[citations] form = "kk"` a cite that is no obligation fails the waiver; and
+//! the verdicts rendering, so the coverage lock, lists the waived ids. The guards fixture's corpus
+//! never halts, so `wake` is matched and never fires, its condition never holds, the flip of `I`
+//! is unreached, and no program writes the production `nop` a test adds.
 
 mod flow_support;
 
@@ -35,27 +36,47 @@ fn guards(test: &str) -> PathBuf {
     dir
 }
 
-/// `dir`'s manifest with `entries` (`(item, argument)`) as its `[[coverage.argued]]`, replacing
-/// the ones it had and its `[[coverage.invariant]]` tables.
-fn argue(dir: &Path, entries: &[(&str, &str)]) {
+/// The cites every waiver of these tests states, but the citation check's: any nonblank text,
+/// since no `[citations] form` is declared.
+const CITES: &str = "the guards fixture's README";
+
+/// `dir`'s manifest with `entries` (`(item, reason)`) as its obligation waivers, replacing the
+/// waivers it had and its `[[coverage.invariant]]` tables.
+fn waive(dir: &Path, entries: &[(&str, &str)]) {
     let entries = entries
         .iter()
-        .map(|(item, argument)| (*item, *argument, None))
+        .map(|(item, reason)| (*item, *reason, None))
         .collect::<Vec<_>>();
-    argue_on(dir, &[], &entries);
+    waive_on(dir, &[], &entries);
 }
 
 /// `dir`'s manifest with `invariants` (`(name, function, cells)`) as its
-/// `[[coverage.invariant]]` and `entries` (`(item, argument, invariant)`) as its
-/// `[[coverage.argued]]`, replacing the ones it had.
-fn argue_on(
+/// `[[coverage.invariant]]` and `entries` (`(item, reason, invariant)`) as its obligation
+/// waivers (`[[waiver]] check = "obligation"`, citing [`CITES`]), replacing the ones it had.
+fn waive_on(
     dir: &Path,
     invariants: &[(&str, &str, &[&str])],
     entries: &[(&str, &str, Option<&str>)],
 ) {
+    let entries = entries
+        .iter()
+        .map(|(item, reason, invariant)| (*item, vec![CITES], *reason, *invariant))
+        .collect::<Vec<_>>();
+    write_waivers(dir, false, invariants, &entries);
+}
+
+/// `dir`'s manifest with `invariants` as its `[[coverage.invariant]]`, `entries` (`(item, cites,
+/// reason, invariant)`) as its obligation waivers, and `[citations] form = "kk"` where `kk`,
+/// replacing the ones it had.
+fn write_waivers(
+    dir: &Path,
+    kk: bool,
+    invariants: &[(&str, &str, &[&str])],
+    entries: &[(&str, Vec<&str>, &str, Option<&str>)],
+) {
     let path = dir.join("FLOW.toml");
     let text = fs::read_to_string(&path).unwrap();
-    let first = ["\n[[coverage.invariant]]", "\n[[coverage.argued]]"]
+    let first = ["\n[[coverage.invariant]]", "\n[[waiver]]", "\n[citations]"]
         .iter()
         .filter_map(|table| text.find(table))
         .min();
@@ -76,11 +97,19 @@ fn argue_on(
                 .join(", ")
         ));
     }
-    for (item, argument, invariant) in entries {
+    if kk {
+        text.push_str("\n[citations]\nform = \"kk\"\n");
+    }
+    for (item, cites, reason, invariant) in entries {
         text.push_str(&format!(
-            "\n[[coverage.argued]]\nitem = {}\nargument = {}\n",
+            "\n[[waiver]]\ncheck = \"obligation\"\nitem = {}\ncites = [{}]\nreason = {}\n",
             string(item),
-            string(argument)
+            cites
+                .iter()
+                .map(|cite| string(cite))
+                .collect::<Vec<_>>()
+                .join(", "),
+            string(reason)
         ));
         if let Some(invariant) = invariant {
             text.push_str(&format!("invariant = {}\n", string(invariant)));
@@ -229,71 +258,80 @@ fn decode(text: &str) -> Result<ManifestFile, String> {
     ManifestFile::decode(&manifest, Path::new(".")).map_err(|e| e.to_string())
 }
 
-/// `[[coverage.argued]]` decodes to its entries in the order written; an entry has exactly
-/// `item` and `argument`, an argument that is not blank, and names an item once.
+/// `[[waiver]] check = "obligation"` decodes to its entries in the order written, each with its
+/// item, its reason and its cites as written (a string or an array); a reason that is not blank,
+/// an item named once, and no key of another check.
 #[test]
-fn argued_entries_decode_and_their_mistakes_are_refused() {
+fn obligation_waivers_decode_and_their_mistakes_are_refused() {
     let file = decode(
-        "[[coverage.argued]]\nitem = \"rule:b\"\nargument = \"no state reaches it\"\n\
-         [[coverage.argued]]\nitem = \"rule:a\"\nargument = \"defensive\"\n",
+        "[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:b\"\ncites = \"rule:c\"\n\
+         reason = \"no state reaches it\"\n\
+         [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\ncites = [\"rule:c\", \"rule:d\"]\n\
+         reason = \"defensive\"\n",
     )
     .unwrap();
-    let argued = file
+    let waived = file
         .coverage
         .argued
         .iter()
-        .map(|a| (a.item.as_str(), a.argument.as_str()))
+        .map(|a| (a.item.as_str(), a.argument.as_str(), a.cites.clone()))
         .collect::<Vec<_>>();
     assert_eq!(
-        argued,
-        [("rule:b", "no state reaches it"), ("rule:a", "defensive")]
+        waived,
+        [
+            ("rule:b", "no state reaches it", vec!["rule:c".to_owned()]),
+            (
+                "rule:a",
+                "defensive",
+                vec!["rule:c".to_owned(), "rule:d".to_owned()]
+            ),
+        ]
     );
-    assert!(file.coverage.declared);
     assert!(decode("").unwrap().coverage.argued.is_empty());
+    let waiver = "[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\ncites = \"c\"\n";
     for (text, error) in [
+        (waiver.to_owned(), "waiver[0].reason: missing required key"),
         (
-            "[[coverage.argued]]\nitem = \"rule:a\"\n",
-            "coverage.argued[0].argument: missing required key",
+            format!("{waiver}reason = \"  \"\n"),
+            "waiver[0].reason: is blank: say why the determination is accepted",
         ),
         (
-            "[[coverage.argued]]\nitem = \"rule:a\"\nargument = \"  \"\n",
-            "coverage.argued[0].argument: is blank: say why no program covers the item",
+            "[[waiver]]\ncheck = \"obligation\"\nitem = \" \"\ncites = \"c\"\nreason = \"x\"\n"
+                .to_owned(),
+            "waiver[0].item: is blank: name an obligation by its coverage id",
         ),
         (
-            "[[coverage.argued]]\nitem = \"\"\nargument = \"x\"\n",
-            "coverage.argued[0].item: must not be empty",
+            format!("{waiver}reason = \"x\"\nwhy = \"y\"\n"),
+            "waiver[0].why: unknown key; the table takes `check`, `program`, `reaches`, `item`, \
+             `invariant`, `implementation`, `view`, `cites`, `reason`",
         ),
         (
-            "[[coverage.argued]]\nitem = \"rule:a\"\nargument = \"x\"\nwhy = \"y\"\n",
-            "coverage.argued[0].why: unknown key; the table takes `item`, `argument`, `invariant`",
+            format!("{waiver}reason = \"x\"\n{waiver}reason = \"y\"\n"),
+            "waiver[1].item: `rule:a` is waived twice",
         ),
         (
-            "[[coverage.argued]]\nitem = \"rule:a\"\nargument = \"x\"\n\
-             [[coverage.argued]]\nitem = \"rule:a\"\nargument = \"y\"\n",
-            "coverage.argued[1].item: `rule:a` is argued twice (coverage.argued[0] argues it \
-             first)",
-        ),
-        (
-            "[coverage]\nargued = \"rule:a\"\n",
-            "coverage.argued: expected [[coverage.argued]] tables",
+            "[coverage]\nargued = \"rule:a\"\n".to_owned(),
+            "coverage.argued: is `[[waiver]]` with `check = \"obligation\"`, `item`, \
+             `invariant`, `cites` and `reason` (was `argument`)",
         ),
     ] {
-        assert_eq!(decode(text).unwrap_err(), error, "{text}");
+        assert_eq!(decode(&text).unwrap_err(), error, "{text}");
     }
 }
 
-/// `[[coverage.invariant]]` decodes to its tables in the order written, and an argued entry's
+/// `[[coverage.invariant]]` decodes to its tables in the order written, and an obligation waiver's
 /// `invariant` to the name it gives; a table has exactly `name`, `function` and `cells`, none
-/// blank, a name no other table has and a nonempty list of cells without repeats, and an entry names a table
+/// blank, a name no other table has and a nonempty list of cells without repeats, and a waiver names a table
 /// the manifest declares.
 #[test]
 fn invariants_decode_and_their_mistakes_are_refused() {
     let table = "[[coverage.invariant]]\nname = \"never-halted\"\nfunction = \"neverHalted\"\n\
                  cells = [\"k\", \"halted\"]\n";
-    let entry = "[[coverage.argued]]\nitem = \"rule:a\"\nargument = \"x\"\n";
+    let entry =
+        "[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\ncites = \"c\"\nreason = \"x\"\n";
     let file = decode(&format!(
         "{table}{entry}invariant = \"never-halted\"\n\
-         [[coverage.argued]]\nitem = \"rule:b\"\nargument = \"y\"\n"
+         [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:b\"\ncites = \"c\"\nreason = \"y\"\n"
     ))
     .unwrap();
     let invariants = &file.coverage.invariants;
@@ -365,11 +403,11 @@ fn invariants_decode_and_their_mistakes_are_refused() {
         ),
         (
             format!("{entry}invariant = \"never-halted\"\n"),
-            "coverage.argued[0].invariant: `never-halted` names no [[coverage.invariant]] table",
+            "waiver[0].invariant: `never-halted` names no [[coverage.invariant]] table",
         ),
         (
             format!("{table}{entry}invariant = 1\n"),
-            "coverage.argued[0].invariant: expected a string",
+            "waiver[0].invariant: expected a string",
         ),
         (
             "[coverage]\ninvariant = \"i\"\n".to_owned(),
@@ -383,13 +421,13 @@ fn invariants_decode_and_their_mistakes_are_refused() {
 mod kink_tier {
     use super::*;
 
-    /// An argued rule, requirement, syntax production and flip each have status `argued`, the
-    /// status they would have as `unargued_status` and their argument; each stays in its
+    /// A waived rule, requirement, syntax production and flip each have status `waived`, the
+    /// status they would have as `unwaived_status` and their reason; each stays in its
     /// family's obligations, is neither covered nor open, and gives no target, so the measure is
     /// the same and the summary counts them apart.
     #[test]
     #[ignore = "kink"]
-    fn argued_items_are_counted_and_not_open() {
+    fn waived_items_are_counted_and_not_open() {
         let dir = guards("counted");
         with_nop(&dir);
         let (baseline, status) = coverage(&dir, &["--tier", "1"], Derived::default());
@@ -397,16 +435,16 @@ mod kink_tier {
         let list = flips(&baseline, false);
         let (before, status) = coverage(&dir, &[], Derived::Flips(&list));
         assert_eq!(status, EXIT_YES, "{before:#}");
-        let argued = [
+        let waived = [
             (WAKE, "the corpus never halts the machine"),
             (WAKE_HELD, "the corpus never halts the machine"),
             ("syntax:nop", "no program needs a step that does nothing"),
             (I, "only a halted machine reads the interrupt flag"),
         ];
-        argue(&dir, &argued);
+        waive(&dir, &waived);
         let (after, status) = coverage(&dir, &[], Derived::Flips(&list));
         assert_eq!(status, EXIT_YES, "{after:#}");
-        for ((id, argument), (family, unargued)) in argued.iter().zip([
+        for ((id, reason), (family, unwaived)) in waived.iter().zip([
             ("rules", "matched"),
             ("requirements", "open"),
             ("syntax", "unreached"),
@@ -414,11 +452,15 @@ mod kink_tier {
         ]) {
             let item = item(&after, family, id);
             assert_eq!(
-                (&item["status"], &item["unargued_status"], &item["argument"]),
-                (&json!("argued"), &json!(unargued), &json!(argument)),
+                (
+                    &item["status"],
+                    &item["unwaived_status"],
+                    &item["waiver"]["reason"]
+                ),
+                (&json!("waived"), &json!(unwaived), &json!(reason)),
                 "{item:#}"
             );
-            assert!(item["argument_needless"].is_null(), "{item:#}");
+            assert!(item["waiver_lapsed"].is_null(), "{item:#}");
             if family != "flips" {
                 assert_eq!(item["covered"], false, "{item:#}");
             }
@@ -429,7 +471,7 @@ mod kink_tier {
                 (&was["obligations"], &was["covered"]),
                 "{family}"
             );
-            assert_eq!(now["argued"], 1, "{family}");
+            assert_eq!(now["waived"], 1, "{family}");
             assert_eq!(
                 now["open"].as_u64().unwrap() + 1,
                 was["open"].as_u64().unwrap(),
@@ -439,8 +481,8 @@ mod kink_tier {
                 after["families"][family]["measure"], before["families"][family]["measure"],
                 "{family}"
             );
-            assert_eq!(after["families"][family]["argued"], 1, "{family}");
-            assert_eq!(after["families"][family]["counts"]["argued"], 1, "{family}");
+            assert_eq!(after["families"][family]["waived"], 1, "{family}");
+            assert_eq!(after["families"][family]["counts"]["waived"], 1, "{family}");
             assert!(
                 after["targets"]
                     .as_array()
@@ -451,7 +493,7 @@ mod kink_tier {
                 after["targets"]
             );
         }
-        // The status each argued item had leaves its count.
+        // The status each waived item had leaves its count.
         let counts = |document: &Value, family: &str, key: &str| {
             document["families"][family]["counts"][key]
                 .as_u64()
@@ -470,12 +512,12 @@ mod kink_tier {
             counts(&before, "syntax", "unreached")
         );
         assert_eq!(
-            after["families"]["syntax"]["counts"]["productions"]["argued"],
+            after["families"]["syntax"]["counts"]["productions"]["waived"],
             1
         );
         assert_eq!(counts(&after, "flips", "unreached"), 0);
         let summary = &after["summary"];
-        assert_eq!(summary["argued"], 4, "{summary:#}");
+        assert_eq!(summary["waived"], 4, "{summary:#}");
         assert_eq!(summary["covered"], before["summary"]["covered"]);
         assert_eq!(
             summary["open"].as_u64().unwrap() + 4,
@@ -485,16 +527,17 @@ mod kink_tier {
             summary["open"],
             json!(after["targets"].as_array().unwrap().len())
         );
-        assert_eq!(summary["needless_arguments"], json!([]));
+        assert_eq!(summary["lapsed_waivers"], json!([]));
         assert_eq!(
-            after["settings"]["argued"][0],
-            json!({"item": WAKE, "argument": argued[0].1, "invariant": null})
+            after["settings"]["waivers"][0],
+            json!({"check": "obligation", "item": WAKE, "cites": [CITES],
+                   "reason": waived[0].1, "invariant": null})
         );
-        // The text names each argued item with its argument.
+        // The text names each waived item with its reason.
         let text = text(&after).unwrap();
         assert!(
             text.contains(&format!(
-                "argued:\n  {WAKE} [text]: the corpus never halts the machine\n"
+                "waived:\n  {WAKE} [text]: the corpus never halts the machine\n"
             )),
             "{text}"
         );
@@ -505,7 +548,7 @@ mod kink_tier {
             "{text}"
         );
         assert!(text.starts_with(&format!(
-            "coverage: {} covered, 4 argued, {} open; 3 programs, 3 comparable\n",
+            "coverage: {} covered, 4 waived, {} open; 3 programs, 3 comparable\n",
             summary["covered"], summary["open"]
         )));
         // Deriving again gives the same document.
@@ -524,7 +567,7 @@ mod kink_tier {
         let (baseline, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_YES, "{baseline:#}");
         let list = flips(&baseline, false);
-        argue(
+        waive(
             &dir,
             &[
                 ("rule:GUARDS.gone", "renamed"),
@@ -539,7 +582,7 @@ mod kink_tier {
             (
                 &json!("refused"),
                 &json!("coverage"),
-                &json!("argued-stale")
+                &json!("waiver-stale")
             ),
             "{spec:#}"
         );
@@ -551,10 +594,10 @@ mod kink_tier {
         assert!(!detail.contains(WAKE), "{detail}");
         assert!(refused["families"].is_null(), "{refused:#}");
         assert!(verdicts(&refused).unwrap().contains(
-            "\n[coverage.spec]\noutcome = \"refused\"\nstage = \"coverage\"\nreason = \"argued-stale\"\n"
+            "\n[coverage.spec]\noutcome = \"refused\"\nstage = \"coverage\"\nreason = \"waiver-stale\"\n"
         ));
 
-        argue(
+        waive(
             &dir,
             &[(I, "only a halted machine reads the interrupt flag")],
         );
@@ -574,28 +617,28 @@ mod kink_tier {
         );
     }
 
-    /// An argued item a program covers keeps its covered status and its argument, and the
-    /// argument is needless: the summary lists it, the text says to remove it, and the command
-    /// exits 1, since the argument kept would turn the item's next regression into `argued`
-    /// instead of `open`. The requirement argued while no program halts becomes covered once a
+    /// A waived item a program covers keeps its covered status and carries its reason, and the
+    /// waiver has lapsed: the summary lists it, the text says to remove it, and the command
+    /// exits 1, since the waiver kept would turn the item's next regression into `waived`
+    /// instead of `open`. The requirement waived while no program halts becomes covered once a
     /// program halts with the interrupt flag set; a fired rule and a distinguished flip are
     /// covered from the start.
     #[test]
     #[ignore = "kink"]
-    fn an_argued_item_that_becomes_covered_is_a_needless_argument() {
+    fn a_waived_item_that_becomes_covered_is_a_lapsed_waiver() {
         let dir = guards("needless");
         let (baseline, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_YES, "{baseline:#}");
         let list = flips(&baseline, true);
-        argue(&dir, &[(WAKE_HELD, "the corpus never halts the machine")]);
-        let (argued, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
-        assert_eq!(status, EXIT_YES, "{argued:#}");
-        assert_eq!(item(&argued, "requirements", WAKE_HELD)["status"], "argued");
+        waive(&dir, &[(WAKE_HELD, "the corpus never halts the machine")]);
+        let (waived, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
+        assert_eq!(status, EXIT_YES, "{waived:#}");
+        assert_eq!(item(&waived, "requirements", WAKE_HELD)["status"], "waived");
 
         fs::write(dir.join("programs/wake.guards"), "step(true, true)\n").unwrap();
         let manifest = dir.join("FLOW.toml");
         let text_before = fs::read_to_string(&manifest).unwrap();
-        let at = text_before.find("\n[[coverage.argued]]").unwrap();
+        let at = text_before.find("\n[[waiver]]").unwrap();
         fs::write(
             &manifest,
             format!(
@@ -605,7 +648,7 @@ mod kink_tier {
             ),
         )
         .unwrap();
-        argue(
+        waive(
             &dir,
             &[
                 (WAKE_HELD, "the corpus never halts the machine"),
@@ -622,17 +665,17 @@ mod kink_tier {
         ] {
             let item = item(&covered, family, id);
             assert_eq!(
-                (&item["status"], &item["argument_needless"]),
+                (&item["status"], &item["waiver_lapsed"]),
                 (&json!(status), &json!("covered")),
                 "{item:#}"
             );
-            assert!(item["argument"].is_string(), "{item:#}");
-            assert!(item["unargued_status"].is_null(), "{item:#}");
+            assert!(item["waiver"]["reason"].is_string(), "{item:#}");
+            assert!(item["unwaived_status"].is_null(), "{item:#}");
         }
         let summary = &covered["summary"];
-        assert_eq!(summary["argued"], 0, "{summary:#}");
+        assert_eq!(summary["waived"], 0, "{summary:#}");
         assert_eq!(
-            summary["needless_arguments"],
+            summary["lapsed_waivers"],
             json!([
                 {"family": "rules", "item": DISPATCH, "reason": "covered"},
                 {"family": "requirements", "item": WAKE_HELD, "reason": "covered"},
@@ -642,19 +685,18 @@ mod kink_tier {
         let text = text(&covered).unwrap();
         assert!(
             text.contains(&format!(
-                "needless arguments:\n  {DISPATCH}: a program covers it; remove its \
-                 [[coverage.argued]] entry\n"
+                "lapsed waivers:\n  {DISPATCH}: a program covers it; remove its [[waiver]]\n"
             )),
             "{text}"
         );
     }
 
-    /// The verdicts rendering lists each family's argued ids and an argued flip's status, so
-    /// that a coverage lock moves when an argument is added or removed: `--locked` names the
+    /// The verdicts rendering lists each family's waived ids and a waived flip's status, so
+    /// that a coverage lock moves when a waiver is added or removed: `--locked` names the
     /// change, and a run rewrites the lock.
     #[test]
     #[ignore = "kink"]
-    fn the_rendering_and_the_lock_move_when_an_argument_is_added() {
+    fn the_rendering_and_the_lock_move_when_a_waiver_is_added() {
         let dir = guards("lock");
         let (baseline, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_YES, "{baseline:#}");
@@ -678,11 +720,11 @@ mod kink_tier {
             "{recorded}"
         );
         assert!(
-            !recorded.contains(&format!("argued = [\n  {{ id = \"{WAKE}\"")),
+            !recorded.contains(&format!("waived = [\n  {{ id = \"{WAKE}\"")),
             "{recorded}"
         );
 
-        argue(
+        waive(
             &dir,
             &[
                 (WAKE, "the corpus never halts the machine"),
@@ -694,38 +736,38 @@ mod kink_tier {
         assert_eq!(stale["lock"]["status"], "stale");
         assert_eq!(
             stale["lock"]["open_changes"],
-            json!([{"family": "rules", "obligation": WAKE, "recorded": "open", "now": "argued"}])
+            json!([{"family": "rules", "obligation": WAKE, "recorded": "open", "now": "waived"}])
         );
         assert_eq!(
             stale_lines(&stale),
             [
-                format!("{path}: rules: {WAKE} is argued (was open)"),
-                format!("{path}: {I}: unreached -> argued"),
+                format!("{path}: rules: {WAKE} is waived (was open)"),
+                format!("{path}: {I}: unreached -> waived"),
             ]
         );
         assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
-        let (argued, status) = run(false);
-        assert_eq!(status, EXIT_YES, "{argued:#}");
-        assert_eq!(argued["lock"]["status"], "written");
+        let (waived, status) = run(false);
+        assert_eq!(status, EXIT_YES, "{waived:#}");
+        assert_eq!(waived["lock"]["status"], "written");
         let rewritten = fs::read_to_string(&lock).unwrap();
         assert!(
             rewritten.contains(&format!(
                 "\n[coverage.rules]\nopen = [\n  \"rule:GUARDS.halted\",\n  \"rule:GUARDS.high\",\n]\n\
-                 argued = [\n  {{ id = \"{WAKE}\", standing = \"text\" }},\n]\n"
+                 waived = [\n  {{ id = \"{WAKE}\", standing = \"text\" }},\n]\n"
             )),
             "{rewritten}"
         );
-        // Each argued item once, with its standing: no `[arguments]` repeats the ids.
+        // Each waived item once, with its standing: no `[arguments]` repeats the ids.
         assert!(
             rewritten.contains(&format!(
                 "\n[[coverage.flip]]\nid = \"{I}\"\nnegates = \"I\"\nrules = [\n  \"{WAKE}\",\n  \
-                 \"rule:GUARDS.halted\",\n]\nstatus = \"argued\"\nstanding = \"text\"\n"
+                 \"rule:GUARDS.halted\",\n]\nstatus = \"waived\"\nstanding = \"text\"\n"
             )),
             "{rewritten}"
         );
         assert!(!rewritten.contains("[arguments]"), "{rewritten}");
-        // An argument's text is no verdict: rewording it leaves the rendering as it is.
-        argue(
+        // A waiver's reason is no verdict: rewording it leaves the rendering as it is.
+        waive(
             &dir,
             &[(WAKE, "no program halts the machine"), (I, "unreachable")],
         );
@@ -733,17 +775,97 @@ mod kink_tier {
         assert_eq!(status, EXIT_YES, "{reworded:#}");
         assert_eq!(reworded["lock"]["status"], "unchanged");
 
-        // Removing the arguments opens the items again.
-        argue(&dir, &[]);
+        // Removing the waivers opens the items again.
+        waive(&dir, &[]);
         let (removed, status) = run(true);
         assert_eq!(status, EXIT_NO, "{removed:#}");
         assert_eq!(
             stale_lines(&removed),
             [
-                format!("{path}: rules: {WAKE} is open (was argued)"),
-                format!("{path}: {I}: argued -> unreached"),
+                format!("{path}: rules: {WAKE} is open (was waived)"),
+                format!("{path}: {I}: waived -> unreached"),
             ]
         );
+    }
+
+    /// Under `[citations] form = "kk"` each cite of an obligation waiver is an obligation of the
+    /// definition: `wake` waived citing its own held requirement and the flip of `I` is waived
+    /// (exit 0); citing a rule the definition does not have, the waiver fails its citation: the
+    /// item keeps its status and its target, carries `waiver_failed`, and the summary lists it
+    /// in `failed_waivers` (exit 1). Without the form the same cite is not checked.
+    #[test]
+    #[ignore = "kink"]
+    fn a_kk_cite_that_is_no_obligation_fails_the_waiver() {
+        let dir = guards("citation");
+        let (baseline, status) = coverage(&dir, &["--tier", "1"], Derived::default());
+        assert_eq!(status, EXIT_YES, "{baseline:#}");
+        let list = flips(&baseline, false);
+        let reason = "the corpus never halts the machine";
+        write_waivers(&dir, true, &[], &[(WAKE, vec![WAKE_HELD, I], reason, None)]);
+        let (cited, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
+        assert_eq!(status, EXIT_YES, "{cited:#}");
+        let wake = item(&cited, "rules", WAKE);
+        assert_eq!(
+            (
+                &wake["status"],
+                &wake["waiver"]["cites"],
+                &wake["waiver"]["reason"]
+            ),
+            (&json!("waived"), &json!([WAKE_HELD, I]), &json!(reason)),
+            "{wake:#}"
+        );
+        assert_eq!(cited["summary"]["failed_waivers"], json!([]));
+
+        write_waivers(
+            &dir,
+            true,
+            &[],
+            &[(WAKE, vec![WAKE_HELD, "rule:GUARDS.gone"], reason, None)],
+        );
+        let (failed, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
+        assert_eq!(status, EXIT_NO, "{failed:#}");
+        let detail = "`rule:GUARDS.gone` is no obligation of the definition";
+        let wake = item(&failed, "rules", WAKE);
+        assert_eq!(
+            (&wake["status"], &wake["waiver_failed"]),
+            (
+                &json!("matched"),
+                &json!({"check": "citation", "detail": detail})
+            ),
+            "{wake:#}"
+        );
+        assert!(wake["unwaived_status"].is_null(), "{wake:#}");
+        assert!(
+            failed["targets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|target| target["item"] == WAKE),
+            "{:#}",
+            failed["targets"]
+        );
+        assert_eq!(
+            failed["summary"]["failed_waivers"],
+            json!([{"family": "rules", "item": WAKE, "check": "citation", "detail": detail}])
+        );
+        assert_eq!(failed["summary"]["waived"], 0);
+        let text = text(&failed).unwrap();
+        assert!(
+            text.contains(&format!(
+                "failed waivers:\n  {WAKE} [the citation fails]: {detail}; it is open again\n"
+            )),
+            "{text}"
+        );
+
+        write_waivers(
+            &dir,
+            false,
+            &[],
+            &[(WAKE, vec![WAKE_HELD, "rule:GUARDS.gone"], reason, None)],
+        );
+        let (free, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
+        assert_eq!(status, EXIT_YES, "{free:#}");
+        assert_eq!(item(&free, "rules", WAKE)["status"], "waived");
     }
 
     /// The invariant the guards fixture's refusals name, which its definition does not hold.
@@ -785,7 +907,7 @@ mod kink_tier {
     #[cfg(not(feature = "z3"))]
     const NO_SOLVER: &str = "no solver decides the simplified predicate";
 
-    /// An argued item's invariant is checked by its connection, through kink-flow's K front end
+    /// A waived item's invariant is checked by its connection, through kink-flow's K front end
     /// (the function by its K label, the cells by their K names, `settings.invariants[].identity`):
     /// - `readzRom`'s `inRom(E, A)` under the violation form over `memory`'s bindings: its `false`
     ///   equation applies at the binding the rule matches under the item's condition, so the
@@ -797,16 +919,16 @@ mod kink_tier {
     /// - a firing of `bump`, the one fact that covers `rule:bump`, needs `A >Int B`: under the Z3
     ///   profile, under `a <=Int b` it has no model at the left-hand side (the connection holds),
     ///   and under the same order with its cells swapped, `b <=Int a`, `requirement:bump:held`
-    ///   has one, so that argument fails, `rule:bump` is `connected` (its evidence is vacuous),
+    ///   has one, so that waiver fails, `rule:bump` is `connected` (its evidence is vacuous),
     ///   and the command exits 1. The portable profile has no solver to decide either: both
     ///   connections are undecided, so `rule:bump` is `unchecked`; `b <=Int a` is false at the
     ///   initial state, so the evidence refutes `requirement:bump:held`, and the command exits 1
-    ///   too. Either way the refuted item is open again with its target and `argument_failed`.
+    ///   too. Either way the refuted item is open again with its target and `waiver_failed`.
     ///
     /// A second run reads every answer the memo keeps from it, and the portable profile's
     /// undecided answers are not kept; another function, and another definition, each ask again.
     /// An invariant false of every state excludes everything (the simplification alone shows it),
-    /// and its evidence fails at the initial state: the argument is refuted (exit 1).
+    /// and its evidence fails at the initial state: the waiver is refuted (exit 1).
     #[test]
     #[ignore = "kink"]
     fn an_invariants_connection_holds_fails_or_is_undecided() {
@@ -823,14 +945,14 @@ mod kink_tier {
                 ),
             ]
         };
-        argue_on(
+        waive_on(
             &dir,
             &[ORDERED, REVERSED, OUTSIDE_ROM, OUTSIDE_ROM_KEYS],
             &entries(OUTSIDE_ROM),
         );
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_NO, "{document:#}");
-        let check = |id: &str| &item(&document, "requirements", id)["argument_check"];
+        let check = |id: &str| &item(&document, "requirements", id)["waiver_check"];
         let walk = check(READZ_ROM_HELD);
         assert_eq!(
             (
@@ -872,7 +994,7 @@ mod kink_tier {
             "{fold:#}"
         );
         assert!(fold["connection"]["reason"].is_string(), "{fold:#}");
-        let fired = &item(&document, "rules", BUMP)["argument_check"];
+        let fired = &item(&document, "rules", BUMP)["waiver_check"];
         assert!(
             fired["connection"]["axioms"]
                 .as_array()
@@ -885,7 +1007,7 @@ mod kink_tier {
         let text = text(&document).unwrap();
         let held = item(&document, "requirements", BUMP_HELD);
         assert_eq!(held["status"], "open", "{held:#}");
-        assert!(held.get("argument_check").is_none(), "{held:#}");
+        assert!(held.get("waiver_check").is_none(), "{held:#}");
         assert!(
             document["targets"]
                 .as_array()
@@ -908,7 +1030,7 @@ mod kink_tier {
                 )),
                 "{text}"
             );
-            let failed = &held["argument_failed"];
+            let failed = &held["waiver_failed"];
             assert_eq!(failed["check"], "connection", "{held:#}");
             let detail = failed["detail"].as_str().unwrap();
             assert!(
@@ -917,20 +1039,20 @@ mod kink_tier {
                 "{detail}"
             );
             assert_eq!(
-                summary["failed_arguments"],
+                summary["failed_waivers"],
                 json!([{"family": "requirements", "item": BUMP_HELD, "check": "connection",
                         "detail": detail}])
             );
             assert_eq!(
-                summary["argued_by_standing"],
+                summary["waived_by_standing"],
                 json!({"text": 0, "connected": 2, "checked_on_runs": 0, "proved": 0,
                        "unchecked": 1})
             );
-            // One evidence run per invariant whose argued item's connection does not fail.
+            // One evidence run per invariant whose waived item's connection does not fail.
             assert_eq!(summary["invariant_runs"], json!({"run": 3, "cached": 0}));
             assert!(
                 text.contains(&format!(
-                    "failed arguments:\n  {BUMP_HELD} [the connection fails]: {detail}; it is \
+                    "failed waivers:\n  {BUMP_HELD} [the connection fails]: {detail}; it is \
                      open again\n"
                 )),
                 "{text}"
@@ -954,7 +1076,7 @@ mod kink_tier {
             }
             // Undecided, the connection refutes nothing; `b <=Int a` is false at the initial
             // state, and the evidence does.
-            let failed = &held["argument_failed"];
+            let failed = &held["waiver_failed"];
             assert_eq!(
                 (&failed["check"], &failed["detail"]),
                 (
@@ -970,7 +1092,7 @@ mod kink_tier {
                 "{held:#}"
             );
             assert_eq!(
-                summary["argued_by_standing"],
+                summary["waived_by_standing"],
                 json!({"text": 0, "connected": 1, "checked_on_runs": 0, "proved": 0,
                        "unchecked": 2})
             );
@@ -1007,7 +1129,7 @@ mod kink_tier {
         // A second run reads every kept answer from the memo.
         let (again, _) = coverage(&dir, &["--tier", "1"], Derived::default());
         let connection = |document: &Value, family: &str, id: &str| {
-            item(document, family, id)["argument_check"]["connection"].clone()
+            item(document, family, id)["waiver_check"]["connection"].clone()
         };
         let walk = |document: &Value| connection(document, "requirements", READZ_ROM_HELD);
         assert_eq!(
@@ -1022,8 +1144,8 @@ mod kink_tier {
             "{again:#}"
         );
         assert_eq!(
-            again["summary"]["failed_arguments"],
-            summary["failed_arguments"]
+            again["summary"]["failed_waivers"],
+            summary["failed_waivers"]
         );
         // Every program's evidence is read from the memo.
         let runs = &summary["invariant_runs"];
@@ -1033,7 +1155,7 @@ mod kink_tier {
         );
 
         // Another function with the same equations is another question.
-        argue_on(
+        waive_on(
             &dir,
             &[ORDERED, REVERSED, OUTSIDE_ROM_TOO, OUTSIDE_ROM_KEYS],
             &entries(OUTSIDE_ROM_TOO),
@@ -1065,8 +1187,8 @@ mod kink_tier {
         );
 
         // An invariant false of every state excludes everything, and is false at the initial
-        // state: its evidence fails there, so the argument is refuted.
-        argue_on(
+        // state: its evidence fails there, so the waiver is refuted.
+        waive_on(
             &dir,
             &[NEVER],
             &[(BUMP, "no state is ever reached", Some(NEVER.0))],
@@ -1075,7 +1197,7 @@ mod kink_tier {
         assert_eq!(status, EXIT_NO, "{never:#}");
         let bump = item(&never, "rules", BUMP);
         assert_eq!(bump["status"], "unmatched", "{bump:#}");
-        let failed = &bump["argument_failed"];
+        let failed = &bump["waiver_failed"];
         assert_eq!(failed["check"], "evidence", "{bump:#}");
         let zero = "Lbl'-LT-'a'-GT-'{}(\\dv{SortInt{}}(\"0\"))";
         assert_eq!(
@@ -1085,7 +1207,7 @@ mod kink_tier {
                  state, where the cells hold {zero}, so it is no invariant of the definition"
             )
         );
-        let check = &never[kink_flow::coverage::ARGUMENT_CHECKS][BUMP];
+        let check = &never[kink_flow::coverage::WAIVER_CHECKS][BUMP];
         assert_eq!(check["connection"]["status"], "holds", "{check:#}");
         assert_eq!(
             check["evidence"]["failure"],
@@ -1107,7 +1229,7 @@ mod kink_tier {
         fs::write(&path, text.replacen(idle, &format!("{idle}{added}"), 1)).unwrap();
     }
 
-    /// An argued item's evidence reads its invariant on every comparable program's run: at the
+    /// A waived item's evidence reads its invariant on every comparable program's run: at the
     /// initial state, before each step of a rule that can step where the item's rule matches (for
     /// `readzRom`, `readz` and `readzRom`), and at each end.
     /// - `read(8)` steps `readz` at a memory with no ROM address, so the invariant holds at every state
@@ -1118,7 +1240,7 @@ mod kink_tier {
     /// - a second run reads each program's evidence from the memo;
     /// - `write(2, 1) ; read(8)` stores at the ROM address 2 and then reads 8: the walk is false
     ///   before the step of `readz`, at its first arrival, so the evidence fails there, naming the
-    ///   program, the rule, the arrival and the cells, and the argument is refuted (exit 1).
+    ///   program, the rule, the arrival and the cells, and the waiver is refuted (exit 1).
     #[test]
     #[ignore = "kink"]
     fn an_invariants_evidence_is_read_where_its_rule_can_match() {
@@ -1132,7 +1254,7 @@ mod kink_tier {
             ),
             (BUMP, "no state has a above b", Some(ORDERED.0)),
         ];
-        argue_on(&dir, &[OUTSIDE_ROM, ORDERED], &entries);
+        waive_on(&dir, &[OUTSIDE_ROM, ORDERED], &entries);
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         let (exit, bumped) = if cfg!(feature = "z3") {
             (EXIT_YES, "connected")
@@ -1140,7 +1262,7 @@ mod kink_tier {
             (EXIT_UNANSWERED, "unchecked")
         };
         assert_eq!(status, exit, "{document:#}");
-        let walk = &item(&document, "requirements", READZ_ROM_HELD)["argument_check"];
+        let walk = &item(&document, "requirements", READZ_ROM_HELD)["waiver_check"];
         assert_eq!(walk["standing"], "checked-on-runs", "{walk:#}");
         assert_eq!(
             walk["evidence"],
@@ -1158,7 +1280,7 @@ mod kink_tier {
             }),
             "{walk:#}"
         );
-        let bump = &item(&document, "rules", BUMP)["argument_check"];
+        let bump = &item(&document, "rules", BUMP)["waiver_check"];
         assert_eq!(
             (&bump["standing"], &bump["evidence"]["status"]),
             (&json!(bumped), &json!("vacuous")),
@@ -1166,7 +1288,7 @@ mod kink_tier {
         );
         let summary = &document["summary"];
         assert_eq!(
-            summary["argued_by_standing"],
+            summary["waived_by_standing"],
             json!({"text": 0, "connected": u8::from(cfg!(feature = "z3")), "checked_on_runs": 1,
                    "proved": 0, "unchecked": u8::from(!cfg!(feature = "z3"))})
         );
@@ -1187,7 +1309,7 @@ mod kink_tier {
             again["summary"]["invariant_runs"],
             json!({"run": 0, "cached": 4})
         );
-        let walk = &item(&again, "requirements", READZ_ROM_HELD)["argument_check"];
+        let walk = &item(&again, "requirements", READZ_ROM_HELD)["waiver_check"];
         assert_eq!(
             (&walk["standing"], &walk["evidence"]["cached"]),
             (&json!("checked-on-runs"), &json!(true)),
@@ -1200,9 +1322,9 @@ mod kink_tier {
         assert_eq!(status, EXIT_NO, "{broken:#}");
         let held = item(&broken, "requirements", READZ_ROM_HELD);
         assert_eq!(held["status"], "open", "{held:#}");
-        let failed = &held["argument_failed"];
+        let failed = &held["waiver_failed"];
         assert_eq!(failed["check"], "evidence", "{held:#}");
-        let check = &broken[kink_flow::coverage::ARGUMENT_CHECKS][READZ_ROM_HELD];
+        let check = &broken[kink_flow::coverage::WAIVER_CHECKS][READZ_ROM_HELD];
         let failure = &check["evidence"]["failure"];
         assert_eq!(
             (
@@ -1239,27 +1361,27 @@ mod kink_tier {
             "{detail}"
         );
         assert_eq!(
-            broken["summary"]["failed_arguments"],
+            broken["summary"]["failed_waivers"],
             json!([{"family": "requirements", "item": READZ_ROM_HELD, "check": "evidence",
                     "detail": detail}])
         );
         let rendered = text(&broken).unwrap();
         assert!(
             rendered.contains(&format!(
-                "failed arguments:\n  {READZ_ROM_HELD} [the evidence fails]: {detail}; it is open \
+                "failed waivers:\n  {READZ_ROM_HELD} [the evidence fails]: {detail}; it is open \
                  again\n"
             )),
             "{rendered}"
         );
         // `rule:bump` rests on another invariant, which holds wherever it is read.
         assert_eq!(
-            item(&broken, "rules", BUMP)["argument_check"]["standing"],
+            item(&broken, "rules", BUMP)["waiver_check"]["standing"],
             bumped
         );
     }
 
     /// A program whose entry states that it must be rejected before it runs (PJ-32) has no run
-    /// for an argued item's evidence to read, whether admission meets the statement (`bad`,
+    /// for a waived item's evidence to read, whether admission meets the statement (`bad`,
     /// `read(` does not parse) or not (`stated`, the program that breaks the invariant before a
     /// step of `readz`, which parses): the evidence is the one of the corpus without them, where
     /// any other program that cannot kill leaves it incomplete. The unmet statement exits 1.
@@ -1284,7 +1406,7 @@ mod kink_tier {
             ),
         )
         .unwrap();
-        argue_on(
+        waive_on(
             &dir,
             &[OUTSIDE_ROM],
             &[(
@@ -1303,7 +1425,7 @@ mod kink_tier {
             .collect::<Vec<_>>();
         assert!(classes.contains(&("bad", "rejected")), "{classes:?}");
         assert!(classes.contains(&("stated", "accepted")), "{classes:?}");
-        let walk = &item(&document, "requirements", READZ_ROM_HELD)["argument_check"];
+        let walk = &item(&document, "requirements", READZ_ROM_HELD)["waiver_check"];
         assert_eq!(walk["standing"], "checked-on-runs", "{walk:#}");
         assert_eq!(
             (
@@ -1314,7 +1436,7 @@ mod kink_tier {
             (&json!("holds"), &json!(["idle", "clean"]), &Value::Null),
             "{walk:#}"
         );
-        assert_eq!(document["summary"]["failed_arguments"], json!([]));
+        assert_eq!(document["summary"]["failed_waivers"], json!([]));
     }
 
     /// `dir`'s copy of the fixture's definition with `find` replaced by `replace`, once.
@@ -1340,7 +1462,7 @@ mod kink_tier {
 
     /// The evidence of `id` in `document`, and its status.
     fn evidence_of<'d>(document: &'d Value, id: &str) -> &'d Value {
-        &document[kink_flow::coverage::ARGUMENT_CHECKS][id]["evidence"]
+        &document[kink_flow::coverage::WAIVER_CHECKS][id]["evidence"]
     }
 
     /// An evidence is `incomplete` wherever a state of the item's set is not read, and its
@@ -1382,7 +1504,7 @@ mod kink_tier {
                 Some(OUTSIDE_ROM.0),
             ),
         ];
-        argue_on(&dir, &[ORDERED, OUTSIDE_ROM], &entries);
+        waive_on(&dir, &[ORDERED, OUTSIDE_ROM], &entries);
         with_section(&dir, "[budget]\nmax_depth = 20\n");
         let fresh = |programs: &[(&str, &str)], section: Option<&str>| {
             let copy = invariant(&format!("incomplete-{}", programs[0].0));
@@ -1408,7 +1530,7 @@ mod kink_tier {
                     document,
                     if id == BUMP { "rules" } else { "requirements" },
                     id
-                )["argument_check"]["standing"],
+                )["waiver_check"]["standing"],
                 "unchecked"
             );
         };
@@ -1511,7 +1633,7 @@ mod kink_tier {
              => outsideRom(M, E) requires size(M) <Int 2\n  syntax Bool ::= never(Int)",
         );
         with_programs(&dir, &[("high", "write(200, 1) ; read(8)")]);
-        argue_on(
+        waive_on(
             &dir,
             &[CAREFUL],
             &[(
@@ -1544,7 +1666,7 @@ mod kink_tier {
             "{evidence:#}"
         );
         assert_eq!(
-            item(&document, "requirements", READZ_ROM_HELD)["argument_check"]["standing"],
+            item(&document, "requirements", READZ_ROM_HELD)["waiver_check"]["standing"],
             "unchecked"
         );
     }
@@ -1574,14 +1696,14 @@ mod kink_tier {
              settled(idle, A, _) => spin(A)\n  rule settled(_, A, B) => A <=Int B [owise]\n  rule \
              spin(N) => spin(N +Int 1)\n  syntax Bool ::= never(Int)",
         );
-        argue_on(
+        waive_on(
             &dir,
             &[SETTLED],
             &[(BUMP, "no state has a above b", Some(SETTLED.0))],
         );
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        let check = &item(&document, "rules", BUMP)["argument_check"];
+        let check = &item(&document, "rules", BUMP)["waiver_check"];
         assert_eq!(check["standing"], "unchecked", "{check:#}");
         assert_eq!(check["function"]["status"], "shown", "{check:#}");
         let evidence = &check["evidence"];
@@ -1605,7 +1727,7 @@ mod kink_tier {
             "{evidence:#}"
         );
         assert_eq!(evidence["states"], 1, "{evidence:#}");
-        assert_eq!(document["summary"]["failed_arguments"], json!([]));
+        assert_eq!(document["summary"]["failed_waivers"], json!([]));
         assert_eq!(
             document["summary"]["invariant_runs"],
             json!({"run": 0, "cached": 0})
@@ -1651,14 +1773,14 @@ mod kink_tier {
             &dir,
             &[("many", "write(2, 1) ; read(8) ; read(8) ; read(8)")],
         );
-        argue_on(
+        waive_on(
             &dir,
             &[SMALL],
             &[(READZ_ROM_HELD, "memory stays small", Some(SMALL.0))],
         );
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        let check = &item(&document, "requirements", READZ_ROM_HELD)["argument_check"];
+        let check = &item(&document, "requirements", READZ_ROM_HELD)["waiver_check"];
         assert_eq!(
             (&check["standing"], &check["function"]["status"]),
             (&json!("unchecked"), &json!("shown")),
@@ -1702,7 +1824,7 @@ mod kink_tier {
         );
     }
 
-    /// An argued standing rests on every function its connection evaluates, not only on the
+    /// A waived standing rests on every function its connection evaluates, not only on the
     /// invariant's: the connection simplifies the item's valuation too, the rule's guard
     /// functions included, with the backend's choice of matching. `ordered` is shown to be a
     /// function, and `rule:bump`'s question applies no other function of the definition, so its
@@ -1713,7 +1835,7 @@ mod kink_tier {
     /// one evidence run of `ordered` is `rule:bump`'s.
     #[test]
     #[ignore = "kink"]
-    fn an_argued_standing_rests_on_every_function_its_connection_evaluates() {
+    fn a_waived_standing_rests_on_every_function_its_connection_evaluates() {
         const BIG_BUMP: &str = "rule:INVARIANT.bigBump";
         let dir = invariant("guard-function");
         edit_k(
@@ -1723,7 +1845,7 @@ mod kink_tier {
              rule big(A) => true requires A >Int 5\n  rule [bigBump]: <k> bump => .K ... </k> <a> \
              A </a> <b> _ => A </b> requires big(A)\n  rule [idle]:",
         );
-        argue_on(
+        waive_on(
             &dir,
             &[ORDERED],
             &[
@@ -1733,13 +1855,13 @@ mod kink_tier {
         );
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        let bump = &item(&document, "rules", BUMP)["argument_check"];
+        let bump = &item(&document, "rules", BUMP)["waiver_check"];
         assert_eq!(
             bump["function"],
             json!({"status": "shown", "findings": [], "reason": null}),
             "{bump:#}"
         );
-        let big = &item(&document, "rules", BIG_BUMP)["argument_check"];
+        let big = &item(&document, "rules", BIG_BUMP)["waiver_check"];
         assert_eq!(
             (
                 &big["standing"],
@@ -1766,7 +1888,7 @@ mod kink_tier {
             ) && !reason.contains("`ordered` is not shown"),
             "{reason}"
         );
-        assert_eq!(document["summary"]["failed_arguments"], json!([]));
+        assert_eq!(document["summary"]["failed_waivers"], json!([]));
         assert_eq!(
             document["summary"]["invariant_runs"],
             json!({"run": 1, "cached": 0})
@@ -1797,7 +1919,7 @@ mod kink_tier {
              Int) [function, total, symbol(belowAddr)]\n  rule [below]: belowAddr(A, B) => A \
              <=Int addr(B)\n  rule [idle]:",
         );
-        argue_on(
+        waive_on(
             &dir,
             &[BELOW_ADDR],
             &[(BUMP, "no state has a above b", Some(BELOW_ADDR.0))],
@@ -1840,7 +1962,7 @@ mod kink_tier {
         let no_k_too: (&str, &str, &[&str]) = ("no-k-too", "noKToo", &["k"]);
         let runs = |document: &Value| document["summary"]["invariant_runs"].clone();
         let bump = (BUMP, "no state is ever reached", Some(no_k.0));
-        argue_on(&dir, &[no_k], &[bump]);
+        waive_on(&dir, &[no_k], &[bump]);
         let (first, _) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(runs(&first), json!({"run": 1, "cached": 0}), "{first:#}");
         let (again, _) = coverage(&dir, &["--tier", "1"], Derived::default());
@@ -1849,32 +1971,32 @@ mod kink_tier {
 
         // Another entry on the invariant: its rules join the ones observed.
         let read = (READZ_ROM_HELD, "no state is ever reached", Some(no_k.0));
-        argue_on(&dir, &[no_k], &[bump, read]);
+        waive_on(&dir, &[no_k], &[bump, read]);
         let (more, _) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(runs(&more), json!({"run": 1, "cached": 0}), "{more:#}");
         assert_eq!(evidence_of(&more, BUMP)["cached"], false);
 
         // Another invariant, at the same rules.
-        let too = |(item, argument, _): (&'static str, &'static str, Option<&'static str>)| {
-            (item, argument, Some(no_k_too.0))
+        let too = |(item, reason, _): (&'static str, &'static str, Option<&'static str>)| {
+            (item, reason, Some(no_k_too.0))
         };
-        argue_on(&dir, &[no_k_too], &[too(bump), too(read)]);
+        waive_on(&dir, &[no_k_too], &[too(bump), too(read)]);
         let (other, _) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(runs(&other), json!({"run": 1, "cached": 0}), "{other:#}");
         assert_eq!(evidence_of(&other, BUMP)["status"], "fails", "{other:#}");
     }
 
-    /// Every argued item says what its argument rests on (`argument_check`): its text alone where
+    /// Every waived item says what its reason rests on (`waiver_check`): its text alone where
     /// its entry names no invariant (`text`), else the invariant, its connection and its evidence:
     /// under the Z3 profile `connected` (the connection holds, and no run steps `bump`, exit 0),
     /// under the portable one `unchecked` (no solver decides the connection, exit 3).
-    /// The settings list the invariants, the summary counts the argued items by
-    /// standing, the text states each standing, and the coverage lock gives each argued item's
-    /// standing beside its id in its family's `argued`: a standing that moves makes `--locked`
+    /// The settings list the invariants, the summary counts the waived items by
+    /// standing, the text states each standing, and the coverage lock gives each waived item's
+    /// standing beside its id in its family's `waived`: a standing that moves makes `--locked`
     /// stale, naming the item, while the header and the obligations are unchanged.
     #[test]
     #[ignore = "kink"]
-    fn each_argued_item_states_its_standing_and_the_lock_records_it() {
+    fn each_waived_item_states_its_standing_and_the_lock_records_it() {
         let dir = invariant("standing");
         let lock = dir.join("kink.lock");
         let path = lock.to_str().unwrap();
@@ -1885,7 +2007,7 @@ mod kink_tier {
             }
             coverage(&dir, &options, Derived::default())
         };
-        argue_on(
+        waive_on(
             &dir,
             &[ORDERED],
             &[
@@ -1906,46 +2028,46 @@ mod kink_tier {
         };
         assert_eq!(status, exit, "{document:#}");
         assert_eq!(
-            item(&document, "rules", BUMP)["argument_check"],
+            item(&document, "rules", BUMP)["waiver_check"],
             json!({"standing": "text"})
         );
         assert_eq!(
-            item(&document, "requirements", BUMP_HELD)["argument_check"]["standing"],
+            item(&document, "requirements", BUMP_HELD)["waiver_check"]["standing"],
             standing
         );
         assert_eq!(
-            document["settings"]["argued"][1],
-            json!({"item": BUMP_HELD, "argument": "no state has a above b",
-                   "invariant": "ordered"})
+            document["settings"]["waivers"][1],
+            json!({"check": "obligation", "item": BUMP_HELD, "cites": [CITES],
+                   "reason": "no state has a above b", "invariant": "ordered"})
         );
         let summary = &document["summary"];
         assert_eq!(
-            summary["argued_by_standing"],
+            summary["waived_by_standing"],
             json!({"text": 1, "connected": u8::from(cfg!(feature = "z3")), "checked_on_runs": 0,
                    "proved": 0, "unchecked": u8::from(!cfg!(feature = "z3"))})
         );
-        assert_eq!(summary["failed_arguments"], json!([]));
+        assert_eq!(summary["failed_waivers"], json!([]));
         let text = text(&document).unwrap();
         assert!(
             text.contains(&format!(
-                "argued:\n  {BUMP} [text]: the corpus never bumps\n"
+                "waived:\n  {BUMP} [text]: the corpus never bumps\n"
             )),
             "{text}"
         );
         let recorded = fs::read_to_string(&lock).unwrap();
         assert!(
             recorded.contains(&format!(
-                "\nargued = [\n  {{ id = \"{BUMP}\", standing = \"text\" }},\n]\n"
+                "\nwaived = [\n  {{ id = \"{BUMP}\", standing = \"text\" }},\n]\n"
             )) && recorded.contains(&format!(
-                "\nargued = [\n  {{ id = \"{BUMP_HELD}\", standing = \"{standing}\" }},\n]\n"
+                "\nwaived = [\n  {{ id = \"{BUMP_HELD}\", standing = \"{standing}\" }},\n]\n"
             )),
             "{recorded}"
         );
         assert_eq!(recorded, verdicts(&document).unwrap());
 
-        // The same items argued on their text alone: the requirement's standing moves, and the
+        // The same items waived on their text alone: the requirement's standing moves, and the
         // equation of `ordered`, which only the dropped invariant reached, is an obligation again.
-        argue(
+        waive(
             &dir,
             &[
                 (BUMP, "the corpus never bumps"),
@@ -1971,7 +2093,7 @@ mod kink_tier {
             "{state:#}"
         );
         assert_eq!(
-            state["argument_changes"],
+            state["waiver_changes"],
             json!([{"obligation": BUMP_HELD, "recorded": standing, "now": "text"}])
         );
         assert!(
@@ -2012,7 +2134,7 @@ mod kink_tier {
     fn an_equation_only_invariants_reach_is_no_obligation() {
         let dir = invariant("scope");
         with_programs(&dir, &[("clean", "read(8)")]);
-        argue_on(
+        waive_on(
             &dir,
             &[OUTSIDE_ROM],
             &[(
@@ -2097,9 +2219,9 @@ mod kink_tier {
         let rendered = text(&document).unwrap();
         assert!(rendered.contains(", 2 invariant, "), "{rendered}");
 
-        // Argued on its text alone, no invariant is declared: `outsideRom`'s equations are
+        // Waived on its text alone, no invariant is declared: `outsideRom`'s equations are
         // obligations, and its guard's requirements open.
-        argue(&dir, &[(READZ_ROM_HELD, "memory holds no ROM address")]);
+        waive(&dir, &[(READZ_ROM_HELD, "memory holds no ROM address")]);
         let (unscoped, _) = coverage(&dir, &["--tier", "1"], Derived::default());
         for id in OUTSIDE_ROM_EQUATIONS {
             assert_eq!(item(&unscoped, "rules", id)["status"], "unmatched");
@@ -2111,7 +2233,7 @@ mod kink_tier {
         }
     }
 
-    /// An argued standing rests on its invariant being a function: both checks evaluate it with
+    /// A waived standing rests on its invariant being a function: both checks evaluate it with
     /// the backend's choice of matching. `outsideRom`, the violation form, has no finding of the
     /// baseline's critical-pair check (its `false` equation's result reads no binding the map
     /// pattern chose), so `requirement:readzRom:held` is `checked-on-runs` with the function
@@ -2122,14 +2244,14 @@ mod kink_tier {
     /// (`not-run`: no state's value could refute or credit it, so the only evidence runs are
     /// `outside-rom`'s, one per program), and the command exits 3. With both findings assumed,
     /// its evidence is read and holds, its standing is the checks' again,
-    /// `argument_check.function` records the premise (`assumed`, each finding marked), and the
-    /// verdicts rendering's `argued` entry, a lock's, names it.
+    /// `waiver_check.function` records the premise (`assumed`, each finding marked), and the
+    /// verdicts rendering's `waived` entry, a lock's, names it.
     #[test]
     #[ignore = "kink"]
-    fn an_argued_standing_rests_on_its_invariant_being_a_function() {
+    fn a_waived_standing_rests_on_its_invariant_being_a_function() {
         let dir = invariant("function");
         with_programs(&dir, &[("clean", "read(8)")]);
-        argue_on(
+        waive_on(
             &dir,
             &[OUTSIDE_ROM, WALK],
             &[
@@ -2143,7 +2265,7 @@ mod kink_tier {
         );
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        let guarded = &item(&document, "requirements", READZ_ROM_HELD)["argument_check"];
+        let guarded = &item(&document, "requirements", READZ_ROM_HELD)["waiver_check"];
         assert_eq!(
             (&guarded["standing"], &guarded["function"]),
             (
@@ -2152,7 +2274,7 @@ mod kink_tier {
             ),
             "{guarded:#}"
         );
-        let walk = &item(&document, "requirements", READZ_REFUTED)["argument_check"];
+        let walk = &item(&document, "requirements", READZ_REFUTED)["waiver_check"];
         assert_eq!(
             (
                 &walk["standing"],
@@ -2179,11 +2301,11 @@ mod kink_tier {
         assert!(
             reason.contains("`outsideRomWalk` is not shown to be a function")
                 && names.iter().all(|name| reason.contains(name.as_str()))
-                && reason.contains("Argued obligations"),
+                && reason.contains("Waived obligations"),
             "{reason}"
         );
         assert_eq!(walk["function"]["findings"].as_array().unwrap().len(), 2);
-        assert_eq!(document["summary"]["failed_arguments"], json!([]));
+        assert_eq!(document["summary"]["failed_waivers"], json!([]));
         assert_eq!(
             document["summary"]["invariant_runs"],
             json!({"run": 2, "cached": 0})
@@ -2204,7 +2326,7 @@ mod kink_tier {
         );
         fs::write(&path, manifest.replacen(spec, &assumed, 1)).unwrap();
         let (premised, _) = coverage(&dir, &["--tier", "1"], Derived::default());
-        let walk = &item(&premised, "requirements", READZ_REFUTED)["argument_check"];
+        let walk = &item(&premised, "requirements", READZ_REFUTED)["waiver_check"];
         let standing = "checked-on-runs";
         assert_eq!(
             (&walk["standing"], &walk["function"]["status"]),
@@ -2255,7 +2377,7 @@ mod kink_tier {
     const SHAPES_WALK: (&str, &str, &[&str]) = ("walk", "outsideRomWalk", &["memory", "romEnd"]);
     const TOUCH_ROM: &str = "rule:SHAPES.touchRom";
 
-    /// The argued entries of the invariant-shapes fixture, `(family, item, invariant, the rules
+    /// The waived entries of the invariant-shapes fixture, `(family, item, invariant, the rules
     /// that can step where the item's rule matches)`: each shape on the rule its condition makes
     /// hold, the combination on the held requirements of two of them, and the walk on `readRom`.
     const SHAPE_ENTRIES: [(&str, &str, &str, [&str; 2]); 8] = [
@@ -2309,7 +2431,7 @@ mod kink_tier {
         ),
     ];
 
-    /// A private copy of the invariant-shapes fixture for one test, its entries argued.
+    /// A private copy of the invariant-shapes fixture for one test, its entries waived.
     fn shapes(test: &str) -> PathBuf {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("kink-flow-coverage-argued-{}", std::process::id()))
@@ -2321,7 +2443,7 @@ mod kink_tier {
             .iter()
             .map(|(_, item, invariant, _)| (*item, "the invariant excludes it", Some(*invariant)))
             .collect::<Vec<_>>();
-        argue_on(
+        waive_on(
             &dir,
             &[
                 MONOTONE,
@@ -2355,12 +2477,12 @@ mod kink_tier {
     /// in a map's value (`ownedOutside`), a guard that reads a user-declared constructor sort
     /// through a function of its constructors (`romReadOnly`), a set pattern (`rootsOutside`),
     /// the existential dual, `true` where some binding is in the region and `false` otherwise
-    /// (`someRom`), and two such functions combined by `andBool` (`monotoneRoots`, argued at two
-    /// rules, each excluded by one of its conjuncts). Each argued item's function is `shown` with
+    /// (`someRom`), and two such functions combined by `andBool` (`monotoneRoots`, waived at two
+    /// rules, each excluded by one of its conjuncts). Each waived item's function is `shown` with
     /// no finding, its connection holds by the simplification alone, in both profiles, and its
     /// evidence holds on the one program, which steps every rule its condition refutes, so it is
     /// `checked-on-runs`. The baseline's only findings are the two self-pairs of the recursive
-    /// walk, whose right-hand side reads the binding it chose: `rule:readRom`, argued on it, is
+    /// walk, whose right-hand side reads the binding it chose: `rule:readRom`, waived on it, is
     /// `unchecked` with its function `not-shown`, while its connection holds, its evidence is not
     /// read (`not-run`), and the command exits 3.
     #[test]
@@ -2371,7 +2493,7 @@ mod kink_tier {
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
         let shown = json!({"status": "shown", "findings": [], "reason": null});
         for (family, id, invariant, rules) in SHAPE_ENTRIES {
-            let check = &item(&document, family, id)["argument_check"];
+            let check = &item(&document, family, id)["waiver_check"];
             assert_eq!(check["invariant"], invariant, "{id}: {check:#}");
             let connection = &check["connection"];
             assert_eq!(connection["status"], "holds", "{id}: {check:#}");
@@ -2453,11 +2575,11 @@ mod kink_tier {
         assert_eq!(at, walk, "{:#}", document["data"]);
         let summary = &document["summary"];
         assert_eq!(
-            summary["argued_by_standing"],
+            summary["waived_by_standing"],
             json!({"text": 0, "connected": 0, "checked_on_runs": 7, "proved": 0,
                    "unchecked": 1})
         );
-        assert_eq!(summary["failed_arguments"], json!([]));
+        assert_eq!(summary["failed_waivers"], json!([]));
     }
 
     /// A set pattern nested in a map's value is matched by the backend's equation matching only
@@ -2484,7 +2606,7 @@ mod kink_tier {
         .unwrap();
         let (document, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        let check = &item(&document, "rules", TOUCH_ROM)["argument_check"];
+        let check = &item(&document, "rules", TOUCH_ROM)["waiver_check"];
         let reason = if cfg!(feature = "z3") {
             "the solver found a model of an approximate translation, which shows no state"
         } else {
@@ -2534,7 +2656,7 @@ mod kink_tier {
                 spec["detail"].as_str().unwrap().to_owned(),
             )
         };
-        argue_on(
+        waive_on(
             &dir,
             &[
                 ("nothing", "nothing", &["a"]),
@@ -2554,7 +2676,7 @@ mod kink_tier {
             "{detail}"
         );
 
-        argue_on(
+        waive_on(
             &dir,
             &[("gap", "gap", &["a", "b"])],
             &[(BUMP_HELD, "no state has a above b", Some("gap"))],
@@ -2563,7 +2685,7 @@ mod kink_tier {
         assert_eq!(reason, "invariant-not-bool");
         assert!(detail.contains("`gap`: `gap` returns SortInt"), "{detail}");
 
-        argue_on(
+        waive_on(
             &dir,
             &[ORDERED],
             &[(BUMP_HELD, "no state has a above b", Some(ORDERED.0))],
@@ -2577,13 +2699,13 @@ mod kink_tier {
     }
 
     /// An invariant no entry names is refused (`invariant-unused`), and so is an entry that names
-    /// one on an item it cannot argue (`argued-invariant-unsupported`): a function equation, a
+    /// one on an item it cannot support (`waiver-invariant-unsupported`): a function equation, a
     /// syntax production and a flip, each named with what it is, while an entry on a rewrite
     /// rule or on a requirement of one passes both, and its invariant is resolved next. Every
     /// refusal is at stage `coverage`.
     #[test]
     #[ignore = "kink"]
-    fn invariants_unused_or_on_items_they_cannot_argue_are_refused() {
+    fn invariants_unused_or_on_items_they_cannot_support_are_refused() {
         let dir = guards("invariant-refusals");
         with_nop(&dir);
         let (baseline, status) = coverage(&dir, &["--tier", "1"], Derived::default());
@@ -2602,7 +2724,7 @@ mod kink_tier {
             )
         };
 
-        argue_on(
+        waive_on(
             &dir,
             &[NEVER_HALTED, ("spare", "spare", &["k"])],
             &[(
@@ -2616,7 +2738,7 @@ mod kink_tier {
         let (reason, detail) = refusal(&refused);
         assert_eq!(reason, "invariant-unused");
         assert!(
-            detail.contains("no [[coverage.argued]] entry names: `spare`"),
+            detail.contains("no [[waiver]] check = \"obligation\" names: `spare`"),
             "{detail}"
         );
         assert!(!detail.contains("never-halted"), "{detail}");
@@ -2630,7 +2752,7 @@ mod kink_tier {
             .unwrap_or_else(|| panic!("no requirement of high: {baseline:#}"))
             .to_owned();
         let on = Some(NEVER_HALTED.0);
-        argue_on(
+        waive_on(
             &dir,
             &[NEVER_HALTED],
             &[
@@ -2649,7 +2771,7 @@ mod kink_tier {
         let (refused, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
         assert_eq!(status, EXIT_UNASKED, "{refused:#}");
         let (reason, detail) = refusal(&refused);
-        assert_eq!(reason, "argued-invariant-unsupported");
+        assert_eq!(reason, "waiver-invariant-unsupported");
         assert!(
             detail.contains(&format!(
                 "`rule:GUARDS.high` (equation); `{high_held}` (equation); `syntax:nop` (syntax); \
@@ -2660,7 +2782,7 @@ mod kink_tier {
         assert!(!detail.contains(&format!("`{WAKE}`")), "{detail}");
         assert!(!detail.contains(&format!("`{WAKE_HELD}`")), "{detail}");
 
-        argue_on(
+        waive_on(
             &dir,
             &[NEVER_HALTED],
             &[
@@ -2668,7 +2790,7 @@ mod kink_tier {
                 (WAKE_HELD, "the corpus never halts the machine", on),
             ],
         );
-        // Every entry is on an item an invariant can argue: the invariant is resolved next,
+        // Every waiver is on an item an invariant can support: the invariant is resolved next,
         // and the guards fixture holds no `neverHalted`.
         let (unresolved, status) = coverage(&dir, &["--tier", "1"], Derived::Flips(&list));
         assert_eq!(status, EXIT_UNASKED, "{unresolved:#}");
@@ -2704,7 +2826,7 @@ mod kink_tier {
             .and_then(|item| item["id"].as_str())
             .unwrap_or_else(|| panic!("{:#}", baseline["families"]["requirements"]))
             .to_owned();
-        argue_on(
+        waive_on(
             &dir,
             &[NEVER_HALTED, ("spare", "spare", &["k"])],
             &[
@@ -2719,14 +2841,14 @@ mod kink_tier {
         let (refused, status) = coverage(&dir, &["--tier", "1"], Derived::default());
         assert_eq!(status, EXIT_UNASKED, "{refused:#}");
         let spec = &refused["spec"];
-        assert_eq!(spec["reason"], "argued-invariant-unsupported", "{spec:#}");
+        assert_eq!(spec["reason"], "waiver-invariant-unsupported", "{spec:#}");
         let detail = spec["detail"].as_str().unwrap();
         assert!(detail.contains(&format!(": `{mcdc}` (mcdc); ")), "{detail}");
         assert!(
             detail.ends_with(
-                "; then [[coverage.invariant]] declares an invariant no other [[coverage.argued]] \
-                 entry names: `spare`; name it in the `invariant` of the entries whose argument \
-                 rests on it, or remove the table"
+                "; then [[coverage.invariant]] declares an invariant no other [[waiver]] check = \
+                 \"obligation\" names: `spare`; name it in the `invariant` of the waivers whose \
+                 reason rests on it, or remove the table"
             ),
             "{detail}"
         );

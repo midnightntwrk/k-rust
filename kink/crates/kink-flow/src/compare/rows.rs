@@ -1115,17 +1115,17 @@ fn row_statuses(row: &Value, pending: u8) -> Vec<u8> {
         .flatten()
         .filter(|view| view["required"] == true);
     let mut statuses = Vec::new();
-    // An expected difference's own outcome (`claims`): an entry that outlives its difference is
+    // A view waiver's own outcome (`claims`): a waiver that outlives its difference has lapsed,
     // a finding whether or not its view is required.
     for view in row["views"].as_array().into_iter().flatten() {
-        if claims::difference_status(view) == Some(EXIT_NO) {
+        if claims::waiver_status(view) == Some(EXIT_NO) {
             statuses.push(EXIT_NO);
         }
     }
     for view in required {
         statuses.push(match view["verdict"].as_str() {
-            // A `different` the implementation declares (`[[implementation.difference]]`).
-            Some("different") if claims::difference_status(view) == Some(EXIT_YES) => EXIT_YES,
+            // A `different` the flow waives (`[[waiver]] check = "view"`).
+            Some("different") if claims::waiver_status(view) == Some(EXIT_YES) => EXIT_YES,
             Some("equal") => EXIT_YES,
             Some("different" | "could-not-apply") => EXIT_NO,
             Some("pending") => pending,

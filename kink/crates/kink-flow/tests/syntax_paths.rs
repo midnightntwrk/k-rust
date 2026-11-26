@@ -4,7 +4,7 @@
 //! an operand and descends through the touched term), the frontier (an open path whose shorter
 //! prefix is reached) has the targets, and the measure counts every path. A collection breaks a
 //! path; depth 1 has no family; a universe above `max_obligations` is refused before any program
-//! runs; an argued production or prefix argues the paths it starts; a claim helper's step
+//! runs; a waived production or prefix waives the paths it starts; a claim helper's step
 //! reaches none.
 //!
 //! The fixture is written here: every program ends by itself within a few steps, and the
@@ -282,28 +282,29 @@ mod kink_tier {
         assert!(!manifest.parent().unwrap().join(".kink-flow").exists());
     }
 
-    /// An argued production argues every path it starts, and an argued path every path it is a
-    /// prefix of; neither has a target. A path whose later production is argued is not argued
+    /// A waived production waives every path it starts, and a waived path every path it is a
+    /// prefix of; neither has a target. A path whose later production is waived is not waived
     /// by it: that production lies below a touched position without being touched.
     #[test]
     #[ignore = "kink"]
-    fn a_path_starting_with_an_argued_part_is_argued_by_it() {
+    fn a_path_starting_with_a_waived_part_is_waived_by_it() {
         let manifest = corpus(
-            "argued",
-            "[coverage]\ndepth = 3\n\n[[coverage.argued]]\nitem = \"syntax:wrap\"\nargument = \
-             \"no program wraps\"\n\n[[coverage.argued]]\nitem = \"path:exec/0/neg\"\nargument \
-             = \"no program executes a negation\"\n",
+            "waived",
+            "[coverage]\ndepth = 3\n\n[[waiver]]\ncheck = \"obligation\"\nitem = \"syntax:wrap\"\n\
+             cites = \"the fixture\"\nreason = \"no program wraps\"\n\n[[waiver]]\n\
+             check = \"obligation\"\nitem = \"path:exec/0/neg\"\ncites = \"the fixture\"\n\
+             reason = \"no program executes a negation\"\n",
             &[("mov", "exec(mov(a(), b()))")],
         );
         let document = document(&manifest);
         let wrapped = path(&document, "path:wrap/0/mov");
         assert_eq!(
-            (&wrapped["status"], &wrapped["argued_by"]),
-            (&json!("argued"), &json!("syntax:wrap")),
+            (&wrapped["status"], &wrapped["waived_by"]),
+            (&json!("waived"), &json!("syntax:wrap")),
             "{wrapped:#}"
         );
         let extension = path(&document, "path:exec/0/neg/0/a");
-        assert_eq!(extension["argued_by"], "path:exec/0/neg", "{extension:#}");
+        assert_eq!(extension["waived_by"], "path:exec/0/neg", "{extension:#}");
         let below = path(&document, "path:exec/0/wrap");
         assert_eq!(below["status"], "unreached", "{below:#}");
         assert!(
@@ -313,16 +314,16 @@ mod kink_tier {
             "{document:#}"
         );
         let family = &document["families"]["syntax_paths"];
-        let argued = family["items"]
+        let waived = family["items"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|item| item["status"] == "argued")
+            .filter(|item| item["status"] == "waived")
             .count();
-        assert_eq!(family["counts"]["argued"], argued, "{family:#}");
+        assert_eq!(family["counts"]["waived"], waived, "{family:#}");
         assert_eq!(
-            document["summary"]["per_family"]["syntax_paths"]["argued"],
-            argued
+            document["summary"]["per_family"]["syntax_paths"]["waived"],
+            waived
         );
     }
 
@@ -333,13 +334,14 @@ mod kink_tier {
         let manifest = corpus(
             "path-invariant",
             "[coverage]\ndepth = 3\n\n[[coverage.invariant]]\nname = \"i\"\nfunction = \"f\"\n\
-             cells = [\"k\"]\n\n[[coverage.argued]]\nitem = \"path:exec/0/neg\"\nargument = \
-             \"no program executes a negation\"\ninvariant = \"i\"\n",
+             cells = [\"k\"]\n\n[[waiver]]\ncheck = \"obligation\"\nitem = \"path:exec/0/neg\"\n\
+             cites = \"the fixture\"\nreason = \"no program executes a negation\"\n\
+             invariant = \"i\"\n",
             &[("mov", "exec(mov(a(), b()))")],
         );
         let (refused, status) = run(&manifest, &CoverageOptions::default());
         assert_eq!(status, EXIT_UNASKED, "{refused:#}");
-        assert_eq!(refused["spec"]["reason"], "argued-invariant-unsupported");
+        assert_eq!(refused["spec"]["reason"], "waiver-invariant-unsupported");
         let detail = refused["spec"]["detail"].as_str().unwrap();
         assert!(
             detail.contains("`path:exec/0/neg` (syntax_paths)"),

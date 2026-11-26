@@ -1,24 +1,25 @@
-//! What an `[[implementation]]` declares of its own verdicts beside its views: the programs on
-//! which it is expected to differ from the definition (`[[implementation.difference]]`), and the
-//! other implementation it computes the same function as (`agrees_with`).
+//! What a flow declares of an `[[implementation]]`'s verdicts beside its views: the programs on
+//! which it is waived to differ from the definition (`[[waiver]] check = "view"`), and the other
+//! implementation it computes the same function as (`agrees_with`).
 //!
-//! # Expected differences
+//! # Waived views
 //!
-//! `[[implementation.difference]] program, view, reason` says that the implementation's answer on
-//! `program` differs from the definition under `view`, for `reason`. The entry is a claim about
-//! one verdict, which [`with_differences`] reads:
+//! `[[waiver]] check = "view", implementation, program, view, cites, reason` says that the
+//! implementation's answer on `program` differs from the definition under `view`, resting on
+//! `cites`, for `reason`. The waiver is a claim about one verdict, which [`with_waivers`] reads,
+//! its outcome a [`WaiverOutcome`]:
 //!
-//! - `different`: the claim holds. The verdict and its first difference are kept (the lock pins
-//!   them as it pins every row), the entry has `expected_difference: {reason, outcome:
-//!   "expected"}`, and its status is 0 where a required view's `different` is 1.
-//! - `equal`: the claim is false, so the entry outlives its difference (`difference-gone`,
-//!   status 1, whether or not the view is required): remove it.
+//! - `different`: the claim holds, `waived`. The verdict and its first difference are kept (the
+//!   lock pins them as it pins every row), the entry has `waiver: {cites, reason, outcome:
+//!   "waived"}`, and its status is 0 where a required view's `different` is 1.
+//! - `equal`: the claim is false, so the waiver outlives its difference (`lapsed`, status 1,
+//!   whether or not the view is required): remove it.
 //! - any other verdict (`not-compared`, `pending`, `could-not-apply`, a metric's), or no verdict
-//!   (a failed run, a view outside its domain): no evidence either way (`unconfirmed`). The
-//!   entry has the row's own status, and is neither a pass nor a finding by itself.
+//!   (a failed run, a view outside its domain): no evidence either way (`not-waived`). The entry
+//!   has the row's own status, and is neither a pass nor a finding by itself.
 //!
-//! The document lists every entry of a selected implementation with its outcome (`differences`),
-//! so an entry whose row has no verdict entry is reported too.
+//! The document lists every view waiver of a selected implementation with its outcome
+//! (`waivers`, each `check = "view"`), so a waiver whose row has no verdict entry is reported too.
 //!
 //! # Pairs
 //!
@@ -50,7 +51,7 @@
 //! own row carrying its status; else the reason of a comparison both answered that did not
 //! conclude, with a definition row's status for it, [`super::NotCompared::status`]), or
 //! `both-differ-from-definition` (status 0): the two agree and both are `different` from the
-//! definition there (an expected difference included). That
+//! definition there (a waived one included). That
 //! verdict is the finding of the claim's fixed point: two implementations that agree while the
 //! definition differs point at the definition's side, which two independent `different` rows
 //! cannot show; the rows carry the definition's verdicts, and their statuses.
@@ -78,7 +79,9 @@ use super::{
     Stated, StatedEnd, Vocabulary,
 };
 use crate::cli::{EXIT_NO, EXIT_YES};
-use crate::manifest::{FlowManifest, ImplementationSection, ViewSection, agreement_pairs};
+use crate::manifest::{
+    FlowManifest, ImplementationSection, ViewSection, WaiverOutcome, agreement_pairs,
+};
 use kink_patch::canonical_json;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -101,8 +104,12 @@ pub(super) const PAIR_VERDICTS: [&str; 4] = [
     "not-compared",
 ];
 
-/// The outcomes of an expected difference, in the order a summary counts them.
-pub(super) const DIFFERENCE_OUTCOMES: [&str; 3] = ["expected", "difference-gone", "unconfirmed"];
+/// The outcomes of a view waiver, in the order a summary counts them.
+pub(super) const WAIVER_OUTCOMES: [&str; 3] = [
+    WaiverOutcome::Waived.as_str(),
+    WaiverOutcome::Lapsed.as_str(),
+    WaiverOutcome::NotWaived.as_str(),
+];
 
 /// The reason of a pair view one side of which gave no answer to compare.
 const NO_ANSWER: &str = "no-answer";
@@ -402,16 +409,13 @@ fn judge(
     )
 }
 
-/// Each `[[implementation.difference]]` of `selected` read against its verdict in `rows`
-/// (module documentation, "Expected differences"): the entry of the view gets
-/// `expected_difference`, and the value is the document's `differences`, one per entry, `{
-/// implementation, program, view, reason, outcome, verdict}` (`verdict` null where the row has no
-/// entry of the view).
-pub(super) fn with_differences(
-    selected: &[&ImplementationSection],
-    rows: &mut [Value],
-) -> Vec<Value> {
-    let mut differences = Vec::new();
+/// Each view waiver of `selected` read against its verdict in `rows` (module documentation,
+/// "Waived views"): the entry of the view gets `waiver`, `{cites, reason, outcome}`, and the
+/// value is the document's `waivers`, one per waiver, `{check: "view", implementation, program,
+/// view, cites, reason, outcome, verdict}` (`verdict` null where the row has no entry of the
+/// view).
+pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Value]) -> Vec<Value> {
+    let mut waivers = Vec::new();
     for implementation in selected {
         for difference in &implementation.differences {
             let row = rows.iter_mut().find(|row| {
@@ -429,41 +433,50 @@ pub(super) fn with_differences(
                 .as_ref()
                 .map_or(Value::Null, |entry| entry["verdict"].clone());
             let outcome = match verdict.as_str() {
-                Some("different") => "expected",
-                Some("equal") => "difference-gone",
-                _ => "unconfirmed",
-            };
-            if let Some(entry) = entry {
-                entry["expected_difference"] =
-                    json!({"reason": difference.reason, "outcome": outcome});
+                Some("different") => WaiverOutcome::Waived,
+                Some("equal") => WaiverOutcome::Lapsed,
+                _ => WaiverOutcome::NotWaived,
             }
-            differences.push(json!({
+            .as_str();
+            if let Some(entry) = entry {
+                entry["waiver"] = json!({
+                    "cites": difference.cites,
+                    "reason": difference.reason,
+                    "outcome": outcome,
+                });
+            }
+            waivers.push(json!({
+                "check": "view",
                 "implementation": implementation.name,
                 "program": difference.program,
                 "view": difference.view,
+                "cites": difference.cites,
                 "reason": difference.reason,
                 "outcome": outcome,
                 "verdict": verdict,
             }));
         }
     }
-    differences
+    waivers
 }
 
-/// The status a view entry's `expected_difference` gives it, beside its verdict's: `Some(0)` for
-/// an expected `different` (in place of the verdict's), `Some(1)` for `difference-gone` (joined
-/// with the verdict's, whether or not the view is required), `None` otherwise (the verdict's own).
-pub(super) fn difference_status(entry: &Value) -> Option<u8> {
-    match entry["expected_difference"]["outcome"].as_str() {
-        Some("expected") => Some(EXIT_YES),
-        Some("difference-gone") => Some(EXIT_NO),
-        _ => None,
+/// The status a view entry's `waiver` gives it, beside its verdict's: `Some(0)` for a waived
+/// `different` (in place of the verdict's), `Some(1)` for a lapsed waiver (joined with the
+/// verdict's, whether or not the view is required), `None` otherwise (the verdict's own).
+pub(super) fn waiver_status(entry: &Value) -> Option<u8> {
+    let outcome = &entry["waiver"]["outcome"];
+    if outcome == WaiverOutcome::Waived.as_str() {
+        Some(EXIT_YES)
+    } else if outcome == WaiverOutcome::Lapsed.as_str() {
+        Some(EXIT_NO)
+    } else {
+        None
     }
 }
 
-/// The counts of a summary: each pair verdict over `pairs`, and each outcome over
-/// `differences`; `None` for a member a document does not have.
-pub(super) fn counts(pairs: Option<&[Value]>, differences: Option<&[Value]>) -> [Option<Value>; 2] {
+/// The counts of a summary: each pair verdict over `pairs`, and each outcome over `waivers`;
+/// `None` for a member a document does not have.
+pub(super) fn counts(pairs: Option<&[Value]>, waivers: Option<&[Value]>) -> [Option<Value>; 2] {
     let count = |rows: &[Value], key: &str, values: &[&str]| {
         let mut counts = serde_json::Map::new();
         for value in values {
@@ -476,7 +489,7 @@ pub(super) fn counts(pairs: Option<&[Value]>, differences: Option<&[Value]>) -> 
     };
     [
         pairs.map(|pairs| count(pairs, "verdict", &PAIR_VERDICTS)),
-        differences.map(|differences| count(differences, "outcome", &DIFFERENCE_OUTCOMES)),
+        waivers.map(|waivers| count(waivers, "outcome", &WAIVER_OUTCOMES)),
     ]
 }
 
@@ -694,21 +707,21 @@ pub(super) fn pair_lines(document: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The `--output text` lines of the expected differences no view entry carries: one per entry
-/// whose row has no verdict of its view (`unconfirmed` with a null `verdict`).
-pub(super) fn difference_lines(document: &Value) -> Vec<String> {
-    document["differences"]
+/// The `--output text` lines of the view waivers no view entry carries: one per waiver whose
+/// row has no verdict of its view (`not-waived` with a null `verdict`).
+pub(super) fn waiver_lines(document: &Value) -> Vec<String> {
+    document["waivers"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|difference| difference["verdict"].is_null())
-        .map(|difference| {
+        .filter(|waiver| waiver["verdict"].is_null())
+        .map(|waiver| {
             format!(
-                "{} {} {}: expected difference unconfirmed (no verdict): {}",
-                difference["implementation"].as_str().unwrap_or("?"),
-                difference["program"].as_str().unwrap_or("?"),
-                difference["view"].as_str().unwrap_or("?"),
-                super::quoted_line(difference["reason"].as_str().unwrap_or_default())
+                "{} {} {}: waiver not-waived (no verdict): {}",
+                waiver["implementation"].as_str().unwrap_or("?"),
+                waiver["program"].as_str().unwrap_or("?"),
+                waiver["view"].as_str().unwrap_or("?"),
+                super::quoted_line(waiver["reason"].as_str().unwrap_or_default())
             )
         })
         .collect()

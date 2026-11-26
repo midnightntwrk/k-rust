@@ -858,10 +858,10 @@ const CORPUS: [(&str, &[&str], Minimums); 39] = [
     // FB50-EXPLAIN: the explanations' corpus (no minimum: it is there for `tests/query.rs`).
     ("explain", &["FLOW.toml"], at_least(0, 0, 0, 0)),
     ("guards", &["FLOW.toml"], at_least(0, 0, 0, 0)),
-    // The argued invariants' fixture (there for `tests/coverage_argued.rs`), which has no
+    // The waived obligations' invariants fixture (there for `tests/coverage_argued.rs`), which has no
     // mutations.
     ("invariant", &["FLOW.toml"], at_least(1, 0, 0, 0)),
-    // The shapes of an argued invariant's violation form (there for `tests/coverage_argued.rs`),
+    // The shapes of a waiver's invariant's violation form (there for `tests/coverage_argued.rs`),
     // which has no mutations.
     ("invariant-shapes", &["FLOW.toml"], at_least(1, 0, 0, 0)),
     (

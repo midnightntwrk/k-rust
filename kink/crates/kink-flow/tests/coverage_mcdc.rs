@@ -332,12 +332,12 @@ mod kink_tier {
     }
 
     /// `X >Int 10` implies `X >Int 0`, so no two valuations differ in `X >Int 0` alone while the
-    /// condition changes: its target names the impossible valuation, and the author argues it.
-    /// The argued obligation stays counted, is not open and has no target.
+    /// condition changes: its target names the impossible valuation, and the author waives it.
+    /// The waived obligation stays counted, is not open and has no target.
     #[test]
     #[ignore = "kink"]
-    fn a_coupled_operand_is_argued() {
-        let dir = fixture("argued", "[coverage]\nmcdc = [\"MCDC.big\"]\n");
+    fn a_coupled_operand_is_waived() {
+        let dir = fixture("waived", "[coverage]\nmcdc = [\"MCDC.big\"]\n");
         let (before, status) = coverage(&dir);
         assert_eq!(status, EXIT_YES, "{before:#}");
         assert_eq!(item(&before, BIG_LOW)["status"], "open");
@@ -357,9 +357,9 @@ mod kink_tier {
             manifest.replacen(
                 "[coverage]\nmcdc = [\"MCDC.big\"]\n",
                 &format!(
-                    "[coverage]\nmcdc = [\"MCDC.big\"]\n\n[[coverage.argued]]\nitem = \
-                     \"{BIG_LOW}\"\nargument = \"X > 10 implies X > 0, so X > 0 never decides the \
-                     condition alone\"\n"
+                    "[coverage]\nmcdc = [\"MCDC.big\"]\n\n[[waiver]]\ncheck = \"obligation\"\n\
+                     item = \"{BIG_LOW}\"\ncites = \"{BIG_HIGH}\"\nreason = \"X > 10 implies X > 0, \
+                     so X > 0 never decides the condition alone\"\n"
                 ),
                 1,
             ),
@@ -367,19 +367,19 @@ mod kink_tier {
         .unwrap();
         let (after, status) = coverage(&dir);
         assert_eq!(status, EXIT_YES, "{after:#}");
-        let argued = item(&after, BIG_LOW);
-        assert_eq!(argued["status"], "argued", "{argued:#}");
-        assert_eq!(argued["unargued_status"], "open");
+        let waived = item(&after, BIG_LOW);
+        assert_eq!(waived["status"], "waived", "{waived:#}");
+        assert_eq!(waived["unwaived_status"], "open");
         assert!(target(&after, BIG_LOW).is_none());
         let family = &after["families"]["requirements"];
         assert_eq!(
             family["obligations"],
             before["families"]["requirements"]["obligations"]
         );
-        assert_eq!(family["argued"], 1);
+        assert_eq!(family["waived"], 1);
         assert!(
             verdicts(&after).unwrap().contains(&format!(
-                "argued = [\n  {{ id = \"{BIG_LOW}\", standing = \"text\" }},\n]\n"
+                "waived = [\n  {{ id = \"{BIG_LOW}\", standing = \"text\" }},\n]\n"
             )),
             "{}",
             verdicts(&after).unwrap()

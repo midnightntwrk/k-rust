@@ -29,8 +29,8 @@ pub enum Determination {
     Holds,
     DoesNotHold,
     Inconclusive,
-    /// It does not hold, and a waiver the author wrote covers it (`[[spec.gap]]`, an argued
-    /// item, an expected difference).
+    /// It does not hold, and a waiver the author wrote covers it (`[[waiver]]`: of an
+    /// expectation, an obligation or a view).
     Waived,
 }
 
@@ -181,26 +181,38 @@ mod tests {
             "programs": [{"class": "timeout", "declared_end": {"finding": "undeclared-end"}},
                          {"class": "rejected", "declared_end": null}],
             "mutations": [{"status": "killed"}, {"status": "invalid-mutation"}],
-            "families": {"rules": {"items": [{"status": "argued"}]},
+            "families": {"rules": {"items": [{"status": "waived"}]},
                          "flips": {"items": [{"status": "distinguished"}]},
                          "windows": null},
             "rows": [{"answer": "no", "views": [
                 {"verdict": "agree-up-to", "status": EXIT_YES},
                 {"verdict": "agree-up-to", "status": EXIT_UNANSWERED},
-                {"verdict": "different", "expected_difference": {"outcome": "expected"}},
+                {"verdict": "different", "waiver": {"outcome": "waived"}},
                 {"verdict": "not-compared", "status": EXIT_UNASKED}]}],
             "lock": {"status": "stale"},
         });
         let marked = annotated(&document);
         let at = |pointer: &str| marked.pointer(pointer).cloned();
         assert_eq!(at("/programs/0/determination"), Some(json!("inconclusive")));
-        assert_eq!(at("/programs/0/declared_end/determination"), Some(json!("does-not-hold")));
+        assert_eq!(
+            at("/programs/0/declared_end/determination"),
+            Some(json!("does-not-hold"))
+        );
         assert_eq!(at("/programs/1/determination"), None, "a not-run word");
         assert_eq!(at("/programs/1/declared_end"), Some(json!(null)));
-        assert_eq!(at("/mutations/0/determination"), Some(json!("does-not-hold")));
+        assert_eq!(
+            at("/mutations/0/determination"),
+            Some(json!("does-not-hold"))
+        );
         assert_eq!(at("/mutations/1/determination"), None);
-        assert_eq!(at("/families/rules/items/0/determination"), Some(json!("waived")));
-        assert_eq!(at("/families/flips/items/0/determination"), Some(json!("does-not-hold")));
+        assert_eq!(
+            at("/families/rules/items/0/determination"),
+            Some(json!("waived"))
+        );
+        assert_eq!(
+            at("/families/flips/items/0/determination"),
+            Some(json!("does-not-hold"))
+        );
         assert_eq!(at("/families/windows"), Some(json!(null)));
         assert_eq!(at("/rows/0/determination"), Some(json!("does-not-hold")));
         let views = ["holds", "inconclusive", "waived"].map(|word| Some(json!(word)));
@@ -210,7 +222,11 @@ mod tests {
         assert_eq!(at("/rows/0/views/3/determination"), None);
         assert_eq!(at("/lock/determination"), Some(json!("does-not-hold")));
         let bare = json!({"schema": "x"});
-        assert_eq!(annotated(&bare), bare, "no member is added where the document has none");
+        assert_eq!(
+            annotated(&bare),
+            bare,
+            "no member is added where the document has none"
+        );
     }
 
     #[test]
@@ -316,15 +332,18 @@ fn mark(object: &mut serde_json::Value, check: &str, key: &str) {
 /// - `lock`, beside `status`.
 ///
 /// A view's `agree-up-to` holds where its status is [`EXIT_YES`] (the definition limits every
-/// horizon) and is inconclusive where the implementation limits one; a `different` an expected
-/// difference covers is waived. The lock records the words, which the table maps, and no
+/// horizon) and is inconclusive where the implementation limits one; a `different` a view
+/// waiver covers (`waiver.outcome = "waived"`) is waived. The lock records the words, which the table maps, and no
 /// determination.
 #[must_use]
 pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
     let mut document = document.clone();
     for program in array(document.get_mut("programs")) {
         mark(program, "baseline", "class");
-        if let Some(end) = program.get_mut("declared_end").filter(|end| end.is_object()) {
+        if let Some(end) = program
+            .get_mut("declared_end")
+            .filter(|end| end.is_object())
+        {
             mark(end, "declared-end", "finding");
         }
     }
@@ -336,7 +355,11 @@ pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
         .and_then(serde_json::Value::as_object_mut)
     {
         for (name, family) in families {
-            let check = if name == "flips" { "flip" } else { "obligation" };
+            let check = if name == "flips" {
+                "flip"
+            } else {
+                "obligation"
+            };
             for item in array(family.get_mut("items")) {
                 mark(item, check, "status");
             }
@@ -354,7 +377,10 @@ pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
                 } else {
                     Determination::Inconclusive
                 }),
-                Some("different") if view["expected_difference"]["outcome"] == "expected" => {
+                Some("different")
+                    if view["waiver"]["outcome"]
+                        == crate::manifest::WaiverOutcome::Waived.as_str() =>
+                {
                     Some(Determination::Waived)
                 }
                 _ => None,

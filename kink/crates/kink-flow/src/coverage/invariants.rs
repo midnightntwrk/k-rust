@@ -1,7 +1,7 @@
-//! The invariants of argued obligations (`[[coverage.invariant]]`): how a front end resolves one
+//! The invariants of waived obligations (`[[coverage.invariant]]`): how a front end resolves one
 //! to the definition's terms ([`InvariantResolver`]), and the connection `coverage` checks for
-//! each argued item that names one ([`connections`]; module documentation of
-//! [`crate::coverage`], "Argued obligations").
+//! each waived item that names one ([`connections`]; module documentation of
+//! [`crate::coverage`], "Waived obligations").
 //!
 //! # Resolution
 //!
@@ -19,7 +19,7 @@
 //!
 //! # The connection
 //!
-//! An argued item names an obligation of a rewrite rule, and a run covers it with one of the
+//! A waived item names an obligation of a rewrite rule, and a run covers it with one of the
 //! facts of a run's records that `fuzz --cover` searches for (`crate::fuzz_goal`): a guard node
 //! reached with a truth, a guard outcome, or a firing. Each fact is a valuation of one compiled
 //! axiom at its left-hand side (kink-native [`kink_native::invariant::Valuation`]): a node reached
@@ -79,7 +79,7 @@
 //!
 //! A connection that holds shows that the invariant excludes the item at its rule's left-hand
 //! side, not that the invariant holds of any state the definition reaches: an invariant false
-//! everywhere excludes everything. So an argument whose connection holds still rests on the
+//! everywhere excludes everything. So a waiver whose connection holds still rests on the
 //! invariant's own claim, which the evidence on runs tests (`super::evidence`). A failing
 //! connection reports the axiom and the valuation, not a model.
 
@@ -104,7 +104,7 @@ use kink_native::invariant::{
 };
 use serde_json::{Map, Value, json};
 
-use super::ARGUED;
+use super::WAIVED;
 use crate::admit::AdmittedSpec;
 use crate::digest::ExecutionDigest;
 use crate::manifest::{FlowManifest, Invariant};
@@ -117,25 +117,25 @@ pub const CONNECTION_FAILS: &str = "fails";
 /// The status of a connection neither shown to hold nor to fail.
 pub const CONNECTION_UNDECIDED: &str = "undecided";
 
-/// The status of an argued item's functions, its connection question's and so its invariant's,
+/// The status of a waived item's functions, its connection question's and so its invariant's,
 /// whose equations, and those of every function they reach, have no finding of the baseline's
 /// critical-pair check, a complete one.
 pub const FUNCTION_SHOWN: &str = "shown";
-/// The status of an argued item's functions whose reach has findings, each assumed by a
+/// The status of a waived item's functions whose reach has findings, each assumed by a
 /// `[spec] assume_joined` name: the functions rest on those premises.
 pub const FUNCTION_ASSUMED: &str = "assumed";
-/// The status of an argued item's functions not shown to be functions: a finding of their reach
+/// The status of a waived item's functions not shown to be functions: a finding of their reach
 /// no name assumes, an incomplete check, or a definition the backend could not select.
 pub const FUNCTION_NOT_SHOWN: &str = "not-shown";
 
-/// Whether an argued item's checks rest on functions (module documentation, "The function"):
+/// Whether a waived item's checks rest on functions (module documentation, "The function"):
 /// `{status, findings, reason}`, `findings` every finding of the baseline's full critical-pair
 /// check `data` that involves an equation of a symbol `closure` gives for `seeds`, the symbols the
 /// item's connection question applies, the invariant's function `symbol` among them (`None` where
 /// the reach could not be read), the assumed ones marked, and `reason`, for an item not shown to
 /// rest on functions, why: each function of `seeds` whose own reach holds a finding no name
 /// assumes, the findings, and for the invariant's function the canonical form (kink-flow
-/// README, "Argued obligations").
+/// README, "Waived obligations").
 pub(super) fn function_check(
     symbol: &str,
     seeds: &BTreeSet<String>,
@@ -150,7 +150,7 @@ pub(super) fn function_check(
             "the invariant's function `{label}` is not shown to be a function: {why}; the \
              connection and the evidence evaluate it {presupposed}. Write a for-all invariant \
              as its violation, an equation giving `false` where some binding breaks it and an \
-             `owise` equation giving `true` (kink-flow README, \"Argued obligations\"), or name \
+             `owise` equation giving `true` (kink-flow README, \"Waived obligations\"), or name \
              the finding in `[spec] assume_joined`, a premise of its own"
         )
     };
@@ -412,7 +412,7 @@ pub(super) fn resolve(
             "invariant-unsupported-front-end",
             format!(
                 "[[coverage.invariant]] declares {}, and this front end resolves no invariant's \
-                 function and cells to the definition's terms, so no argument resting on one \
+                 function and cells to the definition's terms, so no waiver resting on one \
                  can be checked: remove the tables and the entries' `invariant`",
                 invariants
                     .iter()
@@ -517,7 +517,7 @@ impl Fact {
     }
 }
 
-/// Why the facts of an argued item are not read.
+/// Why the facts of a waived item are not read.
 enum Unread {
     /// The definition gives the item no fact a run's records can show (no guard skeleton, for
     /// one): the connection is undecided, with this cause.
@@ -527,7 +527,7 @@ enum Unread {
     Internal(String),
 }
 
-/// The facts of a run's records that cover the argued item `item` of family `family` of the
+/// The facts of a run's records that cover the waived item `item` of family `family` of the
 /// derived document `probe`, each as an axiom and its valuation (module documentation, "The
 /// connection").
 fn facts(
@@ -632,14 +632,14 @@ impl Answer {
     }
 }
 
-/// What [`connections`] asks of one argued item: its id, its invariant's name, and its facts.
+/// What [`connections`] asks of one waived item: its id, its invariant's name, and its facts.
 struct Question {
     item: String,
     invariant: String,
     facts: Result<Vec<(String, Fact)>, Unread>,
 }
 
-/// What [`connections`] gives: each argued item's check by id, `{invariant, connection}`, and the
+/// What [`connections`] gives: each waived item's check by id, `{invariant, connection}`, and the
 /// symbols each item's connection questions apply ([`kink_native::invariant::question_symbols`],
 /// the invariant's function among them; that function alone where no question was built).
 pub(super) struct Connections {
@@ -647,12 +647,12 @@ pub(super) struct Connections {
     pub(super) symbols: BTreeMap<String, BTreeSet<String>>,
 }
 
-/// The connection of each argued item of the derived document `probe` whose entry names an
+/// The connection of each waived item of the derived document `probe` whose entry names an
 /// invariant of `resolved` (module documentation, "The connection"), by item id:
 /// `{invariant, connection: {status, axioms, reason, model, cached, smt_unknown}}`, asked on
 /// `backend` and kept in the cache directory `cache` under the execution digest `execution`
 /// (`verify`: no record read or written), with the symbols each item's questions apply. An item
-/// a program covers, or that is no obligation, is argued by no entry and asks nothing.
+/// a program covers, or that is no obligation, is waived by no waiver and asks nothing.
 ///
 /// # Errors
 ///
@@ -682,7 +682,7 @@ pub(super) fn connections(
             probe["families"][family]["items"]
                 .as_array()?
                 .iter()
-                .find(|item| item["id"] == entry.item.as_str() && item["status"] == ARGUED)
+                .find(|item| item["id"] == entry.item.as_str() && item["status"] == WAIVED)
                 .map(|item| (family, item))
         });
         let Some((family, item)) = found else {
@@ -816,7 +816,7 @@ pub(super) fn connections(
             stage: "coverage".into(),
             reason: "internal-error".into(),
             detail: format!(
-                "kink-flow cannot state an argued item's connection: {}",
+                "kink-flow cannot state a waived item's connection: {}",
                 internal.join("; ")
             ),
         }),
@@ -824,7 +824,7 @@ pub(super) fn connections(
             stage: "coverage".into(),
             reason: "invariant-unresolved".into(),
             detail: format!(
-                "[[coverage.invariant]] cannot be read at the left-hand side of an argued item's \
+                "[[coverage.invariant]] cannot be read at the left-hand side of a waived item's \
                  rule: {}",
                 refused.join("; ")
             ),

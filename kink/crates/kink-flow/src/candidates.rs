@@ -37,7 +37,7 @@
 //!
 //! An obligation is one of the corpus's existential obligations, as `prune` reads them
 //! ([`crate::prune`]), among those a baseline run decides: the tier-1 coverage families, the
-//! argued items' evidence (`arguments`) and the declared patterns (`patterns`). Condition flips
+//! waived items' evidence (`waiver_arguments`) and the declared patterns (`patterns`). Condition flips
 //! need mutant runs, so they are not computed, and the document says so; the kills of a mutation
 //! list are computed only where `--mutations` names one (below, "Kills"). A candidate newly discharges an obligation when its decided cell discharges it and no
 //! case of the corpus does. The corpus is the flow's programs without the cases of the
@@ -73,7 +73,7 @@
 //! the candidates alone ([`crate::compare::candidates`]): the same request, the same views and
 //! domains, the same reading of the answer, `exhausted` and the failure kinds included. A
 //! candidate is no corpus case, so the committed answer records (`[[implementation]] answers`)
-//! are neither read nor written, and no `[[implementation.difference]]` applies, since each names
+//! are neither read nor written, and no view waiver (`[[waiver]] check = "view"`) applies, since each names
 //! a corpus program: a candidate's verdicts are plain. `agrees_with` pairs apply. The answers are
 //! cached in the flow's cache (`--cache`) and read from it, as `compare` caches them: an answer
 //! is a function of the request and the build, so a later run of the same request reads it.
@@ -917,7 +917,7 @@ fn coverage_families(coverage: &Value) -> serde_json::Map<String, Value> {
         json!({"computed": false, "reason": FLIPS_NOT_COMPUTED}),
     );
     families.insert(
-        "arguments".into(),
+        "waiver_arguments".into(),
         json!({"computed": true, "reason": null}),
     );
     families
@@ -961,12 +961,12 @@ fn coverage_newly(coverage: &Value, corpus: &BTreeSet<String>) -> Newly {
             .into_iter()
             .flatten()
         {
-            let reading = crate::coverage::argument_cells(item);
+            let reading = crate::coverage::waiver_cells(item);
             for (id, unknown) in newly_by(&reading, corpus) {
                 newly
                     .entry(id)
                     .or_default()
-                    .push(entry("arguments", &item["id"], &unknown));
+                    .push(entry("waiver_arguments", &item["id"], &unknown));
             }
         }
     }

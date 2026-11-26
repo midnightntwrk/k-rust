@@ -13,8 +13,8 @@
 //! The runs the clock stops are a program's baseline run, which is then `timeout` (or `unknown`
 //! with the watchdog named in its `not_cached`), so the program is not comparable and cannot
 //! kill or cover anything; a program's run on a mutant, whose executed entry is `timeout`; and an
-//! argued item's evidence run of a program, which the item's evidence names
-//! (`argument_check.evidence.clock_stopped`, from kink-campaign's `RunStop::Time`), and which
+//! waived item's evidence run of a program, which the item's evidence names
+//! (`waiver_check.evidence.clock_stopped`, from kink-campaign's `RunStop::Time`), and which
 //! leaves the evidence unread there.
 //!
 //! What a mutation's (or a flip's) entry depends on follows from the killer rule (README, "The
@@ -60,10 +60,10 @@
 //! covered when some comparable program covers it. A covered obligation is decided; one that is
 //! not covered depends on every program whose baseline the clock stopped, which could have covered
 //! it. So where such a program exists an obligation the lock does not list (covered when it was
-//! written) and that shows open, argued or undecided now is kept unlisted, and one the lock lists
-//! undecided that shows open is kept undecided; an obligation the lock lists open or argued and
-//! that a program that ended now covers, or whose argument the manifest added or removed, has
-//! moved. An argued item's standing rests on the evidence of the comparable programs' runs, so
+//! written) and that shows open, waived or undecided now is kept unlisted, and one the lock lists
+//! undecided that shows open is kept undecided; an obligation the lock lists open or waived and
+//! that a program that ended now covers, or whose waiver the manifest added or removed, has
+//! moved. A waived item's standing rests on the evidence of the comparable programs' runs, so
 //! it is kept too where it moved, unless either side is `text`, which no run decides; and so is
 //! a standing one of whose own evidence runs the clock stopped, where every baseline ended. A lock does
 //! not tell an obligation it recorded covered from one that was no obligation when it was written,
@@ -71,7 +71,7 @@
 //! open stays unlisted until a host that runs every program writes the lock.
 
 use crate::{
-    coverage::{ARGUABLE, ARGUED, FAMILIES, STANDING_TEXT, UNDECIDED},
+    coverage::{FAMILIES, STANDING_TEXT, UNDECIDED, WAIVABLE, WAIVED},
     flips,
     lock::{Lock, LockKind, LockRow, LockedProjection},
     results::ResultClass,
@@ -87,14 +87,14 @@ pub struct Kept {
     pub document: Value,
     /// The runs the clock stopped that some entry depends on (`lock.clock_stopped`):
     /// `{program, run: "baseline"}`, once per program, `{program, run: "mutant", <row>: id}`
-    /// per row whose entry depends on that run, and `{program, run: "evidence", argument: id}`
-    /// per argued item whose evidence run of that program the clock stopped.
+    /// per row whose entry depends on that run, and `{program, run: "evidence", waiver: id}`
+    /// per waived item whose evidence run of that program the clock stopped.
     pub stopped: Vec<Value>,
     /// Each entry whose recorded value the lock keeps over a different one a stopped run decided
     /// (`lock.kept`): `{<row>: id, recorded, now}` for a mutation or a flip (each side `{status,
     /// killer, reason}`), `{family, obligation, recorded, now}` for an obligation (each side
-    /// `"open"`, `"argued"`, `"undecided"` or null where that side lists it neither way), and
-    /// `{argument, recorded, now}` for an argued item's standing.
+    /// `"open"`, `"waived"`, `"undecided"` or null where that side lists it neither way), and
+    /// `{waiver, recorded, now}` for a waived item's standing.
     pub kept: Vec<Value>,
     /// The runs of an implementation that gave no answer for another reason than the clock
     /// (`compare`: `{implementation, program, failure}`), on which its rows depend as on a run
@@ -507,14 +507,14 @@ const fn kill_status(kind: LockKind) -> &'static str {
 
 /// The statuses other than a kill that a run decides, so that a stopped run could have given
 /// another: a mutation's survivor, `unknown` and `timeout`; a flip's undistinguished, unreached
-/// (no comparable program reached it), argued and `unknown` ones.
+/// (no comparable program reached it), waived and `unknown` ones.
 const fn dependent_statuses(kind: LockKind) -> &'static [&'static str] {
     match kind {
         LockKind::Run => &["survived", "unknown", "timeout"],
         LockKind::Coverage => &[
             flips::UNDISTINGUISHED,
             flips::UNREACHED,
-            ARGUED,
+            WAIVED,
             flips::UNKNOWN,
         ],
         LockKind::Compare | LockKind::Query => &[],
@@ -662,7 +662,7 @@ fn recorded_undecided(lock: &Lock) -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
-/// Keep each obligation the lock does not list that shows open, argued or undecided now, and
+/// Keep each obligation the lock does not list that shows open, waived or undecided now, and
 /// each the lock lists undecided that shows open: a program whose baseline the clock stopped
 /// could have covered it (module documentation).
 fn keep_obligations(lock: &Lock, kept: &mut Kept) {
@@ -683,8 +683,8 @@ fn keep_obligations(lock: &Lock, kept: &mut Kept) {
             let Some(id) = item["id"].as_str().map(str::to_owned) else {
                 continue;
             };
-            let now = if item["status"] == ARGUED {
-                ARGUED
+            let now = if item["status"] == WAIVED {
+                WAIVED
             } else if item["status"] == UNDECIDED {
                 UNDECIDED
             } else if item["covered"] == false {
@@ -694,8 +694,8 @@ fn keep_obligations(lock: &Lock, kept: &mut Kept) {
             };
             let before = if listed(lock.open.get(*family), &id) {
                 Some("open")
-            } else if listed(lock.argued.get(*family), &id) {
-                Some(ARGUED)
+            } else if listed(lock.waived.get(*family), &id) {
+                Some(WAIVED)
             } else if listed(undecided.get(*family), &id) {
                 Some(UNDECIDED)
             } else {
@@ -717,26 +717,26 @@ fn keep_obligations(lock: &Lock, kept: &mut Kept) {
     }
 }
 
-/// Keep each argued item's recorded standing where it moved and the standing depends on a run
+/// Keep each waived item's recorded standing where it moved and the standing depends on a run
 /// the clock stopped: a baseline (`baseline`), since the evidence reads the comparable programs'
-/// runs, or one of the item's own evidence runs (`argument_check.evidence.clock_stopped`), each
+/// runs, or one of the item's own evidence runs (`waiver_check.evidence.clock_stopped`), each
 /// of which a stopped run leaves unread. A `text` standing rests on no run (module
 /// documentation).
 fn keep_standings(lock: &Lock, kept: &mut Kept, baseline: bool) {
-    let now = crate::coverage::argument_standings(&kept.document)
+    let now = crate::coverage::waiver_standings(&kept.document)
         .into_iter()
         .collect::<BTreeMap<_, _>>();
     let text = |standing: &str| standing.split(',').next() == Some(STANDING_TEXT);
-    for family in ARGUABLE {
+    for family in WAIVABLE {
         let items = items_mut(&mut kept.document, &format!("/families/{family}/items"));
         for item in items.into_iter().flatten() {
             let Some(id) = item["id"].as_str().map(str::to_owned) else {
                 continue;
             };
-            let Some(standing) = now.get(&id).filter(|_| item["status"] == ARGUED) else {
+            let Some(standing) = now.get(&id).filter(|_| item["status"] == WAIVED) else {
                 continue;
             };
-            let evidence = item["argument_check"]["evidence"]["clock_stopped"]
+            let evidence = item["waiver_check"]["evidence"]["clock_stopped"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -748,18 +748,18 @@ fn keep_standings(lock: &Lock, kept: &mut Kept, baseline: bool) {
             }
             for program in evidence {
                 kept.stopped
-                    .push(json!({"program": program, "run": "evidence", "argument": id}));
+                    .push(json!({"program": program, "run": "evidence", "waiver": id}));
             }
-            let Some(recorded) = lock.arguments.get(&id) else {
+            let Some(recorded) = lock.standings.get(&id) else {
                 continue;
             };
             if recorded == standing || text(recorded) {
                 continue;
             }
             // The standing as the lock spells it, assumed findings included.
-            item["argument_check"] = json!({"standing": recorded});
+            item["waiver_check"] = json!({"standing": recorded});
             kept.kept
-                .push(json!({"argument": id, "recorded": recorded, "now": standing}));
+                .push(json!({"waiver": id, "recorded": recorded, "now": standing}));
         }
     }
 }
@@ -802,9 +802,9 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
             )
         } else if stop["run"] == "evidence" {
             format!(
-                "{path}: arguments: {}: the clock (budget.time_ms) stopped the evidence run of \
+                "{path}: waivers: {}: the clock (budget.time_ms) stopped the evidence run of \
                  {program}: its standing is not decided on this host",
-                text(&stop["argument"])
+                text(&stop["waiver"])
             )
         } else {
             format!(
@@ -835,7 +835,7 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
             )
         } else {
             (
-                format!("arguments: {}", text(&entry["argument"])),
+                format!("waivers: {}", text(&entry["waiver"])),
                 state(&entry["recorded"]),
                 state(&entry["now"]),
             )

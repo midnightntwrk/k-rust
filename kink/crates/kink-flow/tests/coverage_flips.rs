@@ -481,13 +481,13 @@ mod kink_tier {
         assert_eq!(
             family["counts"],
             json!({"distinguished": 1, "undistinguished": 2, "unreached": 1, "unknown": 0,
-                   "refused": 1, "equivalent": 0, "not_generated": 1, "argued": 0})
+                   "refused": 1, "equivalent": 0, "not_generated": 1, "waived": 0})
         );
         assert_eq!(family["obligations"], 5);
         assert_eq!(family["measure"], json!(0.25));
         assert_eq!(
             document["summary"]["per_family"]["flips"],
-            json!({"obligations": 4, "covered": 1, "argued": 0, "open": 3})
+            json!({"obligations": 4, "covered": 1, "waived": 0, "open": 3})
         );
         // The verdicts rendering lists each flip with the condition it negates and the rules it
         // edits, its status, a distinguished one's killer and a refused one's reason.

@@ -348,10 +348,7 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
 /// The verdicts a summary counts, in the order its line gives them; `pending` only in one with a
 /// snapshot or a metric view (`snapshots`, `metrics`), since only those have that verdict, and `improved`, `regressed`,
 /// `stayed` and `measured` only in one with a metric view.
-fn counted(
-    snapshots: bool,
-    metrics: bool,
-) -> impl Iterator<Item = &'static str> {
+fn counted(snapshots: bool, metrics: bool) -> impl Iterator<Item = &'static str> {
     [
         "equal",
         "agree-up-to",
@@ -858,16 +855,15 @@ pub fn text(document: &Value) -> Result<String, String> {
             } else {
                 String::new()
             };
-            // What the implementation declares of the verdict (`[[implementation.difference]]`).
-            let expected = &view["expected_difference"];
-            let verdict = match expected["outcome"].as_str() {
-                Some("expected") => format!("{verdict} (expected)"),
+            // What the flow's view waiver declares of the verdict (`[[waiver]] check = "view"`).
+            let waiver = &view["waiver"];
+            let verdict = match waiver["outcome"].as_str() {
                 Some(outcome) => format!("{verdict} ({outcome})"),
                 None => verdict.to_owned(),
             };
-            let reason = expected["reason"]
+            let reason = waiver["reason"]
                 .as_str()
-                .map(|reason| format!("; declared: {}", quoted_line(reason)))
+                .map(|reason| format!("; waiver: {}", quoted_line(reason)))
                 .unwrap_or_default();
             text.push_str(&format!(
                 "{name} {} ({required}): {verdict}{detail}{testing}{reason}\n",
@@ -875,7 +871,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             ));
         }
     }
-    for line in claims::difference_lines(document)
+    for line in claims::waiver_lines(document)
         .into_iter()
         .chain(claims::pair_lines(document))
     {
@@ -944,7 +940,7 @@ pub fn text(document: &Value) -> Result<String, String> {
                 )
             });
         }
-        // A pair's verdicts and the expected differences' outcomes, where the document has them.
+        // A pair's verdicts and the view waivers' outcomes, where the document has them.
         let claimed = |member: &str, words: &[&str], name: &str| {
             summary[member]
                 .as_object()
@@ -962,11 +958,7 @@ pub fn text(document: &Value) -> Result<String, String> {
             "verdicts: {}{}{}; required views: {}; failed runs: {}\n",
             counts("verdicts"),
             claimed(claims::PAIRS, &claims::PAIR_VERDICTS, "pairs"),
-            claimed(
-                "differences",
-                &claims::DIFFERENCE_OUTCOMES,
-                "expected differences"
-            ),
+            claimed("waivers", &claims::WAIVER_OUTCOMES, "waivers"),
             counts("required"),
             summary["failures"]
         ));

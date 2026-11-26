@@ -558,8 +558,8 @@ vending-sh till (reported): 3 of 3 programs compared agree
 ```
 
 `vending.sh` agrees with the definition on every case, so the flow declares nothing more of its verdicts.
-Two more keys of an `[[implementation]]` state what it claims of them ([kink-flow's README](../../crates/kink-flow/README.md), "Expected differences and pairs").
-An `[[implementation.difference]]` (`program`, `view`, `reason`) would say that its answer on one case differs from the definition under one view for a known reason: that `different` would then pass (`different (expected)`, status 0) while the lock still pins its first difference, and once `vending.sh` agreed there the entry would be the finding `difference-gone`.
+A view waiver and one more key of an `[[implementation]]` state what the flow claims of them ([kink-flow's README](../../crates/kink-flow/README.md), "Waived views and pairs").
+A `[[waiver]]` with `check = "view"` (`implementation`, `program`, `view`, `cites`, `reason`) would say that its answer on one case differs from the definition under one view for a known reason: that `different` would then pass (`different (waived)`, status 0) while the lock still pins its first difference, and once `vending.sh` agreed there the waiver would have `lapsed`, a finding (status 1).
 `agrees_with = "<other>"` would say that a second implementation of the machine computes the same function as `vending.sh` (a port of the interpreter to another language, say): under `session` and `till`, the views both declare, `compare` would then compare their two answers on each case with each other, as each is compared with the definition, and a case on which both agree while both differ from the definition (`both-differ-from-definition`) would point at `vending.k` rather than at either interpreter.
 The example has one interpreter, so it declares no pair.
 

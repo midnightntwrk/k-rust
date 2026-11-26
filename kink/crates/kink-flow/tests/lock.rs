@@ -1390,7 +1390,7 @@ mod kink_tier {
             assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
         }
 
-        /// An argued item's evidence run that the clock stops: `rule:unused` is argued by an
+        /// A waived item's evidence run that the clock stops: `rule:unused` is waived by an
         /// invariant false wherever `unused` heads the computation, so its connection holds, and the
         /// evidence of `countdown(20000)`, which steps no rule that can step where `unused` matches, is
         /// vacuous: `connected`. The program's baseline record does not name `time_ms`, so under a
@@ -1424,8 +1424,9 @@ mod kink_tier {
             let mut text = fs::read_to_string(&manifest).unwrap();
             text.push_str(
                 "\n[[coverage.invariant]]\nname = \"no-unused\"\nfunction = \"noUnused\"\ncells = \
-             [\"k\"]\n\n[[coverage.argued]]\nitem = \"rule:LOOP.unused\"\nargument = \"no \
-             program writes unused\"\ninvariant = \"no-unused\"\n",
+             [\"k\"]\n\n[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:LOOP.unused\"\n\
+             cites = \"the fixture\"\nreason = \"no program writes unused\"\n\
+             invariant = \"no-unused\"\n",
             );
             fs::write(&manifest, text).unwrap();
             let lock = manifest.with_file_name("kink.lock");
@@ -1435,7 +1436,7 @@ mod kink_tier {
                 .unwrap()
                 .iter()
                 .find(|item| item["id"] == "rule:LOOP.unused")
-                .unwrap()["argument_check"]
+                .unwrap()["waiver_check"]
                 .clone();
             assert_eq!(
                 (&unused["standing"], &unused["evidence"]["clock_stopped"]),
@@ -1469,11 +1470,11 @@ mod kink_tier {
             assert_eq!(status, EXIT_UNANSWERED, "{:#}", locked["lock"]);
             assert_eq!(
                 locked["lock"]["kept"],
-                json!([{"argument": "rule:LOOP.unused", "recorded": "connected", "now": "unchecked"}])
+                json!([{"waiver": "rule:LOOP.unused", "recorded": "connected", "now": "unchecked"}])
             );
             assert_eq!(
                 locked["lock"]["clock_stopped"],
-                json!([{"program": "long", "run": "evidence", "argument": "rule:LOOP.unused"}])
+                json!([{"program": "long", "run": "evidence", "waiver": "rule:LOOP.unused"}])
             );
             assert_eq!(fs::read_to_string(&lock).unwrap(), recorded);
             let (kept, _) = coverage(&manifest, false);

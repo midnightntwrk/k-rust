@@ -84,13 +84,34 @@ fn every_table_refuses_an_unknown_key_listing_its_keys() {
 
 /// A file of each input that writes a key of `[renamed]`, by file and the key's path: each row
 /// needs one, so a row added without its probe fails [`every_renamed_key_is_refused_with_its_row`].
-const RENAMED_PROBES: &[(&str, &str, &str, &str)] = &[(
-    "FLOW.toml",
-    "implementation.protocol",
-    "implementation[0].protocol",
-    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[implementation]]\nprotocol = \
-     \"kink-implementation/5\"\n",
-)];
+const RENAMED_PROBES: &[(&str, &str, &str, &str)] = &[
+    (
+        "FLOW.toml",
+        "implementation.protocol",
+        "implementation[0].protocol",
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[implementation]]\nprotocol = \
+         \"kink-implementation/5\"\n",
+    ),
+    (
+        "FLOW.toml",
+        "implementation.difference",
+        "implementation[0].difference",
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[implementation]]\n\
+         [[implementation.difference]]\nprogram = \"p\"\n",
+    ),
+    (
+        "FLOW.toml",
+        "coverage.argued",
+        "coverage.argued",
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[coverage.argued]]\nitem = \"rule:r\"\n",
+    ),
+    (
+        "FLOW.toml",
+        "spec.gap",
+        "spec.gap",
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n[[spec.gap]]\nprogram = \"p\"\n",
+    ),
+];
 
 /// Each row of `[renamed]` is what the reader of its file says of the key, at the key, in place
 /// of the unknown-key detail; and every row has a probe.
@@ -100,7 +121,11 @@ fn every_renamed_key_is_refused_with_its_row() {
     let mut rows = Vec::new();
     for (file, entries) in reference["renamed"].as_table().expect("[renamed]") {
         for (path, text) in entries.as_table().expect("a file's rows") {
-            rows.push((file.clone(), path.clone(), text.as_str().expect("a row").to_owned()));
+            rows.push((
+                file.clone(),
+                path.clone(),
+                text.as_str().expect("a row").to_owned(),
+            ));
         }
     }
     assert!(!rows.is_empty());
@@ -116,7 +141,10 @@ fn every_renamed_key_is_refused_with_its_row() {
             other => panic!("no reader of {other}"),
         }
         .unwrap_or_else(|| panic!("{file} {path}: the probe decodes"));
-        assert_eq!((error.key.as_str(), error.message.as_str()), (*at, text.as_str()));
+        assert_eq!(
+            (error.key.as_str(), error.message.as_str()),
+            (*at, text.as_str())
+        );
     }
 }
 
@@ -227,6 +255,8 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         }
     }
     listed("expectation", kink_flow::expect::WAIVED);
+    listed("obligation", kink_flow::coverage::WAIVED);
+    listed("flip", kink_flow::coverage::WAIVED);
     for word in ["hit", "no", "unknown", "invalid-pattern", "error"] {
         listed("pattern", word);
     }

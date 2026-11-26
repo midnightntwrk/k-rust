@@ -12,18 +12,49 @@
 
 [renamed."FLOW.toml"]
 "implementation.protocol" = "removed: kink speaks one protocol, `kink-implementation/5`; remove the key"
+"implementation.difference" = "is `[[waiver]]` with `check = \"view\"`, `implementation`, `program`, `view`, `cites` and `reason`"
+"coverage.argued" = "is `[[waiver]]` with `check = \"obligation\"`, `item`, `invariant`, `cites` and `reason` (was `argument`)"
+"spec.gap" = "is `[[waiver]]` with `check = \"expectation\"`, `program`, `reaches` (the expectation keys), `cites` and `reason`"
 
 [[table]]
 file = "FLOW.toml"
 path = ""
 meaning = "A flow: the specification, its corpus, how its programs run and are observed, what is checked of them."
-keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "end", "patterns", "mutations"]
+keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "end", "patterns", "mutations", "waiver", "citations"]
 refused_at = "zz_unknown"
 probe = '''
 zz_unknown = 1
 [spec]
 entry = "calc.k"
 main_module = "CALC"
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "waiver[]"
+meaning = "A waiver: a recorded, reasoned acceptance of one determination of `check` that does not hold, with what it cites; each check takes its own keys."
+keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "cites", "reason"]
+refused_at = "waiver[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[waiver]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "citations"
+meaning = "The form every waiver's `cites` takes: `kk`, the catalogue's."
+keys = ["form"]
+refused_at = "citations.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[citations]
+zz_unknown = 1
 '''
 
 [[table]]
@@ -57,8 +88,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "spec"
-meaning = "The specification subject: the K definition and how it is read, or the KRS package and facet; its waived gaps."
-keys = ["entry", "main_module", "syntax_module", "include_dirs", "md_selector", "assume_joined", "hook_modules", "krs", "gap"]
+meaning = "The specification subject: the K definition and how it is read, or the KRS package and facet."
+keys = ["entry", "main_module", "syntax_module", "include_dirs", "md_selector", "assume_joined", "hook_modules", "krs"]
 refused_at = "spec.zz_unknown"
 probe = '''
 [spec]
@@ -96,8 +127,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "coverage"
-meaning = "What coverage reads: the depth of its families, MC/DC guards, the cap of obligations, invariants and argued items."
-keys = ["depth", "mcdc", "max_obligations", "invariant", "argued"]
+meaning = "What coverage reads: the depth of its families, MC/DC guards, the cap of obligations, and invariants."
+keys = ["depth", "mcdc", "max_obligations", "invariant"]
 refused_at = "coverage.zz_unknown"
 probe = '''
 [spec]
@@ -110,7 +141,7 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "coverage.invariant[]"
-meaning = "An invariant an argued item's evidence reads: a function of the configuration and its cells."
+meaning = "An invariant a waived obligation's evidence reads: a function of the configuration and its cells."
 keys = ["name", "function", "cells"]
 refused_at = "coverage.invariant[0].zz_unknown"
 probe = '''
@@ -118,20 +149,6 @@ probe = '''
 entry = "calc.k"
 main_module = "CALC"
 [[coverage.invariant]]
-zz_unknown = 1
-'''
-
-[[table]]
-file = "FLOW.toml"
-path = "coverage.argued[]"
-meaning = "An obligation no program covers, with the argument for it and the invariant that checks it."
-keys = ["item", "argument", "invariant"]
-refused_at = "coverage.argued[0].zz_unknown"
-probe = '''
-[spec]
-entry = "calc.k"
-main_module = "CALC"
-[[coverage.argued]]
 zz_unknown = 1
 '''
 
@@ -269,8 +286,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[]"
-meaning = "An implementation subject: its command, inputs, identity, views and declared differences."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views", "difference", "agrees_with"]
+meaning = "An implementation subject: its command, inputs, identity and views, and the implementations it claims to agree with."
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views", "agrees_with"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]
@@ -295,25 +312,6 @@ name = "x"
 command = ["x"]
 given = "inputs"
 [implementation.identity]
-zz_unknown = 1
-'''
-
-[[table]]
-file = "FLOW.toml"
-path = "implementation[].difference[]"
-meaning = "A declared difference: the implementation's answer on a program is expected to differ under a view, for a reason."
-keys = ["program", "view", "reason"]
-refused_at = "implementation[0].difference[0].zz_unknown"
-probe = '''
-[spec]
-entry = "calc.k"
-main_module = "CALC"
-[[implementation]]
-name = "x"
-command = ["x"]
-given = "inputs"
-views = [{ name = "whole" }]
-[[implementation.difference]]
 zz_unknown = 1
 '''
 
