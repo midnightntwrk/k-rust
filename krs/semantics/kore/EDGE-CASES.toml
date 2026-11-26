@@ -394,6 +394,14 @@ reason = "A declaration entry with no K text of its own. A text applying one of 
 trigger = "Native kore.k reading the four hooks at every Int by this entry (native/HOOK-PLAN.md 4(e), H1); then a native control whose start applies them at negative arguments, as ~Int -6, ~Int 5, -6 &Int 3, -6 xorInt -3 and 12 |Int -8, ending in 5, -6, 2, 7 and -4 (~Int 5 and 12 |Int -8 are where a result read unsigned fails), and ~Int 2^70 ending in -2^70 - 1, which a 64-bit width fails."
 
 [[edge]]
+id = "t462-requested-module-absent"
+subject = "A valid KORE text asked of under a module name that is none of its modules (its one module T462-REQUESTED-MODULE-ABSENT, the name T462-NO-SUCH-MODULE): the pair denotes no theory, so no run or end is asked of anything; the request is refused naming the entry, and the text is not invalid."
+found = "e1's request under k-rust-a8's L3 ruling (a shared id names a shared question, not one leg's wave limit), ticket MAINMOD (2026-11-27): native kore.k answers unsupported(\"KK-WAVE0-L2\") there, and krust's direct leg reuses that ticket"
+ruling = "kk:t462-requested-module-absent"
+reason = "No case, malformed program or control can hold it: a text entry's run is at the text's one module (native/tools/expect.ts:209-210, 217), and a malformed program's or a control's end.toml must name a module of its text, expect.ts refusing one that names none (expect.ts:229, 251). Nor does an end form state it: SCHEMA 2.3's refused end is that of an invalid text, naming a validity entry, and this text is valid."
+trigger = "A program form whose document names a module its text lacks, with an end that states a refused request on a valid text (SCHEMA 2.3's refused row and native/README.md (c)'s refused(Id) widened, or a key of their own); then a program on this entry's text under T462-NO-SUCH-MODULE whose end is refused(\"kk:t462-requested-module-absent\"), which kore.k's unsupported(\"KK-WAVE0-L2\") of today fails and the direct leg's answer is compared with."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
