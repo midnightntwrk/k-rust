@@ -8,6 +8,7 @@ pub mod builtin;
 pub mod canonical_term;
 pub mod definition;
 pub mod diagnostic;
+pub mod direct_answer;
 pub mod hook_module_loader;
 pub mod hook_parts;
 pub mod hook_totality;
