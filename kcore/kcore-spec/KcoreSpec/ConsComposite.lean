@@ -13,7 +13,7 @@ def composedFunPremises (A B C : String) : List KoreAML.P :=
 
 variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
-private theorem singletonSorted {A : String} {x : M} (hx : InS I A x) :
+theorem singletonSorted {A : String} {x : M} (hx : InS I A x) :
     ∀ (i : Nat) y s, [x][i]? = some y → [A][i]? = some s → InS I s y := by
   intro i y s hy hs
   cases i <;> simp_all

@@ -21,3 +21,16 @@ private def chain := ConsDatum.composedFun "A" "B" "C"
 /-- info: false -/
 #guard_msgs in
 #eval accepts chain (chain.premises.filter (· != funPrem "C" (.inj "B")))
+
+#check overlap_entailed
+#print axioms overlap_entailed
+
+private def diamond := ConsDatum.overlap "N" "A" "B" ["D"] ["D", "E"] false
+
+/-- info: true -/
+#guard_msgs in
+#eval accepts diamond diamond.premises
+
+/-- info: false -/
+#guard_msgs in
+#eval accepts diamond (diamond.premises.filter (· != distPrem "N" (.inj "E") (.inj "B")))

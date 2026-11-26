@@ -54,7 +54,7 @@ import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.FreeSequenceCheck
-import KcoreSpec.ConsComposite
+import KcoreSpec.ConsOverlap
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
 import KcoreSpec.CollAxEntail
@@ -582,6 +582,7 @@ inductive ConsDatum where
   | fn (N : String) (g : KoreAML.Gen)
   | inj (N : String) (g : KoreAML.Gen)
   | dist (N : String) (g g' : KoreAML.Gen) (swap : Bool)
+  | overlap (N A B : String) (lbs branches : List String) (swap : Bool)
   | composedFun (A B C : String)
   | coh (A B C : String)
   | noJunkSeq
@@ -592,6 +593,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .fn N g => KoreAML.Cons.funItem N g
   | .inj N g => KoreAML.Cons.injItem N g
   | .dist N g g' _ => KoreAML.Cons.distItem N g g'
+  | .overlap N A B lbs _ _ => distLbItem N A B lbs
   | .composedFun A _ C => KoreAML.Cons.funItem C (.inj A)
   | .coh A B C => KoreAML.Cons.cohItem A B C
   | .noJunkSeq => ClosedEntail.seqNoJunkItem
@@ -603,6 +605,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .fn N g => ConsEntail.funPremises N g
   | .inj N g => ConsEntail.injPremises N g
   | .dist N g g' swap => ConsEntail.distPremises N g g' swap
+  | .overlap N A B lbs branches swap => ConsEntail.overlapPremises N A B lbs branches swap
   | .composedFun A B C => ConsEntail.composedFunPremises A B C
   | .coh A B C => ConsEntail.cohPremises A B C
   | .noJunkSeq => [ClosedEntail.seqNoJunkPrem]
@@ -615,6 +618,7 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .fn _ _, h => ConsEntail.funItem_entailed hD h
   | .inj _ _, h => ConsEntail.injItem_entailed hD h
   | .dist _ _ _ _, h => ConsEntail.distItem_entailed hD h
+  | .overlap .., h => ConsEntail.overlap_entailed hD h
   | .composedFun _ _ _, h => ConsEntail.composedFun_entailed hD h
   | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
   | .noJunkSeq, h => ClosedEntail.seqNoJunk_of_ctorsForSort hD (h _ (List.mem_singleton_self _))
@@ -628,8 +632,16 @@ item of each collection sort (`collItems`' label and `CollEntail.collNoJunk_eq`'
 def consData (c : Semantics) : List ConsDatum :=
   let n := c.sortName
   let perSort := (consSorts c).flatMap fun N =>
-    let ks := ((c.gens N).filter (!c.isOpenGen ·)).map (Gen.toK c)
-    ks.map (.fn (n N)) ++ ks.map (.inj (n N)) ++
+    let fr := (c.gens N).filter (!c.isOpenGen ·)
+    let ks := fr.map (Gen.toK c)
+    let overlaps := (pairs fr).filterMap fun
+      | (.inj a, .inj b) => Id.run do
+        if c.le a b || c.le b a then return none
+        let lbs := c.lowerBounds a b
+        if lbs.isEmpty then return none
+        return some (.overlap (n N) (n a) (n b) (lbs.map n) [] false)
+      | _ => none
+    overlaps ++ ks.map (.fn (n N)) ++ ks.map (.inj (n N)) ++
       (pairs ks).flatMap fun (g, g') => [.dist (n N) g g' false, .dist (n N) g g' true]
   let triangles := c.subsorts.flatMap fun (a, b) =>
     (c.subsorts.filter (·.1 == b)).map fun (_, e) => (n a, n b, n e)
@@ -650,10 +662,41 @@ def premiseSources (G : List (String × List KP)) (d : ConsDatum) : Option (List
   let ws := d.premises.map fun φ => witness G (kp φ)
   if ws.all (·.isSome) then some (ws.filterMap (·.map (·.1))).eraseDups else none
 
+/-- Read every injection disjunct, in order, up to the written sorted bottom.
+An unrecognized disjunct rejects the whole sentence. -/
+private partial def injectionDisjuncts? (A : String) (p : KoreAML.P) : Option (List String) := do
+  let upper := KoreAML.Cons.sortP A
+  if p == KoreAML.sBot upper then return []
+  let (s, branch, rest) ← KoreAML.Print.asSOr? p
+  guard (s == upper)
+  let (v, .symbol (.sort name), body) ← KoreAML.Print.asSExists? branch | none
+  let D := (name.drop 4).toString
+  guard (name == "Sort" ++ D && body == ConsEntail.injAp D A (.evar v))
+  return D :: (← injectionDisjuncts? A rest)
+
+/-- Extract the sources from the closed, written coverage of A. Candidate generation alone
+does not certify it: the entire reconstructed coverage remains a checked premise. -/
+private def writtenCoverage? (A : String) (p : KoreAML.P) : Option (List String) := do
+  let (guards, eqn) ← KoreAML.Print.asImp? p
+  guard (guards == KoreAML.conjList [])
+  let (lhs, rhs) ← KoreAML.Print.asEqual? eqn
+  guard (rhs == KoreAML.inhOf (KoreAML.Cons.sortP A))
+  injectionDisjuncts? A lhs
+
+private def consCandidates (G : List (String × List KP)) (X : ConsIndex) (label : String) :
+    List ConsDatum :=
+  (X.getD label []).flatMap fun
+    | .overlap N A B lbs _ _ =>
+      ((G.lookup "spec").getD []).flatMap fun s =>
+        match writtenCoverage? A s.pat with
+        | some ds => [.overlap N A B lbs ds false, .overlap N A B lbs ds true]
+        | none => []
+    | d => [d]
+
 /-- The sources an item's datum reads, joined by `+`: a datum of `X` whose item is `it`, and whose
 premises family 1 all certifies. -/
 def consWitness (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) : Option String :=
-  (X.getD it.label []).findSome? fun d =>
+  (consCandidates G X it.label).findSome? fun d =>
     if d.item.pat == it.pat then (premiseSources G d).map ("+".intercalate ·) else none
 
 /-- **The constructor items' checker**: `it` is the item of a datum of `X` whose premises family 1

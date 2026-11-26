@@ -1,0 +1,108 @@
+import KcoreSpec.ConsComposite
+import KcoreSpec.Confined
+import KcoreSpec.TieUnion
+
+set_option autoImplicit false
+
+namespace KCore.ConsEntail
+
+open ML Faithful
+
+/-- Every disjunct injects from D into A. A common lower sort supplies a witness through B.
+For any other disjunct the certificate needs the actual apartness sentence at N. -/
+def overlapBranchPremises (N A B D : String) (lbs : List String) (swap : Bool) : List KoreAML.P :=
+  funPremises A (.inj D) ++ cohPremises D A N ++
+    (if D ∈ lbs then funPremises B (.inj D) ++ cohPremises D B N
+     else [if swap then distPrem N (.inj B) (.inj D) else distPrem N (.inj D) (.inj B)])
+
+/-- Coverage of A by the indicated injections, injectivity on B, and the premises for
+each written branch separately. The order of the coverage branches is the text's order. -/
+def overlapPremises (N A B : String) (lbs branches : List String) (swap : Bool) : List KoreAML.P :=
+  (KoreAML.Cons.noJunkItem A (branches.map .inj)).pat ::
+    (injPremises N (.inj B) ++ branches.flatMap fun D => overlapBranchPremises N A B D lbs swap)
+
+variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+
+/-- Recover a common preimage from equality of the two images, by eliminating the written
+coverage of A and transporting its witness across each applicable triangle. -/
+private theorem overlapWitness (hD : KoreAML.DefOK I) {N A B : String} {lbs branches : List String}
+    {swap : Bool} (h : ∀ φ ∈ overlapPremises N A B lbs branches swap, I ⊧ᴵ φ)
+    {x y : M} (hx : InS I A x) (hy : InS I B y)
+    (heq : ∀ m, GS I N (.inj A) [x] m ↔ GS I N (.inj B) [y] m) :
+    ∃ D ∈ lbs, ∃ z, InS I D z ∧ (∀ m, GS I A (.inj D) [z] m ↔ m = x) ∧
+      (∀ m, GS I B (.inj D) [z] m ↔ m = y) := by
+  obtain ⟨g, hg, args, hs, ha⟩ := noJunk_elim hD (h _ (.head _)) hx
+  obtain ⟨D, hDmem, rfl⟩ := List.mem_map.mp hg
+  cases hs with
+  | cons hz rest =>
+    cases rest
+    rename_i z
+    have hb := fun φ (hp : φ ∈ injPremises N (.inj B)) =>
+      h φ (.tail _ (List.mem_append_left _ hp))
+    have branch := fun φ (hp : φ ∈ overlapBranchPremises N A B D lbs swap) =>
+      h φ (.tail _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨D, hDmem, hp⟩)))
+    obtain ⟨x', _, hzx⟩ := injectionValue hD (B := A)
+      (fun φ hp => branch φ (List.mem_append_left _ (List.mem_append_left _ hp))) hz
+    obtain rfl := (hzx _).mp ha
+    have triangleA := triangleAt hD (B := A) (C := N)
+      (fun φ hp => branch φ (List.mem_append_left _ (List.mem_append_right _ hp))) hz
+    have direct (m : M) : GS I N (.inj D) [z] m ↔ GS I N (.inj B) [y] m := by
+      rw [triangleA]
+      simpa only [hzx, exists_eq_left] using heq m
+    have tailPrem := fun φ hp => branch φ (List.mem_append_right _ hp)
+    by_cases hd : D ∈ lbs
+    · simp only [hd, ↓reduceIte] at tailPrem
+      obtain ⟨b, hbs, hzb⟩ := injectionValue hD (B := B)
+        (fun φ hp => tailPrem φ (List.mem_append_left _ hp)) hz
+      have triangleB := triangleAt hD (B := B) (C := N)
+        (fun φ hp => tailPrem φ (List.mem_append_right _ hp)) hz
+      have same (m : M) : GS I N (.inj B) [b] m ↔ GS I N (.inj B) [y] m := by
+        simpa only [hzb, exists_eq_left] using (triangleB m).symm.trans (direct m)
+      have eqArgs := inj_at hD (injItem_entailed hD hb) rfl rfl (singletonSorted hbs) (singletonSorted hy) same
+      have : b = y := List.cons.inj eqArgs |>.1
+      exact ⟨D, hd, z, hz, hzx, this ▸ hzb⟩
+    · simp only [hd, ↓reduceIte] at tailPrem
+      obtain ⟨n, hn, hyn⟩ := injectionValue hD (B := N)
+        (fun φ hp => hb φ (List.mem_append_left _ hp)) hy
+      have hitB := (hyn n).mpr rfl
+      have hitD := (direct n).mpr hitB
+      have apart := tailPrem _ (.head _)
+      cases swap with
+      | false => exact False.elim (dist_of_prem hD apart rfl rfl (singletonSorted hz) (singletonSorted hy) hn ⟨hitD, hitB⟩)
+      | true => exact False.elim (dist_of_prem hD apart rfl rfl (singletonSorted hy) (singletonSorted hz) hn ⟨hitB, hitD⟩)
+
+/-- The common-lower-bound item follows from the written coverage, triangles, injectivity
+and branch apartness in every model of definedness. -/
+theorem overlap_entailed (hD : KoreAML.DefOK I) {N A B : String} {lbs branches : List String}
+    {swap : Bool} (h : ∀ φ ∈ overlapPremises N A B lbs branches swap, I ⊧ᴵ φ) :
+    I ⊧ᴵ (distLbItem N A B lbs).pat := by
+  intro e m
+  unfold distLbItem
+  dsimp only
+  apply guarded_intro
+  intro guards
+  rw [interpret_impl]
+  intro eqn
+  have hx := (inS_iff e).mp ((KoreAML.interp_member hD).mp (guards _ (.head _)))
+  have hy := (inS_iff e).mp ((KoreAML.interp_member hD).mp (guards _ (.tail _ (.head _))))
+  have eqs := (KoreAML.interp_equal hD).mp eqn
+  change ∀ a, (injAp A N (.evar ⟨1⟩)).interpret I e a ↔ (injAp B N (.evar ⟨2⟩)).interpret I e a at eqs
+  simp only [interp_injAp, KoreAML.interp_evar, exists_eq_left] at eqs
+  obtain ⟨D, hd, z, hz, hzx, hzy⟩ := overlapWitness hD h hx hy eqs
+  apply KoreAML.TieUnion.interp_disjList.mpr
+  refine ⟨_, List.mem_map_of_mem hd, KoreAML.interp_sExists.mpr ⟨z, ?_, ?_⟩⟩
+  · rw [KoreAML.interp_member hD]
+    simp only [Function.update_same]
+    exact (inS_iff _).mpr hz
+  · rw [interpret_conj]
+    constructor
+    · apply (KoreAML.interp_equal hD).mpr
+      intro a
+      change _ ↔ (injAp D A (.evar ⟨3⟩)).interpret I _ a
+      simpa [interp_injAp, KoreAML.interp_evar, Function.update] using (hzx a).symm
+    · apply (KoreAML.interp_equal hD).mpr
+      intro a
+      change _ ↔ (injAp D B (.evar ⟨3⟩)).interpret I _ a
+      simpa [interp_injAp, KoreAML.interp_evar, Function.update] using (hzy a).symm
+
+end KCore.ConsEntail
