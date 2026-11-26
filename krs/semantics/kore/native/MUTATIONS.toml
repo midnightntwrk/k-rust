@@ -91,6 +91,10 @@
 #     units are dropped, and a Set's or a Map's operands are listed in SCHEMA 2.3's order, a List's as
 #     written; no repeat is merged (kk:t34-collection-values [ruling.kore] (2)(b),
 #     kk:t35-set-concat-overlap; kore.k section 13)
+#   readings: a hypothesis kk:<entry>#<reading> in $READINGS assumes that reading of the entry's
+#     open point: the run takes it there and does not fork on it; a point no hypothesis names
+#     forks as in the strict run, and no hypothesis gives the strict answer (kore.k section 14;
+#     README.md, "The interface", (a), (b) and (d); DD-S1)
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -718,3 +722,25 @@ misunderstanding = "a fork whose readings all end in no model answers the interi
   file = "kore.k"
   find = "rule noModelKept(Id, .List) => noModelEndAt(Id)"
   replace = "rule noModelKept(_, .List) => noModelEnd"
+
+# --- readings (DD-S1) ----------------------------------------------------------------------
+
+[[mutation]]
+id = "dd-assume-ignored"
+misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 forks as the strict run does and c12's text ends open(kk:t03-applied-rule-blocks) under it (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks and c76-dd-t03-rhs-not-block kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)'''
+  replace = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns)) => hypsMap(.List, .Map)'''
+
+[[mutation]]
+id = "dd-assume-t03-swapped"
+misunderstanding = "kk:t03-applied-rule-blocks's two readings are swapped: applied-blocks fixes the rule as tried and failed, and undefined-rhs-does-not-block as applied (against t03's [[reading]]s: under applied-blocks whether a rule applies is decided by its left side and requires, so it applies and blocks). native/controls/c75-dd-t03-applied-blocks and c76-dd-t03-rhs-not-block kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => true requires T ==String hypAppliedBlocks()'''
+  replace = '''rule hypReading(T) => false requires T ==String hypAppliedBlocks()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hypReading(T) => false requires T ==String hypRhsNoBlock()'''
+  replace = '''rule hypReading(T) => true requires T ==String hypRhsNoBlock()'''

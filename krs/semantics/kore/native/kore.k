@@ -1,9 +1,9 @@
 // kore.k: KORE in K, read natively. Module KORE-NATIVE, over KORE's grammar (kore-syntax.k).
 //
-// The program is the real KORE text of a case, with no encoder. Three inputs:
+// The program is the real KORE text of a case, with no encoder. Four inputs:
 //   $DEF    the text, a KoreDefinition;
 //   $PGM    the start pattern, a KorePattern;
-//   $MODULE the name of the module whose theory is read, a KoreId.
+//   $MODULE the name of the module whose theory is read, a KoreId; $READINGS the hypotheses, a KorePattern (section 14).
 //
 // This is the reader (WAVE0-PLAN lanes L2 and L2b): the validity of the whole text, every module
 // in its own scope, as far as the catalogue rules it; the theory of $MODULE, its module scope and
@@ -63,7 +63,7 @@ module KORE-NATIVE
       <stated> .List </stated>   // the other axioms, stated, not executed: stated(..)
       <missing> .Set </missing>  // the module names in $MODULE's scope that no module of the text has
       <attrs> .Map </attrs>      // symbol or sort name |-> its attributes, a List of KoreApp
-      <answer> .K </answer>
+      <answer> .K </answer> <readings> $READINGS:KorePattern </readings>   // the hypotheses, never rewritten (section 14)
     </kore>
 
   // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
@@ -161,7 +161,7 @@ module KORE-NATIVE
 
   rule <k> start(_:KoreAttrs Ms:KoreModules, P:KorePattern, M:KoreId)
         => namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M) </k>
-       <start> _ => P </start>
+       <start> _ => P </start> <readings> H:KorePattern </readings> requires readingsCheck(H) ==K rdPass   // else section 14's refusal
 
   rule <k> namesChecked(true, _, _) => .K </k>
        <answer> _ => refused(duplicateDeclaration()) </answer>
@@ -1816,10 +1816,10 @@ module KORE-NATIVE
 
   rule <k> prepared(stopWith(A:Answer), _) => .K </k>
        <answer> _ => A </answer>
-  rule <k> prepared(ready(Rs), P:KorePattern) => begin(ctxOf(St, At, Sy), Rs, .Map, P) ... </k>
+  rule <k> prepared(ready(Rs), P:KorePattern) => begin(ctxOf(St, At, Sy), Rs, readingsMap(H), P) ... </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
-       <stated> St </stated>
+       <stated> St </stated> <readings> H:KorePattern </readings>
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
@@ -4281,5 +4281,88 @@ module KORE-NATIVE
   rule canonFinalsCons(canonStop(T), opsOk(_)) => opsStop(T)
   rule canonFinalsCons(canonOk(_), opsStop(T)) => opsStop(T)
   rule canonFinalsCons(canonStop(T1), opsStop(T2)) => opsStop(lesserTicket(T1, T2))
+
+  // ================================================================ 14. readings: the hypotheses an end is taken under (DD-S1)
+  //
+  // The fourth input, $READINGS, is a set of named hypotheses, each kk:<entry>#<reading>: the
+  // reading named of the entry's open point is assumed. It is written as a KORE pattern,
+  // readings{}("kk:..", ..), one string literal per hypothesis, so the KorePattern parser reads it,
+  // and it sits in the cell <readings>, which no rule rewrites: the final configuration carries the
+  // hypotheses its end was taken under. readings{}() is the empty set, the strict run.
+  // A hypothesis fixes its point's parameter (section 8) before the step begins (prepared): the
+  // guards that fork where a parameter is not yet fixed take that reading instead, so a fixed
+  // parameter never forks, and a parameter no hypothesis fixes forks as before. With no hypothesis
+  // the readings start empty, as before $READINGS, and every answer is the one the strict run gives.
+  // kore.k never holds which reading is a default (NORTH-STAR): it computes what the written text
+  // gives under the readings it is handed.
+  // Slice 1 reads kk:t03-applied-rule-blocks's two readings alone, which fix pBlocks:
+  // applied-blocks true, undefined-rhs-does-not-block false (section 8). A hypothesis is compared
+  // with these by whole-value String equality; nothing reads inside it.
+  // An input kore.k does not read is never ignored: before the text is read (start), the run is
+  // refused by a ticket, and no step runs.
+  //   KK-READINGS-UNREAD: a hypothesis that is not one of the readings read here (another entry, a
+  //     reading of no entry, a spelling with an escape), or a $READINGS of another form;
+  //   KK-READINGS-INADMISSIBLE: two readings of one open point (at most one per point).
+  // native/tools/expect.ts writes $READINGS from native/READINGS.toml and refuses both before any
+  // run, so no document of the flow reaches these two tickets (README.md, "The interface", (b)).
+  syntax String ::= ticketReadingsUnread()       [function, total, symbol(ticketReadingsUnread)]
+                  | ticketReadingsInadmissible() [function, total, symbol(ticketReadingsInadmissible)]
+  rule ticketReadingsUnread()       => "KK-READINGS-UNREAD"
+  rule ticketReadingsInadmissible() => "KK-READINGS-INADMISSIBLE"
+
+  // The hypotheses read, whole.
+  syntax String ::= hypAppliedBlocks() [function, total, symbol(hypAppliedBlocks)]
+                  | hypRhsNoBlock()    [function, total, symbol(hypRhsNoBlock)]
+  rule hypAppliedBlocks() => "kk:t03-applied-rule-blocks#applied-blocks"
+  rule hypRhsNoBlock()    => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
+  syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
+  rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
+  // The parameter a hypothesis read fixes, and its reading.
+  syntax Param ::= hypParam(String) [function, symbol(hypParam)]
+  syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
+  rule hypParam(T) => pBlocks requires T ==String hypAppliedBlocks()
+  rule hypParam(T) => pBlocks requires T ==String hypRhsNoBlock()
+  rule hypReading(T) => true requires T ==String hypAppliedBlocks()
+  rule hypReading(T) => false requires T ==String hypRhsNoBlock()
+
+  // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
+  // hypothesis is told first, so that a clash is only looked for among readings read; either is
+  // decided over the whole list, whatever its order.
+  syntax RdCheck ::= "rdPass"       [symbol(rdPass)]
+                   | rdStop(String) [symbol(rdStop)]
+  syntax RdCheck ::= readingsCheck(KorePattern) [function, total, symbol(readingsCheck)]
+                   | hypsCheck(Bool, List)      [function, total, symbol(hypsCheck)]
+  syntax Bool ::= hypsUnread(List)          [function, total, symbol(hypsUnread)]
+                | hypsClash(List, Map)      [function, symbol(hypsClash)]
+                | hypClashAt(String, List, Map) [function, symbol(hypClashAt)]
+  rule readingsCheck(`kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsCheck(hypsUnread(patList(Ps)), patList(Ps))
+    requires F ==K #token("readings", "KoreId")
+  rule readingsCheck(_) => rdStop(ticketReadingsUnread()) [owise]
+  rule hypsCheck(true, _) => rdStop(ticketReadingsUnread())
+  rule hypsCheck(false, L) => #if hypsClash(L, .Map) #then rdStop(ticketReadingsInadmissible()) #else rdPass #fi
+  rule hypsUnread(.List) => false
+  rule hypsUnread(ListItem(S:KoreString) L) => notBool hypRead(unquote(kstring(S))) orBool hypsUnread(L)
+  rule hypsUnread(ListItem(_) _) => true [owise]
+  // Over readings read only (hypsCheck): a second reading of a parameter already fixed otherwise.
+  rule hypsClash(.List, _) => false
+  rule hypsClash(ListItem(S:KoreString) L, Sg) => hypClashAt(unquote(kstring(S)), L, Sg)
+  rule hypClashAt(T, _, Sg) => true
+    requires hypParam(T) in_keys(Sg) andBool (Sg[hypParam(T)] orDefault 0) =/=K hypReading(T)
+  rule hypClashAt(T, L, Sg) => hypsClash(L, Sg[hypParam(T) <- hypReading(T)]) [owise]
+
+  rule <k> start(_:KoreDefinition, _:KorePattern, _:KoreId) => rdStopped(readingsCheck(H)) </k>
+       <readings> H:KorePattern </readings>
+    requires readingsCheck(H) =/=K rdPass
+  syntax KItem ::= rdStopped(RdCheck) [symbol(rdStopped)]
+  rule <k> rdStopped(rdStop(T)) => .K </k>
+       <answer> _ => unsupported(T) </answer>
+
+  // The readings the step begins with (prepared), from hypotheses that passed the check: each
+  // fixes its parameter (withParam, section 8).
+  syntax Map ::= readingsMap(KorePattern) [function, symbol(readingsMap)]
+               | hypsMap(List, Map)       [function, symbol(hypsMap)]
+  rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)
+  rule hypsMap(.List, Sg) => Sg
+  rule hypsMap(ListItem(S:KoreString) L, Sg) => hypsMap(L, withParam(Sg, hypParam(unquote(kstring(S))), hypReading(unquote(kstring(S)))))
 
 endmodule

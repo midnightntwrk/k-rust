@@ -224,3 +224,22 @@ family = "KK-EQ"
 construct = "no model by no one settled id"
 function = "ticketNoModel"
 prose = "No model at an application the run evaluates where no settled entry kore.k reads names it: a tie of apart values, a right side of two apart values, no value beside a one-value fact, kk:t214-eq-nonexec-owise's outside-order (noModelAnswer). Since NOMODEL also a fork whose readings all end in no model where their ids differ or some reading's no model is named by no settled id (keptEnd, noModelKept; k-rust-a8's ruling (a), 2026-11-25); where every reading names the one settled id, the end is nomodel of it. Waits on an entry that states nomodel there (Q1), and on a no-model answer that carries a set of ids (the ruling's (b))."
+
+# DD-S1: the input $READINGS (kore.k section 14). Each is answered before the text is read, and no
+# step runs. native/tools/expect.ts refuses both inputs before any run, so no document of the flow
+# reaches them in kore.k; KK-READINGS-INADMISSIBLE is also the end c79-dd-t03-inadmissible states,
+# which expect.ts refuses (no document).
+
+[[ticket]]
+ticket = "KK-READINGS-UNREAD"
+family = "KK-READINGS"
+construct = "hypothesis not read"
+function = "ticketReadingsUnread"
+prose = "A hypothesis in $READINGS that is none of the readings kore.k reads (slice 1: kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block, compared whole), or a $READINGS that is not readings{}(..) of string literals (readingsCheck). Never passed and ignored. expect.ts refuses such a hypothesis earlier, as unknown (native/READINGS.toml)."
+
+[[ticket]]
+ticket = "KK-READINGS-INADMISSIBLE"
+family = "KK-READINGS"
+construct = "two readings of one open point"
+function = "ticketReadingsInadmissible"
+prose = "Two hypotheses in $READINGS of one open point: an assignment holds at most one reading per point (a8 with KCore, 2026-11-27), so the input is refused, not run (readingsCheck, hypsClash). expect.ts refuses such a set first, by native/READINGS.toml's `point` column."

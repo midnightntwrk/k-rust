@@ -1,15 +1,17 @@
 // reference-k-kore-k: the reference leg of the native kore.k (FLOW.toml, `[[implementation]]`
 // `reference-k-kore-k`): kore.k kompiled by reference K, the Java frontend on the Haskell backend
-// (reference-k.pin), run on a program's three inputs, and its answer cell read back through the
+// (reference-k.pin), run on a program's four inputs, and its answer cell read back through the
 // k-rust napi binding.
 //
 //   bun adapters/reference-k-kore-k.mts      (kink runs it in native/, one request on stdin)
 //
 // kink-implementation/5, `given = "inputs"`: the request's `inputs` are DEF (a KoreDefinition),
-// PGM (a KorePattern) and MODULE (a KoreId), each `{"$text": ..}`. The adapter writes them to
-// files of a temporary directory and runs reference
+// PGM (a KorePattern), MODULE (a KoreId) and READINGS (a KorePattern, the hypotheses, kore.k
+// section 14), each `{"$text": ..}`. The adapter writes them to files of a temporary directory and
+// runs reference
 //   krun -d <kompiled> --output kore --depth 100000 -cNAME=<text> -pNAME=<GLR parser of its sort>
-// for each of the three. A value whose `-cNAME=` argument would pass Linux's single-argument bound
+// for each of the four; PGM and READINGS share the KorePattern parser, linked once. A value whose
+// `-cNAME=` argument would pass Linux's single-argument bound
 // (MAX_ARG_STRLEN, 128 KiB) goes by path instead: `-cNAME=<file>` with `-pNAME=` a wrapper that
 // runs the same GLR parser on the file the value names, written here into the temporary directory
 // so that its text is part of this file.
@@ -93,7 +95,9 @@ const FALLBACK_VIRTUAL_KIB = 25165824;
 const MAX_ARG_STRLEN = 131072; // bytes of one argument, its terminating NUL included
 const KOMPILE = "kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled";
 const PARSER = (sort: string) => `kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s ${sort} parser`;
-const VARIABLES: [string, string][] = [["DEF", "KoreDefinition"], ["PGM", "KorePattern"], ["MODULE", "KoreId"]];
+const VARIABLES: [string, string][] = [["DEF", "KoreDefinition"], ["PGM", "KorePattern"], ["MODULE", "KoreId"], ["READINGS", "KorePattern"]];
+// The sorts of the variables, each once: one parser row (kompiled.toml) and one link per sort.
+const SORTS: string[] = [...new Set(VARIABLES.map(([, sort]) => sort))];
 
 // The symbol names one compilation of kore.k declares and the other does not, each with the side
 // that declares it and why (README, "Symbol identity"). None may be applied by an output: an
@@ -121,7 +125,7 @@ const ONE_SIDED: { name: string; side: "reference" | "krust"; reason: string }[]
     reason:
       "the box of krust's private module K-RUST-CONFIGURATION-VALUES (crates/k-rust/src/definition/configuration_value.rs:15-17, " +
       "module() :20-52), which krust adds to a definition whose configuration reads a $VAR " +
-      "(crates/k-rust/src/definition/configuration.rs:286-316); kore.k's reads $DEF, $PGM and $MODULE",
+      "(crates/k-rust/src/definition/configuration.rs:286-316); kore.k's reads $DEF, $PGM, $MODULE and $READINGS",
   },
   {
     name: "Lbl'Hash'unboxKConfigValue",
@@ -196,7 +200,7 @@ function setup(): Setup {
   if (fs.readFileSync(versionFile, "utf8").trim() !== pin.version) fail(2, `${versionFile} is not version ${pin.version}`);
   const root = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", pin.pin);
   const kompiled = path.join(cacheEntry(root, KOMPILE), "kompiled");
-  const parsers = new Map(VARIABLES.map(([, sort]) => [sort, path.join(cacheEntry(root, PARSER(sort)), "parser")]));
+  const parsers = new Map(SORTS.map((sort) => [sort, path.join(cacheEntry(root, PARSER(sort)), "parser")]));
   const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
   const storeBin = path.join(pin.store, "bin");
   return { binding, krust, krun: path.join(storeBin, "krun"), storeBin, kompiled, parsers };
@@ -358,12 +362,12 @@ function respond(stdin: string): unknown {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-kore-k-"));
   try {
     fs.mkdirSync(path.join(dir, "parsers"));
+    for (const sort of SORTS) fs.symlinkSync(s.parsers.get(sort) as string, path.join(dir, `parsers/${sort}`));
     const args = ["-d", s.kompiled, "--output", "kore", "--depth", String(DEPTH)];
     const routes: Record<string, string> = {};
     for (const [name, sort] of VARIABLES) {
       const text = inputs.get(name) as string;
       const parser = `parsers/${sort}`;
-      fs.symlinkSync(s.parsers.get(sort) as string, path.join(dir, parser));
       const inline = `-c${name}=${text}`;
       if (process.env.REFERENCE_K_KORE_K_BY_PATH !== "1" && Buffer.byteLength(inline) + 1 <= MAX_ARG_STRLEN) {
         args.push(inline, `-p${name}=${parser}`);
