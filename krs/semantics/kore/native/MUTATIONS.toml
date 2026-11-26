@@ -5,6 +5,9 @@
 # flow"): every mutation is killed by a program of FLOW.toml, or is
 # marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
 # with `[premise: NAME, ...]`: the rulings kore.k reads (README.md) that the mutation breaks.
+# native/PREMISES.toml is authoritative for the premise list and each mutation's premises
+# (checked by native/tools/premises.ts); the prose `[premise: ...]` tags are commentary, unchecked,
+# and go at the next native re-record (a8's ruling, 2026-11-27).
 #
 #   validity: a text that fails a validity condition of kore-syntax.md:299-331 is no valid KORE
 #     definition and is refused, naming the entry that rules the condition: kk:t412 (pattern 1a,
