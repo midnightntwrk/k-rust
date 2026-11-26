@@ -6,30 +6,33 @@
 //! their key, so every kore.k change renames them) and read by kink's production readers only:
 //! the protocol (`read_answer`), the K flow's own vocabulary (`read_answer`, `read_refusal_of`,
 //! `judge_answer_refusals`), the cell reader (`EndMatcher::read_cell`) and the reason reader
-//! (`KEnds::reason_reading`, `EndMatcher::read_reason`). From each reading it derives:
-//! - `cell_kore`: the answer cell's content in its normal form (`EndMatcher::normal_form`), every
-//!   collection of kore.k's signature in k-rust-kore's one form (`canonical::order_collections`
-//!   under `CollectionLaws::of` the compiled definition), printed by k-rust-kore's compact
-//!   printer;
-//! - `cell_k`: `cell_kore` converted to KAST and printed by k-rust's KAST printer, which must read
-//!   back to the same content;
-//! - for a rejected answer, the declared end and `reason_kore` (the reason's normal form, printed
-//!   alike), and kink's canonical refused document;
+//! (`KEnds::reason_reading`, `EndMatcher::read_reason`). The answer cell's content must be
+//! exactly `kseq(inj{SortAnswer, SortKItem}(t), dotk)`; from its Answer term `t` it derives:
+//! - the answer value in k-rust's one canonical form (`k_rust::canonical_term::TermCanonicalizer`,
+//!   the function behind the binding's `canonicalTerm`), from one canonicalization of `t`:
+//!   `cell_text`, the canonical KAST term printed by k-rust's KAST printer (the comparison key,
+//!   the bytes of `canonicalTerm`'s `text`), and `cell_kore`, the canonical KORE pattern printed
+//!   by k-rust-kore's compact printer;
+//! - for a rejected answer, the declared end and `reason_kore` (the reason's normal form, its
+//!   collections ordered, printed alike), and kink's canonical refused document;
 //! - `answer`: the answer in SCHEMA 2.3's end vocabulary, each final as object KORE (its yield
 //!   through kore.k's program grammar, parsed and printed by k-rust-kore), which the $PGM encoding
 //!   of the yield must give back.
 //!
-//! It also checks each case against its case document's expected cell (the ruled end), the
-//! readings pairwise (kink's match agrees with `cell_kore` equality), and, for the cases marked
-//! `run`, `cell_kore` against the answer cell of a run of kore.k on k-rust's backend.
+//! It also checks that the canonical pattern is `t` with only its collections ordered, each case
+//! against its case document's expected cell (the ruled end), the key in both directions (one
+//! Set written in several orders and padded with its unit has one key; across the cases, equal
+//! keys, equal patterns and kink's match agree), and, for the cases marked `run`, the key against
+//! the answer cell of a run of kore.k on k-rust's backend.
 //!
 //! The goldens are pinned to the kore.k key `kompiled.toml` names `current`. Under
 //! `KINK_K9_RECUT=1` the same test writes them instead of comparing ([`RECUT`]); nothing else
 //! writes them.
 
 mod kink_tier {
+    use k_rust::canonical_term::TermCanonicalizer;
     use k_rust::kast::{
-        Label,
+        Label, Term,
         convert::{Converter, sort_hooks},
         parser::parse_sort,
         printer::Printer as KastPrinter,
@@ -39,7 +42,7 @@ mod kink_tier {
         initial_configuration::{ConfigurationAssembler, ProgramGrammar},
     };
     use k_rust::kore::{
-        ast::{Definition, Pattern, Sentence, Sort as KoreSort},
+        ast::{Definition, Pattern, Sentence, Sort as KoreSort, Symbol},
         canonical::{CollectionLaws, order_collections},
         parser::{parse_definition, parse_pattern},
         printer::Printer as KorePrinter,
@@ -54,7 +57,7 @@ mod kink_tier {
     use kink_flow::{FlowManifest, ImplementationSection, RefusalJudged, Vocabulary, admit_spec};
     use krs_unparse::{Mode, Options, Unparser};
     use serde_json::{Value, json};
-    use std::collections::{BTreeMap, HashMap};
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
     use std::path::{Path, PathBuf};
     use std::time::Instant;
 
@@ -64,6 +67,9 @@ mod kink_tier {
     const RECUT_VAR: &str = "KINK_K9_RECUT";
     const FORMAT: &str = "kink-k9-answer/1";
     const CUT_FORMAT: &str = "kink-k9-cut/1";
+    /// The case whose Set of two ids is written again in other orders and padded with the Set's
+    /// unit, to show that one Set has one key however it is written.
+    const PERMUTED: &str = "open-two";
 
     fn fixtures() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/answers-k9")
@@ -285,10 +291,11 @@ mod kink_tier {
     }
 
     /// What the test reads kore.k's patterns with: kink's readers over the admitted
-    /// specification, and k-rust's printers and encoders over its compile.
+    /// specification, and k-rust's canonical form, printers and encoders over its compile.
     struct Readers<'s> {
         matcher: EndMatcher,
         laws: CollectionLaws,
+        canonicalizer: TermCanonicalizer,
         /// The hook of each symbol of the compiled definition that has one.
         symbol_hooks: HashMap<String, String>,
         sort_hooks: HashMap<String, String>,
@@ -300,9 +307,22 @@ mod kink_tier {
         cell: String,
     }
 
+    /// An answer value in k-rust's one canonical form, from one canonicalization: the KORE
+    /// pattern and the KAST term `TermCanonicalizer::canonical` returns, and their prints.
+    #[derive(Clone)]
+    struct Canonical {
+        pattern: Pattern,
+        term: Term,
+        /// `cell_text`: the term by k-rust's KAST printer, the bytes of `canonicalTerm`'s `text`.
+        text: String,
+        /// `cell_kore`: the pattern by k-rust-kore's compact printer.
+        kore: String,
+    }
+
     impl Readers<'_> {
-        /// `term` in its normal form with every collection in k-rust-kore's one form.
-        fn canonical(&mut self, term: &Pattern) -> Pattern {
+        /// `term` in kink's normal form with every collection in k-rust-kore's one form: what
+        /// kink's match compares a cell's content as.
+        fn normal_ordered(&mut self, term: &Pattern) -> Pattern {
             let mut normal = self
                 .matcher
                 .normal_form(term)
@@ -320,17 +340,66 @@ mod kink_tier {
             }
         }
 
-        /// The canonical content of a cell reading ([`EndMatcher::read_cell`]).
-        fn cell_of(&mut self, reading: &LoweredPattern, what: &str) -> Pattern {
-            let content = self.content(&reading.target, what).clone();
-            self.canonical(&content)
-        }
-
         fn read_cell(&mut self, text: &str, what: &str) -> LoweredPattern {
             let cell = self.cell.clone();
             self.matcher
                 .read_cell(&cell, text)
                 .unwrap_or_else(|why| panic!("{what}: does not read as <{cell}>: {why}"))
+        }
+
+        /// `term`, a KAST term of the main module, in k-rust's one canonical form.
+        fn canonical_kast(&self, term: &Term, what: &str) -> Canonical {
+            let (pattern, term) = self
+                .canonicalizer
+                .canonical(self.grammar.resolved(), &self.main_module, term)
+                .unwrap_or_else(|error| panic!("{what}: no canonical form: {error}"));
+            let text = KastPrinter::new()
+                .try_print_term(&term)
+                .unwrap_or_else(|error| panic!("{what}: the KAST printer refuses it: {error:?}"));
+            Canonical {
+                kore: print(&pattern),
+                pattern,
+                term,
+                text,
+            }
+        }
+
+        /// `answer`, an Answer term as KORE, in k-rust's one canonical form: its KAST term
+        /// (`Converter`, which writes no injection) canonicalized.
+        fn canonical(&self, answer: &Pattern, what: &str) -> Canonical {
+            let term = Converter::new(&self.sort_hooks)
+                .convert(answer)
+                .unwrap_or_else(|error| panic!("{what}: no KAST conversion: {error}"));
+            self.canonical_kast(&term, what)
+        }
+
+        /// The canonical answer of a cell reading ([`EndMatcher::read_cell`]), whose content
+        /// must be exactly `kseq(inj{SortAnswer, SortKItem}(t), dotk)` ([`answer_term`]).
+        /// Checked: the canonical pattern is `t` with only its collections ordered, and kink's
+        /// normal form of the whole content, its collections ordered, is that cell around the
+        /// same pattern (so what kink's match compares is what the key states).
+        fn answer_of(&mut self, reading: &LoweredPattern, what: &str) -> Canonical {
+            let content = self.content(&reading.target, what).clone();
+            let answer = answer_term(&content, what);
+            let canonical = self.canonical(answer, what);
+            let mut ordered = answer.clone();
+            order_collections(&mut ordered, &self.laws);
+            assert!(
+                ordered == canonical.pattern,
+                "{what}: TermCanonicalizer's pattern is not the cell's Answer term with its \
+                 collections ordered: {} against {}",
+                canonical.kore,
+                print(&ordered)
+            );
+            let normal = self.normal_ordered(&content);
+            assert!(
+                *answer_term(&normal, &format!("{what}: normal form")) == canonical.pattern,
+                "{what}: kink's normal form of the cell holds another answer than the canonical \
+                 one: {} against {}",
+                print(&normal),
+                canonical.kore
+            );
+            canonical
         }
 
         /// `pattern` as K text by k-rust's KAST printer, through its KAST conversion.
@@ -403,6 +472,32 @@ mod kink_tier {
                 _ => panic!("not a SET: {pattern}"),
             }
         }
+
+        /// The KAST term of the one symbol of the compiled definition hooked `hook`, a constant.
+        fn hooked_constant(&self, hook: &str) -> Term {
+            let mut names = self
+                .symbol_hooks
+                .iter()
+                .filter(|(_, hooked)| hooked.as_str() == hook)
+                .map(|(name, _)| name.clone())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                names.len(),
+                1,
+                "the compiled definition has {} symbols hooked {hook}: {names:?}",
+                names.len()
+            );
+            let constant = Pattern::Application {
+                symbol: Symbol {
+                    name: names.pop().expect("one symbol"),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            };
+            Converter::new(&self.sort_hooks)
+                .convert(&constant)
+                .unwrap_or_else(|error| panic!("{hook}: no KAST conversion: {error}"))
+        }
     }
 
     /// `inj{From, To}(term)` as (From, term).
@@ -420,24 +515,58 @@ mod kink_tier {
         }
     }
 
-    /// The Answer term of a cell content `kseq(inj{SortAnswer, SortKItem}(answer), dotk)`, and
-    /// the constructor it applies, checked to be `constructor`; its arguments.
-    fn answer_arguments<'p>(content: &'p Pattern, constructor: &str, what: &str) -> &'p [Pattern] {
-        let item = match content {
-            Pattern::Application { symbol, arguments } if symbol.name == "kseq" => {
+    fn sort(name: &str) -> KoreSort {
+        KoreSort::Application {
+            name: name.to_owned(),
+            arguments: Vec::new(),
+        }
+    }
+
+    /// The Answer term `t` of a cell content that is exactly
+    /// `kseq{}(inj{SortAnswer{}, SortKItem{}}(t), dotk{}())`: a K sequence of one item, that item
+    /// an Answer injected into KItem. Anything else fails, naming `what`. This is what licenses
+    /// taking the answer value out of the cell: the cell then states `t` and nothing else.
+    fn answer_term<'p>(content: &'p Pattern, what: &str) -> &'p Pattern {
+        let one = match content {
+            Pattern::Application { symbol, arguments }
+                if symbol.name == "kseq" && symbol.sort_parameters.is_empty() =>
+            {
                 match arguments.as_slice() {
-                    [item, Pattern::Application { symbol, arguments }]
-                        if symbol.name == "dotk" && arguments.is_empty() =>
+                    [
+                        Pattern::Application {
+                            symbol: inj,
+                            arguments: injected,
+                        },
+                        Pattern::Application {
+                            symbol: dotk,
+                            arguments: rest,
+                        },
+                    ] if inj.name == "inj"
+                        && inj.sort_parameters == [sort("SortAnswer"), sort("SortKItem")]
+                        && dotk.name == "dotk"
+                        && dotk.sort_parameters.is_empty()
+                        && rest.is_empty() =>
                     {
-                        item
+                        match injected.as_slice() {
+                            [answer] => Some(answer),
+                            _ => None,
+                        }
                     }
-                    _ => panic!("{what}: the content is no one-item K sequence: {content}"),
+                    _ => None,
                 }
             }
-            _ => panic!("{what}: the content is no K sequence: {content}"),
+            _ => None,
         };
-        let (_, answer) =
-            injection(item).unwrap_or_else(|| panic!("{what}: the item is no injection: {item}"));
+        one.unwrap_or_else(|| {
+            panic!(
+                "{what}: the answer cell's content is not exactly \
+                 kseq(inj{{SortAnswer, SortKItem}}(t), dotk): {content}"
+            )
+        })
+    }
+
+    /// The arguments of `answer`, an Answer term, checked to apply `constructor`.
+    fn answer_arguments<'p>(answer: &'p Pattern, constructor: &str, what: &str) -> &'p [Pattern] {
         let label = encode_kore_label(&Label::new(constructor)).name;
         match answer {
             Pattern::Application { symbol, arguments } if symbol.name == label => arguments,
@@ -448,12 +577,8 @@ mod kink_tier {
     /// The value of a String domain value, possibly injected.
     fn string_value(pattern: &Pattern, what: &str) -> String {
         let value = injection(pattern).map_or(pattern, |(_, term)| term);
-        let string_sort = KoreSort::Application {
-            name: "SortString".to_owned(),
-            arguments: Vec::new(),
-        };
         match value {
-            Pattern::DomainValue { sort, value } if *sort == string_sort => value
+            Pattern::DomainValue { sort: at, value } if *at == sort("SortString") => value
                 .as_utf8()
                 .unwrap_or_else(|error| panic!("{what}: a String that is no UTF-8: {error}"))
                 .to_owned(),
@@ -470,7 +595,8 @@ mod kink_tier {
         /// The reading the distinctness table matches: the record's cell, or for a rejected
         /// record its case document's.
         reading: LoweredPattern,
-        cell: Pattern,
+        /// The canonical answer of `reading`.
+        answer: Canonical,
         /// For a rejected record: its `refused` as written, its canonical document, and its
         /// declared end and reason's normal form.
         refusal: Option<(Value, Value, String, Pattern)>,
@@ -495,6 +621,21 @@ mod kink_tier {
         let cases = cases();
         let dir = fixtures();
         let writing = recut();
+        // Fail, never skip: a test of no case, of no answer outside the records, or of no run
+        // would pass on nothing.
+        assert!(!cases.cases.is_empty(), "cases.toml names no [[case]]");
+        assert!(
+            !cases.protocol_cases.is_empty(),
+            "cases.toml names no [[protocol_case]]"
+        );
+        assert!(
+            cases.cases.iter().any(|case| case.run),
+            "cases.toml marks no case `run`"
+        );
+        assert!(
+            cases.cases.iter().any(|case| case.name == PERMUTED),
+            "cases.toml has no case `{PERMUTED}`, whose Set the key is checked on"
+        );
         // The key first: a moved kore.k fails here, before any admission.
         let key = current_key(&cases.kompiled);
         let cut_path = dir.join("cut.json");
@@ -514,6 +655,47 @@ mod kink_tier {
                 "the K9 fixtures were cut at kore.k key {} but kompiled.toml's current key is \
                  {key}: recut them with `{RECUT}` and review the goldens' diff",
                 pinned["kore_k_key"]
+            );
+            // cut.json and cases.toml name one set of record cases, and the directory holds
+            // exactly the goldens of cases.toml's cases.
+            let pinned_cases = pinned["records"]
+                .as_object()
+                .expect("cut.json's `records` is an object")
+                .keys()
+                .map(String::as_str)
+                .collect::<BTreeSet<_>>();
+            let named = cases
+                .cases
+                .iter()
+                .map(|case| case.name.as_str())
+                .collect::<BTreeSet<_>>();
+            assert!(
+                pinned_cases == named,
+                "cut.json was cut for the cases {pinned_cases:?} but cases.toml names {named:?}: \
+                 recut with `{RECUT}`"
+            );
+            let mut on_disk = std::fs::read_dir(&dir)
+                .expect("the fixture directory is readable")
+                .map(|entry| {
+                    entry
+                        .expect("a directory entry")
+                        .file_name()
+                        .into_string()
+                        .expect("a UTF-8 file name")
+                })
+                .filter(|name| name.ends_with(".json") && name != "cut.json")
+                .collect::<Vec<_>>();
+            on_disk.sort_unstable();
+            let mut expected = named
+                .iter()
+                .copied()
+                .chain(cases.protocol_cases.iter().map(|(name, _)| name.as_str()))
+                .map(|name| format!("{name}.json"))
+                .collect::<Vec<_>>();
+            expected.sort_unstable();
+            assert_eq!(
+                on_disk, expected,
+                "the fixture directory's goldens are not cases.toml's cases"
             );
         }
 
@@ -594,6 +776,7 @@ mod kink_tier {
             matcher: EndMatcher::new(&spec, &manifest.spec.main_module, manifest.budget)
                 .expect("the matcher builds"),
             laws: CollectionLaws::of(&definition),
+            canonicalizer: TermCanonicalizer::of(&definition),
             symbol_hooks,
             sort_hooks: sort_hooks(sorts),
             unparser: Unparser::from_kore(
@@ -649,7 +832,7 @@ mod kink_tier {
                 _ => panic!("{what}: the expectation is no one cell table"),
             };
             let ruled_reading = readers.read_cell(ruled_text, &format!("{what}: expected cell"));
-            let ruled = readers.cell_of(&ruled_reading, what);
+            let ruled = readers.answer_of(&ruled_reading, &format!("{what}: expected cell"));
 
             let mut golden = json!({
                 "format": FORMAT,
@@ -658,7 +841,7 @@ mod kink_tier {
                 "program": case.program,
                 "end": stated.word(),
             });
-            let (reading, cell, refusal) = match &stated.end {
+            let (reading, answer, refusal) = match &stated.end {
                 StatedEnd::Ended(_) => {
                     let cells = stated
                         .cells
@@ -670,17 +853,17 @@ mod kink_tier {
                         .as_str()
                         .unwrap_or_else(|| panic!("{what}: the cell is no K text"));
                     let reading = readers.read_cell(text, what);
-                    let cell = readers.cell_of(&reading, what);
-                    // The ruled end: one canonical content (open-two: two K texts whose Set
+                    let answer = readers.answer_of(&reading, what);
+                    // The ruled end: one canonical answer (open-two: two K texts whose Set
                     // operands are in opposite orders).
                     assert!(
-                        cell == ruled,
-                        "{what}: the record's cell is not the case document's: {} against {}",
-                        print(&cell),
-                        print(&ruled)
+                        answer.pattern == ruled.pattern && answer.text == ruled.text,
+                        "{what}: the record's answer is not the case document's: {} against {}",
+                        answer.text,
+                        ruled.text
                     );
                     golden["refused"] = Value::Null;
-                    (reading, cell, None)
+                    (reading, answer, None)
                 }
                 StatedEnd::Rejected { refused, .. } => {
                     let written = refused
@@ -708,7 +891,7 @@ mod kink_tier {
                         panic!("{what}: cases.toml maps no constructor to `{end}`")
                     });
                     assert_eq!(constructor, &case.constructor, "{what}: the declared end");
-                    let arguments = answer_arguments(&ruled, constructor, what);
+                    let arguments = answer_arguments(&ruled.pattern, constructor, what);
                     assert!(
                         matches!(arguments, [argument] if *argument == ordered),
                         "{what}: the case document's reason is not the record's ({})",
@@ -740,8 +923,8 @@ mod kink_tier {
             };
 
             // The decoded view, in SCHEMA 2.3's vocabulary.
-            let arguments = answer_arguments(&cell, &case.constructor, what);
-            let answer = match (case.constructor.as_str(), arguments) {
+            let arguments = answer_arguments(&answer.pattern, &case.constructor, what);
+            let view = match (case.constructor.as_str(), arguments) {
                 ("done", [set]) => {
                     let mut elements = Vec::new();
                     readers.set_elements(set, &mut elements);
@@ -768,30 +951,40 @@ mod kink_tier {
                     arguments.len()
                 ),
             };
-            golden["answer"] = answer;
+            golden["answer"] = view;
 
-            // Round trip (a): cell_kore through the reference leg's printer reads back to it.
-            let cell_k = readers.kast_text(&cell, what);
-            let again = readers.read_cell(&cell_k, &format!("{what}: cell_k"));
-            let again_cell = readers.cell_of(&again, what);
-            assert!(
-                again_cell == cell,
-                "{what}: cell_k reads to another content"
+            // The K cell's print, the whole content in kink's normal form converted to KAST, is
+            // cell_text's bytes (it was the golden's `cell_k`, now redundant).
+            let whole = readers.content(&reading.target, what).clone();
+            let whole = readers.normal_ordered(&whole);
+            assert_eq!(
+                readers.kast_text(&whole, what),
+                answer.text,
+                "{what}: the K print of the answer cell is not cell_text"
             );
-            golden["cell_kore"] = json!(print(&cell));
-            golden["cell_k"] = json!(cell_k);
+            // Round trip (a): cell_text, read as the answer cell's content, gives back the same
+            // canonical answer, and kink's match finds it one with the reading in both orders.
+            let again = readers.read_cell(&answer.text, &format!("{what}: cell_text"));
+            let again_answer = readers.answer_of(&again, &format!("{what}: cell_text"));
+            assert!(
+                again_answer.pattern == answer.pattern && again_answer.text == answer.text,
+                "{what}: cell_text reads to another answer: {}",
+                again_answer.text
+            );
             for (left, right) in [(&reading, &again), (&again, &reading)] {
                 assert_eq!(
                     readers.matcher.match_reading(left, right, &cases.cell),
                     Matched::Hit,
-                    "{what}: cell_k and the record's reading are not one by kink's match"
+                    "{what}: cell_text and the record's reading are not one by kink's match"
                 );
             }
+            golden["cell_text"] = json!(answer.text);
+            golden["cell_kore"] = json!(answer.kore);
             read.insert(
                 case.name.clone(),
                 Read {
                     reading,
-                    cell,
+                    answer,
                     refusal,
                     golden,
                 },
@@ -799,11 +992,82 @@ mod kink_tier {
         }
         let read_at = started.elapsed();
 
-        // Distinctness: kink's match of two readings agrees with cell_kore equality.
+        // The key in one direction: one Set written in several ways has one key. PERMUTED's Set
+        // of two ids, taken apart from its canonical KAST term, is built again as KAST terms in
+        // both orders and padded with the Set's unit; each must canonicalize to PERMUTED's
+        // canonical pattern and cell_text.
+        let permuted = &read
+            .get(PERMUTED)
+            .unwrap_or_else(|| panic!("no case `{PERMUTED}` was read"))
+            .answer;
+        let (open, concat, first, second) = match &permuted.term {
+            Term::Apply { label, arguments } => match arguments.as_slice() {
+                [
+                    Term::Apply {
+                        label: concat,
+                        arguments: items,
+                    },
+                ] => match items.as_slice() {
+                    [first, second] => (label, concat, first, second),
+                    _ => panic!("{PERMUTED}: its Set is no two items: {}", permuted.text),
+                },
+                _ => panic!(
+                    "{PERMUTED}: its answer applies no one Set: {}",
+                    permuted.text
+                ),
+            },
+            _ => panic!(
+                "{PERMUTED}: its answer is no application: {}",
+                permuted.text
+            ),
+        };
+        let unit = readers.hooked_constant("SET.unit");
+        let apply = |label: &Label, arguments: Vec<Term>| Term::Apply {
+            label: label.clone(),
+            arguments,
+        };
+        let pair = |left: &Term, right: &Term| apply(concat, vec![left.clone(), right.clone()]);
+        let written = [
+            apply(open, vec![pair(first, second)]),
+            apply(open, vec![pair(second, first)]),
+            apply(open, vec![pair(&unit, &pair(second, first))]),
+            apply(open, vec![pair(&pair(first, &unit), second)]),
+            apply(open, vec![pair(&pair(&unit, second), &pair(first, &unit))]),
+        ];
+        for (index, left) in written.iter().enumerate() {
+            for right in &written[index + 1..] {
+                assert!(
+                    left != right,
+                    "{PERMUTED}: two of the written Sets are one term, so the check is vacuous"
+                );
+            }
+        }
+        for (index, term) in written.iter().enumerate() {
+            let canonical = readers.canonical_kast(term, &format!("{PERMUTED}: writing {index}"));
+            assert!(
+                canonical.pattern == permuted.pattern,
+                "{PERMUTED}: writing {index} has another canonical pattern: {}",
+                canonical.kore
+            );
+            assert_eq!(
+                canonical.text, permuted.text,
+                "{PERMUTED}: writing {index} has another cell_text"
+            );
+        }
+
+        // The key in both directions across the cases: cell_text equal exactly where the
+        // canonical pattern is equal, exactly where kink's match is a hit.
         let names = read.keys().cloned().collect::<Vec<_>>();
         for left in &names {
             for right in &names {
-                let expected = if read[left].cell == read[right].cell {
+                let (l, r) = (&read[left].answer, &read[right].answer);
+                let same_pattern = l.pattern == r.pattern;
+                assert_eq!(
+                    l.text == r.text,
+                    same_pattern,
+                    "`{left}` against `{right}`: cell_text and the canonical pattern disagree"
+                );
+                let expected = if same_pattern {
                     Matched::Hit
                 } else {
                     Matched::No
@@ -849,8 +1113,8 @@ mod kink_tier {
         }
         let matched_at = started.elapsed();
 
-        // Checked against a run: kore.k on the program on k-rust's backend, its answer cell
-        // canonicalized as the record's is.
+        // Checked against a run: kore.k on the program on k-rust's backend. Its answer cell
+        // must hold exactly one Answer term, whose canonical form is the golden's byte for byte.
         let runner = BaselineRunner::new(&spec, &manifest).expect("the baseline runner builds");
         let mut session = inputs.session(&spec);
         for case in cases.cases.iter().filter(|case| case.run) {
@@ -872,23 +1136,31 @@ mod kink_tier {
                 panic!("{what}: the run has {} ends", terms.len());
             };
             let end = parse_pattern(end).expect("an end is KORE");
-            let content = readers.content(&end, what).clone();
-            // The run's cell as the run states it, its collections ordered and nothing else
-            // done: a leg that compares its own run's cell with cell_kore applies no normal form
-            // of kink's.
-            let mut ordered = content.clone();
+            let ran_what = format!("{what}: the run");
+            let answer = answer_term(readers.content(&end, &ran_what), &ran_what);
+            // The run's Answer term as the run states it, its collections ordered and nothing
+            // else done: a leg that compares its own run's answer with the golden applies no
+            // normal form of kink's.
+            let mut ordered = answer.clone();
             order_collections(&mut ordered, &readers.laws);
+            let golden_answer = &read[&case.name].answer;
             assert!(
-                ordered == read[&case.name].cell,
-                "{what}: the run's answer cell, its collections ordered, is not cell_kore: {}",
+                ordered == golden_answer.pattern,
+                "{what}: the run's Answer term, its collections ordered, is not the canonical \
+                 pattern: {}",
                 print(&ordered)
             );
-            let ran = readers.canonical(&content);
+            let ran = readers.canonical(answer, &ran_what);
             let golden = &mut read.get_mut(&case.name).expect("read").golden;
             assert_eq!(
-                print(&ran),
+                ran.text,
+                golden["cell_text"].as_str().expect("cell_text"),
+                "{what}: the run's answer is not cell_text byte for byte"
+            );
+            assert_eq!(
+                ran.kore,
                 golden["cell_kore"].as_str().expect("cell_kore"),
-                "{what}: the run's answer cell is not cell_kore byte for byte"
+                "{what}: the run's answer is not cell_kore byte for byte"
             );
             golden["checked_against_run"] = json!(true);
         }

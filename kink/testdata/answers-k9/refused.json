@@ -3,8 +3,8 @@
     "refused": "kk:t415-import-order"
   },
   "case": "refused",
-  "cell_k": "refused(#token(\"\\\"kk:t415-import-order\\\"\",\"String\"))",
-  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lblrefused{}(\\dv{SortString{}}(\"kk:t415-import-order\"))), dotk{}())",
+  "cell_kore": "Lblrefused{}(\\dv{SortString{}}(\"kk:t415-import-order\"))",
+  "cell_text": "refused(#token(\"\\\"kk:t415-import-order\\\"\",\"String\"))",
   "end": "rejected",
   "format": "kink-k9-answer/1",
   "program": "malformed/n24-import-after-sentence/kore-k.toml",

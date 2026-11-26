@@ -16,30 +16,39 @@ No record is copied here: the test reads the committed records, so a copy could 
 
 `format` `kink-k9-answer/1`, `protocol`, `case`, `program`, `end` (the record's `end`: `final` or `rejected`), and:
 
-- `cell_kore`: the answer cell's content as KORE over kore.k's compiled signature. This is the normative object.
-  It is the record's K text read by kink's cell reader (`EndMatcher::read_cell`, the reader `compare` uses), the one term of `<answer>` brought to its normal form (`EndMatcher::normal_form`), every collection of the signature written in k-rust-kore's one form (`canonical::order_collections` under `CollectionLaws::of` the compiled `definition.kore`: kore.k's SET flattened, its unit dropped, its operands ordered, right-nested), and printed by k-rust-kore's compact printer (`Printer::compact`).
-  The compact printer is chosen because its bytes depend on the term alone: a pretty printer's line breaks depend on a width, which a second printer would have to reproduce.
+- `cell_text`: the answer value in k-rust's one canonical form, as textual KAST. This is the comparison key.
+  The answer value is the Answer term `t` of the answer cell. The record's K text is read by kink's cell reader (`EndMatcher::read_cell`, the reader `compare` uses), and the cell's content must be exactly `kseq(inj{SortAnswer, SortKItem}(t), dotk)`: anything else fails the test, naming the case. That check is what licenses taking `t` out of the cell.
+  `t` is converted to KAST (`kast::convert::Converter`) and put in canonical form by `k_rust::canonical_term::TermCanonicalizer` (`of` the compiled `definition.kore`, `canonical` in the main module): the KORE pattern the term denotes, its injections added at its own top sort, every collection in k-rust-kore's one form (`canonical::order_collections` under the definition's collection laws: kore.k's SET flattened, its unit dropped, its operands ordered, right-nested), read back as KAST.
+  `cell_text` is that KAST term printed by k-rust's KAST printer (`try_print_term`), the call the binding's `canonicalTerm` makes, so its bytes are `canonicalTerm`'s `text` for the same term.
   For a rejected record it is the case document's expected cell, read the same way (the record states no cell).
-- `cell_k`: `cell_kore` converted to KAST (`kast::convert::Converter`) and printed by k-rust's KAST printer, the printer the reference leg writes records with. It is a display and a check, not a target: it reads back to `cell_kore`.
-- `refused`: `null` for a final record. For a rejected record, `end` (the declared refused end the record names), `reason_kore` (the reason read by `KEnds::reason_reading` and `EndMatcher::read_reason`, in its normal form, printed as `cell_kore` is), `reason_k` (its KAST print) and `canonical` (kink's canonical refused document, `read_refusal_of`, the one kink.lock holds; a display, cut at kink's value cap).
+- `cell_kore`: the canonical KORE pattern of the same canonicalization, Answer-sorted (e.g. `Lblopen{}(..)`, its inner injections written), printed by k-rust-kore's compact printer (`Printer::compact`).
+  The compact printer is chosen because its bytes depend on the term alone: a pretty printer's line breaks depend on a width, which a second printer would have to reproduce.
+- `refused`: `null` for a final record. For a rejected record, `end` (the declared refused end the record names), `reason_kore` (the reason read by `KEnds::reason_reading` and `EndMatcher::read_reason`, in its normal form, its collections ordered, printed by the compact printer), `reason_k` (its KAST print) and `canonical` (kink's canonical refused document, `read_refusal_of`, the one kink.lock holds; a display, cut at kink's value cap).
   Lean targets the pair (`end`, `reason_kore`).
 - `answer`: the answer in SCHEMA 2.3's end vocabulary: `{"finals": [..]}` (each final as object KORE, in `cell_kore`'s order), `{"open": [..]}`, `{"nomodel": ..}`, `{"refused": ..}` or `{"unsupported": ..}`, ids and tickets as their full strings.
   A final's object KORE is the final's yield through kore.k's program grammar (krs-unparse, `Mode::Program`), parsed and printed by k-rust-kore.
 - `checked_against_run`: `true` on the cases `cases.toml` marks `run` (below); absent elsewhere.
 
+There is no `cell_k` any more: it was the K cell's content converted to KAST and printed, which is `cell_text`'s bytes on every case (the test asserts it).
+
 The `exhausted` golden is `{end, failure: {kind, detail}, status: "unanswered", answer: null}`: the protocol reads it as a failure with no verdict, never as an Answer.
 
 ## What the test checks
 
+It fails, never skips: when `cases.toml` names no `[[case]]`, no `[[protocol_case]]`, no case marked `run` or no `open-two`, when `cut.json` and `cases.toml` name different sets of cases, or when the directory holds a golden of no case.
 For each case, after finding its record through kink.lock's `answer` row (the row must be `equal`):
 
 1. The protocol reads the record (`read_answer`), and the K flow's vocabulary reads its cells or its refusal as `compare` does.
-2. The ruled end: the case document's `[expect] ends` cell, read by the same reader, has the same `cell_kore` (on `open-two` the two K texts write the Set's operands in opposite orders). For a rejected record, that cell applies the constructor `cases.toml` maps the record's declared end to, and its argument is `reason_kore`. So refused and unsupported are kept apart by the envelope's end, checked against the ruled end, for both.
-3. Round trip (a): `cell_k` reads back to `cell_kore`, and kink's match finds it one with the record's reading in both orders; `reason_k` reads back to the same reason.
-4. Round trip (b): each final's yield, encoded as a `$PGM` at `KorePattern` (`ConfigurationAssembler::program_kore`), is the final's term injected from the same sort.
-5. Distinctness: every two readings match by kink's match (`match_reading`) exactly where their `cell_kore` are equal, and every two rejected records agree by `judge_answer_refusals` exactly where their (end, reason) are equal.
-6. Checked against a run (the cases marked `run`): kink runs kore.k on the program on k-rust's backend (`BaselineRunner`). The run's answer cell with only its collections ordered (`order_collections`, no normal form of kink's) must be `cell_kore`, and canonicalized the same way as the record it must be `cell_kore` byte for byte. This is what lets Lean compare its own run's cell, collections ordered, with `cell_kore`.
-7. The goldens and `cut.json` are compared byte for byte.
+2. The cell's content is exactly `kseq(inj{SortAnswer, SortKItem}(t), dotk)`, and `TermCanonicalizer`'s pattern is `t` with only its collections ordered (`order_collections` under `CollectionLaws::of`). kink's normal form of the whole content (`EndMatcher::normal_form`), collections ordered, holds the same pattern, so what kink's match compares is what the key states.
+3. The ruled end: the case document's `[expect] ends` cell, read the same way, has the same `cell_text` and canonical pattern (on `open-two` the two K texts write the Set's operands in opposite orders). For a rejected record, that cell applies the constructor `cases.toml` maps the record's declared end to, and its argument is `reason_kore`. So refused and unsupported are kept apart by the envelope's end, checked against the ruled end, for both.
+4. Round trip (a): `cell_text`, read as the answer cell, gives back the same canonical answer, and kink's match finds it one with the record's reading in both orders; `reason_k` reads back to the same reason.
+5. Round trip (b): each final's yield, encoded as a `$PGM` at `KorePattern` (`ConfigurationAssembler::program_kore`), is the final's term injected from the same sort.
+6. The key, one direction: `open-two`'s Set of two ids, taken apart from its canonical KAST term, is built again as KAST terms (never from text) with the ids in both orders and padded with the Set's unit (the constant hooked `SET.unit`); the writings are distinct terms, and each canonicalizes to `open-two`'s `cell_text` and canonical pattern.
+7. The key, both directions: across every pair of cases, `cell_text` equal ⇔ canonical pattern equal ⇔ kink's match (`match_reading`) a hit; and every two rejected records agree by `judge_answer_refusals` exactly where their (end, reason) are equal.
+8. Checked against a run (the cases marked `run`): kink runs kore.k on the program on k-rust's backend (`BaselineRunner`). The run's answer cell must hold exactly one Answer term, which with only its collections ordered (no normal form of kink's) is the canonical pattern, and canonicalized by `TermCanonicalizer` is `cell_text` and `cell_kore` byte for byte. This is what lets Lean compare its own run's answer, canonicalized, with the golden.
+9. The goldens and `cut.json` are compared byte for byte.
+
+List order is not exercised: kore.k's Answer carries no List. Its evidence is k-rust's binding test "terms equal by the collection laws have one canonical text, and others do not" (`crates/k-rust-napi/test/runnable_definition.test.mts`), skipped when no krust binary is found ([`kink/trust.md`](../../trust.md), "What the K9 answer fixtures state").
 
 The test first checks that `cut.json`'s key is `kompiled.toml`'s `current`, and that the current kore-k row's `file_sha256` are the digests of the committed kore.k and kore-syntax.k.
 It fails there, before admitting kore.k, when the key moved.
@@ -53,7 +62,7 @@ KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flo
 ```
 
 The recut is the test itself: under `KINK_K9_RECUT=1` it runs every check above and writes `cut.json` and the goldens instead of comparing them, so the bytes written are exactly the bytes the test later checks.
-Review the diff of the goldens before committing it: a changed `cell_kore` is a changed answer of kore.k, or a changed reading by kink.
+Review the diff of the goldens before committing it: a changed `cell_text` or `cell_kore` is a changed answer of kore.k, a changed reading by kink, or a changed canonical form of k-rust's.
 
 ## Cases
 
@@ -65,7 +74,7 @@ Review the diff of the goldens before committing it: a changed `cell_kore` is a 
 | done-dv | native/controls/c29-h0-int-add | done | an object `\dv` and its KoreString token; checked against a run |
 | done-int-negative | native/controls/c33-h0b-int-negative | done | a negative Int literal |
 | open-one | native/controls/c12-t03-false-ensures | open | one full id |
-| open-two | native/controls/c19-two-open-points | open | two ids in the other order than the case document's; checked against a run |
+| open-two | native/controls/c19-two-open-points | open | two ids in the other order than the case document's; its Set written again in both orders and padded with the unit has one key; checked against a run |
 | nomodel | native/controls/c22-bare-equals-conflict | nomodel | a full id |
 | refused | malformed/n24-import-after-sentence | refused | (`answerRefused`, an entry id) |
 | refused-dup-symbol | malformed/n23-dup-symbol | refused | (`answerRefused`, another entry id) |

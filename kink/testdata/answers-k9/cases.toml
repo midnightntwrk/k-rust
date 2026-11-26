@@ -25,8 +25,8 @@ answerUnsupported = "unsupported"
 # Each case: `program` is the program's id in the flow (relative to its corpus root, as kink.lock
 # names it), `constructor` the Answer constructor its record holds (for a rejected record, the one
 # its case document's expected cell applies). `run = true` also runs kore.k on the program on
-# k-rust's backend and requires the run's answer cell, canonicalized as the record's is, to be
-# byte for byte the golden's `cell_kore` (README.md, "Checked against a run").
+# k-rust's backend and requires the run's Answer term, canonicalized as the record's is, to be
+# byte for byte the golden's `cell_text` and `cell_kore` (README.md, "What the test checks").
 # KCore's K5 tests read the records of done-empty, done-one, done-int-negative, nomodel,
 # refused-dup-symbol and unsupported (cut.json names each record file).
 

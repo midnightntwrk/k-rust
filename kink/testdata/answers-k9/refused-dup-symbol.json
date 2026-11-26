@@ -3,8 +3,8 @@
     "refused": "kk:t414-duplicate-declaration"
   },
   "case": "refused-dup-symbol",
-  "cell_k": "refused(#token(\"\\\"kk:t414-duplicate-declaration\\\"\",\"String\"))",
-  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lblrefused{}(\\dv{SortString{}}(\"kk:t414-duplicate-declaration\"))), dotk{}())",
+  "cell_kore": "Lblrefused{}(\\dv{SortString{}}(\"kk:t414-duplicate-declaration\"))",
+  "cell_text": "refused(#token(\"\\\"kk:t414-duplicate-declaration\\\"\",\"String\"))",
   "end": "rejected",
   "format": "kink-k9-answer/1",
   "program": "malformed/n23-dup-symbol/kore-k.toml",

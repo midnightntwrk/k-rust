@@ -3,8 +3,8 @@
     "finals": []
   },
   "case": "done-empty",
-  "cell_k": "done(`.Set`(.KList))",
-  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lbldone{}(Lbl'Stop'Set{}())), dotk{}())",
+  "cell_kore": "Lbldone{}(Lbl'Stop'Set{}())",
+  "cell_text": "done(`.Set`(.KList))",
   "end": "final",
   "format": "kink-k9-answer/1",
   "program": "native/controls/c17-t07-start-empty/kore-k.toml",

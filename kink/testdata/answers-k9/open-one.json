@@ -5,8 +5,8 @@
     ]
   },
   "case": "open-one",
-  "cell_k": "open(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")))",
-  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lblopen{}(LblSetItem{}(inj{SortString{}, SortKItem{}}(\\dv{SortString{}}(\"kk:t03-applied-rule-blocks\"))))), dotk{}())",
+  "cell_kore": "Lblopen{}(LblSetItem{}(inj{SortString{}, SortKItem{}}(\\dv{SortString{}}(\"kk:t03-applied-rule-blocks\"))))",
+  "cell_text": "open(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")))",
   "end": "final",
   "format": "kink-k9-answer/1",
   "program": "native/controls/c12-t03-false-ensures/kore-k.toml",

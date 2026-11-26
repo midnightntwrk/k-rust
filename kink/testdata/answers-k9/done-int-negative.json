@@ -5,8 +5,8 @@
     ]
   },
   "case": "done-int-negative",
-  "cell_k": "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-42\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))",
-  "cell_kore": "kseq{}(inj{SortAnswer{}, SortKItem{}}(Lbldone{}(LblSetItem{}(inj{SortKoreApp{}, SortKItem{}}(Lblkore'Apos'App{}(inj{SortKoreId{}, SortKoreSymbolId{}}(\\dv{SortKoreId{}}(\"Lblc\")), Lbl'Stop'List'LBraQuot'kore'Apos'Sorts'QuotRBra'{}(), Lblkore'Apos'Patterns{}(Lblkore'Apos'Dv{}(Lblkore'Apos'Sort'Apos'App{}(\\dv{SortKoreId{}}(\"SortN\"), Lbl'Stop'List'LBraQuot'kore'Apos'Sorts'QuotRBra'{}()), \\dv{SortKoreString{}}(\"\\\"-42\\\"\")), Lbl'Stop'List'LBraQuot'kore'Apos'Patterns'QuotRBra'{}())))))), dotk{}())",
+  "cell_kore": "Lbldone{}(LblSetItem{}(inj{SortKoreApp{}, SortKItem{}}(Lblkore'Apos'App{}(inj{SortKoreId{}, SortKoreSymbolId{}}(\\dv{SortKoreId{}}(\"Lblc\")), Lbl'Stop'List'LBraQuot'kore'Apos'Sorts'QuotRBra'{}(), Lblkore'Apos'Patterns{}(Lblkore'Apos'Dv{}(Lblkore'Apos'Sort'Apos'App{}(\\dv{SortKoreId{}}(\"SortN\"), Lbl'Stop'List'LBraQuot'kore'Apos'Sorts'QuotRBra'{}()), \\dv{SortKoreString{}}(\"\\\"-42\\\"\")), Lbl'Stop'List'LBraQuot'kore'Apos'Patterns'QuotRBra'{}())))))",
+  "cell_text": "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-42\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))",
   "end": "final",
   "format": "kink-k9-answer/1",
   "program": "native/controls/c33-h0b-int-negative/kore-k.toml",
