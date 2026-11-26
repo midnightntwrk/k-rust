@@ -60,7 +60,7 @@ It enters as kore.k's configuration declares it:
 Two forms, one normative:
 1. **Normative:** `initGeneratedTopCell` applied to the Map of `$DEF`, `$PGM` and `$MODULE` to their parses, evaluated through the initializers' equations, which are in the theory by `kk:t231-generated-symbol-definition` [ruling.kore] (5). This is what K's text states: the cells are initialized from the configuration variables (t231 [ruling] (1)).
 2. **Derived fixture:** the initialized ground top cell, the value of (1) under those equations, before the first rewrite.
-   - It is checked equal to (1) in the theory, and it is what KCore's start reader takes until it reads initializers: that reader refuses `LblinitGeneratedTopCell`.
+   - It is equal to (1) in the theory by those equations; that equality is checked when the fixture is produced. It is what KCore's start reader takes until it reads initializers: that reader refuses `LblinitGeneratedTopCell`.
    - By kore.k's configuration it holds `<k> start(D, P, M) </k>` with D, P and M the three parses, and every other cell of `<kore>` at its declared initial value: `<start>` `.K`, `<sorts>` `.Map`, `<symbols>` `.Map`, `<rules>` `.List`, `<stated>` `.List`, `<missing>` `.Set`, `<attrs>` `.Map`, `<answer>` `.K`; inside the generated top cell, beside the generated counter.
    - Its exact KORE term (the injections, the generated cells, the parses) is printed by the pinned reference toolchain from the text of record. That fixture is a lane of its own and is not produced here.
 
@@ -82,23 +82,43 @@ The answer is one term of sort `Answer` (kore.k's head), each constructor a symb
 `openAt(S)` never reaches the cell (`outAnswer`).
 
 **The patterns inside `done(Fs)`:**
-- **Terms only, ground.** The start must be ground (`groundChecked`), and a right side's variable the left side lacks is unsupported, so every term the step reaches is ground. No final holds a variable, so variable naming is no part of the form and no renaming is involved.
-- **Applications, no sorts written.** Each final is a tree of `kore'App`(F, `.KoreSorts`, args): an application with sort parameters is unsupported, and so are `\dv`, string literals as patterns and hooked symbols. So no injection (`inj{..}`, which has sort parameters) and no domain value appears. Symbols are named by their KORE identifiers, as tokens. A final's sort is not written in it: it is the start's sort, as every term the step reaches is.
+- **As K terms.** Each item of `Fs` is `SetItem(P)` with P a term of `kore-syntax.k` at sort `KorePattern`. An application is `kore'App`(F, Ss, Ps): F a `KoreSymbolId` (a `KoreId` token, or a `KoreSlashId` token for a backslashed name), Ss a `KoreSorts` list (`kore'Sorts`, `.KoreSorts`), Ps a `KorePatterns` list (`kore'Patterns`, `.KorePatterns`) (`kore-syntax.k:47-59`). These are the K labels kink and KCore compare. How the K term is written in KORE (its injections, its symbols' KORE names) is the fixture lane's, (b).
+- **Terms only, ground.** The start must be ground (`groundChecked`), and a rule whose right side has a variable its left side lacks is not read (`allFormed`: `freeVars(R) <=Set freeVars(L)`), so every term the step reaches is ground. No final holds a variable, so variable naming is no part of the form and no renaming is involved.
+- **Applications, no sorts written.** Each final is a tree of `kore'App`(F, `.KoreSorts`, args):
+  - a rule's left side is read only as such a tree of plain symbols (`ctorTerm`: no sort parameters, not hooked, no `function` or `hook` attribute);
+  - an unnamed value is built as `kore'App`(F, `.KoreSorts`, Vs) (`unnamedValue`);
+  - the rest is from "The step" and "Equations" (below), not checked rule by rule here: a right side's or a value's application with sort parameters, `\dv`, a string literal as a pattern and a hooked symbol are unsupported (`KK-WAVE0-S2`, `KK-EQ-S1`).
+
+  So no injection (`inj{..}`, which has sort parameters) and no domain value appears. Symbols are named by their KORE identifiers, as tokens. A final's sort is not written in it: it is the start's sort, as every term the step reaches is.
 - **Values evaluated.** Each right side and the start are evaluated by the equation axioms, innermost first (`kk:t10-fn-innermost`), so a function application stands in a final only as the unnamed value: an application whose one-value fact is written and whose value no sentence names (`kk:t14-total-no-equation`'s shape, "The silent point" below; control c25).
 - **No conditions.** Where an end would carry a condition (`kk:t423-unstated-fact-conditional-end`'s kind, or an inspected unnamed value), kore.k answers `unsupported(..)` instead (`KK-WAVE0-L3-UNSTATED`, `KK-EQ-SILENT`, and `KK-EQ-OPEN-SET-PARTIAL` or `KK-EQ-ENDS-UNDECIDED` where such an end blocks a comparison). `tools/expect.ts` leaves a program whose stated end is conditioned unwritten (`CONDITIONED_END_WAITS`).
 
-**Stability.** As a term, one end has one form: each final is the syntactic tree the run built, a final reached twice is held once (the seen set and the `Set`), and a name has one token spelling. Two things vary only with the spelling, not the term:
+**Stability.** As a term, one finals end has one form:
+- each final is the syntactic tree the run built;
+- a final reached twice is held once (the seen set and the `Set`);
+- a name has one token spelling;
+- where a fork's readings end alike, `constEnds` keeps the first reading's end. Two finals ends are alike only where every final of each matches one of the other (`sameEnds`, `covers`, `elemIn`), and a match of two ground terms holds only where they are one term (section 4). So the end kept is the same `Set` whichever reading ran first.
+
+Two things vary only with the spelling, not the term:
 - the order of a `Set`'s items, in `done` and in `open`;
 - the spelling of a `String` token (`open`, `nomodel`, `refused`, `unsupported`), where escapes could spell one string two ways.
 
 kink compares `done(Set)` as a ground term up to the `Set`'s structure and reads Strings to their values, so neither varies its verdict. **Proposed normalization** for anyone who compares ends as text (KCore's emitter among them): compare the terms, never the printed text; where a text is needed, print each String without escapes and order each Set's items by their printed text in code-unit order, as `tools/expect.ts` orders `open`'s ids.
+
+**One end that is not stable: no model across readings (a finding of L0-K9).**
+- `sameEnds` counts any two no-model ends as the same end: `noModelEnd` (no entry states it; answered `unsupported("KK-EQ-NO-MODEL")`) and `noModelEndAt(Id)` (answered `nomodel(Id)`), and two `noModelEndAt` of different ids.
+- `constEnds` then keeps the first reading's end, so where the readings of one fork end in no model by different routes, the answer depends on the order the readings ran.
+- No program of the flow is known to reach it.
+- **Proposed:** combine no-model ends by a rule that does not read the order, for example `nomodel(Id)` of the least id where any reading names a settled entry, and `KK-EQ-NO-MODEL` only where none does. That is a kore.k change, not made here.
 
 ### (d) Default readings (proposed; not implemented)
 
 **Today.** There is no `<readings>` cell.
 - The readings are a Map, `Sg`, carried as an argument of the step's items (`begin`, `explore`, `judged`, `stepAt`, `stepped`). It starts at `.Map` (`prepared(ready(..))`).
 - At a point where a parameter may bear and `Sg` holds no reading of it, the run forks: `fork(Pm, Rds, St)` runs the state under each reading in turn (`withReading` sets `Pm |-> R`), `branch` collects each reading's `RunEnd` in a List, and `endsOf` combines them into one `RunEnd`, the one place that decides `open` (section 8). A fork inside a branch is combined before the outer one.
-- The parameters are `pNum(I, Id)` (an equation's number: Int readings, one per class of the order), `pNonExec` and `pBlocks` (Bool readings: in-order, applied-blocks for true).
+- The parameters are `pNum(I, Id)`, `pNonExec` and `pBlocks`:
+  - `pNum(I, Id)` is the number of the equation at place I, with Int readings (`numReadings`). Under t425's form they are the stated numbers, 200 among them beside `owise{}()`. Under t409's form they are one number per class of the order against f's other numbers, with unread-is-50's number and as-integer's integer.
+  - `pNonExec` and `pBlocks` have Bool readings: true is in-order, and applied-blocks.
 - The rewrite axioms' open points (t409, t410, t424, t411 on rules) are not forked at all: `prepareAt` answers `open(..)` directly, and no reading is run.
 
 So the answer cell holds the combination only, and which end belongs to which assignment is lost at each `endsOf`. KCore's condition for default selection after the run (option (c) of K9-INTERFACE) is not met.
@@ -114,10 +134,11 @@ So the answer cell holds the combination only, and which end belongs to which as
   - t425's are the stated numbers;
   - t409's `unstated` is every class of numbers, a set of branches, not one.
 - The rule-level open points have no branches until `prepareAt`'s `open(..)` answers become forks ("Next", below: reading them by ends).
+- The catalogue already states the end the default path must reach: `[ruling.kore.default_end]`, beside an open end, one of the L0 ends with its table of parameter = reading, each the registry's decided default (`../tools/check.py:104-106`, its `default_end_faults`; `../SCHEMA.md` 2.3, "The default-mode end"). No entry writes one yet. With the tree, `tools/expect.ts` would write that end as a second expectation, of the default path, beside the answer's.
 
 **Why it is not done here.** It is not small or local:
 - It adds a cell, which changes the configuration and with it (b)'s start configuration.
-- It rewrites the fork machinery of sections 5 and 8, which `MUTATIONS.toml` anchors (`open-wherever-a-parameter-forks`, the t03 and t425 mutations).
+- It rewrites the fork machinery of sections 5 and 8. The mutations that act there (`open-wherever-a-parameter-forks`, `t03-applied-blocks-taken`, by their descriptions in "The kink flow" below) would need their anchors checked.
 - It needs the whole flow re-recorded.
 - The alternatives are: defaults carried in an input that exists (a definition attribute of `$DEF`, which makes the text's attributes change its run), or a fourth configuration variable (`$DEFAULTS`, which changes the three-input contract (a)). Each changes (a). Either one, or the tree, is the owner's or k-rust-a8's call.
 
@@ -132,9 +153,9 @@ The catalogue's ends (`../tools/check.py` `END_KEYS`: finals, open, nomodel, ref
 | `nomodel` | `nomodel(Id)` | `answerFinished` | `final` | coverage |
 | `refused` | `refused(Id)` | `answerRefused`, reason `answerReason` = Id | `rejected`, `refused = {end = "answerRefused", reason = Id}` | coverage (a ruled refusal) |
 | `unsupported` | `unsupported(T)` | `answerUnsupported`, reason `answerReason` = T | `rejected`, `refused = {end = "answerUnsupported", reason = T}` | open, never coverage |
-| `exhausted` | none: the run took its whole budget | none | `exhausted`, with its reason | open: no verdict |
+| `exhausted` | none: the run took its whole budget | none | `exhausted`, with its reason | no verdict (kink: unanswered where the view is required) |
 
-- A finals end is written by `tools/expect.ts` as `done` of the patterns, each read at `KorePattern` by kore.k's grammar through the binding. On the catalogue side finals are compared through k-rust-kore's canonical form (`finals_canonical`).
+- A finals end is written by `tools/expect.ts` as `done` of the patterns, each read at `KorePattern` by kore.k's grammar through the binding, and kink compares it with the answer cell as a term. The catalogue may also state finals in a canonical form (`finals_canonical`, `../tools/check.py` `RULING_KEYS`); the flow reads `finals`.
 - An open end is a set of entry ids, one or several, held once each.
 - `refused` and `unsupported` are told apart by their declared end, not by the reason's form (`kk:` against a ticket name). kink judges a refusal that names the other refused end `different` (own_vocabulary.rs, `judge_refusal`). Before L0-K9 both answers had the one end `answerRefused`, and only the reason's namespace parted them.
 - `unavailable` (the leg not set up on the host) and a failed run are no ends.
