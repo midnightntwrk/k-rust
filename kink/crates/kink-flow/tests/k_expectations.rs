@@ -998,84 +998,6 @@ fn an_expectation_waiver_names_a_program_with_an_expectation() {
 const MULTIPLIED: &str = "[[mutation]]\nid = \"multiplied\"\nnote = \"add multiplies\"\n\n  \
      [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 *Int I2\"\n";
 
-/// A program whose run refutes its own expectation, unmet or waived, counts towards no kill and
-/// no obligation (`kink_flow::results::counts`): `add`'s mutant differs from the baseline on it,
-/// and is not killed by it; `add` is fired by it, and the program is listed as uncounted. With
-/// the expectation met, the same program kills the mutant and covers `add`.
-#[test]
-fn a_run_its_own_expectation_refutes_counts_for_nothing() {
-    let run = |name: &str, expect: &str, extra: &str| {
-        let dir = flow(
-            name,
-            "",
-            extra,
-            &[
-                ("sum.toml", &case("1 + 2", expect)),
-                (
-                    "choice.toml",
-                    &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
-                ),
-            ],
-        );
-        write(&dir.join("MUTATIONS.toml"), MULTIPLIED);
-        let (coverage, _) = coverage(&dir);
-        let manifest = manifest(&dir);
-        let mutations = dir.join("MUTATIONS.toml");
-        let (run, _) = on_stack(move || {
-            run_command(
-                &manifest,
-                &FlowCommand::Run {
-                    mutations,
-                    options: kink_flow::search::RunOptions::default(),
-                    mode: kink_flow::search::RunMode::Search,
-                    output: OutputFormat::Json,
-                    progress: false,
-                },
-                &FrontEnd::default(),
-            )
-        });
-        let add = coverage["families"]["rules"]["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|item| item["id"] == "rule:ENDS.add")
-            .cloned()
-            .unwrap_or_else(|| panic!("no item of `add`: {coverage:#}"));
-        let mutation = run["mutations"][0].clone();
-        (add, mutation, run)
-    };
-    let sum = serde_json::json!("cases/sum.toml");
-    let (add, mutation, document) = run("counts-met", "ends = [\"<k> 3 </k>\"]", "");
-    assert!(
-        add["fired_by"].as_array().unwrap().contains(&sum),
-        "{add:#}"
-    );
-    assert_eq!(mutation["killer"], sum, "{document:#}");
-    for (name, expect, extra) in [
-        ("counts-unmet", "ends = [\"<k> 4 </k>\"]", String::new()),
-        (
-            "counts-waived",
-            "ends = [\"<k> 4 </k>\"]",
-            gap("sum.toml", "<k> 3 </k>"),
-        ),
-    ] {
-        let (add, mutation, document) = run(name, expect, &extra);
-        assert!(
-            !add["fired_by"].as_array().unwrap().contains(&sum),
-            "{name}: {add:#}"
-        );
-        assert!(
-            add["uncounted"]["fired_by"]
-                .as_array()
-                .unwrap()
-                .contains(&sum),
-            "{name}: {add:#}"
-        );
-        assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
-        assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
-    }
-}
-
 mod kink_tier {
     use super::*;
 
@@ -1180,6 +1102,85 @@ mod kink_tier {
                     "{name}: {pruned:#}"
                 );
             }
+        }
+    }
+
+    /// A program whose run refutes its own expectation, unmet or waived, counts towards no kill and
+    /// no obligation (`kink_flow::results::counts`): `add`'s mutant differs from the baseline on it,
+    /// and is not killed by it; `add` is fired by it, and the program is listed as uncounted. With
+    /// the expectation met, the same program kills the mutant and covers `add`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_run_its_own_expectation_refutes_counts_for_nothing() {
+        let run = |name: &str, expect: &str, extra: &str| {
+            let dir = flow(
+                name,
+                "",
+                extra,
+                &[
+                    ("sum.toml", &case("1 + 2", expect)),
+                    (
+                        "choice.toml",
+                        &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
+                    ),
+                ],
+            );
+            write(&dir.join("MUTATIONS.toml"), MULTIPLIED);
+            let (coverage, _) = coverage(&dir);
+            let manifest = manifest(&dir);
+            let mutations = dir.join("MUTATIONS.toml");
+            let (run, _) = on_stack(move || {
+                run_command(
+                    &manifest,
+                    &FlowCommand::Run {
+                        mutations,
+                        options: kink_flow::search::RunOptions::default(),
+                        mode: kink_flow::search::RunMode::Search,
+                        output: OutputFormat::Json,
+                        progress: false,
+                    },
+                    &FrontEnd::default(),
+                )
+            });
+            let add = coverage["families"]["rules"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == "rule:ENDS.add")
+                .cloned()
+                .unwrap_or_else(|| panic!("no item of `add`: {coverage:#}"));
+            let mutation = run["mutations"][0].clone();
+            (add, mutation, run)
+        };
+        let sum = serde_json::json!("cases/sum.toml");
+        let (add, mutation, document) = run("counts-met", "ends = [\"<k> 3 </k>\"]", "");
+        assert!(
+            add["fired_by"].as_array().unwrap().contains(&sum),
+            "{add:#}"
+        );
+        assert_eq!(mutation["killer"], sum, "{document:#}");
+        for (name, expect, extra) in [
+            ("counts-unmet", "ends = [\"<k> 4 </k>\"]", String::new()),
+            (
+                "counts-waived",
+                "ends = [\"<k> 4 </k>\"]",
+                gap("sum.toml", "<k> 3 </k>"),
+            ),
+        ] {
+            let (add, mutation, document) = run(name, expect, &extra);
+            assert!(
+                !add["fired_by"].as_array().unwrap().contains(&sum),
+                "{name}: {add:#}"
+            );
+            assert!(
+                add["uncounted"]["fired_by"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&sum),
+                "{name}: {add:#}"
+            );
+            assert_ne!(mutation["killer"], sum, "{name}: {document:#}");
+            assert_ne!(mutation["status"], "killed", "{name}: {document:#}");
         }
     }
 }

@@ -187,106 +187,6 @@ fn program_rows_carry_the_declared_class_of_each_end() {
     assert!(counts.get("declared_end").is_none(), "{counts:#}");
 }
 
-/// Ends of both classes are `overlap` (`end-classes-overlap`, coverage exits 2); a class that
-/// depends on a cell the slot leaves out (`printed` reads `<out>`, which the only projection does
-/// not compare) is `undecided` (`end-undecided`), since the cell's content is not known there.
-#[test]
-fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
-    let dir = flow("overlap", &format!("{ENDS}\n{}", program("both", "both")));
-    let (document, status) = coverage(&dir);
-    let both = program_row(&document, "both");
-    assert_eq!(
-        declared(both),
-        json!(["overlap", null, null, "end-classes-overlap"]),
-        "{document:#}"
-    );
-    assert_eq!(status, EXIT_UNASKED, "{document:#}");
-
-    // A refused end whose reason function has no value there leaves the class undecided; a
-    // function without `symbol(..)` is named by its generated label.
-    let dir = flow(
-        "silent",
-        &format!(
-            "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"silent\"\n\n\
-             [[end]]\nclass = \"finished\"\nfunction = \"unlabelled(_)_ENDS_Bool_TCell\"\n\n{}",
-            program("fail", "fail 4")
-        ),
-    );
-    let (document, _) = coverage(&dir);
-    let fail = program_row(&document, "fail");
-    assert_eq!(fail["ends"][0]["declared"], "undecided", "{document:#}");
-    let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
-    assert!(
-        detail.contains("`failed` holds, and the evaluation of its reason"),
-        "{detail}"
-    );
-    // A refused end with no reason function states no reason: `reason_text` is null, not the
-    // empty text, which a reason function could give.
-    let unexplained = flow(
-        "unexplained",
-        &format!(
-            "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n{}",
-            program("fail", "fail 4")
-        ),
-    );
-    let (unexplained, _) = coverage(&unexplained);
-    let end = &program_row(&unexplained, "fail")["ends"][0];
-    assert_eq!(
-        (&end["declared"], end.get("reason"), end.get("reason_text")),
-        (&json!("refused"), Some(&Value::Null), Some(&Value::Null)),
-        "{unexplained:#}"
-    );
-
-    let dir = flow(
-        "left-out",
-        &format!(
-            "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n\
-             [[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
-            program("print", "print 3 ;")
-        ),
-    );
-    let (document, _) = coverage(&dir);
-    let print = program_row(&document, "print");
-    assert_eq!(print["ends"][0]["declared"], "undecided", "{document:#}");
-    assert_eq!(
-        print["declared_end"]["finding"], "end-undecided",
-        "{document:#}"
-    );
-    let detail = print["ends"][0]["declared_detail"].as_str().unwrap();
-    assert!(detail.contains("`printed`"), "{detail}");
-    assert!(detail.contains("leaves cells out"), "{detail}");
-    // A class that does not depend on the left-out cell is decided whatever it holds.
-    let dir = flow(
-        "left-out-decided",
-        &format!(
-            "{ENDS}\n[[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
-            program("print", "print 3 ;")
-        ),
-    );
-    let (document, _) = coverage(&dir);
-    assert_eq!(
-        declared(program_row(&document, "print")),
-        json!(["finished", "done", null, null]),
-        "{document:#}"
-    );
-
-    // Where the slot keeps `<out>`, the whole configuration decides it.
-    let dir = flow(
-        "whole",
-        &format!(
-            "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n{}",
-            program("print", "print 3 ;")
-        ),
-    );
-    let (document, status) = coverage(&dir);
-    assert_eq!(
-        declared(program_row(&document, "print")),
-        json!(["finished", "printed", null, null]),
-        "{document:#}"
-    );
-    assert_eq!(status, EXIT_YES, "{document:#}");
-}
-
 /// Admission refuses a declaration the definition does not hold, stage `ends`: an unknown label,
 /// a constructor, a function of another arity, of a parameter that is not the configuration, an
 /// end's function that is not `Bool`; and `[[end]]` in a flow a front end binds.
@@ -1751,5 +1651,106 @@ mod kink_tier {
                 "{id}: {document:#}"
             );
         }
+    }
+
+    /// Ends of both classes are `overlap` (`end-classes-overlap`, coverage exits 2); a class that
+    /// depends on a cell the slot leaves out (`printed` reads `<out>`, which the only projection does
+    /// not compare) is `undecided` (`end-undecided`), since the cell's content is not known there.
+    #[test]
+    #[ignore = "kink"]
+    fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
+        let dir = flow("overlap", &format!("{ENDS}\n{}", program("both", "both")));
+        let (document, status) = coverage(&dir);
+        let both = program_row(&document, "both");
+        assert_eq!(
+            declared(both),
+            json!(["overlap", null, null, "end-classes-overlap"]),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_UNASKED, "{document:#}");
+
+        // A refused end whose reason function has no value there leaves the class undecided; a
+        // function without `symbol(..)` is named by its generated label.
+        let dir = flow(
+            "silent",
+            &format!(
+                "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"silent\"\n\n\
+                 [[end]]\nclass = \"finished\"\nfunction = \"unlabelled(_)_ENDS_Bool_TCell\"\n\n{}",
+                program("fail", "fail 4")
+            ),
+        );
+        let (document, _) = coverage(&dir);
+        let fail = program_row(&document, "fail");
+        assert_eq!(fail["ends"][0]["declared"], "undecided", "{document:#}");
+        let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
+        assert!(
+            detail.contains("`failed` holds, and the evaluation of its reason"),
+            "{detail}"
+        );
+        // A refused end with no reason function states no reason: `reason_text` is null, not the
+        // empty text, which a reason function could give.
+        let unexplained = flow(
+            "unexplained",
+            &format!(
+                "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n{}",
+                program("fail", "fail 4")
+            ),
+        );
+        let (unexplained, _) = coverage(&unexplained);
+        let end = &program_row(&unexplained, "fail")["ends"][0];
+        assert_eq!(
+            (&end["declared"], end.get("reason"), end.get("reason_text")),
+            (&json!("refused"), Some(&Value::Null), Some(&Value::Null)),
+            "{unexplained:#}"
+        );
+
+        let dir = flow(
+            "left-out",
+            &format!(
+                "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n\
+                 [[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, _) = coverage(&dir);
+        let print = program_row(&document, "print");
+        assert_eq!(print["ends"][0]["declared"], "undecided", "{document:#}");
+        assert_eq!(
+            print["declared_end"]["finding"], "end-undecided",
+            "{document:#}"
+        );
+        let detail = print["ends"][0]["declared_detail"].as_str().unwrap();
+        assert!(detail.contains("`printed`"), "{detail}");
+        assert!(detail.contains("leaves cells out"), "{detail}");
+        // A class that does not depend on the left-out cell is decided whatever it holds.
+        let dir = flow(
+            "left-out-decided",
+            &format!(
+                "{ENDS}\n[[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, _) = coverage(&dir);
+        assert_eq!(
+            declared(program_row(&document, "print")),
+            json!(["finished", "done", null, null]),
+            "{document:#}"
+        );
+
+        // Where the slot keeps `<out>`, the whole configuration decides it.
+        let dir = flow(
+            "whole",
+            &format!(
+                "[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, status) = coverage(&dir);
+        assert_eq!(
+            declared(program_row(&document, "print")),
+            json!(["finished", "printed", null, null]),
+            "{document:#}"
+        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
     }
 }

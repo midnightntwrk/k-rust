@@ -262,126 +262,6 @@ fn a_narrowing_that_compares_an_unobservable_cell_or_names_no_cell_is_refused() 
     }
 }
 
-/// An unobservable cell inside a collection's instances is left out of each instance: a mutant
-/// that changes only `<tmp>` survives, one that changes a thread's key or its compared `<val>` is
-/// killed. Narrowed to a cell inside the instances, the slot compares that cell and the key the
-/// Map holds the instance by, and leaves the instances' other cells out; narrowed to cells
-/// outside, it leaves the whole collection out.
-#[test]
-fn an_unobservable_cell_inside_a_collection_is_left_out_of_each_instance() {
-    let collection = |result: &str| {
-        format!(
-            "[spec]\nentry = \"collection.k\"\nmain_module = \"COLLECTION\"\n\
-             syntax_module = \"COLLECTION-SYNTAX\"\n{result}\n\
-             [[program]]\nid = \"one\"\ntext = \"spawn(1)\"\n"
-        )
-    };
-    let dir = fixture(
-        "collection",
-        &[
-            ("collection", &collection("")),
-            (
-                "inside",
-                &collection("[[projection]]\nname = \"p\"\ncompare = [\"id\"]\n"),
-            ),
-            (
-                "val",
-                &collection("[[projection]]\nname = \"p\"\ncompare = [\"val\"]\n"),
-            ),
-            (
-                "outside",
-                &collection("[[projection]]\nname = \"p\"\ncompare = [\"k\", \"out\"]\n"),
-            ),
-        ],
-    );
-    let manifest = |name: &str| dir.join(format!("FLOW-{name}.toml"));
-    let admitted = |name: &str| admit(&FlowManifest::read(&manifest(name)).unwrap());
-    let result_of = |name: &str| {
-        let admission = admitted(name);
-        let spec = admission
-            .spec
-            .as_ref()
-            .unwrap_or_else(|| panic!("{name}: {:?}", admission.record.refusal));
-        spec.result.value()
-    };
-    assert_eq!(
-        result_of("collection"),
-        result("cells", &["k", "out", "id", "val"], &["tmp"], &["tmp"])
-    );
-    // Narrowed to the key, every other cell is left out, in each instance too.
-    assert_eq!(
-        result_of("inside"),
-        result("cells", &["id"], &["k", "out", "val", "tmp"], &["tmp"])
-    );
-    // Narrowed to a cell of the instances, the key the Map holds each instance by is compared.
-    assert_eq!(
-        result_of("val"),
-        result("cells", &["id", "val"], &["k", "out", "tmp"], &["tmp"])
-    );
-    // Leaving the enclosing <threads> out leaves <tmp> out with it.
-    assert_eq!(
-        result_of("outside"),
-        result("cells", &["k", "out"], &["threads"], &["tmp"])
-    );
-
-    fs::write(
-        dir.join("MUTATIONS.toml"),
-        "[[mutation]]\nid = \"spawn-tmp\"\nmisunderstanding = \"a thread starts with tmp one \
-         more than its key: only the unobservable <tmp> differs\"\n\n  [[mutation.edit]]\n  \
-         rule = \"spawn\"\n  find = \"<tmp> I </tmp>\"\n  replace = \"<tmp> I +Int 1 </tmp>\"\n\n\
-         [[mutation]]\nid = \"spawn-id\"\nmisunderstanding = \"a thread is keyed one more than \
-         asked\"\n\n  [[mutation.edit]]\n  rule = \"spawn\"\n  find = \"<id> I </id>\"\n  \
-         replace = \"<id> I +Int 1 </id>\"\n\n\
-         [[mutation]]\nid = \"spawn-val\"\nmisunderstanding = \"a thread starts with val one \
-         more than its key: the compared <val> differs\"\n\n  [[mutation.edit]]\n  \
-         rule = \"spawn\"\n  find = \"<val> I </val>\"\n  replace = \"<val> I +Int 1 </val>\"\n",
-    )
-    .unwrap();
-    let document = search(&manifest("collection"));
-    assert_eq!(
-        statuses(&document),
-        pairs(&[
-            ("spawn-tmp", "survived"),
-            ("spawn-id", "killed"),
-            ("spawn-val", "killed")
-        ]),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["result"],
-        result("cells", &["k", "out", "id", "val"], &["tmp"], &["tmp"])
-    );
-    // Narrowed to the key, the slot still tells the threads apart by it, and leaves <val> out of
-    // each instance.
-    let document = search(&manifest("inside"));
-    assert_eq!(
-        statuses(&document),
-        pairs(&[
-            ("spawn-tmp", "survived"),
-            ("spawn-id", "killed"),
-            ("spawn-val", "survived")
-        ]),
-        "{document:#}"
-    );
-    // Narrowed to <val>, a change to it inside an instance kills the mutant; the key is compared
-    // with it.
-    let document = search(&manifest("val"));
-    assert_eq!(
-        statuses(&document),
-        pairs(&[
-            ("spawn-tmp", "survived"),
-            ("spawn-id", "killed"),
-            ("spawn-val", "killed")
-        ]),
-        "{document:#}"
-    );
-    let killed = &document["mutations"][2]["executed"][0];
-    assert_eq!(
-        killed["slots"]["cells"]["outcome"], "distinguish",
-        "{killed:#}"
-    );
-}
-
 /// A Map's key is never left out: an unobservable key is refused at stage `result`, whether the
 /// slot leaves out the unobservable cells alone or a narrowing compares a cell of the instances,
 /// whose key it then compares; a narrowing that leaves the whole collection out is admitted.
@@ -993,22 +873,6 @@ impl kink_flow::compare::Vocabulary for Equal {
     ) -> Result<kink_flow::compare::TraceAnswer, String> {
         Err("no channel is asked".to_owned())
     }
-}
-
-/// A program outside the domain of the projection a view names is neither compared nor counted
-/// under that view: its row is `not-compared` (`outside-domain`, status 0), the implementation is
-/// not asked where no view applies to the program, the summary counts the view on the programs
-/// of its domain only, and the lock holds the row and counts the view from the rows it holds.
-/// A domain written as the table `{ exclude = ["two"] }` holds the same program, and is judged
-/// alike; the reason names its patterns as written.
-#[test]
-fn a_view_compares_only_the_programs_of_its_projection_s_domain() {
-    views_within("domain", "[\"both\"]", "projection `p` (`both`)");
-    views_within(
-        "domain-table",
-        "{ exclude = [\"two\"] }",
-        "projection `p` (exclude `two`)",
-    );
 }
 
 /// [`a_view_compares_only_the_programs_of_its_projection_s_domain`] with the projection's
@@ -1793,43 +1657,6 @@ fn the_search_under_the_projections_runs_round_by_round() {
         assert_eq!(calls(row), json!([]), "{row:#}");
     }
     assert_eq!(projection_statuses(&again), expected, "{again:#}");
-}
-
-/// A row tier 1 decides from the resolution memo's facts, whose search under the projections
-/// still needs a program no record holds, is resolved live (a memo's facts carry no mutant to
-/// run): the row is the one a run with empty stores gives. The first run lists only `whole`,
-/// the run's own observation, so nothing runs past `both`; the second adds `out`, over the same
-/// record, under which `note-offset` needs `other`.
-#[test]
-fn a_row_the_memo_decides_runs_what_its_projections_need() {
-    let first = with_other("[[projection]]\nname = \"whole\"\n\n");
-    let second = with_other(
-        "[[projection]]\nname = \"whole\"\n\n[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n",
-    );
-    let dir = fixture("memo", &[("first", &first), ("second", &second)]);
-    let before = search(&dir.join("FLOW-first.toml"));
-    assert!(
-        before["mutations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|row| row.get("projection_search").is_none()),
-        "{before:#}"
-    );
-    assert!(dir.join(".kink-flow/memo").is_dir());
-    let warm = search(&dir.join("FLOW-second.toml"));
-    let cold_dir = fixture("memo-cold", &[("second", &second)]);
-    let cold = search(&cold_dir.join("FLOW-second.toml"));
-    assert_eq!(searched(&warm), searched(&cold), "{warm:#}");
-    // The row itself is tier 1's: no call of its own.
-    let row = &warm["mutations"][0];
-    assert_eq!(row["executed"][0]["cached"], true, "{row:#}");
-    assert_eq!(row["calls"], json!([]), "{row:#}");
-    assert_eq!(
-        warm["mutations"][0]["projection_search"]["calls"],
-        json!([{"programs": ["other"], "status": "survived"}]),
-        "{warm:#}"
-    );
 }
 
 /// The mutant ends record of `program` for `mutation` under the flow's cache in `dir`, and its
@@ -4429,58 +4256,6 @@ fn a_behavioral_domain_names_patterns_of_the_flow_s_list() {
     }
 }
 
-/// Feedback R2: `prune` reads a case whose membership of a behavioral domain is undecided as an
-/// unknown cell of every obligation under the projection: `two`, which `broken` may hold, is kept
-/// for each mutation under `broken` (`unknown`), and is no longer redundant, with `--full` and
-/// lazily alike. The prune's own pattern list (`PATTERNS-ok.toml`) does not change the domain,
-/// which reads the flow's declared list.
-#[test]
-fn prune_keeps_a_case_whose_domain_membership_is_undecided() {
-    let manifest = behavioral("behavioral-prune", BEHAVIORAL, true);
-    let listed = manifest.with_file_name("PATTERNS-ok.toml");
-    fs::write(
-        &listed,
-        "[[pattern]]\nid = \"out-one\"\npattern = \"<out> 1 </out>\"\n",
-    )
-    .unwrap();
-    for options in [vec!["--full".to_owned()], Vec::new()] {
-        let files = CommandFiles {
-            mutations: Some(manifest.with_file_name("MUTATIONS.toml")),
-            patterns: Some(listed.clone()),
-            templates: None,
-        };
-        let command = FlowCommand::parse("prune", files, &options).unwrap();
-        let (document, status) = dispatch(
-            FlowManifest::read(&manifest).unwrap(),
-            command,
-            FrontEnd::default(),
-        )
-        .unwrap();
-        assert_eq!(status, EXIT_YES, "{options:?}: {document:#}");
-        assert_eq!(
-            document["removable"]["cases"],
-            json!([]),
-            "{options:?}: {document:#}"
-        );
-        let two = document["kept"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|kept| kept["case"] == "two")
-            .unwrap_or_else(|| panic!("{options:?}: {document:#}"));
-        assert_eq!(
-            two["reasons"],
-            json!([
-                {"family": "mutations", "id": "note-offset", "projection": "broken",
-                 "reason": "unknown"},
-                {"family": "mutations", "id": "emit-offset", "projection": "broken",
-                 "reason": "unknown"},
-            ]),
-            "{options:?}: {document:#}"
-        );
-    }
-}
-
 /// Feedback R2 with R4: a definition-sourced metric whose domain names patterns. `check` runs
 /// nothing, so it asks no pattern: its case is `not-compared`, `domain-undecided`. `accept`
 /// decides membership: `broken` decides no case that runs, so the case is `not-accepted`,
@@ -4887,5 +4662,234 @@ mod kink_tier {
             assert!(ok, "{name}: {verified:#}");
             assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
         }
+    }
+
+    /// Feedback R2: `prune` reads a case whose membership of a behavioral domain is undecided as an
+    /// unknown cell of every obligation under the projection: `two`, which `broken` may hold, is kept
+    /// for each mutation under `broken` (`unknown`), and is no longer redundant, with `--full` and
+    /// lazily alike. The prune's own pattern list (`PATTERNS-ok.toml`) does not change the domain,
+    /// which reads the flow's declared list.
+    #[test]
+    #[ignore = "kink"]
+    fn prune_keeps_a_case_whose_domain_membership_is_undecided() {
+        let manifest = behavioral("behavioral-prune", BEHAVIORAL, true);
+        let listed = manifest.with_file_name("PATTERNS-ok.toml");
+        fs::write(
+            &listed,
+            "[[pattern]]\nid = \"out-one\"\npattern = \"<out> 1 </out>\"\n",
+        )
+        .unwrap();
+        for options in [vec!["--full".to_owned()], Vec::new()] {
+            let files = CommandFiles {
+                mutations: Some(manifest.with_file_name("MUTATIONS.toml")),
+                patterns: Some(listed.clone()),
+                templates: None,
+            };
+            let command = FlowCommand::parse("prune", files, &options).unwrap();
+            let (document, status) = dispatch(
+                FlowManifest::read(&manifest).unwrap(),
+                command,
+                FrontEnd::default(),
+            )
+            .unwrap();
+            assert_eq!(status, EXIT_YES, "{options:?}: {document:#}");
+            assert_eq!(
+                document["removable"]["cases"],
+                json!([]),
+                "{options:?}: {document:#}"
+            );
+            let two = document["kept"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|kept| kept["case"] == "two")
+                .unwrap_or_else(|| panic!("{options:?}: {document:#}"));
+            assert_eq!(
+                two["reasons"],
+                json!([
+                    {"family": "mutations", "id": "note-offset", "projection": "broken",
+                     "reason": "unknown"},
+                    {"family": "mutations", "id": "emit-offset", "projection": "broken",
+                     "reason": "unknown"},
+                ]),
+                "{options:?}: {document:#}"
+            );
+        }
+    }
+
+    /// A row tier 1 decides from the resolution memo's facts, whose search under the projections
+    /// still needs a program no record holds, is resolved live (a memo's facts carry no mutant to
+    /// run): the row is the one a run with empty stores gives. The first run lists only `whole`,
+    /// the run's own observation, so nothing runs past `both`; the second adds `out`, over the same
+    /// record, under which `note-offset` needs `other`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_row_the_memo_decides_runs_what_its_projections_need() {
+        let first = with_other("[[projection]]\nname = \"whole\"\n\n");
+        let second = with_other(
+            "[[projection]]\nname = \"whole\"\n\n[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n",
+        );
+        let dir = fixture("memo", &[("first", &first), ("second", &second)]);
+        let before = search(&dir.join("FLOW-first.toml"));
+        assert!(
+            before["mutations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|row| row.get("projection_search").is_none()),
+            "{before:#}"
+        );
+        assert!(dir.join(".kink-flow/memo").is_dir());
+        let warm = search(&dir.join("FLOW-second.toml"));
+        let cold_dir = fixture("memo-cold", &[("second", &second)]);
+        let cold = search(&cold_dir.join("FLOW-second.toml"));
+        assert_eq!(searched(&warm), searched(&cold), "{warm:#}");
+        // The row itself is tier 1's: no call of its own.
+        let row = &warm["mutations"][0];
+        assert_eq!(row["executed"][0]["cached"], true, "{row:#}");
+        assert_eq!(row["calls"], json!([]), "{row:#}");
+        assert_eq!(
+            warm["mutations"][0]["projection_search"]["calls"],
+            json!([{"programs": ["other"], "status": "survived"}]),
+            "{warm:#}"
+        );
+    }
+
+    /// A program outside the domain of the projection a view names is neither compared nor counted
+    /// under that view: its row is `not-compared` (`outside-domain`, status 0), the implementation is
+    /// not asked where no view applies to the program, the summary counts the view on the programs
+    /// of its domain only, and the lock holds the row and counts the view from the rows it holds.
+    /// A domain written as the table `{ exclude = ["two"] }` holds the same program, and is judged
+    /// alike; the reason names its patterns as written.
+    #[test]
+    #[ignore = "kink"]
+    fn a_view_compares_only_the_programs_of_its_projection_s_domain() {
+        views_within("domain", "[\"both\"]", "projection `p` (`both`)");
+        views_within(
+            "domain-table",
+            "{ exclude = [\"two\"] }",
+            "projection `p` (exclude `two`)",
+        );
+    }
+
+    /// An unobservable cell inside a collection's instances is left out of each instance: a mutant
+    /// that changes only `<tmp>` survives, one that changes a thread's key or its compared `<val>` is
+    /// killed. Narrowed to a cell inside the instances, the slot compares that cell and the key the
+    /// Map holds the instance by, and leaves the instances' other cells out; narrowed to cells
+    /// outside, it leaves the whole collection out.
+    #[test]
+    #[ignore = "kink"]
+    fn an_unobservable_cell_inside_a_collection_is_left_out_of_each_instance() {
+        let collection = |result: &str| {
+            format!(
+                "[spec]\nentry = \"collection.k\"\nmain_module = \"COLLECTION\"\n\
+                 syntax_module = \"COLLECTION-SYNTAX\"\n{result}\n\
+                 [[program]]\nid = \"one\"\ntext = \"spawn(1)\"\n"
+            )
+        };
+        let dir = fixture(
+            "collection",
+            &[
+                ("collection", &collection("")),
+                (
+                    "inside",
+                    &collection("[[projection]]\nname = \"p\"\ncompare = [\"id\"]\n"),
+                ),
+                (
+                    "val",
+                    &collection("[[projection]]\nname = \"p\"\ncompare = [\"val\"]\n"),
+                ),
+                (
+                    "outside",
+                    &collection("[[projection]]\nname = \"p\"\ncompare = [\"k\", \"out\"]\n"),
+                ),
+            ],
+        );
+        let manifest = |name: &str| dir.join(format!("FLOW-{name}.toml"));
+        let admitted = |name: &str| admit(&FlowManifest::read(&manifest(name)).unwrap());
+        let result_of = |name: &str| {
+            let admission = admitted(name);
+            let spec = admission
+                .spec
+                .as_ref()
+                .unwrap_or_else(|| panic!("{name}: {:?}", admission.record.refusal));
+            spec.result.value()
+        };
+        assert_eq!(
+            result_of("collection"),
+            result("cells", &["k", "out", "id", "val"], &["tmp"], &["tmp"])
+        );
+        // Narrowed to the key, every other cell is left out, in each instance too.
+        assert_eq!(
+            result_of("inside"),
+            result("cells", &["id"], &["k", "out", "val", "tmp"], &["tmp"])
+        );
+        // Narrowed to a cell of the instances, the key the Map holds each instance by is compared.
+        assert_eq!(
+            result_of("val"),
+            result("cells", &["id", "val"], &["k", "out", "tmp"], &["tmp"])
+        );
+        // Leaving the enclosing <threads> out leaves <tmp> out with it.
+        assert_eq!(
+            result_of("outside"),
+            result("cells", &["k", "out"], &["threads"], &["tmp"])
+        );
+
+        fs::write(
+            dir.join("MUTATIONS.toml"),
+            "[[mutation]]\nid = \"spawn-tmp\"\nmisunderstanding = \"a thread starts with tmp one \
+             more than its key: only the unobservable <tmp> differs\"\n\n  [[mutation.edit]]\n  \
+             rule = \"spawn\"\n  find = \"<tmp> I </tmp>\"\n  replace = \"<tmp> I +Int 1 </tmp>\"\n\n\
+             [[mutation]]\nid = \"spawn-id\"\nmisunderstanding = \"a thread is keyed one more than \
+             asked\"\n\n  [[mutation.edit]]\n  rule = \"spawn\"\n  find = \"<id> I </id>\"\n  \
+             replace = \"<id> I +Int 1 </id>\"\n\n\
+             [[mutation]]\nid = \"spawn-val\"\nmisunderstanding = \"a thread starts with val one \
+             more than its key: the compared <val> differs\"\n\n  [[mutation.edit]]\n  \
+             rule = \"spawn\"\n  find = \"<val> I </val>\"\n  replace = \"<val> I +Int 1 </val>\"\n",
+        )
+        .unwrap();
+        let document = search(&manifest("collection"));
+        assert_eq!(
+            statuses(&document),
+            pairs(&[
+                ("spawn-tmp", "survived"),
+                ("spawn-id", "killed"),
+                ("spawn-val", "killed")
+            ]),
+            "{document:#}"
+        );
+        assert_eq!(
+            document["result"],
+            result("cells", &["k", "out", "id", "val"], &["tmp"], &["tmp"])
+        );
+        // Narrowed to the key, the slot still tells the threads apart by it, and leaves <val> out of
+        // each instance.
+        let document = search(&manifest("inside"));
+        assert_eq!(
+            statuses(&document),
+            pairs(&[
+                ("spawn-tmp", "survived"),
+                ("spawn-id", "killed"),
+                ("spawn-val", "survived")
+            ]),
+            "{document:#}"
+        );
+        // Narrowed to <val>, a change to it inside an instance kills the mutant; the key is compared
+        // with it.
+        let document = search(&manifest("val"));
+        assert_eq!(
+            statuses(&document),
+            pairs(&[
+                ("spawn-tmp", "survived"),
+                ("spawn-id", "killed"),
+                ("spawn-val", "killed")
+            ]),
+            "{document:#}"
+        );
+        let killed = &document["mutations"][2]["executed"][0];
+        assert_eq!(
+            killed["slots"]["cells"]["outcome"], "distinguish",
+            "{killed:#}"
+        );
     }
 }
