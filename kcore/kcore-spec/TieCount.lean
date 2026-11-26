@@ -209,9 +209,9 @@ private def sourceLabels (k : Kore.Definition) (d : KCore.Definition) :
 
 /-- A part's row, its number of uncertified own items, and its first uncertified own item, under
 the witness `w` of an item. Each own item's witness is computed once. -/
-def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option (String × Checker))
+private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → Option (String × Checker))
     (p : String × List KoreAML.Item) (labels : Array String := #[]) : Json × Nat × Option (String × KoreAML.Item) :=
-  let ownIts := p.2.zipIdx.filter fun (it, _) => own k c it.pat
+  let ownIts := p.2.zipIdx.filter fun (it, _) => isOwn it.pat
   let ws := ownIts.map fun (it, i) =>
     let result := w it
     let display := if let some label := labels[i]? then { it with label } else it
@@ -232,6 +232,11 @@ def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option 
     ("uncertified_by_rule", countsJson (bad.map (·.rule))),
     ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))],
    bad.length, bad.head?.map (p.1, ·))
+
+/-- Report one part with the ownership predicate of the given text. -/
+def partJson (k : Kore.Definition) (c : Semantics) (w : KoreAML.Item → Option (String × Checker))
+    (p : String × List KoreAML.Item) (labels : Array String := #[]) : Json × Nat × Option (String × KoreAML.Item) :=
+  partJsonWithOwn (own k c) w p labels
 
 /-- The first conjunct of `detachedB` that fails, in its order. -/
 def detachedWhy (c : Semantics) (ss : List Srt) (ks : List Sym) : Option String :=
@@ -304,20 +309,23 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let c := d.sem
     let t1 ← IO.monoMsNow
     let gs := groups Rs Cs k
-    let G := kgroups gs
+    let I := index (kgroups gs)
+    let ss := detSorts k
+    let ks := detSyms k
+    let isOwn := DetachedB.clean c ss ks
     let X := consIndex c
-    let det := detachedB c (detSorts k) (detSyms k)
+    let det := detachedB c ss ks
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
     let (fns, rules) := sourceLabels k d
     let psS := (partsSound c).map fun p =>
       let labels := if p.1 == "fns" then fns else if p.1 == "rules" then rules else #[]
-      (p.1, partJson k c (witnessItem G X k c) p labels)
+      (p.1, partJsonWithOwn isOwn (witnessItemIdx I X k c) p labels)
     -- the closure's one item, by `closureWitness`
-    let psC := [closurePart c].map fun p => (p.1, partJson k c (fun _ => closureWitness G X Cs k c) p)
+    let psC := [closurePart c].map fun p => (p.1, partJsonWithOwn isOwn (fun _ => closureWitnessIdx I X Cs k c) p)
     let ps := psS ++ psC
     let first := ps.findSome? (·.2.2.2)
     let firstS := psS.findSome? (·.2.2.2)
-    let why := detachedWhy c (detSorts k) (detSyms k)
+    let why := detachedWhy c ss ks
     let unc : List (String × Json × Nat × Option (String × KoreAML.Item)) → Nat := fun qs =>
       qs.foldl (fun n q => n + q.2.2.1) 0
     -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
@@ -334,7 +342,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let accC := accS && (psC.findSome? (·.2.2.2)).isNone
     -- `tieCheck Rs Cs k c`, by `tieCheck_eq_witness`: every own item has a witness
     let acc := !conflict && det && first.isNone
-    let fbEmpty := c.allFns.isEmpty && hookSigs.all fun h => (detSyms k).contains h.name
+    let fbEmpty := c.allFns.isEmpty && hookSigs.all fun h => ks.contains h.name
     let firstJ : Json := match first with
       | some (n, it) => Json.mkObj [("part", toJson n), ("rule", toJson it.rule),
           ("label", toJson (it.label.take 200).toString)]
@@ -350,7 +358,7 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let unformedJ := (Spec.stepUnformed k).map fun o => Json.mkObj [("ticket", toJson "param-sort-closure"),
       ("what", toJson "sentence of a rule with sort parameters, not formed"), ("sentence", stepOpenJson o)]
     let rest : List (String × Json) := [("read", toJson "ok"), ("detachedB", toJson det),
-      ("detached", Json.mkObj [("sorts", toJson (detSorts k).length), ("syms", toJson (detSyms k).length)]),
+      ("detached", Json.mkObj [("sorts", toJson ss.length), ("syms", toJson ks.length)]),
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
       ("first_uncertified", firstJ),
@@ -360,9 +368,10 @@ def run (Ks : List Key) (file : String) : IO Json := do
         ("spec_rules", toJson (Spec.rules k).length), ("rules", toJson c.rules.length),
         ("priorities", toJson (c.rules.map (·.prio)).eraseDups.length)]),
       ("bool_closed_conv", if c.litSort Srt.bool then
-          let Gc := kgroups [("conv", Spec.convSentences k)]
+          -- The second source in groups is the convention group.
+          let conv := I.groupAt 1
           let it := patItem "bool-closed" "Bool-Closed" (Faithful.boolClosed c)
-          toJson (certifyG Gc (kp it.pat) || consEntailed Gc X it) else Json.null),
+          toJson (certifyGIdx conv (kp it.pat) || (consWitnessIdx conv X it).isSome) else Json.null),
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else if conflict then conflictJ else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else if conflict then conflictJ else rejectJson why first)),
       ("accepted", toJson acc),
