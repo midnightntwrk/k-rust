@@ -58,13 +58,18 @@ pub(crate) fn decides() -> Option<Read> {
 
 /// Whether a decider whose negative answer is the weaker statement takes the reading
 /// `distinct-elements` here (`open_point::decides_symbolically`): a check that a term holding a
-/// hookless literal denotes at most one element, an SMT translation of one as one constant, a
-/// collection placement binding one variable to it twice. Answering no holds in every reading
-/// (the term is taken as a pattern that may denote several elements, the query is not posed, the
-/// placement is left open), so no step depends on the point there: a default-mode scope reads
-/// and records it, and anywhere else the decider answers no without stopping.
+/// hookless literal denotes at most one element, a collection placement binding one variable to
+/// it twice. Answering no holds in every reading (the term is taken as a pattern that may denote
+/// several elements, the placement is left open), and every caller reads it as "not known" and
+/// falls to a weaker answer, so no step depends on the point there: a default-mode scope reads
+/// and records it, and anywhere else the decider answers no without stopping. An SMT translation
+/// is no such decider: a query not posed keeps branches it would refute, so it answers the point
+/// through [`decides`] (`smt`'s `translate_term_node`).
 pub(crate) fn decides_symbolically() -> bool {
-    open_point::decides_symbolically(OpenPoint::HOOKLESS_TOKEN_LITERAL, &[Some(DISTINCT_ELEMENTS)])
+    open_point::decides_symbolically(
+        OpenPoint::HOOKLESS_TOKEN_LITERAL,
+        &[Some(DISTINCT_ELEMENTS)],
+    )
 }
 
 thread_local! {

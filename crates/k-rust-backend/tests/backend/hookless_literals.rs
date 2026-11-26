@@ -515,3 +515,153 @@ fn equal_texts_at_a_sort_hooked_in_one_definition_only_are_not_conflated() {
         assert_decided(&hooked, &start, done_false);
     }
 }
+
+/// Two rules that split `chkI(N)` on `N >Int 0` and `N <=Int 0`, over an uninterpreted total
+/// function of a `SortKey` (`fK`) or of a `SortOdd` (`fO`) value. Only the solver refutes the
+/// remainder `¬(N > 0) ∧ ¬(N <= 0)`, and it can only by reading `N` as one value.
+#[cfg(feature = "z3")]
+const SPLIT: &str = r#"
+  symbol fK{}(SortKey{}) : SortInt{} [function{}(), total{}()]
+  symbol fO{}(SortOdd{}) : SortInt{} [function{}(), total{}()]
+  hooked-symbol gtI{}(SortInt{}, SortInt{}) : SortBool{}
+    [function{}(), total{}(), hook{}("INT.gt"), smt-hook{}(">")]
+  hooked-symbol leI{}(SortInt{}, SortInt{}) : SortBool{}
+    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+  symbol chkI{}(SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(chkI{}(N:SortInt{}),
+          \equals{SortBool{}, SortC{}}(\dv{SortBool{}}("true"),
+              gtI{}(N:SortInt{}, \dv{SortInt{}}("0")))),
+      atI{}(\dv{SortInt{}}("1"))) [label{}("pos")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(chkI{}(N:SortInt{}),
+          \equals{SortBool{}, SortC{}}(\dv{SortBool{}}("true"),
+              leI{}(N:SortInt{}, \dv{SortInt{}}("0")))),
+      atI{}(\dv{SortInt{}}("2"))) [label{}("nonpos")]
+"#;
+
+#[cfg(feature = "z3")]
+fn run_with(
+    definition: &BackendDefinition,
+    solver: &k_rust_backend::smt::Z3Solver,
+    initial: &str,
+    mode: ReadingMode,
+) -> Vec<Leaf> {
+    leaves(&k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        solver,
+    ))
+}
+
+/// The leaves' terms, sorted, with their readings and halts.
+#[cfg(feature = "z3")]
+fn sorted(mut leaves: Vec<Leaf>) -> Vec<Leaf> {
+    leaves.sort();
+    leaves
+}
+
+/// An SMT query over a term holding a hookless literal gives it one value, which is sentence
+/// (b): the solver refutes the split's remainder only so. Declining to pose the query would keep
+/// the remainder as a third, stuck leaf, a final the readings with (b) do not have, so a strict
+/// run stops at the point instead, and a default-mode run reads it and reaches the hooked
+/// answer. The contrast is the same split over a `SortOdd` value (an unknown hook, outside the
+/// point): two leaves, no reading, in both modes.
+#[cfg(feature = "z3")]
+#[test]
+fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
+    let definition = definition(SPLIT);
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let hookless = r#"chkI{}(fK{}(\dv{SortKey{}}("a")))"#;
+    let opaque = r#"chkI{}(fO{}(\dv{SortOdd{}}("a")))"#;
+    let finals = |readings: Vec<(&'static str, &'static str)>| {
+        sorted(
+            ["1", "2"]
+                .into_iter()
+                .map(|value| {
+                    (
+                        printed(
+                            &definition,
+                            &format!(r#"atI{{}}(\dv{{SortInt{{}}}}("{value}"))"#),
+                        ),
+                        readings.clone(),
+                        None,
+                    )
+                })
+                .collect(),
+        )
+    };
+    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+        assert_eq!(
+            sorted(run_with(&definition, &solver, opaque, mode)),
+            finals(vec![]),
+            "{mode:?}"
+        );
+    }
+    assert_eq!(
+        sorted(run_with(
+            &definition,
+            &solver,
+            hookless,
+            ReadingMode::Default
+        )),
+        finals(vec![DISTINCT])
+    );
+    let strict = run_with(&definition, &solver, hookless, ReadingMode::Strict);
+    assert!(
+        strict.iter().any(|(_, _, point)| *point == Some(POINT))
+            && strict.iter().all(|(_, readings, _)| readings.is_empty()),
+        "{strict:#?}"
+    );
+}
+
+/// The solver's typed cache keeps no answer whose query read the point: on one solver, a strict
+/// run of the split after a default-mode one still stops, where a kept `Unsat` of the remainder
+/// would serve it the default-mode answer with no reading; a default-mode run after the strict
+/// one still reaches the hooked answer and records the reading (the strict run's refusal is no
+/// cached negative). The contrast, the `SortOdd` split, is answered from the cache in both.
+#[cfg(feature = "z3")]
+#[test]
+fn a_cached_query_answer_is_not_shared_between_reading_modes() {
+    let definition = definition(SPLIT);
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let hookless = r#"chkI{}(fK{}(\dv{SortKey{}}("a")))"#;
+    let stops = |leaves: &[Leaf]| {
+        leaves.iter().any(|(_, _, point)| *point == Some(POINT))
+            && leaves.iter().all(|(_, readings, _)| readings.is_empty())
+    };
+    let reads = |leaves: &[Leaf]| {
+        leaves.len() == 2
+            && leaves
+                .iter()
+                .all(|(_, readings, point)| readings == &[DISTINCT] && point.is_none())
+    };
+    for _ in 0..2 {
+        let default = run_with(&definition, &solver, hookless, ReadingMode::Default);
+        assert!(reads(&default), "{default:#?}");
+        let strict = run_with(&definition, &solver, hookless, ReadingMode::Strict);
+        assert!(stops(&strict), "{strict:#?}");
+    }
+    let opaque = r#"chkI{}(fO{}(\dv{SortOdd{}}("a")))"#;
+    for mode in [
+        ReadingMode::Default,
+        ReadingMode::Strict,
+        ReadingMode::Default,
+    ] {
+        let leaves = run_with(&definition, &solver, opaque, mode);
+        assert!(
+            leaves.len() == 2
+                && leaves
+                    .iter()
+                    .all(|(_, readings, point)| readings.is_empty() && point.is_none()),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+}

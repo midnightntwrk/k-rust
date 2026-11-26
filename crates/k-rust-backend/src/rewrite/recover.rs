@@ -1595,6 +1595,76 @@ pub(super) fn recover_overload_symbolic_match(
 mod tests {
     use super::*;
 
+    /// "Is a functional pattern" of a term holding a hookless literal rests on sentence (b) of
+    /// kk:t440-hookless-token-dv. Every caller reads a "no" as "not known to denote at most one
+    /// element" and falls to a weaker answer (scratchpad audit "decides_symbolically audit"), so
+    /// only a default-mode scope reads the point, and records it; a strict run answers no without
+    /// stopping, and so does work that withholds the point or runs in no scope. The cause is the
+    /// literal's sort: the same text at a sort with an unknown hook (outside the point) is
+    /// functional in every scope with no reading. A strict "no" asked first leaves no trace a
+    /// default-mode scope then reuses: it still answers yes and records the reading.
+    #[test]
+    fn a_hookless_literal_is_a_functional_pattern_only_where_a_default_scope_reads_the_point() {
+        use crate::open_point::{ReadingMode, ReadingScope, stopped_since, stops};
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortKey{} [hasDomainValues{}()]
+                hooked-sort SortOdd{} [hook{}("ODD.Odd"), hasDomainValues{}()]
+                sort SortC{} []
+                symbol c{}(SortKey{}) : SortC{} [constructor{}()]
+                symbol o{}(SortOdd{}) : SortC{} [constructor{}()]
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+        let term = |source: &str| {
+            definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                    &[],
+                )
+                .expect("the term internalizes")
+        };
+        let hookless = term(r#"c{}(\dv{SortKey{}}("a"))"#);
+        let opaque = term(r#"o{}(\dv{SortOdd{}}("a"))"#);
+        assert!(hookless.holds_hookless_literal() && !opaque.holds_hookless_literal());
+        let distinct = |scope: &ReadingScope| {
+            scope
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>()
+        };
+        let mark = stops();
+        assert!(!is_functional_pattern(&hookless));
+        assert!(is_functional_pattern(&opaque));
+        {
+            let scope = ReadingScope::withholding();
+            assert!(!is_functional_pattern(&hookless));
+            assert!(is_functional_pattern(&opaque));
+            assert!(distinct(&scope).is_empty() && scope.opened().is_none());
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!is_functional_pattern(&hookless));
+            assert!(is_functional_pattern(&opaque));
+            assert!(distinct(&scope).is_empty() && scope.opened().is_none());
+        }
+        assert_eq!(stopped_since(mark), None);
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(is_functional_pattern(&opaque));
+            assert!(distinct(&scope).is_empty());
+            assert!(is_functional_pattern(&hookless));
+            assert_eq!(
+                distinct(&scope),
+                [("hookless-token-literal", "distinct-elements")]
+            );
+        }
+    }
+
     #[test]
     fn set_variables_are_not_functional_patterns() {
         let sort = Sort::simple("SortS");

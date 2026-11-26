@@ -1175,11 +1175,17 @@ impl Z3Solver {
         }
         // Everything from here to the answer is its preparation: the sufficient conditions and
         // their own checks (hits included), the query, and the alias attempt.
+        let answered = crate::open_point::answered();
         let (answer, evaluated) = crate::provided_hooks::capture(|| {
             self.decide_validity_uncached(known, substitution, checked, allow_observation_aliases)
         });
         let answer = answer?;
-        if let Ok(answer) = &answer {
+        // An answer whose preparation answered an open point (a translation that read a
+        // hookless literal as one value) is not kept: a hit would serve it to a scope that must
+        // take that reading itself or stop there (`open_point::answered`).
+        if let Ok(answer) = &answer
+            && crate::open_point::answered() == answered
+        {
             self.remember_typed(
                 &inputs,
                 typed_cache::Answer::Validity(answer.clone()),
@@ -1366,6 +1372,7 @@ impl Z3Solver {
             return Ok(Ok(answer));
         }
         // The query's preparation and its solving: the answer reads what they evaluated.
+        let answered = crate::open_point::answered();
         let (answer, evaluated) =
             crate::provided_hooks::capture(|| -> Stoppable<Result<Satisfiability, SmtError>> {
                 #[cfg(test)]
@@ -1377,7 +1384,10 @@ impl Z3Solver {
                 self.solve_query(&query, None)
             });
         let answer = answer?;
-        if let Ok(answer) = &answer {
+        // As in `check_predicates_inner`: an answer that answered an open point is not kept.
+        if let Ok(answer) = &answer
+            && crate::open_point::answered() == answered
+        {
             self.remember_typed(&inputs, typed_cache::Answer::Sat(answer.clone()), evaluated)?;
         }
         Ok(answer)

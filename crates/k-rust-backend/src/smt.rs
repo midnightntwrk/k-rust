@@ -1082,6 +1082,17 @@ impl TranslationState {
         if may_denote_several(term) {
             return Err(TranslationError::MayDenoteSeveral(term.clone()));
         }
+        // Every reading below also gives a term holding a hookless literal one value: the
+        // literal's own constant, a congruent application over it, or a constant abstracting
+        // the whole term. Each reads the literal as at most one element, sentence (b) of
+        // kk:t440-hookless-token-dv. A query not posed is no weaker answer here: callers keep a
+        // branch whose condition the query would have refuted, which gains a final in the
+        // readings where (b) holds. So the translation answers the point (`hookless::decides`):
+        // a default-mode query reads and records it, a strict run stops, and work that
+        // withholds the point does not pose the query.
+        if term.holds_hookless_literal() && crate::hookless::decides().is_none() {
+            return Err(TranslationError::MayDenoteSeveral(term.clone()));
+        }
         #[cfg(any(feature = "z3", test))]
         let reading = self.observations.get(term).cloned();
         // Only a solver query prepares observations (`observation::prepare`).
@@ -1342,16 +1353,7 @@ impl TranslationState {
             {
                 self.translate_map(definition, entries, rest)
             }
-            // One constant per hookless literal reads it as at most one element, and two
-            // literals' constants as possibly equal: a verdict over them rests on
-            // kk:t440-hookless-token-dv's sentence (b), which a default-mode query reads here.
-            // Elsewhere the query is not posed, which decides nothing, so a strict run does not
-            // stop at the translation ([`crate::hookless::decides_symbolically`]).
-            TermKind::DomainValue { .. }
-                if term.holds_hookless_literal() && !crate::hookless::decides_symbolically() =>
-            {
-                Err(TranslationError::MayDenoteSeveral(term.clone()))
-            }
+            // A hookless literal reaches this arm only where the node's check read the point.
             TermKind::DomainValue { .. }
             | TermKind::Map { .. }
             | TermKind::List { .. }
