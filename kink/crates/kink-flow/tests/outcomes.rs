@@ -2161,8 +2161,10 @@ misunderstanding = "a test mutation"
             "{row:#}"
         );
         assert!(
-            row["executed"][0]["cause"].as_str().is_some_and(|cause| cause
-                .contains("1 leaf stopped at a step depending on collection-member-order")),
+            row["executed"][0]["cause"]
+                .as_str()
+                .is_some_and(|cause| cause
+                    .contains("1 leaf stopped at a step depending on collection-member-order")),
             "{row:#}"
         );
         assert_eq!(

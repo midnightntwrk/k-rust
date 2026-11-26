@@ -474,7 +474,10 @@ mod kink_tier {
             );
             // Finding C-10's definition-level exclusions.
             for (name, program) in [
-                ("rolerooted", support::app("Lblstart", vec![support::int(5)])),
+                (
+                    "rolerooted",
+                    support::app("Lblstart", vec![support::int(5)]),
+                ),
                 ("rolesimp", support::app("Lblstart", vec![support::int(5)])),
             ] {
                 let validator = validator(name);

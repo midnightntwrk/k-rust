@@ -840,7 +840,10 @@ mod kink_tier {
             let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
             assert_eq!(exclusions.definition_exclusion(), None);
             let nested = |argument: i64| {
-                support::app("Lble", vec![support::app("Lblhl", vec![support::int(argument)])])
+                support::app(
+                    "Lble",
+                    vec![support::app("Lblhl", vec![support::int(argument)])],
+                )
             };
             for (name, program, marked, leaf) in [
                 ("diamond", call("a", 255), true, "Lbld"),
