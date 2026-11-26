@@ -692,3 +692,7 @@ hooks = ["BYTES.memset"]
 [[hookValue]]
 entry = "t452-int-bitwise-twos-complement"
 hooks = ["INT.not", "INT.and", "INT.xor", "INT.or"]
+
+[[hookValue]]
+entry = "t455-map-inclusion"
+hooks = ["MAP.inclusion"]
