@@ -26,5 +26,5 @@ The end: done of the empty set (kk:t07-undefined-initial-term). It holds no Set.
 bears.
 '''
 
-[end]
+[[end]]
 finals = []

@@ -30,5 +30,5 @@ settled, and no unnamed value is reached), so the end is t03's open point,
 open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`).
 '''
 
-[end]
+[[end]]
 open = "kk:t03-applied-rule-blocks"

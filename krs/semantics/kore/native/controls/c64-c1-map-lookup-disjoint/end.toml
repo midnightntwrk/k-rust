@@ -20,5 +20,5 @@ The step. As in c60: go steps to c(4) alone, which is final.
 The end: the finals pattern c(\dv{KItem}("4")). It holds no Map. No unsettled entry bears.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortKItem{}}("4"))''']

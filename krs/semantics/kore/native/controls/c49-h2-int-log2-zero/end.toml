@@ -30,5 +30,5 @@ The end: that finals pattern, each value in its one spelling, Int2String's (doma
 unsettled entry bears.
 '''
 
-[end]
+[[end]]
 finals = ['''Lbld{}(\dv{SortN{}}("2"), \dv{SortN{}}("-10"), \dv{SortN{}}("-3"))''']

@@ -39,5 +39,5 @@ nomodel("kk:t12-eq-priority-owise") here. c73-nomodel-ids-differ-swapped writes 
 other order, and ends alike.
 '''
 
-[end]
+[[end]]
 unsupported = "KK-EQ-NO-MODEL"

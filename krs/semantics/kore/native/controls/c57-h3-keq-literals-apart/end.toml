@@ -28,5 +28,5 @@ The end: the finals pattern c(\dv{B}("false"), \dv{B}("true")). No unsettled ent
 the same in every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))''']

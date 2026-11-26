@@ -36,5 +36,5 @@ same set (t34 [ruling.kore] (2)(b)) and is not the normal form. No unsettled ent
 the same in every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblr{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("10"))), Lblel{}(Lblk{}(\dv{SortN{}}("9")))))''']

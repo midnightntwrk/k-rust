@@ -28,5 +28,5 @@ a negative integer (domains.md:1822-1823). No unsettled entry bears: the end is 
 model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("-3"), \dv{SortN{}}("-1"), \dv{SortN{}}("-3"), \dv{SortN{}}("1"))''']

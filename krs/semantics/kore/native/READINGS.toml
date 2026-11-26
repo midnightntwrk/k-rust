@@ -14,10 +14,13 @@
 #   point    the open point the reading is of, a whole name. Two hypotheses of one point are
 #            inadmissible together (at most one reading per open point, a8 with KCore,
 #            2026-11-27): expect.ts refuses such a document with KK-READINGS-INADMISSIBLE. The point
-#            is stated here, never derived from inside an id.
+#            is stated here, never derived from inside an id. A document of a block with readings is
+#            named from the entry and reading fields of its rows (README.md (b)).
 #
-# A hypothesis of no row is unknown: expect.ts refuses it (the unknown-hypothesis error) and writes
-# no document. Slice 1 (DD-S1) reads kk:t03-applied-rule-blocks's two readings alone.
+# A hypothesis of no row is unknown, and refused as an inadmissible one is: a block of a control's
+# end.toml naming it states unsupported = "KK-READINGS-INADMISSIBLE" and has no document, and any
+# other end beside it makes expect.ts write nothing (README.md (b)). A hypothesis is never passed and
+# ignored. Slice 1 (DD-S1) reads kk:t03-applied-rule-blocks's two readings alone.
 #
 # PENDING: a check of the ids and the points against KCore's reading map (kk id to Spec.ReadingId,
 # ConvReading or HookReadingId, with its open point) waits for a committed TOML or JSON form of that

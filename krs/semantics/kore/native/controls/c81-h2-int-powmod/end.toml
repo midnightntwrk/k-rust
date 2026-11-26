@@ -26,5 +26,5 @@ The end: that finals pattern, each value in its one spelling, Int2String's (doma
 unsettled entry bears.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("-3"), \dv{SortN{}}("3"), \dv{SortN{}}("-3"), \dv{SortN{}}("4"))''']

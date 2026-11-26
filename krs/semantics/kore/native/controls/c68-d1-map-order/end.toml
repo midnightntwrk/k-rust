@@ -34,5 +34,5 @@ denotes the same map (t34 [ruling.kore] (2)(b)) and is not the normal form; no k
 dropped. No unsettled entry bears: the end is the same in every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblr{}(Lblmerge{}(Lblbind{}(Lblp{}(), Lblw{}()), Lblbind{}(Lblq{}(), Lblv{}())))''']

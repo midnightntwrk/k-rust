@@ -32,5 +32,5 @@ What this control tells. A fork whose readings all reach no model under one sett
 id, whichever reading ran first.
 '''
 
-[end]
+[[end]]
 nomodel = "kk:t12-eq-priority-owise"

@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c82-mainmod-t462-module-absent (README.md,
+# "Controls"; INTEG-B, MAINMOD): the module asked of, which the text does not have
+# (module_absent, native/tools/expect.ts's rule MODULE_ABSENT), the end, and the argument for it.
+# Written by hand; it has no catalogue entry of its own. It is the request of
+# kk:t462-requested-module-absent, whose entry directory gets no document (expect.ts's rule
+# REQUEST_IN_A_CONTROL): the entry's request names a module its text does not have, which only
+# this file can state. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "T462-NO-SUCH-MODULE"
+module_absent = true
+argument = '''
+The text and the start are kk:t462-requested-module-absent's, byte for byte (its .kore file and
+start.kore, copied): a valid text whose one module is T462-REQUESTED-MODULE-ABSENT, declaring SortA
+and Lbla, and the start Lbla{}(). The module asked of is T462-NO-SUCH-MODULE, the name the entry's
+subject and statement (1) give, which names none of the text's modules (MODULE_ABSENT: expect.ts
+checks it is not among them, through the binding's moduleNames).
+By kk:t462-requested-module-absent's statement: the text is valid (1), so no entry of the validity
+family is named and validity comes first only to find nothing (6); the pair of the text and a name
+that names none of its modules denotes no theory (2), neither the empty theory nor another module's
+(3), and the fault is the request's, not the text's (4). The end is refused, by that entry (7):
+refused("kk:t462-requested-module-absent").
+'''
+
+[[end]]
+refused = "kk:t462-requested-module-absent"

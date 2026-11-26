@@ -1,11 +1,13 @@
 # kink-flow corpus for the native kore.k (README.md): each program is a KORE text read as it is,
-# its start pattern and the module whose theory is read, through the case document kore-k.toml
-# beside it, which tools/expect.ts writes from the end the program states: a catalogue entry's
-# [ruling.kore].end (../SCHEMA.md 2.3) under ../texts/, or a malformed program's end.toml under
-# ../malformed/. Its `[expect] ends` is the answer cell kore.k must end with.
+# its start pattern, the module whose theory is read and the hypotheses its end is taken under,
+# through a case document beside it, which tools/expect.ts writes from the end the program states:
+# a catalogue entry's [ruling.kore].end (../SCHEMA.md 2.3) under ../texts/, a malformed program's
+# end.toml under ../malformed/, or a control's end.toml [[end]] blocks under controls/, one document
+# per block (README.md (b)). Its `[expect] ends` is the answer cell kore.k must end with.
 
 # The specification is kore.k itself: module KORE-NATIVE over KORE's grammar, KORE-NATIVE-SYNTAX,
-# which reads each input ($DEF a KoreDefinition, $PGM a KorePattern, $MODULE a KoreId).
+# which reads each of the four inputs ($DEF a KoreDefinition, $PGM a KorePattern, $MODULE a KoreId,
+# $READINGS a KorePattern).
 [spec]
 entry = "kore.k"
 main_module = "KORE-NATIVE"
@@ -73,10 +75,15 @@ cases = "malformed/*/kore-k.toml"
 # ends, the set form, nomodel and the interims. c25 to c28 (KK-EQ-SILENT) hold kk:t14's shape: the
 # unnamed application in the end where nothing inspects it, KK-EQ-SILENT where a match or a premise
 # does, and one premise's conjuncts in the two orders. end.toml beside each states and argues its
-# end.
-# The pattern is relative to the corpus root, as the two above are.
+# end. Each [[end]] block of an end.toml is a document of its own: the strict block's is
+# kore-k.toml, matched first; a block taken under readings has kore-k.<entry>.<reading>.toml (its
+# read-table rows, joined by `+`), matched second, so a strict program keeps its id.
+# The patterns are relative to the corpus root, as the two above are.
 [[program]]
 cases = "native/controls/*/kore-k.toml"
+
+[[program]]
+cases = "native/controls/*/kore-k.*.toml"
 
 # Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
 # states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
@@ -94,8 +101,28 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-S2-ADD-LIT"
 reason = "reason (11) of the ruling gives finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet"
 
+# A request that names no module of a valid text, and a start that is no valid pattern: their
+# entries rule the end refused, by the entry itself (../SCHEMA.md 2.3, refused, widened by a8's
+# MAINMOD ruling). kore.k answers its wave ticket KK-WAVE0-L2 at both today (README.md, "The theory
+# of $MODULE"); unverified by a run when written (INTEG-B), the record step confirms it.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c82-mainmod-t462-module-absent/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L2\\\"\",\"String\"))" } }] }
+cites = "kk:t462-requested-module-absent"
+ticket = "KK-WAVE0-L2"
+reason = "statement (7) of the ruling: a module name that names none of the text's modules is refused naming this entry; kore.k answers its wave ticket there"
+
+[[waiver]]
+check = "expectation"
+program = "texts/t463-start-not-valid-pattern/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L2\\\"\",\"String\"))" } }] }
+cites = "kk:t463-start-not-valid-pattern"
+ticket = "KK-WAVE0-L2"
+reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
-# backend (reference-k.pin), run by reference krun on each program's three inputs, its answer cell
+# backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
 # and its answers are committed records (answers/), so a host without the reference reads them.
 # Both projections are required: the answer cell, and acceptance.

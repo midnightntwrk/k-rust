@@ -25,5 +25,5 @@ no open point. Under each value hypothesis (each value of f(c)) the end is this 
 theory's own, so it is no open end (../SCHEMA.md 2.3, `open`).
 '''
 
-[end]
+[[end]]
 finals = ['''Lblg{}(Lblf{}(Lblc{}()))''']

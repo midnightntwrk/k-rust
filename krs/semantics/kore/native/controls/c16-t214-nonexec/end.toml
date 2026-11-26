@@ -22,5 +22,5 @@ The two readings give two different ends, {b} and no model, so the end is t214's
 open("kk:t214-eq-nonexec-owise") (../SCHEMA.md 2.3, `open`; no model is an end, `nomodel`).
 '''
 
-[end]
+[[end]]
 open = "kk:t214-eq-nonexec-owise"

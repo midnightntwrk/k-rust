@@ -42,5 +42,5 @@ Int2String's one spelling (domains.md:1822-1823). The orders written denote the 
 every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("10")), Lblb{}()), Lblbind{}(Lblk{}(\dv{SortN{}}("9")), Lbla{}())))''']

@@ -736,7 +736,7 @@ misunderstanding = "a fork whose readings all end in no model answers the interi
 
 [[mutation]]
 id = "dd-assume-ignored"
-misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 forks as the strict run does and c12's text ends open(kk:t03-applied-rule-blocks) under it (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks and c76-dd-t03-rhs-not-block kill it"
+misunderstanding = "the hypotheses are never read: the step begins with no reading fixed whatever $READINGS holds, so a hypothesis on t03 forks as the strict run does and c12's text ends open(kk:t03-applied-rule-blocks) under it (against the readings premise: a hypothesis assumes its reading, and one run takes one assignment). native/controls/c75-dd-t03-applied-blocks's two reading documents (c76 folded into c75 by INTEG-B) kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)'''
@@ -744,7 +744,7 @@ misunderstanding = "the hypotheses are never read: the step begins with no readi
 
 [[mutation]]
 id = "dd-assume-t03-swapped"
-misunderstanding = "kk:t03-applied-rule-blocks's two readings are swapped: applied-blocks fixes the rule as tried and failed, and undefined-rhs-does-not-block as applied (against t03's [[reading]]s: under applied-blocks whether a rule applies is decided by its left side and requires, so it applies and blocks). native/controls/c75-dd-t03-applied-blocks and c76-dd-t03-rhs-not-block kill it"
+misunderstanding = "kk:t03-applied-rule-blocks's two readings are swapped: applied-blocks fixes the rule as tried and failed, and undefined-rhs-does-not-block as applied (against t03's [[reading]]s: under applied-blocks whether a rule applies is decided by its left side and requires, so it applies and blocks). native/controls/c75-dd-t03-applied-blocks's two reading documents (c76 folded into c75 by INTEG-B) kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule hypReading(T) => true requires T ==String hypAppliedBlocks()'''

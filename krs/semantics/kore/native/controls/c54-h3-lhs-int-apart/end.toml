@@ -20,5 +20,5 @@ The end: the finals pattern c(\dv{N}("8"), \dv{N}("7")), each literal already in
 spelling (domains.md:1822-1823). No unsettled entry bears: the end is the same in every model.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortN{}}("8"), \dv{SortN{}}("7"))''']

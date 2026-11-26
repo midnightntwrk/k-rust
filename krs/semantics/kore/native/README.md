@@ -68,12 +68,32 @@ Two forms, one normative:
 
 **Who writes `$READINGS`.** `tools/expect.ts` writes it into every case document, as `READINGS = "<the pattern>"` under `[inputs]`, the pattern built as typed KORE JSON and printed by the binding (`printKore`), then read back at `KorePattern` by kore.k's grammar:
 - an entry (`../texts/`) and a malformed program bind `readings{}()`, the strict run;
-- a control states its hypotheses in its `end.toml`, the optional key `readings`, a list of hypothesis ids (for example `readings = ["kk:t03-applied-rule-blocks#applied-blocks"]`); without the key it binds `readings{}()`. Its `[end]` is the end under those hypotheses, and its `argument` argues it from the reading's statement.
+- a control states its ends in its `end.toml` as one or more `[[end]]` blocks (below); each block is its own document, binding the block's hypotheses.
 
-expect.ts looks each id up whole in the read-table `READINGS.toml`, which lists each hypothesis kore.k reads with its entry, its reading and its open point (`point`, a whole name stated in the table, never derived from the id). It checks each row against its entry: the id is `kk:` + entry + `#` + reading, composed from the two fields, and the reading is one of the entry's `[[reading]]` names. Then:
-- **an unknown hypothesis** (an id of no row, a `kk:t411-rewrite-free-set-variable` reading among them, or an id listed twice) is refused, and expect.ts writes nothing (exit 2): a hypothesis is never passed and ignored;
-- **two hypotheses of one open point** are inadmissible together (at most one reading per point, k-rust-a8 with KCore, 2026-11-27): the program is not run and has no document. A control whose end is `unsupported = "KK-READINGS-INADMISSIBLE"` states that, and `--check` names a `kore-k.toml` beside it as unwritten (`c79-dd-t03-inadmissible`).
-- `expect.ts --self-test` (no binding) checks both rules on fixed cases.
+**A control's `end.toml`** (INTEG-B, the final shape; k-rust-a8 via e1, 2026-11-27). Top-level keys `module`, `argument` and `end`, and optionally `module_absent = true` (below). `end` is an array of tables, written as `[[end]]` blocks:
+
+```toml
+[[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[[end]]
+readings = ["kk:t03-applied-rule-blocks#applied-blocks"]
+finals = []
+```
+
+- Each block holds exactly one end key of `[ruling.kore].end`'s form (`finals`, `open`, `nomodel`, `refused`, `unsupported`) and optionally `readings`, a list of hypothesis ids. A list that names an id twice is refused: readings are a set.
+- Exactly one block is **strict**: no `readings` key, or an empty list. No two blocks name one set of readings (compared as sets, whatever the order written).
+- A plain `[end]` table, and `readings` outside a block, are refused (expect.ts exit 2). `malformed/*/end.toml` keeps its plain `[end]`: it states one strict end and is outside this directory.
+- **Documents.** The strict block's is `kore-k.toml`, so a strict program keeps its id. A block with readings has `kore-k.<R>.toml`, where R is its hypotheses' read-table rows, each written `<entry>.<reading>` from the row's two fields (never cut out of an id), sorted and joined by `+`: c75's applied-blocks block is `kore-k.t03-applied-rule-blocks.applied-blocks.toml`. FLOW.toml matches the two names by two `[[program]]` patterns. The strict block's document binds `readings{}()`; a block's binds `readings{}(..)` of its ids in code-unit order.
+- `argument` is one per control and argues every block's end, each from the statements of the readings it is taken under; each document carries it as its comment.
+- **`module_absent = true`** (MAINMOD): the request names a module the text does not have, `kk:t462-requested-module-absent`'s question. expect.ts then checks that `module` is none of the text's modules (the module check inverted, never skipped) and that every block's end is `refused = "kk:t462-requested-module-absent"`. t462's own entry directory gets no document (`REQUEST_IN_A_CONTROL`): its request names a module its text does not have, which only a control's `module` can state; its request is `controls/c82-mainmod-t462-module-absent`. kore.k answers `unsupported("KK-WAVE0-L2")` there today, so FLOW.toml waives that program's expectation, and t463's ("The theory of `$MODULE`").
+
+expect.ts looks each id up whole in the read-table `READINGS.toml`, which lists each hypothesis kore.k reads with its entry, its reading and its open point (`point`, a whole name stated in the table, never derived from the id). It checks each row against its entry: the id is `kk:` + entry + `#` + reading, composed from the two fields, and the reading is one of the entry's `[[reading]]` names. Then a block's readings are **inadmissible** where:
+- an id is of no row (unknown, a `kk:t411-rewrite-free-set-variable` reading among them): a hypothesis is never passed and ignored; or
+- two ids are of one open point (at most one reading per point, k-rust-a8 with KCore, 2026-11-27).
+
+An inadmissible block is not run and has no document. A block whose end is `unsupported = "KK-READINGS-INADMISSIBLE"` states that, and is named on stdout as refused (`c79-dd-t03-inadmissible`'s second block); any other end beside inadmissible readings, or that end beside admissible ones, makes expect.ts write nothing (exit 2). `--check` names any `kore-k.toml` or `kore-k.*.toml` that no block writes as unwritten.
+- `expect.ts --self-test` (no binding) checks these rules and the blocks' shape on fixed cases; `check-documents.sh` runs it.
 
 A check of the table's ids and points against KCore's reading map is pending: KCore emits no TOML or JSON form of that map yet.
 
@@ -132,7 +152,7 @@ kink compares `done(Set)` as a ground term up to the `Set`'s structure and reads
 
 **What kore.k reads in slice 1** (section 14). The hypotheses `kk:t03-applied-rule-blocks#applied-blocks` and `kk:t03-applied-rule-blocks#undefined-rhs-does-not-block`, by whole-value equality. Before the text is read (`start`), `readingsCheck` refuses any other hypothesis or form (`KK-READINGS-UNREAD`) and two readings of one point (`KK-READINGS-INADMISSIBLE`), and no step runs. Otherwise `readingsMap` turns them into the readings the step begins with (`prepared(ready(..))`): `pBlocks |-> true` for applied-blocks, `pBlocks |-> false` for the other. The guards at t03's point (`stepAt` at `stepEmpty`) already skip a fork where `Sg` fixes `pBlocks` and take its reading, so with a t03 hypothesis no fork is made there. A parameter no hypothesis fixes forks as below. expect.ts refuses both kinds of refused input before any run ((b), "Who writes `$READINGS`"), so no document of the flow reaches section 14's tickets.
 
-**Controls** (`controls/c75-*` to `c79-*`, each argued in its `end.toml`): c75 and c76 are c12's text under each t03 reading, ending {} and {d} (c12's strict document stays `open("kk:t03-applied-rule-blocks")`); c77 and c78 are c11's text under each t03 reading, where the point is never met, ending c11's {b}; c79 is c12's text with both readings, which expect.ts refuses (`KK-READINGS-INADMISSIBLE`), so it has no document. Mutations (premise `readings`): `dd-assume-ignored` (the hypotheses never read) and `dd-assume-t03-swapped` (the two readings swapped), each killed by c75 and c76.
+**Controls** (`controls/c75-*`, `c77-*`, `c79-*`, each argued in its `end.toml`, one `[[end]]` block per assignment, (b)): c75 is c12's text, its strict block c12's `open("kk:t03-applied-rule-blocks")` and one block under each t03 reading, ending {} and {d}; c77 is c11's text, where the point is never met, ending c11's {b} in its strict block and under each t03 reading; c79 is c12's text, its strict block c12's end and a block with both readings, which expect.ts refuses (`KK-READINGS-INADMISSIBLE`), so that block has no document. (DD-S1 wrote c76 and c78 as controls of their own; INTEG-B folded them into c75 and c77, and their ids stay unused, as c70 and c74 do; c80 is reserved.) Mutations (premise `readings`): `dd-assume-ignored` (the hypotheses never read) and `dd-assume-t03-swapped` (the two readings swapped), each killed by c75's two reading documents.
 
 **Not in slice 1.** t425's pick at `numNeed` and t410 and t424 by `ruleList` by reading (slice 2), t396's and t397's facts (later), `[ruling.kore.default_end].readings` of case entries, a policy's per-instance pick where it differs between two instances of one text (it has no catalogue spelling), hypotheses discharged where an input is written (t439's `start-counter`, which needs kink's /6 to reach a record), and a record's `readings` field (kink-implementation/6, the integration lane's).
 

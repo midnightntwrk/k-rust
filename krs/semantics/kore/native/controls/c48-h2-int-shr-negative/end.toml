@@ -20,5 +20,5 @@ kk:t07-undefined-initial-term rules that a start with no value has no final conf
 unsettled entry bears. The end is the empty set of finals, done(.Set).
 '''
 
-[end]
+[[end]]
 finals = []

@@ -20,5 +20,5 @@ readings' end sets differ cannot be decided, the answer is unsupported, never op
 ticket for it is KK-EQ-ENDS-UNDECIDED, which retires with the conditioned ends.
 '''
 
-[end]
+[[end]]
 unsupported = "KK-EQ-ENDS-UNDECIDED"

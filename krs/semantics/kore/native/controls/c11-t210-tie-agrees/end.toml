@@ -19,5 +19,5 @@ The end. d steps to the element f(a) denotes (kk:t02-step-successors [ruling.kor
 has no successor: the end is {Lblb{}()}.
 '''
 
-[end]
+[[end]]
 finals = ["Lblb{}()"]

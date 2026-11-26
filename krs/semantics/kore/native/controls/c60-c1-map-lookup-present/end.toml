@@ -31,5 +31,5 @@ The end: the finals pattern c(\dv{KItem}("4")), the value's one spelling (domain
 holds no Map: the map lives only inside the lookup. No unsettled entry bears.
 '''
 
-[end]
+[[end]]
 finals = ['''Lblc{}(\dv{SortKItem{}}("4"))''']

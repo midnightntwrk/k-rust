@@ -27,5 +27,5 @@ INT.add, native/TICKETS.toml). No catalogue end is stated for this point, so the
 one is.
 '''
 
-[end]
+[[end]]
 unsupported = "KK-WAVE0-S2-HOOK-LIT"
