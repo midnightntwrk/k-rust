@@ -201,6 +201,39 @@ reason = "Every off-range point of range, get, set, makeList, updateList and fil
 status = "decided"
 lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
 
+[[parameter]]
+name = "chr-ord-off-range"
+entry = "kk:t174-chr-off-range"
+default = "no-value"
+reason = "chrChar and ordChar are declared function and not total, and at a number that is no code point and a string that is not one code point the text states neither a value nor that there is none; no-value chooses no string or integer no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Hooks.stringChr and stringOrd give a value only at a code point 0..0x10ffff and at a string of one code point; silentTable marks both silent (Hooks.lean:977), and under the parsed default (HookParams.none) ΓFallback states the application is ⊥ there (Faithful.lean:757-762)"
+
+[[parameter]]
+name = "collection-order-and-choice"
+entry = "kk:t206-collection-order-choice"
+default = "empty-no-value"
+reason = "At choice of an empty Set or Map the text states neither a value nor that there is none, and empty-no-value chooses no KItem no sentence names; the order of Set2List, keys_list and values, the member choice gives at a collection of two or more, and the multiplicity of values stay as rest leaves them, open in default mode. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Set:choice and Map:choice are parameters (Parse.usedLibParams); at the default interpretation (HookParams.none, Evaluation.paramVal) Γ states choice ⊥ at every collection, non-empty ones included, which domains.md:386-390 and 797-801 refute; the certificate never reads the value (Cert.paramValC), and no accepted text applies either (lane LIBPARAM-EXISTENCE gives a member at a non-empty collection)"
+
+[[parameter]]
+name = "mint-division-by-zero"
+entry = "kk:t441-mint-division-by-zero"
+policy = "stated-value-else-none"
+picks = ["modulus-dividend", "no-value"]
+reason = "At %sMInt and %uMInt a zero divisor's modulus, taken as the residue modulo 0, is the dividend, and modulus-dividend is the reading under which domains.md:2983 and 2986's \"modulus\" states it (kk:t441-mint-division-by-zero (6), kk:t405-hook-attribute B's first kind): the policy picks modulus-dividend there. At /sMInt and /uMInt no integer is a quotient by 0, so no reading states a value, and the policy picks no-value, choosing no MInt no sentence names (the four are function and not total). Each pick is the reading of one K sentence or the absence of any. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore does not read MINT's sort-parametric operations (Parse.lean:7314-7322); no value of /sMInt, /uMInt, %sMInt or %uMInt enters Γ, and a text that applies one is not accepted"
+
+[[parameter]]
+name = "float-format-nonpositive-field"
+entry = "kk:t442-float-nonpositive-format-field"
+default = "no-value"
+reason = "At a precision or exponent width that is not positive, roundFloat, Int2Float, maxValueFloat and minValueFloat are declared function and not total, and the text states neither a value nor that there is none, under either reading of a zero field (kk:t90-float-literal-forms); no-value chooses no Float no sentence names. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore takes kk:t90-float-literal-forms's prose-form reading here (a zero field names no format): roundFloat, Int2Float, maxValueFloat and minValueFloat give no value at a precision or exponent width of 0, and at a negative one, which they read as 0 (Int.toNat; KFloat.spec? needs both fields ≥ 2, FloatThin.tnFormat both ≥ 1 with one of them 1); silentTable marks all four silent (Hooks.lean:975-976), so under HookParams.none ΓFallback states ⊥ there; precision or exponent 1 computes (thinHooks)"
+
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 # - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.

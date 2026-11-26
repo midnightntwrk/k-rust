@@ -119,3 +119,10 @@ name = "rest"
 statement = "The text does not choose: in each interpretation each of the four at a zero divisor takes some value of its sort or none (none of them is total), and the text holds of it only what holds under every choice."
 answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 are what each interpretation gives: an element of MInt{8}, or none."
 consequence = "A consumer may compute the four only at a divisor that is not zero; at a zero divisor a value it computes is one interpretation's, not the text's."
+
+[default]
+parameter = "mint-division-by-zero"
+policy = "stated-value-else-none"
+picks = ["modulus-dividend", "no-value"]
+decided_by = "KCore"
+reason = "At kk:t441-mint-division-by-zero the policy picks modulus-dividend at %sMInt and %uMInt, where the modulus by 0 taken as the residue modulo 0 is the dividend and modulus-dividend is the reading under which domains.md:2983 and 2986's \"modulus\" states it (the entry's reason (6), kk:t405-hook-attribute B's first kind), and no-value at /sMInt and /uMInt, where no integer is a quotient by 0 and the pick chooses no MInt no sentence names, the four being function and not total; the default names a hypothesis and discharges nothing."

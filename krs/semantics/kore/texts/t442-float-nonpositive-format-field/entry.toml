@@ -136,3 +136,9 @@ name = "rest"
 statement = "The text does not choose: in each interpretation each of the four at a field that is not positive takes some value of Float or none (none of them is total), and whether a zero field names a format is kk:t90-float-literal-forms's point; the text holds of these only what holds under every choice."
 answer = "roundFloat(1.0, 0, 11), Int2Float(1, 53, 0), maxValueFloat(-1, 11) and minValueFloat(53, -1) are what each interpretation gives: a Float, or none."
 consequence = "A consumer may compute the four only at positive fields; at a field that is not positive a value it computes is one interpretation's, not the text's."
+
+[default]
+parameter = "float-format-nonpositive-field"
+reading = "no-value"
+decided_by = "KCore"
+reason = "At kk:t442-float-nonpositive-format-field the four operations are declared function and not total, and at a field that is not positive the text states neither a value nor that there is none, whether or not a zero field names a format, so no-value chooses no Float no sentence names; the default names a hypothesis and discharges nothing."
