@@ -1,0 +1,6 @@
+[]
+module T462-REQUESTED-MODULE-ABSENT
+  // the text's one module; the module asked of is T462-NO-SUCH-MODULE, which the text does not have
+  sort SortA{} []
+  symbol Lbla{}() : SortA{} []
+endmodule []
