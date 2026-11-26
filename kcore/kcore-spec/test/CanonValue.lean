@@ -53,6 +53,11 @@ private def written (map : Bool) : Kore.Definition := Id.run do
 #guard !admit (written true) m (ms ++ ms)
 #guard !admit (written true) { m with userSubsorts := (K,C) :: m.userSubsorts } ms
 
+private def literalSet := { s with lib := { tokenSorts := [Y] } }
+private def token := GroundTerm.dv Y (.tok "unrepresented")
+example : sortOf literalSet ss token = some Y ∧ project literalSet ss C Y token = none ∧
+    admit (written false) literalSet ss = false := by decide +kernel
+
 -- Compare the emitted sentences to the two written-row schemas.
 #guard (Spec.convReadingAxioms (written false) .oneCellCollection) ==
   [(0, Spec.cellSetAx "inj" "entry" (srtOf s C) (srtOf s Y))]
