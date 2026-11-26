@@ -707,7 +707,8 @@ impl TokenRegex {
     /// literal stands in a text: unlike [`Self::matches_whole`], a `$`-anchored regex counts when
     /// it reads the literal at a line end. The Bison exporter decides by it which literals its
     /// generated scanner halts at, where the in-process scanner decides at each token
-    /// (`Scanner::halt_at`).
+    /// (`Scanner::halt_at`). The exporter is part of the `cli` build only, and so is this.
+    #[cfg(feature = "cli")]
     pub(crate) fn matches_literal(&self, literal: &str) -> bool {
         regex_matches_literal(&self.0, literal)
     }
@@ -887,6 +888,7 @@ fn match_lexeme(item: &Item, input: &str, position: usize) -> Option<usize> {
 /// and, for a `$`-anchored regex, followed by a line end, so that an anchored regex that can read
 /// the literal at the start or the end of a line counts. A match that ends before the literal's
 /// end, or one that only a longer text gives, is no match of the literal.
+#[cfg(feature = "cli")]
 fn regex_matches_literal(regex: &CompiledKRegex, literal: &str) -> bool {
     let input = if regex.end_line {
         format!("{literal}\n")
