@@ -362,6 +362,11 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// still decides. What A-1 now admits beyond what it did is a run whose read of the point became
 /// an open-point leaf, which kink reads only as one-sided v8 says (kink `trust.md`).
 ///
+/// Re-pin at k-rust `25941e911`: "Marks in executions" moved its examples off `keys_list`, whose
+/// order an execution no longer marks (the open point `collection-member-order`), to `Base2String`'s
+/// letter case, and says so; where a mark is noted, what it covers and the guarantee for an
+/// empty list are unchanged.
+///
 /// AM-7 retired (k-rust `b4879e4fb`, krust-unregistered-silent-points; no passage here changed):
 /// the GAP A1 note above says a run's list lost the mark of `replaceAtBytes` up to the end
 /// because AM-7 determined it. That no longer holds at the end bound: `replaceAtBytes` from a
@@ -403,7 +408,7 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "### Marks in executions",
         opening: "A mark is noted where the evaluator takes",
         lines: 26,
-        digest: "358b7f7d588587265b9572f0cc5914faa1aa5b73f4828a8fdc6094107acd7e6a",
+        digest: "fa97274870e18e97cea16b6b5ea52a3816371c11f8438b79db3d5a85705c09f6",
     },
     passage::Passage {
         file: "docs/compatibility.md",
