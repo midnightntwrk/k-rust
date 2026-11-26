@@ -39,8 +39,7 @@
     either keyword, carries the sort hook of `s`'s domain, and for a collection domain the sort's `element{}()`
     symbol declared at "SortKItem{} for LIST.List and SET.Set, SortKItem{}, SortKItem{} for
     MAP.Map". A MAP or SET hook at a cell collection's sort (`cellCollSort`, (5)'s reader's test,
-    entry.toml:270) is in reach (`.cellColl`), with no spec sentence: (5)'s convention is stated
-    over values, and a cell Set's shared instance is kk:t207-hook-result-sort (5)'s (t405:272). A sort that fails puts
+    entry.toml:390) is in reach (`.cellColl`). Its collection sentences are in `domainSentences`, and a cell Set's shared instance is kk:t207-hook-result-sort (5)'s (t405:272). A sort that fails puts
     the declaration under kk:t207-hook-result-sort (6), (7); a sort at which (2) names no test (Endianness, RangeMap)
     leaves it unread.
   - A and B at literal tuples (`hookLitAxiom?`), where the arguments and the result are literal
@@ -55,7 +54,7 @@
   - RULINGS-T405D's finite sentences (`domainSentences`, joined to `SpecConv.convSentences`): Bool's
     four (:382), Int's `\mu` at each INT.add or INT.sub symbol (:381), and at each library
     collection (`collAts`) kk:t34-collection-values `[ruling.kore]` (2)(a)-(b), kk:t36-map-concat `[ruling.kore]` (2)-(3) and
-    t405 (4)'s union at disjoint sets. What (3) leaves as a hypothesis or open is
+    t405 (4)'s union at disjoint sets. At cell collections (5) states these at the declared element sorts. What (3) leaves as a hypothesis or open is
     `DomainCondition`, with no sentence. Not written yet: Float's literal sentences (no reader of
     Float's token syntax in the Lean surface).
   - t34 (2)(c), distinct collections, a schema over n and m at each collection of `collAts`
@@ -65,7 +64,7 @@
 
   **`hookPremises k .cellCollHookCarries`** (`kk:t207-hook-result-sort#hook-carries`): (4)'s nilpotence at a cell
   Set's concatenation (t207 (5)) and outside the reach (t207 (6), (7)); no literal sentence and no
-  MAP.concat form (t405 (5) states the shared key over values, entry.toml:271, with no pattern).
+  MAP.concat form (the shared-key and disjoint-key sentences at a cell Map are settled by (5)).
 
   **In `SpecConv.lean` (L2b):** the restricted rule sentences and the step closure (t02, t03's two
   readings), injection coherence and injectivity (t399), injections apart (t401).
@@ -439,9 +438,8 @@ inductive HookReach where
   | foreign
   /-- a MAP or SET hook at a cell collection's sort of its own domain (`cellCollAt`): in t405's reach
   by `[ruling.kore]` (5). A collection hook at a cell collection's sort of the other domain is at no
-  sort at which K's text states it ((2)): `foreign`. Its convention is stated over values with no KORE form,
-  and SET.concat at two collections sharing an instance is kk:t207-hook-result-sort (5)'s open point (t405:272), so
-  spec holds no sentence here and nilpotence goes to `cellCollHookCarries`. -/
+  sort at which K's text states it ((2)): `foreign`. The settled cell-collection sentences come
+  from `collAts`. At a shared Set instance, nilpotence belongs to `cellCollHookCarries` under t207. -/
   | cellColl
   /-- no sort fails and (2) names no test at some sort: unread -/
   | unread
@@ -612,12 +610,7 @@ def boolAxioms (S : Kore.KSort) : List Kore.Axiom :=
   [dvOneAx S "true", dvOneAx S "false", dvApartAx S "true" "false",
    ⟨[], .or S [.dv S "true", .dv S "false"], []⟩]
 
-/-- A collection sort with its unit, element and concatenation, kk:t34-collection-values `[ruling.kore]` (2),
-t34 entry.toml:50: `S` hooked `dom` passing t405 (2)'s test (`sortReach`, its element at
-`SortKItem{}`, or `SortKItem{}, SortKItem{}` for MAP.Map), and symbols hooked with the unit, element
-and concat hooks of `S`'s domain at `() : S`, `(SortKItem{}…) : S`, `(S, S) : S`; "every choice of
-such symbols gives the sentences". A cell collection's sort (`cellCollSort`, t405 (5)) is left out:
-its sentences are (5)'s, under the Set freeze. -/
+/-- A collection sort and one choice of unit, element and concatenation symbols. -/
 structure CollAt where
   dom : String
   S : Kore.KSort
@@ -626,30 +619,50 @@ structure CollAt where
   concat : String
   deriving Repr, DecidableEq
 
+/-- The element signature at a library collection (t405 (2)) or a cell collection
+(t405 (5)). A Set uses the first sort and a Map uses both. -/
+structure CollSignature extends CollAt where
+  cellArgs : Option (Kore.KSort × Kore.KSort)
+  deriving Repr, DecidableEq
+
+instance : Coe CollSignature CollAt := ⟨CollSignature.toCollAt⟩
+
+def CollSignature.keySort (c : CollSignature) : Kore.KSort := c.cellArgs.elim kItemSort Prod.fst
+def CollSignature.valueSort (c : CollSignature) : Kore.KSort := c.cellArgs.elim kItemSort Prod.snd
+
+def CollSignature.ruling (c : CollSignature) (libraryKey : String) : String :=
+  if c.cellArgs.isSome then "kk:t405-hook-attribute" else libraryKey
+
 /-- The collection domains: the registry sort, the sort hook, and the unit, element and concat hooks. -/
 def collDomains : List (Srt × String × String × String × String) :=
   [(Srt.list, "LIST.List", "LIST.unit", "LIST.element", "LIST.concat"),
    (Srt.set, "SET.Set", "SET.unit", "SET.element", "SET.concat"),
    (Srt.map, "MAP.Map", "MAP.unit", "MAP.element", "MAP.concat")]
 
-def collAts (k : Kore.Definition) : List CollAt :=
+def collAts (k : Kore.Definition) : List CollSignature :=
   collDomains.flatMap fun (s, dom, hu, he, hc) =>
-    ((hookedSorts k dom).filter fun S => decide (sortReach k s S = some true) && !cellCollSort k S).flatMap
-      fun S =>
-        let es := (List.lookup dom collElems).getD []
+    (hookedSorts k dom).flatMap fun S =>
+      let triples (es : List Kore.KSort) (args : Option (Kore.KSort × Kore.KSort)) :=
         (hookedAt k hu [] S).flatMap fun u => (hookedAt k he es S).flatMap fun e =>
-          (hookedAt k hc [S, S] S).map fun c => ⟨dom, S, u.name, e.name, c.name⟩
+          (hookedAt k hc [S, S] S).map fun c =>
+            CollSignature.mk ⟨dom, S, u.name, e.name, c.name⟩ args
+      match cellElementSorts k S with
+      | [] => if sortReach k s S == some true then triples ((List.lookup dom collElems).getD []) none else []
+      | choices => choices.flatMap fun es => match es with
+        | [C] => triples es (some (C, C))
+        | [K, C] => triples es (some (K, C))
+        | _ => []
 
 /-- kk:t34-collection-values `[ruling.kore]` (2)(a), entry.toml:51, no junk: LIST and SET
 `axiom{} \mu{}(@X:S, \or{S}(UNIT{}(), \exists{S}(E:SortKItem{}, CONCAT{}(ELEM{}(E:SortKItem{}), @X:S))))`;
 MAP the same with `\exists{S}(K:SortKItem{}, \exists{S}(V:SortKItem{}, CONCAT{}(ELEM{}(K, V), @X:S)))`. -/
-def collMuAx (c : CollAt) : Kore.Axiom :=
+def collMuAx (c : CollAt) (K : Kore.KSort := kItemSort) (V : Kore.KSort := kItemSort) : Kore.Axiom :=
   let X : Kore.SVar := ⟨⟨⟨"X"⟩⟩, c.S⟩
   let body : Kore.Pattern :=
     if c.dom = "MAP.Map" then
-      .exist c.S (evarK "K" kItemSort) (.exist c.S (evarK "V" kItemSort)
-        (app0 c.concat [app0 c.elem [evP "K" kItemSort, evP "V" kItemSort], .var (.svar X)]))
-    else .exist c.S (evarK "E" kItemSort) (app0 c.concat [app0 c.elem [evP "E" kItemSort], .var (.svar X)])
+      .exist c.S (evarK "K" K) (.exist c.S (evarK "V" V)
+        (app0 c.concat [app0 c.elem [evP "K" K, evP "V" V], .var (.svar X)]))
+    else .exist c.S (evarK "E" K) (app0 c.concat [app0 c.elem [evP "E" K], .var (.svar X)])
   ⟨[], .mu X (.or c.S [app0 c.unit [], body]), []⟩
 
 /-- `axiom{R} \equals{S,R}(l, r)`. -/
@@ -674,33 +687,32 @@ def collOrderAxs (c : CollAt) : List Kore.Axiom :=
 /-- kk:t36-map-concat `[ruling.kore]` (2), t36 entry.toml:50, no value at a key in common:
 `axiom{R} \not{R}(\ceil{S,R}(CONCAT{}(CONCAT{}(ELEM{}(K, V1), A:S), CONCAT{}(ELEM{}(K, V2), B:S))))`,
 `K`, `V1`, `V2` of `SortKItem{}`. -/
-def mapSharedKeyAx (c : CollAt) : Kore.Axiom :=
+def mapSharedKeyAx (c : CollAt) (K : Kore.KSort := kItemSort) (V : Kore.KSort := kItemSort) : Kore.Axiom :=
   let S := c.S; let R : Kore.KSort := .var sortR
   let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
-  let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" kItemSort, evP v kItemSort]
+  let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" K, evP v V]
   ⟨[sortR], .not R (.ceil S R (f (f (e "V1") (evP "A" S)) (f (e "V2") (evP "B" S)))), []⟩
 
 /-- kk:t36-map-concat `[ruling.kore]` (3), t36 entry.toml:52, a value at two maps with no key in common:
 `axiom{R} \implies{R}(\not{R}(\exists{R}(W:SortKItem{}, \exists{R}(B:S, \equals{S,R}(A:S,
 CONCAT{}(ELEM{}(K, W), B:S))))), \exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(ELEM{}(K, V), A:S))))`. -/
-def mapDisjointAx (c : CollAt) : Kore.Axiom :=
+def mapDisjointAx (c : CollAt) (K : Kore.KSort := kItemSort) (V : Kore.KSort := kItemSort) : Kore.Axiom :=
   let S := c.S; let R : Kore.KSort := .var sortR
   let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
-  let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" kItemSort, evP v kItemSort]
+  let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" K, evP v V]
   ⟨[sortR], .implies R
-    (.not R (.exist R (evarK "W" kItemSort) (.exist R (evarK "B" S)
+    (.not R (.exist R (evarK "W" V) (.exist R (evarK "B" S)
       (.equals S R (evP "A" S) (f (e "W") (evP "B" S))))))
     (oneAx S (f (e "V") (evP "A" S))), []⟩
 
 /-- t405 `[ruling.kore]` (4), entry.toml:387, SET.concat at two sets with no element in common
 (not the common-element sentence, which stays `nilpotentAxiom?`):
 `axiom{R} \implies{R}(\not{R}(\exists{R}(B:S, \equals{S,R}(A:S, CONCAT{}(ELEM{}(E:SortKItem{}), B:S)))),
-\exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(ELEM{}(E:SortKItem{}), A:S))))`. At the library's sorts
-only: (5)'s at a cell Set is under the Set freeze. -/
-def setDisjointAx (c : CollAt) : Kore.Axiom :=
+\exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(ELEM{}(E:SortKItem{}), A:S))))`. At a cell Set the element variable has the instance sort (5). -/
+def setDisjointAx (c : CollAt) (K : Kore.KSort := kItemSort) : Kore.Axiom :=
   let S := c.S; let R : Kore.KSort := .var sortR
   let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
-  let e : Kore.Pattern := app0 c.elem [evP "E" kItemSort]
+  let e : Kore.Pattern := app0 c.elem [evP "E" K]
   ⟨[sortR], .implies R
     (.not R (.exist R (evarK "B" S) (.equals S R (evP "A" S) (f e (evP "B" S)))))
     (oneAx S (f e (evP "A" S))), []⟩
@@ -711,10 +723,13 @@ Bool sort; Int's `\mu` at each INT.add or INT.sub symbol of an Int sort; at each
 def domainAxioms (k : Kore.Definition) : List (String × Kore.Axiom) :=
   ((hookedSorts k "BOOL.Bool").flatMap fun S => (boolAxioms S).map ("kk:t405-hook-attribute", ·)) ++
   ((intSorts k).flatMap fun S => (intStepSyms k S).map fun d => ("kk:t405-hook-attribute", intMuAx S d.name)) ++
-  ((collAts k).flatMap fun c =>
-    (collMuAx c :: collOrderAxs c).map ("kk:t34-collection-values", ·) ++
-    (if c.dom = "MAP.Map" then [("kk:t36-map-concat", mapSharedKeyAx c), ("kk:t36-map-concat", mapDisjointAx c)]
-     else if c.dom = "SET.Set" then [("kk:t405-hook-attribute", setDisjointAx c)] else []))
+  ((collAts k).flatMap fun (c : CollSignature) =>
+    let K := c.keySort
+    let V := c.valueSort
+    (collMuAx c K V :: collOrderAxs c).map (c.ruling "kk:t34-collection-values", ·) ++
+    (if c.dom = "MAP.Map" then
+       [mapSharedKeyAx c K V, mapDisjointAx c K V].map (c.ruling "kk:t36-map-concat", ·)
+     else if c.dom = "SET.Set" then [("kk:t405-hook-attribute", setDisjointAx c K)] else []))
 
 def domainSentences (k : Kore.Definition) : List Item :=
   (domainAxioms k).map fun (key, ax) => readingItem k key ax
@@ -734,21 +749,22 @@ KcoreSpec/CollDistinct.lean, with tests of the forms). -/
 
 /-- The `i`-th item variable of a side (`"E"` or `"F"`): `Ei:SortKItem{}`; for a map its key and
 value variables are `collItemVar (side ++ "K") i` and `collItemVar (side ++ "V") i`. -/
-def collItemVar (side : String) (i : Nat) : Kore.Pattern := evP s!"{side}{i}" kItemSort
+def collItemVar (side : String) (i : Nat) (S : Kore.KSort := kItemSort) : Kore.Pattern := evP s!"{side}{i}" S
 
 /-- `ELEM{}(Ei)`, for MAP.Map `ELEM{}(Ki, Vi)`, at the side's `i`-th variables. -/
-def collItemAt (c : CollAt) (side : String) (i : Nat) : Kore.Pattern :=
-  if c.dom = "MAP.Map" then app0 c.elem [collItemVar (side ++ "K") i, collItemVar (side ++ "V") i]
-  else app0 c.elem [collItemVar side i]
+def collItemAt (c : CollAt) (side : String) (i : Nat) (K V : Kore.KSort := kItemSort) : Kore.Pattern :=
+  if c.dom = "MAP.Map" then app0 c.elem [collItemVar (side ++ "K") i K, collItemVar (side ++ "V") i V]
+  else app0 c.elem [collItemVar side i K]
 
 /-- `Tn` from the item `i` on: `collTermFrom c side i n` is `CONCAT{}(ELEM{}(Ei), … CONCAT{}(
 ELEM{}(E(i+n-1)), UNIT{}()))`, and `UNIT{}()` at `n = 0`. -/
-def collTermFrom (c : CollAt) (side : String) : Nat → Nat → Kore.Pattern
-  | _, 0 => app0 c.unit []
-  | i, n + 1 => app0 c.concat [collItemAt c side i, collTermFrom c side (i + 1) n]
+def collTermFrom (c : CollAt) (side : String) (i n : Nat) (K V : Kore.KSort := kItemSort) : Kore.Pattern :=
+  match n with
+  | 0 => app0 c.unit []
+  | n + 1 => app0 c.concat [collItemAt c side i K V, collTermFrom c side (i + 1) n K V]
 
 /-- `Tn(E1, ..., En)` at a side's variables. -/
-def collTerm (c : CollAt) (side : String) (n : Nat) : Kore.Pattern := collTermFrom c side 1 n
+def collTerm (c : CollAt) (side : String) (n : Nat) (K V : Kore.KSort := kItemSort) : Kore.Pattern := collTermFrom c side 1 n K V
 
 /-- "A conjunction or disjunction of one pattern below is that pattern." -/
 def andOne (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
@@ -760,33 +776,43 @@ def orOne (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
   | ps => .or S ps
 
 /-- `Q`: the `i`-th item of side `a` is the `j`-th of side `b`, at the sort `S`. -/
-def collSameItem (c : CollAt) (a : String) (i : Nat) (b : String) (j : Nat) : Kore.Pattern :=
-  let q (x y : Kore.Pattern) : Kore.Pattern := .equals kItemSort c.S x y
+def collSameItem (c : CollAt) (a : String) (i : Nat) (b : String) (j : Nat) (K V : Kore.KSort := kItemSort) : Kore.Pattern :=
+  let q (S : Kore.KSort) (x y : String) :=
+    Kore.Pattern.equals S c.S (collItemVar x i S) (collItemVar y j S)
   if c.dom = "MAP.Map" then
-    .and c.S [q (collItemVar (a ++ "K") i) (collItemVar (b ++ "K") j),
-              q (collItemVar (a ++ "V") i) (collItemVar (b ++ "V") j)]
-  else q (collItemVar a i) (collItemVar b j)
+    .and c.S [q K (a ++ "K") (b ++ "K"), q V (a ++ "V") (b ++ "V")]
+  else q K a b
 
 /-- `P`: the two terms are one collection. -/
-def collSame (c : CollAt) (n m : Nat) : Kore.Pattern :=
+def collSame (c : CollAt) (n m : Nat) (K V : Kore.KSort := kItemSort) : Kore.Pattern :=
   let ix (k : Nat) : List Nat := (List.range k).map (· + 1)
   if n = 0 ∧ m = 0 then .top c.S
   else if n = 0 ∨ m = 0 then .bottom c.S
   else if c.dom = "LIST.List" then
-    if n = m then andOne c.S ((ix n).map fun i => collSameItem c "E" i "F" i) else .bottom c.S
+    if n = m then andOne c.S ((ix n).map fun i => collSameItem c "E" i "F" i K V) else .bottom c.S
   else
-    andOne c.S (((ix n).map fun i => orOne c.S ((ix m).map fun j => collSameItem c "E" i "F" j)) ++
-      ((ix m).map fun j => orOne c.S ((ix n).map fun i => collSameItem c "F" j "E" i)))
+    andOne c.S (((ix n).map fun i => orOne c.S ((ix m).map fun j => collSameItem c "E" i "F" j K V)) ++
+      ((ix m).map fun j => orOne c.S ((ix n).map fun i => collSameItem c "F" j "E" i K V)))
 
 /-- kk:t34-collection-values `[ruling.kore]` (2)(c), entry.toml:53, at `n` and `m`:
 `axiom{} \implies{S}(\and{S}(Tn(E1, ..., En), Tm(F1, ..., Fm)), P)`. -/
+def collDistinctAxAt (c : CollAt) (n m : Nat) (K V : Kore.KSort) : Kore.Axiom :=
+  ⟨[], .implies c.S (.and c.S [collTerm c "E" n K V, collTerm c "F" m K V]) (collSame c n m K V), []⟩
+
+/-- The library instance of (2)(c), with variables of KItem. -/
 def collDistinctAx (c : CollAt) (n m : Nat) : Kore.Axiom :=
-  ⟨[], .implies c.S (.and c.S [collTerm c "E" n, collTerm c "F" m]) (collSame c n m), []⟩
+  collDistinctAxAt c n m kItemSort kItemSort
 
 /-- The schema: (c) at every collection of the text (`collAts`) and every `n` and `m`. -/
 def collDistinctSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   ∃ c ∈ collAts k, ∃ n m : Nat,
-    φ = (readingItem k "kk:t34-collection-values" (collDistinctAx c n m)).pat
+    φ = (readingItem k (c.ruling "kk:t34-collection-values") (collDistinctAxAt c n m c.keySort c.valueSort)).pat
+
+/-- At every admitted signature, t34 (2)(c) belongs to the theory at the written element sorts. -/
+theorem collDistinct_of_mem {k : Kore.Definition} {c : CollSignature} (hc : c ∈ collAts k) (n m : Nat) :
+    collDistinctSentences k ((readingItem k (c.ruling "kk:t34-collection-values")
+      (collDistinctAxAt c n m c.keySort c.valueSort)).pat) :=
+  ⟨c, hc, n, m, rfl⟩
 
 /-- What t405 `[ruling.kore]` (3) leaves as a condition on the models, or open. No sentence is
 written for any of them; each names the sorts it is about (`domainConditionSorts`).
@@ -1209,7 +1235,7 @@ example : let S := srt "SortMap"; let KI := srt "SortKItem"; let R : Kore.KSort 
     ((domainAxioms ddef).filter (·.1 = "kk:t405-hook-attribute")).length = 4 + 1 + 1 := by
   decide
 
-/-- Cell collections get no t34, t36 or disjoint-union sentence here (frozen, (5)). -/
+/-- The declarations of hdef have cell elements without element hooks and supply no hooked unit. -/
 example : collAts hdef = [] := by decide
 
 end Tests
