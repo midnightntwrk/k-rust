@@ -6927,14 +6927,15 @@ fn normalize_hooked_boolean_predicate(
 ///   operands.
 /// - `Bytes`: K's `BYTES` module has no comparison hook of its own; two `Bytes` are compared
 ///   with `==K`, which the `KEQUAL` entry reads.
-/// - `MINT.eq`, `MINT.ne` (`==MInt`, `=/=MInt`): no settled catalogue entry says what the
-///   elements of `MInt{W}` are, so none rules that these hooks are true exactly when their
-///   operands are one element. The ruling on hooked sorts leaves `MINT.MInt` out
-///   (kk:t405-hook-attribute, krs/semantics/kore/texts/t405-hook-attribute/entry.toml:65), and
-///   the entry on `MInt` literals is unsettled (kk:t427-mint-literal-width,
-///   krs/semantics/kore/texts/t427-mint-literal-width/entry.toml:11) and does not rule whether
-///   `MInt{W}` has an element besides the machine integers of `W` bits (its reason (1), :14).
-///   They stay out until an entry rules their values.
+/// - `MINT.eq`, `MINT.ne` (`==MInt`, `=/=MInt`): excluded because the entry that would rule
+///   what an `MInt{W}` domain value denotes, kk:t427-mint-literal-width
+///   (krs/semantics/kore/texts/t427-mint-literal-width/entry.toml), is unsettled (:11). Its
+///   reason (1) (:14) leaves open whether `MInt{W}` has an element besides the machine
+///   integers of `W` bits and whether the literal sentences hold at an `MInt` sort, as the
+///   ruling on hooked sorts leaves `MINT.MInt` out (kk:t405-hook-attribute,
+///   krs/semantics/kore/texts/t405-hook-attribute/entry.toml:65). With no ruled denotation of
+///   an `MInt` value, no (dis)equality of the operands can be read from these hooks' value.
+///   They come back with the cite of kk:t427 if it settles that.
 ///
 /// This is the one table of the hooks that state a (dis)equality of their operands: the known
 /// facts read all of it (`with_stated_comparisons`), and the goal side and substitution
