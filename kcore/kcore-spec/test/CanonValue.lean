@@ -1,4 +1,5 @@
 import KcoreSpec.CanonValue
+import KcoreSpec.CellCollectionTheory
 
 namespace CanonValueTest
 open KCore KCore.CellCollection
@@ -41,7 +42,7 @@ private def written (map : Bool) : Kore.Definition := Id.run do
   return ⟨[], [⟨⟨⟨"M"⟩⟩, [decl, inj, KoreAML.symbolDecl "cell" ["Key"] "Cell" attr,
     KoreAML.symbolDecl "parent" ["Collection"] "Top" attr,
     KoreAML.symbolDecl "entry" (if map then ["Key","Cell"] else ["Cell"]) "Collection" [],
-    KoreAML.subsortAx "Cell" "Collection"], []⟩]⟩
+    KoreAML.subsortAx "Cell" "Collection", KoreAML.subsortAx "Collection" "KItem"], []⟩]⟩
 
 -- The declarations and generator checks admit actual rows of both kinds.
 #guard admit (written true) m ms
@@ -57,6 +58,15 @@ private def written (map : Bool) : Kore.Definition := Id.run do
   [(0, Spec.cellMapAx "inj" "entry" "cell" (srtOf m C) (srtOf m Y) (srtOf m K) [])]
 #guard [true,false].all fun map => (Spec.convReadingAxioms (written map) .cellCollectionApart) ==
   [(0, Spec.injApartAx "inj" (srtOf (fixture map) C) (srtOf (fixture map) Y) Spec.kItemSort)]
+
+#guard [true,false].all fun map =>
+  let k := written map
+  let a := srtOf s C
+  let b := srtOf s Y
+  let i := Spec.kItemSort
+  (Spec.writtenSubsort? k "inj" a b).isSome &&
+    [Spec.injectiveAx "inj" a b, Spec.injectiveAx "inj" a i, Spec.injectiveAx "inj" b i,
+     Spec.triangleAx "inj" a b i].all (Spec.injAxioms k).contains
 
 private def mx := GroundTerm.map Y [(k₀,x)]
 private def sx := GroundTerm.set Y [x]
