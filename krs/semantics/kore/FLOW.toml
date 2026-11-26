@@ -119,6 +119,13 @@ reaches = { ends = [{ cells = { k = "refused ( owisePriority )" } }] }
 cites = "kk:t211-eq-owise-prio250"
 reason = "kore.k refuses the program with owisePriority, its refusal of an [owise] equation beside an equation of priority above 200: the encoder carries the [owise] equation's written premise only through its attribute, so kore.k could compute only K's order and not the written premise's; the refusal is final for this retired flow (a8's ruling, 2026-11-27: NORTH-STAR's D1 fixes the level, and the native kore.k reads the written premise, native/controls/c10-t211-owise-premise)"
 
+# A waived mutation (kink-flow's README, "Every survivor is accounted for"): c60 alone killed it.
+[[waiver]]
+check = "mutation"
+mutation = "owise-beside-above-200-read"
+cites = "kk:t211-eq-owise-prio250"
+reason = "the encoded flow refuses at c60 by ruling (kk:t211-eq-owise-prio250; a8 2026-11-27); no killer exists in the retired flow"
+
 # KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
 # the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
 # encoding of it), and compares that with kore.k's acceptance, read from the declared end above.
