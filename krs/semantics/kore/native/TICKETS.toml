@@ -38,9 +38,23 @@ prose = "A string literal written as a pattern anywhere in the text (the reader,
 [[ticket]]
 ticket = "KK-WAVE0-S2-ALIAS"
 family = "KK-WAVE0-S2"
-construct = "alias"
+construct = "alias in assoc sugar"
 function = "ticketAlias"
-prose = "An alias sentence in $MODULE's scope, or an alias applied in a pattern (the reader); the step never meets one."
+prose = "Since KK-ALIAS: an alias at the head of \\left-assoc or \\right-assoc in an axiom of $MODULE's scope or the start, sugar the expansion does not read (expandAt, section 12). An alias applied elsewhere is read by its meaning, and an alias sentence alone does not bear. Before KK-ALIAS, any alias sentence in $MODULE's scope or alias applied in a pattern (the reader)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ALIAS-REC"
+family = "KK-WAVE0-S2"
+construct = "recursive alias"
+function = "ticketAliasRec"
+prose = "An alias applied inside its own expansion, directly or through another alias, in an axiom of $MODULE's scope or the start: no entry rules what a recursive alias denotes (aliasExp, section 12)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ALIAS-CAPTURE"
+family = "KK-WAVE0-S2"
+construct = "alias capture"
+function = "ticketAliasCapture"
+prose = "A binder in an applied alias's right side binds a name free in an argument, so the replacement could capture it; no renaming is ruled, and the test is conservative (expandAt, section 12)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-CLAIM"
