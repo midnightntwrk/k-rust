@@ -361,6 +361,21 @@ fn every_adapted_run_carries_the_run_level_facts() {
 /// guarantee sentence for a run whose list is empty is unchanged and covers every leaf such a run
 /// still decides. What A-1 now admits beyond what it did is a run whose read of the point became
 /// an open-point leaf, which kink reads only as one-sided v8 says (kink `trust.md`).
+///
+/// AM-7 retired (k-rust `b4879e4fb`, krust-unregistered-silent-points; no passage here changed):
+/// the GAP A1 note above says a run's list lost the mark of `replaceAtBytes` up to the end
+/// because AM-7 determined it. That no longer holds at the end bound: `replaceAtBytes` from a
+/// nonnegative index whose range ends at the length is the open point `replaceat-end-bound`
+/// (`kk:t178-replaceat-end-bound`; compatibility.md, its registry bullet and `BYTES.replaceAt`'s
+/// regions), at which a strict run, as kink's are, stops, taking no reading. So still no mark is
+/// noted there, and no leaf of a kink run rests on that value: the run gives an open-point leaf
+/// instead, read only as one-sided v8 says. Short of the end the replaced `Bytes` is the value
+/// the description states (determined, no mark, as GAP A1 said). A-1's exclusions read the same.
+/// collection-member-order (`58cf0652cf`): `order` and `item` marks are no longer noted in an
+/// execution either: a strict run stops at `collection-member-order`. The mark passage is
+/// byte-identical, and its example of a `keys_list` read under an enclosing application that
+/// marks is now stale in an execution (it is that open point there); a stop marks nothing and
+/// gives no leaf past it, so the list's guarantee, which A-1 reads, is unaffected.
 const A1_PASSAGES: [passage::Passage; 7] = [
     passage::Passage {
         file: "docs/compatibility.md",

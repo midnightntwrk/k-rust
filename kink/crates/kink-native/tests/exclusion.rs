@@ -312,6 +312,28 @@ fn k_rust_backend() -> PathBuf {
 /// hook (K2's assertion below), so no definition-level status moves. A run that reached such a
 /// `\bottom` carried a mark and was excluded by its list; it now stops at that step, and only its
 /// other leaves can be read, as kink `trust.md` says of every open point (one-sided v8).
+///
+/// The registry's unregistered silent points (k-rust `b4879e4fb`, krust-unregistered-silent-points,
+/// with collection-member-order `58cf0652cf`; re-pinned on the co-land head `04cf35144`):
+/// `chosen_value`'s `outside-domain` `\bottom` arm loses `STRING.ord` and `BYTES.replaceAt`,
+/// listed in [`K_RUST_SILENT_POINT_HOOKS`], and `undescribed_value` their sampled values. `ordChar`
+/// of a string that is not one code point is now the open point `chr-ord-off-range`
+/// (`kk:t174-chr-off-range`): a strict run stops at it, a default-mode run reads `no-value` and
+/// records it. `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`),
+/// the one input that arm classified, is now refused as unsupported where that end is below the
+/// length (`kk:t447-replaceat-memset-negative-start`), so a run that reads it lists it on
+/// `unsupportedHooks` and is still excluded, for that list, and undefined, determined, where the
+/// end is the length (`#False`, no sentence naming a value: `\bottom` in every model, no mark
+/// needed; compatibility.md, `replaceAtBytes`'s regions). Its end bound from a nonnegative index,
+/// which GAP A1 read as determined (AM-7), is the open point `replaceat-end-bound`
+/// (`kk:t178-replaceat-end-bound`), a strict stop, and AM-7 is retired. So no application of the two gives a chosen value any more; the arm only
+/// loses hooks and no other arm changed, so the classifier narrows exactly there. Both were K2
+/// hooks and neither is a census hook (K2's assertion below), so no definition-level status moves.
+/// The `order` and `item` arms stay: the classes still say why a `Proof` evaluation leaves those
+/// applications unevaluated, and an execution answers them at the open point
+/// `collection-member-order` before this classification and notes no mark
+/// (`builtin::member_order`), so the classifier's hook set keeps the five collection hooks and
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is unchanged.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -330,7 +352,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // The exact texts at k-rust 8f8ad57c5, `chosen_value`'s at GAP A1 on A2 (e3a79aae ->
     // 111edafc at A2, the Float arms narrowed; -> c25b0d29 at A1, the arms A1 removed; -> 82d32941
     // at hook-modules HM-10d, the served hooks classified by their outcome; -> 3d555a30 at G9, the
-    // three LIST hooks off their domain an open point; as the doc above says),
+    // three LIST hooks off their domain an open point; -> 804645ee at the silent points, `ordChar`
+    // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
+    // outside an execution only; as the doc above says),
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged); a changed text needs the hook
@@ -348,7 +372,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "3d555a30724b8853e8f65ec98e5feb62e86549c215570509463eedf094bf1c76".to_owned()
+                "804645ee559de4255c7cb5280fbca6e04801135069047479679ce344ac180d38".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -395,7 +419,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
         hooks.len() + served.len(),
         8 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
-            - K_RUST_LIST_OFF_RANGE_HOOKS.len(),
+            - K_RUST_LIST_OFF_RANGE_HOOKS.len()
+            - K_RUST_SILENT_POINT_HOOKS.len(),
         "{chosen}"
     );
     hooks.extend(served);
@@ -415,7 +440,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
         .chain(&K_RUST_GAP_K1_HOOKS)
         .chain(&K_RUST_GAP_K2_HOOKS)
         .filter(|hook| {
-            !K_RUST_GAP_A1_HOOKS.contains(*hook) && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
+            !K_RUST_GAP_A1_HOOKS.contains(*hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
+                && !K_RUST_SILENT_POINT_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -427,8 +454,17 @@ fn implementation_chosen_hooks_are_k_rusts() {
             + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
+            - K_RUST_SILENT_POINT_HOOKS.len()
     );
-    // G9: each hook it removed was a K2 hook, and none an A1 one.
+    // G9 and the silent points: each hook they removed was a K2 hook, and none an A1 or another's.
+    for hook in K_RUST_SILENT_POINT_HOOKS {
+        assert!(
+            K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !K_RUST_GAP_A1_HOOKS.contains(&hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
     for hook in K_RUST_LIST_OFF_RANGE_HOOKS {
         assert!(
             K_RUST_GAP_K2_HOOKS.contains(&hook) && !K_RUST_GAP_A1_HOOKS.contains(&hook),
@@ -543,6 +579,12 @@ const K_RUST_GAP_A1_HOOKS: [&str; 13] = [
 /// The hooks G9 removed from k-rust's `chosen_value`: off its domain each is the open point
 /// `list-off-range`, at which a strict run stops (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
+
+/// The hooks the unregistered silent points (k-rust `b4879e4fb`) removed from k-rust's
+/// `chosen_value`: `ordChar` off one code point is the open point `chr-ord-off-range`, and
+/// `replaceAtBytes` at a negative index whose end is an index is refused as unsupported
+/// (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
 
 /// The hooks GAP K2 added to k-rust's `chosen_value` (its `outside-domain` `\bottom`s, and the
 /// `outside-domain` values of `replaceAtBytes`, `substrString`, `findString` and `rfindString`),
@@ -1952,6 +1994,18 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// replaced by the check that no arm names a crypto hook and that the entries declare the six;
 /// `outcome_result`, `declared_class` and `composed_outcome` are newly pinned.
 ///
+/// Re-pin for the silent points and collection-member-order (k-rust `b4879e4fb`, `58cf0652cf`;
+/// text only): the `outside-domain` row (0a673b92 -> b2fb1fba) no longer lists the `\bottom` of
+/// `ordChar`, `L [ I <- V ]`, `range`, `updateList` and `replaceAtBytes`, now open points or a
+/// refusal; its ECDSA clause (outside the documented inputs) and its BN128 clause (the `\bottom`
+/// of `BN128Add`, `BN128Mul` and `BN128AtePairing` outside the inputs their descriptions cover) are
+/// byte-identical. The "Not open" line (cad0ef9d -> b11e122b) changed only in its
+/// `replaceAtBytes` clause ("up to the end of its `Bytes` (AM-7)" to "short of the end", the end
+/// being the open point `replaceat-end-bound`); the digests, the hex case, the ECDSA and BN128
+/// values on their documented inputs are listed as before. So the crypto hooks' open values are
+/// still exactly class `outside-domain`, which an execution marks, and their other values a
+/// text's, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -1996,13 +2050,13 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "0a673b92f07e2a448b70e704237384dce940f495c249ca44296eb05efbfbc987",
+                "b2fb1fba889b0c185ff8704bcd7c34029e39f806a1c4643e64fbd1fb667cf224",
             ),
             passage(
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "cad0ef9d2093b103c7a3ef7cf34365b14deb2848a9d1f30ee06b26357e5540a5",
+                "b11e122bd0a7ddd100f5e54fed5c9e1ca3996861f695151c64add635fbf6dd53",
             ),
         ],
     );
