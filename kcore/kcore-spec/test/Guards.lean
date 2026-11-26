@@ -4572,6 +4572,9 @@ def inertReason : InertReason → GuardEntry
       note := "for every semantics with coreOK and every H, Γ entails a rewrite axiom whose left side Parse.vacuousAtBool accepts (\\floor{SortBool{}, SortBool{}}(x) of an element variable under applications and conjunctions): Bool is one sort with the two elements true and false in every model of ΓSig and ΓDomains (TieReqBool.boolTwo, its den hypotheses for every semantics by InertEv.den_boolLit), so the \\floor is empty (InertEv.floorVar_none) and with it the left side (InertEv.vacuousAtBool_none). Entailed by Γ, not valid: a model of matching logic with one element of Bool makes the left side non-empty, and a text that does not state the two literals apart may have such a model. The fixture is the rule of e3-ml-rule-lhs-floor (vacuous_lhs_floor). No companion (DONE-0 C6, amended 2026-11-21): the reading is that the sentence is not read, Γ already giving it for every H, so no unguarded reading has a value that an H could separate and there is no point a companion could show reached; that the guard is not vacuous is carried by the fixture sentences this entry names and by Consistent of that fixture (C14 closure (a))" }
 
 def unreadReason : UnreadReason → GuardEntry
+  | .erratum .cellCollectionNoJunk =>
+    { status := .readerTest, guard := [.test "test/CellCollectionForm.lean" "exactForm"],
+      note := "t446 excludes the written two-disjunct form at a declared cell collection" }
   | .cellCollectionInjection =>
     { status := .readerTest,
       guard := [.test "test/CellCollection.lean" "#guard_msgs"],
@@ -4825,7 +4828,7 @@ def inertReasons : List InertReason :=
    .parametricFunctional, .vacuousLeft, .vacuousLeftAtBool]
 
 def unreadReasons : List UnreadReason :=
-  [.cellCollectionInjection, .macroUnused, .parametricUnused, .setIdempotence, .overloadConfusion,
+  [.erratum .cellCollectionNoJunk, .cellCollectionInjection, .macroUnused, .parametricUnused, .setIdempotence, .overloadConfusion,
    .noSortPredicate]
 
 /-- REVIEW-RN finding 7's readings without a note, and the constructor each has now. -/

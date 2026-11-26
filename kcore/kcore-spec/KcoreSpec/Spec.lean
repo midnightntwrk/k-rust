@@ -14,7 +14,7 @@
     - the equation axioms as written (`eqnHead?`, the key of kk:t12-eq-priority-owise
       `[ruling.kore]`): they enter under the priority restriction of equations, in `SpecConv.lean`
       (`eqSpec`), each the written axiom where no equation axiom of its function has a smaller number;
-    - those of a ruled erratum form (`errata`): kk:t35-set-concat-overlap. The drop is by the
+    - those of a ruled erratum form (`errata`): kk:t35-set-concat-overlap and kk:t446-cell-collection-nojunk-erratum. The drop is by the
       sentence's form, whoever wrote the text: KCore reads any KORE text, and no theorem rests on
       provenance. The evidence that a compiler writes the form is a field no definition reads.
 
@@ -72,7 +72,7 @@
 -/
 import KcoreSpec.Kore.Gamma
 import KcoreSpec.Hooks
-import KcoreSpec.RuleNumber
+import KcoreSpec.CellCollectionForm
 
 set_option autoImplicit false
 
@@ -81,80 +81,6 @@ namespace KCore.Spec
 open ML KoreAML
 
 /-! ## Reading the text's declarations -/
-
-/-- A symbol declaration with its attributes as written (`SymbolDecl` keeps their names only). -/
-structure SymDecl where
-  name : String
-  params : List Kore.SortVar
-  args : List Kore.KSort
-  result : Kore.KSort
-  hooked : Bool
-  attrs : List Kore.AppPattern
-  deriving Repr, DecidableEq
-
-def symDecls (k : Kore.Definition) : List SymDecl :=
-  k.modules.flatMap fun m => m.sentences.filterMap fun
-    | .symbol s => some ⟨s.symbol.ident.ident.name, s.symbol.sortVars, s.sorts, s.sort, false, s.attributes⟩
-    | .hookedSymbol s => some ⟨s.symbol.ident.ident.name, s.symbol.sortVars, s.sorts, s.sort, true, s.attributes⟩
-    | _ => none
-
-/-- The string of an attribute `hook{}("H")`. -/
-def hookAttr? (as : List Kore.AppPattern) : Option String :=
-  as.findSome? fun a =>
-    if a.head.ident.name = "hook" then
-      match a.sorts, a.args with
-      | [], [.string h] => some h
-      | _, _ => none
-    else none
-
-/-- The attribute lists of every declaration of the sort named `C`, by either keyword, `sort` or
-`hooked-sort`. t405 `[ruling.kore]` keys its conventions on the hook attribute whichever keyword
-declares the sort ((3), entry.toml:376; (2), :375, says the same of symbols): kore-syntax.md gives
-neither keyword a meaning. -/
-def sortDeclAttrs (k : Kore.Definition) (C : String) : List (List Kore.AppPattern) :=
-  k.modules.flatMap fun m => m.sentences.filterMap fun
-    | .hookedSort s => if s.sort.ident.name = C then some s.attributes else none
-    | .sort s => if s.sort.ident.name = C then some s.attributes else none
-    | _ => none
-
-/-- The symbol of an attribute `element{}(e{}())`. -/
-def elementAttr? (as : List Kore.AppPattern) : Option String :=
-  as.findSome? fun a =>
-    if a.head.ident.name = "element" then
-      match a.sorts, a.args with
-      | [], [.app e [] []] => some e.ident.name
-      | _, _ => none
-    else none
-
-/-- The sort hook the text gives the sort named `C`, by either keyword. -/
-def sortHook? (k : Kore.Definition) (C : String) : Option String :=
-  (sortDeclAttrs k C).findSome? hookAttr?
-
-/-- The `element{}(e{}())` symbol the text gives the sort named `C`, by either keyword. -/
-def elementSym? (k : Kore.Definition) (C : String) : Option String :=
-  (sortDeclAttrs k C).findSome? elementAttr?
-
-/-- A cell collection's sort, kk:t405-hook-attribute `[ruling.kore]` (5)'s reader's test (entry.toml:270), from the
-written declarations: `S` is declared with `hook{}("SET.Set")` or `hook{}("MAP.Map")`; (a) `S` is the
-argument sort of a symbol declared with `cell{}()`, its only argument (a `*` cell is the only child
-of its parent, k-tutorial 17_cell_multiplicity/README.md:82-83); (b) the symbol `S`'s `element{}()` attribute names
-is declared at `(C)` for SET.Set, and at `(K, C)` for MAP.Map, where `C` is the result sort of a
-symbol declared with `cell{}()`, and for MAP.Map `K` is that symbol's first argument sort. -/
-def cellCollSort (k : Kore.Definition) : Kore.KSort → Bool
-  | S@(.ctor C []) =>
-    let cells := (symDecls k).filter (hasAttr ·.attrs "cell")
-    let elemAt (es : List Kore.KSort) : Bool :=
-      match elementSym? k C.ident.name with
-      | some e => (symDecls k).any fun d => decide (d.name = e) && decide (d.args = es)
-      | none => false
-    cells.any (fun c => decide (c.args = [S])) &&
-      match sortHook? k C.ident.name with
-      | some "SET.Set" => cells.any fun c => elemAt [c.result]
-      | some "MAP.Map" => cells.any fun c => match c.args with
-        | K :: _ => elemAt [K, c.result]
-        | [] => false
-      | _ => false
-  | _ => false
 
 /-- The translated item of an axiom of the text (as `Theory.ofDefinition` translates it). -/
 def axiomItem (k : Kore.Definition) (ad : AxiomDecl) : Item :=
@@ -234,6 +160,8 @@ inductive SentenceForm where
   (`idem{}()` among them) are not part of the form. `f{}` applies no sort arguments, as the form
   writes. -/
   | idemAtHook (hook : String) (dom : Srt) (kind : CollKind)
+  /-- The injection-only no-junk sentence at a cell collection (t446). -/
+  | cellCollectionNoJunk
   deriving Repr, DecidableEq
 
 /-- An erratum: a form a ruling states a compiler writes and the K text does not. `spec` leaves it
@@ -248,7 +176,10 @@ structure Erratum where
 
 /-- The ruled errata. The hook list of t35 is data, so KRS may extend it. -/
 def errata : List Erratum :=
-  [{ ruling := "kk:t35-set-concat-overlap"
+  [{ ruling := CellErratum.cellCollectionNoJunk.key
+     form := .cellCollectionNoJunk
+     evidence := ["kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)"] },
+   { ruling := "kk:t35-set-concat-overlap"
      form := .idemAtHook "SET.concat" Srt.set .library
      evidence := ["kompile k-7.1.337-4a46d1231473: the prelude of every text it writes \
         (texts/t398-hooked-algebraic-attribute/kore.txt:20)",
@@ -266,6 +197,7 @@ def idemHead? : Kore.Axiom → Option (String × Kore.KSort)
 kk:t405-hook-attribute [ruling.kore] (2)'s test … [and] is not a cell collection's sort", for the
 erratum; t207 (5)'s cell Set for the held-open sentence. -/
 def SentenceForm.matches (k : Kore.Definition) : SentenceForm → Kore.Axiom → Bool
+  | .cellCollectionNoJunk, ax => cellNoJunkErratum k ax
   | .idemAtHook h dom kind, ax => match idemHead? ax with
     | some (f, S) =>
       let atKind := match kind with
@@ -341,7 +273,8 @@ axiom of its function of a smaller number applies (kk:t12-eq-priority-owise `[ru
 `SpecConv.lean`'s `eqSpec`), which is the written axiom where it has no such sibling
 (`eqAxiom?_alone`). -/
 def dropOf? (k : Kore.Definition) (ad : AxiomDecl) : Option String :=
-  if hasAttr ad.ax.attributes "simplification" then some "kk:t217-simp-ens"
+  if cellNoJunkErratum k ad.ax then some CellErratum.cellCollectionNoJunk.key
+  else if hasAttr ad.ax.attributes "simplification" then some "kk:t217-simp-ens"
   else if isRewrite ad.ax.pattern then some "kk:t02-step-successors"
   else if (eqnHead? k ad.ax).isSome then some "kk:t12-eq-priority-owise"
   else match (errata.find? (·.form.matches k ad.ax)).map (·.ruling) with
@@ -350,6 +283,11 @@ def dropOf? (k : Kore.Definition) (ad : AxiomDecl) : Option String :=
 
 def keptAxioms (k : Kore.Definition) : List AxiomDecl :=
   k.axiomDecls.filter fun ad => (dropOf? k ad).isNone
+
+/-- An axiom of the ruled cell no-junk form is excluded at every position. -/
+theorem cellNoJunk_not_kept {k : Kore.Definition} {ad : AxiomDecl}
+    (h : cellNoJunkErratum k ad.ax = true) : ad ∉ keptAxioms k := by
+  simp [keptAxioms, dropOf?, h]
 
 /-- The axioms left out, each with the ruling or open entry that leaves it out. -/
 def droppedAxioms (k : Kore.Definition) : List (AxiomDecl × String) :=
