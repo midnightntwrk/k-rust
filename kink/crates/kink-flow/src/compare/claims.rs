@@ -119,7 +119,7 @@ pub const CHECK_ROW: &str = "check";
 pub const PAIR_ROW: &str = "pair";
 
 /// A check row's verdicts, in the order a summary counts them.
-pub(super) const CHECK_VERDICTS: [&str; 4] = ["holds", "does-not-hold", "inconclusive", "waived"];
+pub const CHECK_VERDICTS: [&str; 4] = ["holds", "does-not-hold", "inconclusive", "waived"];
 
 /// The outcomes of a waiver, in the order a summary counts them.
 pub(super) const WAIVER_OUTCOMES: [&str; 3] = [
@@ -205,8 +205,8 @@ pub(super) struct Specification<'a> {
     pub acceptance: &'a Acceptance,
     /// Whether the clock stopped the program's baseline run on this host.
     pub baseline_stopped: bool,
-    /// The program row's end summaries (`ends`: `halt`, and `declared`, `declared_by` and
-    /// `reason` where the definition declares ends, `crate::evidence`).
+    /// The program row's end summaries (`ends`: `halt`, and `declared`, `declared_by`, `reason`
+    /// and `reason_text` where the definition declares ends, `crate::evidence`).
     pub summaries: &'a [Value],
     /// An implementation's view row for an answer against the definition's side, as compare
     /// judges it: the view's own comparison, asked again for an answer cut to the common part.
@@ -347,8 +347,11 @@ fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
                 .as_str()
                 .filter(|_| summary["declared"] == "refused")
                 .map(str::to_owned);
-            let reason = Some(&summary["reason"])
-                .filter(|reason| !reason.is_null())
+            // A front end that reads the definition at its own level writes the reason as a
+            // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
+            let reason = [&summary["reason"], &summary["reason_text"]]
+                .into_iter()
+                .find(|reason| !reason.is_null())
                 .cloned();
             (end, reason)
         })
@@ -2114,6 +2117,167 @@ mod tests {
                 "{verdict} {reason:?} {outcome:?} {required}"
             );
         }
+    }
+
+    /// A front end whose refusal comparison says two reasons differ, every other comparison
+    /// left to the defaults.
+    struct Refusals;
+
+    impl Vocabulary for Refusals {
+        fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+            Ok(())
+        }
+        fn start(&self, _: &Pattern) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn inputs(&self, _: &Program, _: &mut dyn InputFiles) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+            unreachable!()
+        }
+        fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+            unreachable!()
+        }
+        fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+            unreachable!()
+        }
+        fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+            unreachable!()
+        }
+        fn judge_answer_refusals(
+            &self,
+            question: &crate::compare::AnswerRefusals<'_>,
+        ) -> Result<crate::compare::RefusalJudged, String> {
+            let [first, second] = question.canonical;
+            Ok(if first == second {
+                crate::compare::RefusalJudged::Agree
+            } else {
+                crate::compare::RefusalJudged::Different(json!({"at": "refused"}))
+            })
+        }
+    }
+
+    /// The rows of the check `c` (`subjects = "all"`, the acceptance projection) on one program
+    /// the definition refuses at the end `e` with the reason 1, against `a` and `b`, each of
+    /// whose acceptance views found it `equal`, and who refuse with `reasons` (`None`: no
+    /// reason), compared by `vocabulary`; `judged` collects what the view's comparison is asked
+    /// again for.
+    fn checked(
+        vocabulary: &dyn Vocabulary,
+        reasons: [Option<Value>; 2],
+        judged: &std::cell::RefCell<Vec<Value>>,
+    ) -> Result<Vec<Value>, String> {
+        let implementation = |name: &str| {
+            format!(
+                "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
+                 \"inputs\"\nviews = [{{ projection = \"accepts\" }}]\n"
+            )
+        };
+        let manifest = crate::manifest::FlowManifest::decode(
+            &format!(
+                "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[program]]\nid = \
+                 \"p\"\ntext = \"x\"\n\n[[projection]]\nname = \"accepts\"\nkind = \
+                 \"accepts\"\n\n{}{}[[check]]\nname = \"c\"\nprojection = \"accepts\"\nsubjects \
+                 = \"all\"\n",
+                implementation("a"),
+                implementation("b"),
+            ),
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let selected = manifest.implementations.iter().collect::<Vec<_>>();
+        let checks = manifest.checks.iter().collect::<Vec<_>>();
+        let rows = ["a", "b"]
+            .map(|name| {
+                json!({"implementation": name, "program": "p", "failure": null,
+                       "views": [{"view": "accepts", "verdict": "equal"}]})
+            })
+            .to_vec();
+        let sides = reasons
+            .map(|reason| {
+                let mut refused = json!({"end": "e"});
+                if let Some(reason) = reason {
+                    refused["reason"] = reason;
+                }
+                let mut canonical = refused.clone();
+                if canonical.get("reason").is_none() {
+                    canonical["reason"] = Value::Null;
+                }
+                let (stated, _) = rejected(refused);
+                Some((stated, Some(canonical)))
+            })
+            .to_vec();
+        let definition = crate::compare::Definition::Ends {
+            ends: std::collections::BTreeSet::new(),
+            words: std::collections::BTreeSet::new(),
+            refused: true,
+        };
+        let summaries =
+            [json!({"halt": "own", "declared": "refused", "declared_by": "e", "reason": 1})];
+        let judge = |_: &ImplementationSection, stated: &Stated, _: Option<&Value>| {
+            judged.borrow_mut().push(stated.value());
+            Ok(json!({"view": "accepts", "verdict": "equal"}))
+        };
+        let specification = super::Specification {
+            definition: &definition,
+            acceptance: &crate::compare::Acceptance::Rejected,
+            baseline_stopped: false,
+            summaries: &summaries,
+            judge: &judge,
+        };
+        super::program_checks(
+            &manifest,
+            vocabulary,
+            &checks,
+            &selected,
+            &manifest.programs[0],
+            &rows,
+            &sides,
+            &specification,
+            &[],
+            true,
+        )
+    }
+
+    /// Where the front end's comparisons contradict transitivity (the specification agrees with
+    /// `a` and with `b`, by their views, and `a` and `b` differ), no determination stands on them:
+    /// the command is refused, naming the check, the program and the class.
+    #[test]
+    fn comparisons_that_contradict_transitivity_refuse_the_command() {
+        let judged = std::cell::RefCell::new(Vec::new());
+        let error = checked(&Refusals, [Some(json!(1)), Some(json!(2))], &judged).unwrap_err();
+        assert_eq!(
+            error,
+            "check `c`, program `p`: the front end's comparison is no equality: `a` and `b` \
+             differ, while the comparisons that agree put them in one class (`specification`, \
+             `a`, `b`)"
+        );
+    }
+
+    /// A reason one rejecting subject does not state is compared by no comparison of the row:
+    /// `a` and `b` are compared on their refused end alone, the specification against `a` by
+    /// `a`'s view asked again for `a`'s refusal without its reason, and the row says what it left
+    /// out (`unstated`).
+    #[test]
+    fn a_reason_one_subject_does_not_state_is_compared_by_none() {
+        let judged = std::cell::RefCell::new(Vec::new());
+        let rows = checked(&Refusals, [Some(json!(2)), None], &judged).unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row["verdict"], "holds", "{row:#}");
+        assert_eq!(row["unstated"], json!(["reason"]), "{row:#}");
+        assert_eq!(
+            row["classes"][0]["subjects"],
+            json!(["specification", "a", "b"]),
+            "{row:#}"
+        );
+        assert_eq!(
+            judged.borrow().as_slice(),
+            [json!({"end": "rejected", "reason": null, "message": null,
+                    "refused": {"end": "e"}})],
+            "{row:#}"
+        );
     }
 
     /// A waiver is matched against the subjects that answered: waived where the two classes are
