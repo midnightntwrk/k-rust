@@ -72,3 +72,16 @@ private def guardedInj := ConsDatum.injUnc "E" wide [["I", "I"]]
 #guard_msgs in
 #eval (accepts guardedInj guardedInj.premises,
   accepts guardedInj (guardedInj.premises.filter (· != injPrem "E" wide)))
+
+#check pathFunPrem_entailed
+#print axioms pathFunPrem_entailed
+
+private def longPath (d : ConsDatum) := ConsDatum.viaPath "A" "N" ["B", "C"] d
+private def pathFn := longPath (.fn "N" (.inj "A"))
+private def pathInj := longPath (.inj "N" (.inj "A"))
+
+/-- info: (true, true, false, false) -/
+#guard_msgs in
+#eval (accepts pathFn pathFn.premises, accepts pathInj pathInj.premises,
+  accepts pathFn (pathFn.premises.filter (· != funPrem "C" (.inj "B"))),
+  accepts pathInj (pathInj.premises.filter (· != injPrem "N" (.inj "A"))))

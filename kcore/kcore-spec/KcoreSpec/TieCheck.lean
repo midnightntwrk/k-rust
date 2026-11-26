@@ -54,6 +54,7 @@ import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.FreeSequenceCheck
+import KcoreSpec.ConsInjectionPath
 import KcoreSpec.ConsOverlap
 import KcoreSpec.ConsUncovered
 import KcoreSpec.ClosedEntail
@@ -587,6 +588,7 @@ inductive ConsDatum where
   | funUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | distUnc (N : String) (g g' : KoreAML.Gen) (ug ug' : Option (List (List String))) (swap : Bool)
   | overlap (N A B : String) (lbs branches : List String) (swap : Bool)
+  | viaPath (A N : String) (via : List String) (goal : ConsDatum)
   | composedFun (A B C : String)
   | coh (A B C : String)
   | noJunkSeq
@@ -601,6 +603,7 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .funUnc N g covs => KoreAML.Cons.funUncItem N g covs
   | .distUnc N g g' ug ug' _ => KoreAML.Cons.distUncItem N g g' ug ug'
   | .overlap N A B lbs _ _ => distLbItem N A B lbs
+  | .viaPath _ _ _ goal => goal.item
   | .composedFun A _ C => KoreAML.Cons.funItem C (.inj A)
   | .coh A B C => KoreAML.Cons.cohItem A B C
   | .noJunkSeq => ClosedEntail.seqNoJunkItem
@@ -616,6 +619,9 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .funUnc N g _ => ConsEntail.funPremises N g
   | .distUnc N g g' _ _ swap => ConsEntail.distPremises N g g' swap
   | .overlap N A B lbs branches swap => ConsEntail.overlapPremises N A B lbs branches swap
+  | .viaPath A N via goal =>
+    [KoreAML.ceilDefItem.pat, ConsEntail.sortConstPat N] ++ ConsEntail.pathPremises A N via ++
+      goal.premises.filter (· != ConsEntail.funPrem N (.inj A))
   | .composedFun A B C => ConsEntail.composedFunPremises A B C
   | .coh A B C => ConsEntail.cohPremises A B C
   | .noJunkSeq => [ClosedEntail.seqNoJunkPrem]
@@ -632,11 +638,32 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .funUnc _ _ covs, h => ConsEntail.funUnc_entailed hD covs h
   | .distUnc _ _ _ ug ug' _, h => ConsEntail.distUnc_entailed hD ug ug' h
   | .overlap .., h => ConsEntail.overlap_entailed hD h
+  | .viaPath A N via goal, h => by
+    apply ConsDatum.entailed hD goal
+    intro p hp
+    by_cases he : p = ConsEntail.funPrem N (.inj A)
+    · subst p
+      exact ConsEntail.pathFunPrem_entailed hD
+        (h _ (List.mem_append_left _ (List.mem_append_left _ (.head _))))
+        (h _ (List.mem_append_left _ (List.mem_append_left _ (.tail _ (.head _)))))
+        (fun p hp => h p (List.mem_append_left _ (List.mem_append_right _ hp)))
+    · exact h p (List.mem_append_right _ (List.mem_filter.mpr ⟨hp, by simpa using he⟩))
   | .composedFun _ _ _, h => ConsEntail.composedFun_entailed hD h
   | .coh _ _ _, h => ConsEntail.cohItem_entailed hD h
   | .noJunkSeq, h => ClosedEntail.seqNoJunk_of_ctorsForSort hD (h _ (List.mem_singleton_self _))
   | .boolClosed _, h => ClosedEntail.boolClosed_entailed hD (h _ (List.mem_singleton_self _))
   | .collNoJunk .., h => CollEntail.noJunk_entailed hD (h _ (List.mem_singleton_self _))
+
+/-- Find intermediate sorts on a simple declared path. This supplies candidates only;
+every edge's one-value sentence and every triangle are checked in the text's groups. -/
+private def intermediateSorts (succ : NatMap (List Nat)) (dest : Srt) :
+    Nat → Srt → List Srt → Option (List Srt)
+  | 0, _, _ => none
+  | fuel + 1, a, visited =>
+    let next := NatMap.succs succ a
+    if next.contains dest then some [] else next.findSome? fun b =>
+      if visited.contains b then none
+      else (intermediateSorts succ dest fuel b (b :: visited)).map (b :: ·)
 
 /-- The generator data of `c`, as `consItemsK` enumerates its constructor items: per constructor
 sort, Fun, Inj and Dist (both orders) of its generators that are no open generator, then the
@@ -676,7 +703,19 @@ def consData (c : Semantics) : List ConsDatum :=
     (n k.key) (n (valSort k)) (c.symName k.unit) (c.symName k.elem) (c.symName k.concat)
   let composed := triangles.map fun (a, b, e) => ConsDatum.composedFun a b e
   let coh := triangles.map fun (a, b, e) => ConsDatum.coh a b e
-  composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
+  let edges := c.userSubsorts ++ c.lib.subsorts
+  let succ := NatMap.group edges
+  let paths : Std.HashMap (String × String) (List String) := c.declaredClosure.foldl (fun m (a, b) =>
+    if (NatMap.succs succ a).contains b then m else
+      match intermediateSorts succ b edges.length a [a] with
+      | some via => m.insert (n a, n b) (via.map n)
+      | none => m) {}
+  let withPath := perSort.filterMap fun d =>
+    match d with
+    | .fn N (.inj A) | .inj N (.inj A) | .dist N (.inj A) _ _ =>
+      (paths.get? (A, N)).map fun via => ConsDatum.viaPath A N via d
+    | _ => none
+  withPath ++ composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
