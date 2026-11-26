@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c34-h0b-hook-no-name.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c29-h0-int-add's, with plus declared as a hooked symbol at (N, N) : N whose one hook
+#   attribute is hook{}(), holding no string, and the rewrite axiom
+#   go => c(plus(\dv{N}("1"), \dv{N}("35"))).
+#   What plus is. t405's symbol convention applies to a symbol declared with hook{}("H"), keyed on the
+#   attribute's string (kk:t405-hook-attribute [ruling.kore] (1) and (2); native/HOOK-PLAN.md section
+#   1, "The key is the attribute"). hook{}() holds no string, so it names no hook, and no convention of
+#   t405 is keyed on plus. The text states nothing else of plus but its declaration (function{}() and
+#   total{}() are attributes the step reads only as such). So the value of plus(1, 35), and with it go's
+#   successors, is not what any entry rules.
+#   The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol whose hook kore.k
+#   does not read (native/HOOK-PLAN.md section 1, rule 1: decode by attribute; H0 reads INT.add alone).
+#   No catalogue end is stated for this point, so the ticket stands until one is.
+
+[inputs]
+DEF = { "$file" = "c34-h0b-hook-no-name.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C34-H0B-HOOK-NO-NAME"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }]

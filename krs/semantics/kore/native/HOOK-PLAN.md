@@ -2,7 +2,7 @@
 
 This is S2's interface for hooks, family by family (GOAL-DAG node HP). It is to S2 what a catalogue ruling is to S3 and S4: it fixes what kore.k will compute at a hooked symbol, a hooked sort and a `\dv`, and which entry rules each point. It is a plan; no rule of kore.k changes with it.
 
-**Today.** kore.k interprets no hook in an object text. A hooked symbol, a symbol carrying `hook`, or a `\dv` in the rules or the start answers `unsupported("KK-WAVE0-S2")`; in a premise or a value, `unsupported("KK-EQ-S1")` (README.md:153, 217). The reader already keeps each sort's and symbol's hookedness (`srt(Vs, Bool)`, `sym(Vs, As, R, Bool)`, kore.k:517-518) and each symbol's attribute list, `hook{}("H")` included (`symAttrs`, kore.k:900-906). It keeps no attribute of a sort.
+**Today (H0 landed, then H0b).** kore.k interprets one hook in an object text: H0's INT.add, applied to two Int `\dv` in a right side or the start, by its attribute and at t405 (2)'s signature (section 3, "Family 1's first slice, H0"; kore.k section 9; README.md, "Hooks: H0"). Every other hooked symbol, symbol carrying `hook`, or `\dv` in the rules or the start answers `unsupported(T)`, where T is the construct's own ticket since H0b (kore.k section 10; `native/TICKETS.toml`, family `KK-WAVE0-S2`): for example `KK-WAVE0-S2-HOOK` for another hook, `KK-WAVE0-S2-DV` for a bare `\dv`, `KK-WAVE0-S2-ADD-LIT` for INT.add at a text that is no literal. In a premise or a value the answer is `unsupported("KK-EQ-S1")`, INT.add included. The reader keeps each sort's and symbol's hookedness (`srt(Vs, Bool)`, `sym(Vs, As, R, Bool)`, kore.k:517-518) and, since H0, each symbol's and each sort's attribute list, `hook{}("H")` included (`symAttrs`, kore.k:900-906; `sortAttrs`, section 9).
 
 **Rulings this plan follows** (k-rust-a8, 2026-11-26):
 - Family order: (1) kore.k's own hooks; (2) INT, BOOL and KEQUAL; (3) MAP, LIST and SET; (4) STRING, BYTES, FLOAT, MINT and BUFFER; (5) the rest, IO and KREFLECTION last.
@@ -29,7 +29,7 @@ All line numbers of `domains.md` and the other builtin files are of K 7.1.337 (`
 Five rules for every family follow from these.
 1. **Decode by attribute.** kore.k decides that a symbol is H by its own `hook{}("H")` attribute, and that a sort is H's domain by the sort's hook attribute. So the reader must keep a sort's attributes, not only the hooked bit (`srt(..)` today). kore.k already reads a KORE string's text through its own `kstring` (`hook(STRING.token2string)`, kore.k:1033), which t405 (A) gives at any token sort.
 2. **Guard every host call by the ruled domain.** kore.k calls a host hook only on arguments where K's text states the value (for `/Int`, a divisor that is not 0). At a stated no-value point the application denotes nothing. At an undescribed point kore.k answers by the entry that rules the point. Where no entry rules it, kore.k answers a ticket. The host's own behaviour at such a point is never the meaning.
-3. **Check the signature.** A hooked symbol whose sorts fail t405 (2)'s test is kk:t207-hook-result-sort's point. A sort-parametric hooked symbol at the library's signature (KEQUAL.ite, LIST.getMInt, the MINT hooks) is not t207's. It answers a ticket, `KK-WAVE0-S2` today, until sort parameters are read. How its sort parameter passes t405 (2)'s test is gap G14.
+3. **Check the signature.** A hooked symbol whose sorts fail t405 (2)'s test is kk:t207-hook-result-sort's point. A sort-parametric hooked symbol at the library's signature (KEQUAL.ite, LIST.getMInt, the MINT hooks) is not t207's. It answers a ticket, `KK-WAVE0-S2-PARAM` today (`native/TICKETS.toml`), until sort parameters are read. How its sort parameter passes t405 (2)'s test is gap G14.
 4. **Backend remarks are not meaning.** "An exception during concrete execution", "only supported on certain backends" and "only 64-bit and 256-bit MInt" give no value. `#False` and `#Bottom` do (t405 (5)).
 5. **Values stay object patterns.** A value in a term is the object pattern in kore.k's canonical form. A host value lives only inside one application: decode the arguments, apply the host hook, encode the result. So the matcher keeps one representation, and the canonical form of an end is fixed in one place.
 
@@ -102,7 +102,8 @@ The rest of the 41 are N3's to list, through the binding. N3's list is over comp
 
 - **Int.** An object `\dv{S}(L)`, where S is declared with `hook{}("INT.Int")` and has no sort parameter, becomes a host Int:
   - `kstring(L)` gives the literal's text;
-  - KORE's escapes are decoded (kore-syntax.md:31-77). kore.k decodes none today and answers `unreadNum` at a backslash (kore.k:1051). Int literals need no escape, but `\dv{S}("\x37")` holds the literal 7 (t405 (11)), so a decoder is owed. Until it exists, a backslash in a `\dv` answers a ticket;
+  - KORE's escapes are decoded (kore-syntax.md:31-77). kore.k decodes none today and answers `unreadNum` at a backslash (kore.k:1051). Int literals need no escape, but `\dv{S}("\x37")` holds the literal 7 (t405 (11)), so a decoder is owed. Until it exists, a backslash in a `\dv` answers a ticket (`KK-WAVE0-S2-ADD-LIT` since H0b; in an Int literal, `intLit`, kore.k:3092);
+  - **expectations where kore.k answers such a ticket** (k-rust-a8, H0b Addendum 1). Wherever a KORE end is ruled, the program's expectation carries the ruled finals plus a `[[spec.gap]]` in FLOW.toml whose `ends` state what kore.k reaches (the ticket's answer) and whose `reason` names the citation and the ticket, in prose (control c31-h0b-int-escape: kk:t405-hook-attribute reason (11) rules finals c(42); the ticket `KK-WAVE0-S2-ADD-LIT`). The interim `unsupported` end stays the expectation only where no end is ruled yet (c30's "7.0", c32's ""). kink's gap form holds `program`, `reason` and what the specification reaches only; structured cites and ticket fields for gaps are a non-blocking request to kink (a8 is filing it), and when they land the prose moves into them as a fix-forward;
   - the decoded string must be a literal of Int: an optional `+` or `-`, then one or more digits (t405 (11)). This is checked before any host call, since `String2Int` off its described domain is unruled (gap G7);
   - `String2Int` then gives the value. Its prose states that it reads this syntax (domains.md:1820-1822).
 
@@ -203,7 +204,7 @@ Syntactic difference alone gives no verdict. Where no fact decides, the answer i
 - **H1** (the first slice; a control kills it). Read the sort hooks INT.Int and BOOL.Bool by attribute. Read `\dv` of those sorts in right sides and the start, ground. Read every total hook of INT and BOOL in a right side or the start, through decode, apply and encode. Add the literal facts of t405 [ruling.kore] (3) to the matcher's one-value and apart facts.
   - The smallest control: `go{}() => c{}(+Int(\dv{SortInt{}}("1"), \dv{SortInt{}}("02")))` ends `done(SetItem(c{}(\dv{SortInt{}}("3"))))`.
   - Mutants it kills: INT.add read as INT.sub; the literal "02" read as no literal; the canonical spelling dropped (the result written "+3" or "03").
-  - Until H1, the hooks of the sorts H1 reads keep `KK-WAVE0-S2`.
+  - Until H1, the hooks of the sorts H1 reads keep their construct tickets of family `KK-WAVE0-S2` (`native/TICKETS.toml`; H0's INT.add aside).
 - **H2.** The partial INT hooks, each guarded by its entry's domain: t31, t200, t201 and t203 (C = 0). Off the domain an application has no value, and the existing machinery takes over: an empty right side, t03's fork, and `done(.Set)` at an empty start (kk:t07-undefined-initial-term). The control: `go => c(/Int(\dv("1"), \dv("0")))`.
 - **H3.** `\dv` in left sides, matching through the literal facts. Then KEQUAL.eq and KEQUAL.ne by t32, with apart facts. KEQUAL.ite waits for sort parameters.
 - **H4.** The unsettled points, t202 (B < 0) and t208. Each is a named silence. Its readings rest, integer-power and no-value can be forked only where every reading runs to its end, and rest leaves an unnamed choice. Until then the answer is a lower bound, `KK-EQ-OPEN-SET-PARTIAL`'s kind, never `open`.
@@ -246,12 +247,12 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | MAP.updateAll `updateMap` | 324 | yes | none | |
 | MAP.removeAll | 333 | yes | none | |
 | MAP.keys | 341 | yes | none | |
-| MAP.keys_list | 349 | | the order | t206 (unsettled) |
+| MAP.keys_list | 349 | | the order | t451 (unsettled) |
 | MAP.in_keys | 357 | yes | none | t91 cites |
-| MAP.values | 365 | | the order; a value two keys share, once or twice | t206 (unsettled) |
+| MAP.values | 365 | | the order; a value two keys share, once or twice | t451 (unsettled) |
 | MAP.size | 373 | yes | none | |
 | MAP.inclusion `<=Map` | 383 | yes | "strict subset" (378-380) at equal maps | none (G4) |
-| MAP.choice | 393 | | which key; the empty map | t206 (unsettled) |
+| MAP.choice | 393 | | which key; the empty map | t451 (which key), t206 (the empty map); both unsettled |
 | SET.Set (sort) | 700 | | the values: finite sets | t34, t405 D |
 | SET.concat `_Set_` | 721 | | an element in common: no value (nilpotent, 706-708); `idem` | t35; c131 (library and cell collection) |
 | SET.unit `.Set` | 729 | yes | none | t34 |
@@ -262,8 +263,8 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | SET.in | 777 | yes | none | t205, t297 cite |
 | SET.inclusion `<=Set` | 786 | yes | "strict subset" at equal sets | t205 |
 | SET.size | 794 | yes | none | |
-| SET.choice | 804 | | which element; the empty set | t206 (unsettled) |
-| SET.set2list (COLLECTIONS) | 1069 | yes | the order | t206 |
+| SET.choice | 804 | | which element; the empty set | t451 (which element), t206 (the empty set); both unsettled |
+| SET.set2list (COLLECTIONS) | 1069 | yes | the order | t451 (unsettled) |
 | SET.list2set (COLLECTIONS) | 1070 | yes | none | |
 | LIST.List (sort) | 914 | | the values: finite sequences | t34, t405 D |
 | LIST.concat `_List_` | 930 | yes | none | t34 |
@@ -289,7 +290,7 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 ### (d) Host dependency
 - **Collection hooks outside N3's used set.** Whether krust supports each is **E2**. COLLECTIONS's set2list and list2set are not imported at all.
 - **The MInt variants** need MINT on the host (E4).
-- **Choice and order** (MAP.choice, SET.choice, keys_list, values, set2list) are never called for a value. Their points are t206's, so kore.k never takes the host's choice as the meaning.
+- **Choice and order** (MAP.choice, SET.choice, keys_list, values, set2list) are never called for a value. Their points are t451's (which member, the order, values' multiplicity) and t206's (the empty case), so kore.k never takes the host's choice as the meaning.
 
 ### (e) Order and slices
 - **C1.** Values at the library signature whose keys and members are `\dv` literals of a hooked sort (apart by t405 D), with MAP.lookup and MAP.concat. Controls kill it:
@@ -358,7 +359,7 @@ The plan takes the ticket first, then the import, family by family, once E4 is a
 
 **(b) Classes and entries.** All three families are stated-pure.
 - **BYTES (26).**
-  - Rulings by entry: t177 for what a valid index is (which update, get, substr, replaceAt and memset use); t178 for replaceAt; t179 for memset; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
+  - Rulings by entry: t177 for what a valid index is (which update, get, substr, replaceAt and memset use); for replaceAt, t178 (the end bound) and t448 (an empty src off the range); for both replaceAt and memset, t447 (a negative start whose end is a valid index); for memset, t449 (the end bound, settled: the description's value), t450 (v outside -128..127) and t179 (a run that leaves dest); all but t449 unsettled; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
   - t444 rules the unsigned negative of Int2BytesNoLen (a K-rule function, not a hook); t445 leaves bytes2int at `.Bytes` open (readings zero and rest); t180 is settled at a negative length.
   - Gaps (G10): encodeBytes and decodeBytes at an unknown encoding or invalid input (2012-2016); bytes2string and string2bytes, whose character-to-byte mapping is not stated (2089-2096); bytes2hex's letter case; the MInt variants, through G8. The *MInt variants need MINT.
 - **FLOAT (39 + rat2float).** t140-t147, t90, t247, t290, t296, t442 and t141. The per-hook map to those entries is left to the FLOAT slice. Float2Int(NaN) is t296's unnamed value.
@@ -386,7 +387,7 @@ Classes and entries, by family:
   - Gaps (G9):
     - elementRng at an empty or reversed range;
     - inclusion's "strict subset";
-    - RANGEMAP.choice, which t206 names only for Map and Set.
+    - RANGEMAP.choice, which t451 and t206 name only for Map and Set.
   - "Not supported by other backends" (474) is a backend remark.
 - **RAT (13), P.** The operations are defined by RAT's K rules (rat.md:142-224), with the canonical form at rat.md:89-93. Entries: t239, t240, t242, t358. A host value is a pair of Ints in that canonical form; Rat has no hook and no literal.
 - **JSON (2), P.** No entry (G12): JSON2String's spelling and String2JSON at invalid input.

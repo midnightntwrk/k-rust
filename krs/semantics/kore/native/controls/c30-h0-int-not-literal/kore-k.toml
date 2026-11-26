@@ -12,10 +12,11 @@
 #   [ruling.kore] (3): such a \dv has none of the literal sentences). So no sentence the entries state
 #   names an element of \dv{N}("7.0"), and the value of plus there, and with it go's successors, is
 #   not what any entry rules.
-#   The end: unsupported("KK-WAVE0-S2"), the interim answer of the hook slices (native/HOOK-PLAN.md
-#   section 4 (a)): a \dv whose string is no literal of its hooked sort answers a ticket, and no host
-#   operation is applied to it. No catalogue end is stated for this point, so the ticket stands until
-#   one is.
+#   The end: unsupported("KK-WAVE0-S2-ADD-LIT"), the interim answer of the hook slices
+#   (native/HOOK-PLAN.md section 4 (a)): a \dv whose string is no literal of its hooked sort answers a
+#   ticket, and no host operation is applied to it. No catalogue end is stated for this point, so the
+#   ticket stands until one is. Since H0b the ticket is the construct's own, INT.add at a text that is
+#   no literal of Int or holds a backslash (native/TICKETS.toml).
 
 [inputs]
 DEF = { "$file" = "c30-h0-int-not-literal.kore" }
@@ -23,4 +24,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "C30-H0-INT-NOT-LITERAL"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]

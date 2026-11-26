@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c35-h0b-int-add-sort (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C35-H0B-INT-ADD-SORT"
+argument = '''
+The text: c29-h0-int-add's, with a sort L{X} declared with one sort parameter and no hook, plus
+declared with hook{}("INT.add") at (L{N}, N) : N, and the rewrite axiom
+go => c(plus(\dv{L{N}}("1"), \dv{N}("35"))).
+The signature. kk:t405-hook-attribute [ruling.kore] (2)'s test asks each argument sort and the result
+sort of a symbol hooked INT.add to be declared with INT.Int's sort hook: K's text states INT.add at
+(Int, Int) : Int. L{N} is a sort application whose declaration carries no hook, so the test fails at
+the first argument, and plus is a production of the text's own declared with hook(INT.add) at sorts
+at which K's text does not state INT.add, which kk:t405-hook-attribute [ruling] (A) leaves outside
+its ruling as kk:t207-hook-result-sort's point (native/HOOK-PLAN.md section 1, rule 3). No entry
+rules plus's value there, and with it go's successors.
+The end: unsupported("KK-WAVE0-S2-ADD-SIG"), the interim answer of a hooked symbol at a failing
+signature (native/HOOK-PLAN.md section 1, rule 3). No catalogue end is stated for this point, so the
+ticket stands until one is.
+'''
+
+[end]
+unsupported = "KK-WAVE0-S2-ADD-SIG"

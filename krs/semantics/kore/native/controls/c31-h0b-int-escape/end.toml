@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c31-h0b-int-escape (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C31-H0B-INT-ESCAPE"
+argument = '''
+The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("\x37"), \dv{N}("35"))).
+plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
+c29-h0-int-add.
+At plus's first argument. \x37 is KORE's escape of the character 7 (kore-syntax.md:31-77, the
+escapes of a string literal), so the literal's decoded string is "7", a literal of Int
+(kk:t405-hook-attribute reason (11)). A \dv is read by its decoded string, so \dv{N}("\x37") and
+\dv{N}("7") are one pattern, the integer 7 ([ruling.kore] (3)), and the theory holds that go steps
+to c(42), as at c29-h0-int-add: at c(42) no rule applies (the apart axiom), so it is final
+(kk:t06-final-configuration).
+The end: the finals pattern c(\dv{N}("42")), in Int2String's one spelling (domains.md:1822-1823).
+kore.k decodes no escape yet (native/HOOK-PLAN.md section 4 (a)), so what it reaches today is stated
+apart, as this program's [[spec.gap]] in native/FLOW.toml, not here.
+'''
+
+[end]
+finals = ['''Lblc{}(\dv{SortN{}}("42"))''']

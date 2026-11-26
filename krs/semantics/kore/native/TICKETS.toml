@@ -1,0 +1,176 @@
+# The tickets of the native kore.k's constructs not read yet (k-rust-a8's decision 1, ticket H0b).
+#
+# Before H0b every construct beyond H0 answered the one ticket KK-WAVE0-S2. Each now answers a
+# ticket of its own, one whole name per construct, produced in one place of kore.k (section 10,
+# the function named in `function`). KK-WAVE0-S2 is their family and no answer.
+#
+# A ticket is a whole name. It is compared by whole-value equality only, and nothing reads inside
+# it: no prefix, split or suffix of a name means anything. Whatever groups tickets (L2's worklist,
+# the census) reads `family` from this table. kore.k orders two tickets that meet as commuting
+# operands by String order (README.md, "Combining answers of commuting operands"), which is the one
+# place a name's spelling decides anything.
+#
+# Each row: the ticket, its family, the construct, the kore.k function that produces it, and what
+# answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2, KK-WAVE0-L3-UNSTATED and the
+# equation slice's (README.md, "Interim tickets") each name one construct already.
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FIXPOINT"
+family = "KK-WAVE0-S2"
+construct = "fixpoint"
+function = "ticketFixpoint"
+prose = "A \\mu or \\nu anywhere in the text (the reader, sortOf)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ASSOC"
+family = "KK-WAVE0-S2"
+construct = "assoc sugar"
+function = "ticketAssoc"
+prose = "A \\left-assoc or \\right-assoc anywhere in the text (the reader, sortOf)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-STRING"
+family = "KK-WAVE0-S2"
+construct = "string pattern"
+function = "ticketString"
+prose = "A string literal written as a pattern anywhere in the text (the reader, sortOf)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ALIAS"
+family = "KK-WAVE0-S2"
+construct = "alias"
+function = "ticketAlias"
+prose = "An alias sentence in $MODULE's scope, or an alias applied in a pattern (the reader); the step never meets one."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-CLAIM"
+family = "KK-WAVE0-S2"
+construct = "claim"
+function = "ticketClaim"
+prose = "A claim sentence in $MODULE's scope (the reader)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-SORTVAR"
+family = "KK-WAVE0-S2"
+construct = "sort-variable rule"
+function = "ticketSortVar"
+prose = "A rewrite axiom whose sort holds a sort variable, anywhere in scope: it stands for instances slice 1 does not form (prepare)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ATTR"
+family = "KK-WAVE0-S2"
+construct = "rule attribute"
+function = "ticketAttr"
+prose = "A rewrite axiom's mark kore.k does not read: a priority string with an escape, owise in another form than owise{}(), simplification or anywhere (unreadNum, prepareAt)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-PRIO-PAIR"
+family = "KK-WAVE0-S2"
+construct = "two open priority forms"
+function = "ticketPrioPair"
+prose = "Two rules of t410's or t424's form at the start's sort whose candidates order each other with no single number in an interval: open point 4, which no entry rules (prepareAt)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-DV"
+family = "KK-WAVE0-S2"
+construct = "bare \\dv"
+function = "ticketDv"
+prose = "A \\dv in a rule's right side or the start, anywhere but as an argument of H0's INT.add (the gate's walk, rhsGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-DV-LHS"
+family = "KK-WAVE0-S2"
+construct = "\\dv in a left side"
+function = "ticketDvLhs"
+prose = "A \\dv in a rule's left side (the gate's walk, lhsGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-HOOK-LHS"
+family = "KK-WAVE0-S2"
+construct = "hook in a left side"
+function = "ticketHookLhs"
+prose = "A hooked symbol (the hooked-symbol keyword or a hook attribute), INT.add among them, applied in a rule's left side (the gate's walk, symGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FN-LHS"
+family = "KK-WAVE0-S2"
+construct = "function in a left side"
+function = "ticketFnLhs"
+prose = "A symbol carrying function{}() applied in a rule's left side, which no entry rules for a KORE text (the gate's walk, symGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-HOOK"
+family = "KK-WAVE0-S2"
+construct = "other hook"
+function = "ticketHook"
+prose = "A hooked symbol other than INT.add by its attribute (another hook, a hook string with an escape, a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-PARAM"
+family = "KK-WAVE0-S2"
+construct = "sort parameters"
+function = "ticketParam"
+prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-SIDE"
+family = "KK-WAVE0-S2"
+construct = "side form"
+function = "ticketSide"
+prose = "Another form in a rule's side or the start: a connective (a requires among them), a set variable, a pattern slice 1 does not read as a term (the gate's walk)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RHS-VAR"
+family = "KK-WAVE0-S2"
+construct = "right-side variable"
+function = "ticketRhsVar"
+prose = "A variable of a rule's right side that its left side lacks (the gate's walk, rulesGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-NONGROUND"
+family = "KK-WAVE0-S2"
+construct = "non-ground start"
+function = "ticketNonGround"
+prose = "A variable in the start (the gate's walk at the start, rhsGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ADD-ARG"
+family = "KK-WAVE0-S2"
+construct = "INT.add on a non-literal"
+function = "ticketAddArg"
+prose = "INT.add by its attribute, at a passing signature, applied to an argument not written as a \\dv (a variable, a nested application) (the gate's walk, addGate; intAdd's other shapes)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ADD-SIG"
+family = "KK-WAVE0-S2"
+construct = "INT.add at a failing signature"
+function = "ticketAddSig"
+prose = "INT.add by its attribute at a signature that fails kk:t405-hook-attribute [ruling.kore] (2)'s test: kk:t207-hook-result-sort's point (the gate's walk, addGate)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ADD-LIT"
+family = "KK-WAVE0-S2"
+construct = "INT.add at a text no literal"
+function = "ticketAddLit"
+prose = "INT.add at a \\dv whose text holds a backslash (an escape, which no decoder reads yet) or is no literal of Int (\"7.0\", \"\") (intAddBy)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-ADD-EQ"
+family = "KK-WAVE0-S2"
+construct = "INT.add applied by a sentence"
+function = "ticketAddEq"
+prose = "INT.add where a sentence of the text applies the symbol (an equation axiom, an equality, a sentence kore.k does not read): kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points (intAddBy)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-DV-MATCH"
+family = "KK-WAVE0-S2"
+construct = "\\dv value matched"
+function = "ticketDvMatch"
+prose = "A match that reads an Int \\dv value: a left side or an equation's argument pattern against it, two values or two ends compared (match); the literal facts are slice H3's."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-UNBUILT"
+family = "KK-WAVE0-S2"
+construct = "no construct"
+function = "ticketUnbuilt"
+prose = "A case no rule builds, kept so each function stays total: two different reasons of one rank (worse), an undecided match with no reason (argsDone, undecidedOf, whyAnswer), the gate's walk finding nothing where the gate read a construct out (gateTicket, symGate). No program reaches it."

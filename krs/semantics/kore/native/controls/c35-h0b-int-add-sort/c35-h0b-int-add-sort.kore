@@ -1,0 +1,19 @@
+[]
+module C35-H0B-INT-ADD-SORT
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // L has a sort parameter and no hook
+  sort SortL{X} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // plus is INT.add by its hook, at (L{N}, N) : N, whose first argument sort is no sort of Int
+  hooked-symbol Lblplus{}(SortL{SortN{}}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c(plus(1, 35)), the first argument a \dv of L{N}
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblplus{}(\dv{SortL{SortN{}}}("1"), \dv{SortN{}}("35")))) []
+endmodule []
