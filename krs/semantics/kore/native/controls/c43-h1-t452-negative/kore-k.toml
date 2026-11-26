@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c43-h1-t452-negative.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort N declared with hook{}("INT.Int"); symbols bnot, band, bxor and bor declared with
+#   hook{}("INT.not") at (N) : N and hook{}("INT.and"), hook{}("INT.xor"), hook{}("INT.or") at (N, N) : N;
+#   constants go and c of six arguments at N; the one-value axioms of go and of every c-term; the apart
+#   axiom \not(\and(go, c(X0, .., X5))); and the rewrite axiom go => c(bnot(-6), bnot(5), band(-6, 3),
+#   bxor(-6, -3), bor(12, -8), bnot(1180591620717411303424)), each argument a \dv{N}. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. K's text states the four hooks at (Int) : Int and (Int, Int) : Int (domains.md:1248,
+#   1272, 1274, 1276), and every sort of the four symbols is declared with INT.Int's sort hook, so each
+#   passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the hook's value, one
+#   element, at every argument (t405 [ruling.kore] (2)).
+#   The values, by kk:t452-int-bitwise-twos-complement, settled: ~Int X is -X - 1, and &Int, xorInt and
+#   |Int are the one integer whose bit k is the and, the exclusive or and the inclusive or of the
+#   arguments' bits k, over the width-free bits (X >>Int k) modInt 2, at every Int, negatives included;
+#   no width enters. Its points: ~Int -6 = 5, ~Int 5 = -6, -6 &Int 3 = 2 (a negative on the left),
+#   -6 xorInt -3 = 7 (both negative), 12 |Int -8 = -4 (a negative on the right), and
+#   ~Int 1180591620717411303424 (2^70) = -1180591620717411303425, where a 64-bit width would differ (t452
+#   reason (7) (a)). Each literal writes the integer of its sign and decimal digits (t405 reason (11)).
+#   The step. go steps to c(5, -6, 2, 7, -4, -1180591620717411303425), one element by c's one-value axiom,
+#   and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the
+#   apart axiom, so it is final (kk:t06-final-configuration).
+#   The end: that finals pattern, each value in its one spelling, Int2String's, the sign written only for
+#   a negative integer (domains.md:1822-1823). No unsettled entry bears: the end is the same in every
+#   model, and no ticket is answered, the four hooks having a value at every Int.
+
+[inputs]
+DEF = { "$file" = "c43-h1-t452-negative.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C43-H1-T452-NEGATIVE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-6\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-4\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1180591620717411303425\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]
