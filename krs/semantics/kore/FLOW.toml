@@ -108,6 +108,17 @@ item = "requirement:KORE.m-tok:S:Int ==Int T:Int:false"
 cites = ["rule:KORE.m-inj-same", "rule:KORE.m-inj-sub"]
 reason = "a token pattern of sort S stands at a position of sort S in a well-sorted left side, and the value matched there is of sort S: a token of S itself, since a token of another sort T < S stands under inj{T,S}, which m-inj-same and m-inj-sub compare by sort before reaching the token; so m-tok never meets two tokens of different sorts"
 
+# Waived expectations (kink-flow's README, "Waived expectations"): a case whose expectation states
+# its ruled end, which kore.k does not reach. `reaches` is the end kore.k reaches today, as
+# `coverage` reports it; `cites` is the catalogue entry that rules the end (c60's entry.toml, its
+# kore.k disposition; README.md, kore.k's well-formedness).
+[[waiver]]
+check = "expectation"
+program = "cases/c60-eq-owise-prio250/case.toml"
+reaches = { ends = [{ cells = { k = "refused ( owisePriority )" } }] }
+cites = "kk:t211-eq-owise-prio250"
+reason = "kore.k refuses the program with owisePriority, its refusal of an [owise] equation beside an equation of priority above 200: the encoder carries the [owise] equation's written premise only through its attribute, so kore.k could compute only K's order and not the written premise's; the refusal is final for this retired flow (a8's ruling, 2026-11-27: NORTH-STAR's D1 fixes the level, and the native kore.k reads the written premise, native/controls/c10-t211-owise-premise)"
+
 # KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
 # the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
 # encoding of it), and compares that with kore.k's acceptance, read from the declared end above.
