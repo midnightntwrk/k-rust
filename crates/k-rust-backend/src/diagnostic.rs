@@ -69,6 +69,12 @@ pub enum BackendDiagnostic {
         /// terms has none. [`printable_condition`] gives each one's name in the definition.
         rule_variables: Vec<Variable>,
     },
+    /// `predicate` was left undecided for `reason`: a predicate simplification whose solver was
+    /// asked and could not answer, or the conditions of a rewrite rule attempt (its match
+    /// conditions or its `requires`) that the solver did not decide and that hold an application
+    /// on constructor-like arguments the backend does not compute. The attempt is then the
+    /// unsupported-hook failure naming that hook (`rewrite::apply::undecided_conditions`), and
+    /// this diagnostic keeps the solver's outcome beside it, `NoSolver` included.
     UndecidedPredicate {
         predicate: Predicate,
         reason: ConditionIndeterminacy,

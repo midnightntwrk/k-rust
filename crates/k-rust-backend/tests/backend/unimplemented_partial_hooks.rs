@@ -9,12 +9,19 @@
 
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::diagnostic::BackendDiagnostic;
 use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
 use k_rust_backend::open_point::{ReadingMode, ReadingScope};
-use k_rust_backend::rewrite::{ExecutionOptions, ExecutionResult, HaltReason, Pattern};
+use k_rust_backend::rewrite::{
+    ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern,
+};
 use k_rust_backend::rule::Predicate;
-use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
-use k_rust_backend::smt::{NoSolver, SmtSolver};
+use k_rust_backend::simplify::{
+    ConditionIndeterminacy, SimplificationError, SimplificationOptions,
+};
+use k_rust_backend::smt::{NoSolver, Satisfiability, SmtError, SmtSolver, Validity};
+use k_rust_backend::stop::Stoppable;
+use k_rust_backend::substitution::Substitution;
 use k_rust_backend::term::Term;
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -44,6 +51,8 @@ const PRELUDE: &str = r#"
     [function{}(), total{}(), hook{}("BOOL.andThen"), smt-hook{}("and")]
   hooked-symbol ite{}(SortBool{}, SortInt{}, SortInt{}) : SortInt{}
     [function{}(), total{}(), hook{}("KEQUAL.ite")]
+  hooked-symbol missingTotal{}(SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("TEST.missingTotal")]
 
   sort SortC{} []
   symbol go{}() : SortC{} [constructor{}()]
@@ -426,5 +435,176 @@ fn a_step_that_drops_an_unimplemented_partial_application_rests_only_on_its_defi
             "{mode:?}: {:?}",
             leaf.pattern.constraints
         );
+    }
+}
+
+/// A solver that finds every query satisfiable and decides no validity: it answers unknown.
+struct UnknownValidity;
+
+impl SmtSolver for UnknownValidity {
+    fn is_sat(
+        &self,
+        _predicates: &[Predicate],
+        _substitution: &Substitution,
+    ) -> Stoppable<Result<Satisfiability, SmtError>> {
+        Ok(Ok(Satisfiability::Sat))
+    }
+
+    fn check_predicates(
+        &self,
+        _known: &[Predicate],
+        _substitution: &Substitution,
+        _checked: &[Predicate],
+    ) -> Stoppable<Result<Validity, SmtError>> {
+        Ok(Ok(Validity::Unknown("undecided by the test".into())))
+    }
+}
+
+/// The one leaf of the run from `initial` in mode `mode` with `solver`.
+fn one_leaf(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    solver: &dyn SmtSolver,
+) -> k_rust_backend::rewrite::ExecutionLeaf {
+    let result = run(definition, initial, mode, solver);
+    let [leaf] = <[_; 1]>::try_from(result.leaves).unwrap_or_else(|leaves| {
+        panic!("{initial} {mode:?}: one leaf expected, found {leaves:#?}")
+    });
+    leaf
+}
+
+/// A `requires` over an application of symbolic arguments, which the backend does not compute
+/// either (`missingTotal(X)`, a `total` hook without an evaluator), is the solver's to decide:
+/// a computing backend would leave the application as it is, too. Undecided, the attempt stays
+/// indeterminate for the solver's reason, the `requires` without a solver and the solver's
+/// unknown with one that answers unknown, and is no unsupported-hook refusal, in both modes.
+#[test]
+fn an_undecided_condition_over_a_symbolic_application_stays_the_solvers() {
+    let definition = definition(&rule(
+        "symbolic",
+        "goI{}(X:SortInt{})",
+        Some(&format!(
+            "eqInt{{}}(missingTotal{{}}(X:SortInt{{}}), {})",
+            int(3)
+        )),
+        &format!("doneI{{}}({})", int(1)),
+    ));
+    let initial = "goI{}(V:SortInt{})";
+    for mode in MODES {
+        let leaf = one_leaf(&definition, initial, mode, &NoSolver);
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::Requires { rule_id, predicates })
+                    if rule_id == "symbolic" && !predicates.is_empty()
+            ),
+            "{mode:?} no solver: {:#?}",
+            leaf.halt_reason
+        );
+        let leaf = one_leaf(&definition, initial, mode, &UnknownValidity);
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Indeterminate(IndeterminateReason::Smt {
+                    rule_id,
+                    error: SmtError::Unknown(reason),
+                }) if rule_id == "symbolic" && reason == "undecided by the test"
+            ),
+            "{mode:?} unknown: {:#?}",
+            leaf.halt_reason
+        );
+    }
+}
+
+/// The same undecided `requires` over the application on constructor-like arguments is the
+/// refusal naming `BYTES.memset`, and the solver's outcome is kept beside it as the
+/// `UndecidedPredicate` diagnostic of the condition: `NoSolver` without a solver, the unknown
+/// with one that answers unknown.
+#[test]
+fn an_undecided_condition_over_a_concrete_application_keeps_the_solver_outcome() {
+    let definition = definition(&rule(
+        "conditional",
+        "go{}()",
+        Some(&reads_memset()),
+        &format!("doneI{{}}({})", int(1)),
+    ));
+    let solvers: [(&dyn SmtSolver, ConditionIndeterminacy); 2] = [
+        (&NoSolver, ConditionIndeterminacy::NoSolver),
+        (
+            &UnknownValidity,
+            ConditionIndeterminacy::SmtUnknown("undecided by the test".into()),
+        ),
+    ];
+    for (solver, outcome) in solvers {
+        for mode in MODES {
+            let leaf = one_leaf(&definition, "go{}()", mode, solver);
+            assert!(
+                matches!(&leaf.halt_reason, HaltReason::Simplification(error) if refuses_memset(error)),
+                "{mode:?} {outcome:?}: {:#?}",
+                leaf.halt_reason
+            );
+            assert!(
+                leaf.diagnostics.iter().any(|diagnostic| matches!(
+                    diagnostic,
+                    BackendDiagnostic::UndecidedPredicate { reason, .. } if *reason == outcome
+                )),
+                "{mode:?} {outcome:?}: {:#?}",
+                leaf.diagnostics
+            );
+        }
+    }
+}
+
+/// The assumption that the state is defined is of the state a step starts from. An application
+/// that a rule's result produces is not covered by it: the step that produces it carries its
+/// `\ceil` as the definedness of its result, and refuses, naming `BYTES.memset`, before the
+/// state that holds it exists. So from `go()`, with `go() => goB(M)` and `goB(B) => doneI(1)`,
+/// a run assuming its initial state defined halts at `go()` with the refusal and never reaches
+/// the rule that drops the application, in both modes, with and without a solver.
+#[test]
+fn the_initial_definedness_assumption_does_not_cover_a_produced_application() {
+    let definition = definition(&format!(
+        "{}\n{}",
+        rule("produce", "go{}()", None, &format!("goB{{}}({})", memset())),
+        rule(
+            "drop",
+            "goB{}(B:SortBytes{})",
+            None,
+            &format!("doneI{{}}({})", int(1))
+        ),
+    ));
+    let z3 = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let solvers: [(&str, &dyn SmtSolver); 2] = [("no solver", &NoSolver), ("z3", &z3)];
+    for (name, solver) in solvers {
+        for mode in MODES {
+            let result = k_rust_backend::rewrite::execute_with_solver(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, "go{}()"),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions {
+                    reading_mode: mode,
+                    assume_initial_defined: true,
+                    ..ExecutionOptions::default()
+                },
+                solver,
+            );
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{mode:?} {name}: {:#?}", result.leaves);
+            };
+            assert!(
+                matches!(&leaf.halt_reason, HaltReason::Simplification(error) if refuses_memset(error)),
+                "{mode:?} {name}: {:#?}",
+                leaf.halt_reason
+            );
+            assert_eq!(leaf.depth, 0, "{mode:?} {name}");
+            assert_eq!(
+                leaf.pattern.term,
+                internal_term(&definition, "go{}()"),
+                "{mode:?} {name}"
+            );
+        }
     }
 }

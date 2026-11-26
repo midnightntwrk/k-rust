@@ -525,10 +525,18 @@ fn refuse_carried_uncomputed_applications(
 /// condition it cannot translate, or its error), the match conditions' satisfiability (P10) or
 /// the `requires`' validity (P12): `undecided`, unless the conditions carry an application whose
 /// value or definedness the backend does not compute (`simplify::refuse_uncomputed_applications`;
-/// a binding's `\ceil` among the match conditions included). The step's decision then rests on
-/// what the backend left uncomputed, whatever the solver could answer, and the attempt is the
-/// unsupported-hook failure that names the hook, as the same conditions are where the attempt
-/// would carry them ([`refuse_carried_uncomputed_applications`]).
+/// a binding's `\ceil` among the match conditions included). Such an application has
+/// constructor-like arguments (`uncomputed_refusal` reads no other), so a backend that computed
+/// it would have put a value, or `\bottom`, in its place: the step's decision then rests on what
+/// this backend left uncomputed, and the attempt is the unsupported-hook failure that names the
+/// hook, as the same conditions are where the attempt would carry them
+/// ([`refuse_carried_uncomputed_applications`]). A condition over an application of symbolic
+/// arguments (`X +Int 1`, a `total` hook of a variable) is the solver's to decide, and stays
+/// `undecided`.
+///
+/// The solver's outcome is true as well, so it is kept beside the refusal, as the
+/// `UndecidedPredicate` diagnostic of the conditions, where it is one a
+/// [`ConditionIndeterminacy`] names ([`solver_outcome`]).
 #[cold]
 fn undecided_conditions(
     context: RuleContext<'_>,
@@ -537,8 +545,43 @@ fn undecided_conditions(
 ) -> PhaseExit {
     match refuse_uncomputed_applications(context.definition, None, conditions) {
         Err(stop) => PhaseExit::Stop(stop),
-        Ok(Err(error)) => PhaseExit::Attempt(RuleAttempt::Simplification(error)),
+        Ok(Err(error)) => {
+            if let Some(reason) = solver_outcome(&undecided) {
+                diagnostic::emit(diagnostic::BackendDiagnostic::UndecidedPredicate {
+                    predicate: conjunction(conditions),
+                    reason,
+                });
+            }
+            PhaseExit::Attempt(RuleAttempt::Simplification(error))
+        }
         Ok(Ok(())) => PhaseExit::Attempt(RuleAttempt::Indeterminate(undecided)),
+    }
+}
+
+/// The solver outcome an undecided condition's `reason` states, as the [`ConditionIndeterminacy`]
+/// that names it: no solver (`Requires`, or an unavailable solver), an unknown, or a query the
+/// encoding could not pose. `None` for a solver error no indeterminacy names (a fault of the
+/// solver, a rejected script, a missing model), which the refusal then carries alone.
+fn solver_outcome(reason: &IndeterminateReason) -> Option<ConditionIndeterminacy> {
+    match reason {
+        IndeterminateReason::Requires { .. }
+        | IndeterminateReason::Smt {
+            error: SmtError::Unavailable,
+            ..
+        } => Some(ConditionIndeterminacy::NoSolver),
+        IndeterminateReason::Smt {
+            error: SmtError::Unknown(reason),
+            ..
+        } => Some(ConditionIndeterminacy::SmtUnknown(reason.clone())),
+        IndeterminateReason::Smt {
+            error: SmtError::Translation(error),
+            ..
+        } => Some(ConditionIndeterminacy::Untranslatable(error.clone())),
+        IndeterminateReason::Smt {
+            error: SmtError::InconsistentGroundTruth,
+            ..
+        } => Some(ConditionIndeterminacy::InconsistentPathCondition),
+        _ => None,
     }
 }
 
