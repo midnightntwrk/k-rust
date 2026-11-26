@@ -23,6 +23,41 @@ private def step (T : GroundTerm → GroundTerm → Prop) : Elem → Elem → Pr
   | .val x, .val y => sortOf c es x = some topCellSort ∧ sortOf c es y = some topCellSort ∧ T x y
   | _, _ => False
 
+private def paramAnswer (c : Semantics) (p : ParamSig) (f : Sym) (vs : List GroundTerm) :=
+  match p.impl with
+  | some g => (c.hookRes g (c.libArgs g vs)).join.map (GroundTerm.asSort c.lib p.sig.result)
+  | none => if p.raw then some ((c.hooks.app f vs).getD (.ctor f vs)) else c.hooks.app f vs
+
+/-- Read a parameter's answer in the witnessed carrier at its declared result sort. -/
+def paramVal (f : Sym) (vs : List GroundTerm) : Option GroundTerm := do
+  let p ← c.lookupParam f
+  (paramAnswer c p f vs).filter (fun v => sortOf c es v == some p.sig.result)
+
+theorem paramVal_nil (f : Sym) (vs : List GroundTerm) : paramVal c [] f vs = c.paramVal f vs := by
+  cases h : c.lookupParam f <;> simp [paramVal, Semantics.paramVal, paramAnswer, h, sortOf_nil] <;> rfl
+
+def OpenAssoc (f : Sym) (s : Srt) : Prop :=
+  ∀ a b d, sortsOf c es [a,b,d] = some [s,s,s] →
+    (paramVal c es f [a,b]).bind (fun ab => paramVal c es f [ab,d]) =
+    (paramVal c es f [b,d]).bind (fun bd => paramVal c es f [a,bd])
+
+def OpenIdem (f : Sym) (s : Srt) : Prop :=
+  ∀ a, sortOf c es a = some s → paramVal c es f [a,a] = some a
+
+def OpenLaws : Prop :=
+  ∀ p ∈ c.params, p.raw = true →
+    (p.assoc = true → OpenAssoc c es p.sig.name p.sig.result) ∧
+    (p.idem = true → OpenIdem c es p.sig.name p.sig.result)
+
+theorem openAssoc_nil (f : Sym) (s : Srt) : OpenAssoc c [] f s ↔ KCore.OpenAssoc c f s := by
+  simp only [OpenAssoc, KCore.OpenAssoc, CellCollection.sortsOf_nil, paramVal_nil]
+
+theorem openIdem_nil (f : Sym) (s : Srt) : OpenIdem c [] f s ↔ KCore.OpenIdem c f s := by
+  simp only [OpenIdem, KCore.OpenIdem, sortOf_nil, paramVal_nil]
+
+theorem openLaws_nil : OpenLaws c [] ↔ KCore.OpenLaws c := by
+  simp only [OpenLaws, KCore.OpenLaws, openAssoc_nil, openIdem_nil]
+
 /-- The arguments of an overload at their declared sorts, when all project. -/
 private def projectArgs : List Srt → List Srt → List GroundTerm → Option (List GroundTerm)
   | [], [], [] => some []
@@ -53,10 +88,7 @@ private def result (k : CtorSig) (vs : List GroundTerm) : Set Elem := fun m =>
   else if isHook k.name then ∃ v, c.hookRes k.name vs = some (some v) ∧
     sortOf c es v = some k.result ∧ m = .val v
   else if let some p := c.lookupParam k.name then
-    let answer := match p.impl with
-      | some g => (c.hookRes g (c.libArgs g vs)).join.map (GroundTerm.asSort c.lib p.sig.result)
-      | none => if p.raw then some ((c.hooks.app k.name vs).getD (.ctor k.name vs)) else c.hooks.app k.name vs
-    ∃ v, answer = some v ∧ sortOf c es v = some p.sig.result ∧ m = .val v
+    ∃ v, paramAnswer c p k.name vs = some v ∧ sortOf c es v = some p.sig.result ∧ m = .val v
   else if c.isOvl k.name then ovlResult c es (c.ovls.length + 1) k vs m
   else ∃ v, Eval c k.name vs (some v) ∧ sortOf c es v = some k.result ∧ m = .val v
 
@@ -164,7 +196,7 @@ private theorem element_of_hook (hn : NamesApartK c) (hc : collsNotCtors c = tru
       generalize k.kind = dom; cases dom <;> decide
     have car := carrier_of_collSortOK (collSortsOK_mem hs (List.mem_append_right _ own))
     rw [sym sigmem]
-    simp [result, sig, hnc, nh, lookup, Semantics.libArgs_coll c raw, Semantics.hookRes_of_value hv,
+    simp [result, paramAnswer, sig, hnc, nh, lookup, Semantics.libArgs_coll c raw, Semantics.hookRes_of_value hv,
       GroundTerm.asSort_of_self car, hsv]
 
 theorem set_cell_graph (H : Admitted c es) (tr : Trans c) {e} (he : e ∈ es) (hm : e.mapKey = none)
