@@ -16,7 +16,7 @@ statement = '''At a length of at least 0, Int2Bytes(length, I, E) is the length 
 points = [
   { at = "Int2Bytes(0, 5, BE)", value = ".Bytes" },
   { at = "Int2Bytes(2, -1, BE), Int2Bytes(1, 256, BE), Int2Bytes(1, 2, BE)", value = 'b"\xff\xff", b"\x00", b"\x02"' },
-  { at = "Int2Bytes(-1, 5, BE), Int2Bytes(-1, 0, BE)", value = "unstated: one Bytes each, not named" },
+  { at = "Int2Bytes(-1, 5, BE), Int2Bytes(-1, 0, BE)", value = "unstated" },
 ]
 reason = '''
 (1) What is stated of the symbol. In the first variant the length of the resulting Bytes in bytes is the one specified (domains.md:2065-2067). Where the length is greater than the highest set bit in the magnitude of the integer, the result is padded with 0 bits for a positive number and 1 bits for a negative one; where it is less, the most-significant bits are truncated; the byte order is the one specified (2067-2072). Int2Bytes is total (2083; user_manual.md:546-551): it has exactly one value at every argument, a negative length included, and the reading under which it has none there is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B).
