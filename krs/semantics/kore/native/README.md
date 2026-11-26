@@ -28,7 +28,7 @@ The spike's findings 6 (KORE names in rule text read as K variables) and 7 (prog
 ## The interface (normative; L0-K9, 2026-11-26)
 
 This section is what a consumer of a native run builds against: the flow's legs, KCore's executor (K5) and K9's fixed-point statement.
-It states the interface of the compiled text of record, `kompiled.toml`'s `kore-k` row: the reference kompile of `kore.k` and `kore-syntax.k`, keyed as that file keys it.
+It states the interface of the compiled text of record, `kompiled.toml`'s current `kore-k` row (the one whose key is the file's top-level `current`): the reference kompile of `kore.k` and `kore-syntax.k`, keyed as that file keys it.
 The retired korek encoder (`../README.md`, "Retired") is no part of it.
 
 ### (a) The encoding
@@ -64,7 +64,7 @@ Two forms, one normative:
    - By kore.k's configuration it holds `<k> start(D, P, M) </k>` with D, P and M the three parses, and every other cell of `<kore>` at its declared initial value: `<start>` `.K`, `<sorts>` `.Map`, `<symbols>` `.Map`, `<rules>` `.List`, `<stated>` `.List`, `<missing>` `.Set`, `<attrs>` `.Map`, `<answer>` `.K`; inside the generated top cell, beside the generated counter.
    - Its exact KORE term (the injections, the generated cells, the parses) is printed by the pinned reference toolchain from the text of record. That fixture is a lane of its own and is not produced here.
 
-The L0-K9 change (below, (e)) touched kore.k's declared-end functions only: the configuration, the initializers and every rule of the run are the same as in the text of key `3058e50c…`, from which KCore's L33 fixture (`kcore/kcore-spec/test/fixtures/kore-k-native`) was cut. The text of record is now the new key, and a fixture that certifies it is cut from it.
+The L0-K9 change (below, (e)) touched kore.k's declared-end functions only: the configuration, the initializers and every rule of the run are the same as in the text of key `3058e50c…`, from which KCore's L33 fixture (`kcore/kcore-spec/test/fixtures/kore-k-native`) was cut. The text of record is now the new key, and a fixture that certifies it is cut from it. `kompiled.toml` keeps the `3058e50c…` rows beside the current ones, and KCore's `check-kk.sh` compares the fixture with the row of the key its `FIXTURE.txt` names.
 
 ### (c) The end form
 
@@ -103,7 +103,7 @@ Two things vary only with the spelling, not the term:
 - the order of a `Set`'s items, in `done` and in `open`;
 - the spelling of a `String` token (`open`, `nomodel`, `refused`, `unsupported`), where escapes could spell one string two ways.
 
-kink compares `done(Set)` as a ground term up to the `Set`'s structure and reads Strings to their values, so neither varies its verdict. **Proposed normalization** for anyone who compares ends as text (KCore's emitter among them): compare the terms, never the printed text; where a text is needed, print each String without escapes and order each Set's items by their printed text in code-unit order, as `tools/expect.ts` orders `open`'s ids.
+kink compares `done(Set)` as a ground term up to the `Set`'s structure and reads Strings to their values, so neither varies its verdict. For anyone who compares ends outside kink (KCore's emitter among them): compare the terms, never the printed text. Where one order of a collection's items is needed, it is the catalogue's convention for the element order of a comm collection (`../SCHEMA.md` 2.3, "The patterns"), and each String is printed without escapes.
 
 **One end that is not stable: no model across readings (a finding of L0-K9).**
 - `sameEnds` counts any two no-model ends as the same end: `noModelEnd` (no entry states it; answered `unsupported("KK-EQ-NO-MODEL")`) and `noModelEndAt(Id)` (answered `nomodel(Id)`), and two `noModelEndAt` of different ids.
