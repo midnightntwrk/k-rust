@@ -6588,7 +6588,7 @@ mod tests {
               sort S{} []
               symbol exact{}() : S{} [function{}()]
               symbol functionalOnly{}() : S{} [functional{}()]
-              symbol totalOnly{}() : S{} [anywhere{}(), total{}()]
+              symbol anywhereOnly{}() : S{} [anywhere{}()]
               symbol constructor{}() : S{} [constructor{}()]
             endmodule []"#,
         )

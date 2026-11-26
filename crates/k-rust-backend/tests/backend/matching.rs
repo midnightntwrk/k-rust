@@ -595,7 +595,7 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
                 sort SortS{} []
                 symbol value{}() : SortS{} [constructor{}(), total{}()]
                 symbol anywhereHead{}(SortS{}) : SortS{}
-                    [anywhere{}(), total{}()]
+                    [anywhere{}(), functional{}()]
                 symbol constructorHead{}(SortS{}) : SortS{}
                     [constructor{}(), total{}()]
                 symbol functionHead{}(SortS{}) : SortS{}
@@ -756,7 +756,7 @@ fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
                 symbol first{}() : SortExp{} [constructor{}(), total{}()]
                 symbol second{}() : SortExp{} [constructor{}(), total{}()]
                 symbol anywhereHead{}(SortExp{}, SortExp{}) : SortExp{}
-                    [anywhere{}(), total{}(), injective{}()]
+                    [anywhere{}(), functional{}(), injective{}()]
                 symbol declaredHead{}(SortExp{}, SortExp{}) : SortExp{}
                     [function{}(), total{}(), injective{}()]
                 axiom{R} \exists{R}(E:SortExp{}, \equals{SortExp{}, R}(

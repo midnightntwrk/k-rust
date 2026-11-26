@@ -28,7 +28,7 @@ module STUCK-INSTANCES
     symbol z{}() : SortNat{} [constructor{}(), total{}()]
     symbol s{}(SortNat{}) : SortNat{} [constructor{}(), total{}()]
     symbol other{}() : SortNat{} [constructor{}(), total{}()]
-    symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), total{}(), injective{}()]
+    symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
     symbol done{}() : SortW{} [constructor{}(), total{}()]
     symbol idle{}() : SortW{} [constructor{}(), total{}()]
     symbol pair{}(SortNat{}, SortNat{}) : SortW{} [constructor{}(), total{}()]

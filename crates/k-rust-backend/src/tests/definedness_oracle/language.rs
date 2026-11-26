@@ -716,8 +716,11 @@ impl Definition {
                     total,
                 } => {
                     let mut attributes = "anywhere{}()".to_owned();
+                    // `anywhere{}()` states no fact, and beside it `total{}()` without
+                    // `function{}()` states no one value either: a total head says so with
+                    // `functional{}()`.
                     if total {
-                        attributes.push_str(", total{}()");
+                        attributes.push_str(", functional{}()");
                     }
                     if value_production {
                         attributes.push_str(", value-production{}()");

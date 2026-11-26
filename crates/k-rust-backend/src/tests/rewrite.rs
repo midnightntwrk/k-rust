@@ -64,8 +64,8 @@ fn ground_normalized_inequality_is_decided_but_symbolic_inequality_is_not() {
             module MAIN
                 sort SortValue{} [hasDomainValues{}()]
                 sort SortCell{} []
-                symbol f{}(SortValue{}) : SortValue{} [anywhere{}(), total{}(), injective{}()]
-                symbol g{}(SortValue{}) : SortValue{} [anywhere{}(), total{}(), injective{}()]
+                symbol f{}(SortValue{}) : SortValue{} [anywhere{}(), functional{}(), injective{}()]
+                symbol g{}(SortValue{}) : SortValue{} [anywhere{}(), functional{}(), injective{}()]
                 symbol cell{}(SortValue{}) : SortCell{} [constructor{}(), total{}(), injective{}()]
             endmodule []"#,
     )

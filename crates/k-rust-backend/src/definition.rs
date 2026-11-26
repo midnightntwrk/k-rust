@@ -1913,7 +1913,7 @@ impl fmt::Display for DefinitionError {
             ),
             Self::InvalidSymbolType(symbol) => write!(
                 formatter,
-                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `functional` or `sortInjection`; `total` alone gives it no role), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
+                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `functional` or `sortInjection`; `total`, alone or beside `anywhere`, gives it no role), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
             ),
             Self::Invalid(violation) => {
                 write!(
@@ -4985,15 +4985,23 @@ fn symbol_attributes(
     // gives no one-value fact here, and with no other role attribute the symbol is plain.
     let total = attributes.has(KoreAttribute::Functional)
         || (function && attributes.has(KoreAttribute::Total));
-    let evaluated_by_equations = [
-        KoreAttribute::Anywhere,
-        KoreAttribute::Macro,
-        KoreAttribute::MacroRec,
-        KoreAttribute::Alias,
-        KoreAttribute::AliasRec,
-    ]
-    .into_iter()
-    .any(|key| attributes.has(key));
+    // `anywhere{}()` on a symbol states no fact of it: no upper bound on its values, and no one
+    // value. Beside `total{}()` without `function{}()` the declaration therefore means exactly
+    // what `total{}()` alone means, and the symbol gets total alone's role (plain, refused
+    // until the plain role lands), not a computed partial one. Without `total{}()`, an
+    // `anywhere{}()` symbol is still given the computed partial role below; reading it as plain
+    // too waits for the plain role.
+    let anywhere_counts = attributes.has(KoreAttribute::Anywhere)
+        && !(attributes.has(KoreAttribute::Total) && !function);
+    let evaluated_by_equations = anywhere_counts
+        || [
+            KoreAttribute::Macro,
+            KoreAttribute::MacroRec,
+            KoreAttribute::Alias,
+            KoreAttribute::AliasRec,
+        ]
+        .into_iter()
+        .any(|key| attributes.has(key));
     let symbol_type = if constructor {
         SymbolType::Constructor
     } else if total {

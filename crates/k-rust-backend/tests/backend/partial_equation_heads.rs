@@ -138,8 +138,9 @@ fn a_symbol_without_claim_or_equation_marker_is_still_rejected() {
 
 /// `total{}()` alone gives a symbol no one-value fact: exactly one value at every argument holds
 /// under none of its readings (at least one element, or nothing). With no other role attribute
-/// the symbol is plain, refused as the attribute-free symbol is; beside `anywhere{}()` it is
-/// computed and partial, owing definedness. The contrast differs only in `function{}()`: with
+/// the symbol is plain, refused as the attribute-free symbol is. `anywhere{}()` states no fact
+/// of a symbol, so beside it `total{}()` means what it means alone: the same refusal, and the
+/// same stated facts (none of `t`). The contrast differs only in `function{}()`: with
 /// `function{}()` and `total{}()` both, the symbol has one value (`Function(Total)`).
 #[test]
 fn total_alone_gives_no_one_value_fact() {
@@ -151,15 +152,22 @@ fn total_alone_gives_no_one_value_fact() {
             ),
         )
     };
-    assert!(matches!(
-        internalize(&with("total{}()")),
-        Err(DefinitionError::InvalidSymbolType(symbol)) if symbol == "t"
-    ));
-    let anywhere = internalize(&with("anywhere{}(), total{}()")).expect("anywhere is a role");
-    assert_eq!(
-        anywhere.symbols()["t"].attributes.symbol_type,
-        SymbolType::Function(FunctionType::Partial)
-    );
+    for attributes in ["total{}()", "anywhere{}(), total{}()"] {
+        let refused = internalize(&with(attributes)).err();
+        assert!(
+            matches!(&refused, Some(DefinitionError::InvalidSymbolType(symbol)) if symbol == "t"),
+            "{attributes}: {refused:?}"
+        );
+    }
+    let facts = |attributes: &str| {
+        k_rust_kore::kore::stated_facts::stated_facts(
+            &parse_definition(&with(attributes)).expect("definition should parse"),
+            "MAIN",
+        )
+    };
+    let alone = facts("total{}()");
+    assert_eq!(alone, facts("anywhere{}(), total{}()"));
+    assert!(!alone.one_value("t") && !alone.one_way("t"));
     let both = internalize(&with("function{}(), total{}()")).expect("function is a role");
     assert_eq!(
         both.symbols()["t"].attributes.symbol_type,
@@ -1308,7 +1316,7 @@ fn total_head_definition(second: &str, conditional: bool) -> BackendDefinition {
         symbol k{}(SortA{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
         symbol s{}(SortA{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
         symbol m{}(SortInt{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
-        symbol e{}(SortA{}) : SortA{} [anywhere{}(), total{}()]
+        symbol e{}(SortA{}) : SortA{} [anywhere{}(), functional{}()]
         symbol g{}(SortA{}) : SortA{} [anywhere{}(), function{}(), value-production{}()]
         {sz}
         axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortA{}, R}(X0:SortA{}, d{}()), \top{R}())), \equals{SortA{}, R}(g{}(X0:SortA{}), \and{SortA{}}(m{}(divInt{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("0"))), \top{SortA{}}()))) [anywhere{}()]
@@ -1398,7 +1406,7 @@ fn held_value_production(context: &str) -> BackendDefinition {
         symbol d{{}}() : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
         symbol k{{}}(SortA{{}}) : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
         symbol m{{}}(SortInt{{}}) : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
-        symbol e{{}}(SortA{{}}) : SortA{{}} [anywhere{{}}(), total{{}}()]
+        symbol e{{}}(SortA{{}}) : SortA{{}} [anywhere{{}}(), functional{{}}()]
         symbol t{{}}(SortA{{}}) : SortA{{}} [function{{}}(), total{{}}()]
         symbol sz{{}}(SortA{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
         symbol f{{}}(SortA{{}}) : SortA{{}} [anywhere{{}}(), function{{}}(), value-production{{}}()]
