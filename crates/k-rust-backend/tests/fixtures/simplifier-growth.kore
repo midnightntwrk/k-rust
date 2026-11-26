@@ -19,7 +19,7 @@ module MAIN
     [function{}(), total{}(), hook{}("MAP.element")]
   hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
-  symbol stuck{}(SortInt{}) : SortItem{} [anywhere{}(), total{}()]
+  symbol stuck{}(SortInt{}) : SortItem{} [anywhere{}(), functional{}()]
   symbol state{}(SortInt{}, SortList{}, SortMap{}) : SortState{} [constructor{}()]
   axiom{} \rewrites{SortState{}}(
     \and{SortState{}}(

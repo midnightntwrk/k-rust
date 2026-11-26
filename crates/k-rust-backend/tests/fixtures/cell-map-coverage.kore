@@ -16,7 +16,7 @@ module CELL-MAP-COVERAGE
   symbol expA{}() : SortExp{} [constructor{}(), total{}()]
   symbol expB{}() : SortExp{} [constructor{}(), total{}()]
   symbol stmt{}() : SortStmt{} [constructor{}(), total{}()]
-  symbol heat{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), total{}(), injective{}()]
+  symbol heat{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
   symbol thread{}(SortKey{}, SortK{}) : SortThread{} [constructor{}(), total{}(), injective{}()]
   hooked-symbol mapUnit{}() : SortThreadMap{}
     [function{}(), total{}(), hook{}("MAP.unit")]

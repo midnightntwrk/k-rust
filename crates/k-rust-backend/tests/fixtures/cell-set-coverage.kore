@@ -15,7 +15,7 @@ module CELL-SET-COVERAGE
   symbol expA{}() : SortExp{} [constructor{}(), total{}()]
   symbol expB{}() : SortExp{} [constructor{}(), total{}()]
   symbol stmt{}() : SortStmt{} [constructor{}(), total{}()]
-  symbol heat{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), total{}(), injective{}()]
+  symbol heat{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
   symbol task{}(SortK{}) : SortTask{} [constructor{}(), total{}(), injective{}()]
   hooked-symbol setUnit{}() : SortTaskSet{}
     [function{}(), total{}(), hook{}("SET.unit")]
