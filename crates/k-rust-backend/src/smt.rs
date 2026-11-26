@@ -3175,6 +3175,24 @@ pub fn translation_exactness(predicates: &[Predicate]) -> Exactness {
         })
 }
 
+/// [`translation_exactness`] of `predicates` as a solver over `definition` poses them:
+/// `Approximate` where a predicate holds a term or binder of a sort named `SortInt` or
+/// `SortBool` that `definition` does not hook, which that solver poses as an opaque Boolean
+/// (`SmtPrelude::readable_part`), so that its `Sat` shows no valuation. The context-free
+/// [`translation_exactness`] reads those names as SMT-LIB's `Int` and `Bool` and may call such a
+/// translation `Exact`; a caller that concludes from a solver's `Sat` uses this one.
+#[must_use]
+pub fn translation_exactness_in(
+    definition: &BackendDefinition,
+    predicates: &[Predicate],
+) -> Exactness {
+    if holds_unhooked_builtin_sort(&unhooked_builtin_sorts(definition), predicates, []).is_some() {
+        Exactness::Approximate
+    } else {
+        translation_exactness(predicates)
+    }
+}
+
 fn collection_size_hook(hook: Option<&str>) -> bool {
     matches!(hook, Some("LIST.size" | "MAP.size" | "SET.size"))
 }
@@ -5704,6 +5722,17 @@ mod tests {
             FxHashSet::from_iter([seven.clone(), truth.clone()])
         );
         assert!(hooked.readable_part(&known, &binding, &checked).is_none());
+        // A solver's `Sat` over the opaque Boolean shows no valuation: the definition-aware
+        // exactness is `Approximate` there, where the context-free one reads `SortInt` by name.
+        assert_eq!(translation_exactness(&checked), Exactness::Exact);
+        assert_eq!(
+            translation_exactness_in(&definition(false), &checked),
+            Exactness::Approximate
+        );
+        assert_eq!(
+            translation_exactness_in(&definition(true), &checked),
+            Exactness::Exact
+        );
         assert!(
             unhooked
                 .readable_part(&[other], &Substitution::new(), &[])
