@@ -952,7 +952,7 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     assert_eq!(request["protocol"], "kink-implementation/5", "{requests}");
 
     // Of a snapshot projection, an end view is still refused.
-    for (name, declaration) in [(
+    let (name, declaration) = (
         "snapshot",
         format!(
             "[[projection]]\nname = \"outs\"\nrelation = \"snapshot\"\n\n{}",
@@ -964,26 +964,25 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
                 REJECTS
             )
         ),
-    )] {
-        write(
-            &dir.join("FLOW.toml"),
-            &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
-        );
-        let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
-        let refusal = &document["refusal"];
-        assert_eq!(
-            (&refusal["stage"], &refusal["reason"]),
-            (&json!("implementation"), &json!("unsupported-front-end")),
-            "{name}: {document:#}"
-        );
-        assert!(
-            refusal["detail"]
-                .as_str()
-                .unwrap()
-                .contains(&format!("`{name}`")),
-            "{name}: {document:#}"
-        );
-    }
+    );
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{SPEC}\n{ENDS}\n{programs}{declaration}"),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    let refusal = &document["refusal"];
+    assert_eq!(
+        (&refusal["stage"], &refusal["reason"]),
+        (&json!("implementation"), &json!("unsupported-front-end")),
+        "{name}: {document:#}"
+    );
+    assert!(
+        refusal["detail"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("`{name}`")),
+        "{name}: {document:#}"
+    );
 }
 
 /// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
@@ -1300,20 +1299,19 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
                "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""}}),
         "{document:#}"
     );
-    for (name, expected) in [(
+    let (name, expected) = (
         "sorted",
         "`refused`: `refused.reason` does not read as a ground term of `String`, the sort of `why`: ",
-    )] {
-        let row = compare_row(&document, name, "fail");
-        assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
-        assert!(
-            row["failure"]["detail"]
-                .as_str()
-                .unwrap()
-                .starts_with(expected),
-            "{name}: {row:#}"
-        );
-    }
+    );
+    let row = compare_row(&document, name, "fail");
+    assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
+    assert!(
+        row["failure"]["detail"]
+            .as_str()
+            .unwrap()
+            .starts_with(expected),
+        "{name}: {row:#}"
+    );
 }
 
 /// R14 (kc3) on the shape vending's `till` has: a view naming a projection with `compare`, on a
