@@ -86,7 +86,7 @@ finals = []
 - A plain `[end]` table, and `readings` outside a block, are refused (expect.ts exit 2). `malformed/*/end.toml` keeps its plain `[end]`: it states one strict end and is outside this directory.
 - **Documents.** The strict block's is `kore-k.toml`, so a strict program keeps its id. A block with readings has `kore-k.<R>.toml`, where R is its hypotheses' read-table rows, each written `<entry>.<reading>` from the row's two fields (never cut out of an id), sorted and joined by `+`: c75's applied-blocks block is `kore-k.t03-applied-rule-blocks.applied-blocks.toml`. FLOW.toml matches the two names by two `[[program]]` patterns. The strict block's document binds `readings{}()`; a block's binds `readings{}(..)` of its ids in code-unit order.
 - `argument` is one per control and argues every block's end, each from the statements of the readings it is taken under; each document carries it as its comment.
-- **`module_absent = true`** (MAINMOD): the request names a module the text does not have, `kk:t462-requested-module-absent`'s question. expect.ts then checks that `module` is none of the text's modules (the module check inverted, never skipped) and that every block's end is `refused = "kk:t462-requested-module-absent"`. t462's own entry directory gets no document (`REQUEST_IN_A_CONTROL`): its request names a module its text does not have, which only a control's `module` can state; its request is `controls/c82-mainmod-t462-module-absent`. kore.k answers `unsupported("KK-WAVE0-L2")` there today, so FLOW.toml waives that program's expectation, and t463's ("The theory of `$MODULE`").
+- **`module_absent = true`** (MAINMOD): the request names a module the text does not have, `kk:t462-requested-module-absent`'s question. expect.ts then checks that `module` is none of the text's modules (the module check inverted, never skipped) and that every block's end is `refused = "kk:t462-requested-module-absent"`. t462's own entry directory gets no document (`REQUEST_IN_A_CONTROL`): its request names a module its text does not have, which only a control's `module` can state; its request is `controls/c82-mainmod-t462-module-absent`. kore.k answers `refused("kk:t462-requested-module-absent")` there since INTEG-E ("The theory of `$MODULE`"); t463's start that is no valid pattern still answers `unsupported("KK-WAVE0-L2")`, which FLOW.toml waives ("The step").
 
 expect.ts looks each id up whole in the read-table `READINGS.toml`, which lists each hypothesis kore.k reads with its entry, its reading and its open point (`point`, a whole name stated in the table, never derived from the id). It checks each row against its entry: the id is `kk:` + entry + `#` + reading, composed from the two fields, and the reading is one of the entry's `[[reading]]` names. Then a block's readings are **inadmissible** where:
 - an id is of no row (unknown, a `kk:t411-rewrite-free-set-variable` reading among them): a hypothesis is never passed and ignored; or
@@ -109,7 +109,7 @@ The answer is one term of sort `Answer` (kore.k's head), each constructor a symb
 | `done(Fs)` | `Fs` a K `Set` (`.Set`, `SetItem`, `_Set_`) of `KorePattern` terms, the final configurations |
 | `open(S)` | `S` a K `Set` of `String`s, each a full catalogue id |
 | `nomodel(Id)` | `Id` a `String`, the settled entry's full id |
-| `refused(Id)` | `Id` a `String`, the full id of the entry that rules the text invalid |
+| `refused(Id)` | `Id` a `String`, the full id of the entry that rules the text invalid, or that refuses a request a valid text cannot answer (`../SCHEMA.md` 2.3, `refused`, widened by k-rust-a8's MAINMOD ruling (a); `kk:t462-requested-module-absent`, `kk:t463-start-not-valid-pattern`) |
 | `unsupported(T)` | `T` a `String`, a ticket name |
 
 `openAt(S)` never reaches the cell (`outAnswer`).
@@ -183,6 +183,7 @@ The catalogue's ends (`../tools/check.py` `END_KEYS`: finals, open, nomodel, ref
 
 - A finals end is written by `tools/expect.ts` as `done` of the patterns, each read at `KorePattern` by kore.k's grammar through the binding, and kink compares it with the answer cell as a term. The catalogue may also state finals in a canonical form (`finals_canonical`, `../tools/check.py` `RULING_KEYS`); the flow reads `finals`.
 - An open end is a set of entry ids, one or several, held once each.
+- `refused` covers an invalid text and, since MAINMOD, a request a valid text cannot answer (`kk:t462-requested-module-absent`, answered by kore.k; `kk:t463-start-not-valid-pattern`, still waived at `KK-WAVE0-L2`): both are `answerRefused` with the entry's id as reason.
 - `refused` and `unsupported` are told apart by their declared end, not by the reason's form (`kk:` against a ticket name). kink judges a refusal that names the other refused end `different` (own_vocabulary.rs, `judge_refusal`). Before L0-K9 both answers had the one end `answerRefused`, and only the reason's namespace parted them.
 - `unavailable` (the leg not set up on the host) and a failed run are no ends.
 
@@ -266,13 +267,13 @@ The order does not depend on the order of sentences or of modules.
 ### The theory of `$MODULE`
 
 Reached only for a valid text.
-- **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `unsupported("KK-WAVE0-L2")`: every validity condition has its entry, and which theory a valid text has under a name it gives no module is what no entry rules. `KK-WAVE0-L2` is a ticket name, not a catalogue id. Its other use is a start that is no valid pattern ("The step").
+- **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `refused("kk:t462-requested-module-absent")` (settled, its ruled end refused naming itself; `../SCHEMA.md` 2.3, `refused`, widened by k-rust-a8's MAINMOD ruling (a); control `c82-mainmod-t462-module-absent`). Until INTEG-E it answered the ticket `KK-WAVE0-L2`. Within the reader that ticket still carries the missing name to the verdict (`partial`), so a construct's ticket met in the text comes first, as before: a construct not read leaves the text's validity unknown, and t462 rules a valid text. `KK-WAVE0-L2` is a ticket name, not a catalogue id; its one answer left is a start that is no valid pattern ("The step").
 - **Signature by name.** Sort, symbol and alias declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. Every name has one declaration, the text having met t414.
 - **The answer.** A construct not read answers its own ticket ("Construct tickets: H0b", below), anywhere in the text: `\mu` or `\nu` `KK-WAVE0-S2-FIXPOINT`, `\left-assoc` or `\right-assoc` `KK-WAVE0-S2-ASSOC`, a string literal as a pattern `KK-WAVE0-S2-STRING`, an alias sentence or an alias applied `KK-WAVE0-S2-ALIAS`, a claim sentence `KK-WAVE0-S2-CLAIM`. Of two such tickets met in one text the lesser by String order is answered, and any of them before `KK-WAVE0-L2` (`&&C`), so the answer does not depend on the order of sentences. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms in `<stated>`, and the step runs ("The step", below). Of the stated axioms the step reads the facts, the equation axioms and the equalities that are no equation axioms ("Equations", below); the others are stated and unread.
 
 ### The step (L3)
 
-From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`, `open(S)`, `nomodel("kk:<id>")` or `unsupported(T)`.
+From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`, `open(S)`, `nomodel("kk:<id>")` or `unsupported(T)`. Before the step, in order: a text that fails a validity condition is refused by its entry ("Validity"); a construct not read answers its ticket; a `$MODULE` no module has is refused by `kk:t462-requested-module-absent` ("The theory of `$MODULE`"); a start that is no valid pattern answers `KK-WAVE0-L2` (below).
 `open(S)` holds the Set `S` of the ids of the open points whose readings give different ends (`../SCHEMA.md` 2.3, `open`), one id or several, as K Strings: `open(SetItem("kk:<id>"))` for one. `nomodel(Id)` says the theory has no model at a point the run reaches, by the settled entry `Id`.
 `done(Fs)` says: in every model of the theory, the final configurations reachable from the elements of the start are exactly the elements of the patterns of `Fs`, each one a configuration no rule applies to (`kk:t06-final-configuration`). A start whose every run is endless (`a => a`) gives `done(.Set)`.
 
@@ -315,7 +316,7 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
   - In a rule's attributes: `simplification` or `anywhere`, `owise` of another form than `owise{}()`, and a priority string with an escape (`KK-WAVE0-S2-ATTR`).
   - At the start's sort: two rules of t410's or t424's form whose candidates order each other (open point 4 above, `KK-WAVE0-S2-PRIO-PAIR`).
   - The gate (`allFormed` over the rules, `fnTerm` at the start) still decides as one Bool; on its false branch alone, `rulesGate` and `rhsGate` (section 10) walk the same forms and name the construct met, the lesser ticket where several are met, so the ticket does not depend on the order of the rules or of a term's arguments.
-- **Unsupported, `KK-WAVE0-L2`:** a start that is no valid pattern of the theory, which no entry rules.
+- **Unsupported, `KK-WAVE0-L2`:** a start that is no valid pattern of the theory. `kk:t463-start-not-valid-pattern` (settled, MAINMOD) now rules it refused, naming the entry; kore.k does not answer that yet, and FLOW.toml waives t463's document at the ticket (open: the start's check answering `refused("kk:t463-start-not-valid-pattern")`).
 - **Not decided:** whether the theory has a model (WAVE0-PLAN Q13), except at an application the run evaluates ("Equations", no model). Every verdict is a consequence of the theory, so it holds in each model.
 
 ### Equations (KORE-K-EQUATIONS slice 1)

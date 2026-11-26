@@ -89,10 +89,10 @@ module KORE-NATIVE
   //   KK-WAVE0-S2's tickets: a construct a later slice reads, each its own ticket (section 10,
   //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc, a string literal as a pattern,
   //     an alias sentence, a claim sentence; and what the step meets beyond slice 1 ("the step").
-  //   KK-WAVE0-L2: an input no entry rules: $MODULE names no module of the text (every validity
-  //     condition of kore-syntax.md has its entry; which theory a valid text has under a name it
-  //     does not give a module is what no entry rules), or the start is not a valid pattern of
-  //     the theory.
+  //   KK-WAVE0-L2: the start is not a valid pattern of the theory, which
+  //     kk:t463-start-not-valid-pattern now rules refused (not read here yet). Within the reader it
+  //     also carries a $MODULE no module of the text has, which the verdict answers
+  //     refused(kk:t462-requested-module-absent) since INTEG-E ("the theory of $MODULE").
   //   KK-WAVE0-L3-UNSTATED: the step needs a fact of the symbols that no sentence of the text
   //     states and no entry names ("the step", below).
   syntax String ::= ticketUnruled() [function, total, symbol(ticketUnruled)]
@@ -115,6 +115,9 @@ module KORE-NATIVE
   rule undeclaredUse()        => "kk:t417-undeclared-use"
   rule illSorted()            => "kk:t412-ill-sorted-application"
   rule aliasSentence()        => "kk:t419-alias-sentence"
+  // The entries whose rulings refuse a request of a valid text (k-rust-a8's ruling (a), MAINMOD).
+  syntax String ::= requestedModuleAbsent() [function, total, symbol(requestedModuleAbsent)]
+  rule requestedModuleAbsent() => "kk:t462-requested-module-absent"
 
   // ---------------------------------------------------------------- the order of the checks
   //
@@ -874,7 +877,8 @@ module KORE-NATIVE
   // Reached only when the text meets every validity condition (1 to 7); Cm is pass or partial, the
   // verdict on every module's patterns and on the sentence kinds in each module's scope. $MODULE's
   // scope gives the signature and the axioms of the theory read; a $MODULE no module has is
-  // partial(KK-WAVE0-L2), with its name in <missing>.
+  // partial(KK-WAVE0-L2), with its name in <missing>, which the verdict answers refused by
+  // kk:t462-requested-module-absent where no construct ticket stands beside it.
 
   syntax KItem ::= read(Scope, Check)  [symbol(read)]
                  | judge(Sig, Check)   [symbol(judge)]
@@ -888,8 +892,19 @@ module KORE-NATIVE
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
 
+  // A $MODULE no module of the text has (MAINMOD, kk:t462-requested-module-absent, settled; k-rust-a8's
+  // ruling (a), 2026-11-27, widening refused to a request a valid text cannot answer): refused by
+  // that entry. Only where no construct ticket stands beside it (&&C keeps a construct's ticket
+  // before KK-WAVE0-L2): a construct not read leaves the text's validity unknown, and t462 rules a
+  // valid text. Nothing else reaches the verdict as KK-WAVE0-L2: the start is read after it.
   rule <k> verdict(partial(T), _) => .K </k>
+       <missing> X:Set </missing>
+       <answer> _ => refused(requestedModuleAbsent()) </answer>
+    requires T ==String ticketUnruled() andBool X =/=K .Set
+  rule <k> verdict(partial(T), _) => .K </k>
+       <missing> X:Set </missing>
        <answer> _ => unsupported(T) </answer>
+    requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
   // A valid text: its axioms by kind, then the step from the start.
   rule <k> verdict(pass, Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
