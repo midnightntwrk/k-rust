@@ -183,9 +183,17 @@ lean = "Hooks.silent marks the point and Semantics.fallback reads the hook param
 name = "memset-bounds"
 entry = "kk:t179-memset-bounds"
 default = "no-value"
-reason = "memsetBytes is declared function and not total (at most one value, kk:t244-eq-many-valued-no-functional); at an index + count that is no valid index (kk:t177-bytes-valid-index) and at a byte value outside -128 to 127 the text states an exception, which the entry rules states no value either way (its reason (4), (5)). no-value chooses no Bytes no sentence names. A default names a hypothesis; it discharges nothing."
+reason = "memsetBytes is declared function and not total (at most one value, kk:t244-eq-many-valued-no-functional); where count >= 1, index + count is no valid index and the run of count bytes starting at index leaves dest, past its end or from below zero (kk:t177-bytes-valid-index), the description names no value and the exception sentence states neither a value nor its absence (the entry's reason (4), (5)), so no-value chooses no Bytes no sentence names. A default names a hypothesis; it discharges nothing."
 status = "decided"
-lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762); KCore's memset gives a value at index + count = length today, a faithfulness bug being fixed (it becomes this point)"
+lean = "KCore's frozen BYTES layer gives memsetBytes a value exactly where 0 <= index, 0 <= count, index + count <= the length of dest and v is within -128 to 127, the end bound included, kk:t449-memset-end-bound's value (StringDomain.lean:252-255, KBytes.memset; Hooks.lean:668-671); everywhere else Hooks.silent marks the point (Hooks.lean:983), Γ's fallback reads the hook parameter, and the parsed default (HookParams.none, Core.lean:234) gives no value, so Γ asserts the application is ⊥ (Faithful.lean:757-762, ΓFallback)"
+
+[[parameter]]
+name = "memset-value-range"
+entry = "kk:t450-memset-value-range"
+default = "letter"
+reason = "At a run the description names (0 <= index, count >= 1, index + count at most the length of dest) with v outside -128 to 127, the description (domains.md:2158-2160) names count bytes of Int2Bytes(1, v, E), v's low byte, and the range sentence (2162-2163), read by its letter, says such a v is not an input the operation accepts (kk:t450-memset-value-range). letter takes at its word the one sentence of the paragraph that bounds v, whose range is exactly the v that one byte gives back as a signed byte (the entry's reason (3)); description reads v modulo 256, a truncation no sentence of this paragraph asks for. The #False of the byte update (2103-2104) weighs against letter and does not decide the point (the entry's reason (5)). Under letter a consumer computes no value there, as rest's consequence permits; under description it computes dest with the run set to v's low byte, a value that under rest is one interpretation's and not the text's. The default is the reading under which a consumer computes nothing rest withholds. Both readings have models, and every model of letter is one of rest. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore's frozen BYTES layer gives memsetBytes no value at v outside -128 to 127 (StringDomain.lean:252-255, KBytes.memset), the point is silent (Hooks.lean:983), and Γ's fallback under the parsed default (HookParams.none, Core.lean:234) asserts the application is ⊥ (Faithful.lean:757-762, ΓFallback): letter's answer; under description the layer would drop its range test and write the byte v % 256, as it does within the range"
 
 [[parameter]]
 name = "rangemap-off-domain"

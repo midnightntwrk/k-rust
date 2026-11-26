@@ -43,7 +43,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   entry rules it yet.
 * `SchemaFallback` is named per source in the claim, not by the checks above: the readings the
   executor takes at silent points (kk:t13-fn-no-equation#closure-none, the registry rows at t202,
-  t208, t175, t179, t355, t356) and the gaps at total points (t14, t296, t170), as KCore's
+  t208, t175, t179, t450, t355, t356) and the gaps at total points (t14, t296, t170), as KCore's
   per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
