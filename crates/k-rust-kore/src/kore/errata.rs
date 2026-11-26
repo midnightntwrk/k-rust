@@ -155,8 +155,8 @@ pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
 /// A symbol's declaration, symbol or hooked-symbol: its symbol, result sort and attributes.
 pub type Declaration<'a> = (&'a Symbol, &'a Sort, &'a Attributes);
 
-/// The symbol declarations of one definition, as the forms of this module read them: each
-/// symbol's one declaration. A text that declares a
+/// The symbol declarations of one definition, as the forms of this module and of
+/// [`super::stated_facts`] read them: each symbol's one declaration. A text that declares a
 /// symbol twice is not valid KORE (kore-syntax.md, "Validity", 3), and no declaration is read
 /// from it.
 pub struct Declarations<'a> {
