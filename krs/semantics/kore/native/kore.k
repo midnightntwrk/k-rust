@@ -869,6 +869,194 @@ module KORE-NATIVE
   rule isRule(heldRule(_, _, _, _, _)) => true
   rule isRule(stated(_, _, _)) => false
 
+  // ---------------------------------------------------------------- errata: written sentences the theory leaves out
+  //
+  // A compiler erratum is a written sentence that the K text does not state, ruled by its exact
+  // form; the theory read leaves it out whoever wrote the text, by the id of the entry that rules
+  // it. Three entries rule one: kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap
+  // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1).
+  // The shape test is one function, erratumOf. It reads an axiom's sort variables and its pattern,
+  // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
+  // entry whose form the sentence has, or "" where it has none. Each entry's form is stated by its
+  // own rules below, which cite it and state nothing beyond it. Variables are matched up to their
+  // renaming: a rule binds each by a K variable, so only which of them are the same is read.
+  // The filter is applied once, to the axioms of $MODULE's theory before they are sorted by kind
+  // (judge, below), so every reader of <rules> and <stated> (the facts, the equation axioms, the
+  // equalities, the sentences not read) reads one theory. The validity conditions still read the
+  // whole text: an erratum is a sentence of a valid text. A sentence of another form stays in the
+  // theory as written, a fact where section 3 reads one: a variant of t100's form with a sort
+  // parameter or an exchanged inner pair, t100's sentences at a symbol carrying no unit{}(e{}()),
+  // the idempotency axiom under a premise or at a sort that fails t35's test.
+
+  syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
+  syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
+  syntax MaybeSort ::= someSort(KoreSort) [symbol(someSort)]
+                     | "noSort"           [symbol(noSort)]
+
+  syntax String ::= erratumOf(ErrCx, KoreSentence) [function, total, symbol(erratumOf)]
+  syntax List   ::= keptAxioms(ErrCx, List)        [function, total, symbol(keptAxioms)]   // a List of axiom sentences
+                  | cellDecls(List)                [function, total, symbol(cellDecls)]    // a List of KoreSentence
+  rule keptAxioms(_, .List) => .List
+  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
+  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
+  rule keptAxioms(Ec, ListItem(_) L) => keptAxioms(Ec, L) [owise]   // no axiom sentence: none reaches it
+
+  // kk:t100-ctor-unit [ruling.kore] (4)(a): axiom{} \not{S}(\and{S}(c{}(X1, .., Xn), d{}(Y1, .., Ym))),
+  // c's application first or second, c a symbol whose declaration carries unit{}(e{}()) for any e
+  // (carriesUnit), d any symbol, the Xi and Yj pairwise different element variables.
+  rule erratumOf(errCx(_, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ) _:KoreAttrs)
+    => "kk:t100-ctor-unit"
+    requires Vs ==K .KoreSortVars andBool (carriesUnit(At, F) orBool carriesUnit(At, G))
+             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
+  // kk:t100-ctor-unit [ruling.kore] (4)(b): axiom{} \implies{S}(\and{S}(c{}(X1, .., Xn), c{}(Y1, .., Yn)),
+  // c{}(\and{S1}(X1, Y1), .., \and{Sn}(Xn, Yn))), each inner pair strictly in the order written
+  // (orderedAnds), c carrying unit{}(e{}()), the variables pairwise different element variables.
+  rule erratumOf(errCx(_, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
+    => "kk:t100-ctor-unit"
+    requires Vs ==K .KoreSortVars andBool carriesUnit(At, F)
+             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
+  // kk:t35-set-concat-overlap [ruling.kore] (4): axiom{R} \equals{S, R}(f{}(K:S, K:S), K:S), up to
+  // renaming R and K, f declared with hook{}("SET.concat") (the one hook K's text makes nilpotent
+  // today) at (S, S) : S, S passing kk:t405-hook-attribute [ruling.kore] (2)'s test (c1Sym, section
+  // 12) and no cell collection's sort by its (5)'s reader's test (instanceSort), stated apart as t35
+  // states it.
+  rule erratumOf(errCx(Sy, At, Cs), axiom { `kore'SortVars`(R:KoreId, .KoreSortVars) } \equals { S:KoreSort , R } (
+                  `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(K:KoreId, S), `kore'Patterns`(`kore'ElemVar`(K, S), .KorePatterns))) ,
+                  `kore'ElemVar`(K, S) ) _:KoreAttrs)
+    => "kk:t35-set-concat-overlap"
+    requires hookOf(At, F) ==String "SET.concat" andBool c1Sym(Sy, At, F) andBool sigSSS(Sy, F, S)
+             andBool instanceSort(Sy, At, Cs, S) ==K noSort
+  // kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1): axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)),
+  // \bottom{Y}()), up to renaming V, inj the symbol declared with sortInjection{}(), Y a cell
+  // collection's sort and C its instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's
+  // test (instanceSort).
+  rule erratumOf(errCx(Sy, At, Cs), axiom { Vs:KoreSortVars } \or { Y:KoreSort } ( `kore'Patterns`(
+                  \exists { Y } ( `kore'ElemVar`(V:KoreId, C:KoreSort) , `kore'App`(I:KoreSymbolId, `kore'Sorts`(C, `kore'Sorts`(Y, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(V, C), .KorePatterns)) ),
+                  `kore'Patterns`(\bottom { Y } ( ), .KorePatterns)) ) _:KoreAttrs)
+    => "kk:t446-cell-collection-nojunk-erratum"
+    requires Vs ==K .KoreSortVars andBool symHas(At, I, #token("sortInjection", "KoreId"))
+             andBool instanceSort(Sy, At, Cs, Y) ==K someSort(C)
+  rule erratumOf(_, _) => "" [owise]
+
+  // The pairs of t100 (4)(b)'s conclusion: \and{Si}(Xi, Yi), Xi first.
+  syntax Bool ::= orderedAnds(KorePatterns, KorePatterns, KorePatterns) [function, total, symbol(orderedAnds)]
+  rule orderedAnds(.KorePatterns, .KorePatterns, .KorePatterns) => true
+  rule orderedAnds(`kore'Patterns`(X:KorePattern, Xs:KorePatterns), `kore'Patterns`(Y:KorePattern, Ys:KorePatterns),
+                   `kore'Patterns`(\and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ), Zs:KorePatterns))
+    => A ==K X andBool B ==K Y andBool orderedAnds(Xs, Ys, Zs)
+  rule orderedAnds(_, _, _) => false [owise]
+
+  // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, for any e. A symbol's
+  // attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's unit{}() is no
+  // symbol's (a sort and a symbol never share a name, section 1).
+  syntax Bool ::= carriesUnit(Map, KoreSymbolId) [function, total, symbol(carriesUnit)]
+                | unitAttrIn(List)               [function, total, symbol(unitAttrIn)]
+  rule carriesUnit(At, F:KoreSymbolId) => unitAttrIn({At[F]}:>List) requires F in_keys(At)
+  rule carriesUnit(At, F:KoreSymbolId) => false requires notBool F in_keys(At)
+  rule unitAttrIn(.List) => false
+  rule unitAttrIn(ListItem(`kore'App`(U:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) _)
+    => true requires U ==K #token("unit", "KoreId")
+  rule unitAttrIn(ListItem(_) L) => unitAttrIn(L) [owise]
+
+  // t35's signature (S, S) : S.
+  syntax Bool ::= sigSSS(Map, KoreSymbolId, KoreSort) [function, total, symbol(sigSSS)]
+                | declSSS(SymDecl, KoreSort)          [function, total, symbol(declSSS)]
+  rule sigSSS(Sy, F:KoreSymbolId, S:KoreSort) => declSSS({Sy[F]}:>SymDecl, S) requires F in_keys(Sy)
+  rule sigSSS(Sy, F:KoreSymbolId, _) => false requires notBool F in_keys(Sy)
+  rule declSSS(sym(.KoreSortVars, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), S3:KoreSort, _), S:KoreSort)
+    => S1 ==K S andBool S2 ==K S andBool S3 ==K S
+  rule declSSS(_, _) => false [owise]
+
+  // kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, from the written text alone. A sort S
+  // with no sort parameter declared with hook{}("SET.Set") or hook{}("MAP.Map") is a cell
+  // collection's sort where (a) S is the argument sort of a symbol declared with cell{}() (one
+  // argument, S), and (b) the symbol S's element{}() attribute names is declared at (C) for SET.Set,
+  // at (K, C) for MAP.Map, C the result sort of a symbol declared with cell{}() (the instance) and,
+  // for MAP.Map, K that symbol's first argument sort. instanceSort gives C, or noSort where S fails.
+  syntax MaybeSort ::= instanceSort(Map, Map, List, KoreSort)     [function, total, symbol(instanceSort)]
+                     | instanceBy(Map, List, KoreSort, String, ElemOf) [function, total, symbol(instanceBy)]
+                     | instanceAt(List, KoreSort, String, SymDecl) [function, total, symbol(instanceAt)]
+  rule instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "SET.Set", elemOf({At[N]}:>List, noElem))
+    requires N in_keys(At) andBool hookIs(At, N, "SET.Set")
+  rule instanceSort(Sy, At, Cs, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => instanceBy(Sy, Cs, `kore'Sort'App`(N, .KoreSorts), "MAP.Map", elemOf({At[N]}:>List, noElem))
+    requires N in_keys(At) andBool hookIs(At, N, "MAP.Map")
+  rule instanceSort(_, _, _, _) => noSort [owise]
+  rule instanceBy(Sy, Cs, S:KoreSort, H, elemIs(E:KoreSymbolId)) => instanceAt(Cs, S, H, {Sy[E]}:>SymDecl) requires E in_keys(Sy)
+  rule instanceBy(_, _, _, _, _) => noSort [owise]
+  rule instanceAt(Cs, S:KoreSort, "SET.Set", sym(_, `kore'Sorts`(C:KoreSort, .KoreSorts), _, _)) => someSort(C)
+    requires collCell(Cs, S) andBool keyedInst(Cs, noSort, C)
+  rule instanceAt(Cs, S:KoreSort, "MAP.Map", sym(_, `kore'Sorts`(K:KoreSort, `kore'Sorts`(C:KoreSort, .KoreSorts)), _, _)) => someSort(C)
+    requires collCell(Cs, S) andBool keyedInst(Cs, someSort(K), C)
+  rule instanceAt(_, _, _, _) => noSort [owise]
+  // (a): a cell symbol at (S); (b): a cell symbol of result C, and of first argument K where K is given.
+  syntax Bool ::= collCell(List, KoreSort)             [function, total, symbol(collCell)]
+                | keyedInst(List, MaybeSort, KoreSort) [function, total, symbol(keyedInst)]
+                | firstIs(KoreSorts, MaybeSort)        [function, total, symbol(firstIs)]
+  rule collCell(.List, _) => false
+  rule collCell(ListItem(cellDecl(As:KoreSorts, _)) L, S:KoreSort) => As ==K `kore'Sorts`(S, .KoreSorts) orBool collCell(L, S)
+  rule collCell(ListItem(_) L, S:KoreSort) => collCell(L, S) [owise]
+  rule keyedInst(.List, _, _) => false
+  rule keyedInst(ListItem(cellDecl(As:KoreSorts, R:KoreSort)) L, K, C:KoreSort) => (R ==K C andBool firstIs(As, K)) orBool keyedInst(L, K, C)
+  rule keyedInst(ListItem(_) L, K, C:KoreSort) => keyedInst(L, K, C) [owise]
+  rule firstIs(_, noSort) => true
+  rule firstIs(`kore'Sorts`(A:KoreSort, _:KoreSorts), someSort(K:KoreSort)) => A ==K K
+  rule firstIs(_, _) => false [owise]
+  // The symbols declared with cell{}() among the sentences in scope, in their order.
+  rule cellDecls(.List) => .List
+  rule cellDecls(ListItem(symbol `kore'Head`(_:KoreSymbolId, _:KoreSortVars) ( As:KoreSorts ) : R:KoreSort `kore'Attrs`(Al:KoreAppList)) L)
+    => ListItem(cellDecl(As, R)) cellDecls(L) requires hasBare(attrList(Al), #token("cell", "KoreId"))
+  rule cellDecls(ListItem(hooked-symbol `kore'Head`(_:KoreSymbolId, _:KoreSortVars) ( As:KoreSorts ) : R:KoreSort `kore'Attrs`(Al:KoreAppList)) L)
+    => ListItem(cellDecl(As, R)) cellDecls(L) requires hasBare(attrList(Al), #token("cell", "KoreId"))
+  rule cellDecls(ListItem(_) L) => cellDecls(L) [owise]
+
+  // ---------------------------------------------------------------- the unit law (kk:t100-ctor-unit [ruling.kore] (2))
+  //
+  // A convention keyed on unit{}(): at a symbol c : S, S -> S, declared by a symbol or hooked-symbol
+  // sentence with no sort parameters, whose attributes hold exactly one unit attribute, unit{}(e{}()),
+  // e a symbol of no argument and result sort S, the theory holds c(K, e()) = K and c(e(), K) = K.
+  // unitOf gives unitLaw(e) there; noUnit where the declaration carries no unit attribute; and
+  // unitOther at a declaration of another shape (other arities or sorts, an argument that is no such
+  // application, more than one unit attribute), where t100 states no form of the law and no entry
+  // holds the point (ticketUnitShape, native/TICKETS.toml).
+  // Where the step reads it. A constructor application's value (evUnit, section 7): c(V, e()) is V
+  // and c(e(), V) is V, the arguments evaluated first, so every term the step reaches holds no
+  // application of c with an argument e(). At a function symbol the equations do not read the law
+  // (ticketUnitFn). A hooked symbol's value is its hook's (sections 9 and 12): C1's SET.concat and
+  // MAP.concat give their unit as the law does. A left side or an equation's argument pattern that
+  // applies a symbol carrying a unit attribute and holds a variable is not matched (section 4,
+  // ticketUnitMatch): under the law c(X, Y) holds an element t at X = t, Y = e as well, so a syntactic
+  // match would miss valuations.
+  syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
+                   | unitLaw(KoreSymbolId)  [symbol(unitLaw)]
+                   | "unitOther"            [symbol(unitOther)]
+  syntax UnitLaw ::= unitOf(Map, Map, KoreSymbolId)       [function, total, symbol(unitOf)]   // symbols, attributes
+                   | unitAt(Map, SymDecl, List)            [function, total, symbol(unitAt)]
+  syntax List ::= unitAttrs(List) [function, total, symbol(unitAttrs)]
+  rule unitOf(Sy, At, F:KoreSymbolId) => unitAt(Sy, {Sy[F]}:>SymDecl, unitAttrs({At[F]}:>List))
+    requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
+  rule unitOf(_, _, _) => noUnit [owise]
+  rule unitAt(Sy, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _),
+              ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))))
+    => unitLaw(E) requires E in_keys(Sy) andBool {Sy[E]}:>SymDecl ==K sym(.KoreSortVars, .KoreSorts, S, false)
+  rule unitAt(Sy, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _),
+              ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))))
+    => unitLaw(E) requires E in_keys(Sy) andBool {Sy[E]}:>SymDecl ==K sym(.KoreSortVars, .KoreSorts, S, true)
+  rule unitAt(_, _, _) => unitOther [owise]
+  rule unitAttrs(.List) => .List
+  rule unitAttrs(ListItem(A:KoreApp) L) => ListItem(A) unitAttrs(L) requires attrNamed(A, #token("unit", "KoreId"))
+  rule unitAttrs(ListItem(_) L) => unitAttrs(L) [owise]
+
+  syntax String ::= ticketUnitShape() [function, total, symbol(ticketUnitShape)]   // t100 states no form of the law at the declaration
+                  | ticketUnitFn()    [function, total, symbol(ticketUnitFn)]      // the law at a function symbol, which the equations do not read
+                  | ticketUnitMatch() [function, total, symbol(ticketUnitMatch)]   // a pattern with a variable under a unit symbol
+  rule ticketUnitShape() => "KK-UNIT-SHAPE"
+  rule ticketUnitFn()    => "KK-UNIT-FN"
+  rule ticketUnitMatch() => "KK-UNIT-MATCH"
+
   // ---------------------------------------------------------------- the theory of $MODULE
   //
   // Reached only when the text meets every validity condition (1 to 7); Cm is pass or partial, the
@@ -877,16 +1065,18 @@ module KORE-NATIVE
   // partial(KK-WAVE0-L2), with its name in <missing>.
 
   syntax KItem ::= read(Scope, Check)  [symbol(read)]
-                 | judge(Sig, Check)   [symbol(judge)]
+                 | judge(Sig, Check, List) [symbol(judge)]   // the cell declarations in scope, for the errata
                  | verdict(Check, List) [symbol(verdict)]
 
-  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm) </k>
+  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm, cellDecls(L)) </k>
        <missing> _ => X </missing>
        <attrs> _ => sortAttrs(L, symAttrs(L)) </attrs>
 
-  rule <k> judge(sig(So, Sy, Ax, C), Cm) => verdict(C &&C Cm, Ax) </k>
+  // The axioms of the theory: the written ones but the errata ("errata", above).
+  rule <k> judge(sig(So, Sy, Ax, C), Cm, Cs) => verdict(C &&C Cm, keptAxioms(errCx(Sy, At, Cs), Ax)) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
+       <attrs> At </attrs>
 
   rule <k> verdict(partial(T), _) => .K </k>
        <answer> _ => unsupported(T) </answer>
@@ -1579,12 +1769,22 @@ module KORE-NATIVE
                  | conflict(Acc, Match)                              [function, total, symbol(conflict)]
 
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
-  rule match(Fa, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartWhy(Fa, F, G))
-    requires F =/=K G
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp))
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
+    requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
+  // A pattern headed by a symbol that carries a unit attribute, holding a variable: under the law
+  // the match has valuations no syntactic match gives ("the unit law", section "axiom kinds").
+  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => undecided(unsupported(ticketUnitMatch()))
+    requires unitOpen(Fa, `kore'App`(G, Gs, Gp))
   rule match(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]   // two \dv values (section 11), else ticketDvMatch
+  syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
+  rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
+    => symHasNamed(At, G, #token("unit", "KoreId")) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
+  rule unitOpen(_, _) => false [owise]
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
   // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
@@ -2321,8 +2521,36 @@ module KORE-NATIVE
   rule symKind(Sy, At, F:KoreSymbolId)
     => #if ctorSym(Sy, At, F) #then ctorKind #else #if fnSym(Sy, At, F) #then fnKind #else otherKind #fi #fi
   syntax EvRes ::= evApp(SymKind, Ctx, Map, List, KoreSymbolId, EvArgs) [function, total, symbol(evApp)]
-  rule evApp(ctorKind, _, _, _, F:KoreSymbolId, A) => evCtor(F, A)
-  rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evApply(Cx, Sg, Stk, F, A)
+  rule evApp(ctorKind, Cx, _, _, F:KoreSymbolId, A) => evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)
+  rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evFnUnit(unitOf(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, A)
+  // The unit law (kk:t100-ctor-unit [ruling.kore] (2); "the unit law", section "axiom kinds"). At a
+  // constructor c with unitLaw(e), c(V, e()) is V and c(e(), V) is V; where neither argument is
+  // e() and one is an unnamed value (an application of a function symbol, section 7), which
+  // element it is decides whether the law applies, and the end would be conditioned on it
+  // (silentAnswer, as a match that inspects one).
+  syntax EvRes ::= evUnit(UnitLaw, Map, Map, KoreSymbolId, EvArgs)            [function, total, symbol(evUnit)]
+                 | unitVal(Map, Map, KoreSymbolId, KoreSymbolId, KorePatterns) [function, total, symbol(unitVal)]
+                 | evFnUnit(UnitLaw, Ctx, Map, List, KoreSymbolId, EvArgs)    [function, total, symbol(evFnUnit)]
+  rule evUnit(noUnit, _, _, F:KoreSymbolId, A) => evCtor(F, A)
+  rule evUnit(unitOther, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
+  rule evUnit(unitLaw(E:KoreSymbolId), Sy, At, F:KoreSymbolId, argVals(Vs)) => unitVal(Sy, At, E, F, Vs)
+  rule evUnit(unitLaw(_), _, _, _, argNone) => vals(.List)
+  rule evUnit(unitLaw(_), _, _, _, argStop(X)) => X
+  rule unitVal(_, _, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
+    => vals(ListItem(V1)) requires V2 ==K `kore'App`(E, .KoreSorts, .KorePatterns)
+  rule unitVal(_, _, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
+    => vals(ListItem(V2)) requires V2 =/=K `kore'App`(E, .KoreSorts, .KorePatterns) andBool V1 ==K `kore'App`(E, .KoreSorts, .KorePatterns)
+  rule unitVal(Sy, At, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
+    => evStop(silentAnswer())
+    requires V1 =/=K `kore'App`(E, .KoreSorts, .KorePatterns) andBool V2 =/=K `kore'App`(E, .KoreSorts, .KorePatterns)
+             andBool (unnamedVal(Sy, At, V1) orBool unnamedVal(Sy, At, V2))
+  rule unitVal(_, _, _, F:KoreSymbolId, Vs:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs))) [owise]
+  syntax Bool ::= unnamedVal(Map, Map, KorePattern) [function, total, symbol(unnamedVal)]
+  rule unnamedVal(Sy, At, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => fnSym(Sy, At, G)
+  rule unnamedVal(_, _, _) => false [owise]
+  rule evFnUnit(noUnit, Cx, Sg, Stk, F:KoreSymbolId, A) => evApply(Cx, Sg, Stk, F, A)
+  rule evFnUnit(unitLaw(_), _, _, _, _, _) => evStop(unsupported(ticketUnitFn()))
+  rule evFnUnit(unitOther, _, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
   rule evApp(otherKind, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
   syntax EvRes ::= evCtor(KoreSymbolId, EvArgs)                    [function, total, symbol(evCtor)]
                  | evApply(Ctx, Map, List, KoreSymbolId, EvArgs)   [function, total, symbol(evApply)]
