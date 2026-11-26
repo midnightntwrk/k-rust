@@ -48,11 +48,11 @@ private def writtenFamily (ax : Kore.Axiom) : String :=
 
 /-- Step and equation generators carry the original one-based axiom ordinal, using zero only
 for a generated closure. Other reading generators also use zero for synthesized axioms. -/
-private def fromNumbered (locs : Array WrittenAt) (k : Kore.Definition) (family key : String)
+private def fromNumbered (locs : Array WrittenAt) (k : Kore.Definition) (family generator key : String)
     (reading : Option String) (p : Nat × Kore.Axiom) : Occurrence :=
   let written := if p.1 == 0 then none else locs[p.1 - 1]?
   let kind := if family == "step" then (if p.1 == 0 then "closure" else "rewrite") else family
-  ⟨{ family := kind, generator := key, reading, written, instanceAx := some p.2 },
+  ⟨{ family := kind, generator, reading, written, instanceAx := some p.2 },
     Spec.axiomItem k ⟨p.1, key, p.2⟩⟩
 
 private def readingRows (locs : Array WrittenAt) (k : Kore.Definition) (r : Spec.ReadingId) :
@@ -72,16 +72,16 @@ private def conventionFamily : Spec.ConvReading → String
   | c => c.key
 
 private def conventions (locs : Array WrittenAt) (k : Kore.Definition) : List Occurrence :=
-  let generated (family key : String) (ax : Kore.Axiom) : Occurrence :=
-    ⟨{ family, generator := key, instanceAx := some ax }, Spec.readingItem k key ax⟩
+  let generated (family generator key : String) (ax : Kore.Axiom) : Occurrence :=
+    ⟨{ family, generator, instanceAx := some ax }, Spec.readingItem k key ax⟩
   let labelled (family : String) (it : Item) : Occurrence :=
     ⟨{ family, generator := it.rule, declaration := some it.label }, it⟩
-  (Spec.stepSpec k).map (fromNumbered locs k "step" "kk:t02-step-successors" none) ++
-  (Spec.eqSpec k).map (fromNumbered locs k "equation" "kk:t12-eq-priority-owise" none) ++
-  (Spec.injAxioms k).map (generated "injection" "kk:t399-inj-coherence-convention/kk:t401-inj-ctor-distinct") ++
-  (Spec.ctorApartAxioms k).map (generated "constructor-injection apartness" "kk:t401-inj-ctor-distinct") ++
+  (Spec.stepSpec k).map (fromNumbered locs k "step" "stepSpec" "kk:t02-step-successors" none) ++
+  (Spec.eqSpec k).map (fromNumbered locs k "equation" "eqSpec" "kk:t12-eq-priority-owise" none) ++
+  (Spec.injAxioms k).map (generated "injection" "injAxioms" "kk:t399-inj-coherence-convention/kk:t401-inj-ctor-distinct") ++
+  (Spec.ctorApartAxioms k).map (generated "constructor-injection apartness" "ctorApartAxioms" "kk:t401-inj-ctor-distinct") ++
   (Spec.nextArityItems k).map (labelled "next arity") ++
-  (Spec.domainAxioms k).map (fun (key, ax) => generated ("domain " ++ key) key ax) ++
+  (Spec.domainAxioms k).map (fun (key, ax) => generated ("domain " ++ key) "domainAxioms" key ax) ++
   Spec.sortedStepItems.map (labelled "sorted step")
 
 /-- Every finite list in the selected theory, in emission order within each list. Equal patterns
@@ -100,7 +100,7 @@ def finiteIndex (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kor
       Spec.readingItem k "kk:t244-eq-many-valued-no-functional" (Spec.functionBoundAxiom d)⟩) ++
   ((Spec.liveReadings Rs).flatMap (readingRows locs k)) ++
   (Cs.flatMap fun c => (Spec.convReadingAxioms k c).map
-    (fromNumbered locs k (conventionFamily c) c.key (some c.key)))
+    (fromNumbered locs k (conventionFamily c) "convReadingAxioms" c.key (some c.key)))
 
 private theorem readingRows_items (locs : Array WrittenAt) (k : Kore.Definition) (r : Spec.ReadingId) :
     (readingRows locs k r).map Occurrence.item = Spec.readings k r := by
