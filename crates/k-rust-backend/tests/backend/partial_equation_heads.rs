@@ -136,6 +136,37 @@ fn a_symbol_without_claim_or_equation_marker_is_still_rejected() {
     ));
 }
 
+/// `total{}()` alone gives a symbol no one-value fact: exactly one value at every argument holds
+/// under none of its readings (at least one element, or nothing). With no other role attribute
+/// the symbol is plain, refused as the attribute-free symbol is; beside `anywhere{}()` it is
+/// computed and partial, owing definedness. The contrast differs only in `function{}()`: with
+/// `function{}()` and `total{}()` both, the symbol has one value (`Function(Total)`).
+#[test]
+fn total_alone_gives_no_one_value_fact() {
+    let with = |attributes: &str| {
+        SOURCE.replace(
+            "sort SortS{} []",
+            &format!(
+                "sort SortS{{}} []\n        symbol t{{}}(SortInt{{}}) : SortS{{}} [{attributes}]"
+            ),
+        )
+    };
+    assert!(matches!(
+        internalize(&with("total{}()")),
+        Err(DefinitionError::InvalidSymbolType(symbol)) if symbol == "t"
+    ));
+    let anywhere = internalize(&with("anywhere{}(), total{}()")).expect("anywhere is a role");
+    assert_eq!(
+        anywhere.symbols()["t"].attributes.symbol_type,
+        SymbolType::Function(FunctionType::Partial)
+    );
+    let both = internalize(&with("function{}(), total{}()")).expect("function is a role");
+    assert_eq!(
+        both.symbols()["t"].attributes.symbol_type,
+        SymbolType::Function(FunctionType::Total)
+    );
+}
+
 fn simplified_predicate(definition: &BackendDefinition, source: &str) -> Predicate {
     let syntax = parse_pattern(source).expect("predicate should parse");
     let (predicate, _) = definition

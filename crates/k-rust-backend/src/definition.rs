@@ -1913,7 +1913,7 @@ impl fmt::Display for DefinitionError {
             ),
             Self::InvalidSymbolType(symbol) => write!(
                 formatter,
-                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `total`, `functional` or `sortInjection`), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
+                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `functional` or `sortInjection`; `total` alone gives it no role), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
             ),
             Self::Invalid(violation) => {
                 write!(
@@ -4977,8 +4977,14 @@ fn symbol_attributes(
 ) -> Result<SymbolAttributes, DefinitionError> {
     let constructor =
         attributes.has(KoreAttribute::Constructor) || attributes.has(KoreAttribute::SortInjection);
-    let total = attributes.has(KoreAttribute::Total) || attributes.has(KoreAttribute::Functional);
     let function = attributes.has(KoreAttribute::Function);
+    // Exactly one value at every argument is read from `functional{}()` (the reading
+    // functional-axiom, kk:t397-functional-attribute-alone) or from `function{}()` and
+    // `total{}()` together. `total{}()` alone states no more than that an application has at
+    // least one element, or nothing, under its readings; exactly one holds under none, so it
+    // gives no one-value fact here, and with no other role attribute the symbol is plain.
+    let total = attributes.has(KoreAttribute::Functional)
+        || (function && attributes.has(KoreAttribute::Total));
     let evaluated_by_equations = [
         KoreAttribute::Anywhere,
         KoreAttribute::Macro,
