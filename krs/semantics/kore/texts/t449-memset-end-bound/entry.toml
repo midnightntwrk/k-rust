@@ -20,10 +20,11 @@ reason = '''
 (1) What is stated. memsetBytes(dest, index, count, v) is dest except that the count bytes starting at index are replaced with count bytes of value Int2Bytes(1, v, LE/BE) (domains.md:2158-2160). The paragraph adds that it "will throw an exception if `index` + `count` is not a valid index", that "The acceptable range of values for `v` is -128 to 127" and it throws an exception outside that range, and that the operation is implemented by one implementation only (2162-2164). The production is declared function and not total (2167): at most one value at each argument (user_manual.md:540-544). The hook attribute gives the production the operation as K's text states it, at every argument at which K's text states its value (kk:t405-hook-attribute A).
 (2) The description names a value here. The count bytes starting at index are those at index to index + count - 1 = L - 1. Each is a valid index of dest, since 0 <= index and L - 1 < L (kk:t177-bytes-valid-index), so dest has count bytes starting at index. Int2Bytes is total, and at length 1 its value is the low-order byte of v in two's complement (kk:t180-int2bytes-length); one byte has one order, so LE and BE give the same byte. So the description names one Bytes: dest with each byte from index to L - 1 replaced by that byte. At v = -1 the byte is 0xff and at v = 127 it is 0x7f. At v = 0 it is 0x00, which rests on t180's value at I = 0, the step its reason (2) and (4) name most open to reversal.
 (3) Which sentences are met. index + count = L is no valid index of dest (kk:t177-bytes-valid-index), so the exception sentence on the index is met. v is within -128 to 127, so neither the range sentence nor the exception sentence on v is met.
-(4) What the exception sentence states. Every use of "exception" in domains.md speaks of a run, and the runs it speaks of go with no value or with a point the text leaves open:
+(4) What the exception sentence states. Every use in domains.md of an exception that is thrown or yielded speaks of a run. Where another sentence stands beside it, the runs it speaks of go with no value or with a point the text leaves open:
   - Map's concatenation and lookup are "#False" at a common key or a missing key, "in particular, this will yield an exception during concrete execution" (227-229, 267-268). The absence of a value is stated by #False, and the exception is said to follow from it, in particular, as what a run does;
   - the replace function "is undefined when Count < 0. This allows different" implementations "to implement their own behavior without contradicting these semantics", one returning #Bottom and another throwing an exception (1908-1910): an exception is one implementation's choice at a point of t405 B's third kind (kk:t405-hook-attribute (5));
   - of updateArray, "Having `index + N > K` yields an exception" (109-112), but ARRAY is implemented by its K equations (65-68, 161-163), and updateArray's extends the list before updating it (174-175, 181), so neither the equations nor a run that follows them give that exception; that sentence decides nothing.
+  The other uses stand alone, an exception with no #False beside it, of memsetBytes's own form: RangeMap's concatenation, lookup and find_range, where "an exception will be thrown during concrete execution" at overlapping ranges and "This will yield an exception during concrete execution" at a key not in the range map (502-504, 533-535, 554-556), sentences that follow Map's sentence for sentence and drop its #False; and updateList's "Having `index + N > K` yields an exception" (993-995), beside which LIST writes no #False. None of them states a value or its absence in words, so none shows an exception standing for the absence of a value; kk:t355-rangemap-off-domain (2)-(4) and kk:t356-list-off-range (2) read them as stating nothing of the value. The word's one other use, "There are a few exceptions" among K's meta operations (2366-2368), is of exceptions to a recommendation, and speaks of no run and no value.
   The sentences on Bytes beside memsetBytes's state the absence of a value where they mean it: #False at an invalid index for the update and the lookup of a byte (2103-2105, 2115), #Bottom at substrBytes's invalid ranges (2136-2139), and #False "if `index` + `N` is not a valid index" for replaceAtBytes (2146-2147), memsetBytes's own condition, one section earlier. memsetBytes's paragraph writes an exception at that condition instead, and nothing more. So "throw an exception" states neither a value nor its absence: it is a sentence about a run of the one implementation the paragraph names. That only that implementation computes the operation states nothing of its value either. This argument is restated here from K's text, so that this settled entry rests on no unsettled entry; kk:t179-memset-bounds's reason (2)-(4) makes the same argument.
 (5) So nothing contests the description. The catalogue's rule on two sentences of K's text in conflict (NORTH-STAR, section "Two sentences of K's text in conflict", the orchestrator's ruling of 2026-11-26 under the owner's delegation) says that where the conflict does not reach a point, the uncontested sentence decides it. At these points no sentence contests the description: the exception sentence states nothing of the value (4), and the range sentence is not met (3). So the description's value is the value, the hook attribute gives it to the production (kk:t405-hook-attribute A), and it is one value, as the function declaration allows. At the same condition replaceAtBytes's paragraph writes #False (2146-2147), which states the absence of a value by its letter, and there the two sentences do meet (kk:t178-replaceat-end-bound); memsetBytes's writes no #False.
 (6) Scope, and the step most open to reversal. Not ruled here: v outside -128 to 127, where the range sentence contests the description, at the end bound as at every run the description names (kk:t450-memset-value-range); a run that leaves dest past its end or starts below zero, where the description names nothing (kk:t179-memset-bounds); and count <= 0. The step most open to reversal is (4)'s: reading every exception as Map's sentences pair it, as the run that follows from no value. Read so, the exception sentence would state no value at the end bound, it and the description would conflict there as replaceAtBytes's sentences do, and the point would be open between them by the same rule. Against it stand Map's own sentences, where the absence is stated by #False and not by the exception, replace's, where an exception is one implementation's choice at a point left open, and the #False at the same condition one section earlier.'''
@@ -133,3 +134,36 @@ quote = '''  rule ensureOffsetList(L::List, IDX::Int, D::KItem) => L makeList(ID
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:181 (K 7.1.337)"
 quote = '''  rule updateArray(arr(L::List, I::Int, D::KItem), IDX::Int, L2::List) => arr(updateList(ensureOffsetList(L, IDX +Int size(L2) -Int 1, D), IDX, L2), I, D)'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:502-504 (K 7.1.337)"
+quote = '''You can construct a new `RangeMap` consisting of range/value pairs of two
+RangeMaps. If the RangeMaps have overlapping ranges an exception will be
+thrown during concrete execution.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:533-535 (K 7.1.337)"
+quote = '''You can look up the value associated with a key of a `RangeMap` in O(log(N))
+time (where N is the size of the `RangeMap`). This will yield an exception
+during concrete execution if the key is not in the range map.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:554-556 (K 7.1.337)"
+quote = '''You can look up for the range that a key of a `RangeMap` is stored in in
+O(log(N)) time (where N is the size of the `RangeMap`). This will yield an
+exception during concrete execution if the key is not in the range map.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:993-995 (K 7.1.337)"
+quote = "You can create a new `List` which is equal to `dest` except the `N` elements starting at `index` are replaced with the contents of `src` in O(N*log(K)) time (where `K` is the size of `dest`and `N` is the size of `src`), or effectively linear. Having `index + N > K` yields an exception."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2366-2368 (K 7.1.337)"
+quote = '''Provided below are a few miscellaneous, mostly deprecated functions in K.
+It is not recommended to use any of them directly as they are largely
+unsupported in modern K. There are a few exceptions:'''
