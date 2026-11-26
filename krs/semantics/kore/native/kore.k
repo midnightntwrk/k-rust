@@ -62,7 +62,7 @@ module KORE-NATIVE
       <rules> .List </rules>     // the rewrite axioms, held for the step: heldRule(..)
       <stated> .List </stated>   // the other axioms, stated, not executed: stated(..)
       <missing> .Set </missing>  // the module names in $MODULE's scope that no module of the text has
-      <attrs> .Map </attrs>      // symbol name |-> its attributes, a List of KoreApp
+      <attrs> .Map </attrs>      // symbol or sort name |-> its attributes, a List of KoreApp
       <answer> .K </answer>
     </kore>
 
@@ -882,7 +882,7 @@ module KORE-NATIVE
 
   rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm) </k>
        <missing> _ => X </missing>
-       <attrs> _ => symAttrs(L) </attrs>
+       <attrs> _ => sortAttrs(L, symAttrs(L)) </attrs>
 
   rule <k> judge(sig(So, Sy, Ax, C), Cm) => verdict(C &&C Cm, Ax) </k>
        <sorts> _ => So </sorts>
@@ -896,7 +896,7 @@ module KORE-NATIVE
        <stated> _ => statedOf(Ax) </stated>
 
   // The attributes of each symbol in scope, by name, a List of KoreApp: the step reads function,
-  // hook, constructor and functional there.
+  // hook, constructor and functional there. Each sort's are beside them (sortAttrs, section 9).
   syntax Map ::= symAttrs(List) [function, total, symbol(symAttrs)]  // a List of KoreSentence
   rule symAttrs(.List) => .Map
   rule symAttrs(ListItem(symbol `kore'Head`(F:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort `kore'Attrs`(Al:KoreAppList)) L)
@@ -2126,7 +2126,7 @@ module KORE-NATIVE
   rule fnSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
-    => (ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)
+    => ((ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)) orBool intAddTerm(Sy, At, F, Ps)
   rule fnTerm(_, _, _, _) => false [owise]
   rule fnTerms(_, _, .KorePatterns, _) => true
   rule fnTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
@@ -2250,7 +2250,7 @@ module KORE-NATIVE
   rule ev(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => vals(ListItem(Th[`kore'ElemVar`(X, S)]))
     requires `kore'ElemVar`(X, S) in_keys(Th)
   rule ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => evApp(symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
+    => evAppAt(Stk ==K .List andBool intAddSym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule ev(_, _, _, _, \bottom { _:KoreSort } ( )) => vals(.List)
   rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
     => evAnd(Cx, Sg, Stk, Th, A, B)
@@ -2981,5 +2981,143 @@ module KORE-NATIVE
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
+
+  // ================================================================ 9. hooks: INT.add on two Int literals (H0)
+  //
+  // native/HOOK-PLAN.md section 3 ("Family 1's first slice, H0") and section 4 (a). A right side or
+  // the start may apply a symbol that is INT.add to two arguments each written as a \dv of Int's
+  // domain. The application's value is the sum, written back as an Int \dv in its one spelling.
+  // Nothing else that a hook or a \dv gives is read, and each keeps the answer it had: a bare \dv, a
+  // \dv in a left side, any other hooked symbol, INT.add at an argument not written as a \dv
+  // (a variable, a nested application) and INT.add at a failing signature stay unsupported
+  // (KK-WAVE0-S2) at the gate (fnTerm, section 6); INT.add in an equation's premise or right side
+  // stays unsupported (KK-EQ-S1), as any hooked symbol there (ev, below: the hook is applied only
+  // where Stk is empty, at the start or a right side; apply puts the application it evaluates on Stk
+  // before any equation of it is judged).
+  //
+  // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
+  //   - a symbol is INT.add where its declaration carries hook{}("INT.add"), whichever keyword
+  //     declares it (hooked-symbol or symbol), and every hook attribute it carries says so (hookIs);
+  //   - a sort is Int's domain where its declaration carries hook{}("INT.Int"), whichever keyword
+  //     declares it, and it has no sort parameter (intSort). The reader keeps each sort's attributes
+  //     beside each symbol's, by name, in <attrs> (sortAttrs): a valid text gives no sort and symbol
+  //     one name (kk:t414-duplicate-declaration, definition condition 3).
+  // A hook string with an escape is not decoded, so it names no hook read here.
+  // The signature, t405 [ruling.kore] (2)'s test: K's text states INT.add at (Int, Int) : Int, so the
+  // declaration has no sort parameter and two arguments, and each argument sort and the result sort
+  // is of Int's domain (intAddDecl). INT.add at other sorts is kk:t207-hook-result-sort's point; it
+  // keeps the answer any hooked symbol has (KK-WAVE0-S2, at the gate).
+  // A sentence of the text that applies the symbol (an equation axiom, an equality, a sentence this
+  // definition does not read: kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points) is not read
+  // beside the hook: the application is unsupported (KK-WAVE0-S2), and no sum is taken.
+  //
+  // A \dv{S}(L) of Int's domain is decoded (HOOK-PLAN 4 (a); t405 reason (11)), each step before any
+  // host call:
+  //   - kstring(L) is the literal's text, with its quotes (unquote);
+  //   - a backslash begins an escape, which no decoder here reads: unsupported (KK-WAVE0-S2);
+  //   - the text must be a literal of Int, an optional + or - and then one or more of the digits 0
+  //     to 9. Any other text has no denotation that K's text states: unsupported (KK-WAVE0-S2);
+  //   - a literal writes its digits' value in base ten, negated after -: String2Int is read on the
+  //     digits alone, inside the domain digitsOnly guards (section 1), as its prose states it
+  //     (domains.md:1820-1822). So "7", "07", "+7" and "+007" are the one value 7
+  //     (t405 [ruling.kore] (3)).
+  // The value of the application is the sum (+Int; INT.add's prose, domains.md:1238), written back
+  // as \dv{R}("<Int2String(I)>"), R the symbol's result sort. Int2String writes the sign only where
+  // the integer is negative (domains.md:1822-1823): one spelling for each value, so a value is one
+  // pattern in a configuration and in an end. The token is built by string2token at KoreString
+  // (koreString), from a string in KoreString's lexical syntax only: a quote, an optional -, one or
+  // more digits, a quote. The value stays an object pattern: no host value leaves the application.
+
+  syntax KoreString ::= koreString(String) [function, total, hook(STRING.string2token), symbol(koreString)]
+
+  // The attributes of each sort in scope, by name, added to the symbols' (symAttrs, "the theory of
+  // $MODULE"): a List of KoreApp, read by the hook tests below.
+  syntax Map ::= sortAttrs(List, Map) [function, total, symbol(sortAttrs)]   // a List of KoreSentence
+  rule sortAttrs(.List, At) => At
+  rule sortAttrs(ListItem(sort N:KoreId { _:KoreSortVars } `kore'Attrs`(Al:KoreAppList)) L, At)
+    => sortAttrs(L, At[N <- attrList(Al)])
+  rule sortAttrs(ListItem(hooked-sort N:KoreId { _:KoreSortVars } `kore'Attrs`(Al:KoreAppList)) L, At)
+    => sortAttrs(L, At[N <- attrList(Al)])
+  rule sortAttrs(ListItem(_) L, At) => sortAttrs(L, At) [owise]
+
+  // hookIs(At, N, H): the declaration of the name N carries hook{}("H"), and every hook attribute it
+  // carries is that one.
+  syntax Bool ::= hookIs(Map, KoreSymbolId, String) [function, total, symbol(hookIs)]
+                | hooksAre(List, String, Bool)      [function, total, symbol(hooksAre)]   // attributes, H, one seen
+                | hookAttrIs(KoreApp, String)       [function, total, symbol(hookAttrIs)]
+  rule hookIs(At, N:KoreSymbolId, H) => hooksAre({At[N]}:>List, H, false) requires N in_keys(At)
+  rule hookIs(At, N:KoreSymbolId, _) => false requires notBool N in_keys(At)
+  rule hooksAre(.List, _, B) => B
+  rule hooksAre(ListItem(A:KoreApp) L, H, _) => hookAttrIs(A, H) andBool hooksAre(L, H, true)
+    requires attrNamed(A, #token("hook", "KoreId"))
+  rule hooksAre(ListItem(A:KoreApp) L, H, B) => hooksAre(L, H, B)
+    requires notBool attrNamed(A, #token("hook", "KoreId"))
+  rule hookAttrIs(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns)), H)
+    => unquote(kstring(S)) ==String H
+  rule hookAttrIs(_, _) => false [owise]
+
+  // A sort of Int's domain, and a symbol that is INT.add at t405 (2)'s signature.
+  syntax Bool ::= intSort(Map, KoreSort)                         [function, total, symbol(intSort)]
+                | intAddSym(Map, Map, KoreSymbolId)               [function, total, symbol(intAddSym)]
+                | intAddDecl(Map, SymDecl)                        [function, total, symbol(intAddDecl)]
+                | intAddTerm(Map, Map, KoreSymbolId, KorePatterns) [function, total, symbol(intAddTerm)]
+  rule intSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookIs(At, N, "INT.Int")
+  rule intSort(_, _) => false [owise]
+  rule intAddSym(Sy, At, F:KoreSymbolId) => hookIs(At, F, "INT.add") andBool intAddDecl(At, {Sy[F]}:>SymDecl)
+    requires F in_keys(Sy)
+  rule intAddSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule intAddDecl(At, sym(.KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => intSort(At, A1) andBool intSort(At, A2) andBool intSort(At, R)
+  rule intAddDecl(_, _) => false [owise]
+  // The gate (fnTerm): INT.add applied to two arguments each written as a \dv. The \dv's sort is
+  // the argument sort, by validity (pattern condition 1b).
+  rule intAddTerm(Sy, At, F:KoreSymbolId,
+                  `kore'Patterns`(\dv { _:KoreSort } ( _:KoreString ), `kore'Patterns`(\dv { _:KoreSort } ( _:KoreString ), .KorePatterns)))
+    => intAddSym(Sy, At, F)
+  rule intAddTerm(_, _, _, _) => false [owise]
+
+  // An application in ev: INT.add where Stk is empty (the start or a right side), else as before,
+  // its arguments evaluated and the symbol's kind applied (evApp). Dispatch by rule, so that the
+  // arguments are evaluated only on the second branch.
+  syntax EvRes ::= evAppAt(Bool, SymKind, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evAppAt)]
+  rule evAppAt(true, _, Cx, _, _, _, F:KoreSymbolId, Ps:KorePatterns) => intAdd(Cx, F, Ps)
+  rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
+
+  // A literal of Int, decoded: its value, or none read (an escape, or no literal of Int).
+  syntax IntLit ::= intVal(Int)  [symbol(intVal)]
+                  | "noIntLit"   [symbol(noIntLit)]
+  syntax IntLit ::= intLit(String)            [function, total, symbol(intLit)]
+                  | signedLit(String, String) [function, total, symbol(signedLit)]   // the first character, the rest
+                  | digitsLit(String, Bool)   [function, total, symbol(digitsLit)]   // the digits, negated
+  rule intLit(S) => noIntLit requires findString(S, "\\", 0) >=Int 0    // an escape: no decoder yet
+  rule intLit(S) => noIntLit requires findString(S, "\\", 0) <Int 0 andBool S ==String ""
+  rule intLit(S) => signedLit(substrString(S, 0, 1), substrString(S, 1, lengthString(S)))
+    requires findString(S, "\\", 0) <Int 0 andBool S =/=String ""
+  rule signedLit(C, D) => digitsLit(D, false) requires C ==String "+"
+  rule signedLit(C, D) => digitsLit(D, true) requires C ==String "-"
+  rule signedLit(C, D) => digitsLit(C +String D, false) requires C =/=String "+" andBool C =/=String "-"
+  rule digitsLit(D, false) => intVal(String2Int(D)) requires digitsOnly(D)
+  rule digitsLit(D, true) => intVal(0 -Int String2Int(D)) requires digitsOnly(D)
+  rule digitsLit(D, _) => noIntLit requires notBool digitsOnly(D)
+
+  // INT.add F at its two written arguments: the sum where no sentence of the text applies F and both
+  // are literals of Int; KK-WAVE0-S2 otherwise.
+  syntax EvRes ::= intAdd(Ctx, KoreSymbolId, KorePatterns)       [function, total, symbol(intAdd)]
+                 | intAddBy(Bool, KoreSort, IntLit, IntLit)      [function, total, symbol(intAddBy)]
+  syntax KoreSort ::= resultOf(SymDecl) [function, total, symbol(resultOf)]
+  rule resultOf(sym(_, _, R:KoreSort, _)) => R
+  rule resultOf(ali(_, _, R:KoreSort)) => R
+  rule intAdd(Cx, F:KoreSymbolId,
+              `kore'Patterns`(\dv { _:KoreSort } ( L1:KoreString ), `kore'Patterns`(\dv { _:KoreSort } ( L2:KoreString ), .KorePatterns)))
+    => intAddBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
+                resultOf({cxSy(Cx)[F]}:>SymDecl), intLit(unquote(kstring(L1))), intLit(unquote(kstring(L2))))
+    requires F in_keys(cxSy(Cx))
+  rule intAdd(_, _, _) => evStop(unsupported(ticketSlice2())) [owise]
+  rule intAddBy(true, R:KoreSort, intVal(I), intVal(J)) => vals(ListItem(intDv(R, I +Int J)))
+  rule intAddBy(_, _, _, _) => evStop(unsupported(ticketSlice2())) [owise]
+
+  // An Int value written back: \dv{R}("<Int2String(I)>"), its one spelling.
+  syntax KorePattern ::= intDv(KoreSort, Int) [function, total, symbol(intDv)]
+  rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )
 
 endmodule
