@@ -24,16 +24,15 @@
 //!    leaf predicates use: a `trivial` leaf of a `preserves-definedness` rule contradicts a claim
 //!    (`preserves-definedness`), one of a rule whose result depends on the short-circuit reading
 //!    is no evidence (`short-circuit-step`);
-//! 3. TV-01 on every `stuck` leaf's term under its own side's definition, with that side's
-//!    collection trust and data facts (`ObservationDecider::terminal_value`; the cause is the
-//!    first failing node's test, [`cause_of`], and a String-like domain value that is not ASCII
-//!    is `domain-value-not-ascii`, the one refusal a repair of the holes can avoid); a `trivial`
-//!    leaf needs only existence (kink27 R3-UNDEF-BRIDGE), which the fuzz's clean-leaf rule
-//!    already requires;
-//! 4. for a kill, every `stuck` leaf's value judged under the other side's definition too, as
-//!    `judge_ends` judges each side's ends (cause `cross-<test>`): a `trivial` leaf is an undefined
-//!    step, whose pre-step configuration is reached but is no end (kink27 R1-UNDEF), so kink's
-//!    runner does not judge it across and neither does the filter.
+//! 3. TV-01 on every end's term under its own side's definition, with that side's collection
+//!    trust and data facts (`ObservationDecider::terminal_value`; the cause is the first failing
+//!    node's test, [`cause_of`], and a String-like domain value that is not ASCII is
+//!    `domain-value-not-ascii`, the one refusal a repair of the holes can avoid). An end is a
+//!    `stuck` leaf's term or a `trivial` leaf's: an undefined step's pre-step configuration exists
+//!    and has no successor, so it is final and an end as a stuck one is (t02 [ruling.kore] (3);
+//!    kink R1-UNDEF-REVERT);
+//! 4. for a kill, every end's value judged under the other side's definition too, as
+//!    `judge_ends` judges each side's ends (cause `cross-<test>`).
 //!
 //! Whether the mutant's run ends within kink's work budget is left to kink's own run (FB45-KINK):
 //! the budget is a bound of polls, `max(work_factor × P, P_max)`, and a witness case records its
@@ -128,7 +127,7 @@ use crate::results::non_value_text;
 
 /// The version of the filter's composition: which deciders it applies to which leaves, in which
 /// order, its cause tokens and its repair. Bumped when any of them changes. Its history is in git.
-pub const FILTER_VERSION: &str = "kink-flow/witness-filter/v4";
+pub const FILTER_VERSION: &str = "kink-flow/witness-filter/v5";
 
 /// The repair candidates a refused hit gets at most ([`repair_candidates`]).
 const REPAIR_CANDIDATES: usize = 2;
@@ -612,9 +611,9 @@ fn judge_side(
     Some(values)
 }
 
-/// The `stuck` leaves of `side` whose state is one decided term, with their index. A `trivial`
-/// leaf is an undefined step, whose pre-step configuration is no end and is never compared
-/// (kink27 R1-UNDEF), so it needs no terminal value, only existence (kink27 R3-UNDEF-BRIDGE).
+/// The ends of `side` whose state is one decided term, with their index: its `stuck` leaves and
+/// its `trivial` ones, an undefined step's pre-step configuration being final as a stuck one is
+/// (t02 [ruling.kore] (3)).
 fn ends(side: &WitnessSide, sorts: &SymbolSorts) -> Vec<(usize, Pattern)> {
     side.final_configurations
         .iter()
@@ -622,7 +621,7 @@ fn ends(side: &WitnessSide, sorts: &SymbolSorts) -> Vec<(usize, Pattern)> {
         .enumerate()
         .filter_map(|(index, (state, halt))| {
             let halt = HaltClass::from_output(*halt);
-            if halt != HaltClass::Stuck {
+            if !matches!(halt, HaltClass::Stuck | HaltClass::Trivial) {
                 return None;
             }
             let state = parse_pattern(state).ok()?;
@@ -1153,21 +1152,28 @@ mod tests {
             .judge(&case("Lblb{}()", "Lbla{}()"))
             .expect_err("b is no symbol of the mutant");
         assert_eq!(refused.cause, "cross-undeclared-symbol");
-        // kink27 R1-UNDEF: an undefined step's pre-step term is no end, so it is not judged
-        // under the other side's definition.
+        // An undefined step's pre-step configuration is an end (t02 [ruling.kore] (3); kink
+        // R1-UNDEF-REVERT), so it is judged under the other side's definition as a stuck end is
+        // (the mutant declares no `b`)...
         let undefined = kill(
             witness_side(DefinitionRole::Baseline, &[("Lblb{}()", TRIVIAL, None)], 1),
             witness_side(DefinitionRole::Mutant, &[("Lbla{}()", STUCK, None)], 1),
             KillKind::AddedEnd,
         );
-        assert_eq!(judgement.judge(&undefined), Ok(()));
+        let refused = judgement
+            .judge(&undefined)
+            .expect_err("an undefined step's end is judged across");
+        assert_eq!(refused.cause, "cross-undeclared-symbol");
+        // ...and needs a terminal value under its own (TV-01), as a stuck end does.
         let undefined = kill(
             witness_side(DefinitionRole::Baseline, &[(accented, TRIVIAL, None)], 1),
             witness_side(DefinitionRole::Mutant, &[("Lbla{}()", STUCK, None)], 1),
             KillKind::AddedEnd,
         );
-        // kink27 R3-UNDEF-BRIDGE: a trivial leaf needs only existence, never TV-01.
-        assert_eq!(judgement.judge(&undefined), Ok(()));
+        let refused = judgement
+            .judge(&undefined)
+            .expect_err("an undefined step's end needs a terminal value");
+        assert_eq!(refused.cause, NOT_ASCII);
         // A reach judges the baseline alone, under its own definition.
         let mut reach = KinkJudgement::new(FilterJob::Reach, side(&[]), None);
         let mut alone = case("Lblb{}()", "Lbla{}()");

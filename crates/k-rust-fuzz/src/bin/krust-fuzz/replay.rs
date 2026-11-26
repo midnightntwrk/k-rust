@@ -57,6 +57,16 @@ const SOURCE_NAMES_CHANGE: &str = concat!(
     "the campaign again for a witness of this build)",
 );
 
+/// Why a report of versions 10 to 15 is not replayed (undefined ends, ruling of 2026-11-26):
+/// appended to its refusal. Those versions left a clean undefined step's configuration out of a
+/// differential side's ends, so a differential witness of theirs may be no kill now.
+const UNDEFINED_ENDS_CHANGE: &str = concat!(
+    " (since version 16 the configuration before a clean undefined step is a differential end, ",
+    "compared as a stuck end is, since it has no successor, where earlier versions left it out ",
+    "of the compared sets; so a differential witness of an earlier version need not be a kill ",
+    "of this build; run the campaign again for a witness of this build)",
+);
+
 /// What a change of `identity.fuzz-revision` means (FZ-REPLAY-WHOLE fix round), appended to its
 /// mismatch: the revision digests the sources byte for byte.
 const FUZZ_REVISION_MISMATCH: &str = concat!(
@@ -151,6 +161,7 @@ impl WitnessFile {
                 match (head.report.schema == REPORT_SCHEMA, head.report.version) {
                     (true, ..9) => MODALITY_CHANGE,
                     (true, 9) => SOURCE_NAMES_CHANGE,
+                    (true, 10..=15) => UNDEFINED_ENDS_CHANGE,
                     _ => "",
                 }
             ));
@@ -968,8 +979,8 @@ fn case_differences(
             now.final_configurations != *final_configurations,
             format!("the final configurations of side {index} differ"),
         );
-        // A differential kill rests on how each leaf ended (an undefined step is no end), so
-        // the halts are part of the reproduction.
+        // A differential kill rests on how each leaf ended (a stop, an undefined step, a bound),
+        // so the halts are part of the reproduction.
         differ(
             now.halts != *halts,
             format!("the halts of side {index} differ"),

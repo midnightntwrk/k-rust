@@ -171,8 +171,10 @@ pub enum UnjudgedReason {
     /// run's are not (some leaf is cut, an abnormal stop, an undefined step or unclean), while
     /// some is a natural end, so the class `reached-unfinished` is not shown either.
     AnyStateUnattributed,
-    /// The target was reached on a leaf that took an undefined step (a `trivial` halt), which
-    /// is no end; without `run-to-completion` that is no hit.
+    /// The target was reached on a leaf that took an undefined step (a `trivial` halt), which a
+    /// rule or pattern target does not take for the clean end its hit asks for (a run's class
+    /// keeps an undefined step apart; only the differential compares its configuration as an
+    /// end); without `run-to-completion` that is no hit.
     ReachedUndefinedStep,
     /// The target was reached on a path a bound or a clock cut, which is no end; without
     /// `run-to-completion` that is no hit for a target read at a leaf. (A pattern target
@@ -744,18 +746,11 @@ pub(crate) fn incomplete(result: &CaseResult) -> Option<UnjudgedReason> {
     if result.failure.is_none() && result.leaves.is_empty() {
         reasons.push(UnjudgedReason::HaltVacuous);
     }
+    // A clean undefined step is an end, as a clean `stuck` leaf is, in every definition: in one
+    // without data no term is data, so its ends are refused where they are compared
+    // (`target::differential`, "What an end is"), not here.
     for leaf in &result.leaves {
         reasons.extend(incomplete_leaf(leaf));
-    }
-    // An undefined step keeps a side complete only in a definition with data
-    // (`CaseResult::definition_data`, `target::differential`, "What an end is").
-    if result.definition_data != Some(true)
-        && result
-            .leaves
-            .iter()
-            .any(|leaf| leaf.halt == HaltReasonOutput::Trivial)
-    {
-        reasons.push(UnjudgedReason::DefinitionNotConfluent);
     }
     reasons.into_iter().min()
 }
@@ -902,6 +897,9 @@ pub fn halt_cause<K: Serialize>(
                     Some(smt_cause(error, detail))
                 }
                 F::OpenPoint { .. } => Some(HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
+                F::UndecidedPremise { .. } => {
+                    Some(HaltCause::Unjudged(UnjudgedReason::HaltIndeterminate))
+                }
                 F::Builtin { error } => internal(builtin_site(error)),
                 F::InvalidBuiltinResultSymbol { hook, symbol } => internal(cause_site(
                     INVALID_BUILTIN_RESULT_SYMBOL_SITE,
@@ -930,6 +928,9 @@ pub fn halt_cause<K: Serialize>(
                 ..
             } => Some(smt_cause(error, detail)),
             F::OpenPoint { .. } => Some(HaltCause::Unjudged(UnjudgedReason::HaltOpenPoint)),
+            F::UndecidedPremise { .. } => {
+                Some(HaltCause::Unjudged(UnjudgedReason::HaltIndeterminate))
+            }
             F::StackExhausted
             | F::Builtin { .. }
             | F::ConflictingResults { .. }

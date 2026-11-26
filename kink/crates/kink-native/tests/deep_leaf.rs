@@ -34,7 +34,7 @@ use k_rust::{
 use k_rust_backend::nesting;
 use kink_native::{
     NativeValidator,
-    bridge::{BridgeContext, paths_from_execution_existing},
+    bridge::{BridgeContext, paths_from_execution_values},
     execution::{ExecutionAdapter, ExecutionBudget, HaltClass, SolverProfile},
     feasibility::{LeafFeasibility, TestInitialState},
     step_events::ObservationDecider,
@@ -301,11 +301,10 @@ fn judge_the_deep_leaf() {
             let log = log_content(&raw).expect("the leaf has a <log> cell");
             let (exists, shared, bridged, related) = decider
                 .host_refusal_during(|| {
-                    let bridged = paths_from_execution_existing(
+                    let bridged = paths_from_execution_values(
                         &execution,
                         &context,
                         &|term| decider.terminal_value(term),
-                        &|term| decider.configuration_exists(term),
                     );
                     // A pattern slot binding the list and reading it as a payload: the relation
                     // decision admits both on a stack sized for them.

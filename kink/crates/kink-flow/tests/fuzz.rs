@@ -1694,7 +1694,6 @@ note = "narrows the pattern to a nonzero second argument"
         for (template, mutation) in [
             ("primes-holes", "div-becomes-mul"),
             ("primes-holes", "and-true-ignores-rhs"),
-            ("primes-holes", "div-guard-dropped"),
             ("straight-holes", "add-becomes-sub"),
         ] {
             let (document, ok) = fuzz_kill(
@@ -1740,32 +1739,45 @@ note = "narrows the pattern to a nonzero second argument"
             assert_eq!(document["program"]["premises"], serde_json::json!([]));
             assert!(document["attempts"][0]["candidate"]["kill"].is_string());
         }
-        let (document, ok) = fuzz_kill(
-            &dir,
-            "MUTATIONS.toml",
-            None,
-            // primes rather than TRIAL2's sum: on sum a hole D = 0 makes both sides loop, and
-            // each such case runs out its work bound (300 cases took 207 s on a loaded host,
-            // against 16 s on primes).
-            "primes-holes",
-            "add-commuted",
-            imp_options(300),
-        );
-        assert!(ok);
-        assert_eq!(document["stopped"], "budget", "{:#}", document["action"]);
-        assert_eq!(document["program"], Value::Null);
-        assert_eq!(totals(&document)["cases"], 300);
+        // `add-commuted` is equivalent, and so is `div-guard-dropped` (kink R1-UNDEF-REVERT): where
+        // the guard refused, its rule applies but its result has no value, so it gives the
+        // configuration no successor (t02 [ruling.kore] (3)) and the configuration is final as the
+        // baseline's stuck one is. Under kink27 R1-UNDEF the undefined step was no end and this job
+        // killed it.
+        // primes rather than TRIAL2's sum: on sum a hole D = 0 makes both sides loop, and each
+        // such case runs out its work bound (300 cases took 207 s on a loaded host, against 16 s
+        // on primes).
+        for mutation in ["add-commuted", "div-guard-dropped"] {
+            let (document, ok) = fuzz_kill(
+                &dir,
+                "MUTATIONS.toml",
+                None,
+                "primes-holes",
+                mutation,
+                imp_options(300),
+            );
+            assert!(ok, "{mutation}");
+            assert_eq!(
+                document["stopped"], "budget",
+                "{mutation}: {:#}",
+                document["action"]
+            );
+            assert_eq!(document["program"], Value::Null, "{mutation}");
+            assert_eq!(totals(&document)["cases"], 300, "{mutation}");
+        }
     }
 
-    /// fz26 KINK-PATHSET-FALLBACK, S9 (`testdata/flow/diamonds`): the removed-end job of
-    /// `end-guard-dropped` on `go(14, $D)` finds `D = 0`, whose mutant state set ends in one
-    /// undefined step after 14 converging diamonds; the witness filter accepts it (the mutant's
-    /// work is within `4 * W + 10000`), and kink's confirmation, which runs the same state set,
-    /// kills with the fragment. Before the ticket kink ran that side as a path set, about 49 000
-    /// states, which the work budget cut, and the job stopped `unconfirmed`.
+    /// fz26 KINK-PATHSET-FALLBACK, S9 (`testdata/flow/diamonds`), re-pinned by kink
+    /// R1-UNDEF-REVERT with krust-fuzz-undefined-step-is-an-end: the kill job of
+    /// `end-guard-dropped` on `go(14, $D)` tries every `D` in 0..=8 and finds no witness. At
+    /// `D = 0` the mutant's state set ends in one undefined step after 14 converging diamonds,
+    /// whose configuration `go(0, 0)` is final, the baseline's stuck one, so neither tool reads a
+    /// difference; every other `D` takes the guarded step on both sides. Under kink27 R1-UNDEF
+    /// the job found `D = 0` and kink's confirmation killed with it (before KINK-PATHSET-FALLBACK
+    /// the work budget cut the path set and the job stopped `unconfirmed`).
     #[test]
     #[ignore = "kink"]
-    fn a_kill_through_an_undefined_step_after_converging_paths_is_confirmed() {
+    fn a_dropped_guard_after_converging_paths_has_no_witness() {
         let (document, ok) = fuzz_kill(
             &flow("diamonds"),
             "MUTATIONS.toml",
@@ -1778,38 +1790,36 @@ note = "narrows the pattern to a nonzero second argument"
             },
         );
         assert!(ok, "{:#}", document["action"]);
-        assert_eq!(document["stopped"], Value::Null, "{document:#}");
-        let confirmation = &document["attempts"][0]["confirmation"];
-        assert_eq!(confirmation["confirmed"], true, "{confirmation:#}");
-        assert_eq!(confirmation["status"], "killed");
-        assert_eq!(confirmation["killer"], document["program"]["id"]);
-        let fragment = document["program"]["fragment"].as_str().unwrap();
-        assert!(fragment.contains("go(14, 0)"), "{fragment}");
+        assert_eq!(
+            document["stopped"], "domain-exhausted",
+            "{:#}",
+            document["action"]
+        );
+        assert_eq!(document["program"], Value::Null, "{document:#}");
     }
 
     /// A kill job of a mutation expected to survive is not refused: the search is an attempt to
     /// refute the expectation, it says so up front, and the witness it finds is a finding (exit
-    /// status 1) whose action says what it shows. The job is the one above, whose witness kink
-    /// confirms, on a copy of the list in which the mutation expects to survive.
+    /// status 1) whose action says what it shows. The job is diamonds' `divisor` template against
+    /// `end-result`, which doubles the end rule's dividend and which every nonzero divisor kills,
+    /// on a list in which it expects to survive. (Before kink R1-UNDEF-REVERT the job was the one
+    /// above, `end-guard-dropped`, which now has no witness.)
     #[test]
     #[ignore = "kink"]
     fn a_witness_of_a_mutation_expected_to_survive_is_a_finding() {
         let dir = scratch("expected-to-survive");
         flow_support::copy_dir(&flow("diamonds"), &dir);
         let list = dir.join("MUTATIONS.toml");
-        let text = fs::read_to_string(&list).unwrap().replacen(
-            "id = \"end-guard-dropped\"\n",
-            "id = \"end-guard-dropped\"\nexpect = \"survive\"\n",
-            1,
-        );
-        assert!(text.contains("expect = \"survive\""), "{text}");
+        let text = "[[mutation]]\nid = \"end-result\"\nexpect = \"survive\"\nnote = \"the end \
+                    rule doubles its dividend\"\n\n  [[mutation.edit]]\n  rule = \"end\"\n  find = \
+                    \"fin(100 /Int D)\"\n  replace = \"fin(200 /Int D)\"\n";
         fs::write(&list, text).unwrap();
         let (document, ok) = fuzz_kill(
             &dir,
             "MUTATIONS.toml",
             None,
             "divisor",
-            "end-guard-dropped",
+            "end-result",
             FuzzOptions {
                 confirm: true,
                 ..imp_options(100)
@@ -1841,7 +1851,7 @@ note = "narrows the pattern to a nonzero second argument"
             "MUTATIONS.toml",
             None,
             "divisor",
-            "end-guard-dropped",
+            "end-result",
             imp_options(100),
         );
         assert!(ok, "{:#}", document["action"]);

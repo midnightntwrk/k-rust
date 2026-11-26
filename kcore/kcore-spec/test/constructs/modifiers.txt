@@ -111,7 +111,7 @@ pair c3-rule-owise-prio200 / c3-rule-owise-prio200-base (differs_from): text +1 
 pair c3-rule-prio-owise / c3-rule-only-prio-plain (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
     E5 convertRule:axiom#2, case 'B46 B47 B52'
     C3 rule priority x rule owise
-pair c3-rule-prio-owise-one / c3-rule-only-prio (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-rule-prio-owise-one): modifier
+pair c3-rule-prio-owise-one / c3-rule-only-prio (differs_from): text +1 -1, Semantics +0 -0: modifier
     C3 rule priority x rule owise, case "priority(n) and [owise] on one rule, n other than 200, the text's only rewrite axiom"
 pair c3-rule-req-ens / c3-rule-only-req (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
     C3 rule requires x rule ensures
@@ -578,7 +578,7 @@ modifier set: 102 entries; 0 differing fixtures that no entry names
   E8 --kore-backend-steps
   E8 --main-module
   E8 --md-selector
-text difference with no Semantics difference: 31
+text difference with no Semantics difference: 32
   c3-ctor-unit / c3-ctor-law-base: C3 unit x constructor production [inert]
   c3-eq-concrete / c3-eq-plain: E2 CONCRETE(concrete)@equation [inert]; E2 CONCRETE(concrete)@equation [inert]
   c3-eq-owise-prio200 / c3-eq-req-owise: C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation' [supported]
@@ -595,6 +595,7 @@ text difference with no Semantics difference: 31
   c3-macro-rule-expanded / c3-macro-rule: C3 macro x use [inert]
   c3-owise-simp / c3-eq-req-owise: C3 owise x simplification [inert]
   c3-rule-owise-prio200 / c3-rule-owise-prio200-base: C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom" [supported]
+  c3-rule-prio-owise-one / c3-rule-only-prio: C3 rule priority x rule owise, case "priority(n) and [owise] on one rule, n other than 200, the text's only rewrite axiom" [supported]
   c3-simp-comm / c3-simp-comm-base: C3 simplification comm x symbol comm [inert]
   c3-simp-cool-req / c3-simp-kres-req: E2 COOL(cool)@simplification [inert]; C3 cool x requires, case 'a simplification, f(f(X)) => f(X) requires X >Int 0 [simplification, cool]' [inert]
   c3-simp-ens / c3-simp-prio: C3 simplification x ensures [inert]
@@ -610,12 +611,13 @@ text difference with no Semantics difference: 31
   e8-backend-llvm / e8-ref: E8 --backend [refused]
   e8-disable-ceil-simplification-rules / e8-ref: E8 --disable-ceil-simplification-rules [supported]
   e8-hook-namespaces / e8-ref: E5 translateSymbol:hooked-#1 [parameter]; E8 --hook-namespaces [parameter]
-  of their entries, neither inert nor erased: 10
+  of their entries, neither inert nor erased: 11
     C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation' [supported]
     C3 equation priority x equation owise, case "priority(200) on an equation in place of [owise] (the user manual's equivalence, rule foo(_) => 1 [priority(200)] f [supported]
     C3 hook x equation [supported]
     C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)" [supported]
     C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom" [supported]
+    C3 rule priority x rule owise, case "priority(n) and [owise] on one rule, n other than 200, the text's only rewrite axiom" [supported]
     E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable' [supported]
     E8 --backend [refused]
     E8 --disable-ceil-simplification-rules [supported]

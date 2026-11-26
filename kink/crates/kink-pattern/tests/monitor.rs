@@ -181,7 +181,7 @@ fn path(ordinal: usize, keyed: bool, events: Vec<Event>, leaf: Leaf) -> PathInpu
     let terminal = match leaf.stop {
         PathStop::Terminal => Some(ExecutionTerminalKind::Normal),
         PathStop::Stuck => Some(ExecutionTerminalKind::Stuck),
-        PathStop::UndefinedStep => Some(ExecutionTerminalKind::UndefinedStep),
+        PathStop::UndefinedStep => Some(ExecutionTerminalKind::Stuck),
         _ => None,
     };
     PathInput {

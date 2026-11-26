@@ -520,10 +520,12 @@ fn the_identity_is_an_object_of_its_components() {
     // cell projection reaches cells inside `?` and `*` cells, so one written under v4 differs.
     // v6: a run with a stop condition gives one-sided evidence, so one written under v5 differs.
     // v7 (FB45-KINK): the mutant's run is cut by a bound of polls, so one written under v6
-    // differs.
+    // differs. v8: a run stopped at open points gives one-sided evidence, so one written under
+    // v7 differs. v9 (R1-UNDEF-REVERT): an undefined step's pre-step configuration is a one-sided
+    // terminal as a stuck one is (t02 [ruling.kore] (3)), so one written under v8 differs.
     assert_eq!(
         kink_campaign::ONE_SIDED_VERSION,
-        "kink-campaign/one-sided/v7"
+        "kink-campaign/one-sided/v9"
     );
     for retired in [
         "kink-campaign/one-sided/v2",
@@ -531,6 +533,7 @@ fn the_identity_is_an_object_of_its_components() {
         "kink-campaign/one-sided/v4",
         "kink-campaign/one-sided/v5",
         "kink-campaign/one-sided/v6",
+        "kink-campaign/one-sided/v7",
     ] {
         let mut old = identity.clone();
         old["one_sided"] = retired.into();
@@ -561,11 +564,13 @@ fn the_identity_is_an_object_of_its_components() {
     // path as the empty set of ends in every state slot, and latches a difference outside a
     // test's stop set, so one written under v4 differs as well. v6 (Foldiboy round 3) judges a
     // mark on the facts known at its point and latches where a count passes the baseline's, so
-    // one written under v5 differs too.
+    // one written under v5 differs too. v8 (R1-UNDEF-REVERT) closes an undefined step's path by
+    // END, its pre-step configuration being final (t02 [ruling.kore] (3)), where v7 closed it by
+    // UNDEF, so one written under v7 differs as well.
     assert_eq!(identity["observation"], kink_campaign::OBSERVATION_VERSION);
     assert_eq!(
         kink_campaign::OBSERVATION_VERSION,
-        "kink-campaign/observation/v7"
+        "kink-campaign/observation/v8"
     );
     let mut withdrawing = identity.clone();
     withdrawing["observation"] = json!("kink-campaign/observation/v5");

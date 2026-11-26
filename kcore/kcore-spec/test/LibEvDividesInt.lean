@@ -4,7 +4,7 @@
   `lake env lean -j1 test/LibEvDividesInt.lean`.
 
   The rule applies INT-COMMON's `dividesInt`, which no hook of the registry interprets, so the
-  reading has it as its one parameter symbol, without implementation (`params_div`), and Γ states
+  reading has it as its sole unimplemented parameter symbol (`params_div`), and Γ states
   its value only as the interpretation's (`Semantics.paramVal`). Its library equation (domains.md
   1454, axiom 183) is then a hypothesis on H (owed-sentence rule item 3, class parameter lemma).
   - `sorts_in_sig`, `decls_entailed`: each sort declaration without sort parameters has its item
@@ -99,9 +99,9 @@ def libParamOf (m : String) (f : Sym) : Bool :=
 /-- The parameter symbol `dividesInt`. -/
 abbrev divSym : Sym := 219
 
-/-- **The reading's parameter symbols** are `dividesInt` alone, registry symbol 219, a parameter
+/-- **The reading's unimplemented parameter symbols** are `dividesInt` alone, registry symbol 219, a parameter
 symbol of INT-COMMON, without implementation. -/
-theorem params_div : c.params.map (fun p => (p.sig.name, p.impl)) = [(divSym, none)] ∧
+theorem params_div : (c.params.filter (·.impl.isNone)).map (·.sig.name) = [divSym] ∧
     c.symName divSym = dividesIntName ∧ libParamOf "INT-COMMON" divSym = true := by
   decide +kernel
 

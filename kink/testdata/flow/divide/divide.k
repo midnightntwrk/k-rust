@@ -1,7 +1,8 @@
 // Flow fixture (F-13): a guarded division. Without the guard, `1 / 0` takes a step whose
-// result is undefined (`1 /Int 0`) where the baseline is stuck. An undefined step is no end
-// (kink27 R1-UNDEF), so the mutant has no end: the exit stop and the whole final configuration
-// both distinguish (a removed end).
+// result is undefined (`1 /Int 0`) where the baseline is stuck. The rule applies but its result
+// has no value, so it gives no successor (t02 [ruling.kore] (3)): the mutant's `1 / 0` is
+// final, the baseline's stuck configuration, and the mutant survives (kink R1-UNDEF-REVERT;
+// kink27 R1-UNDEF read the step as no end and killed through a removed end).
 module DIVIDE-SYNTAX
   imports INT-SYNTAX
   syntax Exp ::= Int

@@ -61,7 +61,10 @@ cases = "malformed/*/kore-k.toml"
 # not bear (alone at its sort, or beside numbers outside its interval only), c6 where it bears only
 # because owise's 200 is a candidate beside two stated numbers. c7 to c24 hold equation axioms
 # (KORE-K-EQUATIONS): their numbers by the marks, the written premise kept, the open points by
-# ends, the set form, nomodel and the interims. end.toml beside each states and argues its end.
+# ends, the set form, nomodel and the interims. c25 to c28 (KK-EQ-SILENT) hold kk:t14's shape: the
+# unnamed application in the end where nothing inspects it, KK-EQ-SILENT where a match or a premise
+# does, and one premise's conjuncts in the two orders. end.toml beside each states and argues its
+# end.
 # The pattern is relative to the corpus root, as the two above are.
 [[program]]
 cases = "native/controls/*/kore-k.toml"

@@ -27,8 +27,20 @@ definition_of defn from "f2-examples/opencl.kompile.kore"
 
 noncomputable abbrev c : Semantics := defn.sem
 
+private def goRhs (f : Sym) : Term :=
+  .app topLabel [.app 384 [.app kseq [.inj Srt.int Srt.kitem (.app 389 [.app f []]), .app dotk []]], .var 0]
+
+example : c.rules.map Rule.rhs = [goRhs 392] := rfl
+
+/-- Moving `f` into the function table puts it before the registry parameter in `ownSyms`. -/
+private noncomputable def withF (fns : List Fn) : Semantics :=
+  { c with fns
+           symNames := (c.symNames.set (391 - nRegSyms) "Lblf").set (392 - nRegSyms) "Lblite{K}"
+           params := [{ sig := RegistryIte.signature 392 Srt.k, impl := some kIte }]
+           rules := c.rules.map fun r => { r with rhs := goRhs 391 } }
+
 /-- The symbols and sorts the clauses name. -/
-example : c.symName 391 = "Lblf" ∧ c.symName 390 = "LblisC" ∧ c.symName 387 = "Lblc" ∧
+example : c.symName 392 = "Lblf" ∧ c.symName 390 = "LblisC" ∧ c.symName 387 = "Lblc" ∧
     c.sortName 32 = "S" ∧ c.sortName 33 = "Empty" := by
   decide +kernel
 
@@ -43,10 +55,10 @@ def clOne : Clause := { vars := [], pats := [], req := none, rhs := .dv Srt.int 
 def fF : Fn := { label := 391, args := [], result := Srt.int, clauses := [clYE, clOne] }
 
 /-- In the text `f` is a parameter. -/
-example : c.params.map (·.sig.name) = [391] ∧ c.fns.map (·.label) = [389, 390] := by decide +kernel
+example : c.params.map (·.sig.name) = [391, 392] ∧ c.fns.map (·.label) = [389, 390] := by decide +kernel
 
 /-- `c` with `f` a function of the clauses `clYE` and `clOne`. -/
-noncomputable def c3 : Semantics := { c with fns := c.fns ++ [fF], params := c.params.filter (·.sig.name != 391) }
+noncomputable def c3 : Semantics := withF (c.fns ++ [fF])
 
 /-- `c3` has one rule (`go => g(f())`), and `f` is no parameter of it. -/
 example : c3.rules.length = 1 ∧ c3.isParam 391 = false := by decide +kernel

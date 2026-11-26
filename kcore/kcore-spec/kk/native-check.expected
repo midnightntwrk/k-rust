@@ -58,6 +58,6 @@ case c57-string-lt-prefix outside-encDef execReady=true (lits)
 case c58-ctor-library-name refused (sentence 52 (Lbl'UndsPlus'Int'Unds'): registrySymbolName (Lbl'UndsPlus'Int'Unds'))
 case c59-eq-owise-prio40 refused (sentence 363 (Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int): owisePriority)
 case c60-eq-owise-prio250 refused (sentence 362 (Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int): owisePriority)
-case c61-rule-owise-prio40-only refused (sentence 307 (Lbl'-LT-'generatedTop'-GT-'): ruleAttribute (owise and priority{}("40") on a \rewrites axiom: owise sets t …)
+case c61-rule-owise-prio40-only execReady=true configurations=2 agree=2 (next 1 stuck 1 next-empty 0) differ=0 no-verdict=0
 case kimp-ne-true execReady=true configurations=2 agree=2 (next 1 stuck 1 next-empty 0) differ=0 no-verdict=0 reaches=yes
 case kimp-ne-false execReady=true configurations=2 agree=2 (next 1 stuck 1 next-empty 0) differ=0 no-verdict=0 reaches=yes

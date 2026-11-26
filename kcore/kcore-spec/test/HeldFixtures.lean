@@ -20,7 +20,7 @@
 
   ## e3-vars-map (`Map`)
   `rule <k> set(K) => .K ... </k> <m> .Map => K |-> ?V:Int </m>`, the text's one rule (`r0`), V its
-  existential variable 3. The text declares no function and no parameter, and has `coreOK`
+  existential variable 3. The text declares no function and no unimplemented parameter, and has `coreOK`
   (`coreOK`) and `FnHyp` (`fnHyp`). V is under no constructor of the right side and under the map's
   element symbol `_|->_`, which `holds` (`held`: `heldOccs` holds V, `ctorOccs` does not,
   `rulePlainHO1`; Int is not confined). At `x = <k> set(5) </k> <m> .Map </m>` (`X`), the cell holding
@@ -829,8 +829,7 @@ section Refused
 
 open Lean Elab Command in
 /-- `held_base_of NAME from "file.kore"`: `def NAME : Semantics :=` the reader's semantics of the text
-before its rules are checked (`heldBaseOf`), its rules included; for a text without parameter
-symbols (its interpretation is the default). -/
+before its rules are checked (`heldBaseOf`), its rules included; for a text whose parameters all have registry implementations (its interpretation is the default). -/
 elab "held_base_of " id:ident " from " path:str : command => do
   let k ← match Kore.parseDefinition (← IO.FS.readFile path.getString) with
     | .error e => throwError "held_base_of: {path.getString}: KORE read error {e}"
@@ -838,7 +837,7 @@ elab "held_base_of " id:ident " from " path:str : command => do
   let c ← match heldBaseOf k with
     | .error e => throwError "held_base_of: {path.getString}: {e}"
     | .ok (c, _) => pure c
-  unless c.params.isEmpty do throwError "held_base_of: {path.getString}: the text has parameter symbols"
+  unless c.params.all (·.impl.isSome) do throwError "held_base_of: {path.getString}: the text has an unimplemented parameter symbol"
   let name := (← getCurrNamespace) ++ id.getId
   liftCoreM <| addDecl <| .defnDecl {
     name, levelParams := [], type := mkConst ``Semantics, value := semanticsExpr c,

@@ -42,18 +42,16 @@
 //!   other entry there does (kink-native [`Exclusion::ImplementationChosenValue`]).
 //!   A cell projection ([`StateProjection::Cells`]) compares the same erasure with the content of
 //!   each uncompared cell replaced by `\top` of its sort, and so does its crash side.
-//! - An undefined step (a feasible `Trivial` leaf, `PathStop::UndefinedStep`) is a complete
-//!   terminal, but no end (kink27 R1-UNDEF; the reading is stated once in kink's `trust.md`, "What
-//!   a kill trusts"). Every state slot projects the run's ends only ([`project`]), and the
-//!   single-crash rule and the free-variable rule above read the ends only: a side whose every
-//!   path takes an undefined step has the empty set in every state slot, a value, so a baseline
-//!   end the mutant lacks distinguishes (a removed end), and an undefined path beside the same
-//!   ends distinguishes nothing. Its pre-step term is not one of the run's ends
-//!   ([`TestEvidence::ends`]), so it is not judged as data under the other side's definition
-//!   either. A pattern slot still observes the step's prefix, whose configurations are reached
-//!   ([`pattern_side`]). kink-native's bridge still completes the leaf on the terms of a stuck
-//!   leaf, its term a terminal value (TV-01): no state slot reads that term, so the check costs
-//!   completeness (a side `Unknown`) where the term is no value, never a kill.
+//! - An undefined step (a feasible `Trivial` leaf, `PathStop::UndefinedStep`) ends at its
+//!   pre-step configuration, which is a final configuration and an end, compared as data as a
+//!   stuck one is (kink R1-UNDEF-REVERT, orchestrator ruling 2026-11-26 on t02 [ruling.kore] (3);
+//!   the reading is stated once in kink's `trust.md`, "What a kill trusts"). kink-native's bridge
+//!   completes the leaf on the terms of a stuck leaf, its term a terminal value (TV-01) classified
+//!   as any final configuration is, so the term is one of the run's ends ([`TestEvidence::ends`]),
+//!   counted by the single-crash rule and the free-variable rule above and judged as data under
+//!   the other side's definition ([`judge_across`]); where it is no value the leaf is incomplete
+//!   and the side `Unknown`. An undefined step and a stuck configuration at the same
+//!   configuration are one end to every reader.
 //!   A mutant's run of a ground test whose initial configuration k-rust decided to have no value
 //!   (every leaf `Vacuous` at depth 0) computes no start, an end undefined after 0 steps,
 //!   and is compared as such an end is: the empty set in every state slot ([`no_start`]).
@@ -198,7 +196,7 @@ use k_rust::kore::{
 };
 use kink_native::bridge::{
     BridgeContext, BridgeFailure, BridgedPaths, OpenApplication, diagnosed, leaf_keys,
-    open_applications, open_symbols, paths_from_execution_existing, tree_from_steps,
+    open_applications, open_symbols, paths_from_execution_values, tree_from_steps,
     validate_test_initial_state, work_bound_stuck_terminals,
 };
 use kink_native::consistency::{CompiledEquations, MutantFailure, UnjoinedEquations};
@@ -378,15 +376,14 @@ pub struct TestEvidence {
     /// The terminal values of the run's complete paths, which its state sides are projected from
     /// (canonical under its own definition, TV-01), as a set: a path set and the state set of the
     /// same request give the same one; empty when the run gave no sides. An undefined step's
-    /// pre-step term is no end and is not here (kink27 R1-UNDEF, module documentation). A pair
+    /// pre-step term is an end and is here (R1-UNDEF-REVERT, module documentation). A pair
     /// judges them under the other side's definition before it compares the state slots (fz26
     /// KINK-OVERLOAD-VALUE, [`judge_across`]). Not encoded in the campaign report.
     pub ends: BTreeSet<Pattern>,
-    /// Whether a complete path of the run is an undefined step (kink27 R1-UNDEF): a state value
-    /// with no [`Self::ends`] is then the value of a run whose every path takes one, not a value
-    /// whose ends were omitted ([`judge_across`], review N2).
-    /// Also set on a mutant's run decided to have no start,
-    /// an end undefined after 0 steps ([`no_start`]).
+    /// Whether a complete path of the run is an undefined step, whose pre-step term is one of
+    /// [`Self::ends`] (R1-UNDEF-REVERT). Also set on a mutant's run decided to have no start, an
+    /// end undefined after 0 steps ([`no_start`]), the one run for which a state value with no
+    /// [`Self::ends`] is a value and not one whose ends were omitted ([`judge_across`], review N2).
     pub undefined_steps: bool,
     /// The states of the run's one-sided terminals (re-pin L1-2, [`OneSided`]) that its pair kept
     /// ([`RunCache::one_sided`] after [`judge_across`]: the clean, ground, stuck terminals of a
@@ -1048,30 +1045,34 @@ impl Stop {
     }
 }
 
-/// The version of the one-sided kill rule ([`OneSided`]): which work-bound mutant runs give
-/// one-sided evidence (kink-native `bridge::work_bound_stuck_terminals`, read by the mutant
+/// The version of the one-sided kill rule ([`OneSided`]): which work-bound or open-point-stopped
+/// mutant runs give one-sided evidence (kink-native `bridge::work_bound_stuck_terminals`, read by the mutant
 /// runtime's judging) and when a state slot distinguishes from it (`one_sided_distinguishes`). A
 /// component of kink's semantics identity ([`crate::identity::KINK_IDENTITY`], key `one_sided`), so
 /// every store that honours a verdict made without the rule, or under another version of it, misses
 /// or is refused, naming it (re-pin L1-2-land). Bump it whenever either function changes which
 /// slots distinguish. Its history is in git.
-pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v7";
+pub const ONE_SIDED_VERSION: &str = "kink-campaign/one-sided/v9";
 
 /// The one-sided early kill (re-pin L1-2: decision 6, finding A-15). Off by default: a state slot
 /// distinguishes only two complete sides.
 ///
 /// With [`OneSided::NoCrashClassifier`], a state slot whose mutant run ended at its work budget
-/// ([`WorkBudget`], a bound of polls) distinguishes when the run's explored part holds a final configuration whose
-/// projection the baseline's complete set lacks. Every completion of the mutant run has that
-/// configuration among its finals, so the mutant's projected set differs from the baseline's
-/// whatever the unexplored part holds. Exactly when (every condition required):
+/// ([`WorkBudget`], a bound of polls) or stopped at open points (k-rust's strict mode: a step
+/// whose successors depend on a parameter it reads takes no reading; since v8) distinguishes when
+/// the run's explored part holds a final configuration whose projection the baseline's complete
+/// set lacks. Every completion of the mutant run has that configuration among its finals, under
+/// every reading of the parameters the run stopped at, so the mutant's projected set differs from
+/// the baseline's whatever the unexplored part holds (kink `trust.md`, "The readings of K's open
+/// points a verdict holds under"). Exactly when (every condition required):
 /// - the baseline side of the slot is a value (`OracleSide::Normal`): a complete run, free of
 ///   every exclusion, all of whose terminals are ground values;
 /// - the test is ground (its initial state has no free variable);
 /// - the mutant run was judged into sides (it is not an error, not timed out, and no exclusion
-///   applies to it), and its only incompleteness is its last, `poll-bound` leaf
-///   ([`kink_native::bridge::work_bound_stuck_terminals`]: no stack stop, no diagnostic on any
-///   leaf, every other leaf stuck, trivial or vacuous, every other path complete, no crash);
+///   applies to it), and its only incompleteness is its last, `poll-bound` leaf, open-point
+///   leaves anywhere, or both ([`kink_native::bridge::work_bound_stuck_terminals`]: no stack
+///   stop, no diagnostic on any leaf, every other leaf stuck, trivial or vacuous, no trivial leaf
+///   beside an open-point one, every other path complete, no crash);
 /// - a leaf of it is `Stuck`, clean, with a decided ground value (one term, no path predicate, no
 ///   free variable, definition-independent on the mutant's definition), and the slot's
 ///   projection of it is not in the baseline's projected set;
@@ -4646,10 +4647,10 @@ fn step_failure_side(failure: &StepRunFailure) -> OracleSide {
 ///   theory alone, so a failure makes that slot `Unknown` (review S1).
 ///
 /// A value-holding state slot whose side has no ends is `Unknown` (review N2): the ends are the
-/// terminals it was projected from, and a producer that omits them cannot be judged. A side whose
-/// every complete path is an undefined step has no ends and is judged: each of its state slots is
-/// the empty set ([`TestEvidence::undefined_steps`], kink27 R1-UNDEF).
-/// So is a mutant's side with no start ([`no_start`]).
+/// terminals it was projected from, and a producer that omits them cannot be judged. A mutant's
+/// side with no start ([`no_start`]) has no ends and is judged: each of its state slots is the
+/// empty set ([`TestEvidence::undefined_steps`]). An undefined step's pre-step term is an end
+/// (R1-UNDEF-REVERT), so no other side with a complete path has no ends.
 ///
 /// A side with no data facts (`None`), or with a finding left ([`DataEnds::None`]), makes every
 /// end judged under it not data. A failure to reach a definition does too. A host's refusal of a
@@ -4778,7 +4779,7 @@ fn judge_across(
             continue;
         };
         // A value-holding state slot with no ends to judge fails closed (review N2), unless every
-        // complete path of its run is an undefined step, which is no end (kink27 R1-UNDEF).
+        // mutant's run has no start ([`no_start`]), the one run with no end to judge.
         let states_data = (!evidence.ends.is_empty() || evidence.undefined_steps)
             && data.iter().all(|data| *data);
         for (index, (declaration, side)) in test.oracles.iter().zip(sides).enumerate() {
@@ -5690,10 +5691,10 @@ impl Runtime {
                     let (bridged, one_sided) = decider
                         .host_refusal_during(|| {
                             let bridged =
-                                paths_from_execution_existing(execution, &context, &value, &exists);
+                                paths_from_execution_values(execution, &context, &value);
                             // Re-pin L1-2: kept below only when the run is judged into sides.
                             let one_sided = if one_sided {
-                                work_bound_stuck_terminals(execution, &context, &value, &exists)
+                                work_bound_stuck_terminals(execution, &context, &value)
                             } else {
                                 Vec::new()
                             };
@@ -5771,7 +5772,7 @@ impl Runtime {
                                     Projection::Pattern { .. } => executed.pattern_failure.clone(),
                                 })
                                 .collect();
-                            // An undefined step's pre-step term is no end (kink27 R1-UNDEF). The
+                            // An undefined step's pre-step term is an end (R1-UNDEF-REVERT). The
                             // sides have read the paths, so their ends move into the evidence.
                             // A path's key names its leaf ([`leaf_keys`]), so the paths of
                             // stop leaves are known by key.
@@ -5801,16 +5802,15 @@ impl Runtime {
                                 let Some(terminal) = path.execution_terminal else {
                                     continue;
                                 };
-                                if terminal.kind == ExecutionTerminalKind::UndefinedStep {
-                                    undefined_steps = true;
-                                } else {
-                                    crashed |=
-                                        terminal.kind == ExecutionTerminalKind::SemanticCrash;
-                                    if path.path_key.is_some_and(|key| stopped.contains(&key)) {
-                                        stop_ends.insert(terminal.state.clone());
-                                    }
-                                    ends.insert(terminal.state);
+                                // An undefined step's pre-step configuration is an end as a
+                                // stuck one is (t02 [ruling.kore] (3)); `undefined_steps` only
+                                // reports that a path took one.
+                                undefined_steps |= path.stop == PathStop::UndefinedStep;
+                                crashed |= terminal.kind == ExecutionTerminalKind::SemanticCrash;
+                                if path.path_key.is_some_and(|key| stopped.contains(&key)) {
+                                    stop_ends.insert(terminal.state.clone());
                                 }
+                                ends.insert(terminal.state);
                             }
                             SideRun::Sides { sides }
                         }
@@ -6551,12 +6551,9 @@ pub fn state_side(projection: &StateProjection, bridged: &BridgedPaths) -> Oracl
     else {
         return OracleSide::Error;
     };
-    // An undefined step is no end (module documentation): every rule below reads the ends only,
-    // so a run whose every terminal is one is a value, the empty set in every state slot.
-    let ends = terminals
-        .into_iter()
-        .filter(|terminal| terminal.kind != ExecutionTerminalKind::UndefinedStep)
-        .collect::<Vec<_>>();
+    // Every complete terminal is an end, an undefined step's pre-step configuration included
+    // (module documentation).
+    let ends = terminals;
     if ends
         .iter()
         .any(|terminal| !terminal.state.free_variables().is_empty())
@@ -6602,8 +6599,7 @@ fn project(projection: &StateProjection, ends: &[&ExecutionTerminal]) -> Option<
                         class: match terminal.kind {
                             ExecutionTerminalKind::Normal => TerminalClass::Normal,
                             ExecutionTerminalKind::Stuck => TerminalClass::Stuck,
-                            ExecutionTerminalKind::UndefinedStep
-                            | ExecutionTerminalKind::SemanticCrash => return None,
+                            ExecutionTerminalKind::SemanticCrash => return None,
                         },
                         code: match exit_code_cell {
                             None => None,
@@ -6748,7 +6744,6 @@ impl From<&BridgeFailure> for ExecutionFailureKind {
             | BridgeFailure::UndecodableState(_)
             | BridgeFailure::UndecidedStateSort
             | BridgeFailure::DuplicatePathIdentity(_)
-            | BridgeFailure::ClassifiedUndefinedStep
             | BridgeFailure::HostStackRefused(_) => Self::Infrastructure,
         }
     }
@@ -8663,8 +8658,8 @@ mod tests {
                         })
                     )]
                 );
-                // kink27 R1-UNDEF: a side whose every path takes an undefined step has no ends and
-                // the empty final result, which is judged and compared, not refused.
+                // A mutant's side with no start ([`no_start`]) has no ends and the empty final
+                // result, which is judged and compared, not refused.
                 let (mut baseline, mut mutant) = (evidence(&d), evidence(&d));
                 mutant.ends.clear();
                 mutant.undefined_steps = true;

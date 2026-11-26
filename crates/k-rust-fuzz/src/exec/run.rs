@@ -754,12 +754,6 @@ impl Executor {
             .map_err(|error| error.to_string())
     }
 
-    /// Whether this executor's definition has data under the campaign's assumed names
-    /// ([`CaseResult::definition_data`]); a main module that does not load has none.
-    pub(crate) fn has_data(&mut self) -> bool {
-        self.data_heads().is_ok_and(DataHeads::confluent)
-    }
-
     /// The data heads, when already computed.
     pub(crate) fn computed_data_heads(&self) -> Option<&DataHeads> {
         self.data_heads.as_ref()
@@ -1292,8 +1286,10 @@ impl Judge<'_> {
             leaf.unclean.extend(internal.reasons);
             leaf.unclean.sort();
             leaf.unclean.dedup();
-            // A leaf at the campaign's stop ends where the stop says the program ends.
-            leaf.natural_end = leaf.is_clean() && (internal.normal_end || leaf.stop_end);
+            // A leaf at the campaign's stop ends where the stop says the program ends; a clean
+            // undefined step is an end too (`LeafReport::is_compared_end`).
+            leaf.natural_end =
+                leaf.is_clean_compared_end() && (internal.normal_end || leaf.stop_end);
             leaf.matches = internal.matches;
             leaf.data_end = internal.data_end;
             leaf.term_conjunction = internal.term_conjunction;
@@ -1481,10 +1477,15 @@ impl Judge<'_> {
         if let Some(heads) = self.data_heads {
             internal.data_end = Some(definition.is_data(&pattern.term, heads));
         }
-        // Only a `stuck` leaf is judged against the normal end: a leaf at the campaign's stop
-        // (a `cut-point` or `terminal` halt) is a natural end by the stop, whatever its `<k>`
-        // cells hold, so no undecided match of the pattern may make it unjudged.
-        if leaf.halt == HaltReasonOutput::Stuck {
+        // Only a `stuck` leaf and an undefined step, whose configuration has no successor either
+        // and is compared as an end (`LeafReport::is_compared_end`), are judged against the
+        // normal end: a leaf at the campaign's stop (a `cut-point` or `terminal` halt) is a
+        // natural end by the stop, whatever its `<k>` cells hold, so no undecided match of the
+        // pattern may make it unjudged.
+        if matches!(
+            leaf.halt,
+            HaltReasonOutput::Stuck | HaltReasonOutput::Trivial
+        ) {
             let verdict = match self.normal_end_kind {
                 NormalEndKind::EveryK => {
                     let verdict = every_k_cell_empty(&pattern.term);

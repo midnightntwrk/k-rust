@@ -33,7 +33,7 @@ use kink_pattern::{
 use std::collections::BTreeSet;
 
 use CrashPolicy::{CompareIdentity, Distinguish as Distinguishes, Reject};
-use ExecutionTerminalKind::{Normal, SemanticCrash, Stuck, UndefinedStep};
+use ExecutionTerminalKind::{Normal, SemanticCrash, Stuck};
 use OracleOutcome::{Agree, Distinguish, Incomparable};
 
 const POLICIES: [CrashPolicy; 3] = [Reject, CompareIdentity, Distinguishes];
@@ -108,10 +108,15 @@ fn path(
 fn terminal(ordinal: usize, kind: ExecutionTerminalKind, state: Pattern) -> PathInput {
     let stop = match kind {
         Stuck => PathStop::Stuck,
-        UndefinedStep => PathStop::UndefinedStep,
         Normal | SemanticCrash => PathStop::Terminal,
     };
     path(ordinal, true, stop, Some((kind, state)))
+}
+
+/// A complete path that ends at an undefined step whose pre-step configuration is `state`,
+/// classified `kind` as a stuck term is (t02 [ruling.kore] (3)).
+fn undefined_step(ordinal: usize, kind: ExecutionTerminalKind, state: Pattern) -> PathInput {
+    path(ordinal, true, PathStop::UndefinedStep, Some((kind, state)))
 }
 
 fn incomplete(ordinal: usize, stop: PathStop) -> PathInput {
@@ -860,15 +865,13 @@ type UndefinedRow = (
     [OracleOutcome; 2],
 );
 
-/// An undefined step is no end (kink's `trust.md`, "What a kill trusts"; k-rust
-/// `docs/compatibility.md`, "Undefined steps in proofs"): its configuration is reached, but its
-/// outcome is undefinedness, which is no configuration. No state slot reads its pre-step term or
-/// tells two sides apart by an undefined path; every state slot compares ends only. A run whose
-/// every terminal is an undefined step has the empty set in every state slot, a value, so a
-/// baseline end the mutant lacks distinguishes (a removed end). The single-crash rule and the
-/// free-variable rule read ends only too.
+/// An undefined step's pre-step configuration is an end (t02 [ruling.kore] (3); kink R1-UNDEF-
+/// REVERT, which retires kink27 R1-UNDEF): it exists and has no successor, so it is final as a
+/// stuck one is, and no state slot, the single-crash rule or the free-variable rule tells it
+/// from a stuck end at the same configuration. `stuck-against-undefined` is kink-campaign
+/// `coupled.rs`'s `div-zero`, which R1-UNDEF killed.
 #[test]
-fn an_undefined_step_is_no_end_to_any_state_slot() {
+fn an_undefined_step_is_an_end_to_every_state_slot() {
     let cell = "Lbl'-LT-'exit-code'-GT-'";
     let at = |program: &str| {
         app(
@@ -900,17 +903,16 @@ fn an_undefined_step_is_no_end_to_any_state_slot() {
             }
         })
     };
-    let undefined = |program| terminal(9, UndefinedStep, at(program));
+    let undefined = |program| undefined_step(9, Stuck, at(program));
     for (projection, _) in &slots {
         assert_eq!(
-            state_side(projection, &single(UndefinedStep, at("divide"))),
-            empty(projection),
+            state_side(projection, &run(vec![undefined("divide")])),
+            state_side(projection, &single(Stuck, at("divide"))),
             "{projection:?}"
         );
-        let mixed = run(vec![terminal(0, Stuck, at("done")), undefined("divide")]);
-        assert_eq!(
-            state_side(projection, &mixed),
-            state_side(projection, &single(Stuck, at("done"))),
+        assert_ne!(
+            state_side(projection, &run(vec![undefined("divide")])),
+            empty(projection),
             "{projection:?}"
         );
     }
@@ -920,15 +922,17 @@ fn an_undefined_step_is_no_end_to_any_state_slot() {
     let stuck = |program| terminal(0, Stuck, at(program));
     #[rustfmt::skip]
     let rows: [UndefinedRow; 8] = [
-        ("stuck-against-undefined", vec![stuck("divide")], vec![undefined("divide")], [Distinguish, Distinguish]),
-        ("normal-against-undefined", vec![terminal(0, Normal, at("done"))], vec![undefined("done")], [Distinguish, Distinguish]),
-        ("undefined-both", vec![undefined("divide")], vec![undefined("other")], [Agree, Agree]),
-        ("undefined-path-removed", vec![stuck("done"), undefined("divide")], vec![stuck("done")], [Agree, Agree]),
-        ("undefined-path-added", vec![stuck("done")], vec![stuck("done"), undefined("divide")], [Agree, Agree]),
-        ("partly-undefined-both", vec![stuck("done"), undefined("divide")], vec![stuck("done"), undefined("other")], [Agree, Agree]),
-        // A removed end beside an undefined path: the exit stops are both `{Stuck}`.
-        ("end-removed-beside-undefined", vec![stuck("done"), terminal(1, Stuck, at("other"))], vec![stuck("done"), undefined("other")], [Agree, Distinguish]),
-        ("end-added-beside-undefined", vec![stuck("done"), undefined("other")], vec![stuck("done"), terminal(1, Stuck, at("other"))], [Agree, Distinguish]),
+        // Both final at `divide`: kink27 R1-UNDEF killed this (`div-zero`); it agrees.
+        ("stuck-against-undefined", vec![stuck("divide")], vec![undefined("divide")], [Agree, Agree]),
+        ("normal-against-undefined", vec![terminal(0, Normal, at("done"))], vec![undefined_step(9, Normal, at("done"))], [Agree, Agree]),
+        // Two different final configurations, both classified stuck: the exit stops agree.
+        ("undefined-both", vec![undefined("divide")], vec![undefined("other")], [Agree, Distinguish]),
+        ("undefined-path-removed", vec![stuck("done"), undefined("divide")], vec![stuck("done")], [Agree, Distinguish]),
+        ("undefined-path-added", vec![stuck("done")], vec![stuck("done"), undefined("divide")], [Agree, Distinguish]),
+        ("partly-undefined-both", vec![stuck("done"), undefined("divide")], vec![stuck("done"), undefined("other")], [Agree, Distinguish]),
+        // The same ends, one reached by an undefined step: nothing tells them apart.
+        ("end-removed-beside-undefined", vec![stuck("done"), terminal(1, Stuck, at("other"))], vec![stuck("done"), undefined("other")], [Agree, Agree]),
+        ("end-added-beside-undefined", vec![stuck("done"), undefined("other")], vec![stuck("done"), terminal(1, Stuck, at("other"))], [Agree, Agree]),
     ];
     for (id, baseline, mutant, expected) in rows {
         let (baseline, mutant) = (run(baseline), run(mutant));
@@ -949,25 +953,32 @@ fn an_undefined_step_is_no_end_to_any_state_slot() {
         }
     }
 
-    // The single-crash rule counts ends only: a crash beside an undefined path is that crash.
+    // The single-crash rule counts every end: a crash beside an undefined step's end is a mixed
+    // set, as a crash beside a stuck end is.
     let crash = constant("crash");
     let crash_and_undefined = run(vec![
         terminal(0, SemanticCrash, crash.clone()),
         undefined("divide"),
     ]);
-    for (projection, kind) in &slots {
-        let lone = state_side(projection, &single(SemanticCrash, crash.clone()));
-        assert_eq!(lone, OracleSide::SemanticCrash(crash.clone()));
-        let side = state_side(projection, &crash_and_undefined);
-        assert_eq!(side, lone, "{projection:?}");
+    let crash_and_stuck = run(vec![
+        terminal(0, SemanticCrash, crash.clone()),
+        terminal(9, Stuck, at("divide")),
+    ]);
+    for (projection, _) in &slots {
         assert_eq!(
-            compare_supplied(*kind, CompareIdentity, &lone, &side),
-            Ok(Agree),
+            state_side(projection, &crash_and_undefined),
+            state_side(projection, &crash_and_stuck),
+            "{projection:?}"
+        );
+        assert_eq!(
+            state_side(projection, &crash_and_undefined),
+            OracleSide::Unknown,
             "{projection:?}"
         );
     }
 
-    // The free-variable rule reads ends only: a symbolic pre-step term leaves the side a value.
+    // The free-variable rule reads every end: a symbolic pre-step term is unknown, as a symbolic
+    // stuck term is.
     let symbolic = app(
         "top",
         vec![app(
@@ -981,26 +992,25 @@ fn an_undefined_step_is_no_end_to_any_state_slot() {
     );
     let symbolic_and_end = run(vec![
         stuck("done"),
-        terminal(1, UndefinedStep, symbolic.clone()),
+        undefined_step(1, Stuck, symbolic.clone()),
     ]);
     for (projection, _) in &slots {
         assert_eq!(
-            state_side(projection, &single(UndefinedStep, symbolic.clone())),
-            empty(projection),
+            state_side(projection, &run(vec![undefined_step(0, Stuck, symbolic.clone())])),
+            OracleSide::Unknown,
             "{projection:?}"
         );
         assert_eq!(
             state_side(projection, &symbolic_and_end),
-            state_side(projection, &single(Stuck, at("done"))),
+            OracleSide::Unknown,
             "{projection:?}"
         );
     }
 }
 
 /// A complete terminal term with a free variable stands for every instance of a symbolic run,
-/// not for one value: no state projection reads it, whatever the class of the end. An undefined
-/// step's pre-step term is no end and no state projection reads it at all
-/// (`an_undefined_step_is_no_end_to_any_state_slot`).
+/// not for one value: no state projection reads it, whatever the class of the end, an undefined
+/// step's pre-step term included (`an_undefined_step_is_an_end_to_every_state_slot`).
 #[test]
 fn symbolic_terminal_terms_are_unknown_to_state_oracles() {
     let symbolic = app(
@@ -1034,7 +1044,8 @@ fn symbolic_terminal_terms_are_unknown_to_state_oracles() {
 }
 
 /// The side of a single leaf that halted with `halt`, as the bridge reads it: a stuck or stop
-/// leaf is a ground normal terminal, and a trivial leaf a ground undefined step.
+/// leaf is a ground normal terminal, and so is a trivial leaf, whose stop alone says it was an
+/// undefined step.
 fn halt_side(
     projection: &StateProjection,
     halt: HaltClass,
@@ -1060,14 +1071,11 @@ fn stop_side(
         Ok(Some(stop)) => Ok(state_side(projection, &run(vec![incomplete(0, stop)]))),
         Ok(None) => Ok(state_side(
             projection,
-            &single(
-                if halt == HaltClass::Trivial {
-                    UndefinedStep
-                } else {
-                    Normal
-                },
-                configuration("done", "1"),
-            ),
+            &run(vec![if halt == HaltClass::Trivial {
+                undefined_step(0, Normal, configuration("done", "1"))
+            } else {
+                terminal(0, Normal, configuration("done", "1"))
+            }]),
         )),
         Err(failure) => Err(ExecutionFailureKind::from(&failure)),
     }
@@ -1336,7 +1344,6 @@ fn exhaustive_bridge_failure(failure: &BridgeFailure) {
         | BridgeFailure::UndecodableState(_)
         | BridgeFailure::UndecidedStateSort
         | BridgeFailure::DuplicatePathIdentity(_)
-        | BridgeFailure::ClassifiedUndefinedStep
         | BridgeFailure::HostStackRefused(_) => {}
     }
 }
@@ -1386,9 +1393,9 @@ fn runner_mapping_is_exhaustive() {
     #[rustfmt::skip]
     let halts: [(HaltClass, Result<OracleSide, ExecutionFailureKind>); 19] = [
         (H::Stuck, Ok(value(std::slice::from_ref(&done)))),
-        // kink27 R1-UNDEF: an undefined step is a complete terminal but no end; its whole term is
-        // the empty set. Before: its pre-step configuration.
-        (H::Trivial, Ok(value(&[]))),
+        // kink R1-UNDEF-REVERT: an undefined step's pre-step configuration is an end, its whole
+        // term that configuration, as a stuck leaf's is. kink27 R1-UNDEF: the empty set.
+        (H::Trivial, Ok(value(std::slice::from_ref(&done)))),
         (H::Vacuous, Ok(OracleSide::Unknown)),
         (H::Branch, infrastructure.clone()),
         // A stop leaf is final in its run's truncated system and compared as a stuck leaf is.
@@ -1566,9 +1573,10 @@ fn runner_mapping_is_exhaustive() {
         }]
         .into(),
     ));
-    // kink27 R1-UNDEF: an empty exit stop or final result is a value (a complete run with
-    // terminals, every one an undefined step), which a side with an end distinguishes. Before the
-    // fix round an empty exit stop was `InvalidKindValue`.
+    // An empty exit stop or final result is a value (a mutant's run with no start, `no_start`;
+    // under kink27 R1-UNDEF also a run whose every terminal is an undefined step), which a side
+    // with an end distinguishes. Before R1-UNDEF's fix round an empty exit stop was
+    // `InvalidKindValue`.
     assert_eq!(
         slot_outcome(
             &state(StateProjection::WholeTerm),

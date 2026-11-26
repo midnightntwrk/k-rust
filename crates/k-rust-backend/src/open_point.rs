@@ -70,6 +70,16 @@ impl OpenPoint {
         parameter: "mint-literal-out-of-range",
     };
 
+    /// kk:t214-eq-nonexec-owise: whether a non-executable function equation takes part in the
+    /// order of its function's equations beside an `owise` one. Where an `owise` equation
+    /// applies to an application that a non-executable sibling its premise does not exclude
+    /// may match, whether the `owise` equation states its value there rests on this point, and
+    /// the evaluation stops there, taking no reading of it (`rule::NonexecutableSiblings`,
+    /// `simplify::scan`).
+    pub const EQUATION_NONEXECUTABLE_BESIDE_OWISE: Self = Self {
+        parameter: "equation-nonexecutable-beside-owise",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -144,7 +154,7 @@ pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
 pub(crate) const RESIDUE: &str = "residue";
 
 /// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-registry` at 39863774f).
+/// `q-reg-open` at c4159639b).
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -231,6 +241,47 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "function-application-without-equation",
         entry: "kk:t13-fn-no-equation",
         choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "start-counter",
+        entry: "kk:t439-kompiled-start",
+        choice: Choice::Default("initializer-value"),
+    },
+    Parameter {
+        name: "int-pow-negative",
+        entry: "kk:t202-int-pow-negative",
+        choice: Choice::Policy {
+            name: "stated-value-else-none",
+            picks: &["integer-power", "no-value"],
+        },
+    },
+    Parameter {
+        name: "int-powmod-negative",
+        entry: "kk:t208-int-powmod-negative",
+        choice: Choice::Policy {
+            name: "stated-value-else-none",
+            picks: &["integer-power", "no-value"],
+        },
+    },
+    Parameter {
+        name: "replace-negative-count",
+        entry: "kk:t175-replace-negative-count",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "memset-bounds",
+        entry: "kk:t179-memset-bounds",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "rangemap-off-domain",
+        entry: "kk:t355-rangemap-off-domain",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "list-off-range",
+        entry: "kk:t356-list-off-range",
+        choice: Choice::Default("no-value"),
     },
 ];
 

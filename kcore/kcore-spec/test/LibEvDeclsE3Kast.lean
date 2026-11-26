@@ -6,8 +6,7 @@
 
   Each is a parameter symbol of the library's module ID-COMMON (a function of the library no hook
   of the registry interprets: `library`'s `params`, not in `hookSigs`): `freshId` the registry
-  symbol 322, `String2Id` 321. The reading has no parameter symbol (`c.params = []`: no rule and
-  no function of the reading applies either), so Γ has no symbol under either name.
+  symbol 322, `String2Id` 321. The reading’s parameters are the Int and K instances of ite. Γ has no symbol under either ID-COMMON name.
   - `freshId_absent`: `freshId` is declared once, without sort parameters, and Γ has no symbol of
     its name. The sentences of the text that apply it are two: its `functional` axiom (110), whose
     one head it is, and its equation (268, domains.md 2299), whose heads Γ lacks are `freshId` and
@@ -50,13 +49,12 @@ noncomputable def appliers (n : String) : List Nat :=
   (U.all.filter fun ad => (appHeadsOf ad.ax.pattern).any (·.1 == n)).map (·.index)
 
 /-- **`freshId` is declared and Γ lacks it**: the text declares it once, without sort parameters;
-it is ID-COMMON's parameter symbol 322, which no hook interprets; the reading has no parameter
-symbol, so Γ has no symbol under its name. Its `functional` axiom (110) and its equation (268)
+it is ID-COMMON's parameter symbol 322, which no hook interprets; the reading’s parameters are ite instances. Γ has no symbol under its name. Its `functional` axiom (110) and its equation (268)
 are the sentences applying it; the heads of 268 that Γ lacks are `freshId` and `String2Id`. -/
 theorem freshId_absent :
     (kore.symbolDecls.filter (·.name == freshIdName)).map (·.params.isEmpty) = [true] ∧
     c.symName 322 = freshIdName ∧ libParamOf "ID-COMMON" 322 = true ∧
-    c.params = [] ∧ hasSym freshIdName = false ∧ appliers freshIdName = [110, 268] ∧
+    (c.params.map fun k => c.symName k.sig.name) = ["Lblite{Int}", "Lblite{K}"] ∧ hasSym freshIdName = false ∧ appliers freshIdName = [110, 268] ∧
     absentOf U.ax110 = [freshIdName] ∧ absentOf U.ax268 = [freshIdName, string2IdName] := by
   decide +kernel
 

@@ -12,16 +12,16 @@
 //!   too, so its left-hand side unifies with `L` (kink-native `invariant::stepping_rules`), and the
 //!   state is before a step of a rule of `S_R`, the rules whose left-hand side unifies with one of
 //!   the item's axioms';
-//! - an end: no rule steps there, or a stop ends the path there;
-//! - the state before a step whose result is undefined, the last of its path, which is no end and
-//!   no point;
+//! - an end: no rule steps there, or a stop ends the path there, or every applied rule's result
+//!   is undefined there (the state before an undefined step is final, kink R1-UNDEF-REVERT, and
+//!   one of the run's ends);
 //! - the state at which a bound cut the path.
 //!
 //! The evidence reads the first two kinds: before every step of `S_R`, and at every end. `S_R`
 //! holds the item's own rules, and the other states it adds are reachable states too. It reads no
-//! state of the last two, so a run with an undefined step, or a prefix program's run (a bound
-//! cut it), leaves the evidence incomplete, and so does a rule of `S_R` with no label, whose
-//! steps a run cannot observe. The initial state is read as well: it is the base case of the
+//! state of the last, so a prefix program's run (a bound cut it) leaves the evidence incomplete,
+//! and so does a rule of `S_R` with no label, whose steps a run cannot observe. (Under kink27
+//! R1-UNDEF the state before an undefined step was no end, so a run with one was incomplete too.) The initial state is read as well: it is the base case of the
 //! inductive argument the invariant stands for.
 //!
 //! # The runs
@@ -789,8 +789,8 @@ fn program_evidence(
 /// What one program's evidence run read (module documentation, "The runs"): `{channels: [{rule,
 /// steps, undecided}], ends, undecided, failure}`, a channel per label of `labels` with the number
 /// of states read before its rule's steps and why one was not decided, the number of ends read,
-/// why a state of the run itself was not decided (its initial state, an end, an undefined step, a
-/// bound's cut, its paths), and the first state that gives `false` ([`failure`]). `initial` is
+/// why a state of the run itself was not decided (its initial state, an end, a bound's cut, its
+/// paths), and the first state that gives `false` ([`failure`]). `initial` is
 /// the value at the initial state with its cells; `evidence` the run's (`None`: no rule was
 /// observed, so no run was made, and no end is read); `prefix` whether the program is a prefix
 /// program; `logged` the evaluations the run's functions logged. Also whether an evaluation's
@@ -843,11 +843,6 @@ fn record(
         // record keeps no state of it.
         undecided.get_or_insert_with(|| {
             "a bound cut the run at a state the evidence does not read".to_owned()
-        });
-    }
-    if evidence.undefined_steps {
-        undecided.get_or_insert_with(|| {
-            "a path ends at an undefined step, whose state the evidence does not read".to_owned()
         });
     }
     match &evidence.notes.observation {

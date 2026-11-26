@@ -41,6 +41,12 @@
     uncertified own item's `part`, `rule` and `label`. A complete reject whose sound part accepts
     is the closure's.
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
+  - `kitem_omitted`: `Semantics.kitemOmitted` (KcoreSpec/KItemWritten.lean), the sorts `Γ` holds
+    below KItem with no written path into KItem: for each, the pair X < KItem is the reader's
+    (`Parse.ReadingNote.tokKItem`), not the text's (kk:t241-kitem-nojunk-sort-left-out). Reported
+    only: no verdict reads it. `kitem_omitted_text` is the same list computed from the text's own
+    relation (`Spec.subsortRel`), and `kitem_nojunk_omitted` the sorts of `Parse.tokKItemOmitted`
+    (the generators of KItem that a no-junk axiom of KItem read does not list).
   - `step_open`: `SpecConv.stepOpen`, the step sentences in neither spec nor a reading: a rule by its
     axiom index and why, or the closure at a sort. No entry comes from a sort with sort parameters:
     a declared one is a constructor whose instances each have their closure (`Spec.closureSchema`).
@@ -63,6 +69,7 @@
 import KcoreSpec.Parse
 import KcoreSpec.Account
 import KcoreSpec.RefusalKind
+import KcoreSpec.KItemWritten
 import KcoreSpec.TieCheck
 import Lean.Data.Json
 
@@ -85,6 +92,18 @@ def droppedSubsorts (k : Kore.Definition) (c : Semantics) : List (String × Stri
     let bn := match b with | .ctor B [] => B.ident.name | _ => toString (repr b)
     if c.subsorts.any (fun (x, y) => named x an && named y bn) then none
     else some (if c.allColls.any (fun cs => named cs.sort bn) then "L15" else "subsort-drop", an, bn)
+
+/-- The sorts `Γ` holds below KItem (`Semantics.sortsBelowKItem`) that are not below `SortKItem`
+in the text's own relation (`Spec.subsortRel`: the written pairs, closed under transitivity), by
+name. `Semantics.kitemOmitted` is the same question asked of the reader's record
+(`Semantics.writtenKItem`) and its held pairs; the two lists differ only where a written path into
+KItem passes through a pair the reader drops (`droppedSubsorts`). -/
+def kitemOmittedText (k : Kore.Definition) (c : Semantics) : List String :=
+  let rel := Spec.subsortRel k
+  let below := rel.filterMap fun (a, b) => match a, b with
+    | .ctor A [], .ctor B [] => if B.ident.name == "SortKItem" then some A.ident.name else none
+    | _, _ => none
+  (c.sortsBelowKItem.map c.sortName).filter fun n => !below.contains ("Sort" ++ n)
 
 /-- A chosen finite reading of either list. -/
 inductive Key where
@@ -299,6 +318,9 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("unsupported", Json.arr (((droppedSubsorts k c).map fun ((t, a, b) : String × String × String) =>
         Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
           ("subsort", toJson s!"{a} < {b}")]) ++ unformedJ ++ (if conflict then [conflictJ] else [])).toArray),
+      ("kitem_omitted", toJson (c.kitemOmitted.map c.sortName)),
+      ("kitem_omitted_text", toJson (kitemOmittedText k c)),
+      ("kitem_nojunk_omitted", toJson (((Parse.tokKItemOmitted k d).flatMap (·.2)).map (·.1)).eraseDups),
       ("step_open", stepOpenJ),
       ("step_open_run_sort", stepOpenRunJ),
       ("eq_open", Json.arr ((Spec.eqOpen k).map (eqOpenJson k)).toArray),

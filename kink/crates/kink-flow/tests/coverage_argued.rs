@@ -1350,8 +1350,9 @@ mod kink_tier {
     /// - a program that is not comparable (`spin`, which a depth bound cuts): without it the
     ///   evidence of `rule:bump` is vacuous, so it would read as `connected` while one program's
     ///   states were never read;
-    /// - a path that ends at an undefined step (`crash` divides by zero), whose last state is no
-    ///   end and no point;
+    /// - not a path that ends at an undefined step (`crash` divides by zero): its last state is
+    ///   final and an end (kink R1-UNDEF-REVERT), which the evidence reads, so `crash` alone leaves
+    ///   the evidence `vacuous`;
     /// - a run of several paths of which one is cut by a bound (`pick` either ends or spins, with
     ///   `[observe]` making it a prefix program): the record keeps only the nearest point at which
     ///   a path stops being explored, so what the other paths hold past theirs is not known, and
@@ -1455,11 +1456,14 @@ mod kink_tier {
             "{:#}",
             crash["programs"]
         );
-        incomplete(
-            &crash,
-            BUMP,
-            "in the program `crash`, a path ends at an undefined step, whose state the evidence \
-             does not read",
+        // kink R1-UNDEF-REVERT: the state before `crash`'s undefined step is final and one of the
+        // run's ends, which the evidence reads, so nothing is left unread. kink27 R1-UNDEF: it was
+        // no end and the evidence was `incomplete`.
+        let evidence = evidence_of(&crash, BUMP);
+        assert_eq!(
+            (&evidence["status"], &evidence["reason"]),
+            (&json!("vacuous"), &Value::Null),
+            "{evidence:#}"
         );
 
         let pick = fresh(

@@ -35,9 +35,9 @@
 //! their children's distances; for two concrete maps it is the number of keys whose entries
 //! differ (a key in one map only counts once); otherwise it is 1. It counts the leaf cells (and
 //! map entries) in which two configurations differ, so the nearest end is the one that agrees
-//! with `e` in the most places. A side with no end (every path of its run is an undefined step,
-//! kink27 R1-UNDEF) has no nearest end: its `end` and `value` are null, and the `path` is null
-//! too.
+//! with `e` in the most places. A side with no end (a mutant's run with no start, or one an
+//! observation probe proved never to end) has no nearest end: its `end` and `value` are null, and
+//! the `path` is null too.
 //!
 //! # The first differing cell path
 //!
@@ -182,7 +182,7 @@
 //! values are equal exactly when their terms are finds a difference wherever the slot did, but it
 //! may not: a difference only in a cell the front end does not declare, an end it cannot read.
 //! kink then gives its own evidence, with `note` saying why the front end's has none, so a kill
-//! never loses its evidence. A side with no end (every path an undefined step) has no end for a
+//! never loses its evidence. A side with no end (a run with no start, or one that never ends) has no end for a
 //! front end to show, so its evidence is kink's own without a note.
 //!
 //! A `killed` record of the outcome store keeps its evidence, and serves it in place of a

@@ -1254,8 +1254,9 @@ impl EndPrinters {
 }
 
 /// A differential witness case beyond its hole values (FZ-POLISH S10, S-T7): the kind of kill,
-/// the instantiated program, and each side's ends (its `stuck` leaves), the killing one marked,
-/// with the count of leaves at an undefined step, which are no ends.
+/// the instantiated program, and each side's ends (its `stuck` leaves and its undefined steps,
+/// each at the configuration before the step, which has no successor), the killing one marked,
+/// with the count of ends at an undefined step.
 fn write_differential(
     text: &mut String,
     case: &WitnessCase,
@@ -1283,7 +1284,12 @@ fn write_differential(
             .final_configurations
             .iter()
             .enumerate()
-            .filter(|(index, _)| side.halts.get(*index) == Some(&HaltReasonOutput::Stuck))
+            .filter(|(index, _)| {
+                matches!(
+                    side.halts.get(*index),
+                    Some(HaltReasonOutput::Stuck | HaltReasonOutput::Trivial)
+                )
+            })
             .collect();
         let undefined = side
             .halts
@@ -1304,8 +1310,10 @@ fn write_differential(
             match undefined {
                 _ if absent => " (its initial state has no instance, so it has no run)".to_owned(),
                 0 => String::new(),
-                1 => " (and 1 leaf at an undefined step, which is no end)".to_owned(),
-                _ => format!(" (and {undefined} leaves at an undefined step, which are no ends)"),
+                1 => " (1 of them at an undefined step, the configuration before it)".to_owned(),
+                _ => format!(
+                    " ({undefined} of them at an undefined step, the configuration before it)"
+                ),
             }
         );
         let killing = (case.reaching.role == side.role)
@@ -1325,7 +1333,12 @@ fn write_differential(
             } else {
                 ""
             };
-            let _ = writeln!(text, "  end {index}{mark}:");
+            let at = if side.halts.get(*index) == Some(&HaltReasonOutput::Trivial) {
+                " (at an undefined step)"
+            } else {
+                ""
+            };
+            let _ = writeln!(text, "  end {index}{at}{mark}:");
             for line in EndPrinters::show(printers, side.role, end).lines() {
                 let _ = writeln!(text, "    {line}");
             }
@@ -1342,9 +1355,11 @@ fn write_differential(
 
 /// What a differential kill of `kind` rests on, for the summary's `premises:` line. A kill
 /// that compares the killing end with the other side's ends rests on the data argument's
-/// premises, which nothing checks (final review N5). A kill against a side with no end compares
+/// premises, which nothing checks (final review N5); an undefined step's configuration is an end
+/// it is compared with, as a `stuck` one is. A kill against a side with no end compares
 /// nothing: the killing end is outside the empty set whatever the theories say, so it rests on
-/// that side having no end, which its run shows (FZ-ENGINE-R4 review S-c).
+/// that side having no end, which its run shows (FZ-ENGINE-R4 review S-c). Only a side whose
+/// initial state has no instance has none.
 fn kill_premises(case: &WitnessCase, kind: KillKind) -> String {
     let other_role = match kind {
         KillKind::AddedEnd => DefinitionRole::Baseline,
@@ -1353,9 +1368,6 @@ fn kill_premises(case: &WitnessCase, kind: KillKind) -> String {
     let Some(other) = case.sides.iter().find(|side| side.role == other_role) else {
         return DATA_PREMISES.to_owned();
     };
-    if other.halts.contains(&HaltReasonOutput::Stuck) {
-        return DATA_PREMISES.to_owned();
-    }
     let role = serde_name(&other_role);
     if !other.halts.is_empty()
         && other
@@ -1369,10 +1381,7 @@ fn kill_premises(case: &WitnessCase, kind: KillKind) -> String {
              run and no end on this input"
         )
     } else {
-        format!(
-            "no ends are compared: every path of the {role} takes an undefined step, which is no \
-             end, so the {role} has no end on this input"
-        )
+        DATA_PREMISES.to_owned()
     }
 }
 
@@ -1450,10 +1459,14 @@ mod tests {
                 .unwrap_or_default()
                 .to_owned()
         };
-        // An added end against the baseline's ends, a removed end against the mutant's.
+        // An added end against the baseline's ends, a removed end against the mutant's; an
+        // undefined step's configuration is an end compared as a `stuck` one is, so a side whose
+        // every path takes one has ends (ruling of 2026-11-26).
         for (baseline, mutant, kind) in [
             (vec![Stuck], vec![Stuck], KillKind::AddedEnd),
             (vec![Stuck], vec![Stuck, Trivial], KillKind::RemovedEnd),
+            (vec![Stuck], vec![Trivial], KillKind::RemovedEnd),
+            (vec![Trivial], vec![Stuck], KillKind::AddedEnd),
         ] {
             let line = premises(&case(baseline, mutant, kind), kind);
             assert!(line.contains("(A1+)") && line.contains("(A2)"), "{line}");
@@ -1468,24 +1481,54 @@ mod tests {
             line.contains("no ends are compared: the mutant's initial state has no instance"),
             "{line}"
         );
-        // A removed end against a mutant whose every path takes an undefined step.
-        let line = premises(
-            &case(vec![Stuck], vec![Trivial], KillKind::RemovedEnd),
-            KillKind::RemovedEnd,
+    }
+
+    /// Each side's ends in the summary list its undefined steps beside its `stuck` leaves, each
+    /// marked, since both are configurations with no successor that the kill compares.
+    #[test]
+    fn the_summary_lists_an_undefined_step_as_an_end() {
+        use HaltReasonOutput::{Stuck, Trivial};
+        use k_rust_fuzz::report::{Reaching, WitnessSide};
+        let side = |role, halts: Vec<HaltReasonOutput>| WitnessSide {
+            role,
+            initial_configuration: "init".into(),
+            final_configurations: halts.iter().map(|_| "end".to_owned()).collect(),
+            halts,
+            undefined_rules: Vec::new(),
+            work: None,
+        };
+        let case = WitnessCase {
+            holes: Vec::new(),
+            program: None,
+            config_vars: std::collections::BTreeMap::new(),
+            class: k_rust_fuzz::OutcomeClass::Hit,
+            sides: vec![
+                side(DefinitionRole::Baseline, vec![Stuck]),
+                side(DefinitionRole::Mutant, vec![Trivial]),
+            ],
+            reaching: Reaching {
+                role: DefinitionRole::Mutant,
+                leaf: Some(0),
+                step: None,
+                configuration: None,
+            },
+            kill: Some(KillKind::AddedEnd),
+            steps: Some(1),
+            comparable: None,
+        };
+        let mut text = String::new();
+        write_differential(&mut text, &case, KillKind::AddedEnd, None);
+        assert!(
+            text.contains(
+                "mutant ends: 1 (1 of them at an undefined step, the configuration before it)"
+            ),
+            "{text}"
         );
         assert!(
-            line.contains("every path of the mutant takes an undefined step"),
-            "{line}"
+            text.contains("end 0 (at an undefined step) (the killing end):"),
+            "{text}"
         );
-        // An added end against a baseline whose every path takes an undefined step.
-        let line = premises(
-            &case(vec![Trivial], vec![Stuck], KillKind::AddedEnd),
-            KillKind::AddedEnd,
-        );
-        assert!(
-            line.contains("every path of the baseline takes an undefined step"),
-            "{line}"
-        );
+        assert!(text.contains("baseline ends: 1\n"), "{text}");
     }
 
     /// Review round 1 nit: the killing end is printed even beyond the first ends of its side.

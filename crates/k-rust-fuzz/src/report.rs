@@ -154,7 +154,19 @@ pub const REPORT_SCHEMA: &str = "krust-fuzz-report";
 /// machine-integer literal its width cannot hold (`mint-literal-out-of-range`), which version 14
 /// ran with the residue and reported as unjudged `implementation-chosen-value` (class
 /// `literal`). The serialized shape is unchanged; what a report says of such a case is not.
-pub const REPORT_VERSION: u32 = 15;
+///
+/// Version 16 (undefined ends, ruling of 2026-11-26): a differential side's ends include the
+/// configuration before each clean undefined step (`trivial`), compared as a `stuck` end is,
+/// since a rule whose result has no value gives that configuration no successor (the result
+/// restriction, `kk:t02-step-successors` `[ruling.kore]` (3)) and the run ends there; the pair's
+/// class reads such a step as the stop at its configuration, and is `undefined` only for a
+/// mutant whose initial state has no instance. Version 15 left undefined steps out of the
+/// compared sets, so its kills and agreements on such cases do not hold now (a baseline that
+/// stops where the mutant's step is undefined was a removed end). The comparable judgement
+/// (`end-not-data`) asks the same of an undefined step's configuration as of an end's, and the
+/// summary lists undefined steps among a side's ends. The serialized shape is unchanged; what a
+/// report says of such a case is not.
+pub const REPORT_VERSION: u32 = 16;
 
 /// How many hooks a reason or condition names at most ([`ReasonHooks`]); the rest are counted.
 pub const LISTED_HOOKS: usize = 8;
@@ -1734,9 +1746,9 @@ pub struct WitnessSide {
     pub initial_configuration: String,
     /// Every leaf's configuration, as KORE text, in the backend's order.
     /// [`WitnessCase::reaching`] indexes it. For a differential witness, a side's ends are the
-    /// entries whose halt ([`Self::halts`]) is `stuck`: an undefined step's entry is a
-    /// configuration that is not stuck and has no successor, whose outcome is undefinedness, no
-    /// end (ARCHITECTURE 4.3).
+    /// entries whose halt ([`Self::halts`]) is `stuck`, or `trivial`: an undefined step's entry
+    /// is the configuration before the step, which has no successor and is compared as an end
+    /// (ARCHITECTURE 4.3; `target::differential`, "What an end is").
     pub final_configurations: Vec<String>,
     /// The halt of each leaf of [`Self::final_configurations`], in the same order, as the
     /// backend names it (`stuck`; `trivial` for an undefined step; `depth-bound`, ...), for every
@@ -2924,7 +2936,7 @@ mod tests {
     fn report_bytes_are_stable_for_a_fixed_value() {
         let text = fixed_report().to_canonical_json();
         let expected = concat!(
-            r#"{"schema":"krust-fuzz-report","version":14,"identity":{"engine-version":9,"#,
+            r#"{"schema":"krust-fuzz-report","version":16,"identity":{"engine-version":10,"#,
             r#""k-rust-revision":"b322de1ab","fuzz-revision":"0.8.0+src.0","#,
             r#""definitions":[{"role":"baseline","#,
             r#""main-module":"IMP","syntax-module":"IMP-SYNTAX","#,

@@ -2,13 +2,13 @@ id = "c10-strict-ite"
 kind = "case"
 subject = "#if with a branch that has no value, in the right side of a rule beside a rule of larger priority number whose requires has an andBool operand with no value: what #if denotes there, and whether a(0) is final."
 retro = ["H1", "R1"]
-rests_on = ["kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t30-hooks-strict", "kk:t31-int-division", "kk:t32-keq-ite"]
+rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t30-hooks-strict", "kk:t31-int-division", "kk:t32-keq-ite"]
 
 [text]
 files = ["def.k", "pgm"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives a(0) no successor by the first rule (user_manual.md:1166-1173); the first axiom kompile writes has b(ite(X ==Int 0, 1, 10 /Int X)) in its right side (kore.txt:104), empty at X = 0, and read as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), rather than one where a(0) has no successor by that rule."
+frontend_difference = "The manual gives a(0) no successor by the first rule (user_manual.md:1166-1173); the first axiom kompile writes has b(ite(X ==Int 0, 1, 10 /Int X)) in its right side (kore.txt:104), empty at X = 0 (10 /Int 0 by the convention of kk:t405-hook-attribute [ruling.kore] (2) with kk:t31-int-division (3), and ite at it by the extension of symbols to argument sets), and read alone as a rewrite axiom it is false in every model where a(0) in the k cell is an element: as written the text has no model holding a(0), rather than one where a(0) has no successor by that rule. The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps a(0) a configuration with no successor by the first rule, where the readings give their two answers ([ruling.kore])."
 
 [ruling]
 status = "unsettled"
@@ -65,7 +65,7 @@ finals = ["a(0)"]
 consequence = "No rule applies to a(0), which is final."
 
 [ruling.kore]
-statement = "Each rule is one rewrite axiom; neither names the other, and the first carries priority 40 as an attribute (kore.txt:98-115). The right side of the first holds ite(X ==Int 0, 1, 10 /Int X) (kore.txt:104); 10 /Int X denotes nothing at X = 0, and so does the application of ite to it, a symbol's interpretation being extended to argument sets (introduction-to-matching-logic.tex:714-716, 728-729), so at that instance the first axiom holds only where its left side has no element; a is a constructor with a functional axiom (kore.txt:60). The written sentences have no model in which a(0) in the k cell is an element, and state no blocking of one rule by another."
+statement = "Each rule is one rewrite axiom; neither names the other, and the first carries priority 40 as an attribute (kore.txt:98-115). The right side of the first holds ite(X ==Int 0, 1, 10 /Int X) (kore.txt:104); 10 /Int X denotes nothing at X = 0, and so does the application of ite to it, a symbol's interpretation being extended to argument sets (introduction-to-matching-logic.tex:714-716, 728-729), so at that instance the first axiom holds only where its left side has no element; a is a constructor with a functional axiom (kore.txt:60). The written sentences have no model in which a(0) in the k cell is an element, and state no blocking of one rule by another. That is the axioms read alone. The theory holds them under the conventions of kk:t02-step-successors [ruling.kore]: by its (3), the result restriction, the first axiom is guarded by \\ceil of its right side, which at X = 0 holds no element, so the axiom asks nothing of a(0), which stays a configuration, with no successor from the first rule; by its (1) the second axiom is guarded by the first's App', whose form at a(0) is kk:t03-applied-rule-blocks's open point, the readings'. The no-model point is the unrestricted axiom's, recorded as frontend_difference."
 
 [[ruling.kore.basis]]
 source = "kompiled"

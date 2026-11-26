@@ -14,7 +14,7 @@
     `project:X` are of sorts X that are K, KItem or below KItem in Γ (`GenEqs.projBelowB`).
   - `attrs_agree`: the attributes the translation does not read agree with `defn`.
   - `sig_origin_but_next`: each of the 206 items of `sigItems c` but one is a declaration's item
-    of the text or a surplus one; the one is next's arity at the configuration sort, which Γ states
+    of the text or a surplus or registry ite arity; the one is next's arity at the configuration sort, which Γ states
     and the text, having no `\rewrites` (`text_nextless`), does not. `decls_entailed`: Γ entails
     the item of each declaration without sort parameters of a symbol Γ has (by ranges of the lists).
   - The definition reads no confined sort (`readsConfined_c`), has no open generator (`noRaw`) and
@@ -126,7 +126,7 @@ def classes : List (String × List Nat) :=
       146, 147, 148, 149, 150, 151, 153, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165,
       166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183,
       184, 185, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202,
-      203, 204, 205, 207, 244, 245, 246, 247, 261, 262]),
+      203, 204, 205, 207, 242, 243, 244, 245, 246, 247, 261, 262]),
    ("set idempotence", [60]),
    ("set-variable lemma", [118, 119, 120, 121, 122, 263]),
    ("function law", []),
@@ -136,7 +136,7 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", [126, 127, 210, 211]),
    ("user lemma", [123, 124, 125, 152]),
    ("user lemma at values", []),
-   ("no direction", [35, 39, 41, 72, 74, 78, 94, 106, 107, 154, 186, 209, 212, 213, 214, 242, 243, 248, 249, 250,
+   ("no direction", [35, 39, 41, 72, 74, 78, 94, 106, 107, 154, 186, 209, 212, 213, 214, 248, 249, 250,
       251, 252, 253, 254, 255, 256, 257, 258, 259, 260])]
 
 /-- The indices of a class. -/
@@ -151,7 +151,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 29), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 6), ("subsort", 14), ("injectivity", 4), ("distinctness", 0), ("no junk", 10), ("function functional", 14), ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 4), ("user lemma", 4), ("user lemma at values", 0), ("no direction", 30)] := by
+    [("function equation", 29), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 6), ("subsort", 14), ("injectivity", 4), ("distinctness", 0), ("no junk", 10), ("function functional", 14), ("hooked functional", 47), ("collection law", 9), ("library", 84), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 4), ("user lemma", 4), ("user lemma at values", 0), ("no direction", 28)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -232,9 +232,13 @@ theorem tieAllE_range {α : Type} {l : List α} {p : α → Bool} {a n : Nat}
 theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0).all p = true) :
     l.all p = true := h
 
-/-- The item of Γ's signature is a declaration's item of the text, or a surplus one. -/
+/-- The arity of ite at K is an instance of its declaration in the text. -/
+noncomputable def iteKInstance (it : Item) : Bool :=
+  it.pat == (symArityItem c (RegistryIte.signature 386 Srt.k)).pat && KoreAML.instItem kore it
+
+/-- The signature item comes from a declaration, a surplus item, or the ite instance. -/
 noncomputable def sigFrom (it : Item) : Bool :=
-  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
+  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || iteKInstance it
 
 /-- Next's arity at the configuration sort, which Γ states whatever the text. -/
 noncomputable def nextItem : Item := KoreAML.nextArityItem [] (srtOf c topCellSort)
@@ -270,7 +274,7 @@ the text, or the sort constant of a registry sort or the arity of an interpreted
 the text does not declare at that shape. Next's arity at the configuration sort has none: the
 text has no rule (`text_nextless`). -/
 theorem sig_origin_but_next : (sigItems c).all (fun it =>
-    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it ||
+    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it || iteKInstance it ||
       it.pat == nextItem.pat) = true :=
   tieAllE_whole (p := sigFromN) <|
     tieAllE_range (a := 0) (n := 34) sigE_0 <|
@@ -961,14 +965,14 @@ theorem f_head (H : HookParams) : symHead (cH H) 384 = KoreAML.sym (.symbol "Lbl
 theorem g_head (H : HookParams) : symHead (cH H) 385 = KoreAML.sym (.symbol "Lblg") := by
   have hn : (cH H).symName 385 = "Lblg" := (by decide +kernel : c.symName 385 = "Lblg")
   rw [symHead_noInst (c := cH H) (f := 385) (by rw [hn]; decide +kernel), hn]
-theorem h_head (H : HookParams) : symHead (cH H) 386 = KoreAML.sym (.symbol "Lblh") := by
-  have hn : (cH H).symName 386 = "Lblh" := (by decide +kernel : c.symName 386 = "Lblh")
-  rw [symHead_noInst (c := cH H) (f := 386) (by rw [hn]; decide +kernel), hn]
+theorem h_head (H : HookParams) : symHead (cH H) 387 = KoreAML.sym (.symbol "Lblh") := by
+  have hn : (cH H).symName 387 = "Lblh" := (by decide +kernel : c.symName 387 = "Lblh")
+  rw [symHead_noInst (c := cH H) (f := 387) (by rw [hn]; decide +kernel), hn]
 theorem f_kernel (H : HookParams) : (⟨384, [Srt.int], Srt.int⟩ : CtorSig) ∈ kernelSyms (cH H) := by
   show _ ∈ kernelSyms c; decide +kernel
 theorem g_kernel (H : HookParams) : (⟨385, [Srt.int], Srt.int⟩ : CtorSig) ∈ kernelSyms (cH H) := by
   show _ ∈ kernelSyms c; decide +kernel
-theorem h_kernel (H : HookParams) : (⟨386, [Srt.int], Srt.int⟩ : CtorSig) ∈ kernelSyms (cH H) := by
+theorem h_kernel (H : HookParams) : (⟨387, [Srt.int], Srt.int⟩ : CtorSig) ∈ kernelSyms (cH H) := by
   show _ ∈ kernelSyms c; decide +kernel
 
 /-- **Arity**: a symbol of `Int → Int` applied to an element of Int gives elements of Int only. -/
@@ -1203,22 +1207,22 @@ theorem int_elem_eml (H : HookParams) {M : Type} [Inhabited M] {I : Interpretati
   exact (KoreAML.interp_inhOf_of (S := KoreAML.sym _) hσI1).mp h
 
 /-- The interpretation giving `h(n) = n` at every integer (and nothing elsewhere). -/
-def H1 : HookParams := ⟨fun f vs => if f = 386 then vs.head? else none⟩
+def H1 : HookParams := ⟨fun f vs => if f = 387 then vs.head? else none⟩
 
 /-- `h`'s declaration: a parameter of `Int → Int` no hook implements. -/
-def kh : ParamSig := ⟨⟨386, [Srt.int], Srt.int⟩, none, false, false, false⟩
+def kh : ParamSig := ⟨⟨387, [Srt.int], Srt.int⟩, none, false, false, false⟩
 
-theorem params_c : c.params = [kh] := by decide +kernel
-theorem lookup_h (H : HookParams) : (cH H).lookupParam 386 = some kh :=
-  (by decide +kernel : c.lookupParam 386 = some kh)
+theorem h_mem : kh ∈ c.params := by decide +kernel
+theorem lookup_h (H : HookParams) : (cH H).lookupParam 387 = some kh :=
+  (by decide +kernel : c.lookupParam 387 = some kh)
 
-theorem paramVal_H1 (n : Int) : (cH H1).paramVal 386 [KCore.int n] = some (KCore.int n) := by
+theorem paramVal_H1 (n : Int) : (cH H1).paramVal 387 [KCore.int n] = some (KCore.int n) := by
   unfold Semantics.paramVal
   rw [lookup_h]
   simp only [kh, H1, Semantics.withHooks]
   rfl
 
-theorem paramVal_none (n : Int) : (cH HookParams.none).paramVal 386 [KCore.int n] = none := by
+theorem paramVal_none (n : Int) : (cH HookParams.none).paramVal 387 [KCore.int n] = none := by
   unfold Semantics.paramVal
   rw [lookup_h]
   simp only [kh, HookParams.none, Semantics.withHooks]
@@ -1227,16 +1231,16 @@ theorem paramVal_none (n : Int) : (cH HookParams.none).paramVal 386 [KCore.int n
 /-- **`h` at an integer, in a model**: `h(n)`'s element is what `paramVal` gives (`ΓDomains`). -/
 theorem h_graph_eml (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     (hI : I ⊧ᴵP Γ (cH H)) (n : Int) (a : M) :
-    appEml I "Lblh" (elemOf (cH H) I (KCore.int n)) a ↔ Res (cH H) I KoreAML.val0 ((cH H).paramVal 386 [KCore.int n]) a := by
+    appEml I "Lblh" (elemOf (cH H) I (KCore.int n)) a ↔ Res (cH H) I KoreAML.val0 ((cH H).paramVal 387 [KCore.int n]) a := by
   have hD := defOK hI
-  have hk : kh ∈ (cH H).params := by rw [show (cH H).params = c.params from rfl, params_c]; exact List.mem_singleton_self _
+  have hk : kh ∈ (cH H).params := h_mem
   have hgraph := sat_dom hI (Or.inr (Or.inl ⟨kh, [KCore.int n], hk, rfl, rfl⟩))
   have h2 := (KoreAML.interp_equal hD).mp (hgraph KoreAML.val0 default) a
   obtain ⟨hes, -⟩ := elemOf_spec hI (show (cH H).sortOf (KCore.int n) = some Srt.int from rfl) KoreAML.val0
   have hL : (KoreAML.den (symApp (cH H) kh.sig.name (GroundTerm.koreList (cH H) [KCore.int n]))).interpret I KoreAML.val0 a ↔
       appEml I "Lblh" (elemOf (cH H) I (KCore.int n)) a := by
     unfold KoreAML.den
-    rw [tr_symApp, show kh.sig.name = 386 from rfl, h_head]
+    rw [tr_symApp, show kh.sig.name = 387 from rfl, h_head]
     simp only [GroundTerm.koreList]
     rw [KoreAML.trArgs_cons, KoreAML.trArgs_nil, KoreAML.interp_app]
     simp only [KoreAML.interp_sym, appEml]
@@ -1245,8 +1249,8 @@ theorem h_graph_eml (H : HookParams) {M : Type} [Inhabited M] {I : Interpretatio
       exact ⟨fa, hfa, by rw [← (hes b).mp hb]; exact happ⟩
     · rintro ⟨fa, hfa, happ⟩
       exact ⟨fa, _, hfa, (hes _).mpr rfl, happ⟩
-  rw [← hL, h2, show kh.sig.name = 386 from rfl]
-  cases (cH H).paramVal 386 [KCore.int n] with
+  rw [← hL, h2, show kh.sig.name = 387 from rfl]
+  cases (cH H).paramVal 387 [KCore.int n] with
   | some v => exact Iff.rfl
   | none => simp [Res, Pattern.interpret]
 

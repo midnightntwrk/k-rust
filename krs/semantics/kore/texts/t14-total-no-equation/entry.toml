@@ -2,18 +2,33 @@ id = "t14-total-no-equation"
 kind = "text"
 subject = "A function declared total whose equations do not cover an argument: even(1), where even is [function, total] with the one equation even(0) => true. What the text states of the application there. Since 2026-11-25 the point also stands where such a function's equations apply and fix no value, as kk:t13-fn-no-equation [ruling.kore] states ([ruling.kore])."
 retro = ["F2"]
-rests_on = ["kk:t11-eq-applies"]
+rests_on = ["kk:t11-eq-applies", "kk:t423-unstated-fact-conditional-end"]
 
 [text]
 files = ["t14-total-no-equation.k"]
 kompile = "accepts"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "means"
+statement = '''even(1) is exactly one Bool value, and the text does not say which: in each model of the text it is true or false, as that model gives, and the text holds of even(1) only what holds under both. That is what the text states, and no point it leaves open: no sentence of K's text is a candidate to choose the value (reason (4)), and K's own account of a total function with no axiom says that its value is unspecified in the semantics (user_manual.md:2656-2666). So a rule whose requires is even(1) applies in the models where even(1) is true, and a rule of a larger priority number or [owise] beside it is tried in the others. That even(1) is true, or that it is false, is a hypothesis of the same standing as any further axiom (reason (5)), and no reading of the text. The same holds where such a function's equations apply and fix no value, as kk:t13-fn-no-equation [ruling.kore] states ([ruling.kore]).'''
 reason = """
 (1) The total attribute says that the symbol cannot be equal to bottom and has at least one value at every argument, and with the function attribute exactly one (user_manual.md:546-551). The pattern equation that states it is the one of introduction-to-matching-logic.tex:960-963: every even(x) is one element. So even(1) is a Bool value: having no value is excluded by the text.
 (2) The one equation states even(0) = true and nothing at 1 (kk:t11-eq-applies). No other sentence speaks of even(1).
-(3) So the text admits a model where even(1) is true and one where it is false, and states neither. Each value of the result sort is one reading; the reading rest keeps the choice open, per interpretation."""
+(3) So the text admits a model where even(1) is true and one where it is false, and states neither. It holds of even(1) what holds in both: one Bool value, which it does not name.
+(4) No sentence of K's text is a candidate to choose the value (2026-11-25). A candidate would name a value of a function declared total at an argument its equations do not cover, or speak of such a function there at all. The manual and domains.md were read in full, with ktools.md and the tutorial's lessons 1.2, 1.7, 1.14, 1.16, 1.18 and 1.13 to its line 60, for total, function, owise, undefined, unspecified, partial, stuck, no rule and #Bottom. Also read: lessons 1.3, 1.11 and 1.17, which with those above are every lesson where total, owise, no rule, undefined or unspecified stands, and the pl-tutorial's three files holding total (two collatz.imp, threads_03.simple), program comments that count steps and solutions. Of these, 1.3:155-157 (a function with no rules, no value) and 1.11:187-191 (a failed projection) speak of functions not declared total and name no value. Not read: the tutorial's other lessons, where function or partial stands but none of those words.
+  - K's own account of this shape names no value. arb is defined as a function with total and no axioms; its exact return value is unspecified in the semantics, and the same value in any one implementation (user_manual.md:2656-2666). That is (1) and (3): one value, none named. That the value is up to the implementations gives the choice to no sentence of K's text: it says only that each has one value, which is (3)'s value in each model. It chooses neither true nor false.
+  - The sentences on function and total state at most one value and exactly one (user_manual.md:540-552), and name none.
+  - One sentence of an undefined value speaks of a function declared total: substrString "is only defined on valid indices" (domains.md:1753-1755, 1758; kk:t170-substr-invalid-indices). It is a hooked symbol's prose and speaks of substrString's arguments alone. Read as having a value, it would give substrString no value off the valid indices, which its total excludes (kk:t296-total-silent-hook (4)); read as where the prose describes the value, it states none there. Either way it names no value, and it says nothing of a symbol without a hook, as even is.
+  - The other sentences of an undefined value speak of functions not declared total: _/Word_ is not defined at a denominator of 0 (user_manual.md:554-558), the prelude's functions that are not total have undefined behavior on an undefined input (domains.md:14-17), replace is undefined where Count < 0 (domains.md:1908-1910), colorOf has no output value at Kiwi() (02_basics/README.md:283-285), and a projection cast is #Bottom outside its sort (user_manual.md:1375-1377). Read of a function declared total they would give even(1) no value, which (1) excludes (kk:t296-total-silent-hook (4)), and they name neither Bool value. They bear on kk:t13-fn-no-equation's point, not this one.
+  - The memo example conditions a result on impure(0) #Equals true and on impure(0) #Equals false, where impure is a function no rules cover at all inputs (user_manual.md:1552-1573). It keeps both values and chooses neither, and impure is not declared total.
+  - The tutorial's exercise lets outfitMatching leave the case that returns false undefined (02_basics/README.md:345-348). It says that a case may be left without a rule, not that an argument no rule covers is false, and outfitMatching is not declared total.
+  - The sentences on requires, owise and priority (user_manual.md:1154-1157, 1700-1756; 07_side_conditions/README.md:72-111) say which rule applies given the value of a premise, and state no value of even(1). Where a run inspects it they give the end under each value (kk:c42-total-no-equation).
+  - The hooked total symbols of domains.md take their values from their hooks' prose (kk:t405-hook-attribute, kk:t296-total-silent-hook). None of those sentences speaks of a symbol without a hook, as even is.
+(5) What kind of point this is. A step lacks an answer either at a point K's or KORE's text leaves open, whose readings are candidate theories of the one text and which a sentence of K's text could choose among, or at a fact a fixed theory does not decide (kk:t423-unstated-fact-conditional-end reason (6), kinds (i) and (ii)). By (4) no sentence of K's text could close this point, and every sentence the text holds has the meaning (1) and (2) give it, so the value of even(1) is of kind (ii). The entry is therefore settled and has no readings. Its value hypotheses keep the names they had as readings.
+  - value-true: even(1) is true. A rule whose requires is even(1) then applies.
+  - value-false: even(1) is false. Such a rule then does not apply, and one of a larger priority number or [owise] beside it is tried.
+  Each adds a sentence no source states, a hypothesis of the same standing as any further axiom. rest, that the text does not choose and holds of even(1) only what holds under both, is no hypothesis: it is the theory itself, and the statement above."""
 
 [[ruling.basis]]
 source = "manual"
@@ -25,27 +40,18 @@ source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
 quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
 
-[[reading]]
-name = "value-true"
-statement = "The uncovered application is true."
-answer = "even(1) = true."
-consequence = "A rule whose requires is even(1) applies."
-
-[[reading]]
-name = "value-false"
-statement = "The uncovered application is false."
-answer = "even(1) = false."
-consequence = "A rule whose requires is even(1) does not apply, and one of a larger priority number or [owise] beside it is tried."
-
-[[reading]]
-name = "rest"
-statement = "The text does not choose: in each interpretation even(1) is true or false, and the text holds of even(1) only what holds under both."
-answer = "even(1) is true in the interpretations where it is true and false in the others; the text names neither value."
-consequence = "Of a rule whose requires is even(1) the text states only that it applies in the interpretations where even(1) is true, and that a rule of a larger priority number or [owise] beside it is tried in the others."
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2656-2666 (K 7.1.337)"
+quote = "The intended semantics of `arb()` is that it is an unspecified nullary function. The exact return value of `arb()` is unspecified in the semantics but up to the implementations. However, being a mathematical function, `arb()` must return the same value in any one implementation. We do not need special frontend syntax to define `arb()`. We only need to define it in the usual way as a function (instead of a language construct), and provide no axioms for it. The `total` attribute ensures that the function is total, i.e., that it evaluates to precisely one value for each input."
 
 [ruling.kore]
 statement = '''The kompiled text holds even's functional axiom: for every integer K0 one Bool element equals even(K0) (kore.txt:50, the form of introduction-to-matching-logic.tex:960-964), and one equation, even(X0) = true where X0 is 0. So even(1) is one of the two Bool values, and no sentence says which.
-Where else the point stands (widened 2026-11-25). An application covered by such a one-value fact whose equations apply and fix no value, a member of a set C of kk:t13-fn-no-equation [ruling.kore] (a self-application f(0) = f(0), a cycle, or a chain with no end), is free as even(1) is: the fact gives it exactly one value, shared by every member linked to it, and no sentence names it. That is this entry's point, its readings read of that application: each value of the result sort, and rest. It is a value the text names none of, so the end of a run there holds the unnamed application, conditioned where the run inspects its value, and is never open (SCHEMA.md 2.3).'''
+Where else the point stands (widened 2026-11-25). An application covered by such a one-value fact whose equations apply and fix no value, a member of a set C of kk:t13-fn-no-equation [ruling.kore] (a self-application f(0) = f(0), a cycle, or a chain with no end), is free as even(1) is: the fact gives it exactly one value, shared by every member linked to it, and no sentence names it. That is this entry's point, read of that application: each value of the result sort is a hypothesis of reason (5), and the theory holds of the application only what holds under each. It is a value the text names none of, so the end of a run there holds the unnamed application, conditioned where the run inspects its value, and is never open (SCHEMA.md 2.3).
+The end is the same under every hypothesis (2026-11-25). Two facts of the text make it so, and they set this point apart from kk:t13-fn-no-equation's.
+- The one-value fact is written (kore.txt:50). A text that holds it states that even has exactly one value at every argument, whatever even's attributes (kk:t397-functional-attribute-alone reason (2)): whatever function{}(), functional{}() and total{}() state, the written sentence states one value. Where no such fact is written the application may denote nothing, and the point is kk:t13-fn-no-equation's ([ruling.kore]; SCHEMA.md 2.3, "A value the text names none of").
+- No sentence of K's text is a candidate to choose the value. None speaks of even(1) (reason (2), (4)), and value-true and value-false each name one value of one application, keyed on no attribute and no kind of sentence the text carries. At kk:t13-fn-no-equation a sentence of K's text is such a candidate (its reason (5), user_manual.md:554-558), and its readings are candidate theories of the text. Here the value of even(1) is a fact the theory does not decide, kind (ii) of kk:t423-unstated-fact-conditional-end reason (6): value-true and value-false each add a sentence no source states, a hypothesis of the same standing as any further axiom, and rest is the theory itself.
+So the end is the theory's own (SCHEMA.md 2.3): one list, holding the unnamed application where nothing inspects its value and conditioned on it where the run does. A value hypothesis does not change that list: it adds one sentence, every model of the theory with that sentence is a model of the theory, and the list denotes the end in each. A list of bare terms that names the value, as kk:c42-total-no-equation's yes(3) or no(3), states the end only under that hypothesis. The K level is settled on the same ground (2026-11-25; reason (4), (5)): the value hypotheses are no readings, and the statement is the theory's own answer.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -54,4 +60,4 @@ quote = '''axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:Sort
 
 [[note]]
 implementation = "kore.k"
-text = "kore.k evaluates a total function as any other: where no equation applies the application has no value, which is no reading of this text."
+text = "The native kore.k (native/kore.k) takes an uncovered application whose one-value fact is written, in the form of kore.txt:50, to be the application itself, unnamed. Where nothing inspects its value the end holds the application (control c25-t14-uninspected, whose end is the one final g(f(c))); where a match inspects it, kore.k answers the interim unsupported(\"KK-EQ-SILENT\") (control c14-t14-silent), never open of this entry. This entry's text is K and is no program of the native flow. The retired encoded kore.k at the package root, which no check runs (README.md, \"Retired\"), evaluates a total function as any other: where no equation applies the application has no value, which is no reading of this text."

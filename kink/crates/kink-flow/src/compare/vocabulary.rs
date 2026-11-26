@@ -616,28 +616,15 @@ pub(crate) fn ends_acceptance(summaries: &[Value], finished: bool) -> Acceptance
 }
 
 /// The definition's acceptance of a program from its program row (`row`): [`ends_acceptance`]
-/// of the row's `ends`, where the baseline run takes no undefined step. An undefined step is no
-/// end in kink's record, so where the row says a path takes one (`undefined_steps`,
-/// `crate::results::ProgramResult::undefined_steps`) the listed ends are not every way the run
-/// stops: a run that accepts at every listed end is not known to accept the program (read as a
-/// rejection, the undefined step makes it accept on one path and reject on another, which
-/// decides nothing), and one that rejects at every listed end rejects it whatever the undefined
-/// step is read as. The mutant's side follows the same rule (`crate::projected::
-/// mutant_acceptance`). `finished`: whether the definition declares a `finished` end.
+/// of the row's `ends`. An undefined step's pre-step configuration is final and one of those
+/// ends (t02 [ruling.kore] (3)), so the listed ends are every way the run stops. The mutant's
+/// side follows the same rule (`crate::projected::mutant_acceptance`). `finished`: whether the
+/// definition declares a `finished` end.
 pub(crate) fn row_acceptance(row: &Value, finished: bool) -> Acceptance {
-    let acceptance = ends_acceptance(
+    ends_acceptance(
         row["ends"].as_array().map_or(&[][..], Vec::as_slice),
         finished,
-    );
-    if row["undefined_steps"] == true && acceptance == Acceptance::Accepted {
-        return Acceptance::NotCompared(NotCompared::Undecided(
-            "the definition's run takes an undefined step beside ends it accepts the program at: \
-             an undefined step is no end in kink's record, and whether it rejects is not stated, \
-             so whether the definition accepts the program is not known"
-                .to_owned(),
-        ));
-    }
-    acceptance
+    )
 }
 
 /// [`ends_acceptance`] of the run `side` names (its reasons say whose run it is, and `several`

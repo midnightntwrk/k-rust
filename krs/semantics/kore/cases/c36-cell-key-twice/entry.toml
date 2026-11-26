@@ -8,7 +8,7 @@ rests_on = ["kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t06-fina
 files = ["def.k", "pgm"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "The manual gives the configuration holding new(1, 20) ; end no successor by the rule for new (user_manual.md:1166-1173); the axiom kompile writes for that rule concatenates the new instance with the collection's rest by _AcctCellMap_, hooked MAP.concat (kore.txt:20, 62, 422), empty at a rest holding key 1 (kk:t39-cell-collection-map), and read as a rewrite axiom it is false in every model where that configuration is an element: as written the text has no model holding it, rather than one where it has no successor by that rule."
+frontend_difference = "The manual gives the configuration holding new(1, 20) ; end no successor by the rule for new (user_manual.md:1166-1173); the axiom kompile writes for that rule concatenates the new instance with the collection's rest by _AcctCellMap_, hooked MAP.concat (kore.txt:20, 62, 422), empty at a rest holding key 1 by the convention of kk:t405-hook-attribute [ruling.kore] (2), at a cell collection's sort by its (5) (kk:t36-map-concat, kk:t39-cell-collection-map), and read alone as a rewrite axiom it is false in every model where that configuration is an element: as written the text has no model holding it, rather than one where it has no successor by that rule. The result restriction of kk:t02-step-successors's [ruling.kore] (3) keeps it a configuration with no successor by that rule, where the readings give their two answers ([ruling.kore])."
 
 [ruling]
 status = "unsettled"

@@ -14,15 +14,14 @@
 //! - (c) on the programs of k-rust-fuzz's `COMPARABLE_ENDS` (`tests/support/mod.rs`), a run the
 //!   fuzz judges comparable is `comparable` in kink's `results`; and on those programs kink-flow's
 //!   witness filter accepts a rule-job candidate exactly when kink's own confirmation lists it;
-//! - (d) an undefined step is no end (finding KINK-UNDEFINED-END; kink's `trust.md`, "What a kill
-//!   trusts"): its configuration is reached, but its outcome is undefinedness, which is no
-//!   configuration, and neither tool takes a verdict from undefinedness itself. So two definitions
-//!   that both end undefined at different pre-step configurations are killed by neither tool, an
-//!   undefined path beside the same ends is no difference, and a side whose every path takes an
-//!   undefined step has the empty set of ends, which a clean end of the other side distinguishes.
-//!   kink completes an undefined step whose configuration exists without being a value (kink27
-//!   R3-UNDEF-BRIDGE), and so does the fuzz's comparable judgement, whose P3 reads ends, and the
-//!   definition's data on undefined steps (kink27 FUZZ-UNDEF-P3).
+//! - (d) an undefined step's pre-step configuration is an end (kink R1-UNDEF-REVERT with
+//!   krust-fuzz-undefined-step-is-an-end, orchestrator ruling 2026-11-26 on t02 [ruling.kore] (3);
+//!   kink's `trust.md`, "What a kill trusts"): the rule applies, but its result has no value, so it
+//!   gives that configuration no successor: the configuration exists and is final, compared as data
+//!   as a stuck one is, by both tools. So two definitions that end undefined at different pre-step
+//!   configurations are told apart, an undefined path beside the same ends adds an end, and the
+//!   configuration must be a value as every end must, or the run is not comparable. (kink27
+//!   R1-UNDEF read the step as no end, in both tools, until the co-land.)
 //!
 //! Known divergences, pinned for the final first-principles review, not desired behaviour:
 //! - cond(0): the fuzz holds no end of a definition with an unnamed critical-pair finding to be
@@ -970,7 +969,7 @@ endmodule
     }
 
     // -----------------------------------------------------------------------------------------
-    // (d) An undefined step is no end
+    // (d) An undefined step's pre-step configuration is an end
     // -----------------------------------------------------------------------------------------
 
     /// `go(N)` writes `0` to `<log>` and steps to `step(N)`, whose one rule writes `N /Int 0`: an
@@ -991,31 +990,33 @@ endmodule
 ";
 
     /// `log-one` writes `1` to `<log>`: it ends undefined too, at another pre-step configuration.
-    /// `out-defined` writes `N` to `<out>`: its step is defined, and every run ends cleanly.
+    /// `out-defined` writes `N` to `<out>`: its step is defined, and every run ends at `.K`.
     const UNDEFINED_MUTATIONS: &str = "[[mutation]]\nid = \"log-one\"\nmisunderstanding = \"a test mutation\"\n[[mutation.edit]]\nrule = \
                                        \"UE.go\"\nfind = \"_ => 0\"\nreplace = \"_ => \
                                        1\"\n\n[[mutation]]\nid = \"out-defined\"\nmisunderstanding = \"a test mutation\"\n\
                                        [[mutation.edit]]\nrule = \"UE.step\"\nfind = \"N /Int \
                                        0\"\nreplace = \"N\"\n";
 
-    /// (d) An undefined step is no end, for both tools (finding KINK-UNDEFINED-END; kink's
-    /// `trust.md`, "What a kill trusts"): the configuration the step is taken from is reached,
-    /// but the step's outcome is undefinedness, which is no configuration. The baseline ends every
-    /// run in an undefined step, so its set of ends is empty, and both tools judge the run
-    /// comparable (complete, every leaf a clean end or an undefined step).
-    /// - `log-one` ends every run undefined too, at pre-step configurations that differ in
-    ///   `<log>`: both sets of ends are empty, the fuzz finds no witness among the six inputs of the
-    ///   hole's domain, and kink's slots agree (both exit stops and both whole terms are the empty
-    ///   set), so the mutation survives.
-    /// - `out-defined` gives every run a clean end: the fuzz kills by an added end, and kink kills
-    ///   the corpus program by both slots, its baseline exit stop and whole term the empty set.
+    /// (d) An undefined step's pre-step configuration is an end, for both tools (kink
+    /// R1-UNDEF-REVERT with krust-fuzz-undefined-step-is-an-end, orchestrator ruling 2026-11-26,
+    /// t02 [ruling.kore] (3); kink's `trust.md`, "What a kill trusts"): the rule applies, but its
+    /// result has no value, so it gives the configuration the step is taken from no successor: that
+    /// configuration exists and is final, compared as data as a stuck one is. The baseline ends
+    /// every run in an undefined step at `step(N)`, its one end, and both tools judge the run
+    /// comparable.
+    /// - `log-one` ends every run undefined too, at a pre-step configuration that differs in
+    ///   `<log>`: both tools kill, the fuzz by the first input it tries and kink by the whole term
+    ///   (the exit stops agree: one normal end on each side).
+    /// - `out-defined` ends every run at `.K` with `N /Int 0` replaced by `N`: both tools kill,
+    ///   kink by the whole term.
     ///
-    /// Fails if either tool counts an undefined step's pre-step configuration as an end (a fuzz
-    /// witness for `log-one`, or kink killing it), or if an empty set of ends stops being a value
-    /// (`out-defined` is not killed by its whole term).
+    /// Fails if either tool reads an undefined step's pre-step configuration as no end (no
+    /// witness for `log-one`, or kink letting it survive). Under kink27 R1-UNDEF and krust fuzz
+    /// before the co-land both read the step as no end: `log-one` survived and `out-defined` was
+    /// killed by an added end.
     #[test]
     #[ignore = "kink"]
-    fn an_undefined_step_is_no_end_for_either_tool() {
+    fn an_undefined_steps_configuration_is_an_end_for_both_tools() {
         let dir = flow(
             "undefined-end",
             "ue.k",
@@ -1048,15 +1049,14 @@ endmodule
             panic!("one result record: {records:?}");
         };
         let record: Value = serde_json::from_str(&fs::read_to_string(record).unwrap()).unwrap();
-        assert_eq!(
-            kink_flow::results::record_final_configuration(&record),
-            Some(Vec::new()),
-            "an undefined step's pre-step configuration is no final configuration: {record:#}"
+        let ends = kink_flow::results::record_final_configuration(&record).expect("ends");
+        assert!(
+            matches!(ends.as_slice(), [end] if end.contains("Lblstep")),
+            "an undefined step's pre-step configuration is the final configuration: {record:#}"
         );
 
-        // `log-one`, the fuzz: each of the six inputs ends undefined on both sides; no witness.
-        // The six cases try every assignment of the hole's finite domain, so the campaign stops
-        // on that.
+        // `log-one`, the fuzz: the first input ends at a pre-step configuration that differs from
+        // the baseline's in `<log>`, a witness kink confirms.
         let (document, ok) = kink_flow_fuzz(
             &dir,
             HOLE_TEMPLATE,
@@ -1065,20 +1065,24 @@ endmodule
             options(6, true, true),
         );
         assert!(ok, "{document:#}");
-        assert_eq!(document["stopped"], "domain-exhausted", "{document:#}");
-        assert_eq!(document["program"], Value::Null);
-        assert_eq!(totals(&document)["classes"], json!({"undefined": 6}));
+        assert_eq!(document["stopped"], Value::Null, "{document:#}");
+        let candidate = &document["attempts"][0]["candidate"];
+        assert_eq!(candidate["kill"], "added-end", "{candidate:#}");
+        let confirmation = &document["attempts"][0]["confirmation"];
+        assert_eq!(confirmation["status"], "killed", "{confirmation:#}");
 
-        // `log-one`, kink: the corpus program agrees on both slots; the mutation survives.
+        // `log-one`, kink: the corpus program kills by the whole term; the exit stops agree.
         let mutation = kink_run(&dir, "log-one");
-        assert_eq!(mutation["status"], "survived", "{mutation:#}");
         assert_eq!(
-            mutation["executed"][0]["slots"],
-            json!({"exit-stop": {"outcome": "agree"}, "whole-term": {"outcome": "agree"}}),
+            (&mutation["status"], &mutation["killer"]),
+            (&json!("killed"), &json!("one")),
             "{mutation:#}"
         );
+        let slots = &mutation["executed"][0]["slots"];
+        assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
+        assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
 
-        // `out-defined`, the fuzz: an added end.
+        // `out-defined`, the fuzz: another end.
         let (document, ok) = kink_flow_fuzz(
             &dir,
             HOLE_TEMPLATE,
@@ -1093,8 +1097,8 @@ endmodule
         let confirmation = &document["attempts"][0]["confirmation"];
         assert_eq!(confirmation["status"], "killed", "{confirmation:#}");
 
-        // `out-defined`, kink: the corpus program kills by both slots; the baseline's exit stop
-        // and whole term are the empty set.
+        // `out-defined`, kink: the corpus program kills by the whole term, one final
+        // configuration on each side.
         let mutation = kink_run(&dir, "out-defined");
         assert_eq!(
             (&mutation["status"], &mutation["killer"]),
@@ -1102,20 +1106,11 @@ endmodule
             "{mutation:#}"
         );
         let slots = &mutation["executed"][0]["slots"];
-        assert_eq!(slots["exit-stop"]["outcome"], "distinguish", "{slots:#}");
-        assert_eq!(
-            slots["exit-stop"]["sides"]["baseline"],
-            json!([]),
-            "{slots:#}"
-        );
+        assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
         assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
         assert_eq!(
             slots["whole-term"]["sides"]["baseline"],
-            json!({"final_configurations": 0}),
-            "{slots:#}"
-        );
-        assert_eq!(
-            slots["whole-term"]["sides"]["mutant"]["final_configurations"], 1,
+            json!({"final_configurations": 1}),
             "{slots:#}"
         );
     }
@@ -1145,9 +1140,9 @@ endmodule
 ";
 
     /// `pb-defined` makes `pb(N)`'s step defined, ending in `go(N)`'s other end: the mutant
-    /// differs from the baseline only by the undefined path it removes. `edge-undefined` makes
-    /// `edge(N)`'s step undefined: `split(N)` loses the end `done(N +Int 1)` beside its end
-    /// `done(N)`.
+    /// differs from the baseline only by the undefined path it makes defined. `edge-undefined` makes
+    /// `edge(N)`'s step undefined: `split(N)` ends at `edge(N)`'s configuration in place of
+    /// `done(N +Int 1)`, beside its end `done(N)`.
     const UNDEFINED_PATH_MUTATIONS: &str = "[[mutation]]\nid = \"pb-defined\"\nmisunderstanding = \"a test mutation\"\n\
                                             [[mutation.edit]]\nrule = \"UP.bdone\"\nfind = \"N \
                                             /Int 0\"\nreplace = \"0\"\n\n[[mutation]]\nid = \
@@ -1155,23 +1150,22 @@ endmodule
                                             \"UP.edge\"\nfind = \"N +Int 1\"\nreplace = \"N \
                                             /Int 0\"\n";
 
-    /// (d) An undefined path beside an end is no difference, and an end it replaces is a removed
-    /// end (kink27 R1-UNDEF fix round 1). An undefined step's outcome is undefinedness, which is
-    /// no configuration and no end, and neither tool takes a verdict from undefinedness itself.
-    /// - `pb-defined`: the baseline's `go(1)` has the ends `{done(1)}` and an undefined path, the
-    ///   mutant's the same ends and no undefined path. The fuzz finds no witness among the six
-    ///   inputs of the hole's domain; kink's slots agree on both programs (the exit stops are
-    ///   `{normal}` on both sides), so the mutation survives.
+    /// (d) An undefined path beside an end ends at its pre-step configuration, an end like any
+    /// other (kink R1-UNDEF-REVERT with krust-fuzz-undefined-step-is-an-end).
+    /// - `pb-defined`: the baseline's `go(1)` has the ends `done(1)` and `pb(1)`'s configuration,
+    ///   where its undefined step is taken; the mutant's `pb(1)` steps to `done(1)`, so its one end
+    ///   is `done(1)`. Both tools kill by the removed end: the fuzz with the first input of the
+    ///   hole's domain, kink on `one` by the whole term (the exit stops are `{normal}` on both
+    ///   sides and agree).
     /// - `edge-undefined`: `split(1)` ends in `{done(1), done(2)}` in the baseline and in
-    ///   `{done(1)}` and an undefined path in the mutant. kink kills by the whole term (a removed
-    ///   end); the exit stops are `{normal}` on both sides and agree.
+    ///   `{done(1)}` and `edge(1)`'s configuration in the mutant. kink kills by the whole term; the
+    ///   exit stops agree.
     ///
-    /// Fails if a state slot tells the sides apart by an undefined path (before the fix round the
-    /// exit stop held the class `undefined-step` and killed `pb-defined`), or if an end removed
-    /// beside an undefined path stops distinguishing.
+    /// Under kink27 R1-UNDEF (fix round 1) an undefined path was no end: `pb-defined` survived and
+    /// `edge-undefined`'s mutant had the one end `done(1)`.
     #[test]
     #[ignore = "kink"]
-    fn an_undefined_path_beside_an_unchanged_end_is_no_difference() {
+    fn an_undefined_path_beside_an_end_ends_at_its_configuration() {
         let dir = flow(
             "undefined-path",
             "up.k",
@@ -1182,7 +1176,7 @@ endmodule
             UNDEFINED_PATH_MUTATIONS,
         );
 
-        // `pb-defined`, the fuzz: no input gives an added or a removed end.
+        // `pb-defined`, the fuzz: a removed end, which kink confirms.
         let (document, ok) = kink_flow_fuzz(
             &dir,
             HOLE_TEMPLATE,
@@ -1191,21 +1185,36 @@ endmodule
             options(6, true, true),
         );
         assert!(ok, "{document:#}");
-        assert_eq!(document["stopped"], "domain-exhausted", "{document:#}");
-        assert_eq!(document["program"], Value::Null, "{document:#}");
+        assert_eq!(document["stopped"], Value::Null, "{document:#}");
+        let candidate = &document["attempts"][0]["candidate"];
+        assert_eq!(candidate["kill"], "removed-end", "{candidate:#}");
+        let confirmation = &document["attempts"][0]["confirmation"];
+        assert_eq!(confirmation["status"], "killed", "{confirmation:#}");
 
-        // `pb-defined`, kink: every slot of both programs agrees.
+        // `pb-defined`, kink: `one` kills by the whole term; `split` agrees.
         let mutation = kink_run(&dir, "pb-defined");
-        assert_eq!(mutation["status"], "survived", "{mutation:#}");
-        let executed = mutation["executed"].as_array().unwrap();
-        assert_eq!(executed.len(), 2, "{mutation:#}");
-        for entry in executed {
-            assert_eq!(
-                entry["slots"],
-                json!({"exit-stop": {"outcome": "agree"}, "whole-term": {"outcome": "agree"}}),
-                "{mutation:#}"
-            );
-        }
+        assert_eq!(
+            (&mutation["status"], &mutation["killer"]),
+            (&json!("killed"), &json!("one")),
+            "{mutation:#}"
+        );
+        let slots_of = |mutation: &Value, program: &str| {
+            mutation["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|entry| entry["program"] == program)
+                .unwrap_or_else(|| panic!("{mutation:#}"))["slots"]
+                .clone()
+        };
+        let one = slots_of(&mutation, "one");
+        assert_eq!(one["exit-stop"], json!({"outcome": "agree"}), "{one:#}");
+        assert_eq!(one["whole-term"]["outcome"], "distinguish", "{one:#}");
+        assert_eq!(
+            one["whole-term"]["sides"]["baseline"],
+            json!({"final_configurations": 2}),
+            "{one:#}"
+        );
 
         // `edge-undefined`, kink: `split` kills by the whole term alone.
         let mutation = kink_run(&dir, "edge-undefined");
@@ -1214,12 +1223,7 @@ endmodule
             (&json!("killed"), &json!("split")),
             "{mutation:#}"
         );
-        let slots = &mutation["executed"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|entry| entry["program"] == "split")
-            .unwrap_or_else(|| panic!("{mutation:#}"))["slots"];
+        let slots = slots_of(&mutation, "split");
         assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
         assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
         assert_eq!(
@@ -1228,7 +1232,7 @@ endmodule
             "{slots:#}"
         );
         assert_eq!(
-            slots["whole-term"]["sides"]["mutant"]["final_configurations"], 1,
+            slots["whole-term"]["sides"]["mutant"]["final_configurations"], 2,
             "{slots:#}"
         );
     }
@@ -1261,34 +1265,24 @@ endmodule
                                               [[mutation.edit]]\nrule = \"UX.step\"\nfind = \
                                               \"N /Int 0\"\nreplace = \"N\"\n";
 
-    /// (d) An undefined step needs its configuration to exist, not to be a value, for kink (kink27
-    /// R3-UNDEF-BRIDGE). The configuration an undefined step is taken from is no end and is never
-    /// compared, so a run whose every path ends in an undefined step has the empty set of ends;
-    /// its path is real only if that configuration has an instance.
+    /// (d) An undefined step's configuration is an end, so it must be a value, for both tools
+    /// (kink R1-UNDEF-REVERT with krust-fuzz-undefined-step-is-an-end; orchestrator ruling
+    /// 2026-11-26 (2): the pre-step configuration clears the bar every end clears, or the leaf
+    /// is incomplete and the test unknown).
     /// - `go(1)` takes its undefined step from `<k> step(1) </k> <log> g(1) </log> <out> 0 </out>`:
-    ///   ground, without a path condition, `g(1)` irreducible and so no value, but `g` is total, so
-    ///   the configuration exists. kink's `results` judges the run comparable, with the empty set
-    ///   of final configurations; `out-defined` gives the run a clean end, which kink's whole term
-    ///   and exit stop tell from the baseline's empty sets. The fuzz's comparable judgement holds
-    ///   as well: an undefined step's term is never compared, and its existence is the fuzz's P2
-    ///   (kink27 FUZZ-UNDEF-P3).
-    /// - `hgo(1)` builds the partial `h(1)`, whose definedness k-rust does not decide: it records
-    ///   it (`\ceil(h(1))`, or its negation) in the path condition, so the run's undefined steps
-    ///   are taken from states that carry a path condition, which kink does not show feasible.
-    ///   No such leaf is one ground term without a path condition, its existence is never asked,
-    ///   and the row stays `unknown`: kink cannot tell an instance-less run from the empty set of
-    ///   ends.
+    ///   ground, without a path condition, and existing (`g` is total), but `g(1)` is irreducible
+    ///   and so no value. The fuzz's comparable judgement fails (`end-not-data`), and kink's
+    ///   `results` judges `one` `unknown`: its end is not data, as a stuck end holding `g(1)`
+    ///   would not be, so no mutation is judged on it.
+    /// - `hgo(1)` builds the partial `h(1)`, whose definedness k-rust records in the path
+    ///   condition, which kink does not show feasible: the row stays `unknown`.
     ///
-    /// Fails if kink requires the pre-step configuration to be a terminal value (`one` is
-    /// `unknown` and `out-defined` survives), or if it completes an undefined step whose
-    /// pre-step state carries a path condition kink did not show feasible (`partial` is decided).
-    /// The other direction, that a ground leaf without a path condition whose configuration is
-    /// not shown to exist stays incomplete, is pinned by the bridge and step_events unit rows and,
-    /// end to end, by `tests/coverage.rs`
-    /// (`kink_tier::an_undefined_step_over_a_map_needs_trusted_collections`).
+    /// Under kink27 R3-UNDEF-BRIDGE the configuration was no end and needed only to exist: `one`
+    /// was `comparable` with no final configuration, the fuzz's judgement held, and `out-defined`
+    /// was killed by both slots (an added end).
     #[test]
     #[ignore = "kink"]
-    fn an_undefined_steps_configuration_need_only_exist() {
+    fn an_undefined_steps_configuration_must_be_a_value() {
         let dir = flow(
             "undefined-exists",
             "ux.k",
@@ -1310,63 +1304,24 @@ endmodule
         let case = witness(&report);
         assert_eq!(
             case["comparable"],
-            json!({"holds": true, "reasons": []}),
+            json!({"holds": false, "reasons": ["end-not-data"]}),
             "{case:#}"
         );
         assert_eq!(case["sides"][0]["halts"], json!(["trivial"]), "{case:#}");
 
         let document = kink_results(&dir);
-        assert_eq!(row(&document, "one")["class"], "comparable", "{document:#}");
+        assert_eq!(row(&document, "one")["class"], "unknown", "{document:#}");
         assert_eq!(
             row(&document, "partial")["class"],
             "unknown",
             "{document:#}"
         );
-        // The result record of `one` in the flow's result cache.
-        let record = fs::read_dir(dir.join("cache/results"))
-            .unwrap()
-            .flat_map(|spec| fs::read_dir(spec.unwrap().path()).unwrap())
-            .map(|record| {
-                let text = fs::read_to_string(record.unwrap().path()).unwrap();
-                serde_json::from_str::<Value>(&text).unwrap()
-            })
-            .find(|record| record["program_id"] == "one")
-            .expect("a result record of `one`");
-        assert_eq!(
-            kink_flow::results::record_final_configuration(&record),
-            Some(Vec::new()),
-            "an undefined step's pre-step configuration is no final configuration: {record:#}"
-        );
-
-        // `out-defined`, kink: `one` kills by both slots; the baseline's whole term and exit stop
-        // are the empty set.
-        let mutation = kink_run(&dir, "out-defined");
-        assert_eq!(
-            (&mutation["status"], &mutation["killer"]),
-            (&json!("killed"), &json!("one")),
-            "{mutation:#}"
-        );
-        let slots = &mutation["executed"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|entry| entry["program"] == "one")
-            .unwrap_or_else(|| panic!("{mutation:#}"))["slots"];
-        assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
-        assert_eq!(
-            slots["whole-term"]["sides"]["baseline"],
-            json!({"final_configurations": 0}),
-            "{slots:#}"
-        );
-        assert_eq!(
-            slots["whole-term"]["sides"]["mutant"]["final_configurations"], 1,
-            "{slots:#}"
-        );
-        assert_eq!(slots["exit-stop"]["outcome"], "distinguish", "{slots:#}");
-        assert_eq!(
-            slots["exit-stop"]["sides"]["baseline"],
-            json!([]),
-            "{slots:#}"
+        // `one`'s cause is the end that is not data, as for a stuck end holding `g(1)`.
+        let cause = row(&document, "one")["cause"].as_str().unwrap();
+        assert!(
+            cause.contains("a final configuration is not a value kink can compare")
+                && cause.contains("an application of `g` at <log>"),
+            "{cause}"
         );
     }
 }

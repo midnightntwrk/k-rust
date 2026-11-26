@@ -4,8 +4,9 @@
   Run from the package root: `lake env lean -j1 test/ModelEmptyInhabited.lean`.
 
   For each text, `cP := EmptyInh.plus c 33` (Empty is sort 33) is c with one open generator of sort
-  Empty, a constant. The hypotheses of `EmptyInh.premises_sub` hold: c has no overloading symbol and
-  no parameter, no constructor bears the added number, Empty has no generator, the interpretation
+  Empty, a constant. The sole parameter, `ite{K}`, selects the same branch in both contexts.
+  For `EmptyInh.premises_sub`, c has no overloading symbol, no constructor bears the added number,
+  Empty has no generator, the interpretation
   of the parsed data gives no value anywhere (so the fallbacks agree), every function has at each
   argument list of its sorts a clause that does not fail (so no point of c has every clause failing),
   and `cP` reads a confined sort and holds only Bool's literals in Bool, as c does. `cP` is
@@ -29,6 +30,18 @@ open KCore KCore.EmptyInh KCore.Faithful
 
 namespace EmptyInhFixtures
 
+/-- The selected branch keeps its sort when Empty gains a value. -/
+private theorem iteVal_plus {c : Semantics} {E : Srt} {k : ParamSig}
+    (hc : c.lookupParam k.sig.name = some k) (hp : (plus c E).lookupParam k.sig.name = some k)
+    (hi : k.impl = some kIte) (ha : k.sig.args = [Srt.bool, k.sig.result, k.sig.result])
+    (hs : c.shapesOK = true) (vs : List GroundTerm) (hvs : c.sortsOf vs = some k.sig.args) :
+    (plus c E).paramVal k.sig.name vs = c.paramVal k.sig.name vs := by
+  rw [ha] at hvs
+  obtain ⟨v, x, y, rfl, hv, hx, hy⟩ := sortsOf_three hvs
+  obtain ⟨b, rfl⟩ := shape_bool hs hv
+  have hz : c.sortOf (if b then x else y) = some k.sig.result := by cases b <;> assumption
+  exact (paramVal_ite hp hi b (sortOf_plus hz)).trans (paramVal_ite hc hi b hz).symm
+
 /-! ## e2-clause-rhs-empty -/
 
 namespace Rhs
@@ -39,11 +52,13 @@ noncomputable abbrev c : Semantics := defn.sem
 
 noncomputable abbrev cP : Semantics := plus c 33
 
-example : c.symName 387 = "Lblf" ∧ c.sortName 33 = "Empty" ∧ eSym c = 388 := by
+example : c.symName 387 = "Lblf" ∧ c.sortName 33 = "Empty" ∧ eSym c = 389 := by
   decide +kernel
 
+private def iteK : ParamSig := { sig := RegistryIte.signature 388 Srt.k, impl := some kIte }
+
 /-- What the transfer reads of c and `cP`. -/
-theorem facts : c.ovls = [] ∧ c.params = [] ∧ c.ctorSigs.all (·.name != eSym c) = true ∧ c.gens 33 = [] ∧
+theorem facts : c.ovls = [] ∧ c.params = [iteK] ∧ c.ctorSigs.all (·.name != eSym c) = true ∧ c.gens 33 = [] ∧
     (c.readsConfined = true → cP.readsConfined = true) ∧ (c.litSort Srt.bool = true → cP.litSort Srt.bool = true) := by
   decide +kernel
 
@@ -60,10 +75,9 @@ theorem empty : c.ctorSigs.all (·.result != 33) = true ∧ c.subsorts.all (fun 
 theorem fresh : ∀ k ∈ c.ctorSigs, k.name ≠ eSym c := fun k hk => by
   simpa using List.all_eq_true.mp facts.2.2.1 k hk
 
-theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ eSym c := fun k hk => by
-  rw [facts.2.1] at hk; cases hk
+theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ eSym c := by decide +kernel
 
-theorem noRaw : ∀ k ∈ c.params, k.raw = false := fun k hk => by rw [facts.2.1] at hk; cases hk
+theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 
 /-- **The added constant is the one value of Empty in `cP`.** -/
 theorem sortOf_e : cP.sortOf (eVal c) = some 33 :=
@@ -114,7 +128,10 @@ theorem noFail : ∀ fn ∈ c.fns, ∀ vs, c.sortsOf vs = some fn.args → ∃ c
 /-- **Every premise of c's theory is one of `cP`'s.** -/
 theorem sub : ∀ φ, φ ∈ Γc c ∪ Γstep c → φ ∈ Γc cP ∪ Γstep cP :=
   premises_sub facts.1 fresh facts.2.2.2.1
-    (fun k hk => by rw [facts.2.1] at hk; cases hk)
+    (fun k hk => by
+      rw [facts.2.1, List.mem_singleton] at hk
+      subst k
+      exact iteVal_plus (k := iteK) rfl rfl rfl rfl (by decide +kernel))
     (fun k _ vs _ _ _ => fallback_plus_of_none hooksNone k.name vs)
     (hfails_of_noFail noFail) facts.2.2.2.2.1 facts.2.2.2.2.2
 
@@ -178,10 +195,10 @@ theorem oblP : FnObligations cP [387] [] := by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at hcl
     subst hcl
     exact matchY
-  · intro k hk _
-    have hk' : k ∈ c.params ++ [eParam c 33] := hk
-    rw [facts.2.1, List.nil_append, List.mem_singleton] at hk'
-    subst hk'
+  · intro k hk hraw
+    have h : k ∈ cP.params.filter (·.raw) := List.mem_filter.mpr ⟨hk, hraw⟩
+    rw [show cP.params.filter (·.raw) = [eParam c 33] from rfl, List.mem_singleton] at h
+    subst k
     exact ⟨fun h => by simp [eParam] at h, fun h => by simp [eParam] at h⟩
 
 theorem fnHypP : FnHyp cP := fnHyp_of_fnObligationsN coreP held ParamsTotal.nil oblP
@@ -215,8 +232,10 @@ noncomputable abbrev c : Semantics := defn.sem
 
 noncomputable abbrev cP : Semantics := plus c 33
 
+private def iteK : ParamSig := { sig := RegistryIte.signature 389 Srt.k, impl := some kIte }
+
 /-- What the transfer reads of c and `cP`. -/
-theorem facts : c.ovls = [] ∧ c.params = [] ∧ c.ctorSigs.all (·.name != eSym c) = true ∧ c.gens 33 = [] ∧
+theorem facts : c.ovls = [] ∧ c.params = [iteK] ∧ c.ctorSigs.all (·.name != eSym c) = true ∧ c.gens 33 = [] ∧
     (c.readsConfined = true → cP.readsConfined = true) ∧ (c.litSort Srt.bool = true → cP.litSort Srt.bool = true) := by
   decide +kernel
 
@@ -225,20 +244,19 @@ theorem hooksNone : ∀ f vs, c.hooks.app f vs = none := fun _ _ => rfl
 theorem fresh : ∀ k ∈ c.ctorSigs, k.name ≠ eSym c := fun k hk => by
   simpa using List.all_eq_true.mp facts.2.2.1 k hk
 
-theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ eSym c := fun k hk => by
-  rw [facts.2.1] at hk; cases hk
+theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ eSym c := by decide +kernel
 
 theorem sortOf_e : cP.sortOf (eVal c) = some 33 :=
   EmptyInh.sortOf_e facts.1 fresh freshP (keepsRaw_of_none hooksNone)
 
 theorem openLawsP : OpenLaws cP := by
-  intro k hk _
-  have hk' : k ∈ c.params ++ [eParam c 33] := hk
-  rw [facts.2.1, List.nil_append, List.mem_singleton] at hk'
-  subst hk'
+  intro k hk hraw
+  have h : k ∈ cP.params.filter (·.raw) := List.mem_filter.mpr ⟨hk, hraw⟩
+  rw [show cP.params.filter (·.raw) = [eParam c 33] from rfl, List.mem_singleton] at h
+  subst k
   exact ⟨fun h => by simp [eParam] at h, fun h => by simp [eParam] at h⟩
 
-example : c.symName 388 = "Lblf" ∧ c.sortName 33 = "Empty" ∧ eSym c = 389 := by
+example : c.symName 388 = "Lblf" ∧ c.sortName 33 = "Empty" ∧ eSym c = 390 := by
   decide +kernel
 
 theorem empty : c.ctorSigs.all (·.result != 33) = true ∧ c.subsorts.all (fun p => p.2 != 33) = true ∧
@@ -248,7 +266,7 @@ theorem empty : c.ctorSigs.all (·.result != 33) = true ∧ c.subsorts.all (fun 
       !c.lib.byteSorts.contains 33) = true := by
   decide +kernel
 
-theorem noRaw : ∀ k ∈ c.params, k.raw = false := fun k hk => by rw [facts.2.1] at hk; cases hk
+theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
 
 theorem value_eq {v : GroundTerm} (h : cP.sortOf v = some 33) : v = eVal c :=
   value_E_eq empty.1 facts.1 noRaw empty.2.1 empty.2.2.1 empty.2.2.2.1 empty.2.2.2.2 h
@@ -296,7 +314,10 @@ theorem noFail : ∀ fn ∈ c.fns, ∀ vs, c.sortsOf vs = some fn.args → ∃ c
 
 theorem sub : ∀ φ, φ ∈ Γc c ∪ Γstep c → φ ∈ Γc cP ∪ Γstep cP :=
   premises_sub facts.1 fresh facts.2.2.2.1
-    (fun k hk => by rw [facts.2.1] at hk; cases hk)
+    (fun k hk => by
+      rw [facts.2.1, List.mem_singleton] at hk
+      subst k
+      exact iteVal_plus (k := iteK) rfl rfl rfl rfl (by decide +kernel))
     (fun k _ vs _ _ _ => fallback_plus_of_none hooksNone k.name vs)
     (hfails_of_noFail noFail) facts.2.2.2.2.1 facts.2.2.2.2.2
 
@@ -392,8 +413,10 @@ noncomputable abbrev c : Semantics := defn.sem
 
 noncomputable abbrev cP : Semantics := plus c 33
 
+private def iteK : ParamSig := { sig := RegistryIte.signature 391 Srt.k, impl := some kIte }
+
 /-- What the transfer reads of c and `cP`. -/
-theorem facts : c.ovls = [] ∧ c.params = [] ∧ c.ctorSigs.all (·.name != eSym c) = true ∧ c.gens 33 = [] ∧
+theorem facts : c.ovls = [] ∧ c.params = [iteK] ∧ c.ctorSigs.all (·.name != eSym c) = true ∧ c.gens 33 = [] ∧
     (c.readsConfined = true → cP.readsConfined = true) ∧ (c.litSort Srt.bool = true → cP.litSort Srt.bool = true) := by
   decide +kernel
 
@@ -402,21 +425,20 @@ theorem hooksNone : ∀ f vs, c.hooks.app f vs = none := fun _ _ => rfl
 theorem fresh : ∀ k ∈ c.ctorSigs, k.name ≠ eSym c := fun k hk => by
   simpa using List.all_eq_true.mp facts.2.2.1 k hk
 
-theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ eSym c := fun k hk => by
-  rw [facts.2.1] at hk; cases hk
+theorem freshP : ∀ k ∈ c.params, k.sig.name ≠ eSym c := by decide +kernel
 
 theorem sortOf_e : cP.sortOf (eVal c) = some 33 :=
   EmptyInh.sortOf_e facts.1 fresh freshP (keepsRaw_of_none hooksNone)
 
 theorem openLawsP : OpenLaws cP := by
-  intro k hk _
-  have hk' : k ∈ c.params ++ [eParam c 33] := hk
-  rw [facts.2.1, List.nil_append, List.mem_singleton] at hk'
-  subst hk'
+  intro k hk hraw
+  have h : k ∈ cP.params.filter (·.raw) := List.mem_filter.mpr ⟨hk, hraw⟩
+  rw [show cP.params.filter (·.raw) = [eParam c 33] from rfl, List.mem_singleton] at h
+  subst k
   exact ⟨fun h => by simp [eParam] at h, fun h => by simp [eParam] at h⟩
 
 example : c.symName 389 = "Lblf" ∧ c.symName 390 = "LblisC" ∧ c.sortName 33 = "Empty" ∧
-    c.sortName 32 = "S" ∧ eSym c = 391 := by
+    c.sortName 32 = "S" ∧ eSym c = 392 := by
   decide +kernel
 
 noncomputable def fF : Fn := c.fns[0]'(by decide +kernel)
@@ -476,7 +498,10 @@ theorem noFail : ∀ fn ∈ c.fns, ∀ vs, c.sortsOf vs = some fn.args → ∃ c
 
 theorem sub : ∀ φ, φ ∈ Γc c ∪ Γstep c → φ ∈ Γc cP ∪ Γstep cP :=
   premises_sub facts.1 fresh facts.2.2.2.1
-    (fun k hk => by rw [facts.2.1] at hk; cases hk)
+    (fun k hk => by
+      rw [facts.2.1, List.mem_singleton] at hk
+      subst k
+      exact iteVal_plus (k := iteK) rfl rfl rfl rfl (by decide +kernel))
     (fun k _ vs _ _ _ => fallback_plus_of_none hooksNone k.name vs)
     (hfails_of_noFail noFail) facts.2.2.2.2.1 facts.2.2.2.2.2
 

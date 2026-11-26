@@ -23,11 +23,10 @@
     itself and of two of one result sort, in the shape a kompiled text writes them;
   - `kk:t396-ctor-attribute-alone#constructors-for-sort`: no confusion of the sequence constructors and one-step coverage of SortK;
   - `kk:t397-functional-attribute-alone#functional-axiom`: for the symbols carrying `functional`, `∃Val. Val = f(X̄)`;
-  - `kk:t35-set-concat-overlap#silent-hook` (placeholder until RULINGS-INJ names it): the axioms the t35 erratum
-    form leaves out of `spec`, as sentences. `SpecConv.liveReadings` retires it: at the library Set
-    t405 `[ruling.kore]` (4) (entry.toml:267) refutes it. It only ever gives back library-Set axioms: at a
-    cell Set the idem sentence is no erratum: it is held open under kk:t207-hook-result-sort (`heldOpen`), and
-    `kk:t207-hook-result-sort#dedup` (`cellSetDedup`) adds it back.
+  - `kk:t207-hook-result-sort#dedup` (`cellSetDedup`): at a cell Set the idem sentence is no erratum: it is
+    held open under kk:t207-hook-result-sort (`heldOpen`), and this reading adds it back. (The axioms the
+    kk:t35-set-concat-overlap erratum form leaves out of `spec` come back under no reading: t35 is settled
+    with none, and t405 `[ruling.kore]` (4) refutes them at the library Set.)
 
   `nilpotent-hook`, once a name under kk:t35-set-concat-overlap, is not a reading any more: t405 `[ruling.kore]` (4) states SET.concat's
   nilpotence in spec (below), in its exact form.
@@ -73,6 +72,7 @@
 -/
 import KcoreSpec.Kore.Gamma
 import KcoreSpec.Hooks
+import KcoreSpec.RuleNumber
 
 set_option autoImplicit false
 
@@ -97,9 +97,6 @@ def symDecls (k : Kore.Definition) : List SymDecl :=
     | .symbol s => some ⟨s.symbol.ident.ident.name, s.symbol.sortVars, s.sorts, s.sort, false, s.attributes⟩
     | .hookedSymbol s => some ⟨s.symbol.ident.ident.name, s.symbol.sortVars, s.sorts, s.sort, true, s.attributes⟩
     | _ => none
-
-/-- An attribute of that name is among `as` (at any arguments). -/
-def hasAttr (as : List Kore.AppPattern) (n : String) : Bool := as.any (·.head.ident.name = n)
 
 /-- The string of an attribute `hook{}("H")`. -/
 def hookAttr? (as : List Kore.AppPattern) : Option String :=
@@ -385,8 +382,6 @@ inductive ReadingId where
   | ctorNoConfusion
   | ctorsForSort
   | functionalAttr
-  /-- placeholder until RULINGS-INJ names it; retired (`SpecConv.liveReadings`) -/
-  | setIdemAsWritten
   /-- kk:t207-hook-result-sort's reading `dedup`: SET.concat at a cell Set is idempotent on overlap. It adds back the
   held-open written idem sentence at a cell Set (`heldOpen`). It and `kk:t207-hook-result-sort#hook-carries`
   (`HookReadingId.cellCollHookCarries`) are alternatives: together they have no model where a cell
@@ -398,11 +393,10 @@ def ReadingId.key : ReadingId → String
   | .ctorNoConfusion => "kk:t396-ctor-attribute-alone#no-confusion"
   | .ctorsForSort => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   | .functionalAttr => "kk:t397-functional-attribute-alone#functional-axiom"
-  | .setIdemAsWritten => "kk:t35-set-concat-overlap#silent-hook"
   | .cellSetDedup => "kk:t207-hook-result-sort#dedup"
 
+/-- No finite reading is a placeholder today. -/
 def ReadingId.placeholder : ReadingId → Bool
-  | .setIdemAsWritten => true
   | _ => false
 
 def evarK (n : String) (s : Kore.KSort) : Kore.EVar := ⟨⟨⟨n⟩⟩, s⟩
@@ -479,13 +473,11 @@ def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
         fun (c, d) => noConfusionPair c d
   | .ctorsForSort => seqCtorAxioms k
   | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
-  | .setIdemAsWritten => ((droppedAxioms k).filter (·.2 = "kk:t35-set-concat-overlap")).map (·.1.ax)
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
 
-/-- The items of a finite reading. `kk:t35-set-concat-overlap#silent-hook` gives back the axioms the erratum form
-leaves out, and `kk:t207-hook-result-sort#dedup` the held-open ones, each translated exactly as `spec` would have. -/
+/-- The items of a finite reading. `kk:t207-hook-result-sort#dedup` gives back the held-open axioms, each
+translated exactly as `spec` would have. -/
 def readings (k : Kore.Definition) : ReadingId → List Item
-  | .setIdemAsWritten => ((droppedAxioms k).filter (·.2 = "kk:t35-set-concat-overlap")).map (axiomItem k ·.1)
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (axiomItem k ·)
   | R => (readingAxioms k R).map (readingItem k R.key)
 
@@ -962,10 +954,7 @@ theorem hookLitAxiom?_silent (d : SymDecl) (ls : List Lit) (h : Sym) (sig : Ctor
 /-! ## The readings, together -/
 
 /-- The sentences of the chosen readings, for the M1 statements' `spec k ∪ readings k`. There is
-no union of all of them: some are alternatives, so a statement names the readings it assumes.
-(`kk:t35-set-concat-overlap#silent-hook` puts back the idem sentence, which `hookSpec`'s SET.concat nilpotence refutes
-at the library Set wherever a concatenation `_Set_(e(E), A)` has a value; `SpecConv.readingsFull`
-retires it.) -/
+no union of all of them: some are alternatives, so a statement names the readings it assumes. -/
 def readingsP (k : Kore.Definition) (Rs : List ReadingId) (Hs : List HookReadingId) :
     Premises KoreAML.Sym := fun φ =>
   (∃ R ∈ Rs, itemsPremises (readings k R) φ) ∨ ∃ H ∈ Hs, hookPremises k H φ
@@ -1027,9 +1016,6 @@ example : (keptAxioms { tdef "SET.concat" with modules := (tdef "SET.concat").mo
     { m with sentences := m.sentences.map fun
       | .hookedSymbol s => .symbol ⟨s.symbol, s.sorts, s.sort, s.attributes⟩
       | x => x } }).map (·.index) = [3, 4] := by decide
-
-/-- `silent-hook` gives back exactly the dropped erratum. -/
-example : (readings (tdef "SET.concat") .setIdemAsWritten).length = 1 := by decide
 
 /-- The constructors' no-confusion items: each with itself, and `a` with `b`. -/
 example : readingAxioms (tdef "SET.concat") .ctorNoConfusion =
@@ -1172,8 +1158,7 @@ the foreign sort's and the Int-element Set's are held open at t207 (7), and no r
 example : (droppedAxioms hdefIdem).map (fun p => (p.1.index, p.2)) =
       [(1, "kk:t35-set-concat-overlap"), (2, "kk:t207-hook-result-sort"), (4, "kk:t207-hook-result-sort"), (5, "kk:t207-hook-result-sort"), (6, "kk:t207-hook-result-sort")] ∧
     (keptAxioms hdefIdem).map (·.index) = [3] ∧
-    (readingAxioms hdefIdem .cellSetDedup).length = 1 ∧
-    (readingAxioms hdefIdem .setIdemAsWritten).length = 1 := by
+    (readingAxioms hdefIdem .cellSetDedup).length = 1 := by
   decide
 
 /-- A SET hook at a cell collection's sort hooked MAP.Map is at no sort at which K's text states it

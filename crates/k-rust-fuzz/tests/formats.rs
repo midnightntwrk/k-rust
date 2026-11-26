@@ -63,8 +63,11 @@ use k_rust_fuzz::report::{REPORT_VERSION, digest_hex};
 /// Version 15 (reading modes): the shape is unchanged; a campaign's runs are strict, so an
 /// out-of-range machine-integer literal is unjudged `halt-open-point` where it was unjudged
 /// `implementation-chosen-value` (`REPORT_VERSION`'s documentation).
+/// Version 16 (undefined ends): the shape is unchanged; a clean undefined step's configuration
+/// is a differential end, compared as a `stuck` one is, where version 15 left it out of the
+/// compared sets (`REPORT_VERSION`'s documentation).
 const REPORT_SHAPE: (u32, &str) = (
-    15,
+    16,
     "d5406d8cabb3c296f088491f66940bdb7a7a7fc22f2831dba4f3890c419c4ec5",
 );
 

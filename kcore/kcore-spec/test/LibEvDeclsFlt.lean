@@ -14,9 +14,7 @@
   - `dividesInt_absent`, `int2BytesNoLen_absent_decl`: INT-COMMON's `dividesInt` (registry symbol
     219) and BYTES-HOOKED's `Int2BytesNoLen` (306) are declared without sort parameters and name no
     symbol of Γ. Each is one of its module's parameter symbols (a function of the library no hook
-    of the registry interprets: `library`'s `params`, not in `hookSigs`); the reading has no
-    parameter symbol (`c.params = []`: no rule or function of the reading applies either), so Γ
-    has neither. The library's equation of `dividesInt` (sentence 274, domains.md 1454) applies
+    of the registry interprets: `library`'s `params`, not in `hookSigs`); the reading’s parameters are the Int and K instances of ite. Γ has neither library symbol. The library's equation of `dividesInt` (sentence 274, domains.md 1454) applies
     it, the one head of the sentence Γ lacks.
   - `rootFloat_absent`: FLOAT's equation of `sqrtFloat` (sentence 380, domains.md 1671) applies
     `rootFloat`, a symbol the text declares without sort parameters and Γ lacks, the one head of the
@@ -135,19 +133,17 @@ def libParamOf (m : String) (f : Sym) : Bool :=
   (library.find? (·.name == m)).any (·.params.any (·.name == f)) && hookSigs.all (·.name != f)
 
 /-- **`dividesInt` is declared and Γ lacks it**: the text declares it once, without sort parameters;
-it is INT-COMMON's parameter symbol 219, which no hook interprets; the reading has no parameter
-symbol, so Γ has no symbol under its name; its equation (274) applies it, the one head of the
+it is INT-COMMON's parameter symbol 219, which no hook interprets; the reading’s parameters are ite instances. Γ has no symbol under its name; its equation (274) applies it, the one head of the
 sentence Γ lacks. -/
 theorem dividesInt_absent :
     (kore.symbolDecls.filter (·.name == dividesIntName)).map (·.params.isEmpty) = [true] ∧
     c.symName 219 = dividesIntName ∧ libParamOf "INT-COMMON" 219 = true ∧
-    c.params = [] ∧ hasSym dividesIntName = false ∧
+    (c.params.map fun k => c.symName k.sig.name) = ["Lblite{Int}", "Lblite{K}"] ∧ hasSym dividesIntName = false ∧
     absentOf U.ax274 = [dividesIntName] := by
   decide +kernel
 
 /-- **`Int2BytesNoLen` is declared and Γ lacks it**: the text declares it once, without sort
-parameters; it is BYTES-HOOKED's parameter symbol 306, which no hook interprets, so Γ (no parameter
-symbol) has no symbol under its name. -/
+parameters; it is BYTES-HOOKED's parameter symbol 306, which no hook interprets, and Γ has no symbol under its name. -/
 theorem int2BytesNoLen_absent_decl :
     (kore.symbolDecls.filter (·.name == "LblInt2BytesNoLen")).map (·.params.isEmpty) = [true] ∧
     c.symName 306 = "LblInt2BytesNoLen" ∧ libParamOf "BYTES-HOOKED" 306 = true ∧

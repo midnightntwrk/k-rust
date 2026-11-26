@@ -454,7 +454,6 @@ pub fn terminal_state(kind: ExecutionTerminalKind) -> Pattern {
             ExecutionTerminalKind::Normal => "Lbldone",
             ExecutionTerminalKind::Stuck => "Lblstuck",
             ExecutionTerminalKind::SemanticCrash => "Lblcrashed",
-            ExecutionTerminalKind::UndefinedStep => "Lblundefined",
         },
         Vec::new(),
     )
@@ -471,15 +470,17 @@ pub fn path(spec: &PathSpec, test_id: &str, path_ordinal: usize) -> PathInput {
             .collect()
     };
     let execution_stop = execution_stop(spec.stop);
+    // An undefined step's pre-step configuration is final, classified as a stuck one is (t02
+    // [ruling.kore] (3)); its state names the stop.
     let execution_terminal = match execution_stop {
-        ExecutionStop::Terminal => Some(ExecutionTerminalKind::Normal),
-        ExecutionStop::Stuck => Some(ExecutionTerminalKind::Stuck),
-        ExecutionStop::UndefinedStep => Some(ExecutionTerminalKind::UndefinedStep),
+        ExecutionStop::Terminal => Some((ExecutionTerminalKind::Normal, None)),
+        ExecutionStop::Stuck => Some((ExecutionTerminalKind::Stuck, None)),
+        ExecutionStop::UndefinedStep => Some((ExecutionTerminalKind::Stuck, Some("Lblundefined"))),
         _ => None,
     }
-    .map(|kind| ExecutionTerminal {
+    .map(|(kind, label)| ExecutionTerminal {
         kind,
-        state: terminal_state(kind),
+        state: label.map_or_else(|| terminal_state(kind), |label| app(label, Vec::new())),
     });
     PathInput {
         test_id: test_id.to_owned(),

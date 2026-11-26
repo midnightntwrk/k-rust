@@ -643,7 +643,8 @@ fixture!(
 
 /// The claim pair (FZ-DIFFEND): a baseline that stops abnormally on `go(0)` and three mutants
 /// whose step on `go(0)` is undefined, without a claim, against a `total` claim and against a
-/// `preserves-definedness` claim.
+/// `preserves-definedness` claim; and a mutant whose step is undefined one step later, from
+/// another configuration than the baseline's stop.
 pub const CLAIMSTEP_PROGRAMS: &[Program] = &[program!("claimstep/go.pgm")];
 fixture!(
     CLAIMSTEP,
@@ -668,6 +669,24 @@ fixture!(
     "claimstep/claimstep-preserves.k",
     "CLAIMSTEP",
     CLAIMSTEP_PROGRAMS
+);
+fixture!(
+    CLAIMSTEP_SHIFTED,
+    "claimstep/claimstep-shifted.k",
+    "CLAIMSTEP",
+    CLAIMSTEP_PROGRAMS
+);
+
+/// A step whose successors depend on `rule-blocks-with-undefined-result` (a rule of priority 40
+/// with an undefined result on `a(0)` beside a rule of priority 50), which a strict run stops
+/// at; and the same step with no rule of a larger number, an undefined step.
+pub const BLOCKS_PROGRAMS: &[Program] = &[program!("blocks/zero.pgm")];
+fixture!(BLOCKS, "blocks/blocks.k", "BLOCKS", BLOCKS_PROGRAMS);
+fixture!(
+    BLOCKS_ALONE,
+    "blocks/blocks-alone.k",
+    "BLOCKS",
+    BLOCKS_PROGRAMS
 );
 
 /// A configuration cell initialized by a function of the program, and a mutant in which that
@@ -1378,7 +1397,7 @@ fixture!(STOP_ONE, "stop/stop-one.k", "STOP", STOP_PROGRAMS);
 /// compiles, converts to a campaign definition on both routes, and assembles every program.
 /// TOY is left out because its syntax module is its main module, where the check expects
 /// `<MAIN>-SYNTAX`; `src/holes/tests.rs` covers it.
-pub static ALL: [&Fixture; 125] = [
+pub static ALL: [&Fixture; 128] = [
     &IMP,
     &UNSIGNED,
     &CHOSEN,
@@ -1432,6 +1451,9 @@ pub static ALL: [&Fixture; 125] = [
     &CLAIMSTEP_PARTIAL,
     &CLAIMSTEP_TOTAL,
     &CLAIMSTEP_PRESERVES,
+    &CLAIMSTEP_SHIFTED,
+    &BLOCKS,
+    &BLOCKS_ALONE,
     &DIAMOND,
     &DIAMOND_PLUS,
     &THREADS,

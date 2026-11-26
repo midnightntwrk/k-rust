@@ -60,7 +60,7 @@ theorem sortOfH (H : HookParams) : (cH H).sortOf = c.sortOf := Semantics.sortOf_
 
 /-! ## `FnHyp` under every H -/
 
-theorem fns_params : c.fns = [] ∧ c.params = [] := by decide +kernel
+theorem fns_params : c.fns = [] ∧ ∀ k ∈ c.params, k.impl.isSome = true := by decide +kernel
 
 theorem term_named : c.rankObligations [] ++ c.decObligationsL = [] := by decide +kernel
 theorem total_named : c.totalObligationsRP [] [] = [] := by decide +kernel

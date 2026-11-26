@@ -10,27 +10,45 @@
 //!
 //! # What an end is
 //!
-//! A run's outcome on a path is either a final configuration or undefinedness. A side's *set of
-//! ends* on an input is the set of final configurations its paths from the initial configuration
-//! reach. A clean, decided `stuck` leaf is one: a reached configuration to which no rule applies
-//! (`docs/compatibility.md`, "Work budget" in "Execution results"), whether the program finished
-//! there (a natural end) or stopped mid-way (an abnormal stop). The natural-end label decides
-//! `miss` against `stuck` for one run's class, not membership in the set. An undefined step
-//! (`trivial`) is no end: its configuration is reached and exists, and the path to it is real,
-//! but it is not stuck, since a rule applies to it and shuts out the lower priorities, and it has
-//! no successor ("Undefined steps in proofs"); the run's outcome there is undefinedness, which is
-//! no configuration (`krun` prints `\bottom`, "Trivial rule results"). That no rule gives the
-//! configuration a defined successor rests on constructors and collections being distinct normal
-//! forms (the step refutes rules by a constructor or collection mismatch), which is the
-//! definition's meaning only when it has data (`CaseResult::definition_data`: its full
-//! critical-pair check reports no finding the campaign's assumed names leave unassumed);
-//! otherwise an equation the evaluator never applies may equate what the step told apart, and a
-//! refuted rule may give a defined end. A clean undefined step of a definition with data is
-//! a decided fact (this path's outcome is undefined) and keeps a side complete, but contributes
-//! no configuration to its set: a mutant whose every path takes an undefined step has the empty
-//! set of ends. Leaving undefinedness out of the compared sets only gives kills up (a mutant that
-//! removes an undefined path and keeps every end is not killed); it never invents one, since an
-//! end outside the other side's set of configurations is outside its set of outcomes too.
+//! A side's *set of ends* on an input is the set of configurations its paths from the initial
+//! configuration reach and leave by no step: its final configurations. A clean, decided `stuck`
+//! leaf is one: a reached configuration to which no rule applies (`docs/compatibility.md`, "Work
+//! budget" in "Execution results"), whether the program finished there (a natural end) or
+//! stopped mid-way (an abnormal stop). The natural-end label decides `miss` against `stuck` for
+//! one run's class, not membership in the set.
+//!
+//! A clean undefined step (`trivial`) is one too, at the configuration before the step (the
+//! leaf's state). A rule applies there and every rule of its priority that applies has a result
+//! with no value ("Undefined steps in proofs"). Each rewrite axiom enters the theory under the
+//! result restriction (`kk:t02-step-successors`, `[ruling.kore]` (3)), with the definedness of
+//! its right side beside its left side (`\rewrites(\and(L, \not(A_p), \ceil(R)), R)`), so where
+//! the result has no value the axiom
+//! asks nothing of the configuration: the configuration exists, and that rule gives it no
+//! successor. The closure, by which a state steps only by a rule whose restricted left side holds
+//! it, then gives it no successor at all, unless a rule of a larger priority number is tried
+//! there. Whether one is, is the parameter `rule-blocks-with-undefined-result`; the campaign's
+//! runs are strict (`exec`'s request), so a step whose successors depend on it halts at that
+//! open point (`halt-open-point`, unjudged, as before) and is no undefined step. An undefined
+//! step the backend reports therefore has no successor under every reading: rewriting goes no
+//! further there, and the path ends at that configuration as it ends at a final configuration
+//! (`kk:t06-final-configuration`), a `stuck` one. This changes what a differential verdict
+//! means, by design (ruling of 2026-11-26): before it, an
+//! undefined step was read as an outcome that is no configuration and left out of the set, so
+//! that a baseline stopping where the mutant's step is undefined (a dropped guard on a division)
+//! was a removed end, although the two configurations are one and both have no successor, and
+//! two undefined steps at different configurations agreed.
+//!
+//! So a clean undefined step's configuration is compared as an end exactly as a `stuck` one is
+//! ([`LeafReport::is_compared_end`]): it must be decided, exist and be data in both definitions,
+//! and an undefined step and a `stuck` leaf at the same configuration are the same element of a
+//! set, so neither a kill nor the comparison tells them apart. A leaf that is undecided (its
+//! state keeps a constraint, such as the condition under which the step is undefined, or a
+//! variable) is not clean, so a symbolic undefined step never contributes its term, which
+//! holds instances on which the step may be defined: only ground pre-step configurations, at
+//! which the step is undefined, enter a set. That no rule gives the configuration a successor
+//! rests on constructors and collections being distinct normal forms, as a `stuck` leaf's "no
+//! rule applies" does; in a definition without data (`CaseResult::definition_data`) no term is
+//! data, so neither end can kill there.
 //!
 //! Under the campaign's stop ([`crate::CaseStop`]) both sides run the truncated system, and a
 //! `cut-point` or `terminal` leaf at the stop is a final configuration of it
@@ -44,10 +62,10 @@
 //!
 //! An *added end* claims that the mutant reaches, on this input, a final configuration that the
 //! baseline does not reach on any path. The baseline's set of ends is known only when its
-//! all-paths run is complete: every leaf is a clean `stuck` leaf or a clean undefined step. A
+//! all-paths run is complete: every leaf is a clean end, a clean undefined step among them. A
 //! bound, a stop, an undecided or unsupported leaf leaves paths unexplored, and an end outside a
 //! partial set proves nothing; such a case is `baseline-incomplete`, never a miss. The mutant's
-//! end must be a clean, decided `stuck` leaf whose internalized term is data
+//! end must be a clean, decided `stuck` leaf or undefined step whose internalized term is data
 //! (`k_rust_backend::data_term`): built from free constructors, injections, domain values,
 //! well-formed collections and irreducible applications of overload heads, so that it denotes
 //! itself and syntactic inequality is inequality of values (condition 4); the baseline's ends
@@ -60,7 +78,7 @@
 //! implementation-chosen value on either side would make the comparison depend on a choice
 //! k-rust made, not on the definitions; a contradicted claim (a `total` or
 //! `preserves-definedness` attribute the run refuted) makes that side's theory inconsistent on
-//! this input, so neither its ends nor its undefined steps are facts of the definition. Either
+//! this input, so none of its ends, undefined steps included, is a fact of the definition. Either
 //! mark anywhere on a side's result (a leaf, or the result's lists, which hold the marks of
 //! arrivals a state-set merge absorbed) makes it no evidence: an incomplete baseline, or an
 //! `unsupported` case for the mutant.
@@ -100,7 +118,8 @@
 //! encoding of a rule's `!` variables (`docs/compatibility.md`, "Compiler-resolved fresh
 //! constants"): it holds the first value not yet minted, so that no later step mints a value
 //! minted before. The author does not declare it, and at a final configuration, from which no
-//! step follows, it constrains nothing; how many values a run minted shows only through the
+//! step follows (an undefined step's configuration included), it constrains nothing; how many
+//! values a run minted shows only through the
 //! cells the minted values reach, which are compared. A witness keeps the full configurations
 //! (`final-configurations`), counter included.
 //!
@@ -376,10 +395,10 @@ fn strip_positions(value: &mut serde_json::Value) {
 /// mutant's result was run in. A case is a hit by an *added end* if and only if:
 /// 1. the baseline run with all paths is complete: every leaf is a clean `stuck` leaf or a clean
 ///    undefined step, with no bound, stop, timeout, unknown or unsupported leaf; its set of ends
-///    holds the `stuck` leaves' configurations only (an undefined step's outcome is no
-///    configuration);
-/// 2. the mutant leaf is a clean, decided `stuck` leaf: a final configuration of the mutant,
-///    natural end or abnormal stop alike (under `run_to_completion`, a natural end only);
+///    holds the configurations of both (the module documentation, "What an end is");
+/// 2. the mutant leaf is a clean, decided `stuck` leaf or undefined step: a final configuration
+///    of the mutant, natural end or abnormal stop alike (under `run_to_completion`, a natural
+///    end only);
 /// 3. neither side is no evidence: no implementation-chosen value mark and no contradicted
 ///    claim on a leaf or off every leaf;
 /// 4. the mutant leaf's internalized configuration is data in the mutant
@@ -392,18 +411,22 @@ fn strip_positions(value: &mut serde_json::Value) {
 ///    mutant's configuration, so a syntactic difference from it proves nothing.
 ///
 /// With `paths` all-paths a case is also a hit by a *removed end* if conditions 1 and 3 hold, the
-/// mutant's run is complete in the sense of condition 1 (its set of ends may be empty, when every
-/// path takes an undefined step) with every end data, and some baseline end (a
-/// clean `stuck` leaf, a natural end under `run_to_completion`) whose configuration is data is not
-/// in the mutant's set. The mutant's ends must be data too: a mutant end such as an unevaluated
-/// application of a total function may denote the baseline's end, so its syntactic difference
-/// proves nothing.
+/// mutant's run is complete in the sense of condition 1 with every end data, and some baseline
+/// end (a clean `stuck` leaf or undefined step, a natural end under `run_to_completion`) whose
+/// configuration is data is not in the mutant's set. The mutant's ends must be data too: a
+/// mutant end such as an unevaluated application of a total function may denote the baseline's
+/// end, so its syntactic difference proves nothing.
+///
+/// The leaves are classed for the pair with every clean undefined step read as the `stuck` leaf
+/// of its configuration ([`undefined_steps_as_ends`]), so that the pair's class, like its kill,
+/// does not tell an undefined step from a stop at the same configuration.
 ///
 /// A mutant whose initial state has no instance ([`no_instance`]: only `vacuous` leaves at
 /// depth 0) has the empty set of ends, in either path mode, since it has no path: a complete
 /// baseline's data ends are then removed ends, under the conditions above (FZ-ENGINE-R4, final
-/// review S1); with none, the case is `undefined`, as for a mutant whose every path takes an
-/// undefined step. A mutant that answers an `Err` refusing the state, or no leaf, is the
+/// review S1). With none (under `run_to_completion`, every baseline end a decided abnormal
+/// stop), the case is `undefined`: the mutant gives the input no configuration at all, which is
+/// the one undefinedness the pair can still show. A mutant that answers an `Err` refusing the state, or no leaf, is the
 /// caller's to class (`unsupported`, `mutant-refused-state`, [`mutant_refused`]): it is not
 /// judged here.
 ///
@@ -501,7 +524,13 @@ pub(crate) fn judge_pair_explained(
     };
     let killing_leaf = added.kills.iter().position(|&kills| kills);
     let removed_end = removed.kills.iter().position(|&kills| kills);
-    let (class, reason) = exec::classify_explained(mutant, &added.kills, run_to_completion)?;
+    // A killing undefined step is a hit as a killing `stuck` leaf is, and one that kills nothing
+    // contributes the class a stop at its configuration would.
+    let (class, reason) = exec::classify_explained(
+        &undefined_steps_as_ends(mutant),
+        &added.kills,
+        run_to_completion,
+    )?;
     if (killing_leaf.is_some() || removed_end.is_some()) && no_evidence(mutant) {
         // Not `kill-on-chosen-value` alone: `no_evidence` also holds for a contradicted claim,
         // whose remedy is not about map or set order.
@@ -537,15 +566,17 @@ pub(crate) fn judge_pair_explained(
         ));
     }
     if absent {
-        // The mutant's set is empty and no baseline end is removed: every baseline path takes an
-        // undefined step, or, under `run_to_completion`, some stops abnormally (a decided
-        // abnormal stop is no kill there, `Verdicts::outside`). A mutant with no run is the
-        // limit of one whose every path takes an undefined step, one step earlier, and that
-        // mutant's class is `undefined`; under `run_to_completion` the pair's class (the
-        // mutant's) must also report that the sides disagree where the baseline stopped, which
-        // `miss` would hide. So the case is `undefined`, which is no hit. When the absence
-        // itself is not decided (it rests on a mark, a diagnostic, a solver `unknown` or another
-        // fact `complete_ends` refuses), nothing is shown either way.
+        // The mutant's set is empty and no baseline end is removed: under `run_to_completion`
+        // every baseline end, a `stuck` leaf or an undefined step, is a decided abnormal stop,
+        // which is no kill there (`Verdicts::outside`); without it every complete baseline has
+        // an end, which kills or is undecided above. The pair's class (the mutant's) must still
+        // report that the sides disagree where the baseline stopped, which `miss` would hide,
+        // and the mutant gives the input no configuration at all: its initial state is
+        // undefined on the input. So the case is `undefined`, which is no hit; this is the one
+        // place the pair's class is `undefined`, since an undefined step is an end
+        // ([`undefined_steps_as_ends`]). When the absence itself is not decided (it rests on a
+        // mark, a diagnostic, a solver `unknown` or another fact `complete_ends` refuses),
+        // nothing is shown either way.
         return Ok(if mutant_set.is_some() {
             (DifferentialJudgement::class(OutcomeClass::Undefined), None)
         } else {
@@ -562,7 +593,7 @@ pub(crate) fn judge_pair_explained(
 /// without an `Err`, and it has leaves, each `vacuous` at depth 0, the initial state's
 /// constraint shown unsatisfiable. (A result with no leaf shows nothing, and is classed as a
 /// refusal.) Such a definition gives the input no run and no end: its set
-/// of ends is empty, as for a run whose every path takes an undefined step, one step earlier.
+/// of ends is empty, since no configuration of it is reached at all.
 /// The baseline's absence makes a case `rejected` (the input is no state of the baseline, so
 /// there is nothing to compare); the mutant's leaves the baseline's ends to be removed ends.
 pub(crate) fn no_instance(result: &CaseResult) -> bool {
@@ -616,10 +647,10 @@ fn no_evidence(result: &CaseResult) -> bool {
 /// end that could kill (under `run_to_completion`, no natural end: an abnormal stop cannot kill
 /// there, so it does not stand in for the re-run), and some baseline end that could be a removed
 /// end (data, and a natural end under
-/// `run_to_completion`) is not among the ends the one path reached. The case of TRIAL2's B-T1 is
-/// one: the baseline stops where the mutant's one path takes an undefined step, whose outcome is
-/// no end. A deterministic definition reaches its one end on its one path, so the re-run happens
-/// only where the one path ends in an undefined step or at another end than the baseline's.
+/// `run_to_completion`) is not among the ends the one path reached. An undefined step is an end
+/// on either side ([`LeafReport::is_compared_end`]). A deterministic definition reaches its one
+/// end on its one path, so the re-run happens only where the one path ends at another end than
+/// the baseline's, which, without `run_to_completion`, is an added end already.
 pub(crate) fn needs_all_paths(
     baseline: &CaseResult,
     one_path: &CaseResult,
@@ -632,13 +663,13 @@ pub(crate) fn needs_all_paths(
     // Under `run_to_completion` only a natural end can be an added end (`Verdicts::outside`), so
     // an abnormal stop outside the baseline's set does not stand in for the re-run.
     let adds_none = one_path.leaves.iter().all(|leaf| {
-        !leaf.is_end()
+        !leaf.is_compared_end()
             || (run_to_completion && !leaf.natural_end)
             || baseline_set.contains(&*counter_erased(&leaf.state))
     });
     adds_none
         && baseline.leaves.iter().any(|leaf| {
-            leaf.is_end()
+            leaf.is_compared_end()
                 && leaf.data_end == Some(true)
                 && (!run_to_completion || leaf.natural_end)
                 && !reached.contains(&*counter_erased(&leaf.state))
@@ -652,16 +683,15 @@ pub(crate) fn needs_all_paths(
 /// SMT unknown or run allowance refusal, is inside the determinism contract (no stack stop in
 /// its definition's load either, [`CaseResult::determinism_breaks`]), noted no
 /// implementation-chosen value or contradicted claim that no leaf carries
-/// ([`CaseResult::run_facts_off_leaves`]), and every leaf is a clean `stuck` leaf or an
-/// undefined step (`trivial`) whose only unclean reason is its halt (a decided, ceil-free
-/// configuration with no diagnostic, so that the step's undefinedness is decided, not resting
-/// on a mark or a refuted claim) in a definition with data ([`CaseResult::definition_data`], the
-/// module documentation, "What an end is"). The set holds the `stuck` leaves' configurations only, each
-/// with its `<generatedCounter>` content erased ([`counter_erased`]; the module documentation,
-/// "Comparison"): an undefined step's leaf holds a configuration that is not stuck and has no
-/// successor, and the path's outcome there is undefinedness, no configuration (the module
-/// documentation, "What an end is"). Load records are facts
-/// about the definition and do not make a run incomplete (T-5).
+/// ([`CaseResult::run_facts_off_leaves`]), and every leaf is a clean end
+/// ([`LeafReport::is_clean_compared_end`]): a clean `stuck` leaf, a clean leaf at the campaign's
+/// stop, or an undefined step (`trivial`) unclean for nothing but its halt (a decided, ceil-free
+/// configuration, so that the step's undefinedness is decided, not resting on a mark, a refuted
+/// claim or a condition its leaf keeps). The set holds every leaf's configuration, an undefined
+/// step's as a `stuck` leaf's (the module documentation, "What an end is"), each with its
+/// `<generatedCounter>` content erased ([`counter_erased`]; the module documentation,
+/// "Comparison"). Load records are facts about the definition and do not make a run incomplete
+/// (T-5).
 ///
 /// Why the off-leaf facts matter (review B1): an unmarked leaf exists in every model of the
 /// definition, but work that read an open value and vanished (an undefined candidate beside a
@@ -685,12 +715,11 @@ fn complete_ends(result: &CaseResult) -> Option<BTreeSet<Cow<'_, KorePattern>>> 
         && !result.leaves.is_empty();
     // An initial state shown to have no instance ([`no_instance`]) is a complete run with no end
     // when that is decided ([`decided_absence`]).
-    let has_data = result.definition_data == Some(true);
     let complete = |leaf: &LeafReport| {
         if absent {
             decided_absence(leaf)
         } else {
-            complete_leaf(leaf, has_data)
+            leaf.is_clean_compared_end()
         }
     };
     if !run_clean || !result.leaves.iter().all(complete) {
@@ -700,10 +729,30 @@ fn complete_ends(result: &CaseResult) -> Option<BTreeSet<Cow<'_, KorePattern>>> 
         result
             .leaves
             .iter()
-            .filter(|leaf| leaf.is_end())
+            .filter(|leaf| leaf.is_compared_end())
             .map(|leaf| counter_erased(&leaf.state))
             .collect(),
     )
+}
+
+/// `result` with every clean undefined step ([`LeafReport::is_clean_compared_end`]) read as the
+/// `stuck` leaf of its configuration, for the pair's class: an undefined step is an end of the
+/// differential, so its class, natural end or abnormal stop, hit or not, is that of a stop at
+/// the same configuration. Borrowed when no leaf is one.
+fn undefined_steps_as_ends(result: &CaseResult) -> Cow<'_, CaseResult> {
+    let restated = |leaf: &LeafReport| leaf.is_undefined_step() && leaf.is_clean_compared_end();
+    if !result.leaves.iter().any(restated) {
+        return Cow::Borrowed(result);
+    }
+    let mut ends = result.clone();
+    for leaf in &mut ends.leaves {
+        if restated(leaf) {
+            leaf.halt = HaltReasonOutput::Stuck;
+            leaf.halt_cause = None;
+            leaf.unclean.retain(|reason| *reason != UncleanReason::Halt);
+        }
+    }
+    Cow::Owned(ends)
 }
 
 /// Whether `leaf`, a `vacuous` leaf at depth 0 of a result whose initial state has no instance
@@ -721,35 +770,15 @@ fn decided_absence(leaf: &LeafReport) -> bool {
             .all(|reason| *reason == UncleanReason::Halt)
 }
 
-/// Whether a leaf may be part of a complete run (condition 1): a clean end (`stuck`, or at the
-/// campaign's stop) or a clean undefined step (no end) of a definition with data (`has_data`,
-/// [`CaseResult::definition_data`]; the module documentation, "What an end is").
-fn complete_leaf(leaf: &LeafReport, has_data: bool) -> bool {
-    if leaf.stop_end {
-        return leaf.is_clean();
-    }
-    match leaf.halt {
-        HaltReasonOutput::Stuck => leaf.is_clean(),
-        HaltReasonOutput::Trivial => {
-            has_data
-                && leaf
-                    .unclean
-                    .iter()
-                    .all(|reason| *reason == UncleanReason::Halt)
-        }
-        _ => false,
-    }
-}
-
 /// What one side's leaves show against the other side's complete set of ends.
 #[derive(Debug, Eq, PartialEq)]
 struct Verdicts {
-    /// `kills[i]`: leaf `i` is a clean `stuck` leaf (condition 2) whose configuration is
-    /// data (condition 4) and not in the other side's set (condition 5).
+    /// `kills[i]`: leaf `i` is a clean `stuck` leaf or undefined step (condition 2) whose
+    /// configuration is data (condition 4) and not in the other side's set (condition 5).
     kills: Vec<bool>,
     /// Some end outside the other side's set could not be judged: a clean end that is not
-    /// data, a `stuck` leaf that is not clean, or, under `run_to_completion`, a
-    /// clean `stuck` leaf whose natural end is undecided. The reason of the first such end
+    /// data, an end that is not clean, or, under `run_to_completion`, a
+    /// clean end whose natural end is undecided. The reason of the first such end
     /// found, or that the other side's set holds an end that is not data.
     undecided: Option<UnjudgedReason>,
 }
@@ -769,14 +798,16 @@ impl Verdicts {
     ///
     /// A kill needs data on both sides (conditions 4 and 5, decision D15): when some end of
     /// `others` is not data, an end that `others_set` lacks syntactically may still
-    /// be one the other side reaches, so every would-be kill is undecided instead. Only the
-    /// ends of `others` count: the outcome of its undefined steps is no configuration.
+    /// be one the other side reaches, so every would-be kill is undecided instead. The ends of
+    /// `others` are its compared ends, undefined steps included.
     ///
     /// Every clean, decided `stuck` leaf is an end, a natural end or an abnormal stop alike: in
     /// both, no rule applies, so the configuration is final in that definition's transition
-    /// system, and set exclusion is about final configurations. Under `run_to_completion` the
-    /// author asked that a kill also end the program, so only a natural end kills, and a leaf
-    /// whose natural end is undecided is undecided.
+    /// system, and set exclusion is about final configurations. A clean undefined step is one
+    /// too, read exactly so: its configuration has no successor (the module documentation,
+    /// "What an end is"). Under `run_to_completion` the author asked that a kill also end the
+    /// program, so only a natural end kills, and a leaf whose natural end is undecided is
+    /// undecided.
     fn outside(
         side: &CaseResult,
         others: &CaseResult,
@@ -786,13 +817,12 @@ impl Verdicts {
     ) -> Result<Self, EngineDefect> {
         let mut verdicts = Self::none(side);
         for (index, leaf) in side.leaves.iter().enumerate() {
-            // Only an end (a stuck leaf, or one at the campaign's stop) may be a kill; an
-            // undefined step's outcome is no end, and a bound or another stop is classed by
-            // `exec::classify`.
-            if !leaf.is_end() || others_set.contains(&*counter_erased(&leaf.state)) {
+            // Only an end (a stuck leaf, an undefined step, or a leaf at the campaign's stop) may
+            // be a kill; a bound or another stop is classed by `exec::classify`.
+            if !leaf.is_compared_end() || others_set.contains(&*counter_erased(&leaf.state)) {
                 continue;
             }
-            if !leaf.is_clean() {
+            if !leaf.is_clean_compared_end() {
                 let reason = reasons::beyond_halt(leaf).unwrap_or(UnjudgedReason::EngineDefect);
                 verdicts.undecided.get_or_insert(reason);
                 continue;
@@ -833,7 +863,7 @@ impl Verdicts {
         let not_data_other = others
             .leaves
             .iter()
-            .filter(|leaf| leaf.is_end() && leaf.data_end != Some(true))
+            .filter(|leaf| leaf.is_compared_end() && leaf.data_end != Some(true))
             .map(|leaf| not_data(other_role, leaf))
             .min();
         if let Some(reason) = not_data_other
@@ -1034,7 +1064,7 @@ mod tests {
     // ---- condition 1: completeness
 
     #[test]
-    fn complete_baseline_holds_its_stuck_ends_and_not_its_undefined_steps() {
+    fn complete_baseline_holds_its_stuck_ends_and_its_undefined_steps() {
         let undefined = config(7, 0);
         let baseline = result(vec![
             natural(config(3, 0), None),
@@ -1047,19 +1077,18 @@ mod tests {
             leaf(HaltReasonOutput::Stuck, config(9, 0), Vec::new()),
         ]);
         let ends = complete_ends(&baseline).expect("complete");
-        assert_eq!(ends.len(), 2);
-        // An undefined step's configuration is not stuck, and its outcome is no configuration.
-        assert!(!ends.contains(&undefined));
-        // Every path an undefined step: complete, with no end.
+        assert_eq!(ends.len(), 3);
+        // An undefined step's configuration exists and has no successor: an end.
+        assert!(ends.contains(&undefined));
+        // Every path an undefined step: complete, with those configurations as its ends.
         let all_undefined = result(vec![leaf(
             HaltReasonOutput::Trivial,
-            undefined,
+            undefined.clone(),
             vec![UncleanReason::Halt],
         )]);
-        assert_eq!(
-            complete_ends(&all_undefined).map(|ends| ends.len()),
-            Some(0)
-        );
+        let ends = complete_ends(&all_undefined).expect("complete");
+        assert_eq!(ends.len(), 1);
+        assert!(ends.contains(&undefined));
     }
 
     #[test]
@@ -1384,7 +1413,10 @@ mod tests {
     #[test]
     fn a_clean_undefined_step_keeps_a_side_complete_and_the_reasons_agree() {
         // `reasons::incomplete` names a reason exactly when `complete_ends` refuses the side.
-        let trivial = |unclean| leaf(HaltReasonOutput::Trivial, config(6, 0), unclean);
+        let trivial = |unclean| LeafReport {
+            data_end: Some(true),
+            ..leaf(HaltReasonOutput::Trivial, config(6, 0), unclean)
+        };
         let sides = [
             result(vec![trivial(vec![UncleanReason::Halt])]),
             result(vec![
@@ -1430,8 +1462,8 @@ mod tests {
                 assert!(complete_ends(side).is_some(), "{side:?}");
             }
         }
-        // A baseline whose one path is a clean undefined step is complete with the empty set:
-        // any mutant end is added.
+        // A baseline whose one path is a clean undefined step is complete, its set holding that
+        // step's configuration: a mutant end elsewhere is added.
         let baseline = &sides[0];
         let mutant = result(vec![natural(config(5, 0), Some(true))]);
         assert_eq!(
@@ -1446,61 +1478,65 @@ mod tests {
                 Some(UnjudgedReason::WorkBound)
             )
         );
-        // An all-paths mutant whose every path takes a clean undefined step removes every
-        // baseline end: a kill, with no reason.
+        // An all-paths mutant whose every path takes a clean undefined step at 6 removes every
+        // baseline end (and adds 6): a kill, with no reason.
         assert_eq!(
             explained(&coin_baseline(), &sides[0], PathMode::AllPaths),
             (OutcomeClass::Hit, None)
         );
     }
 
-    /// kink27 FUZZ-DIFF-UNDEF-NODATA: a clean undefined step keeps a side complete only in a
-    /// definition with data. Its claim that no rule gives its configuration a defined successor
-    /// rests on constructors and collections being distinct normal forms, which is the meaning of
-    /// a definition without data (`CaseResult::definition_data`) only if it has data, so such a
-    /// side does not show its set of ends: an added end is no kill against such a baseline, and a
-    /// removed end none against such a mutant.
+    /// In a definition without data (`CaseResult::definition_data`) no term is data
+    /// (`k_rust_backend::data_term`: `is_data` is false wherever the full check reports a
+    /// finding), so an undefined step's configuration there is an end that is not data, as a
+    /// `stuck` leaf's is: the side is complete, and every would-be kill against it, or by it, is
+    /// undecided with the not-data reason, exactly as for a stop at the same configuration. Its
+    /// claim that no rule gives the configuration a successor rests on constructors and
+    /// collections being distinct normal forms, as a stop's "no rule applies" does, so no kill
+    /// may rest on it there, and none does.
     #[test]
-    fn a_clean_undefined_step_of_a_definition_without_data_leaves_a_side_incomplete() {
+    fn an_undefined_step_of_a_definition_without_data_is_an_end_that_is_not_data() {
         let mutant = result(vec![natural(config(5, 0), Some(true))]);
         for definition_data in [Some(false), None] {
             let side = |leaves| CaseResult {
                 definition_data,
                 ..result(leaves)
             };
-            for leaves in [
-                vec![undefined(config(6, 0))],
-                vec![natural(config(3, 0), Some(true)), undefined(config(6, 0))],
+            let no_data = |leaf: LeafReport| LeafReport {
+                data_end: Some(false),
+                ..leaf
+            };
+            for at_six in [
+                no_data(undefined(config(6, 0))),
+                no_data(abnormal(config(6, 0), Some(false))),
             ] {
-                let side = side(leaves);
-                assert!(complete_ends(&side).is_none(), "{side:?}");
+                for leaves in [
+                    vec![at_six.clone()],
+                    vec![no_data(natural(config(3, 0), None)), at_six.clone()],
+                ] {
+                    let side = side(leaves);
+                    assert!(complete_ends(&side).is_some(), "{side:?}");
+                    assert_eq!(reasons::incomplete(&side), None, "{side:?}");
+                    assert_eq!(
+                        explained(&side, &mutant, PathMode::OnePath),
+                        (
+                            OutcomeClass::Unsupported,
+                            Some(UnjudgedReason::BaselineEndNotData)
+                        ),
+                        "{side:?}"
+                    );
+                }
+                let all_at_six = side(vec![at_six]);
                 assert_eq!(
-                    reasons::incomplete(&side),
-                    Some(UnjudgedReason::DefinitionNotConfluent),
-                    "{side:?}"
-                );
-                assert_eq!(
-                    explained(&side, &mutant, PathMode::OnePath),
+                    explained(&coin_baseline(), &all_at_six, PathMode::AllPaths),
                     (
-                        OutcomeClass::BaselineIncomplete,
-                        Some(UnjudgedReason::DefinitionNotConfluent)
+                        OutcomeClass::Unsupported,
+                        Some(UnjudgedReason::MutantEndNotData)
                     ),
-                    "{side:?}"
+                    "{definition_data:?}"
                 );
             }
-            let all_undefined = side(vec![undefined(config(6, 0))]);
-            assert_ne!(
-                explained(&coin_baseline(), &all_undefined, PathMode::AllPaths).0,
-                OutcomeClass::Hit,
-                "{definition_data:?}"
-            );
         }
-        // A side of ends alone does not read it: each end carries its own data judgement.
-        let ends = CaseResult {
-            definition_data: Some(false),
-            ..result(vec![natural(config(3, 0), Some(true))])
-        };
-        assert!(complete_ends(&ends).is_some());
     }
 
     // ---- conditions 2, 4, 5 per mutant leaf
@@ -1579,9 +1615,13 @@ mod tests {
         }
     }
 
-    /// A clean undefined step from `state`.
+    /// A clean undefined step from `state`, which is data, as the differential plan judges every
+    /// decided end.
     fn undefined(state: KorePattern) -> LeafReport {
-        leaf(HaltReasonOutput::Trivial, state, vec![UncleanReason::Halt])
+        LeafReport {
+            data_end: Some(true),
+            ..leaf(HaltReasonOutput::Trivial, state, vec![UncleanReason::Halt])
+        }
     }
 
     #[test]
@@ -1626,13 +1666,10 @@ mod tests {
     }
 
     #[test]
-    fn an_undefined_step_or_a_bound_outside_the_set_does_not_kill() {
+    fn a_bound_outside_the_set_does_not_kill_and_an_undefined_step_does() {
+        // A depth bound's state is no final configuration; an undefined step's is.
         let mutant = result(vec![
-            leaf(
-                HaltReasonOutput::Trivial,
-                config(6, 0),
-                vec![UncleanReason::Halt],
-            ),
+            undefined(config(6, 0)),
             leaf(
                 HaltReasonOutput::DepthBound,
                 config(7, 0),
@@ -1642,7 +1679,7 @@ mod tests {
         assert_eq!(
             added(&coin_baseline(), &mutant),
             Verdicts {
-                kills: vec![false, false],
+                kills: vec![true, false],
                 undecided: None,
             }
         );
@@ -1948,7 +1985,7 @@ mod tests {
     }
 
     #[test]
-    fn a_removed_abnormal_stop_is_a_hit_and_a_baseline_undefined_step_is_no_end() {
+    fn a_removed_abnormal_stop_is_a_hit_and_a_baseline_undefined_step_is_an_end() {
         let baseline = result(vec![
             abnormal(config(3, 0), Some(true)),
             undefined(config(5, 0)),
@@ -1959,52 +1996,210 @@ mod tests {
             judge(&baseline, &mutant, PathMode::AllPaths),
             hit(None, Some(0))
         );
-        // Without the abnormal stop nothing is removed: the undefined step reached no end.
+        // Without the abnormal stop the undefined step's configuration 5 is removed.
         let baseline = result(vec![
             undefined(config(5, 0)),
             natural(config(4, 0), Some(true)),
         ]);
         assert_eq!(
             judge(&baseline, &mutant, PathMode::AllPaths),
-            DifferentialJudgement::class(OutcomeClass::Miss)
+            hit(None, Some(0))
         );
     }
 
-    // ---- undefined steps (FZ-DIFFEND, TRIAL2 B-T1)
+    // ---- undefined steps are ends (ruling of 2026-11-26; FZ-DIFFEND, TRIAL2 B-T1)
 
+    /// Point 1: an undefined step's configuration, the one before the step, is an end, compared
+    /// with the other side's ends as data. TRIAL2's B-T1 (the baseline stops at S, the mutant's
+    /// only path takes an undefined step from S) is no kill: both sides end at S, with no
+    /// successor. From another configuration it kills, by an added end in either mode and a
+    /// removed end on all paths.
     #[test]
-    fn a_mutant_whose_every_path_is_undefined_removes_every_baseline_end() {
-        // B-T1: the baseline stops at S (here the end 3); the mutant's only path takes an
-        // undefined step, from S itself or elsewhere. Its complete set of ends is empty.
+    fn an_undefined_end_kills_exactly_where_it_differs_from_the_other_side_s_ends() {
         let baseline = result(vec![abnormal(config(3, 0), Some(true))]);
-        for from in [config(3, 0), config(8, 0)] {
-            let mutant = result(vec![undefined(from)]);
+        let same = result(vec![undefined(config(3, 0))]);
+        for paths in BOTH_MODES {
             assert_eq!(
-                judge(&baseline, &mutant, PathMode::AllPaths),
-                hit(None, Some(0))
+                explained(&baseline, &same, paths),
+                (OutcomeClass::Stuck, None),
+                "{paths:?}"
             );
-            // One path establishes no set: the one-path judgement is the mutant's class, and
-            // the engine re-runs the mutant on all paths (`needs_all_paths`).
+        }
+        // The one path reached the baseline's only end: nothing to re-run.
+        assert!(!needs_all_paths(&baseline, &same, false));
+        let other = result(vec![undefined(config(8, 0))]);
+        assert_eq!(
+            judge(&baseline, &other, PathMode::AllPaths),
+            hit(Some(0), Some(0))
+        );
+        assert_eq!(
+            judge(&baseline, &other, PathMode::OnePath),
+            hit(Some(0), None)
+        );
+        // Under run-to-completion an abnormal stop kills nothing, an undefined step's as a
+        // `stuck` leaf's.
+        assert_eq!(
+            explained_rtc(&baseline, &other, PathMode::AllPaths, true),
+            (OutcomeClass::Stuck, None)
+        );
+        // An undefined step that is no data in the mutant is undecided, as a stop is.
+        let not_data = result(vec![LeafReport {
+            data_end: Some(false),
+            ..undefined(config(8, 0))
+        }]);
+        assert_eq!(
+            explained(&baseline, &not_data, PathMode::OnePath),
+            (
+                OutcomeClass::Unsupported,
+                Some(UnjudgedReason::MutantEndNotData)
+            )
+        );
+    }
+
+    /// Point 2: an undefined step and a `stuck` leaf at one configuration are indistinguishable
+    /// in the differential. On either side, in either mode, with or without run-to-completion,
+    /// with the configuration a natural end, not one or with its natural end undecided, and with
+    /// or without a run fact off the leaves, replacing one by the other changes neither the
+    /// judgement (kill or not, its kind and leaf, the class) nor its reason, nor the set of ends,
+    /// nor whether the one-path mode re-runs the mutant.
+    #[test]
+    fn an_undefined_step_and_a_stop_at_one_configuration_are_indistinguishable() {
+        // `natural_end`: 0 not a natural end, 1 a natural end, 2 its natural end undecided.
+        let at = |undefined_step: bool, out: i64, natural_end: u8| {
+            let mut leaf = if undefined_step {
+                undefined(config(out, 0))
+            } else {
+                abnormal(config(out, 0), Some(true))
+            };
+            leaf.natural_end = natural_end == 1;
+            if natural_end == 2 {
+                leaf.unclean.push(UncleanReason::NaturalEndUndecided);
+            }
+            leaf
+        };
+        let sides = |undefined_step: bool, natural_end: u8| {
+            let off_leaves = CaseResult {
+                run_facts_off_leaves: true,
+                ..result(vec![at(undefined_step, 3, natural_end)])
+            };
+            [
+                result(vec![at(undefined_step, 3, natural_end)]),
+                result(vec![at(undefined_step, 8, natural_end)]),
+                result(vec![
+                    natural(config(4, 0), Some(true)),
+                    at(undefined_step, 3, natural_end),
+                ]),
+                off_leaves,
+            ]
+        };
+        let others = [
+            coin_baseline(),
+            result(vec![abnormal(config(3, 0), Some(true))]),
+            result(vec![natural(config(8, 0), Some(true))]),
+        ];
+        for natural_end in [0, 1, 2] {
+            for (undefined_side, stuck_side) in sides(true, natural_end)
+                .iter()
+                .zip(&sides(false, natural_end))
+            {
+                assert_eq!(
+                    complete_ends(undefined_side),
+                    complete_ends(stuck_side),
+                    "the set of ends"
+                );
+                for other in &others {
+                    for paths in BOTH_MODES {
+                        for run_to_completion in [false, true] {
+                            let judged = |baseline, mutant| {
+                                judge_pair_explained(baseline, mutant, paths, run_to_completion)
+                                    .expect("no engine defect")
+                            };
+                            for ((baseline, mutant), (stuck_baseline, stuck_mutant)) in [
+                                ((other, undefined_side), (other, stuck_side)),
+                                ((undefined_side, other), (stuck_side, other)),
+                            ] {
+                                assert_eq!(
+                                    judged(baseline, mutant),
+                                    judged(stuck_baseline, stuck_mutant),
+                                    "{paths:?} {run_to_completion} {natural_end}: \
+                                     {baseline:?} against {mutant:?}"
+                                );
+                                assert_eq!(
+                                    needs_all_paths(baseline, mutant, run_to_completion),
+                                    needs_all_paths(
+                                        stuck_baseline,
+                                        stuck_mutant,
+                                        run_to_completion
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Point 3: an undefined step whose leaf keeps a constraint (the condition under which the
+    /// step is undefined) or a variable is undecided, so its term, which holds instances on
+    /// which the step may be defined, never enters a set of ends: the baseline is incomplete
+    /// (`undecided-state`) and the mutant's would-be end is undecided, whatever its term equals.
+    /// Only a ground pre-step configuration counts.
+    #[test]
+    fn a_symbolic_undefined_step_counts_only_its_undefined_instances() {
+        let symbolic = |out| LeafReport {
+            data_end: None,
+            ..leaf(
+                HaltReasonOutput::Trivial,
+                config(out, 0),
+                vec![UncleanReason::Halt, UncleanReason::Undecided],
+            )
+        };
+        for out in [3, 8] {
+            let side = result(vec![symbolic(out)]);
+            assert!(complete_ends(&side).is_none());
             assert_eq!(
-                judge(&baseline, &mutant, PathMode::OnePath),
-                DifferentialJudgement::class(OutcomeClass::Undefined)
+                reasons::incomplete(&side),
+                Some(UnjudgedReason::UndecidedState)
             );
-            assert!(needs_all_paths(&baseline, &mutant, false));
+            let baseline = result(vec![abnormal(config(3, 0), Some(true))]);
+            for paths in BOTH_MODES {
+                assert_eq!(
+                    explained(&side, &baseline, paths),
+                    (
+                        OutcomeClass::BaselineIncomplete,
+                        Some(UnjudgedReason::UndecidedState)
+                    )
+                );
+                assert_eq!(
+                    explained(&baseline, &side, paths),
+                    (
+                        OutcomeClass::Unsupported,
+                        Some(UnjudgedReason::UndecidedState)
+                    ),
+                    "{out} {paths:?}"
+                );
+            }
+            assert!(!needs_all_paths(&baseline, &side, false));
         }
     }
 
     #[test]
-    fn a_baseline_whose_every_path_is_undefined_has_no_end_a_mutant_end_can_be_in() {
+    fn a_baseline_whose_every_path_is_undefined_has_those_configurations_as_its_ends() {
         let baseline = result(vec![undefined(config(3, 0))]);
+        // A mutant that ends at the same configuration agrees, a stop or a natural end alike.
         let mutant = result(vec![natural(config(3, 0), Some(true))]);
         for paths in BOTH_MODES {
-            assert_eq!(judge(&baseline, &mutant, paths), hit(Some(0), None));
+            assert_eq!(
+                judge(&baseline, &mutant, paths),
+                DifferentialJudgement::class(OutcomeClass::Miss)
+            );
         }
-        // Both sides undefined on every path: two empty sets agree.
+        // Both sides undefined on every path, at different configurations: a kill both ways.
         let mutant = result(vec![undefined(config(4, 0))]);
         assert_eq!(
             judge(&baseline, &mutant, PathMode::AllPaths),
-            DifferentialJudgement::class(OutcomeClass::Undefined)
+            hit(Some(0), Some(0))
         );
         assert!(!needs_all_paths(&baseline, &mutant, false));
     }
@@ -2063,12 +2258,19 @@ mod tests {
         assert!(!needs_all_paths(&single, &bounded, false));
         assert!(!needs_all_paths(&bounded, &undefined_only(), false));
         // A baseline end that could not be removed (not data; or, under run-to-completion, not
-        // a natural end).
+        // a natural end). The one path's undefined step at 8 is an end it reached, outside the
+        // baseline's set: an added end without run-to-completion, so no re-run; under it, an
+        // abnormal stop that cannot kill, so the re-run is the stop's case.
         let not_data = result(vec![natural(config(3, 0), Some(false))]);
         assert!(!needs_all_paths(&not_data, &undefined_only(), false));
         let stop = result(vec![abnormal(config(3, 0), Some(true))]);
-        assert!(needs_all_paths(&stop, &undefined_only(), false));
+        assert!(!needs_all_paths(&stop, &undefined_only(), false));
         assert!(!needs_all_paths(&stop, &undefined_only(), true));
+        let natural_three = result(vec![natural(config(3, 0), Some(true))]);
+        assert!(needs_all_paths(&natural_three, &undefined_only(), true));
+        // A one path whose undefined step is at the baseline's only end reached it.
+        let at_three = result(vec![undefined(config(3, 0))]);
+        assert!(!needs_all_paths(&stop, &at_three, false));
     }
 
     #[test]
@@ -2121,31 +2323,30 @@ mod tests {
     }
 
     /// FZ-ENGINE-R4 review S-b: a mutant with no run against a baseline with no end that could
-    /// kill. The mutant is the limit of one whose every path takes an undefined step, which is
-    /// `undefined`; under `run_to_completion` the baseline's abnormal stop and the mutant's
-    /// absence disagree, which `miss` would hide.
+    /// kill, which only `run_to_completion` leaves (every baseline end a decided abnormal stop,
+    /// an undefined step's included). The mutant gives the input no configuration at all, which
+    /// is `undefined`; the baseline's abnormal stop and the mutant's absence disagree, which
+    /// `miss` would hide. Without `run_to_completion` every baseline end, an undefined step's
+    /// included, is a removed end.
     #[test]
     fn a_mutant_with_no_instance_and_nothing_removed_is_undefined() {
         for paths in BOTH_MODES {
-            assert_eq!(
-                judge_pair_explained(&undefined_only(), &absent(Vec::new()), paths, false)
-                    .expect("no engine defect"),
-                (DifferentialJudgement::class(OutcomeClass::Undefined), None),
-                "{paths:?}"
-            );
-            let stops = result(vec![abnormal(config(5, 0), Some(true))]);
-            assert_eq!(
-                judge_pair_explained(&stops, &absent(Vec::new()), paths, true)
-                    .expect("no engine defect"),
-                (DifferentialJudgement::class(OutcomeClass::Undefined), None),
-                "{paths:?}"
-            );
-            // Without run-to-completion the abnormal stop is an end, and so a removed end.
-            assert_eq!(
-                judge(&stops, &absent(Vec::new()), paths),
-                hit(None, Some(0)),
-                "{paths:?}"
-            );
+            for stops in [
+                result(vec![abnormal(config(5, 0), Some(true))]),
+                undefined_only(),
+            ] {
+                assert_eq!(
+                    judge_pair_explained(&stops, &absent(Vec::new()), paths, true)
+                        .expect("no engine defect"),
+                    (DifferentialJudgement::class(OutcomeClass::Undefined), None),
+                    "{paths:?}"
+                );
+                assert_eq!(
+                    judge(&stops, &absent(Vec::new()), paths),
+                    hit(None, Some(0)),
+                    "{paths:?}"
+                );
+            }
         }
     }
 

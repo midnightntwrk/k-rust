@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c25-t14-uninspected.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c14-t14-silent's, with a symbol g of one argument that carries no attribute, its
+#   one-value axiom \exists Val. Val = g(K0), and the apart axiom \not(\and(g(X0), d)) (the form
+#   kk:t396-ctor-attribute-alone [ruling.kore] quotes, basis kore.txt:16-17 and 23): no element is
+#   both a g-term and d. The rewrite axiom is d => g(f(c)).
+#   At f(c). No equation applies there (a and c are apart), and f's one-value axiom states that f(c)
+#   denotes exactly one element, which no sentence names: kk:t14-total-no-equation's shape
+#   ([ruling.kore], "a value the text names none of"; ../SCHEMA.md 2.3, "A value the text names none
+#   of"). g's one-value axiom then makes g(f(c)) one element, whichever element f(c) is.
+#   The step. d is d's left side, and the result g(f(c)) denotes one element, so d steps to that
+#   element and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); d is no final
+#   configuration. At g(f(c))'s element the one rule's left side is d, and no g-term is d's element by
+#   the apart axiom, whatever element f(c) is. So no rule applies there and it is final
+#   (kk:t06-final-configuration). No match, premise or requires reads which element f(c) is: f(c) only
+#   stands in the configuration reached.
+#   The end: the finals pattern holding the unnamed application, g(f(c)), which denotes the final
+#   configuration in every model (NORTH-STAR, the silent point; ../SCHEMA.md 2.3).
+#   kk:t14-total-no-equation is settled: which element f(c) is, is a fact the theory does not decide,
+#   no open point. Under each value hypothesis (each value of f(c)) the end is this one list, the
+#   theory's own, so it is no open end (../SCHEMA.md 2.3, `open`).
+
+[inputs]
+DEF = { "$file" = "c25-t14-uninspected.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C25-T14-UNINSPECTED"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

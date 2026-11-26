@@ -130,8 +130,10 @@ pub const CENSUS_MEMO_VERSION: &str = "kink-flow/census-memo/v2";
 /// ([`connection_key`]).
 pub const CONNECTION_MEMO_VERSION: &str = "kink-flow/connection-memo/v1";
 /// The format and meaning of an evidence memo record (its key's `version` and its digest's
-/// domain): what one program's evidence run read of an invariant ([`evidence_key`]).
-pub const EVIDENCE_MEMO_VERSION: &str = "kink-flow/evidence-memo/v1";
+/// domain): what one program's evidence run read of an invariant ([`evidence_key`]). v2 since an
+/// undefined step's pre-step configuration is one of the run's ends, read as any end is (kink
+/// R1-UNDEF-REVERT), where a v1 record left such a run undecided.
+pub const EVIDENCE_MEMO_VERSION: &str = "kink-flow/evidence-memo/v2";
 /// The memos' directory in the cache directory: `memo/resolutions/<spec digest>/<entry
 /// digest>.json`, `memo/census/<spec digest>.json`, `memo/connections/<key digest>.json` and
 /// `memo/evidence/<key digest>.json`.

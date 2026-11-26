@@ -40,15 +40,13 @@
 //!
 //! A `Trivial` leaf is an undefined step: under its predicate, a rule applies to every instance of
 //! its pre-step state and no instance has a defined successor, because the rule's result
-//! (`ensures`, right-hand-side definedness) is `\bottom` there. It is complete when its pre-step
-//! configuration is shown to exist: its state is feasible, or it is one ground term without a
-//! path condition that has a terminal value or that k-rust shows defined on the leaf's definition
-//! ([`ObservationDecider::configuration_exists`]; it refuses every term with a collection symbol
-//! where collections are not trusted, finding C-10, as TV-01 does). No judgement reads its term as data, so it
-//! needs no terminal value; it needs an instance, because its prefix is real and an
-//! all-undefined run is the empty set of ends (kink27 R3-UNDEF-BRIDGE). Its stop is
-//! [`PathStop::UndefinedStep`] and its pre-step term (its terminal value when it has one) is
-//! the terminal term, whose kind is [`ExecutionTerminalKind::UndefinedStep`] and is never asked of `classify`.
+//! (`ensures`, right-hand-side definedness) is `\bottom` there. The rule applies, but its result
+//! has no value, so it gives the configuration no successor (t02 [ruling.kore] (3)): with the
+//! default `applied-blocks` reading (t03) that configuration exists and is final, as a stuck one is
+//! (t06; t127 as revised, ruling `30170b6a`), and an end of its side, compared as data (kink
+//! R1-UNDEF-REVERT, which retires kink27 R1-UNDEF and R3-UNDEF-BRIDGE). So it completes as a stuck
+//! leaf does: a terminal value of a feasible state (TV-01), its kind named by `classify`. Its stop
+//! is [`PathStop::UndefinedStep`], which says only which halt it was.
 //! Its prefix is real: every earlier step is defined on each instance, and a ground run of an
 //! instance performs those steps and emits their events, as `stop(1)` in `symbottom.k` does.
 //! The undefined step itself commits no transition, so it adds no event; k-rust names its rule on
@@ -394,8 +392,8 @@ pub struct BridgeContext<'a> {
     /// initial state. A complete stuck leaf of a symbolic run may be constrained or symbolic,
     /// and a variable stands for any value of its sort that the path predicate admits; the
     /// classifier must then answer alike for every instance, so it may only read the parts of
-    /// the term that no variable can change. It is asked only about stuck terms and must not
-    /// answer `UndefinedStep` ([`BridgeFailure::ClassifiedUndefinedStep`]).
+    /// the term that no variable can change. It is asked about every final configuration: a stuck
+    /// leaf's term and an undefined step's pre-step one alike (t02 [ruling.kore] (3)).
     pub classify: &'a dyn Fn(&Pattern) -> ExecutionTerminalKind,
     /// Symbol sorts of the compiled definition, to find the sort of a bare leaf state.
     pub sorts: &'a SymbolSorts,
@@ -417,9 +415,6 @@ pub enum BridgeFailure {
     UndecidedStateSort,
     /// Two different branches have one identity, so they would share a path key.
     DuplicatePathIdentity(String),
-    /// `classify` answered [`ExecutionTerminalKind::UndefinedStep`] for a stuck term. Only a
-    /// `Trivial` halt shows an undefined step.
-    ClassifiedUndefinedStep,
     /// The host refused to map the stack that a judgement of a leaf, or of a subterm of it,
     /// needed ([`ObservationDecider::host_refusal_during`]): a fact about the host, not about the
     /// run, so the run has no paths here.
@@ -635,7 +630,6 @@ pub(crate) fn leaf_path(
     classify: &dyn Fn(&Pattern) -> ExecutionTerminalKind,
 ) -> Result<LeafPath, BridgeFailure> {
     stopped_leaf_path(
-        halt,
         probed_halt_stop(halt, probed)?,
         decided,
         feasible,
@@ -647,7 +641,6 @@ pub(crate) fn leaf_path(
 /// [`leaf_path`] of a leaf whose stop before its state is read is `stop` ([`leaf_stop`],
 /// [`mark_stop`]).
 fn stopped_leaf_path(
-    halt: HaltClass,
     stop: Option<PathStop>,
     decided: Option<Pattern>,
     feasible: bool,
@@ -659,51 +652,29 @@ fn stopped_leaf_path(
             LeafPath::Incomplete(decided_stop(stop, decided.is_some() || feasible))
         }
         (None, Some(term)) => LeafPath::Complete(ExecutionTerminal {
-            kind: if halt == HaltClass::Trivial {
-                ExecutionTerminalKind::UndefinedStep
-            } else {
-                match classify(&term) {
-                    ExecutionTerminalKind::UndefinedStep => {
-                        return Err(BridgeFailure::ClassifiedUndefinedStep);
-                    }
-                    kind => kind,
-                }
-            },
+            kind: classify(&term),
             state: term,
         }),
         (None, None) => LeafPath::Incomplete(PathStop::SolverUnknown),
     })
 }
 
-/// The complete term of a leaf whose state is `split`, of halt `halt`, which the adapter showed
-/// feasible when `feasible` (see the module documentation); [`leaf_path`] reads it when the state
-/// is not decided. Not one term gives `None`. A stuck or stop leaf's term is an end, compared by
-/// its terminal value, so it needs one (`value`, TV-01) and a feasible state. A trivial leaf's
-/// term is an undefined step's pre-step configuration, which no judgement reads as data: it
-/// needs only to exist, so it is complete when its state is feasible, or when it is one ground
-/// term without a path condition that has a terminal value or that `exists` shows to exist
-/// ([`ObservationDecider::configuration_exists`]); its terminal term is its value when it has
-/// one, else the term itself (kink27 R3-UNDEF-BRIDGE). Every slot reads a leaf through this one
-/// contract.
+/// The complete term of a leaf whose state is `split`, which the adapter showed feasible when
+/// `feasible` (see the module documentation); [`leaf_path`] reads it when the state is not
+/// decided. Not one term gives `None`. Every complete leaf's term is an end, compared by its
+/// terminal value, so it needs one (`value`, TV-01) and a feasible state. That holds for a
+/// trivial leaf too: its pre-step configuration exists and has no successor, so it is a final
+/// configuration and an end as a stuck one is (t02 [ruling.kore] (3); kink R1-UNDEF-REVERT).
+/// Every slot reads a leaf through this one contract.
 fn complete_term(
-    halt: HaltClass,
     split: &SplitState,
     feasible: bool,
     value: &dyn Fn(&Pattern) -> Option<Pattern>,
-    exists: &dyn Fn(&Pattern) -> bool,
 ) -> Option<Pattern> {
     let &[term] = split.terms.as_slice() else {
         return None;
     };
-    if halt != HaltClass::Trivial {
-        return feasible.then(|| value(term)).flatten();
-    }
-    let decided = split.predicates.is_empty() && term.free_variables().is_empty();
-    if !feasible && !decided {
-        return None;
-    }
-    let valued = value(term);
-    (feasible || valued.is_some() || exists(term)).then(|| valued.unwrap_or_else(|| term.clone()))
+    feasible.then(|| value(term)).flatten()
 }
 
 /// A leaf state split at its sort into term and predicate conjuncts, borrowed from the state.
@@ -954,7 +925,7 @@ const fn collection_stop(stop: PathStop) -> CollectionStop {
 /// The term of a leaf's state that the bridge reads, for a diagnosis of why the leaf is not
 /// complete (kink-flow, fz26 KINK-CAUSE-SUBTERM): for a stuck leaf, the term whose terminal value
 /// it reads; for a trivial leaf, the term whose terminal value or existence
-/// ([`paths_from_execution_existing`]) it reads (`complete_term`'s contract).
+/// ([`paths_from_execution_values`]) it reads (`complete_term`'s contract).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LeafTerm {
     /// The leaf adds no path ([`discarded`]).
@@ -1053,11 +1024,10 @@ impl<'a, 'e> PathSet<'a, 'e> {
         leaf: &'e crate::execution::AdaptedLeaf,
         key: String,
         value: &dyn Fn(&Pattern) -> Option<Pattern>,
-        exists: &dyn Fn(&Pattern) -> bool,
     ) -> Result<(), BridgeFailure> {
         // Check the contract before anything is dropped.
         let stop = leaf_stop(leaf)?;
-        self.push_stopped(leaf, stop, key, value, exists)
+        self.push_stopped(leaf, stop, key, value)
     }
 
     /// [`Self::push`] of a leaf whose stop before its state is read is `stop`, its contract
@@ -1068,7 +1038,6 @@ impl<'a, 'e> PathSet<'a, 'e> {
         stop: Option<PathStop>,
         key: String,
         value: &dyn Fn(&Pattern) -> Option<Pattern>,
-        exists: &dyn Fn(&Pattern) -> bool,
     ) -> Result<(), BridgeFailure> {
         let branch = &leaf.branch;
         let halt = leaf.halt;
@@ -1077,9 +1046,8 @@ impl<'a, 'e> PathSet<'a, 'e> {
         }
         let split = split_state(&branch.state, self.context.sorts)?;
         let feasible = split.feasible(leaf.feasibility);
-        let completed = complete_term(halt, &split, feasible, value, exists);
+        let completed = complete_term(&split, feasible, value);
         let mapped = match stopped_leaf_path(
-            halt,
             stop,
             split.decided_term(value),
             feasible,
@@ -1094,12 +1062,14 @@ impl<'a, 'e> PathSet<'a, 'e> {
         };
         let (complete, stop, execution_terminal) = match mapped {
             LeafPath::Complete(terminal) => {
+                // An undefined step's stop names the halt for the report; its terminal is an end
+                // classified as a stuck one is (t02 [ruling.kore] (3)).
                 let stop = match terminal.kind {
+                    _ if halt == HaltClass::Trivial => PathStop::UndefinedStep,
                     ExecutionTerminalKind::Normal | ExecutionTerminalKind::SemanticCrash => {
                         PathStop::Terminal
                     }
                     ExecutionTerminalKind::Stuck => PathStop::Stuck,
-                    ExecutionTerminalKind::UndefinedStep => PathStop::UndefinedStep,
                 };
                 (true, stop, Some(terminal))
             }
@@ -1187,27 +1157,13 @@ pub fn paths_from_execution(
 }
 
 /// Reads an adapted execution using canonical terminal values.
-/// `value` must validate and canonicalize against this execution's own definition. An undefined
-/// step's leaf completes here only by a terminal value or a feasible state; see
-/// [`paths_from_execution_existing`] for the existence evidence a ground one may also have.
+/// `value` must validate and canonicalize against this execution's own definition. Every leaf,
+/// an undefined step's included, completes by a terminal value of a feasible state (see the
+/// module documentation).
 pub fn paths_from_execution_values(
     execution: &AdaptedExecution,
     context: &BridgeContext<'_>,
     value: &dyn Fn(&Pattern) -> Option<Pattern>,
-) -> Result<BridgedPaths, BridgeFailure> {
-    paths_from_execution_existing(execution, context, value, &|_| false)
-}
-
-/// Reads an adapted execution using canonical terminal values and existence evidence: `value` as
-/// in [`paths_from_execution_values`], and `exists` says, of a ground term, that the
-/// configuration exists on this execution's own definition
-/// ([`ObservationDecider::configuration_exists`]); an undefined step's leaf whose pre-step term it
-/// holds of is complete (see the module documentation).
-pub fn paths_from_execution_existing(
-    execution: &AdaptedExecution,
-    context: &BridgeContext<'_>,
-    value: &dyn Fn(&Pattern) -> Option<Pattern>,
-    exists: &dyn Fn(&Pattern) -> bool,
 ) -> Result<BridgedPaths, BridgeFailure> {
     if execution.timed_out {
         return Ok(BridgedPaths {
@@ -1224,14 +1180,14 @@ pub fn paths_from_execution_existing(
     }
     let mut paths = PathSet::new(context);
     for (leaf, key) in execution.leaves.iter().zip(leaf_keys(&execution.leaves)) {
-        paths.push(leaf, key, value, exists)?;
+        paths.push(leaf, key, value)?;
     }
     Ok(paths.finish())
 }
 
 /// Reads a mark ([`crate::execution::AdaptedMark`]) as the one path of the run its probe would
 /// have cut at the mark's point with a `Differs` answer: its leaf is that run's one leaf, halt
-/// aside, so it is read as that leaf is ([`paths_from_execution_existing`], [`mark_stop`]), with
+/// aside, so it is read as that leaf is ([`paths_from_execution_values`], [`mark_stop`]), with
 /// the key `mark:<index>`. The path keeps a real prefix ([`PathStop::ResultLimit`]) when the
 /// mark's state has a terminal value (`value`) or the adapter showed it feasible, is
 /// `SolverUnknown` otherwise, and `BackendLimit` when the leaf carries a diagnostic; a caller
@@ -1247,7 +1203,6 @@ pub fn mark_paths(
     mark: &crate::execution::AdaptedMark,
     context: &BridgeContext<'_>,
     value: &dyn Fn(&Pattern) -> Option<Pattern>,
-    exists: &dyn Fn(&Pattern) -> bool,
 ) -> Result<BridgedPaths, BridgeFailure> {
     let stop = mark_stop(&mark.leaf)?;
     let mut paths = PathSet::new(context);
@@ -1256,78 +1211,114 @@ pub fn mark_paths(
         stop,
         format!("mark:{}", mark.index),
         value,
-        exists,
     )?;
     Ok(paths.finish())
 }
 
-/// The clean, ground, stuck or stopped terminals of a work-bound or poll-bound run (re-pin L1-2,
-/// decision 6, finding A-15; stop leaves since CF-21; a bound of polls since FB45-KINK): the leaves
-/// a one-sided kill may read. Empty unless the run is a complete run cut short by its counted
-/// bound, of states or of polls, and nothing else:
+/// The clean, ground, stuck or stopped terminals of a run cut short by its counted bound or
+/// stopped at open points (re-pin L1-2, decision 6, finding A-15; stop leaves since CF-21; a bound
+/// of polls since FB45-KINK; open points since kink's one-sided v8): the leaves a one-sided kill
+/// may read. Empty unless the run is complete but for those stops:
 /// - it did not time out (decision 6 rejects cancelled runs), counted no stack stop and went on
 ///   past no stop rule ([`crate::execution::RunFacts::passed_stops`]: a leaf below a passed stop
 ///   need not be final in the truncated system);
-/// - its last leaf, and only that one, is `WorkBound` or `PollBound` (k-rust checks the work
-///   budget before it expands a state, and a bound of polls stops the state it was expanding and
-///   makes that state the last leaf, so every earlier leaf is a state whose own expansion
-///   finished: k-rust reports the leaves completed before the stop, then the stopped one);
+/// - its incomplete leaves are its last leaf, when that one is `WorkBound` or `PollBound`, and
+///   any number of open-point leaves ([`open_point_leaf`]), and it has at least one of them (k-rust
+///   checks the work budget before it expands a state, and a bound of polls stops the state it
+///   was expanding and makes that state the last leaf, so every earlier leaf is a state whose own
+///   expansion finished: k-rust reports the leaves completed before the stop, then the stopped
+///   one; an open-point leaf is a state whose own step strict mode declined while the rest of the
+///   run went on, so its position carries no condition);
 /// - every other leaf is `Stuck`, `CutPoint`, `TerminalRule`, `Trivial` or `Vacuous`, no leaf
-///   carries a diagnostic (a cut point's proposed successor included), and every path but the
-///   bound leaf's is complete (a depth, breadth or undecided stop, a diagnosed leaf or a
-///   stuck term that is not a value makes the run more than work-bound); a `Trivial` leaf
-///   completes when its pre-step configuration is shown to exist (`exists`, see
-///   [`paths_from_execution_existing`]), not only by a terminal value;
+///   carries a diagnostic (a cut point's proposed successor included), and every other path is
+///   complete (a depth, breadth or other undecided stop, a diagnosed leaf or a stuck term that
+///   is not a value makes the run more than that); a `Trivial` leaf completes as a stuck one
+///   does, by a terminal value ([`paths_from_execution_values`]);
+/// - a run with an open-point leaf contradicts no claim (`RunFacts::contradicted_claims`):
+///   k-rust's strict mode stops at `rule-blocks-with-undefined-result` wherever an undefined
+///   application's instances may be ones a rule of a larger priority number applies to (kink
+///   `trust.md`, "The readings of K's open points a verdict holds under"), so a `Trivial` leaf
+///   it still gives has no successor under either reading. The one route past that stop is a
+///   "late bottom": a committed candidate's successor that the step took as defined and whose
+///   normalization finds `\bottom`. The step's defined sub-case carries every definedness
+///   obligation of the right-hand side that it did not discharge, so its normalization finds
+///   `\bottom` only where a claim it trusted is false. A false `total` or
+///   `preserves-definedness` claim, or a false unconditional `\ceil` equation that an equation
+///   or a builtin of the definition refutes (`ceil-equation`), is listed, and the run is
+///   refused; a false conditional `\ceil` equation is not (kink `trust.md`, "Known defects, not
+///   hypotheses"), and that defect reaches every side's
+///   `Trivial` leaves alike, a complete baseline's included, not this form alone;
 /// - no complete terminal is a semantic crash.
 ///
+/// Every step strict mode completes takes no reading of a parameter it stops at, so an
+/// open-point leaf's path is the same under every reading up to it, and what lies past it can
+/// only add final configurations to the run: it takes none of the explored terminals away.
+///
 /// A terminal is one leaf's: halt `Stuck` (no rule applies to it: k-rust decides the halt after
-/// normalising the state, and an applied candidate whose result is undefined gives a `Trivial`
-/// leaf instead), `CutPoint` (its one successor is a step of a rule the run stops before) or
-/// `TerminalRule` (it is the successor of such a step of a rule the run stops after), no
-/// contradicted claim, and a state that is decided (one term, no path predicate, no free
-/// variable) with a definition-independent value (`value`, against this execution's own
-/// definition, TV-01), classified `Normal` or `Stuck`. Its configuration is reached by the run's
-/// initial state and final, in every model of the definition, in the system the run computes (the
-/// truncated system of its stop rules, the definition's own without them): a stuck leaf has no
-/// successor, and a stop leaf's stop is a fact of its own path, decided within its step without a
-/// diagnostic. So it is a final configuration of every completion of the run. These are the
-/// leaf's own-path conditions of the per-path principle for claims (re-pin L1-2-fix-1: a contradiction on the leaf's own path voids it, one
-/// on another path does not; kink-campaign `OneSided`).
+/// normalising the state), `Trivial` (a rule applies, but every applied candidate's result has no
+/// value, so none gives it a successor, t02 [ruling.kore] (3): its configuration exists and is
+/// final, R1-UNDEF-REVERT), `CutPoint` (its one successor is a step of a rule the run stops before)
+/// or `TerminalRule` (it is the successor of such a step of a rule the run stops after), no
+/// contradicted claim, and a state that is decided (one term, no path predicate, no free variable)
+/// with a definition-independent value (`value`, against this execution's own definition, TV-01),
+/// classified `Normal` or `Stuck`. Its configuration is reached by the run's initial state and
+/// final, in every model of the definition, in the system the run computes (the truncated system of
+/// its stop rules, the definition's own without them): a stuck or `Trivial` leaf has no successor,
+/// and a stop leaf's stop is a fact of its own path, decided within its step without a diagnostic.
+/// So it is a final configuration of every completion of the run. These are the leaf's own-path
+/// conditions of the per-path principle for claims (re-pin L1-2-fix-1: a contradiction on the
+/// leaf's own path voids it, one on another path does not; kink-campaign `OneSided`).
 #[must_use]
 pub fn work_bound_stuck_terminals(
     execution: &AdaptedExecution,
     context: &BridgeContext<'_>,
     value: &dyn Fn(&Pattern) -> Option<Pattern>,
-    exists: &dyn Fn(&Pattern) -> bool,
 ) -> Vec<ExecutionTerminal> {
     let leaves = &execution.leaves;
-    let Some((last, explored)) = leaves.split_last() else {
-        return Vec::new();
-    };
+    let bounded = leaves
+        .last()
+        .is_some_and(|last| matches!(last.halt, HaltClass::WorkBound | HaltClass::PollBound));
+    // The leaves before a bound leaf, or every leaf of a run no bound cut.
+    let explored = &leaves[..leaves.len() - usize::from(bounded)];
+    let open = explored.iter().any(open_point_leaf);
     if execution.timed_out
         || execution.stack_stops != 0
         || !execution.facts.passed_stops.is_empty()
-        || !matches!(last.halt, HaltClass::WorkBound | HaltClass::PollBound)
+        || !(bounded || open)
         || leaves.iter().any(diagnosed)
         || !explored.iter().all(|leaf| {
-            matches!(
-                leaf.halt,
-                HaltClass::Stuck
-                    | HaltClass::CutPoint
-                    | HaltClass::TerminalRule
-                    | HaltClass::Trivial
-                    | HaltClass::Vacuous
-            )
+            open_point_leaf(leaf)
+                || matches!(
+                    leaf.halt,
+                    HaltClass::Stuck
+                        | HaltClass::CutPoint
+                        | HaltClass::TerminalRule
+                        | HaltClass::Trivial
+                        | HaltClass::Vacuous
+                )
         })
+        // A `Trivial` leaf beside an open point is settled only in a run that contradicts no
+        // claim: strict mode stops at `rule-blocks-with-undefined-result` wherever the readings
+        // could part, and the one `Trivial` leaf it gives past that stop, a late bottom, rests
+        // on a false claim, which the run lists unless it is a conditional `\ceil` equation (see
+        // above).
+        // The run-level exclusion refuses a run that lists one already (`exclusion`,
+        // contradicted claims); the gate states the condition too.
+        || (open && !execution.facts.contradicted_claims.is_empty())
     {
         return Vec::new();
     }
-    let Ok(bridged) = paths_from_execution_existing(execution, context, value, exists) else {
+    let Ok(bridged) = paths_from_execution_values(execution, context, value) else {
         return Vec::new();
     };
-    let work_bound = format!("leaf:{}", explored.len());
+    // The ordinal of a path's leaf, when its key names one.
+    let ordinal = |key: Option<&str>| key?.strip_prefix("leaf:")?.parse::<usize>().ok();
     let shaped = bridged.paths.iter().all(|path| {
-        if path.path_key.as_deref() == Some(work_bound.as_str()) {
+        let stopped = ordinal(path.path_key.as_deref()).is_some_and(|ordinal| {
+            (bounded && ordinal == explored.len())
+                || explored.get(ordinal).is_some_and(open_point_leaf)
+        });
+        if stopped {
             !path.complete && path.stop == PathStop::BackendLimit
         } else {
             path.complete
@@ -1344,17 +1335,14 @@ pub fn work_bound_stuck_terminals(
         .paths
         .into_iter()
         .filter_map(|path| {
-            let ordinal = path
-                .path_key
-                .as_deref()?
-                .strip_prefix("leaf:")?
-                .parse::<usize>()
-                .ok()?;
+            let ordinal = ordinal(path.path_key.as_deref())?;
             let terminal = path.execution_terminal?;
             let leaf = explored.get(ordinal)?;
+            // An undefined step's pre-step configuration is final as a stuck one is (t02
+            // [ruling.kore] (3)); a `Trivial` leaf beside an open point is refused above.
             if !matches!(
                 leaf.halt,
-                HaltClass::Stuck | HaltClass::CutPoint | HaltClass::TerminalRule
+                HaltClass::Stuck | HaltClass::CutPoint | HaltClass::TerminalRule | HaltClass::Trivial
             ) || leaf.contradicted_total.is_some()
             {
                 return None;
@@ -1370,6 +1358,16 @@ pub fn work_bound_stuck_terminals(
             .then_some(terminal)
         })
         .collect()
+}
+
+/// Whether `leaf` stopped at an open point: an `Indeterminate` leaf whose cause is k-rust's
+/// `open(<parameter>)` halt, a step whose successors depend on a parameter strict mode reads,
+/// which takes no reading of it. Any other `Indeterminate` cause, and a `SimplificationError`
+/// halt, is not one.
+#[must_use]
+pub fn open_point_leaf(leaf: &crate::execution::AdaptedLeaf) -> bool {
+    leaf.halt == HaltClass::Indeterminate
+        && matches!(leaf.cause, Some(SearchFailureOutput::OpenPoint { .. }))
 }
 
 /// Turns a stepped run into declaration events using one baseline-owned decider; a host's
@@ -1436,13 +1434,7 @@ fn paths_from_judged_steps(
             LeafFeasibility::Solver => true,
             LeafFeasibility::Unsat | LeafFeasibility::Unknown => false,
         };
-        let completed = complete_term(
-            leaf.halt,
-            &split,
-            feasible,
-            &|term| decider.terminal_value(term),
-            &|term| decider.configuration_exists(term),
-        );
+        let completed = complete_term(&split, feasible, &|term| decider.terminal_value(term));
         // A stepped run carries no probe, so no leaf of it is a probe's (`halt_stop` above).
         let mapped = match leaf_path(
             leaf.halt,
@@ -1460,12 +1452,14 @@ fn paths_from_judged_steps(
         };
         let (complete, stop, execution_terminal) = match mapped {
             LeafPath::Complete(terminal) => {
+                // An undefined step's stop names the halt for the report; its terminal is an end
+                // classified as a stuck one is (t02 [ruling.kore] (3)).
                 let stop = match terminal.kind {
+                    _ if leaf.halt == HaltClass::Trivial => PathStop::UndefinedStep,
                     ExecutionTerminalKind::Normal | ExecutionTerminalKind::SemanticCrash => {
                         PathStop::Terminal
                     }
                     ExecutionTerminalKind::Stuck => PathStop::Stuck,
-                    ExecutionTerminalKind::UndefinedStep => PathStop::UndefinedStep,
                 };
                 (true, stop, Some(terminal))
             }
@@ -1655,13 +1649,7 @@ fn tree_from_judged_steps(
             LeafFeasibility::Solver => true,
             LeafFeasibility::Unsat | LeafFeasibility::Unknown => false,
         };
-        let completed = complete_term(
-            leaf.halt,
-            &split,
-            feasible,
-            &|term| decider.terminal_value(term),
-            &|term| decider.configuration_exists(term),
-        );
+        let completed = complete_term(&split, feasible, &|term| decider.terminal_value(term));
         // A stepped run carries no probe, so no leaf of it is a probe's (`halt_stop` above).
         let mapped = match leaf_path(
             leaf.halt,
@@ -1679,12 +1667,14 @@ fn tree_from_judged_steps(
         };
         let (complete, stop, execution_terminal) = match mapped {
             LeafPath::Complete(terminal) => {
+                // An undefined step's stop names the halt for the report; its terminal is an end
+                // classified as a stuck one is (t02 [ruling.kore] (3)).
                 let stop = match terminal.kind {
+                    _ if leaf.halt == HaltClass::Trivial => PathStop::UndefinedStep,
                     ExecutionTerminalKind::Normal | ExecutionTerminalKind::SemanticCrash => {
                         PathStop::Terminal
                     }
                     ExecutionTerminalKind::Stuck => PathStop::Stuck,
-                    ExecutionTerminalKind::UndefinedStep => PathStop::UndefinedStep,
                 };
                 (true, stop, Some(terminal))
             }
@@ -2261,7 +2251,7 @@ mod tests {
     /// refuted leaf adds no path.
     #[test]
     fn execution_leaf_rows_map_to_paths() {
-        use ExecutionTerminalKind::{Normal, SemanticCrash, UndefinedStep};
+        use ExecutionTerminalKind::{Normal, SemanticCrash};
         use Expected::{Complete, Discarded, Incomplete, Violation};
         use LeafFeasibility::{Solver as Z, Unsat as N};
         #[rustfmt::skip]
@@ -2271,10 +2261,10 @@ mod tests {
             (H::Stuck, CRASH, U, 1, Complete(SemanticCrash, CRASH)),
             (H::Stuck, SYMBOLIC, U, 1, Incomplete(P::SolverUnknown)),
             (H::Stuck, CONSTRAINED, U, 1, Incomplete(P::SolverUnknown)),
-            // An undefined step completes like a stuck leaf; `classify` is not asked.
-            (H::Trivial, GROUND, U, 1, Complete(UndefinedStep, GROUND)),
-            (H::Trivial, CRASH, U, 1, Complete(UndefinedStep, CRASH)),
-            (H::Trivial, SYMBOLIC, F, 1, Complete(UndefinedStep, SYMBOLIC)),
+            // An undefined step completes like a stuck leaf, classified as one is.
+            (H::Trivial, GROUND, U, 1, Complete(Normal, GROUND)),
+            (H::Trivial, CRASH, U, 1, Complete(SemanticCrash, CRASH)),
+            (H::Trivial, SYMBOLIC, F, 1, Complete(Normal, SYMBOLIC)),
             (H::Vacuous, GROUND, U, 1, Discarded(DiscardReason::Vacuous)),
             (H::Branch, GROUND, U, 1, Violation),
             // CF-21: a stop leaf (admitted only for a request that selected its rule) is a final
@@ -2351,8 +2341,8 @@ mod tests {
             (H::Indeterminate, CONSTRAINED, N, 1, Incomplete(P::BackendLimit)),
             (H::Trivial, CONSTRAINED, N, 0, Discarded(DiscardReason::Unsat)),
             (H::Trivial, CONSTRAINED, U, 1, Incomplete(P::SolverUnknown)),
-            (H::Trivial, CONSTRAINED, Z, 1, Complete(UndefinedStep, GROUND)),
-            (H::Trivial, GROUND, F, 1, Complete(UndefinedStep, GROUND)),
+            (H::Trivial, CONSTRAINED, Z, 1, Complete(Normal, GROUND)),
+            (H::Trivial, GROUND, F, 1, Complete(Normal, GROUND)),
             // A vacuous leaf is discarded at any depth.
             (H::Vacuous, BOTTOM, U, 0, Discarded(DiscardReason::Vacuous)),
             (H::Vacuous, BARE_BOTTOM, U, 0, Discarded(DiscardReason::Vacuous)),
@@ -2537,9 +2527,9 @@ mod tests {
                     ..cut.clone()
                 });
                 let cut =
-                    paths_from_execution_existing(&execution(cut), &context, &value, &|_| false)
+                    paths_from_execution_values(&execution(cut), &context, &value)
                         .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
-                let read = mark_paths(&marked, &context, &value, &|_| false)
+                let read = mark_paths(&marked, &context, &value)
                     .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
                 let ([cut_path], [read_path]) = (cut.paths.as_slice(), read.paths.as_slice())
                 else {
@@ -2571,7 +2561,7 @@ mod tests {
         }
         let mut unlatched = leaf(H::ProbeMark, GROUND, U, 2);
         assert_eq!(
-            mark_paths(&mark(unlatched.clone()), &context, &value, &|_| false),
+            mark_paths(&mark(unlatched.clone()), &context, &value),
             Err(BridgeFailure::ContractViolation(H::ProbeMark))
         );
         assert_eq!(
@@ -2584,7 +2574,7 @@ mod tests {
             Err(BridgeFailure::ContractViolation(H::ProbeMark))
         );
         assert_eq!(
-            paths_from_execution_existing(&execution(unlatched), &context, &value, &|_| false),
+            paths_from_execution_values(&execution(unlatched), &context, &value),
             Err(BridgeFailure::ContractViolation(H::ProbeMark))
         );
         for halt in HaltClass::ALL
@@ -2594,7 +2584,7 @@ mod tests {
             let mut other = leaf(halt, GROUND, U, 2);
             other.probe = Some(answer());
             assert_eq!(
-                mark_paths(&mark(other), &context, &value, &|_| false),
+                mark_paths(&mark(other), &context, &value),
                 Err(BridgeFailure::ContractViolation(halt)),
                 "{halt:?}"
             );
@@ -2615,7 +2605,6 @@ mod tests {
         probe: Option<crate::execution::ProbeEnd>,
         bridge: &dyn Fn(&AdaptedExecution) -> Result<BridgedPaths, BridgeFailure>,
     ) {
-        use ExecutionTerminalKind::UndefinedStep;
         use Expected::{Complete, Discarded, Incomplete, Violation};
         let id = format!("{halt:?} {state} {feasibility:?} depth={depth} probe={probe:?}");
         let mut leaf = leaf(halt, state, feasibility, depth);
@@ -2669,7 +2658,7 @@ mod tests {
         match expected {
             Complete(kind, term) => {
                 assert!(path.complete, "{id}");
-                let stop = if kind == UndefinedStep {
+                let stop = if halt == H::Trivial {
                     P::UndefinedStep
                 } else {
                     P::Terminal
@@ -2709,41 +2698,34 @@ mod tests {
         }
     }
 
-    /// kink27 R3-UNDEF-BRIDGE: an undefined step's leaf needs its pre-step configuration to
-    /// exist, not to be a terminal value. A ground term without a path condition completes when
-    /// `exists` holds of it, keeping its own term, and its prefix witnesses a match; where
-    /// existence is not shown, or is not asked (a symbolic or constrained state), it stays
-    /// `SolverUnknown`; a feasible state or a terminal value completes it as before. A stuck or
-    /// depth-bound leaf does not read existence.
+    /// An undefined step's leaf completes on the bar a stuck leaf does (t02 [ruling.kore] (3);
+    /// kink R1-UNDEF-REVERT, which retires kink27 R3-UNDEF-BRIDGE's existence alone): its
+    /// pre-step configuration is final and an end, compared as data, so it needs a terminal value
+    /// of a feasible state, and `classify` names its kind as it names a stuck leaf's.
     #[test]
-    fn an_undefined_step_completes_when_its_configuration_is_shown_to_exist() {
-        use ExecutionTerminalKind::UndefinedStep;
+    fn an_undefined_step_completes_as_a_stuck_leaf_does() {
+        use ExecutionTerminalKind::Normal;
         use Expected::{Complete, Incomplete};
         use LeafFeasibility::Solver as Z;
         #[rustfmt::skip]
-        let rows: [(HaltClass, &str, LeafFeasibility, bool, Expected); 8] = [
-            // The relaxation: a ground configuration shown to exist; its prefix is real.
-            (H::Trivial, NONVALUE, U, true, Complete(UndefinedStep, NONVALUE)),
-            // Existence not shown: the leaf stays unknown.
-            (H::Trivial, NONVALUE, U, false, Incomplete(P::SolverUnknown)),
-            // A feasible state suffices, with no value.
-            (H::Trivial, CONSTRAINED_NONVALUE, Z, false, Complete(UndefinedStep, NONVALUE)),
-            // Existence is asked only of a ground state without a path condition.
-            (H::Trivial, CONSTRAINED_NONVALUE, U, true, Incomplete(P::SolverUnknown)),
-            (H::Trivial, SYMBOLIC, U, true, Incomplete(P::SolverUnknown)),
-            // A terminal value still suffices.
-            (H::Trivial, GROUND, U, false, Complete(UndefinedStep, GROUND)),
-            // A stuck term is an end, which needs a value; depth bounds are unchanged.
-            (H::Stuck, NONVALUE, U, true, Incomplete(P::SolverUnknown)),
-            (H::DepthBound, NONVALUE, U, true, Incomplete(P::SolverUnknown)),
+        let rows: [(HaltClass, &str, LeafFeasibility, Expected); 8] = [
+            // No terminal value: the leaf stays unknown, whether or not its configuration exists.
+            (H::Trivial, NONVALUE, U, Incomplete(P::SolverUnknown)),
+            (H::Trivial, CONSTRAINED_NONVALUE, Z, Incomplete(P::SolverUnknown)),
+            (H::Trivial, CONSTRAINED_NONVALUE, U, Incomplete(P::SolverUnknown)),
+            (H::Trivial, SYMBOLIC, U, Incomplete(P::SolverUnknown)),
+            // A terminal value completes it, classified.
+            (H::Trivial, GROUND, U, Complete(Normal, GROUND)),
+            // The same rows for a stuck leaf.
+            (H::Stuck, NONVALUE, U, Incomplete(P::SolverUnknown)),
+            (H::Stuck, GROUND, U, Complete(Normal, GROUND)),
+            (H::DepthBound, NONVALUE, U, Incomplete(P::SolverUnknown)),
         ];
         let sorts = sorts();
         let value = |term: &Pattern| independent(term).then(|| term.clone());
-        for (halt, state, feasibility, exists, expected) in rows {
+        for (halt, state, feasibility, expected) in rows {
             check_row((halt, state, feasibility, 1, expected), &|execution| {
-                paths_from_execution_existing(execution, &bridge_context(&sorts), &value, &|_| {
-                    exists
-                })
+                paths_from_execution_values(execution, &bridge_context(&sorts), &value)
             });
         }
     }
@@ -3116,34 +3098,6 @@ mod tests {
         assert_eq!(leaf_keys(&[root]), ["leaf:0"]);
     }
 
-    /// Only a `Trivial` halt shows an undefined step; a classifier that says so of a stuck term
-    /// breaks its contract.
-    #[test]
-    fn a_classified_undefined_step_is_rejected() {
-        let sorts = sorts();
-        let execution = AdaptedExecution {
-            leaves: vec![leaf(H::Stuck, GROUND, U, 1)],
-            effects: Vec::new(),
-            timed_out: false,
-            stack_stops: 0,
-            modality: crate::execution::ResultModality::PathSet,
-            work: 0,
-            polls: 0,
-            coverage: None,
-            facts: crate::execution::RunFacts::default(),
-            state_matches: None,
-        };
-        let context = BridgeContext {
-            test_id: "t",
-            classify: &|_| ExecutionTerminalKind::UndefinedStep,
-            sorts: &sorts,
-        };
-        assert_eq!(
-            paths_from_execution(&execution, &context, &independent),
-            Err(BridgeFailure::ClassifiedUndefinedStep)
-        );
-    }
-
     #[test]
     fn a_shared_identity_of_different_branches_has_distinct_leaf_keys() {
         let sorts = sorts();
@@ -3243,6 +3197,15 @@ mod tests {
                 }]];
             leaf
         };
+        let open = || {
+            let mut leaf = leaf(H::Indeterminate, GROUND, U, 1);
+            leaf.cause = Some(SearchFailureOutput::OpenPoint {
+                parameter: "mint-literal-out-of-range".into(),
+                rule: None,
+                term: None,
+            });
+            leaf
+        };
         let execution = |leaves: Vec<AdaptedLeaf>| AdaptedExecution {
             leaves,
             effects: Vec::new(),
@@ -3258,10 +3221,12 @@ mod tests {
         #[rustfmt::skip]
         let rows: Vec<(&str, AdaptedExecution, Vec<ExecutionTerminal>)> = vec![
             ("a ground stuck leaf before the work bound", execution(vec![ground(), bound()]), vec![terminal(GROUND)]),
+            // R1-UNDEF-REVERT: a decided undefined step's pre-step configuration is final and read
+            // as a stuck leaf's is. kink27 R1-UNDEF: no terminal.
             ("beside a decided undefined step and a vacuous leaf",
                 execution(vec![leaf(H::Trivial, GROUND, U, 1), leaf(H::Vacuous, BOTTOM, U, 1), ground(), bound()]),
-                vec![terminal(GROUND)]),
-            ("an undefined step is no stuck leaf", execution(vec![leaf(H::Trivial, GROUND, U, 1), bound()]), vec![]),
+                vec![terminal(GROUND), terminal(GROUND)]),
+            ("an undefined step is read as a stuck leaf is", execution(vec![leaf(H::Trivial, GROUND, U, 1), bound()]), vec![terminal(GROUND)]),
             ("a complete run is not work-bound", execution(vec![ground()]), vec![]),
             ("the work-bound leaf must be last", execution(vec![bound(), ground()]), vec![]),
             ("one work-bound leaf", execution(vec![ground(), bound(), bound()]), vec![]),
@@ -3294,10 +3259,25 @@ mod tests {
                 execution(vec![leaf(H::CutPoint, SYMBOLIC, F, 1), bound()]), vec![]),
             ("a crashed stop leaf", execution(vec![leaf(H::TerminalRule, CRASH, U, 1), bound()]), vec![]),
             ("a diagnosed proposal", execution(vec![proposal_diagnosed(), bound()]), vec![]),
+            // One-sided v8: a run whose other incompleteness is open-point leaves, anywhere and
+            // any number of them, with or without a bound leaf last.
+            ("a ground stuck leaf beside an open point", execution(vec![open(), ground()]), vec![terminal(GROUND)]),
+            ("the killing leaf last, after an open point", execution(vec![open(), open(), ground()]), vec![terminal(GROUND)]),
+            ("open points and a bound leaf last", execution(vec![open(), ground(), open(), bound()]), vec![terminal(GROUND)]),
+            ("only open points", execution(vec![open(), open()]), vec![]),
+            // G1 lifted: strict mode stops wherever an undefined step's readings could part, so
+            // a `Trivial` leaf beside an open point is settled (the run contradicts no claim).
+            ("an open point beside an undefined step", execution(vec![open(), leaf(H::Trivial, GROUND, U, 1), ground()]), vec![terminal(GROUND), terminal(GROUND)]),
+            ("an open point and a depth bound", execution(vec![open(), leaf(H::DepthBound, GROUND, U, 1), ground()]), vec![]),
+            ("an open point and an indeterminate leaf of another cause", execution(vec![open(), leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),
+            ("an indeterminate leaf of another cause alone", execution(vec![leaf(H::Indeterminate, GROUND, U, 1), ground()]), vec![]),
+            ("a diagnosed open point", execution(vec![diagnosed(open()), ground()]), vec![]),
+            ("an open point and a crash", execution(vec![open(), leaf(H::Stuck, CRASH, U, 1), ground()]), vec![]),
+            ("an open point beside a contradicted claim", execution(vec![open(), contradicted()]), vec![]),
         ];
         for (id, execution, expected) in rows {
             assert_eq!(
-                work_bound_stuck_terminals(&execution, &bridge_context(&sorts), &value, &|_| false),
+                work_bound_stuck_terminals(&execution, &bridge_context(&sorts), &value),
                 expected,
                 "{id}"
             );
@@ -3305,14 +3285,14 @@ mod tests {
         let mut stopped = execution(vec![ground(), bound()]);
         stopped.stack_stops = 1;
         assert_eq!(
-            work_bound_stuck_terminals(&stopped, &bridge_context(&sorts), &value, &|_| false),
+            work_bound_stuck_terminals(&stopped, &bridge_context(&sorts), &value),
             Vec::new(),
             "a stack stop"
         );
         let mut timed_out = execution(vec![ground(), bound()]);
         timed_out.timed_out = true;
         assert_eq!(
-            work_bound_stuck_terminals(&timed_out, &bridge_context(&sorts), &value, &|_| false),
+            work_bound_stuck_terminals(&timed_out, &bridge_context(&sorts), &value),
             Vec::new(),
             "a timed-out run"
         );
@@ -3328,9 +3308,40 @@ mod tests {
                 depth: 0,
             }];
             assert_eq!(
-                work_bound_stuck_terminals(&passed, &bridge_context(&sorts), &value, &|_| false),
+                work_bound_stuck_terminals(&passed, &bridge_context(&sorts), &value),
                 Vec::new(),
                 "a passed stop"
+            );
+        }
+        // One-sided v8: a run with an open point that lists a contradicted claim gives none,
+        // and one without an open point is read as before (the run-level exclusion refuses it
+        // first; G1's "late bottom").
+        for (leaves, expected) in [
+            (vec![open(), ground()], Vec::new()),
+            (vec![ground(), bound()], vec![terminal(GROUND)]),
+        ] {
+            let mut contradicting = execution(leaves);
+            contradicting.facts.contradicted_claims.push(
+                k_rust::backend::ContradictedClaimOutput {
+                    claim: k_rust::backend::ContradictedClaimKind::Total,
+                    symbol: Some("Lblf".into()),
+                    k_label: None,
+                    rule_id: "f-eq".into(),
+                    rule_label: None,
+                    origin: None,
+                    application: kore(GROUND),
+                    undefined: kore(BARE_BOTTOM),
+                    rewrite_rule_id: None,
+                    rewrite_rule_label: None,
+                    rewrite_rule_origin: None,
+                    ground: true,
+                    observed_in: k_rust::backend::ObservedInOutput::Run,
+                },
+            );
+            assert_eq!(
+                work_bound_stuck_terminals(&contradicting, &bridge_context(&sorts), &value),
+                expected,
+                "a contradicted claim on the run"
             );
         }
         // A term that is not a definition-independent value.
@@ -3339,28 +3350,24 @@ mod tests {
                 &execution(vec![ground(), bound()]),
                 &bridge_context(&sorts),
                 &|_| None,
-                &|_| false,
             ),
             Vec::new(),
             "not a value"
         );
-        // kink27 R3-UNDEF-BRIDGE: an undefined step whose ground pre-step configuration is no
-        // value completes when it is shown to exist, and the run gives its stuck terminals; where
-        // existence is not shown, the run is more than work-bound.
+        // An undefined step's ground pre-step configuration is final (t02 [ruling.kore] (3)): one
+        // with a terminal value is a one-sided terminal as a stuck one is; one with none leaves
+        // the run more than work-bound.
+        let beside_undefined = execution(vec![leaf(H::Trivial, GROUND, U, 1), ground(), bound()]);
+        assert_eq!(
+            work_bound_stuck_terminals(&beside_undefined, &bridge_context(&sorts), &value),
+            vec![terminal(GROUND), terminal(GROUND)],
+            "an undefined step's end"
+        );
         let beside_undefined = execution(vec![leaf(H::Trivial, NONVALUE, U, 1), ground(), bound()]);
         assert_eq!(
-            work_bound_stuck_terminals(&beside_undefined, &bridge_context(&sorts), &value, &|_| {
-                true
-            }),
-            vec![terminal(GROUND)],
-            "an undefined step whose configuration exists"
-        );
-        assert_eq!(
-            work_bound_stuck_terminals(&beside_undefined, &bridge_context(&sorts), &value, &|_| {
-                false
-            }),
+            work_bound_stuck_terminals(&beside_undefined, &bridge_context(&sorts), &value),
             Vec::new(),
-            "an undefined step whose configuration is not shown to exist"
+            "an undefined step whose configuration is no value"
         );
     }
 }

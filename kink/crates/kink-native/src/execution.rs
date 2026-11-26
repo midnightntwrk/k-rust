@@ -1920,9 +1920,11 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
         match_states: matching.cloned(),
         collect_committed: true,
         collect_windows: depth,
-        // A verdict rests on what every reading of K's text gives: a step whose successors
-        // depend on a parameter stops there, taking no reading of it
-        // ([`EXECUTION_REQUEST_VERSION`] v10).
+        // A step whose successors depend on a parameter strict mode reads stops there, taking
+        // no reading of it ([`EXECUTION_REQUEST_VERSION`] v10), so a verdict holds under every
+        // reading of those parameters at the sites strict mode stops at, and under krust's
+        // built-in behaviour elsewhere (kink `trust.md`, "The readings of K's open points a
+        // verdict holds under").
         reading_mode: k_rust::backend::ReadingModeArg::Strict,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
@@ -5524,7 +5526,7 @@ mod tests {
         assert_eq!(mark.execution.facts(), facts);
         assert_eq!(mark.execution.stack_stops(), *stack_stops);
         assert!(!mark.execution.timed_out());
-        let read = crate::bridge::mark_paths(mark, context, &|term| Some(term.clone()), &|_| false)
+        let read = crate::bridge::mark_paths(mark, context, &|term| Some(term.clone()))
             .expect("the mark is read");
         let (mut read_path, mut cut_path) = (read.paths[0].clone(), path.paths[0].clone());
         assert_eq!(read_path.path_key.as_deref(), Some("mark:0"));

@@ -30,10 +30,11 @@ pub enum CrashPolicy {
     Distinguish,
 }
 
-/// How an end (a complete terminal that is neither a crash nor an undefined step) ended, as the
-/// declaration's classifier says for a configuration to which no rule applies. An undefined step
-/// is no end and has no class: its outcome is undefinedness, which is no configuration (kink27
-/// R1-UNDEF; kink's `trust.md`, "What a kill trusts"), so no exit stop tells sides apart by it.
+/// How an end (a complete terminal that is not a crash) ended, as the declaration's classifier says
+/// for a final configuration, one with no successor. An undefined step's pre-step configuration is
+/// one (a rule applies there, but its result has no value) and is classified as any is
+/// (R1-UNDEF-REVERT; kink's `trust.md`, "What a kill trusts"), so an exit stop tells it from a
+/// stuck one at the same configuration no more than the classifier does.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum TerminalClass {
     Normal,
@@ -118,9 +119,8 @@ pub enum OracleSide {
 /// solver work, or discovery.
 ///
 /// A state value is a set over the run's ends, and a supplier must supply the empty exit stop
-/// or final result only for a run whose exploration is complete, that has at least one complete
-/// terminal, and whose every terminal is an undefined step, which is no end (kink27 R1-UNDEF;
-/// kink's `trust.md`, "What a kill trusts"). A run with no terminal, or an exploration that is
+/// or final result only for a run that has no end as a fact (below). A run with no terminal, or
+/// an exploration that is
 /// not complete, is a failed side (`Error`, `Timeout` or `Unknown`), never the empty set: the
 /// empty set is compared like any other value, so it claims that the run has no end, and a
 /// non-empty set against it distinguishes. kink-campaign's `state_side` supplies sides so.

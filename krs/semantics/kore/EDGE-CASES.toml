@@ -43,7 +43,7 @@ note = "c130 is t217's text, f(f(X)) => f(X) ensures X >=Int 0 [simplification] 
 
 [[edge]]
 id = "k1b-floor-forall-in-rules"
-subject = "#Floor and #Forall at a term position of a rewrite rule's side: of a variable of Int or Bool and #Forall over Int or Exp, which denote nothing, so the rule's right side is empty (its left side stated to have no element) or its left side is empty (the rule states nothing); and #Floor(true #Or false) on a left side, which denotes the whole of Bool, so the rule applies at both Booleans."
+subject = "#Floor and #Forall at a term position of a rewrite rule's side: of a variable of Int or Bool and #Forall over Int or Exp, which denote nothing, so the rule's right side is empty (the rule gives no successor, the configuration still existing) or its left side is empty (the rule states nothing); and #Floor(true #Or false) on a left side, which denotes the whole of Bool, so the rule applies at both Booleans."
 found = "K1b triage, items D1, F1, F2, A9 and X42 (k-semantics-core findings/work/k1b-triage.md, section 6)"
 ruling = "kk:t305-floor-forall-in-rules"
 reason = "kompile delivers the text, and the encoder refuses it at its first matching-logic connective in a term (tools/korek.py: connective \\forall in a term), so there is no kore.pgm; kore.k's fragment has no #Floor or #Forall."
@@ -67,11 +67,11 @@ trigger = "an encoding of a requires that is a matching-logic predicate, so that
 
 [[edge]]
 id = "k1b-rule-rhs-bottom-inside"
-subject = "#Bottom inside a rule's right side (go(X) => pair(f(X), #Bottom), c() => d(?Z:Int) #And #Bottom) and an ensures no value of ?Z satisfies (e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1): each right side is empty, so the rule gives no successor and its sentence holds only where its left side has no element; recorded as no step, not as a text without a model."
+subject = "#Bottom inside a rule's right side (go(X) => pair(f(X), #Bottom), c() => d(?Z:Int) #And #Bottom) and an ensures no value of ?Z satisfies (e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1): each right side is empty, so the rule gives no successor; its axiom read alone would hold only where its left side has no element, and restricted to the instances whose result has a value it asks nothing, so the configuration exists; recorded as no step, not as a text without a model."
 found = "K1b triage, items X22 and X112 (k-semantics-core findings/work/k1b-triage.md, section 6)"
 ruling = "kk:t308-rule-rhs-bottom-inside"
 reason = "kompile delivers the text, and the encoder refuses it at its first existential right side (tools/korek.py: right side of a rule under \\exists), and would refuse the rule of go at \\bottom (connective in a term), so there is no kore.pgm."
-trigger = "an encoding of an empty right side (\\bottom under applications, and an existential right side with its ensures), so that a case can put go(n) and e() having no successor to an implementation; kk:t127-rule-rhs-bottom's go(_) => #Bottom is the same point at the top of the right side."
+trigger = "an encoding of an empty right side (\\bottom under applications, and an existential right side with its ensures), so that a case can put go(n) and e() having no successor to an implementation; kk:t127-rule-rhs-bottom's go(_) => #Bottom is the same point at the top of the right side: the rule gives go(n) ~> K no successor, and the configuration still exists, the rule's axiom entering the theory restricted to the instances whose result has a value (kk:t02-step-successors [ruling.kore] (3))."
 
 [[edge]]
 id = "k1b-rhs-open-under-fn"
@@ -267,10 +267,10 @@ trigger = "A case id for this text with a rule or initial term that applies isFo
 
 [[edge]]
 id = "k1b-x59-pred-user-equation-false"
-subject = "A rule of the text for a generated sort predicate giving false at a pattern of the sort, isFoo(pair(_, _)) => false: the text has no model."
+subject = "A rule of the text for a generated sort predicate giving false at a pattern of the sort, isFoo(pair(_, _)) => false: the K text has no model; the written text has none under t344's reading functional-axiom (kk:t397-functional-attribute-alone's), and under its reading stated-laws-only no-model does not follow from its sentences: the written text's end is open on kk:t397-functional-attribute-alone alone."
 found = "K1b decisions X59 and X76 (k-semantics-core findings/work/k1b-decisions.md)"
 ruling = "kk:t344-pred-user-equation-false"
-reason = "The text has no model, so there are no finals for a case to rule. kompile delivers it and the encoder takes it (tools/korek.py encode on texts/t344's definition.kore with a placeholder initial term, exit 0)."
+reason = "The K text has no model, and the written text none under kk:t344-pred-user-equation-false's reading functional-axiom, kk:t397-functional-attribute-alone's (unsettled: under its reading stated-laws-only the written equations conflict only where kseq(inj(pair(x, y)), dotk) has an element; the open set is {kk:t397-functional-attribute-alone}), so there are no finals for a case to rule under that reading. kompile delivers it and the encoder takes it (tools/korek.py encode on texts/t344's definition.kore with a placeholder initial term, exit 0)."
 trigger = "A case form for a text without a model, as for k1b-x72-hook-eq-values."
 
 [[edge]]
