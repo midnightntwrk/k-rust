@@ -13,8 +13,8 @@
   },
   "koreK": {
    "pin": "k-7.1.337-4a46d1231473",
-   "key": "62c99a87fb71a1121da98478ddd09c470101c1f979724f2a0208b33630320d9f",
-   "definition_kore_sha256": "e9d1b2b99cc1ecdef45f9c3828bde8386a5b2b6fa39b623696e9c26e1f3f228b"
+   "key": "dc17e60f7362346a9dfb1dda5ec4725e00afded824d9974831f7847b39eaa969",
+   "definition_kore_sha256": "25cc009b73695ae658801631eff175d586df6d7cf79054085c4c9af925232de3"
   },
   "builtinSourceKeys": 8
  },
@@ -623,7 +623,7 @@
   {"id":"a:update","group":"attribute-key","family":"attribute","construct":"update","locator":"compiled texts","entries":[],"byTie":{},"cases":0,"texts":0,"state":"open","done":{"ruled":"no entry","mutations":"unknown","kcore":"unknown","compare":"unknown"}}
  ],
  "attributeKeys": [
-  {"key":"UNIQUE'Unds'ID","decoded":"UNIQUE_ID","seenIn":{"universe":353,"koreK":1572,"entryTexts":200,"koreTexts":0},"entries":200},
+  {"key":"UNIQUE'Unds'ID","decoded":"UNIQUE_ID","seenIn":{"universe":353,"koreK":1574,"entryTexts":200,"koreTexts":0},"entries":200},
   {"key":"alias'Kywd'","decoded":"alias","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
   {"key":"alias-rec","decoded":"alias-rec","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
   {"key":"anywhere","decoded":"anywhere","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":6},
@@ -636,8 +636,8 @@
   {"key":"cool-like","decoded":"cool-like","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":6},
   {"key":"element","decoded":"element","seenIn":{"universe":8,"koreK":6,"entryTexts":200,"koreTexts":0},"entries":8},
   {"key":"freshGenerator","decoded":"freshGenerator","seenIn":{"universe":3,"koreK":1,"entryTexts":165,"koreTexts":0},"entries":0},
-  {"key":"function","decoded":"function","seenIn":{"universe":416,"koreK":746,"entryTexts":200,"koreTexts":2},"entries":200},
-  {"key":"functional","decoded":"functional","seenIn":{"universe":653,"koreK":1561,"entryTexts":200,"koreTexts":2},"entries":202},
+  {"key":"function","decoded":"function","seenIn":{"universe":416,"koreK":747,"entryTexts":200,"koreTexts":2},"entries":200},
+  {"key":"functional","decoded":"functional","seenIn":{"universe":653,"koreK":1563,"entryTexts":200,"koreTexts":2},"entries":202},
   {"key":"hasDomainValues","decoded":"hasDomainValues","seenIn":{"universe":9,"koreK":10,"entryTexts":200,"koreTexts":1},"entries":8},
   {"key":"hook","decoded":"hook","seenIn":{"universe":298,"koreK":122,"entryTexts":200,"koreTexts":1},"entries":14},
   {"key":"idem","decoded":"idem","seenIn":{"universe":2,"koreK":2,"entryTexts":200,"koreTexts":0},"entries":6},
@@ -647,8 +647,8 @@
   {"key":"macro","decoded":"macro","seenIn":{"universe":0,"koreK":0,"entryTexts":4,"koreTexts":0},"entries":4},
   {"key":"macro-rec","decoded":"macro-rec","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
   {"key":"non-executable","decoded":"non-executable","seenIn":{"universe":0,"koreK":0,"entryTexts":1,"koreTexts":0},"entries":1},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","decoded":"org.kframework.attributes.Location","seenIn":{"universe":709,"koreK":1975,"entryTexts":200,"koreTexts":0},"entries":196},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","decoded":"org.kframework.attributes.Source","seenIn":{"universe":710,"koreK":1976,"entryTexts":200,"koreTexts":0},"entries":196},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","decoded":"org.kframework.attributes.Location","seenIn":{"universe":709,"koreK":1978,"entryTexts":200,"koreTexts":0},"entries":196},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","decoded":"org.kframework.attributes.Source","seenIn":{"universe":710,"koreK":1979,"entryTexts":200,"koreTexts":0},"entries":196},
   {"key":"owise","decoded":"owise","seenIn":{"universe":37,"koreK":228,"entryTexts":200,"koreTexts":3},"entries":180},
   {"key":"preserves-definedness","decoded":"preserves-definedness","seenIn":{"universe":8,"koreK":4,"entryTexts":165,"koreTexts":0},"entries":1},
   {"key":"priority","decoded":"priority","seenIn":{"universe":0,"koreK":0,"entryTexts":37,"koreTexts":6},"entries":43},
@@ -657,12 +657,12 @@
   {"key":"smtlib","decoded":"smtlib","seenIn":{"universe":24,"koreK":10,"entryTexts":200,"koreTexts":0},"entries":0},
   {"key":"sortInjection","decoded":"sortInjection","seenIn":{"universe":1,"koreK":1,"entryTexts":200,"koreTexts":2},"entries":2},
   {"key":"subsort","decoded":"subsort","seenIn":{"universe":48,"koreK":116,"entryTexts":200,"koreTexts":0},"entries":168},
-  {"key":"symbol'Kywd'","decoded":"symbol","seenIn":{"universe":202,"koreK":641,"entryTexts":200,"koreTexts":0},"entries":109},
+  {"key":"symbol'Kywd'","decoded":"symbol","seenIn":{"universe":202,"koreK":642,"entryTexts":200,"koreTexts":0},"entries":109},
   {"key":"symbol-overload","decoded":"symbol-overload","seenIn":{"universe":0,"koreK":0,"entryTexts":6,"koreTexts":0},"entries":6},
   {"key":"symbolic","decoded":"symbolic","seenIn":{"universe":12,"koreK":12,"entryTexts":165,"koreTexts":0},"entries":0},
   {"key":"token","decoded":"token","seenIn":{"universe":3,"koreK":1,"entryTexts":200,"koreTexts":0},"entries":1},
   {"key":"topCellInitializer","decoded":"topCellInitializer","seenIn":{"universe":1,"koreK":1,"entryTexts":200,"koreTexts":0},"entries":0},
-  {"key":"total","decoded":"total","seenIn":{"universe":204,"koreK":589,"entryTexts":200,"koreTexts":0},"entries":178},
+  {"key":"total","decoded":"total","seenIn":{"universe":204,"koreK":590,"entryTexts":200,"koreTexts":0},"entries":178},
   {"key":"unit","decoded":"unit","seenIn":{"universe":16,"koreK":12,"entryTexts":200,"koreTexts":0},"entries":12},
   {"key":"update","decoded":"update","seenIn":{"universe":2,"koreK":2,"entryTexts":200,"koreTexts":0},"entries":0}
  ],
