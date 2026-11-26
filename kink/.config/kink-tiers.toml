@@ -21,14 +21,22 @@
 #
 # `per_test_s` bounds every light test as the tier's own JUnit report times it, that is with
 # every test slot busy, in `run light` and in `run gate`, where the kink tier's tests share the
-# host. Contention stretches a test against a run of it alone: about twice for a single-threaded
-# replay row (SI-04: 9-12 s alone, 15-22 s in the tier run), and 1.8 to 3.4 times for kink's
-# end-to-end tests, which run whole kink-flow commands with threads of their own (kink-tier-time-
-# budgets, 2026-11-27: 24 light tests of 8-55 s alone ran 31-142 s in a judged gate run). So a
-# light test takes at most 8 s alone (--test-threads 1): 30 s over the worst measured stretch,
-# 3.4, is 8.8 s, less a tenth for margin. A light test over it belongs to the kink tier or must be
-# made cheaper; a protected holding (a protected kill, a replay row, a drift pin) is made cheaper,
-# never moved.
+# host. Contention stretches a test against a run of it alone (`--test-threads 1`), by a factor
+# measured per kind of test. A light test's bound alone is per_test_s / stretch, less a tenth for
+# margin:
+# - every light test, except the rows listed below: 30 s / 3.4, less a tenth, is 8 s. 3.4 is the
+#   worst stretch of kink's end-to-end tests, which run whole kink-flow commands with threads of
+#   their own (1.8 to 3.4; kink-tier-time-budgets, 2026-11-27: 24 light tests of 8-55 s alone ran
+#   31-142 s in a judged gate run).
+# - the protected replay rows of kink-campaign's `replay` test, named here: 30 s / 2, less a
+#   tenth, is 13.5 s. 2 is their measured stretch (SI-04: 9-12 s alone, 15-22 s in the tier run).
+#   The rows are counter_reproduces_in_first_kill, counter_reproduces_from_files,
+#   counter_reproduces_in_full, counter_tampers_with_a_verdict_diverge and
+#   counter_tampers_with_another_operator_version_are_refused (8.1-11.2 s alone, 2026-11-27).
+#   A row joins this list only by a measurement of its own stretch, never by a claim of its kind.
+# A light test over its bound belongs to the kink tier or must be made cheaper; a protected
+# holding (a protected kill, a replay row, a drift pin) is made cheaper, never moved, and a bound
+# is never raised to admit a test.
 
 [tier.light]
 wall_s = 120

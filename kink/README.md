@@ -548,7 +548,7 @@ The tests of the kink crates are in three tiers (`kink/.config/kink-tiers.toml`)
 
 | tier | marked | runs | budget |
 |---|---|---|---|
-| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone) |
+| light | an ordinary `#[test]` | every change; every `cargo test` and `cargo nextest run` of k-rust's workspace, so every k-rust push | 120 s wall, no test over 30 s in the tier run (at most 8 s alone; 13.5 s for the replay rows `kink/.config/kink-tiers.toml` names) |
 | kink | `#[ignore = "kink"]` inside a `kink_tier` module | a change to a kink crate, its test data or this gate | 600 s wall together with light |
 | heavy | `#[ignore = "heavy"]` inside a `heavy` module | nightly, before an integration merge, when a work package closes | 3,600 s wall |
 
