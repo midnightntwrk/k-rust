@@ -79,7 +79,7 @@ quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarro
 
 [[note]]
 implementation = "krust"
-text = "Ticket ANYWHERE (2026-11-27): krust reads nothing from anywhere{}() on a symbol declaration, and that is the ruling: the attribute adds no sentence, neither a value nor the bound of at most one value. At a symbol with anywhere{}() and total{}() and no function{}() (g here, and the shape of about ten krust fixtures), krust should read what total{}() alone states, which is kk:t464-total-attribute-alone's open point. Reading exactly one value there adds function{}()'s bound (kk:t464-total-attribute-alone (6)). The attribute anywhere{}() on an axiom, which those fixtures also hold, is not ruled here."
+text = "Ticket ANYWHERE (2026-11-27): the ask that opened this entry says krust reads nothing from anywhere{}() on a symbol declaration; this lane did not check that. What krust should read: nothing from the attribute, which adds no sentence, neither a value nor the bound of at most one value. At a symbol with anywhere{}() and total{}() and no function{}() (g here, and the shape of about ten krust fixtures), krust should read what total{}() alone states, which is kk:t464-total-attribute-alone's open point. Reading exactly one value there adds function{}()'s bound (kk:t464-total-attribute-alone (6)). This entry rules a symbol under no axiom. The fixtures also hold axioms over such symbols, among them axioms that carry anywhere{}() themselves, and injective{}() beside it; the axiom attribute anywhere{}() and injective{}() are not ruled here."
 
 [[note]]
 implementation = "kore.k"
