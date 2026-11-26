@@ -96,7 +96,12 @@ TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'rul
             'default', 'disposition', 'observe', 'note'}
 TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference'}
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
-               'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
+               'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates',
+               'refuses'}
+# [ruling].refuses: a settled text entry of form means that rules a request on a valid text to have no
+# answer carries refuses = true, and only then may its refused end name the entry itself (SCHEMA.md
+# 2.1, 2.3 and 3). The field is read as written, never inferred from the statement or the reason.
+REFUSES = 'refuses'
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
 KORE_KEYS = {'statement', 'basis', 'end', 'default_end', 'open', 'rests_on'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
@@ -243,6 +248,7 @@ def schema_faults(entry, directory, index, parameters=None):
     status = ruling.get('status')
     if status not in STATUSES:
         return out + [f'ruling.status is not one of {", ".join(STATUSES)}']
+    out += refuses_faults(entry)
     readings = entry.get('reading', [])
     dispositions = entry.get('disposition', [])
     if not isinstance(readings, list) or not isinstance(dispositions, list):
@@ -652,6 +658,28 @@ def kore_open_faults(entry, index):
     return out
 
 
+def refuses_itself(ruling):
+    """Whether a refused end may name the entry itself: the entry's form is invalid (the text is no
+    valid definition), or it is means and carries refuses = true (a request a valid text cannot
+    answer). Read from the two fields alone, never from prose (SCHEMA.md 2.3, the refused row)."""
+    form = ruling.get('form')
+    return form == 'invalid' or (form == 'means' and ruling.get(REFUSES) is True)
+
+
+def refuses_faults(entry):
+    """The faults of [ruling].refuses: where present it is the boolean true, at a settled text entry
+    of form means (SCHEMA.md 2.1 and 3)."""
+    ruling = entry['ruling']
+    if REFUSES not in ruling:
+        return []
+    out = []
+    if ruling[REFUSES] is not True:
+        out.append(f'ruling.{REFUSES} is true where it stands, and is otherwise left out')
+    if entry.get('kind') != 'text' or ruling.get('status') != 'settled' or ruling.get('form') != 'means':
+        out.append(f'ruling.{REFUSES} stands at a settled text entry of form means only')
+    return out
+
+
 def end_faults(entry, directory, index):
     """The faults of [ruling.kore].end (SCHEMA.md, section 2.3): its one key, the entry an open or
     refused end names, and the start beside a text. A pattern of finals is checked to be a string
@@ -716,12 +744,15 @@ def end_form_faults(entry, directory, index, end, where, open_at=None):
             out.append(f'{where}.{key}: {value!r} names no entry by its full id')
         elif index[value[3:]] != 'settled':
             out.append(f'{where}.refused: {value} is not settled')
-        elif value == own and ruling.get('form') != 'invalid':
-            out.append(f'{where}.refused names this entry, whose form is not invalid')
+        elif value == own and not refuses_itself(ruling):
+            out.append(f'{where}.refused names this entry, whose form is not invalid, '
+                       f'nor means with {REFUSES} = true')
     elif not is_text(value) or value.startswith('kk:'):
         out.append(f'{where}.unsupported is not the name of a ticket')
     if ruling.get('form') == 'invalid' and key != 'refused':
         out.append('the end of a text of form invalid is refused')
+    if ruling.get(REFUSES) is True and key != 'refused':
+        out.append(f'the end of an entry with {REFUSES} = true is refused')
     if entry.get('kind') == 'text':
         if not hand_written_kore(entry):
             out.append('an end at a text entry is of a hand-written KORE text only')
