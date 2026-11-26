@@ -121,8 +121,8 @@ fn flow(name: &str, implementations: &str) -> PathBuf {
     dir
 }
 
-/// The implementations of the flow of [`admit_compare_runs_the_implementations_on_each_candidate`]:
-/// `run`, whose difference on the corpus program `cand/four.toml` the flow waives, and `twin`,
+/// The implementations of the flow of
+/// [`kink_tier::admit_compare_runs_the_implementations_on_each_candidate`]: `run`, whose difference on the corpus program `cand/four.toml` the flow waives, and `twin`,
 /// which agrees with it.
 fn both() -> String {
     format!(
