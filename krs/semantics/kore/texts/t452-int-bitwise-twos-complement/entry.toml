@@ -1,0 +1,96 @@
+id = "t452-int-bitwise-twos-complement"
+kind = "text"
+subject = "The values of ~Int, &Int, xorInt and |Int (INT.not, INT.and, INT.xor, INT.or), which the INT module describes as bitwise operations in twos-complement on arbitrary-precision integers, at negative arguments: whether a word width enters."
+rests_on = ["kk:t31-int-division", "kk:t200-int-shift-log2", "kk:t201-int-bitrange"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1248-1276 (K 7.1.337)", quote = '''syntax Int ::= "~Int" Int [function, symbol(~Int_), total, hook(INT.not), smtlib(notInt)] ... Int "&Int" Int [function, total, symbol(_&Int_), left, comm, hook(INT.and), smtlib(andInt)] ... Int "xorInt" Int [function, total, symbol(_xorInt_), left, comm, hook(INT.xor), smtlib(xorInt)] ... Int "|Int" Int [function, total, symbol(_|Int_), left, comm, hook(INT.or), smtlib(orInt)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["INT.not", "INT.and", "INT.xor", "INT.or"]
+statement = "For every integer X and every k >= 0, bit k of X is (X >>Int k) modInt 2, the floor of X / 2^k taken modulo 2: the bits of the twos-complement representation of X, with no width, so that a negative X has bit 1 at every k with 2^k >= -X. ~Int X is -X - 1, the one integer whose bit k is 1 minus bit k of X at every k. X &Int Y, X xorInt Y and X |Int Y are the one integer whose bit k is the and, the exclusive or and the inclusive or of bit k of X and bit k of Y, at every k; for every W >= 1 with -2^(W-1) <= X, Y < 2^(W-1) this is the W-bit result read in twos-complement, the same for every such W. All four have a value at every argument, and no width enters any of them."
+points = [
+  { at = "~Int 0, ~Int 5, ~Int -1, ~Int -6", value = "-1, -6, 0, 5" },
+  { at = "~Int 1180591620717411303424 (2^70)", value = "-1180591620717411303425" },
+  { at = "-6 &Int 3, -6 xorInt 3, -6 |Int 3", value = "2, -7, -5" },
+  { at = "-6 &Int -3, -6 xorInt -3, -6 |Int -3", value = "-8, 7, -1" },
+  { at = "12 &Int -8, 12 xorInt -8, 12 |Int -8", value = "8, -12, -4" },
+  { at = "-1 &Int 1180591620717411303424 (2^70)", value = "1180591620717411303424" },
+]
+reason = """
+(1) The words. domains.md:1227 describes ~Int as the bitwise complement of an integer value in twos-complement, and :1243-1245 describe &Int, xorInt and |Int as the bitwise and, xor and inclusive-or of two integers in twos-complement. The declarations (domains.md:1248, 1272, 1274, 1276) carry the hooks INT.not, INT.and, INT.xor and INT.or and the attribute total: each has exactly one value at every argument (user_manual.md:546-551). No sentence of the four names a width.
+(2) Int has no width. The INT section is of arbitrary-precision integer arithmetic and sends a fixed-width integer type to MINT (domains.md:1196-1199); MINT is the fixed-precision type and sends arbitrary-precision integers back to INT (domains.md:2872-2876), and a machine integer carries its width in its literal and in its sort parameter (domains.md:2878-2882), which Int has not. The tutorial calls Int the mathematical integers (06_ints_and_bools:145-148).
+(3) What the module calls the twos-complement representation of an integer. domains.md:1309-1315 describes bitRangeInt as reading bits of the twos-complement representation of an integer, bit 0 the least significant, and its equation (domains.md:1438) gives the value at every integer and every index and length >= 0 (kk:t201-int-bitrange). At length 1, bit k of X is (X >>Int k) modInt 2: the floor of X / 2^k (kk:t200-int-shift-log2) and its Euclidean remainder by 2, 0 or 1 (kk:t31-int-division). So the representation the module names has a bit at every index k >= 0 of every integer, with no width: for X >= 0 and 2^k > X the floor is 0 and the bit is 0; for X < 0 and 2^k >= -X the floor is -1 and the bit is 1 (bitRangeInt(-1, 70, 1) = 1, beyond any 64-bit word). The same picture stands where K converts an Int to bytes: a length greater than the magnitude needs is padded with 1 bits if the number is negative (domains.md:2065-2069), and a twos-complement representation is set apart from an unsigned one (domains.md:2059-2063).
+(4) One integer per bit sequence. An integer is fixed by its bits: X modInt 2^n is the sum of bit k of X times 2^k over k < n, so two integers with the same bits are congruent modulo every 2^n and are equal. And a bit sequence that is constant from some index n on, with value c there, is the bits of exactly one integer, the sum of r_k 2^k over k < n minus c 2^n.
+(5) ~Int. The bitwise complement in that representation is the integer whose bit k is 1 minus bit k of X at every k. With X = q 2^k + r, 0 <= r < 2^k, -X - 1 = (-q - 1) 2^k + (2^k - 1 - r) with 0 <= 2^k - 1 - r < 2^k, so the floor of (-X - 1) / 2^k is -q - 1, and (-q - 1) modInt 2 is 1 minus q modInt 2. So ~Int X = -X - 1, by (4) the one value, at every integer: ~Int -6 = 5, ~Int 5 = -6.
+(6) &Int, xorInt, |Int. The bits of X and of Y are each constant from some index on (by (3), 0 for a non-negative number and 1 for a negative one), so the bitwise and, xor and inclusive or are constant from some index on, and by (4) each names one integer, which is the value. At -6 (bits 0, 1, 0, then 1 on) and 3 (1, 1, then 0 on): and 0, 1, then 0 on, 2; xor 1, 0, 0, then 1 on, -7; or 1, 1, 0, then 1 on, -5. The values satisfy (X &Int Y) + (X |Int Y) = X + Y and X xorInt Y = (X |Int Y) - (X &Int Y), checked at every point.
+(7) Why a width-dependent reading is not a second reading. A reading that computes in a width needs a sentence that supplies the width, and none does.
+  (a) One fixed width for every Int: no sentence names one, and (2) states that Int is the arbitrary-precision type and that a fixed width is MInt's, in its sort. The points at 2^70 lie where any 64-bit word would differ.
+  (b) A width taken from the arguments, any W in which both are representable in twos-complement (-2^(W-1) <= X, Y < 2^(W-1)): the bits of X and Y at k >= W - 1 equal their sign, so the result's bits at k >= W - 1 equal its bit W - 1; the value V of (6) then lies in -2^(W-1) to 2^(W-1) - 1 and its low W bits are the W-bit result, so that result read in twos-complement is V, for every such W. This reading gives the same values, so it parts nothing.
+  (c) A width too small to represent an argument has no twos-complement representation of that argument, which the words of (1) operate on, and is (a)'s fixed width at that argument. Reading the result unsigned is not reading it in twos-complement, a distinction the module draws at domains.md:2059-2063.
+So no sentence of K's text admits a value that depends on a width, and the values are those of (5) and (6) at every argument.
+(8) Sentences checked against the ruling, none of which states another value: the attributes comm on &Int, xorInt and |Int (true: each bitwise operation is symmetric); the simplification I1 &Int (I2 &Int C) => (I1 &Int I2) &Int C (domains.md:1428; true: and is associative bit by bit); smtlib(notInt), smtlib(andInt), smtlib(xorInt) and smtlib(orInt), which give the symbol uninterpreted function semantics in the SMT translation (user_manual.md:2390-2391, 2404-2408) and state no value; the equation for Int2Bytes(I, E, Signed) at I < -1 (domains.md:2256-2257), which applies log2Int to ~Int I: under the ruling ~Int I = -I - 1 >= 1, where log2Int has a value (kk:t200-int-shift-log2).
+(9) Read: domains.md 1180-1578, 1790-1839, 1980-2229, 2229-3073; user_manual.md 1-2699; the tutorial's 06_ints_and_bools and 20_backends lessons; rat.md 1-40. Searched by file name only for twos-complement, 2's complement, bitwise, complement, width, fixed-width, fixed-precision, sign bit and arbitrary-precision over the builtin files, user_manual.md, cheat_sheet.md and the tutorial: no hit outside domains.md and the two lessons, except arbitrary-precision in rat.md (of Rat). Not read: domains.md 1-1179, 1579-1789, 1840-1979 (MAP to BOOL, FLOAT operations, STRING, BUFFER)."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1227 (K 7.1.337)"
+quote = "* Compute the bitwise complement `~Int` of an integer value in twos-complement."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1243-1245 (K 7.1.337)"
+quote = "* Compute the bitwise and of two integers in twos-complement. * Compute the bitwise xor of two integers in twos-complement. * Compute the bitwise inclusive-or of two integers in twos-complement."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1248-1276 (K 7.1.337)"
+quote = '''syntax Int ::= "~Int" Int [function, symbol(~Int_), total, hook(INT.not), smtlib(notInt)] ... Int "&Int" Int [function, total, symbol(_&Int_), left, comm, hook(INT.and), smtlib(andInt)] ... Int "xorInt" Int [function, total, symbol(_xorInt_), left, comm, hook(INT.xor), smtlib(xorInt)] ... Int "|Int" Int [function, total, symbol(_|Int_), left, comm, hook(INT.or), smtlib(orInt)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1199 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K. ... For a fixed-width integer type, see the `MINT` module below."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2872-2876 (K 7.1.337)"
+quote = "Provided here is an implementation of arbitrarily large fixed-precision binary integers in K. ... For arbitrary-precision integers, see the `INT` module above."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = "machine integers always end in a suffix `pN` where `N` is an integer indicating the width in bits of the integer. The `MInt` sort is parametric, and this is reflected in the literals."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/06_ints_and_bools/README.md:145-148 (K 7.1.337)"
+quote = "Unlike most programming languages, where the most basic integer type is a fixed-precision integer type, the most commonly used integer sort in K is the `Int` sort, which represents the **mathematical** integers, ie, arbitrary-precision integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1309-1315 (K 7.1.337)"
+quote = "You can compute the value of a range of bits in the twos-complement representation of an integer, as interpeted either unsigned or signed, of an integer. ... In other words, 0 is the least-significant bit, and each successive bit is more significant than the last."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1438 (K 7.1.337)"
+quote = "rule bitRangeInt(I::Int, IDX::Int, LEN::Int) => (I >>Int IDX) modInt (1 <<Int LEN)"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2065-2069 (K 7.1.337)"
+quote = "If the `length` is greater than the highest set bit in the magnitude of the integer, the result is padded with 0 bits if the number is positive and 1 bits if the number is negative."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2059-2063 (K 7.1.337)"
+quote = "The resulting integer is created by means of interpreting the `Bytes` as either a twos-complement representation, or an unsigned representation, of an integer, in the specified byte order."
