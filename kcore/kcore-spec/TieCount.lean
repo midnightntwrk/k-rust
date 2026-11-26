@@ -115,7 +115,7 @@ def allKeys : List Key :=
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
-   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder]
+   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder, .conv .oneCellCollection, .conv .cellCollectionApart]
 
 def Key.key : Key → String
   | .spec R => R.key
@@ -207,10 +207,23 @@ private def sourceLabels (k : Kore.Definition) (d : KCore.Definition) :
     label name ((d.pres.rules[i]?.map fun rp => ids.getD rp.info.uid []).getD [])
   return (fns, rules.toArray)
 
+/-- Items whose proof needs the overlap reading at the text's typed cell Sets. Use the declared sorts and symbols to
+distinguish them from library Sets and from the other items labelled Coll-Axiom. -/
+private def cellSetOverlapItems (k : Kore.Definition) (c : Semantics) : List (KoreAML.P × String) :=
+  let sets := c.colls.filter (·.kind == .set)
+  if sets.isEmpty then [] else
+    let sigs := Spec.collAts k
+    sets.flatMap fun s =>
+      let key := srtOf c s.key
+      let sig : Spec.CollSignature := ⟨⟨"SET.Set", srtOf c s.sort, c.symName s.unit,
+        c.symName s.elem, c.symName s.concat⟩, some (key, key)⟩
+      if sig ∈ sigs then [(Faithful.setElemAtomAx c s, "setElemAtomAx"), (Faithful.setDecompAx c s, "setDecompAx")] else []
+
 /-- A part's row, its number of uncertified own items, and its first uncertified own item, under
 the witness `w` of an item. Each own item's witness is computed once. -/
 private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → Option (String × Checker))
-    (p : String × List KoreAML.Item) (labels : Array String := #[]) : Json × Nat × Option (String × KoreAML.Item) :=
+    (p : String × List KoreAML.Item) (labels : Array String := #[]) (overlapItems : List (KoreAML.P × String) := []) :
+    Json × Nat × Option (String × KoreAML.Item) :=
   let ownIts := p.2.zipIdx.filter fun (it, _) => isOwn it.pat
   let ws := ownIts.map fun (it, i) =>
     let result := w it
@@ -218,7 +231,11 @@ private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → O
     (display, result)
   let ok := ws.filterMap (·.2)
   let bad := (ws.filter (·.2.isNone)).map (·.1)
-  (Json.mkObj [("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
+  let reasons := bad.filterMap fun it =>
+    (overlapItems.lookup it.pat).map fun name => Json.mkObj [("label", toJson it.label),
+      ("item", toJson name), ("cause", toJson
+        ("needs hook reading " ++ Spec.HookReadingId.cellCollHookCarries.key ++ " (cellCollHookCarries ∈ Hs)"))]
+  (Json.mkObj ([("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
     ("certified", toJson ok.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
@@ -230,7 +247,8 @@ private def partJsonWithOwn (isOwn : KoreAML.P → Bool) (w : KoreAML.Item → O
     ("by_source", countsJson (ok.map (·.1))),
     ("uncertified", toJson bad.length),
     ("uncertified_by_rule", countsJson (bad.map (·.rule))),
-    ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))],
+    ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))] ++
+    (if reasons.isEmpty then [] else [("uncertified_causes", toJson reasons)])),
    bad.length, bad.head?.map (p.1, ·))
 
 /-- Report one part with the ownership predicate of the given text. -/
@@ -319,7 +337,8 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let (fns, rules) := sourceLabels k d
     let psS := (partsSound c).map fun p =>
       let labels := if p.1 == "fns" then fns else if p.1 == "rules" then rules else #[]
-      (p.1, partJsonWithOwn isOwn (witnessItemIdx I X k c) p labels)
+      (p.1, partJsonWithOwn isOwn (witnessItemIdx I X k c) p labels
+        (if p.1 == "colls" then cellSetOverlapItems k c else []))
     -- the closure's one item, by `closureWitness`
     let psC := [closurePart c].map fun p => (p.1, partJsonWithOwn isOwn (fun _ => closureWitnessIdx I X Cs k c) p)
     let ps := psS ++ psC
