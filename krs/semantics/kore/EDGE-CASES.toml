@@ -1,4 +1,4 @@
-# The edge cases of the corpus (SCHEMA.md, section 7): one row per edge case, with the text entry
+# The edge cases of the corpus: one row per edge case, with the text entry
 # that rules on it and the case or malformed program that holds it, or why none can and the
 # trigger that would add one. Written by hand.
 
