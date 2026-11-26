@@ -7580,29 +7580,50 @@ endmodule
         );
     }
 
+    /// An application of an unimplemented partial hook is refused at the step that needs its
+    /// definedness, and only there. `execute` needs it: a run's starting state is assumed
+    /// defined, which asks the definedness of `missing(v)`, and the run is refused with the hook
+    /// named. A standalone `simplify` takes no step that needs it: it answers the term unchanged,
+    /// which states only that the term is equivalent to itself, and answers `\ceil(missing(v))`
+    /// unchanged too, the definedness carried undecided rather than decided either way. No shape
+    /// of a `simplify` request makes it decide the definedness, so the cause, the definedness
+    /// being needed, is shown by `execute` on the same term.
     #[test]
-    fn unsupported_hooks_are_runtime_errors_for_execute_and_simplify() {
-        let state = encode_kore(&parse_pattern(r#"missing{}(\dv{SortState{}}("value"))"#).unwrap())
-            .unwrap();
+    fn unimplemented_partial_hook_refuses_where_definedness_is_needed() {
+        let term = r#"missing{}(\dv{SortState{}}("value"))"#;
+        let state = encode_kore(&parse_pattern(term).unwrap()).unwrap();
+        let definedness = encode_kore(
+            &parse_pattern(&format!(r#"\ceil{{SortState{{}}, SortState{{}}}}({term})"#)).unwrap(),
+        )
+        .unwrap();
 
-        for (id, method) in [(1, "execute"), (2, "simplify")] {
+        for (id, state) in [(1, state.clone()), (2, definedness)] {
             let mut service = unsupported_hook_service();
-            let response = request(&mut service, id, method, json!({ "state": state.clone() }));
-
-            assert_eq!(response["error"]["code"], -32002, "{response:#}");
-            assert_eq!(
-                response["error"]["message"], "Runtime error",
-                "{response:#}"
+            let simplified = request(
+                &mut service,
+                id,
+                "simplify",
+                json!({ "state": state.clone() }),
             );
-            let error = response["error"]["data"]["error"]
-                .as_str()
-                .expect("runtime error should contain a textual reason");
-            assert!(error.contains("TEST.missing"), "{response:#}");
-            assert!(
-                response["error"]["data"]["term"].is_object(),
-                "{response:#}"
-            );
+            assert!(simplified.get("error").is_none(), "{simplified:#}");
+            assert_eq!(simplified["result"]["state"], state, "{simplified:#}");
         }
+
+        let mut service = unsupported_hook_service();
+        let response = request(&mut service, 3, "execute", json!({ "state": state }));
+        assert_eq!(response["error"]["code"], -32002, "{response:#}");
+        assert_eq!(
+            response["error"]["message"], "Runtime error",
+            "{response:#}"
+        );
+        let error = response["error"]["data"]["error"]
+            .as_str()
+            .expect("runtime error should contain a textual reason");
+        assert!(error.contains("TEST.missing"), "{response:#}");
+        assert!(
+            response["error"]["data"]["term"].is_object(),
+            "{response:#}"
+        );
     }
 
     #[test]
