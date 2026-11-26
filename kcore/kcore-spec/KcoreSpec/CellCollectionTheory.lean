@@ -86,4 +86,86 @@ theorem admit_pair {k c es e} (h : admit k c es = true) (he : e ∈ es) :
   obtain ⟨p, hp, eq⟩ := List.any_eq_true.mp (admit_written h he).1
   exact of_decide_eq_true eq ▸ hp
 
+theorem admit_injection {k c es e} (h : admit k c es = true) (he : e ∈ es) :
+    ∃ n, injName? k = some n := by
+  have hne : es.isEmpty = false := List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem he)
+  simp only [admit, Bool.and_eq_true, hne, Bool.false_or] at h
+  exact Option.isSome_iff_exists.mp h.1.1.1
+
+private theorem selected_at_pair {k c es e n Rs Cs Hs ax} (apart : Bool)
+    (ha : admit k c es = true) (he : e ∈ es) (hn : injName? k = some n)
+    (sel : (if apart then ConvReading.cellCollectionApart else .oneCellCollection) ∈ Cs)
+    (hx : ax ∈ cellPairAxioms k apart n (srtOf c e.cell) (srtOf c e.coll)) :
+    readingsFull k Rs Cs Hs (readingItem k
+      (if apart then ConvReading.cellCollectionApart else .oneCellCollection).key ax).pat := by
+  have hax : ax ∈ cellSubsortAxioms k apart := by
+    rw [cellSubsortAxioms, hn]
+    exact List.mem_flatMap.mpr ⟨_, admit_pair ha he, hx⟩
+  refine .inr (.inl ⟨_, sel, .inl ⟨_, List.mem_map.mpr ⟨(0,ax), ?_, rfl⟩, rfl⟩⟩)
+  cases apart <;> exact List.mem_map_of_mem hax
+
+private theorem set_at_pair {k c es e n} (apart : Bool) (ha : admit k c es = true)
+    (he : e ∈ es) (hm : e.mapKey = none) :
+    (if apart then injApartAx n (srtOf c e.cell) (srtOf c e.coll) kItemSort else
+      cellSetAx n (c.symName e.elem) (srtOf c e.cell) (srtOf c e.coll)) ∈
+      cellPairAxioms k apart n (srtOf c e.cell) (srtOf c e.coll) := by
+  obtain ⟨_,hh,hn,hs,_⟩ := admit_written ha he
+  simp only [hm, Option.isSome_none, Bool.false_eq_true, ite_false, Option.map_none,
+    Option.getD_none] at hh hs
+  simp only [srtOf, KoreAML.srt] at hs
+  simp only [cellPairAxioms, srtOf, KoreAML.srt, hh, hn, hs, ite_true, Id.run_pure, List.mem_singleton]
+
+private theorem map_at_pair {k c es e n K f} (apart : Bool) (ha : admit k c es = true)
+    (he : e ∈ es) (hm : e.mapKey = some K) (hf : f ∈ c.ctorSigs) (hr : f.result = e.cell) :
+    (if apart then injApartAx n (srtOf c e.cell) (srtOf c e.coll) kItemSort else
+      cellMapAx n (c.symName e.elem) (c.symName f.name) (srtOf c e.cell) (srtOf c e.coll)
+        (srtOf c K) (f.args.tail.map (srtOf c))) ∈
+      cellPairAxioms k apart n (srtOf c e.cell) (srtOf c e.coll) := by
+  obtain ⟨_,hh,hn,hs,_,hw⟩ := admit_written ha he
+  have hd := hw f hf hr (by simp [hm])
+  change (symDecls k).any _ = true at hd
+  obtain ⟨d,hd,ok⟩ := List.any_eq_true.mp hd
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ok
+  obtain ⟨⟨⟨⟨hdn,hdp⟩,hda⟩,hdr⟩,hdc⟩ := ok
+  obtain ⟨_, _, coll, _, _, _, typed⟩ := (admit_sound ha).typed e he
+  rw [hm] at typed
+  have key := typed.2.2.2.1 f hf hr
+  simp only [hm, Option.map_some, Option.getD_some, Option.isSome_some, ite_true] at hs hh
+  obtain ⟨ss,hss,hargs⟩ := List.any_eq_true.mp hs
+  obtain rfl := of_decide_eq_true hargs
+  simp only [cellPairAxioms, srtOf, KoreAML.srt, hn, hh, Id.run_pure]
+  refine List.mem_flatMap.mpr ⟨_, hss, ?_⟩
+  simp only [srtOf, KoreAML.srt, ite_true]
+  cases apart with
+  | true => exact List.mem_singleton_self _
+  | false =>
+    refine List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, ?_⟩, ?_⟩
+    · simp only [cellMapHead, hdp, hda, hdr, hr, List.head?_map, key, Option.map_some, srtOf, KoreAML.srt, decide_true, hdc, Bool.and_self]
+    · simp [hdn, hda]
+
+theorem selected_set {k c es e n Rs Cs Hs} (ha : admit k c es = true) (he : e ∈ es)
+    (hn : injName? k = some n) (hm : e.mapKey = none) (sel : ConvReading.oneCellCollection ∈ Cs) :
+    readingsFull k Rs Cs Hs (readingItem k ConvReading.oneCellCollection.key
+      (cellSetAx n (c.symName e.elem) (srtOf c e.cell) (srtOf c e.coll))).pat :=
+  selected_at_pair false ha he hn sel (set_at_pair false ha he hm)
+
+theorem selected_map {k c es e n K f Rs Cs Hs} (ha : admit k c es = true) (he : e ∈ es)
+    (hn : injName? k = some n) (hm : e.mapKey = some K) (hf : f ∈ c.ctorSigs) (hr : f.result = e.cell)
+    (sel : ConvReading.oneCellCollection ∈ Cs) :
+    readingsFull k Rs Cs Hs (readingItem k ConvReading.oneCellCollection.key
+      (cellMapAx n (c.symName e.elem) (c.symName f.name) (srtOf c e.cell) (srtOf c e.coll)
+        (srtOf c K) (f.args.tail.map (srtOf c)))).pat :=
+  selected_at_pair false ha he hn sel (map_at_pair false ha he hm hf hr)
+
+theorem selected_apart {k c es e n Rs Cs Hs} (ha : admit k c es = true) (he : e ∈ es)
+    (hn : injName? k = some n) (sel : ConvReading.cellCollectionApart ∈ Cs) :
+    readingsFull k Rs Cs Hs (readingItem k ConvReading.cellCollectionApart.key
+      (injApartAx n (srtOf c e.cell) (srtOf c e.coll) kItemSort)).pat := by
+  apply selected_at_pair true ha he hn sel
+  cases hm : e.mapKey with
+  | none => exact set_at_pair true ha he hm
+  | some K =>
+    obtain ⟨f,hf,hr,_⟩ := (admit_written ha he).2.2.2.2.1
+    exact map_at_pair true ha he hm hf hr
+
 end KCore.CellCollection
