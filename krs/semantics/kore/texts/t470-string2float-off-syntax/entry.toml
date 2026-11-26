@@ -1,7 +1,7 @@
 id = "t470-string2float-off-syntax"
 kind = "text"
 subject = '''String2Float, declared function and not total, at a string that is a string of Float's syntax under neither of kk:t90-float-literal-forms's readings: here String2Float("abc"), String2Float(""), String2Float(" 1.0"), String2Float("1,5"), String2Float("+NaN"), String2Float("1.0p24"), String2Float("inf") and String2Float("nan"). Strings in the syntax of one of t90's readings only ("+.5", "1e3") are t90's point, not this entry's.'''
-rests_on = ["kk:t90-float-literal-forms", "kk:t405-hook-attribute"]
+rests_on = ["kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1815 (K 7.1.337)", quote = "syntax Float  ::= String2Float ( String )             [function, hook(STRING.string2float)]" }
@@ -17,7 +17,7 @@ What is stated, under every reading. A bare line number is a line of domains.md;
 What the text does not determine.
 (4) The strings of the subject. "abc", "" and "1,5" hold no mantissa of either form; " 1.0" holds a space before it; "+NaN" signs NaN, which neither the third production nor the prose's form of ordinary values admits; "1.0p24" has a suffix p with no x, against both the productions' and the prose's pNxM; "inf" and "nan" are in lower case and neither is the token Infinity or NaN (kk:t90-float-literal-forms (1), (4)). So each is a string of Float's syntax under neither reading of t90. The sentence of 1799-1801 says in which syntax the strings it converts are, and names no Float at a string outside it; it writes no #False or #Bottom. K's text states the absence of a value in words where it means it: #False at a key missing from a Map (267-268) and at a zero divisor (1233-1234). STRING writes neither here, and K's general sentence on functions that are not total (14-16) names no input (kk:t405-hook-attribute (5)). So K's text says nothing at these strings: t405 B's third kind, as at String2Int off INT's syntax (kk:t466-string-int-conversions-off-syntax (5)). The sentence says which strings it covers; that is no statement that the others have no value.
 (5) So the point is open. The readings are named: no-value, the candidate no sentence states, the absence of a value at every string of Float's syntax under neither reading of t90; and rest, the choice each interpretation makes, a Float or none at each such string.
-Coverage: read domains.md 1797-1816 (String and Float conversion, its three declarations), with the FLOAT section's literal sentences as kk:t90-float-literal-forms quotes them (1469-1497, 1541). Located by file name only: String2Float occurs among the builtin files, docs/ and the tutorial in domains.md alone (as GGAP's earlier searches found of the STRING conversions; not re-run for this name).'''
+Coverage: read domains.md 1797-1816 (String and Float conversion, its three declarations), with the FLOAT section's literal sentences as kk:t90-float-literal-forms quotes them (1469-1497, 1541). Located by file name only (one search per name, 2026-11-27): String2Float and Float2String occur among the builtin files, docs/ and the tutorial in domains.md alone.'''
 
 [[ruling.basis]]
 source = "domains"
