@@ -137,14 +137,13 @@ private def Kind.bounds (k : Kore.Definition) (r : Row) : Kind → Bool
   | .unitSplit => hasBound k r.u r.S []
   | .mapElemAtom | .mapDecomp => r.map && hasBound k r.u r.S [] && hasBound k r.e r.S [r.K,r.V]
 
-private theorem entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) (hD : DefOK I) {r : Row} {kind : Kind}
+private theorem common_facts {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) (hD : DefOK I) {r : Row}
     (hr : r.signature ∈ Spec.collAts k) (hu : k.aliasNames.contains r.u = false)
     (he : k.aliasNames.contains r.e = false) (hcc : k.aliasNames.contains r.cc = false)
-    (bounds : kind.bounds k r = true)
-    (h : ∀ φ ∈ r.common ++ kind.extra r, I ⊧ᴵ φ) : I ⊧ᴵ kind.pat r := by
-  have common : ∀ φ ∈ r.common, I ⊧ᴵ φ := fun φ hφ => h φ (List.mem_append_left _ hφ)
-  have extra : ∀ φ ∈ kind.extra r, I ⊧ᴵ φ := fun φ hφ => h φ (List.mem_append_right _ hφ)
+    (common : ∀ φ ∈ r.common, I ⊧ᴵ φ) :
+    (I ⊧ᴵ ceilDefItem.pat) ∧ (I ⊧ᴵ ConsEntail.sortConstPat r.S) ∧ (I ⊧ᴵ elemArityPat r.S r.fields r.e) ∧
+      CollDistinct I false r.S r.fields r.u r.e r.cc := by
   have hc : I ⊧ᴵ ceilDefItem.pat := common _ (.head _)
   have hS : I ⊧ᴵ ConsEntail.sortConstPat r.S := common _ (.tail _ (.head _))
   have named {T : String} (hs : I ⊧ᴵ ConsEntail.sortConstPat T) : SortNamed I T := by
@@ -159,6 +158,17 @@ private theorem entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
   have hcd : CollDistinct I false r.S r.fields r.u r.e r.cc := by
     cases hm : r.map <;> simpa only [Row.signature, Row.fields, hm, Bool.false_eq_true, ↓reduceIte,
       Bool.cond_false, Bool.cond_true, decide_false, String.reduceEq] using cd
+  exact ⟨hc, hS, har, hcd⟩
+
+private theorem entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) (hD : DefOK I) {r : Row} {kind : Kind}
+    (hr : r.signature ∈ Spec.collAts k) (hu : k.aliasNames.contains r.u = false)
+    (he : k.aliasNames.contains r.e = false) (hcc : k.aliasNames.contains r.cc = false)
+    (bounds : kind.bounds k r = true)
+    (h : ∀ φ ∈ r.common ++ kind.extra r, I ⊧ᴵ φ) : I ⊧ᴵ kind.pat r := by
+  have common : ∀ φ ∈ r.common, I ⊧ᴵ φ := fun φ hφ => h φ (List.mem_append_left _ hφ)
+  have extra : ∀ φ ∈ kind.extra r, I ⊧ᴵ φ := fun φ hφ => h φ (List.mem_append_right _ hφ)
+  obtain ⟨hc,hS,har,hcd⟩ := common_facts hI hD hr hu he hcc common
   have laws (hb : hasBound k r.u r.S [] = true) (hp : ∀ φ ∈ r.structural, I ⊧ᴵ φ) :
       CollTerms.Laws I r.S r.fields r.u r.e r.cc :=
     CollTerms.laws_of_unit_bound hD hc hS har (fun hx hy fx fy => bound_unique hI hD hS hb .nil hx hy fx fy) hp
@@ -211,5 +221,66 @@ theorem cellCert_sound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading} {
   apply entailed (fun φ hφ => hI φ (.inl hφ)) (defOK_of (sat_definedness hI)) hc hu he hcc hb
   intro φ hφ
   exact certify1_sound ((certifyG_kgroups _ φ) ▸ hp φ hφ) (sat_textSentences hI)
+
+/-- The two cell Set items whose proofs read t207's selected nilpotence sentence. -/
+inductive HookKind where
+  | setElemAtom | setDecomp
+  deriving DecidableEq
+
+def HookKind.pat (r : Row) : HookKind → P
+  | .setElemAtom => CollAxList.elemAtomPat r.K r.S r.u r.e r.cc
+  | .setDecomp => CollAxSetMap.setDecompPat r.K r.S r.e r.cc
+
+private def Row.setUnion (r : Row) : List P :=
+  [unitRightPrem r.S r.u r.cc, CollAxSetMap.commPrem r.S r.cc, CollAxSetMap.setDisjointPrem r.S r.K r.e r.cc]
+
+private def Row.nilpotentStated (r : Row) (k : Kore.Definition) : Bool :=
+  (Spec.symDecls k).any fun d =>
+    d.name == r.cc && decide (Spec.hookReach? k d = some .cellColl) &&
+      (Spec.nilpotentAxiom? k d).any fun ax =>
+        Rename.renEqB (Spec.readingItem k Spec.HookReadingId.cellCollHookCarries.key ax).pat
+          (CollAxSetMap.nilpotentPrem r.S r.K r.e r.cc)
+
+/-- This certificate is checked separately from the uniform collection certificate. -/
+def hookCellCert (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition) (it : Item) : Bool :=
+  let G := kgroups (groups Rs Cs k)
+  it.rule == "Coll-Axiom" && (Spec.collAts k).any fun c => (rowOf c).any fun r =>
+    !r.map && decide (r.signature = c) && !k.aliasNames.contains r.u && !k.aliasNames.contains r.e &&
+    !k.aliasNames.contains r.cc && [HookKind.setElemAtom, .setDecomp].any (fun kind => decide (kind.pat r = it.pat)) &&
+    hasBound k r.u r.S [] && hasBound k r.e r.S [r.K] && r.nilpotentStated k &&
+    (r.common ++ r.structural ++ r.setUnion).all (fun φ => certifyG G (kp φ))
+
+theorem hookCellCert_sound {Rs Cs k it} (cert : hookCellCert Rs Cs k it = true) {Hs}
+    (sel : Spec.HookReadingId.cellCollHookCarries ∈ Hs) : theory Rs Cs Hs k ⊧ it.pat := by
+  intro M _ I hI
+  simp only [hookCellCert, Bool.and_eq_true, List.any_eq_true, Option.any_eq_true, decide_eq_true_eq,
+    Bool.not_eq_true', List.all_eq_true] at cert
+  obtain ⟨_, c, hc, r, _, ⟨⟨⟨⟨⟨⟨⟨⟨⟨hm,rfl⟩,hu⟩,he⟩,hcc⟩,kind,_,eq⟩,ub⟩,eb⟩,hn⟩,hp⟩⟩ := cert
+  have stated : ∀ φ ∈ r.common ++ r.structural ++ r.setUnion, I ⊧ᴵ φ :=
+    fun φ hφ => certify1_sound ((certifyG_kgroups _ φ) ▸ hp φ hφ) (sat_textSentences hI)
+  have spec : I ⊧ᴵP Spec.specFull k := fun φ hφ => hI φ (.inl hφ)
+  have hD := defOK_of (sat_definedness hI)
+  obtain ⟨ceil,sort,arity,distinct⟩ := common_facts spec hD hc hu he hcc
+    (fun φ hφ => stated φ (List.mem_append_left _ (List.mem_append_left _ hφ)))
+  have structural : ∀ φ ∈ r.structural, I ⊧ᴵ φ :=
+    fun φ hφ => stated φ (List.mem_append_left _ (List.mem_append_right _ hφ))
+  have us : ∀ φ ∈ r.setUnion, I ⊧ᴵ φ := fun φ hφ => stated φ (List.mem_append_right _ hφ)
+  have L := CollTerms.laws_of_unit_bound hD ceil sort arity
+    (fun hx hy fx fy => bound_unique spec hD sort ub .nil hx hy fx fy) structural
+  change CollTerms.Laws I r.S r.fields r.u r.e r.cc at L
+  simp only [Row.fields, hm, Bool.cond_false] at L distinct
+  obtain ⟨d,hd,ok⟩ := List.any_eq_true.mp hn
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Option.any_eq_true] at ok
+  obtain ⟨⟨_,reach⟩,ax,hax,ren⟩ := ok
+  have nilp : I ⊧ᴵ CollAxSetMap.nilpotentPrem r.S r.K r.e r.cc :=
+    (Rename.renEqB_sat ren).mp (hI _ (.inr (.inl (.inr ⟨_,sel,.inl (.inl ⟨_,hd,reach,.inr ⟨_,hax,rfl⟩⟩)⟩))))
+  have U := CollAxSetMap.unionLaws_set_of_bound hD ceil sort L (us _ (.tail _ (.head _))) (us _ (.head _))
+    (structural _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+    (fun ht fx fy => bound_unique spec hD sort eb ht (L.elemS ht fx) (L.elemS ht fy) fx fy)
+    nilp (us _ (.tail _ (.tail _ (.head _))))
+  rw [← eq]
+  cases kind with
+  | setElemAtom => exact CollAxSetMap.setElemAtom_of hD L U distinct
+  | setDecomp => exact CollAxSetMap.setDecomp_of hD L U distinct
 
 end KCore.CellCollectionCert

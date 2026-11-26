@@ -73,7 +73,7 @@ private theorem overlapWitness (hD : KoreAML.DefOK I) {N A B : String} {lbs bran
       | true => exact False.elim (dist_of_prem hD apart rfl rfl (singletonSorted hy) (singletonSorted hz) hn ⟨hitB, hitD⟩)
 
 /-- Introduce the overlap item from a common sorted witness for any equal images. -/
-private theorem distLb_of_witness (hD : KoreAML.DefOK I) {N A B : String} {lbs : List String}
+theorem distLb_of_witness (hD : KoreAML.DefOK I) {N A B : String} {lbs : List String}
     (hw : ∀ {x y : M}, InS I A x → InS I B y →
       (∀ m, GS I N (.inj A) [x] m ↔ GS I N (.inj B) [y] m) →
       ∃ D ∈ lbs, ∃ z, InS I D z ∧ (∀ m, GS I A (.inj D) [z] m ↔ m = x) ∧

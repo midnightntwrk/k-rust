@@ -14,7 +14,7 @@ use std::sync::Arc;
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{GapCause, OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
@@ -145,7 +145,7 @@ fn run(
     initial: &str,
     mode: ReadingMode,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    execute(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -155,6 +155,7 @@ fn run(
             reading_mode: mode,
             ..ExecutionOptions::default()
         },
+        &k_rust_backend::smt::NoSolver,
     )
 }
 
@@ -476,6 +477,103 @@ fn a_negative_power_is_the_point_int_pow_negative() {
             point,
             "no-value",
             Pick::NoValue,
+        );
+    }
+}
+
+/// What an Explore run gives: its leaves, the point it first needed, and its gaps' (point,
+/// reading, cause).
+type Explored = (
+    Vec<Leaf>,
+    Option<OpenPoint>,
+    Vec<(OpenPoint, &'static str, GapCause)>,
+);
+
+/// The run of `definition` from `initial` under the Explore mode of `assignment` ([`Explored`]).
+fn explored(
+    definition: &BackendDefinition,
+    initial: &str,
+    assignment: &[(&str, &str)],
+) -> Explored {
+    let (result, needed, gaps) = crate::support::execute_explored(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+        assignment,
+    );
+    (
+        leaves(&result),
+        needed,
+        gaps.iter()
+            .map(|gap| (gap.point, gap.reading, gap.cause))
+            .collect(),
+    )
+}
+
+/// int-pow-negative under an Explore assignment, at `2 ^Int -1` and `1 ^Int -3`: the empty
+/// assignment stops before the step as strict mode does and needs the point; `no-value` is
+/// read at both bases (no value, so `go()` is the leaf at 2, and at 1 too, unlike the policy,
+/// which picks `integer-power` there); `integer-power` gives 1 at base 1 and states nothing at
+/// base 2, a gap, as `rest` is at both, a reading that names no value.
+#[test]
+fn an_assignment_reads_int_pow_negative_or_records_a_gap() {
+    let point = OpenPoint::INT_POW_NEGATIVE;
+    for (base, exponent) in [(2, -1), (1, -3)] {
+        let definition = definition(&go("go{}()", "doneI", &pow(base, exponent)));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let start = printed("go{}()");
+        assert_eq!(
+            explored(&definition, "go{}()", &[]),
+            (
+                vec![(start.clone(), vec![], Some(point))],
+                Some(point),
+                vec![]
+            ),
+            "{base}: the empty assignment"
+        );
+        assert_eq!(
+            explored(&definition, "go{}()", &[("int-pow-negative", "no-value")]),
+            (
+                vec![(start.clone(), vec![("int-pow-negative", "no-value")], None)],
+                None,
+                vec![]
+            ),
+            "{base}: no-value"
+        );
+        let integer_power = explored(
+            &definition,
+            "go{}()",
+            &[("int-pow-negative", "integer-power")],
+        );
+        if base == 1 {
+            assert_eq!(
+                integer_power,
+                (
+                    vec![(
+                        printed(&format!("doneI{{}}({})", int(1))),
+                        vec![("int-pow-negative", "integer-power")],
+                        None
+                    )],
+                    None,
+                    vec![]
+                ),
+                "{base}: integer-power"
+            );
+        } else {
+            assert_eq!(
+                (integer_power.1, integer_power.2),
+                (None, vec![(point, "integer-power", GapCause::NotComputed)]),
+                "{base}: integer-power"
+            );
+        }
+        let rest = explored(&definition, "go{}()", &[("int-pow-negative", "rest")]);
+        assert_eq!(
+            (rest.1, rest.2),
+            (None, vec![(point, "rest", GapCause::NamesNoValue)]),
+            "{base}: rest"
         );
     }
 }
@@ -803,7 +901,7 @@ fn execution(
     initial: &str,
     mode: ReadingMode,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    execute(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -814,6 +912,7 @@ fn execution(
             evaluation: EvaluationMode::Execution,
             ..ExecutionOptions::default()
         },
+        &k_rust_backend::smt::NoSolver,
     )
 }
 
@@ -2316,6 +2415,51 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     );
 }
 
+/// k-rust's own ceil equation of `^Int` states the policy's definedness (defined at `|B| = 1`),
+/// not an assigned reading's, so an Explore run never reads it: under `no-value` the open region
+/// `V < 0` has no value whatever the base, which the open region's own reading states, and the
+/// step from `goI(V)` splits on `V >= 0`, its successor under it, taking `no-value`. The
+/// contrast is a default-mode run of the same text, which reads the equation and gives one
+/// successor, defined at every `V` (`1 ^Int V`, `integer-power`).
+#[test]
+fn an_explore_run_reads_no_power_ceil_equation_of_k_rust_s_own() {
+    let x = "X:SortInt{}";
+    let rule = go(
+        &format!("goI{{}}({x})"),
+        "doneI",
+        &format!("pow{{}}({}, {x})", int(1)),
+    );
+    let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
+    let start = "goI{}(V:SortInt{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneI{{}}(pow{{}}({}, V:SortInt{{}}))", int(1))
+        )
+    );
+    assert_eq!(
+        leaves(&run(&definition, start, ReadingMode::Default)),
+        [(
+            successor.clone(),
+            vec![("int-pow-negative", "integer-power")],
+            None
+        )],
+        "default"
+    );
+    let (leaves, needed, gaps) = explored(&definition, start, &[("int-pow-negative", "no-value")]);
+    assert_eq!((needed, gaps), (None, vec![]), "{leaves:#?}");
+    assert_eq!(leaves.len(), 2, "{leaves:#?}");
+    assert!(
+        leaves
+            .iter()
+            .any(|(term, readings, open)| *term == successor
+                && *readings == [("int-pow-negative", "no-value")]
+                && open.is_none()),
+        "{leaves:#?}"
+    );
+}
+
 /// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
 /// `solver`.
 fn run_under(
@@ -2325,7 +2469,7 @@ fn run_under(
     mode: ReadingMode,
     solver: &dyn k_rust_backend::smt::SmtSolver,
 ) -> k_rust_backend::rewrite::ExecutionResult {
-    k_rust_backend::rewrite::execute_with_solver(
+    crate::support::execute_checking_explore(
         definition,
         Pattern {
             term: internal_term(definition, start),
