@@ -555,6 +555,15 @@ structure TieIndex where
 def index (G : List (String × List KP)) : TieIndex :=
   ⟨G, G.map fun g => ⟨g.1, g.2, buckets key g.2⟩⟩
 
+/-- Reuse the buckets of a single group when a diagnostic restricts its sources. -/
+def TieIndex.groupAt (I : TieIndex) (n : Nat) : TieIndex :=
+  ⟨I.groups[n]?.toList, I.sources[n]?.toList⟩
+
+theorem index_groupAt (G : List (String × List KP)) (n : Nat) :
+    (index G).groupAt n = index G[n]?.toList := by
+  simp only [TieIndex.groupAt, index, List.getElem?_map]
+  cases G[n]? <;> rfl
+
 theorem eqK_kp (ψ φ : KoreAML.P) : eqK (kp ψ) (kp φ) = Rename.renEqB ψ φ := by
   have e : eqK (kp ψ) (kp φ) = (symMask ψ == symMask φ && Rename.renEqB ψ φ) := rfl
   rw [e]
@@ -926,11 +935,23 @@ private def consCandidates (G : List (String × List KP)) (X : ConsIndex) (label
       if !restricted && hasWritten G p then [d] else []
     | d => [d]
 
+private def consWitnessWith (premises : ConsDatum → Option (List String)) (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) : Option String :=
+  (consCandidates G X it.label).findSome? fun d =>
+    if d.item.pat == it.pat then (premises d).map ("+".intercalate ·) else none
+
 /-- The sources an item's datum reads, joined by `+`: a datum of `X` whose item is `it`, and whose
 premises family 1 all certifies. -/
 def consWitness (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) : Option String :=
-  (consCandidates G X it.label).findSome? fun d =>
-    if d.item.pat == it.pat then (premiseSources G d).map ("+".intercalate ·) else none
+  consWitnessWith (premiseSources G) G X it
+
+/-- Constructor witnesses with indexed premise searches. -/
+def consWitnessIdx (I : TieIndex) (X : ConsIndex) (it : KoreAML.Item) : Option String :=
+  consWitnessWith (premiseSourcesIdx I) I.groups X it
+
+theorem consWitnessIdx_eq (G : List (String × List KP)) (X : ConsIndex) (it : KoreAML.Item) :
+    consWitnessIdx (index G) X it = consWitness G X it := by
+  rw [consWitnessIdx, funext (premiseSourcesIdx_eq G)]
+  rfl
 
 /-- **The constructor items' checker**: `it` is the item of a datum of `X` whose premises family 1
 all certifies. -/
@@ -978,18 +999,32 @@ def collAxData (c : Semantics) : List CollAxEntail.CollAxDatum :=
     | .map => d "MAP.Map"
     | .rangeMap => []
 
-/-- The sources a collection axiom item's datum reads, joined by `+`: its premises', and `spec`
-for the schema. Only an item of the rule `Coll-Axiom` is looked up. -/
-def collAxWitness (G : List (String × List KP)) (k : Kore.Definition) (c : Semantics)
+private def collAxWitnessWith (find : KP → Option (String × Checker)) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Option String :=
   if it.rule != "Coll-Axiom" then none else
     (collAxData c).findSome? fun d =>
       if d.item == it.pat && d.gate k then
-        if (d.premises.map fun φ => witness G (kp φ)).all (·.isSome) then
+        if (d.premises.map fun φ => find (kp φ)).all (·.isSome) then
           some ("+".intercalate
-            ((d.premises.filterMap fun φ => (witness G (kp φ)).map (·.1)) ++ ["spec"]).eraseDups)
+            ((d.premises.filterMap fun φ => (find (kp φ)).map (·.1)) ++ ["spec"]).eraseDups)
         else none
       else none
+
+/-- The sources a collection axiom item's datum reads, joined by `+`: its premises', and `spec`
+for the schema. Only an item of the rule `Coll-Axiom` is looked up. -/
+def collAxWitness (G : List (String × List KP)) (k : Kore.Definition) (c : Semantics)
+    (it : KoreAML.Item) : Option String :=
+  collAxWitnessWith (witness G) k c it
+
+/-- Collection witnesses with the same indexed search for their premises. -/
+def collAxWitnessIdx (I : TieIndex) (k : Kore.Definition) (c : Semantics)
+    (it : KoreAML.Item) : Option String :=
+  collAxWitnessWith (witnessIdx I) k c it
+
+theorem collAxWitnessIdx_eq (G : List (String × List KP)) (k : Kore.Definition) (c : Semantics)
+    (it : KoreAML.Item) : collAxWitnessIdx (index G) k c it = collAxWitness G k c it := by
+  rw [collAxWitnessIdx, funext (witnessIdx_eq G)]
+  rfl
 
 /-- **The collection axiom items' checker.** -/
 def collAxEntailed (G : List (String × List KP)) (k : Kore.Definition) (c : Semantics)
@@ -1002,7 +1037,7 @@ theorem collAxEntailed_sound {G : List (String × List KP)} {k : Kore.Definition
     {it : KoreAML.Item} (h : collAxEntailed G k c it = true) {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M} (hD : KoreAML.DefOK I) (hI : I ⊧ᴵP Spec.specFull k)
     (hG : ∀ φ, certifyG G (kp φ) = true → I ⊧ᴵ φ) : I ⊧ᴵ it.pat := by
-  unfold collAxEntailed collAxWitness at h
+  unfold collAxEntailed collAxWitness collAxWitnessWith at h
   obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp h
   split at hs
   · cases hs
@@ -1018,19 +1053,37 @@ theorem collAxEntailed_sound {G : List (String × List KP)} {k : Kore.Definition
       · simp only [hall, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hd
     · simp only [he, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at hd
 
-/-- An item's witness: family 1's (`witness`), else `consEntailed`'s, with the sources its
-premises read, else the sorted conditional's arity, the equation restriction or the collection axioms. -/
-def witnessItem (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
+private def witnessItemWith (find : KP → Option (String × Checker))
+    (ctor coll : KoreAML.Item → Option String) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Option (String × Checker) :=
-  match witness G (kp it.pat) with
+  match find (kp it.pat) with
   | some w => some w
   | none =>
-    match consWitness G X it with
+    match ctor it with
     | some s => some (s, .consEntailed)
     | none => if iteArity k c it then some ("KEQUAL.ite", .iteArity)
       else if owiseEntailed k it then some ("conv", .owiseEntailed)
       else if rhsEntailed k it then some ("conv", .rhsEntailed)
-      else (collAxWitness G k c it).map (·, .collAxEntailed)
+      else (coll it).map (·, .collAxEntailed)
+
+/-- The original item search, for comparison with the indexed result. -/
+def witnessItemScan (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics) :=
+  witnessItemWith (witness G) (consWitness G X) (collAxWitness G k c) k c
+
+/-- The item search with all family-1 queries sharing one source index. -/
+def witnessItemIdx (I : TieIndex) (X : ConsIndex) (k : Kore.Definition) (c : Semantics) :=
+  witnessItemWith (witnessIdx I) (consWitnessIdx I X) (collAxWitnessIdx I k c) k c
+
+theorem witnessItemIdx_eq (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
+    (c : Semantics) : witnessItemIdx (index G) X k c = witnessItemScan G X k c := by
+  rw [witnessItemIdx, funext (witnessIdx_eq G), funext (consWitnessIdx_eq G X),
+    funext (collAxWitnessIdx_eq G k c)]
+  rfl
+
+/-- An item's witness: family 1's (`witness`), else `consEntailed`'s, with the sources its
+premises read, else the sorted conditional's arity, the equation restriction or the collection axioms. -/
+def witnessItem (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics) :=
+  witnessItemIdx (index G) X k c
 
 /-- An item's witness exists exactly where one of its checkers certifies it. -/
 theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
@@ -1039,7 +1092,8 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : K
       (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it ||
        owiseEntailed k it || rhsEntailed k it) := by
   rw [← witness_isSome]
-  unfold witnessItem consEntailed collAxEntailed
+  rw [witnessItem, witnessItemIdx_eq]
+  unfold witnessItemScan witnessItemWith consEntailed collAxEntailed
   cases witness G (kp it.pat) <;> cases consWitness G X it <;> cases iteArity k c it <;>
     cases owiseEntailed k it <;> cases rhsEntailed k it <;> simp
 
@@ -1128,13 +1182,27 @@ def SchemaFallback (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
 
 /-! ## The checker and the tie -/
 
+/-- Check an item with the text's prepared ownership predicate and family-1 index. -/
+def itemOKIdx (I : TieIndex) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
+    (isOwn : KoreAML.P → Bool) (it : KoreAML.Item) : Bool :=
+  !isOwn it.pat || (certifyGIdx I (kp it.pat) || (consWitnessIdx I X it).isSome ||
+    (collAxWitnessIdx I k c it).isSome || iteArity k c it || owiseEntailed k it || rhsEntailed k it)
+
 /-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
 it is a constructor item whose premises family 1 certifies (`consEntailed`), or a collection axiom
 item t34's sentences entail (`collAxEntailed`), the verified arity of a conditional instance,
 or a guarded equation entailed by its settled sentence (`owiseEntailed` or `rhsEntailed`). -/
 def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Bool :=
-  !own k c it.pat || (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it || owiseEntailed k it || rhsEntailed k it)
+  itemOKIdx (index G) X k c (own k c) it
+
+theorem itemOK_eq_scan (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
+    (c : Semantics) (it : KoreAML.Item) :
+    itemOK G X k c it = (!own k c it.pat || (certifyG G (kp it.pat) ||
+      consEntailed G X it || collAxEntailed G k c it || iteArity k c it || owiseEntailed k it ||
+      rhsEntailed k it)) := by
+  simp only [itemOK, itemOKIdx, certifyGIdx_eq, consWitnessIdx_eq, collAxWitnessIdx_eq,
+    consEntailed, collAxEntailed]
 
 /-! ### The closure family's checker
 
@@ -1174,13 +1242,18 @@ def closureSource (k : Kore.Definition) (c : Semantics) : String :=
   else Spec.ConvReading.appliedRuleBlocks.key
 
 /-- The closure item's witness: family 1's, else the closure family's, from spec's closures. -/
-def closureWitness (G : List (String × List KP)) (X : ConsIndex) (Cs : List Spec.ConvReading)
+def closureWitnessIdx (I : TieIndex) (X : ConsIndex) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) : Option (String × Checker) :=
-  match witnessItem G X k c (stepClosureItem c) with
+  match witnessItemIdx I X k c (stepClosureItem c) with
   | some w => some w
   | none =>
     if closureEntailed k then some ("spec", .closureEntailed)
     else if closureMatched Cs k c then some (closureSource k c, .closureMatched) else none
+
+/-- The closure witness for an unindexed list of source groups. -/
+def closureWitness (G : List (String × List KP)) (X : ConsIndex) (Cs : List Spec.ConvReading)
+    (k : Kore.Definition) (c : Semantics) : Option (String × Checker) :=
+  closureWitnessIdx (index G) X Cs k c
 
 /-- **The forward tie's checker**, under the chosen finite readings `Rs` and `Cs`: the contradiction check is clear, the detached
 names are detached (`detachedB`), every own item of the finite part but the closure is certified by
@@ -1188,9 +1261,13 @@ family 1 from the text's finite sentences, keyed once, or, a constructor item, e
 family 1 certifies (`consEntailed`), and the closure's item passes (`closurePass`). -/
 def tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
-  let G := kgroups (groups Rs Cs k)
-  (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c) &&
-    closurePass Rs Cs k c
+  let I := index (kgroups (groups Rs Cs k))
+  let X := consIndex c
+  let ss := detSorts k
+  let ks := detSyms k
+  let ok := itemOKIdx I X k c (DetachedB.clean c ss ks)
+  (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c ss ks && (itemsSound c).all ok &&
+    (ok (stepClosureItem c) || closureEntailed k || closureMatched Cs k c)
 
 /-! ### The sound check, the closure's check and the complete check -/
 
@@ -1199,8 +1276,12 @@ of `itemsSound c` is certified by family 1 from the text's finite sentences, or 
 It reads neither the closure's item nor a fallback premise. -/
 def tieCheckSound (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition)
     (c : Semantics) : Bool :=
-  let G := kgroups (groups Rs Cs k)
-  (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (itemsSound c).all (itemOK G (consIndex c) k c)
+  let I := index (kgroups (groups Rs Cs k))
+  let X := consIndex c
+  let ss := detSorts k
+  let ks := detSyms k
+  let ok := itemOKIdx I X k c (DetachedB.clean c ss ks)
+  (NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c ss ks && (itemsSound c).all ok
 
 /-- **The complete checker**: the sound part and the closure. It is `tieCheck`
 (`tieCheckComplete_eq`). -/
@@ -1218,16 +1299,18 @@ theorem tieCheckSound_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.Conv
     tieCheckSound Rs Cs k c = ((NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) && (partsSound c).all fun p =>
       p.2.all fun it => !own k c it.pat ||
         (witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c it).isSome) := by
-  simp only [tieCheckSound, itemsSound, List.all_flatMap, witnessItem_isSome]
-  rfl
+  change ((NoModelCheck.conflictScope? Rs Cs k).isNone && detachedB c (detSorts k) (detSyms k) &&
+    (itemsSound c).all (fun it => itemOK (kgroups (groups Rs Cs k)) (consIndex c) k c it)) = _
+  simp only [itemsSound, List.all_flatMap, itemOK_eq_scan, witnessItem_isSome]
 
 /-- `closurePass` through the closure item's witness. -/
 theorem closurePass_eq_witness (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (k : Kore.Definition) (c : Semantics) :
     closurePass Rs Cs k c = (!own k c (stepClosureItem c).pat ||
       (closureWitness (kgroups (groups Rs Cs k)) (consIndex c) Cs k c).isSome) := by
-  simp only [closurePass, closureOK, itemOK, ← witnessItem_isSome, closureWitness]
-  cases witnessItem (kgroups (groups Rs Cs k)) (consIndex c) k c (stepClosureItem c) <;>
+  simp only [closurePass, closureOK, itemOK_eq_scan, ← witnessItem_isSome, closureWitness,
+    closureWitnessIdx, witnessItem]
+  cases witnessItemIdx (index (kgroups (groups Rs Cs k))) (consIndex c) k c (stepClosureItem c) <;>
     cases closureEntailed k <;> cases closureMatched Cs k c <;> simp
 
 /-- `tieCheck` part by part, through the witnesses `tiecount` reports: the sound parts' items by
@@ -1259,7 +1342,7 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
   have hG : ∀ φ, certifyG (kgroups (groups Rs Cs k)) (kp φ) = true → I ⊧ᴵ φ := fun φ hφ => by
     rw [certifyG_kgroups] at hφ
     exact certify1_sound hφ (sat_textSentences hI)
-  simp only [itemOK, Bool.or_eq_true, Bool.not_eq_true'] at h
+  simp only [itemOK_eq_scan, Bool.or_eq_true, Bool.not_eq_true'] at h
   rcases h with h | ((((h | h) | h) | h) | h) | h
   · rw [own_of_clean hcl] at h; cases h
   · exact hG _ h
