@@ -1206,12 +1206,7 @@ pub fn mark_paths(
 ) -> Result<BridgedPaths, BridgeFailure> {
     let stop = mark_stop(&mark.leaf)?;
     let mut paths = PathSet::new(context);
-    paths.push_stopped(
-        &mark.leaf,
-        stop,
-        format!("mark:{}", mark.index),
-        value,
-    )?;
+    paths.push_stopped(&mark.leaf, stop, format!("mark:{}", mark.index), value)?;
     Ok(paths.finish())
 }
 
@@ -1342,7 +1337,10 @@ pub fn work_bound_stuck_terminals(
             // [ruling.kore] (3)); a `Trivial` leaf beside an open point is refused above.
             if !matches!(
                 leaf.halt,
-                HaltClass::Stuck | HaltClass::CutPoint | HaltClass::TerminalRule | HaltClass::Trivial
+                HaltClass::Stuck
+                    | HaltClass::CutPoint
+                    | HaltClass::TerminalRule
+                    | HaltClass::Trivial
             ) || leaf.contradicted_total.is_some()
             {
                 return None;
@@ -2530,9 +2528,8 @@ mod tests {
                     halt: H::ProbeMark,
                     ..cut.clone()
                 });
-                let cut =
-                    paths_from_execution_values(&execution(cut), &context, &value)
-                        .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
+                let cut = paths_from_execution_values(&execution(cut), &context, &value)
+                    .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
                 let read = mark_paths(&marked, &context, &value)
                     .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
                 let ([cut_path], [read_path]) = (cut.paths.as_slice(), read.paths.as_slice())

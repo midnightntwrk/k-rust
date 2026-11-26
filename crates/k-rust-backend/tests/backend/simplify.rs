@@ -5808,8 +5808,9 @@ fn not(predicate: Predicate) -> Predicate {
 /// value equality (`==Int`, `==Bool`, `==String`, `==K` of one-item sequences) or disequality
 /// (their negations) states that (dis)equality, and the predicate simplifier reads it without a
 /// solver: `a =/= b`, `(a == b) = false` (the literal on either side) and `notBool(a == b)` each
-/// make `\not(a = b)` `\top`, and `a == b` and `(a =/= b) = false` make `a = b` `\top`. With no
-/// fact, both stay as they are.
+/// make `\not(a = b)` `\top`, and `a == b` and `(a =/= b) = false` make `a = b` `\top`, each
+/// with its operands written in either order, as `\equals` is symmetric. With no fact, both
+/// stay as they are.
 #[test]
 fn a_bool_fact_of_a_value_comparison_states_the_equality_it_decides() {
     let definition = bool_fact_definition();
@@ -5835,7 +5836,6 @@ fn a_bool_fact_of_a_value_comparison_states_the_equality_it_decides() {
                 value.to_owned()
             }
         };
-        let comparison = |hook: &str| format!("{hook}{{}}({}, {})", operand(left), operand(right));
         let fact = |source: &str| term(&definition, source);
         let equality = Predicate::Equals(term(&definition, left), term(&definition, right));
         assert_eq!(
@@ -5848,31 +5848,36 @@ fn a_bool_fact_of_a_value_comparison_states_the_equality_it_decides() {
             not(equality.clone()),
             "{equal}"
         );
-        for known in [
-            Predicate::Term(fact(&comparison(unequal))),
-            Predicate::Equals(fact(&comparison(equal)), falsity.clone()),
-            Predicate::Equals(falsity.clone(), fact(&comparison(equal))),
-            Predicate::Term(fact(&format!("notBool{{}}({})", comparison(equal)))),
-        ] {
-            assert_eq!(
-                simplified_knowing(
-                    &definition,
-                    &not(equality.clone()),
-                    std::slice::from_ref(&known)
-                ),
-                Predicate::True,
-                "{equal}: knowing {known:?}"
-            );
-        }
-        for known in [
-            Predicate::Term(fact(&comparison(equal))),
-            Predicate::Equals(fact(&comparison(unequal)), falsity.clone()),
-        ] {
-            assert_eq!(
-                simplified_knowing(&definition, &equality, std::slice::from_ref(&known)),
-                Predicate::True,
-                "{equal}: knowing {known:?}"
-            );
+        // The fact's operands in the order of the subject's, then in the converse order.
+        for (first, second) in [(left, right), (right, left)] {
+            let comparison =
+                |hook: &str| format!("{hook}{{}}({}, {})", operand(first), operand(second));
+            for known in [
+                Predicate::Term(fact(&comparison(unequal))),
+                Predicate::Equals(fact(&comparison(equal)), falsity.clone()),
+                Predicate::Equals(falsity.clone(), fact(&comparison(equal))),
+                Predicate::Term(fact(&format!("notBool{{}}({})", comparison(equal)))),
+            ] {
+                assert_eq!(
+                    simplified_knowing(
+                        &definition,
+                        &not(equality.clone()),
+                        std::slice::from_ref(&known)
+                    ),
+                    Predicate::True,
+                    "{equal}: knowing {known:?}"
+                );
+            }
+            for known in [
+                Predicate::Term(fact(&comparison(equal))),
+                Predicate::Equals(fact(&comparison(unequal)), falsity.clone()),
+            ] {
+                assert_eq!(
+                    simplified_knowing(&definition, &equality, std::slice::from_ref(&known)),
+                    Predicate::True,
+                    "{equal}: knowing {known:?}"
+                );
+            }
         }
     }
     // An equality a fact states of a Boolean comparison and a literal is a fact in turn:
@@ -5957,6 +5962,67 @@ fn a_bool_fact_of_a_value_comparison_is_read_by_every_simplifier_entry() {
         term_knowing(&[fact]),
         term(&definition, r#"\dv{SortInt{}}("3")"#)
     );
+}
+
+/// The goal side reads a `==K` comparison only of two one-item sequences whose items are
+/// injections, as the injected terms: `(X:Element ~> .K ==K Y:Element ~> .K) = true` becomes
+/// `X = Y`, and a known `X:Element ~> .K =/=K Z:Element ~> .K` makes `\not(X = Z)` `\top`.
+///
+/// The controls, each beside its rewritten counterpart above as the cause: a comparison whose
+/// item is of sort `KItem` itself, `(X:KItem ~> .K ==K Y:Element ~> .K) = true`, and one of two
+/// operands of `K` that are no one-item sequences, `(A:K ==K B:K) = true`, stay exactly as they
+/// are, and a known `X:KItem ~> .K =/=K Z:KItem ~> .K` leaves `\not(X = Z)` as it is. Each of
+/// these comparisons states its operands' (dis)equality too, and substitution extraction reads
+/// them (`crate::substitution`); the goal side does not, so that the predicates it hands the
+/// solver change only where they did.
+#[test]
+fn a_k_comparison_is_read_on_the_goal_side_only_of_injected_one_item_sequences() {
+    let definition = bool_fact_definition();
+    let item = |name: &str, sort: &str| {
+        if sort == "SortKItem" {
+            format!("kseq{{}}({name}:SortKItem{{}}, dotk{{}}())")
+        } else {
+            format!("kseq{{}}(inj{{{sort}{{}}, SortKItem{{}}}}({name}:{sort}{{}}), dotk{{}}())")
+        }
+    };
+    let comparison = |hook: &str, left: &str, right: &str| {
+        term(&definition, &format!("{hook}{{}}({left}, {right})"))
+    };
+    let variable = |name: &str, sort: &str| term(&definition, &format!("{name}:{sort}{{}}"));
+
+    let injected = Predicate::Equals(
+        comparison("eqK", &item("X", "SortElement"), &item("Y", "SortElement")),
+        Term::bool(true),
+    );
+    assert_eq!(
+        simplified_knowing(&definition, &injected, &[]),
+        Predicate::Equals(variable("X", "SortElement"), variable("Y", "SortElement"))
+    );
+    let bare = Predicate::Equals(
+        comparison("eqK", &item("X", "SortKItem"), &item("Y", "SortElement")),
+        Term::bool(true),
+    );
+    assert_eq!(simplified_knowing(&definition, &bare, &[]), bare);
+    let whole = Predicate::Equals(
+        comparison("eqK", "A:SortK{}", "B:SortK{}"),
+        Term::bool(true),
+    );
+    assert_eq!(simplified_knowing(&definition, &whole, &[]), whole);
+
+    for (sort, discharged) in [("SortElement", true), ("SortKItem", false)] {
+        let fact = Predicate::Term(comparison("neK", &item("X", sort), &item("Z", sort)));
+        let subject = not(Predicate::Equals(variable("X", sort), variable("Z", sort)));
+        let expected = if discharged {
+            Predicate::True
+        } else {
+            subject.clone()
+        };
+        assert_eq!(
+            simplified_knowing(&definition, &subject, std::slice::from_ref(&fact)),
+            expected,
+            "{subject:?} knowing {fact:?}"
+        );
+    }
 }
 
 /// A Boolean fact of a comparison whose values are no (dis)equality of its operands states none.

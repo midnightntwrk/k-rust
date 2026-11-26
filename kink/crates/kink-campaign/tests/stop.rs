@@ -629,105 +629,6 @@ fn a_stop_rule_turned_into_a_choice_is_unknown() {
     });
 }
 
-/// warp's -1 becomes 0: from `clock(0, 0)` the first step branches into tick's way (the
-/// baseline's ends) and warp's (`clock(100, 3)`, whose frames end it at 101 and then 105).
-/// Stopping after the second frame, both runs are complete without a work budget and the mutant
-/// is killed two-sidedly.
-///
-/// The run is one request, which k-rust explores depth first, a state's successors in the order
-/// of its rules: from `clock(0, 5)`, where warp's step and skip's are its two successors, warp's
-/// way comes first and ends at `clock(105, 0)` in 6 states, and skip's way, the baseline's (10
-/// states with the start), comes second. Under a work budget that ends the mutant's run on skip's
-/// way, its side is unknown, but its stop leaf `clock(105, 0)` is a final configuration of every
-/// completion of the run, outside the baseline's ends: a one-sided kill. From `clock(0, 0)` tick's
-/// way comes first, so under a budget that ends the run between the two ways the one end the
-/// bounded run finished is the baseline's own `clock(8, 0)`, which distinguishes nothing: the
-/// mutant is unknown there. Under a budget past the run's count both runs complete. (FB45-KINK:
-/// the budget counts polls; [`poll_ladder`] finds the cuts that once were the baseline's work
-/// plus up to 4 states.)
-#[test]
-fn a_work_bound_mutant_is_killed_one_sidedly_at_its_last_stop() {
-    on_a_big_stack(|| {
-        let validator = validator();
-        let tests = [test("clock")];
-        let campaign = campaign(&validator, &tests);
-        let generation = warp(validator.baseline());
-        let unbounded = run(&campaign, &generation, options(after_frame(2)));
-        assert_eq!(unbounded.mutants[0].report.status, MutantStatus::Killed);
-        assert_eq!(mutant_ends(&unbounded), [vec![clock(105, 0), clock(8, 0)]]);
-        let budget = |floor| RunOptions {
-            work: WorkBudget::Calibrated { factor: 1, floor },
-            one_sided: OneSided::NoCrashClassifier,
-            ..options(after_frame(2))
-        };
-        let five = [TestCase {
-            initial_state: clock(0, 5),
-            ..test("five")
-        }];
-        let from_five = self::campaign(&validator, &five);
-        let killing = |run: &CampaignRun| {
-            run.mutants[0].evidence[0].run
-                == SideRun::Sides {
-                    sides: vec![OracleSide::Unknown],
-                }
-                && run.mutants[0].report.status == MutantStatus::Killed
-        };
-        let ladder = poll_ladder(&from_five, &generation, options(after_frame(2)));
-        // Every cut run is unknown or a one-sided kill, never another verdict.
-        for (cut_run, _) in ladder.iter().filter(|(_, cut)| *cut) {
-            assert!(
-                matches!(
-                    cut_run.mutants[0].report.status,
-                    MutantStatus::Unknown | MutantStatus::Killed
-                ),
-                "{:?}",
-                cut_run.mutants[0].report
-            );
-        }
-        let (bounded, _) = ladder
-            .into_iter()
-            .find(|(bounded, cut)| *cut && killing(bounded))
-            .expect("a budget that ends the mutant's run on skip's way, past warp's stop leaf");
-        let mutant = &bounded.mutants[0];
-        assert_eq!(mutant.report.status, MutantStatus::Killed);
-        assert_eq!(
-            *outcomes(&bounded),
-            TestRun::Compared(vec![OracleOutcome::Distinguish])
-        );
-        assert_eq!(
-            mutant.evidence[0].run,
-            SideRun::Sides {
-                sides: vec![OracleSide::Unknown]
-            }
-        );
-        assert_eq!(
-            mutant.evidence[0].one_sided_ends.iter().collect::<Vec<_>>(),
-            [&clock(105, 0)]
-        );
-        let (baseline_first, _) = poll_ladder(&campaign, &generation, options(after_frame(2)))
-            .into_iter()
-            .find(|(bounded, cut)| {
-                *cut && bounded.mutants[0].evidence[0]
-                    .one_sided_ends
-                    .iter()
-                    .eq([&clock(8, 0)])
-            })
-            .expect("a budget that ends the mutant's run between tick's way and warp's");
-        let mutant = &baseline_first.mutants[0];
-        assert_eq!(mutant.report.status, MutantStatus::Unknown);
-        assert_eq!(
-            mutant.evidence[0].one_sided_ends.iter().collect::<Vec<_>>(),
-            [&clock(8, 0)]
-        );
-        for campaign in [&from_five, &campaign] {
-            let complete = run(campaign, &generation, budget(u64::MAX));
-            let mutant = &complete.mutants[0];
-            assert_eq!(mutant.report.status, MutantStatus::Killed);
-            assert!(mutant.evidence[0].one_sided_ends.is_empty());
-        }
-    });
-}
-
 /// A stop's names are exact labels of rewrite rules of the baseline: an unknown label, a label
 /// without its module (`frame` for `CLOCK.frame`), or the label of an equation (`CLOCK.later`,
 /// a function's: k-rust stops only at rewrite steps) refuses the campaign before anything runs,
@@ -1420,6 +1321,106 @@ mod kink_tier {
                 .run
                 .census;
             assert_eq!(census.stop, RunStop::Time);
+        });
+    }
+
+    /// warp's -1 becomes 0: from `clock(0, 0)` the first step branches into tick's way (the
+    /// baseline's ends) and warp's (`clock(100, 3)`, whose frames end it at 101 and then 105).
+    /// Stopping after the second frame, both runs are complete without a work budget and the mutant
+    /// is killed two-sidedly.
+    ///
+    /// The run is one request, which k-rust explores depth first, a state's successors in the order
+    /// of its rules: from `clock(0, 5)`, where warp's step and skip's are its two successors, warp's
+    /// way comes first and ends at `clock(105, 0)` in 6 states, and skip's way, the baseline's (10
+    /// states with the start), comes second. Under a work budget that ends the mutant's run on skip's
+    /// way, its side is unknown, but its stop leaf `clock(105, 0)` is a final configuration of every
+    /// completion of the run, outside the baseline's ends: a one-sided kill. From `clock(0, 0)` tick's
+    /// way comes first, so under a budget that ends the run between the two ways the one end the
+    /// bounded run finished is the baseline's own `clock(8, 0)`, which distinguishes nothing: the
+    /// mutant is unknown there. Under a budget past the run's count both runs complete. (FB45-KINK:
+    /// the budget counts polls; [`poll_ladder`] finds the cuts that once were the baseline's work
+    /// plus up to 4 states.)
+    #[test]
+    #[ignore = "kink"]
+    fn a_work_bound_mutant_is_killed_one_sidedly_at_its_last_stop() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let tests = [test("clock")];
+            let campaign = campaign(&validator, &tests);
+            let generation = warp(validator.baseline());
+            let unbounded = run(&campaign, &generation, options(after_frame(2)));
+            assert_eq!(unbounded.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(mutant_ends(&unbounded), [vec![clock(105, 0), clock(8, 0)]]);
+            let budget = |floor| RunOptions {
+                work: WorkBudget::Calibrated { factor: 1, floor },
+                one_sided: OneSided::NoCrashClassifier,
+                ..options(after_frame(2))
+            };
+            let five = [TestCase {
+                initial_state: clock(0, 5),
+                ..test("five")
+            }];
+            let from_five = self::campaign(&validator, &five);
+            let killing = |run: &CampaignRun| {
+                run.mutants[0].evidence[0].run
+                    == SideRun::Sides {
+                        sides: vec![OracleSide::Unknown],
+                    }
+                    && run.mutants[0].report.status == MutantStatus::Killed
+            };
+            let ladder = poll_ladder(&from_five, &generation, options(after_frame(2)));
+            // Every cut run is unknown or a one-sided kill, never another verdict.
+            for (cut_run, _) in ladder.iter().filter(|(_, cut)| *cut) {
+                assert!(
+                    matches!(
+                        cut_run.mutants[0].report.status,
+                        MutantStatus::Unknown | MutantStatus::Killed
+                    ),
+                    "{:?}",
+                    cut_run.mutants[0].report
+                );
+            }
+            let (bounded, _) = ladder
+                .into_iter()
+                .find(|(bounded, cut)| *cut && killing(bounded))
+                .expect("a budget that ends the mutant's run on skip's way, past warp's stop leaf");
+            let mutant = &bounded.mutants[0];
+            assert_eq!(mutant.report.status, MutantStatus::Killed);
+            assert_eq!(
+                *outcomes(&bounded),
+                TestRun::Compared(vec![OracleOutcome::Distinguish])
+            );
+            assert_eq!(
+                mutant.evidence[0].run,
+                SideRun::Sides {
+                    sides: vec![OracleSide::Unknown]
+                }
+            );
+            assert_eq!(
+                mutant.evidence[0].one_sided_ends.iter().collect::<Vec<_>>(),
+                [&clock(105, 0)]
+            );
+            let (baseline_first, _) = poll_ladder(&campaign, &generation, options(after_frame(2)))
+                .into_iter()
+                .find(|(bounded, cut)| {
+                    *cut && bounded.mutants[0].evidence[0]
+                        .one_sided_ends
+                        .iter()
+                        .eq([&clock(8, 0)])
+                })
+                .expect("a budget that ends the mutant's run between tick's way and warp's");
+            let mutant = &baseline_first.mutants[0];
+            assert_eq!(mutant.report.status, MutantStatus::Unknown);
+            assert_eq!(
+                mutant.evidence[0].one_sided_ends.iter().collect::<Vec<_>>(),
+                [&clock(8, 0)]
+            );
+            for campaign in [&from_five, &campaign] {
+                let complete = run(campaign, &generation, budget(u64::MAX));
+                let mutant = &complete.mutants[0];
+                assert_eq!(mutant.report.status, MutantStatus::Killed);
+                assert!(mutant.evidence[0].one_sided_ends.is_empty());
+            }
         });
     }
 }

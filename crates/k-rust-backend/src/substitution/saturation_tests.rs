@@ -134,7 +134,7 @@ fn compare(constraints: &[Predicate], bindable: &BTreeSet<Variable>) {
         extract_substitution(constraints, &sorts)
     );
     let restricted = reference_extract(constraints, |p| {
-        let (left, right) = substitution_equality(p)?;
+        let (left, right) = substitution_equality(p, &sorts)?;
         let (left, right) = peel_equal_injections(left, right);
         restricted_binding(&left, &right, bindable, &sorts)
             .or_else(|| restricted_binding(&right, &left, bindable, &sorts))

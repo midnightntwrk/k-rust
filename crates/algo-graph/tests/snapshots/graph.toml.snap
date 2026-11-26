@@ -4894,7 +4894,7 @@ bound = "only when the call raised a report of an equation passed over on a kept
 
 [[node.cost]]
 mode = "stated comparisons of the known predicates (with_stated_comparisons), on entry"
-bound = "one walk of the k known predicates' conjunctions, reading each conjunct's top node and, for a Boolean fact, the comparison under its BOOL.not chain; nothing is allocated where no conjunct states a (dis)equality; otherwise, per stated (dis)equality, containment tests against the known list (O(k) comparisons, each down to the first difference) and one copy of the k predicate handles"
+bound = "one walk of the k known predicates' conjunctions, reading each conjunct's top node and, for a Boolean fact, the comparison under its BOOL.not chain; nothing is allocated where no conjunct states a (dis)equality; otherwise, per Boolean fact, the (dis)equality it states and its converse (two predicates, the converse built from the two side handles after one comparison of the sides down to their first difference), per such predicate containment tests against the known list (O(k) comparisons, each down to the first difference), and one copy of the k predicate handles"
 
 [[node]]
 kind = "algorithm"

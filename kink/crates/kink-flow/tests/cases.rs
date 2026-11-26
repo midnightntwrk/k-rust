@@ -1117,97 +1117,6 @@ variables = { N = "1", ROM = 'b"\x00\xff"' }
     assert_eq!(outcomes[1], ("entry-text".to_owned(), stray));
 }
 
-/// The calc fixture's programs, matched by a pattern in one directory and listed by id in
-/// another: `check`, `results` and `run` give the same documents (each program reported by its
-/// path id, in the ids' order), and a second command gives the same ids again.
-#[test]
-fn a_pattern_corpus_is_reported_as_its_listed_programs() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
-    let make = |name: &str, programs: &str| {
-        let dir = scratch(name);
-        fs::copy(fixture.join("calc.k"), dir.join("calc.k")).unwrap();
-        fs::copy(fixture.join("MUTATIONS.toml"), dir.join("MUTATIONS.toml")).unwrap();
-        for program in ["add", "nested", "sub"] {
-            fs::create_dir_all(dir.join("cases")).unwrap();
-            fs::copy(
-                fixture.join(format!("programs/{program}.calc")),
-                dir.join(format!("cases/{program}.calc")),
-            )
-            .unwrap();
-        }
-        write(
-            &dir.join("FLOW.toml"),
-            &format!(
-                "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \
-                 \"CALC-SYNTAX\"\n{programs}"
-            ),
-        );
-        dir
-    };
-    let pattern = make("report-pattern", "[[program]]\nfiles = \"cases/*.calc\"\n");
-    let listed = make(
-        "report-listed",
-        &["add", "nested", "sub"]
-            .map(|p| format!("[[program]]\nid = \"cases/{p}.calc\"\nfile = \"cases/{p}.calc\"\n"))
-            .concat(),
-    );
-    let expected = ["cases/add.calc", "cases/nested.calc", "cases/sub.calc"];
-    let documents = |dir: &Path| {
-        let manifest = dir.join("FLOW.toml");
-        let (check, check_status) = check(&manifest);
-        let results_options = CoverageOptions {
-            verify: false,
-            cache: None,
-            ..CoverageOptions::default()
-        };
-        let (first, results_status) = coverage(&manifest, &results_options);
-        let (again, _) = coverage(&manifest, &results_options);
-        let (run, run_status) = run(
-            &manifest,
-            &dir.join("MUTATIONS.toml"),
-            &RunOptions {
-                ..RunOptions::default()
-            },
-        );
-        assert_eq!(program_ids(&check), expected, "{check:#}");
-        assert_eq!(program_ids(&first), expected, "{first:#}");
-        assert_eq!(program_ids(&again), expected, "{again:#}");
-        assert_eq!(program_ids(&run), expected, "{run:#}");
-        (
-            (check, check_status),
-            (first, results_status),
-            (run, run_status),
-        )
-    };
-    let (from_pattern, from_list) = (documents(&pattern), documents(&listed));
-    let killers = mutation_killers(&from_pattern.2.0);
-    assert!(
-        killers.iter().any(|k| expected.contains(&k.as_str())),
-        "some mutation is killed by a matched program: {killers:?}"
-    );
-    // Wall-clock times are the host's; every other field must agree.
-    let strip = |document: &Value, dir: &Path| {
-        let mut document = document.clone();
-        without_times(&mut document);
-        document
-            .to_string()
-            .replace(&dir.display().to_string(), "<dir>")
-    };
-    assert_eq!(
-        strip(&from_pattern.0.0, &pattern),
-        strip(&from_list.0.0, &listed)
-    );
-    assert_eq!(from_pattern.0.1, from_list.0.1);
-    assert_eq!(
-        strip(&from_pattern.1.0, &pattern),
-        strip(&from_list.1.0, &listed)
-    );
-    assert_eq!(
-        strip(&from_pattern.2.0, &pattern),
-        strip(&from_list.2.0, &listed)
-    );
-}
-
 /// The ids of a document's `programs` rows (`check`, `results`), or of a run document's corpus
 /// (`programs` of its header).
 fn program_ids(document: &Value) -> Vec<String> {
@@ -2972,7 +2881,10 @@ fn admit_takes_a_k_case_document() {
     // `finished` one): not told from an end the run completed at (RTB-1).
     assert_eq!(rows[0]["reason"], "no-finished-end", "{document:#}");
     assert_eq!(rows[1]["reason"], "parse", "{document:#}");
-    assert_eq!(rows[2]["expectation"]["verdict"], "does-not-hold", "{document:#}");
+    assert_eq!(
+        rows[2]["expectation"]["verdict"], "does-not-hold",
+        "{document:#}"
+    );
     // The corpus's `1` applies no rule; the candidate's `1 + 2` applies `add`.
     let rules = rows[0]["newly_discharged"]
         .as_array()
@@ -3149,165 +3061,267 @@ fn admit_narrows_its_mutation_list_with_only_and_reports_progress() {
     );
 }
 
-/// Reply W5: `admit --mutations MUTATIONS` judges each admitted candidate on the list as `run`
-/// judges a case added to the corpus, its cell alone under every listed projection. Under
-/// `[stop] after VARS.add`, `1 + 2` is accepted (its run reaches the stop): it kills the rule
-/// mutants `add-sub` and `add-second`, and the grammar mutant `plus-literal` (`mutant-rejects`:
-/// the mutant does not parse it). Of those the corpus (`1`, `2 + 0`) kills `add-second` and
-/// `plus-literal` today, so `add-sub` alone is newly killed, with the corpus's status. The
-/// candidate `1 plus 2`, which states that the specification rejects it at parse, is judged by
-/// the grammar mutant's run alone: `plus-literal` parses it to `1 + 2`, whose run reaches the
-/// stop, so it kills it `mutant-accepts`; no rule mutant runs it. What the corpus kills is
-/// computed by its `run`, or read from `--lock`'s `[run]` section, with the same answer. Under
-/// projections, a projection whose domain does not hold the candidate gives it no cell. Nothing
-/// under the flow's directory changes, its lock and cache included; a lock that records no
-/// `[run]` section refuses the command.
-#[test]
-fn admit_judges_each_candidate_on_a_mutation_list() {
-    use serde_json::json;
-    let dir = scratch("admit-kills");
-    write(&dir.join("vars.k"), VARS_K);
-    let flow = |projections: &str| {
-        write(
-            &dir.join("FLOW.toml"),
-            &format!(
-                "{VARS_SPEC}\n[stop]\nafter = [\"VARS.add\"]\ncount = 1\n\n[[program]]\nid = \"one\"\ntext = \"1\"\nvariables = {{ N = \"0\" }}\n\n\
+mod kink_tier {
+    use super::*;
+
+    /// Reply W5: `admit --mutations MUTATIONS` judges each admitted candidate on the list as `run`
+    /// judges a case added to the corpus, its cell alone under every listed projection. Under
+    /// `[stop] after VARS.add`, `1 + 2` is accepted (its run reaches the stop): it kills the rule
+    /// mutants `add-sub` and `add-second`, and the grammar mutant `plus-literal` (`mutant-rejects`:
+    /// the mutant does not parse it). Of those the corpus (`1`, `2 + 0`) kills `add-second` and
+    /// `plus-literal` today, so `add-sub` alone is newly killed, with the corpus's status. The
+    /// candidate `1 plus 2`, which states that the specification rejects it at parse, is judged by
+    /// the grammar mutant's run alone: `plus-literal` parses it to `1 + 2`, whose run reaches the
+    /// stop, so it kills it `mutant-accepts`; no rule mutant runs it. What the corpus kills is
+    /// computed by its `run`, or read from `--lock`'s `[run]` section, with the same answer. Under
+    /// projections, a projection whose domain does not hold the candidate gives it no cell. Nothing
+    /// under the flow's directory changes, its lock and cache included; a lock that records no
+    /// `[run]` section refuses the command.
+    #[test]
+    #[ignore = "kink"]
+    fn admit_judges_each_candidate_on_a_mutation_list() {
+        use serde_json::json;
+        let dir = scratch("admit-kills");
+        write(&dir.join("vars.k"), VARS_K);
+        let flow = |projections: &str| {
+            write(
+                &dir.join("FLOW.toml"),
+                &format!(
+                    "{VARS_SPEC}\n[stop]\nafter = [\"VARS.add\"]\ncount = 1\n\n[[program]]\nid = \"one\"\ntext = \"1\"\nvariables = {{ N = \"0\" }}\n\n\
                  [[program]]\nid = \"two\"\ntext = \"2 + 0\"\nvariables = {{ N = \"0\" }}\n{projections}"
-            ),
+                ),
+            );
+        };
+        flow("");
+        write(
+            &dir.join("cand/found.toml"),
+            "[inputs]\nPGM = \"1 + 2\"\nN = \"3\"\n",
         );
-    };
-    flow("");
-    write(
-        &dir.join("cand/found.toml"),
-        "[inputs]\nPGM = \"1 + 2\"\nN = \"3\"\n",
-    );
-    write(
-        &dir.join("cand/bad.toml"),
-        "expect = { rejected = \"parse\" }\n[inputs]\nPGM = \"1 plus 2\"\nN = \"3\"\n",
-    );
-    let mutations = dir.join("MUTATIONS.toml");
-    write(
-        &mutations,
-        "[[mutation]]\nid = \"add-sub\"\nmisunderstanding = \"add subtracts\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"+Int\"\n  replace = \"-Int\"\n\n\
+        write(
+            &dir.join("cand/bad.toml"),
+            "expect = { rejected = \"parse\" }\n[inputs]\nPGM = \"1 plus 2\"\nN = \"3\"\n",
+        );
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            "[[mutation]]\nid = \"add-sub\"\nmisunderstanding = \"add subtracts\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"+Int\"\n  replace = \"-Int\"\n\n\
          [[mutation]]\nid = \"add-second\"\nmisunderstanding = \"add keeps its second operand\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I2\"\n\n\
          [[mutation]]\nid = \"plus-literal\"\nmisunderstanding = \"`+` is spelt `plus`\"\n\n  [[mutation.edit]]\n  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"\n",
-    );
-    let admit = |extra: &[String]| {
-        let mut args = vec![
-            dir.join("cand/found.toml").display().to_string(),
-            "--mutations".to_owned(),
-            mutations.display().to_string(),
-        ];
-        args.extend_from_slice(extra);
-        let command =
-            kink_flow::FlowCommand::parse("admit", kink_flow::cli::CommandFiles::default(), &args)
-                .unwrap();
-        let manifest = read(&dir).unwrap();
-        on_stack(move || {
-            kink_flow::cli::run_command(&manifest, &command, &kink_flow::FrontEnd::default())
-        })
-    };
-    let kills = |document: &Value, key: &str| document["candidates"][0][key].clone();
-    let killed = |projection: &str| {
-        json!([
-            {"mutation": "add-sub", "projection": projection, "direction": null},
-            {"mutation": "add-second", "projection": projection, "direction": null},
-            {"mutation": "plus-literal", "projection": projection, "direction": "mutant-rejects"},
-        ])
-    };
-    let newly = |projection: &str| {
-        json!([{"mutation": "add-sub", "projection": projection, "direction": null,
+        );
+        let admit = |extra: &[String]| {
+            let mut args = vec![
+                dir.join("cand/found.toml").display().to_string(),
+                "--mutations".to_owned(),
+                mutations.display().to_string(),
+            ];
+            args.extend_from_slice(extra);
+            let command = kink_flow::FlowCommand::parse(
+                "admit",
+                kink_flow::cli::CommandFiles::default(),
+                &args,
+            )
+            .unwrap();
+            let manifest = read(&dir).unwrap();
+            on_stack(move || {
+                kink_flow::cli::run_command(&manifest, &command, &kink_flow::FrontEnd::default())
+            })
+        };
+        let kills = |document: &Value, key: &str| document["candidates"][0][key].clone();
+        let killed = |projection: &str| {
+            json!([
+                {"mutation": "add-sub", "projection": projection, "direction": null},
+                {"mutation": "add-second", "projection": projection, "direction": null},
+                {"mutation": "plus-literal", "projection": projection, "direction": "mutant-rejects"},
+            ])
+        };
+        let newly = |projection: &str| {
+            json!([{"mutation": "add-sub", "projection": projection, "direction": null,
                 "corpus": "survived"}])
-    };
-    let accepted = |projection: &str| {
-        json!([{"mutation": "plus-literal", "projection": projection,
+        };
+        let accepted = |projection: &str| {
+            json!([{"mutation": "plus-literal", "projection": projection,
                 "direction": "mutant-accepts"}])
-    };
+        };
 
-    // What the corpus kills, computed by its `run`.
-    let before = tree(&dir);
-    let (document, status) = admit(&[dir.join("cand/bad.toml").display().to_string()]);
-    assert_eq!(tree(&dir), before, "admit wrote under the flow's directory");
-    // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
-    // decides the status.
-    assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
-    assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
-    assert_eq!(
-        kills(&document, "newly_killed"),
-        newly("default"),
-        "{document:#}"
-    );
-    assert_eq!(
-        kills(&document, "kills_undecided"),
-        json!([]),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["families"]["mutations"],
-        json!({"computed": true, "reason": null, "list": mutations.display().to_string(),
+        // What the corpus kills, computed by its `run`.
+        let before = tree(&dir);
+        let (document, status) = admit(&[dir.join("cand/bad.toml").display().to_string()]);
+        assert_eq!(tree(&dir), before, "admit wrote under the flow's directory");
+        // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
+        // decides the status.
+        assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
+        assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
+        assert_eq!(
+            kills(&document, "newly_killed"),
+            newly("default"),
+            "{document:#}"
+        );
+        assert_eq!(
+            kills(&document, "kills_undecided"),
+            json!([]),
+            "{document:#}"
+        );
+        assert_eq!(
+            document["families"]["mutations"],
+            json!({"computed": true, "reason": null, "list": mutations.display().to_string(),
                "corpus": "run"}),
-        "{document:#}"
-    );
-    // The stated rejection: killed by the grammar mutant's run alone, which the corpus's
-    // `2 + 0` kills already (`mutant-rejects`).
-    let bad = &document["candidates"][1];
-    assert_eq!(
-        (&bad["outcome"], &bad["stage"]),
-        (&json!("rejected"), &json!("parse")),
-        "{document:#}"
-    );
-    assert_eq!(bad["kills"], accepted("default"), "{document:#}");
-    assert_eq!(bad["newly_killed"], json!([]), "{document:#}");
-    assert_eq!(bad["kills_undecided"], json!([]), "{document:#}");
+            "{document:#}"
+        );
+        // The stated rejection: killed by the grammar mutant's run alone, which the corpus's
+        // `2 + 0` kills already (`mutant-rejects`).
+        let bad = &document["candidates"][1];
+        assert_eq!(
+            (&bad["outcome"], &bad["stage"]),
+            (&json!("rejected"), &json!("parse")),
+            "{document:#}"
+        );
+        assert_eq!(bad["kills"], accepted("default"), "{document:#}");
+        assert_eq!(bad["newly_killed"], json!([]), "{document:#}");
+        assert_eq!(bad["kills_undecided"], json!([]), "{document:#}");
 
-    // Read from the corpus record: the same answer.
-    let lock = dir.join("kink.lock");
-    let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
-    let manifest = read(&dir).unwrap();
-    let options = kink_flow::search::RunOptions {
-        lock: Some(lock.clone()),
-        ..kink_flow::search::RunOptions::default()
-    };
-    let (run, _) = on_stack(move || kink_flow::search::run(&manifest, &list, &options));
-    assert_eq!(run["lock"]["status"], "created", "{:#}", run["lock"]);
-    let before = tree(&dir);
-    let (document, _) = admit(&["--lock".to_owned(), lock.display().to_string()]);
-    assert_eq!(tree(&dir), before, "admit wrote under the flow's directory");
-    assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
-    assert_eq!(
-        kills(&document, "newly_killed"),
-        newly("default"),
-        "{document:#}"
-    );
-    assert_eq!(document["families"]["mutations"]["corpus"], "lock");
+        // Read from the corpus record: the same answer.
+        let lock = dir.join("kink.lock");
+        let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
+        let manifest = read(&dir).unwrap();
+        let options = kink_flow::search::RunOptions {
+            lock: Some(lock.clone()),
+            ..kink_flow::search::RunOptions::default()
+        };
+        let (run, _) = on_stack(move || kink_flow::search::run(&manifest, &list, &options));
+        assert_eq!(run["lock"]["status"], "created", "{:#}", run["lock"]);
+        let before = tree(&dir);
+        let (document, _) = admit(&["--lock".to_owned(), lock.display().to_string()]);
+        assert_eq!(tree(&dir), before, "admit wrote under the flow's directory");
+        assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
+        assert_eq!(
+            kills(&document, "newly_killed"),
+            newly("default"),
+            "{document:#}"
+        );
+        assert_eq!(document["families"]["mutations"]["corpus"], "lock");
 
-    // A record with no `[run]` section states nothing the corpus kills.
-    let empty = dir.join("empty.lock");
-    write(&empty, "schema = \"kink-flow-verdicts\"\n");
-    let (document, status) = admit(&["--lock".to_owned(), empty.display().to_string()]);
-    assert_eq!(status, kink_flow::cli::EXIT_UNASKED, "{document:#}");
-    assert_eq!(document["refusal"]["stage"], "lock", "{document:#}");
+        // A record with no `[run]` section states nothing the corpus kills.
+        let empty = dir.join("empty.lock");
+        write(&empty, "schema = \"kink-flow-verdicts\"\n");
+        let (document, status) = admit(&["--lock".to_owned(), empty.display().to_string()]);
+        assert_eq!(status, kink_flow::cli::EXIT_UNASKED, "{document:#}");
+        assert_eq!(document["refusal"]["stage"], "lock", "{document:#}");
 
-    // Under projections: `one-only`'s domain does not hold the candidate, so it has no cell there.
-    flow(
-        "\n[[projection]]\nname = \"all\"\n\n\
+        // Under projections: `one-only`'s domain does not hold the candidate, so it has no cell there.
+        flow(
+            "\n[[projection]]\nname = \"all\"\n\n\
          [[projection]]\nname = \"one-only\"\ndomain = [\"one\"]\n",
-    );
-    let (document, _) = admit(&[dir.join("cand/bad.toml").display().to_string()]);
-    assert_eq!(kills(&document, "kills"), killed("all"), "{document:#}");
-    assert_eq!(
-        kills(&document, "newly_killed"),
-        newly("all"),
-        "{document:#}"
-    );
-    assert_eq!(
-        kills(&document, "kills_undecided"),
-        json!([]),
-        "{document:#}"
-    );
-    assert_eq!(
-        document["candidates"][1]["kills"],
-        accepted("all"),
-        "{document:#}"
-    );
+        );
+        let (document, _) = admit(&[dir.join("cand/bad.toml").display().to_string()]);
+        assert_eq!(kills(&document, "kills"), killed("all"), "{document:#}");
+        assert_eq!(
+            kills(&document, "newly_killed"),
+            newly("all"),
+            "{document:#}"
+        );
+        assert_eq!(
+            kills(&document, "kills_undecided"),
+            json!([]),
+            "{document:#}"
+        );
+        assert_eq!(
+            document["candidates"][1]["kills"],
+            accepted("all"),
+            "{document:#}"
+        );
+    }
+
+    /// The calc fixture's programs, matched by a pattern in one directory and listed by id in
+    /// another: `check`, `results` and `run` give the same documents (each program reported by its
+    /// path id, in the ids' order), and a second command gives the same ids again.
+    #[test]
+    #[ignore = "kink"]
+    fn a_pattern_corpus_is_reported_as_its_listed_programs() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc");
+        let make = |name: &str, programs: &str| {
+            let dir = scratch(name);
+            fs::copy(fixture.join("calc.k"), dir.join("calc.k")).unwrap();
+            fs::copy(fixture.join("MUTATIONS.toml"), dir.join("MUTATIONS.toml")).unwrap();
+            for program in ["add", "nested", "sub"] {
+                fs::create_dir_all(dir.join("cases")).unwrap();
+                fs::copy(
+                    fixture.join(format!("programs/{program}.calc")),
+                    dir.join(format!("cases/{program}.calc")),
+                )
+                .unwrap();
+            }
+            write(
+                &dir.join("FLOW.toml"),
+                &format!(
+                    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \
+                 \"CALC-SYNTAX\"\n{programs}"
+                ),
+            );
+            dir
+        };
+        let pattern = make("report-pattern", "[[program]]\nfiles = \"cases/*.calc\"\n");
+        let listed = make(
+            "report-listed",
+            &["add", "nested", "sub"]
+                .map(|p| {
+                    format!("[[program]]\nid = \"cases/{p}.calc\"\nfile = \"cases/{p}.calc\"\n")
+                })
+                .concat(),
+        );
+        let expected = ["cases/add.calc", "cases/nested.calc", "cases/sub.calc"];
+        let documents = |dir: &Path| {
+            let manifest = dir.join("FLOW.toml");
+            let (check, check_status) = check(&manifest);
+            let results_options = CoverageOptions {
+                verify: false,
+                cache: None,
+                ..CoverageOptions::default()
+            };
+            let (first, results_status) = coverage(&manifest, &results_options);
+            let (again, _) = coverage(&manifest, &results_options);
+            let (run, run_status) = run(
+                &manifest,
+                &dir.join("MUTATIONS.toml"),
+                &RunOptions {
+                    ..RunOptions::default()
+                },
+            );
+            assert_eq!(program_ids(&check), expected, "{check:#}");
+            assert_eq!(program_ids(&first), expected, "{first:#}");
+            assert_eq!(program_ids(&again), expected, "{again:#}");
+            assert_eq!(program_ids(&run), expected, "{run:#}");
+            (
+                (check, check_status),
+                (first, results_status),
+                (run, run_status),
+            )
+        };
+        let (from_pattern, from_list) = (documents(&pattern), documents(&listed));
+        let killers = mutation_killers(&from_pattern.2.0);
+        assert!(
+            killers.iter().any(|k| expected.contains(&k.as_str())),
+            "some mutation is killed by a matched program: {killers:?}"
+        );
+        // Wall-clock times are the host's; every other field must agree.
+        let strip = |document: &Value, dir: &Path| {
+            let mut document = document.clone();
+            without_times(&mut document);
+            document
+                .to_string()
+                .replace(&dir.display().to_string(), "<dir>")
+        };
+        assert_eq!(
+            strip(&from_pattern.0.0, &pattern),
+            strip(&from_list.0.0, &listed)
+        );
+        assert_eq!(from_pattern.0.1, from_list.0.1);
+        assert_eq!(
+            strip(&from_pattern.1.0, &pattern),
+            strip(&from_list.1.0, &listed)
+        );
+        assert_eq!(
+            strip(&from_pattern.2.0, &pattern),
+            strip(&from_list.2.0, &listed)
+        );
+    }
 }

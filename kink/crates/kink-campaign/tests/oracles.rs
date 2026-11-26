@@ -996,7 +996,10 @@ fn an_undefined_step_is_an_end_to_every_state_slot() {
     ]);
     for (projection, _) in &slots {
         assert_eq!(
-            state_side(projection, &run(vec![undefined_step(0, Stuck, symbolic.clone())])),
+            state_side(
+                projection,
+                &run(vec![undefined_step(0, Stuck, symbolic.clone())])
+            ),
             OracleSide::Unknown,
             "{projection:?}"
         );

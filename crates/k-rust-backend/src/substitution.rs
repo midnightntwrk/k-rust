@@ -53,11 +53,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use petgraph::{algo::kosaraju_scc, graph::DiGraph};
 
 use k_rust_kore::measure::{self, Algorithm};
-use k_rust_kore::names::{BuiltinSort, WellKnownSymbol};
+use k_rust_kore::names::BuiltinSort;
 
 use crate::{
     matching::SortGraph,
     rule::Predicate,
+    simplify::{OperandReading, comparison_operands, equation_comparison},
     term::{Term, TermKind, Variable},
 };
 
@@ -324,7 +325,7 @@ pub(crate) fn extract_substitution_for(
     sorts: &SortGraph,
 ) -> (Substitution, Vec<Predicate>) {
     extract_substitution_with(constraints, |predicate| {
-        let (left, right) = substitution_equality(predicate)?;
+        let (left, right) = substitution_equality(predicate, sorts)?;
         let (left, right) = peel_equal_injections(left, right);
         restricted_binding(&left, &right, bindable, sorts)
             .or_else(|| restricted_binding(&right, &left, bindable, sorts))
@@ -378,7 +379,7 @@ pub(crate) fn substitution_binding(
     predicate: &Predicate,
     sorts: &SortGraph,
 ) -> Option<(Variable, Term)> {
-    let (left, right) = substitution_equality(predicate)?;
+    let (left, right) = substitution_equality(predicate, sorts)?;
     if let TermKind::Variable(variable) = left.kind()
         && !right.attributes().variables.contains(variable)
         && let Some(value) = align_binding_value(variable, &right, sorts)
@@ -406,7 +407,16 @@ fn align_binding_value(variable: &Variable, value: &Term, sorts: &SortGraph) -> 
         .map(|_| Term::injection(value_sort, variable.sort, value.clone()))
 }
 
-fn substitution_equality(predicate: &Predicate) -> Option<(Term, Term)> {
+/// The two sides of the equation `predicate` states, for extraction to orient: the operands of
+/// a comparison that `crate::simplify::equation_comparison` reads, where its value states their
+/// equality (`==Int` or `==K` equal to `true`, `=/=Int` or `=/=K` equal to `false`), read by
+/// `crate::simplify::comparison_operands`; else the two sides of any other equation.
+///
+/// Extraction reads two `KEQUAL` operands neither of which is a one-item K sequence as they are
+/// (`OperandReading::SequenceItemsOrTerms`), where the goal side reads none: a binding is made
+/// only where one side is a variable, and replacing the variable by the other side is
+/// equivalent to the equation whatever the other side's shape.
+fn substitution_equality(predicate: &Predicate, sorts: &SortGraph) -> Option<(Term, Term)> {
     let Predicate::Equals(left, right) = predicate else {
         return None;
     };
@@ -421,19 +431,21 @@ fn substitution_equality(predicate: &Predicate) -> Option<(Term, Term)> {
         _ => None,
     };
     if let Some(expected) = boolean(right)
-        && let Some(operands) = hooked_equality(left, expected)
+        && let Some(operands) = stated_equation(left, expected, sorts)
     {
         return Some(operands);
     }
     if let Some(expected) = boolean(left)
-        && let Some(operands) = hooked_equality(right, expected)
+        && let Some(operands) = stated_equation(right, expected, sorts)
     {
         return Some(operands);
     }
     Some((left.clone(), right.clone()))
 }
 
-fn hooked_equality(term: &Term, expected: bool) -> Option<(Term, Term)> {
+/// The operands whose equality `term = expected` states, where `term` is a comparison that
+/// `crate::simplify::equation_comparison` reads and `expected` is its value on equal operands.
+fn stated_equation(term: &Term, expected: bool, sorts: &SortGraph) -> Option<(Term, Term)> {
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
@@ -441,53 +453,10 @@ fn hooked_equality(term: &Term, expected: bool) -> Option<(Term, Term)> {
         return None;
     };
     let hook = symbol.attributes.hook.as_deref()?;
-    let equality = matches!(hook, "INT.eq" | "KEQUAL.eq") && expected;
-    let negated_equality = matches!(hook, "INT.ne" | "KEQUAL.ne") && !expected;
-    if !(equality || negated_equality) {
+    if equation_comparison(hook)? != expected {
         return None;
     }
-    let [left, right] = arguments.as_slice() else {
-        return None;
-    };
-    if matches!(hook, "KEQUAL.eq" | "KEQUAL.ne") {
-        Some((strip_kseq(left), strip_kseq(right)))
-    } else {
-        Some((left.clone(), right.clone()))
-    }
-}
-
-/// Remove the singleton K-sequence wrapper used for non-scalar K equality operands.
-fn strip_kseq(term: &Term) -> Term {
-    let TermKind::Application {
-        symbol, arguments, ..
-    } = term.kind()
-    else {
-        return term.clone();
-    };
-    let [first, tail] = arguments.as_slice() else {
-        return term.clone();
-    };
-    let TermKind::Application {
-        symbol: tail_symbol,
-        arguments: tail_arguments,
-        ..
-    } = tail.kind()
-    else {
-        return term.clone();
-    };
-    if !symbol.is(WellKnownSymbol::KSeq)
-        || !tail_symbol.is(WellKnownSymbol::DotK)
-        || !tail_arguments.is_empty()
-    {
-        return term.clone();
-    }
-    match first.kind() {
-        TermKind::Injection { target, term, .. } if target.is_builtin(BuiltinSort::KItem) => {
-            term.clone()
-        }
-        _ if first.sort().is_builtin(BuiltinSort::KItem) => first.clone(),
-        _ => term.clone(),
-    }
+    comparison_operands(sorts, hook, arguments, OperandReading::SequenceItemsOrTerms)
 }
 
 #[cfg(test)]
@@ -741,6 +710,162 @@ mod tests {
 
         assert!(substitution.is_empty());
         assert_eq!(remaining, [constraint]);
+    }
+
+    /// `hook(left, right) = expected`, of a Boolean function hooked `hook` whose two operands
+    /// are of `left`'s sort.
+    fn hooked_comparison(hook: &str, expected: bool, left: Term, right: Term) -> Predicate {
+        let operand_sort = left.sort();
+        let bool_sort = Sort::simple("SortBool");
+        let mut symbol =
+            Symbol::constructor("compare", vec![operand_sort, operand_sort], bool_sort);
+        symbol.attributes.hook = Some(hook.into());
+        Predicate::Equals(
+            Term::application(Arc::new(symbol), Vec::new(), vec![left, right]),
+            Term::raw_domain_value(bool_sort, expected.to_string()),
+        )
+    }
+
+    /// An item of a one-item K sequence that is a `KItem` itself, not an injection into
+    /// `KItem`, is read as the item: `kseq(Y:KItem, dotk) ==K kseq(inj(con1(X)), dotk)` binds
+    /// `Y` to the injection of `con1(X)`.
+    #[test]
+    fn reads_a_kitem_item_of_a_kequal_operand_as_it_is() {
+        let k_item_sort = Sort::simple("SortKItem");
+        let k_sort = Sort::simple("SortK");
+        let item = Variable::new("Y", k_item_sort);
+        let value = con1(var("X"));
+        let one_item = Term::application(
+            Arc::new(Symbol::constructor(
+                "kseq",
+                vec![k_item_sort, k_sort],
+                k_sort,
+            )),
+            Vec::new(),
+            vec![
+                Term::variable(item.clone()),
+                Term::application(
+                    Arc::new(Symbol::constructor("dotk", Vec::new(), k_sort)),
+                    Vec::new(),
+                    Vec::new(),
+                ),
+            ],
+        );
+        let constraint = hooked_comparison("KEQUAL.eq", true, one_item, k_sequence(value.clone()));
+        let mut sorts = SortGraph::default();
+        sorts.insert("SortKItem", [Arc::<str>::from("SomeSort")]);
+
+        let (substitution, remaining) = extract_substitution(&[constraint], &sorts);
+
+        assert_eq!(
+            substitution,
+            Substitution::from([(item, Term::injection(sort(), k_item_sort, value))])
+        );
+        assert!(remaining.is_empty());
+    }
+
+    /// A pair of a one-item K sequence and an operand that is none is not read: a function
+    /// hooked `KEQUAL` on `KItem` and `K` compares `Y:KItem` with `kseq(inj(con1(X)), dotk)`, two
+    /// terms of different sorts, which states no `\equals` of terms of one sort, and the
+    /// constraint stays a predicate. The cause is the bare `Y`: the same comparison with `Y` in
+    /// its one-item sequence binds it.
+    #[test]
+    fn reads_no_kequal_pair_of_a_one_item_sequence_and_an_operand_that_is_none() {
+        let k_item_sort = Sort::simple("SortKItem");
+        let k_sort = Sort::simple("SortK");
+        let bool_sort = Sort::simple("SortBool");
+        let item = Variable::new("Y", k_item_sort);
+        let value = con1(var("X"));
+        let comparison = |left: Term| {
+            let mut symbol =
+                Symbol::constructor("kItemEqual", vec![left.sort(), k_sort], bool_sort);
+            symbol.attributes.hook = Some("KEQUAL.eq".into());
+            Predicate::Equals(
+                Term::application(
+                    Arc::new(symbol),
+                    Vec::new(),
+                    vec![left, k_sequence(value.clone())],
+                ),
+                Term::raw_domain_value(bool_sort, "true"),
+            )
+        };
+        let in_sequence = Term::application(
+            Arc::new(Symbol::constructor(
+                "kseq",
+                vec![k_item_sort, k_sort],
+                k_sort,
+            )),
+            Vec::new(),
+            vec![
+                Term::variable(item.clone()),
+                Term::application(
+                    Arc::new(Symbol::constructor("dotk", Vec::new(), k_sort)),
+                    Vec::new(),
+                    Vec::new(),
+                ),
+            ],
+        );
+        let mut sorts = SortGraph::default();
+        sorts.insert("SortKItem", [Arc::<str>::from("SomeSort")]);
+
+        let (substitution, remaining) = extract_substitution(&[comparison(in_sequence)], &sorts);
+        assert_eq!(
+            substitution,
+            Substitution::from([(
+                item.clone(),
+                Term::injection(sort(), k_item_sort, value.clone())
+            )])
+        );
+        assert!(remaining.is_empty());
+
+        let bare = comparison(Term::variable(item));
+        let (substitution, remaining) = extract_substitution(std::slice::from_ref(&bare), &sorts);
+        assert!(substitution.is_empty());
+        assert_eq!(remaining, [bare]);
+    }
+
+    /// The operands of a function hooked `KEQUAL` that are no one-item K sequences, of one sort,
+    /// are read as they are: `Y ==K con1(X)` on `SomeSort`, and `=/=K` of the two being `false`,
+    /// bind `Y` to `con1(X)`.
+    #[test]
+    fn reads_kequal_operands_of_one_sort_that_are_no_sequences_as_they_are() {
+        let value = con1(var("X"));
+        for constraint in [
+            hooked_comparison("KEQUAL.eq", true, var("Y"), value.clone()),
+            hooked_comparison("KEQUAL.ne", false, value.clone(), var("Y")),
+        ] {
+            let (substitution, remaining) =
+                extract_substitution(&[constraint], &SortGraph::default());
+
+            assert_eq!(
+                substitution,
+                Substitution::from([(variable("Y"), value.clone())])
+            );
+            assert!(remaining.is_empty());
+        }
+    }
+
+    /// Extraction reads the `INT` and `KEQUAL` comparisons only, not every hook whose value is
+    /// its operands' (dis)equality: `X ==String v` and `X ==Bool v` stay predicates, and the
+    /// cause is the hook alone, since the same constraint hooked `INT.eq` binds `X` to `v`.
+    #[test]
+    fn extracts_no_binding_from_a_string_or_bool_comparison() {
+        let value = Term::raw_domain_value(sort(), "value");
+        let integer = hooked_comparison("INT.eq", true, var("X"), value.clone());
+        let (substitution, remaining) = extract_substitution(&[integer], &SortGraph::default());
+        assert_eq!(
+            substitution,
+            Substitution::from([(variable("X"), value.clone())])
+        );
+        assert!(remaining.is_empty());
+
+        for hook in ["STRING.eq", "BOOL.eq"] {
+            let constraint = hooked_comparison(hook, true, var("X"), value.clone());
+            let (substitution, remaining) =
+                extract_substitution(std::slice::from_ref(&constraint), &SortGraph::default());
+            assert!(substitution.is_empty(), "{hook}");
+            assert_eq!(remaining, [constraint], "{hook}");
+        }
     }
 
     #[test]

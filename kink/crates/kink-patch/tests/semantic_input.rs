@@ -190,42 +190,6 @@ fn fixture_module(text: &str) -> String {
         .to_owned()
 }
 
-/// The structure digest of a definition without a context alias is the SHA-256 of its KAST v4
-/// definition JSON, as it was before aliases were digested: over every fixture of `testdata/k`
-/// but strictness.k, the one with an alias, so no recorded digest of an alias-free definition
-/// moves (`literal_digests` pins two of them).
-#[test]
-fn structure_digest_of_an_alias_free_definition_is_the_sha256_of_its_kast_json() {
-    let mut names: Vec<_> = std::fs::read_dir(support::DIR)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| name.ends_with(".k"))
-        .collect();
-    names.sort();
-    let mut with_alias = Vec::new();
-    for name in &names {
-        let path = std::path::Path::new(support::DIR).join(name);
-        let module = fixture_module(&std::fs::read_to_string(&path).unwrap());
-        let baseline = support::load_path(&path, &module);
-        let definition = baseline.definition();
-        let text = k_rust::definition::json::to_string(definition).unwrap();
-        let digest = structure_sha256(definition).unwrap();
-        if definition
-            .modules
-            .iter()
-            .flat_map(|module| &module.local_sentences)
-            .any(|sentence| matches!(**sentence, Sentence::ContextAlias { .. }))
-        {
-            with_alias.push(name.as_str());
-            assert_ne!(digest, sha256(text.as_bytes()), "{name}");
-        } else {
-            assert_eq!(digest, sha256(text.as_bytes()), "{name}");
-        }
-    }
-    assert!(names.len() > 1);
-    assert_eq!(with_alias, ["strictness.k"]);
-}
-
 /// KAST v4 writes a context alias as `badsentence`, so definitions that differ only in an
 /// alias's body, requires or attributes have equal definition JSON; their structure digests
 /// differ, and differ from that of the definition without the alias. An alias's attributes
@@ -337,4 +301,45 @@ fn a_patch_addressing_a_context_alias_is_refused_at_pinning() {
         failure.to_string().contains("no v1 fingerprint"),
         "{failure}"
     );
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// The structure digest of a definition without a context alias is the SHA-256 of its KAST v4
+    /// definition JSON, as it was before aliases were digested: over every fixture of `testdata/k`
+    /// but strictness.k, the one with an alias, so no recorded digest of an alias-free definition
+    /// moves (`literal_digests` pins two of them).
+    #[test]
+    #[ignore = "kink"]
+    fn structure_digest_of_an_alias_free_definition_is_the_sha256_of_its_kast_json() {
+        let mut names: Vec<_> = std::fs::read_dir(support::DIR)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.ends_with(".k"))
+            .collect();
+        names.sort();
+        let mut with_alias = Vec::new();
+        for name in &names {
+            let path = std::path::Path::new(support::DIR).join(name);
+            let module = fixture_module(&std::fs::read_to_string(&path).unwrap());
+            let baseline = support::load_path(&path, &module);
+            let definition = baseline.definition();
+            let text = k_rust::definition::json::to_string(definition).unwrap();
+            let digest = structure_sha256(definition).unwrap();
+            if definition
+                .modules
+                .iter()
+                .flat_map(|module| &module.local_sentences)
+                .any(|sentence| matches!(**sentence, Sentence::ContextAlias { .. }))
+            {
+                with_alias.push(name.as_str());
+                assert_ne!(digest, sha256(text.as_bytes()), "{name}");
+            } else {
+                assert_eq!(digest, sha256(text.as_bytes()), "{name}");
+            }
+        }
+        assert!(names.len() > 1);
+        assert_eq!(with_alias, ["strictness.k"]);
+    }
 }

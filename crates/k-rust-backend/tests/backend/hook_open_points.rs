@@ -1297,6 +1297,74 @@ fn a_bool_fact_that_states_no_disequality_leaves_the_obligation_of_two_symbolic_
     }
 }
 
+/// A Boolean fact states its (dis)equality whichever order it writes the operands in: `X` and
+/// `Y` differ exactly when `Y` and `X` do, so knowing `Y =/=Int X`, `(Y ==Int X) = false` or
+/// `notBool(Y ==Int X)`, the definedness of `choice` or `keys_list` over `X` and `Y`, whose
+/// obligation is `\not(X = Y)`, is `\top`, and so is `\not(X = Y)` itself, without a solver.
+///
+/// The control: knowing `Y =/=Int Z`, which states nothing of `X`, `\not(X = Y)` and the
+/// definedness stay exactly as they are with no fact, while `\not(Y = Z)` and its converse
+/// `\not(Z = Y)` are `\top`: the fact is read, and what is left is so because its operands are
+/// not `X` and `Y`.
+#[test]
+fn a_bool_fact_of_a_disequality_is_read_in_either_operand_order() {
+    let distinct =
+        |definition: &BackendDefinition| Predicate::Not(Arc::new(x_equals_y(definition)));
+    let reversed = [
+        ("neInt{}(Y:SortInt{}, X:SortInt{})", true),
+        ("eqInt{}(Y:SortInt{}, X:SortInt{})", false),
+        ("notBool{}(eqInt{}(Y:SortInt{}, X:SortInt{}))", true),
+    ];
+    for fact in reversed {
+        assert_eq!(
+            simplified_knowing(distinct, &[fact]),
+            Predicate::True,
+            "\\not(X = Y) knowing {fact:?}"
+        );
+        for (application, collection) in two_symbolic_items() {
+            for subject in [&application, &collection] {
+                assert_eq!(
+                    simplified_knowing(ceil_of(subject), &[fact]),
+                    Predicate::True,
+                    "{subject} knowing {fact:?}"
+                );
+            }
+        }
+    }
+
+    let elsewhere = ("neInt{}(Y:SortInt{}, Z:SortInt{})", true);
+    for (left, right) in [("Y", "Z"), ("Z", "Y")] {
+        assert_eq!(
+            simplified_knowing(
+                |definition| Predicate::Not(Arc::new(Predicate::Equals(
+                    internal_term(definition, &format!("{left}:SortInt{{}}")),
+                    internal_term(definition, &format!("{right}:SortInt{{}}")),
+                ))),
+                &[elsewhere]
+            ),
+            Predicate::True,
+            "\\not({left} = {right}) knowing {elsewhere:?}"
+        );
+    }
+    let residue = simplified_knowing(distinct, &[elsewhere]);
+    assert_eq!(
+        residue,
+        simplified_knowing(distinct, &[]),
+        "\\not(X = Y) knowing {elsewhere:?}: as with no fact"
+    );
+    assert!(
+        matches!(&residue, Predicate::Not(inner) if matches!(**inner, Predicate::Equals(..))),
+        "{residue:?}"
+    );
+    for (application, _) in two_symbolic_items() {
+        assert_eq!(
+            simplified_knowing(ceil_of(&application), &[elsewhere]),
+            simplified_knowing(ceil_of(&application), &[]),
+            "{application} knowing {elsewhere:?}: the collection's own obligation"
+        );
+    }
+}
+
 /// The step of `a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality`,
 /// without a solver: under the path condition `X =/=Int Y`, or `notBool(X ==Int Y)`, the rule
 /// steps to its one successor in both modes, with no trivial leaf and no reading, and with no

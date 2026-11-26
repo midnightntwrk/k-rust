@@ -1989,10 +1989,7 @@ mod tests {
     /// and at the head of a refused lock's `detail`; a lock of another path is left alone.
     #[test]
     fn a_lock_is_shown_by_its_root_relative_path() {
-        let lock = (
-            "/abs/root/kink.lock".to_owned(),
-            "kink.lock".to_owned(),
-        );
+        let lock = ("/abs/root/kink.lock".to_owned(), "kink.lock".to_owned());
         let mut document = json!({"lock": {
             "path": "/abs/root/kink.lock",
             "status": "refused",
