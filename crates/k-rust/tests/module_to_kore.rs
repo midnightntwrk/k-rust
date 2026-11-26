@@ -4404,6 +4404,7 @@ fn collect_existentials(pattern: &Pattern, binders: &mut Vec<String>) {
 
 /// The symbols at the root of the left side of `definition`'s axioms tagged `attribute`, read with
 /// k-rust-kore's AST.
+#[cfg(feature = "z3-inference")]
 fn tagged_axiom_roots(
     definition: &k_rust::kore::ast::Definition,
     attribute: k_rust_kore::names::KoreAttribute,
@@ -4437,6 +4438,7 @@ fn tagged_axiom_roots(
 /// axiom (ruling t35, point 5), while the set's `assoc` and unit axioms stay (`_Set_` is a function, so it
 /// has no `comm` axiom). An unhooked
 /// `idem` production keeps its axiom.
+#[cfg(feature = "z3-inference")]
 #[test]
 fn an_idem_production_hooked_to_a_nilpotent_concatenation_has_no_idem_axiom() {
     use k_rust_kore::names::KoreAttribute;
@@ -4470,6 +4472,7 @@ endmodule
 /// instance in common have no concatenation or de-duplicate is open (ruling t207, point 5): the
 /// erratum's form (ruling t35) leaves it out, and its idempotence axiom is emitted. The library
 /// `_Set_` beside it still has none.
+#[cfg(feature = "z3-inference")]
 #[test]
 fn a_cell_set_collection_keeps_its_idem_axiom() {
     use k_rust_kore::names::KoreAttribute;
@@ -4490,6 +4493,9 @@ endmodule
     }
 }
 
+/// The KORE definition krust compiles from `source` (main module `MAIN`) for `backend`. The
+/// compile API it calls is imported under `z3-inference`, as the file's other compile tests are.
+#[cfg(feature = "z3-inference")]
 fn compiled_kore(source: &str, backend: CompilationBackend) -> k_rust_kore::kore::ast::Definition {
     let mut resolver = |_: &str, required: &str| {
         embedded(required).ok_or_else(|| format!("unexpected require {required}"))
