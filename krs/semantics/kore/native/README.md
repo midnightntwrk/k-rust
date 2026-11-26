@@ -662,6 +662,16 @@ c37 and c38 (NOC) hold t425's and t424's own form, `owise{}()` beside one priori
 
 kore.k's answer meets each end.
 
+c80, c83 and c84 to c86 (INTEG-D, INTEG-C and INTEG-E; c81 and c82 are H2's powmod and MAINMOD's t462 request, c67 to c69 D1-SORT's order controls). c84 to c86 are KPLAIN's silence controls (k-rust-a8 via e1): one per symbol fact the step reads ("The step", Matching), each a minimal text in which one step needs exactly that fact, every other fact it needs is written, and no symbol carries an attribute, so neither `kk:t396-ctor-attribute-alone`'s nor `kk:t397-functional-attribute-alone`'s point is met. No earlier control was one: c44 lacks a `\dv`'s one value, c59 and c66 an apart fact beside a KEQUAL or MAP hook, c26 an apart fact beside an inspected unnamed value. c83 and c67 to c69 write a one-value sentence (`\exists{R}(Val, \equals(Val, h(K0, ..)))`, distinct variable arguments) for every collection symbol their end walks (INTEG-E, k-rust-a8's ruling: no sentence otherwise states that a collection term is one element, and el's `functional{}()` alone is t397's point), so each tests ordering alone; a question to a8 stays open on those sentences (each argument's caveat: read at every pair of operands, a concatenation's sentence states one element where t35 or t36 states none).
+
+| control | the text | end |
+| --- | --- | --- |
+| `c80-h1-unhooked-sortint` | `sort SortInt{} []` with no hook; start `\dv{SortInt{}}("+007")`, no rule | {`\dv{SortInt{}}("+007")`} (the start as written: no rule applies, `kk:t06-final-configuration`; a sort of no domain, so no literal sentence and no canonical spelling; a test of the domain by the sort's name would fail it; kore.k answers `unsupported("KK-WAVE0-S2-DV")` today, which FLOW.toml waives, unverified by a run) |
+| `c83-sameends-set-orders` | go => m, go => r(cat(el(a), el(b))); m => f(a) of 10, f(a) = \bottom; m => r(cat(el(b), el(a))) of 20 | {r(cat(el(a), el(b)))} (t03's two readings give one Set in two operand orders, one end once each final is written in order: `ends-compared-before-order`) |
+| `c84-kplain-one-value-unstated` | go => d; nothing states how many elements d denotes | `unsupported("KK-WAVE0-L3-UNSTATED")` (the result's one value, `kk:t423-unstated-fact-conditional-end` (7)) |
+| `c85-kplain-apart-unstated` | b => a, start a; a and b one element each, no apart axiom | `unsupported("KK-WAVE0-L3-UNSTATED")` (the apart fact, t423's conditioned end, its normal form unruled) |
+| `c86-kplain-one-way-unstated` | k(a) => a, start k(b); a and b apart, no one-way axiom of k | `unsupported("KK-WAVE0-L3-UNSTATED")` (the one-way fact; a conditioned end there is a proposal no entry rules) |
+
 c5 cannot tell whether owise's 200 is a candidate beside two numbers: a number outside [40, 200] is also outside [40, 60]. c6 tells: without 200 the interval would be [40, 60], 100 outside it, and the end {b}, as c3's.
 
 **Kill matrix of the controls** (`run --full`, under `answer`; a mutation no control kills is left out):
