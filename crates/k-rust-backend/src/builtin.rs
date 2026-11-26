@@ -5353,6 +5353,54 @@ mod tests {
         );
     }
 
+    /// `~Int`, `&Int`, `xorInt` and `|Int` read the bits of the twos-complement representation
+    /// of an integer with no width, a negative integer having bit 1 at every index from some
+    /// index on, and so have a value at every argument: `~Int X` is `-X - 1`, and the others are
+    /// the integer whose every bit is the and, the exclusive or and the inclusive or of the
+    /// operands' bits. This is the settled ruling kk:t452-int-bitwise-twos-complement
+    /// (krs/semantics/kore/texts/t452-int-bitwise-twos-complement/entry.toml:14), and these are
+    /// every one of its points (:15-22). The points at 2^70 are past every 64-bit word, so a
+    /// reading in a fixed width fails them; the fast path in machine integers and the
+    /// arbitrary-precision path are both exercised.
+    #[test]
+    fn integer_bitwise_hooks_have_their_width_free_value_at_negative_arguments() {
+        let two_70 = BigInt::from(1) << 70u32;
+        let int = |value: i64| BigInt::from(value);
+        let cases: [(&str, Vec<BigInt>, BigInt); 17] = [
+            ("INT.not", vec![int(0)], int(-1)),
+            ("INT.not", vec![int(5)], int(-6)),
+            ("INT.not", vec![int(-1)], int(0)),
+            ("INT.not", vec![int(-6)], int(5)),
+            ("INT.not", vec![two_70.clone()], -two_70.clone() - 1),
+            ("INT.and", vec![int(-6), int(3)], int(2)),
+            ("INT.xor", vec![int(-6), int(3)], int(-7)),
+            ("INT.or", vec![int(-6), int(3)], int(-5)),
+            ("INT.and", vec![int(-6), int(-3)], int(-8)),
+            ("INT.xor", vec![int(-6), int(-3)], int(7)),
+            ("INT.or", vec![int(-6), int(-3)], int(-1)),
+            ("INT.and", vec![int(12), int(-8)], int(8)),
+            ("INT.xor", vec![int(12), int(-8)], int(-12)),
+            ("INT.or", vec![int(12), int(-8)], int(-4)),
+            ("INT.and", vec![int(-1), two_70.clone()], two_70.clone()),
+            // The same point with its operands exchanged: the operation is symmetric (the
+            // attribute `comm`, entry.toml reason (8)), and the arbitrary-precision path takes the
+            // negative operand on either side.
+            ("INT.and", vec![two_70.clone(), int(-1)], two_70.clone()),
+            ("INT.xor", vec![int(-8), int(12)], int(-12)),
+        ];
+        for (hook, arguments, expected) in cases {
+            let at = format!("{hook}{arguments:?}");
+            assert_eq!(
+                evaluate_hook(
+                    hook,
+                    &arguments.into_iter().map(int_term).collect::<Vec<_>>()
+                ),
+                Ok(Ok(BuiltinResult::Value(int_term(expected)))),
+                "{at}"
+            );
+        }
+    }
+
     /// `b ^Int -n` is the integer `1 / b^n` at `|b| = 1` under the reading `integer-power`, the
     /// policy's pick there (kk:t202-int-pow-negative), which a default-mode run takes and
     /// records; at a non-negative exponent the powers of 1 and -1 are determined. A strict run
