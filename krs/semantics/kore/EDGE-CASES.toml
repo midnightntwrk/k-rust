@@ -395,11 +395,11 @@ trigger = "Native kore.k reading the four hooks at every Int by this entry (nati
 
 [[edge]]
 id = "t453-k-kitem-sort-hooks"
-subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") is no K, so ==K at it is kk:t207-hook-result-sort (7)'s point."
+subject = "The sort hooks K.K and K.KItem, and how t405 [ruling.kore] (2)'s test tells K and KItem: by the whole names SortK{} and SortKItem{}, the prelude's sorts, which carry no attribute (prelude.kore:2-3), whatever attributes a text writes on them; on K and KItem the hooks add no sentence, and a sort of another name declared with hook{}(\"K.K\") or hook{}(\"K.KItem\") is left unruled."
 found = "k-rust-a8, ticket CAT-G (2026-11-27): native/HOOK-PLAN.md 4(c)'s gap G2"
 ruling = "kk:t453-k-kitem-sort-hooks"
-reason = "A declaration entry with no K text of its own. KEQUAL.eq is on the encoder's hook list (tools/korek.py, HOOKS), and the encoded cases of ==K (c37, c39, c132) hold it at SortK{} as kompile writes it, with no attribute, which is the test's settled side; no catalogue text declares a sort of another name with hook{}(\"K.K\") or hook{}(\"K.KItem\"), and the encoder is retired and gains no case, so no encoded case can hold that side."
-trigger = "Native kore.k reading KEQUAL.eq and KEQUAL.ne at SortK{} by name (native/HOOK-PLAN.md 4(e), H3); then a native control on a hand-written text that declares SortK{} with no attribute and a symbol hooked KEQUAL.eq at (SortK{}, SortK{}) : SortBool{}, ending in ==K's value, beside one whose sort of another name carries hook{}(\"K.K\"), answering kk:t207-hook-result-sort (7)'s ticket, which a reader keyed on the attribute fails both ways."
+reason = "A declaration entry with no K text of its own. KEQUAL.eq is on the encoder's hook list (tools/korek.py, HOOKS), and the encoded cases of ==K (c37, c39, c132) hold it at SortK{} as kompile writes it, with no attribute, which is the test's settled side; no catalogue text declares a sort of another name with hook{}(\"K.K\") or hook{}(\"K.KItem\"), and that side is unruled."
+trigger = "Native kore.k reading KEQUAL.eq and KEQUAL.ne at SortK{} by name (native/HOOK-PLAN.md 4(e), H3); then a native control on a hand-written text that declares SortK{} with no attribute, as the prelude does, and a symbol hooked KEQUAL.eq at (SortK{}, SortK{}) : SortBool{} applied in the start, ending in ==K's value, which a reader keyed on the sort hook attribute fails. A sort of another name carrying hook{}(\"K.K\") gets a control only once an entry rules it."
 
 [[edge]]
 id = "t454-sort-parametric-hook-signature"
