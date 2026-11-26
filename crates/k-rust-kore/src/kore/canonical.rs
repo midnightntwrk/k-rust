@@ -304,9 +304,9 @@ fn flatten_connective(
     }
 }
 
-/// What [`order_collections`] needs of a definition: the concatenation symbols of its LIST, SET
-/// and MAP collection sorts that the collection laws hold of, each with the unit symbols of its
-/// sort.
+/// What [`order_collections`] and [`CollectionLaws::overlap`] need of a definition: the
+/// concatenation symbols of its LIST, SET and MAP collection sorts that the collection laws hold
+/// of, each with the unit and element symbols of its sort.
 ///
 /// Every fact is read from the hook attributes of the written declarations: the laws are the
 /// sentences kk:t34-collection-values [ruling.kore] (2)(b) states, which reach the written text
