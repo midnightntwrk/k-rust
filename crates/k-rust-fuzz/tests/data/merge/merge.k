@@ -6,10 +6,12 @@
 //   anything. Under `state-set` the `ab` arrival is met first, so `ac` fires on a path the
 //   result shows on no leaf (B1, `fired-off-trace`).
 // - `mark(N)`: the same diamond, where the branch met first (`me`, `ed`) reads an
-//   implementation-chosen value (`size(keys_list(...))` of a two-key map, `MAP.keys_list`, class
-//   `order`; 2 in every listing order) and the other (`mf`, `fd`) reads nothing. Under
+//   implementation-chosen value (`lengthString(Base2String(255, 16))`, `STRING.base2string`,
+//   class `letter-case`; 2 in either letter case) and the other (`mf`, `fd`) reads nothing. Under
 //   `state-set` without `max_work` the one leaf carries the first arrival's mark (V1); under
-//   `path-set` the `fd` leaf is clean.
+//   `path-set` the `fd` leaf is clean. (Moved: `ed` read the size of a two-key `keys_list`, whose
+//   mark `order` became the open point collection-member-order,
+//   kk:t451-collection-member-order, which marks nothing.)
 // - `pick(N)`: two candidates of one priority; `bad` divides 10 by N, `good` writes 0. On
 //   `pick(0)` `bad`'s successor is undefined beside `good`'s, so it is rolled back: `bad` is in
 //   coverage `applied` and on no path.
@@ -39,10 +41,11 @@ module MERGE-SYNTAX
                | both(Int)  [symbol(both)]
                | stall(Int) [symbol(stall)]
 
-  // Whether `X` is the first key `keys_list` lists of a two-key map, which the definition
-  // leaves open: k-rust lists the keys in execution mode and leaves the listing unevaluated in
-  // proof mode (FZ-STATESET-MATCH).
-  syntax Bool ::= isFirst(Int) [function, symbol(isFirst)]
+  // Whether `Base2String(X +Int 250, 16)` is `FF`, which at X = 5 rests on the letter case the
+  // definition leaves to the backend: k-rust writes `ff` in execution mode and leaves the
+  // application unevaluated in proof mode (FZ-STATESET-MATCH).
+  // Moved off the first key `keys_list` lists: an open point, which a match withholds.
+  syntax Bool ::= isUpperFF(Int) [function, symbol(isUpperFF)]
 endmodule
 
 module MERGE
@@ -50,6 +53,7 @@ module MERGE
   imports INT
   imports MAP
   imports LIST
+  imports STRING
   imports BOOL
 
   syntax KItem ::= b(Int) | c(Int) | e(Int) | f(Int) | g(Int) | h(Int) | l(Int) | r(Int)
@@ -66,7 +70,7 @@ module MERGE
   rule [me]: <k> mark(N) => e(N) ... </k>
   rule [mf]: <k> mark(N) => f(N) ... </k>
   rule [ed]: <k> e(N) => .K ... </k>
-             <out> _ => N +Int size(keys_list((1 |-> 0) (2 |-> 0))) -Int 2 </out>
+             <out> _ => N +Int lengthString(Base2String(255, 16)) -Int 2 </out>
   rule [fd]: <k> f(N) => .K ... </k> <out> _ => N </out>
 
   rule [bad]:  <k> pick(N) => .K ... </k> <out> _ => 10 /Int N </out>
@@ -86,7 +90,7 @@ module MERGE
 
   rule [bm]: <k> both(N) => mark(5) ~> chain(N) ... </k>
 
-  rule isFirst(X) => X ==Int {keys_list((1 |-> 0) (2 |-> 0)) [ 0 ]}:>Int
+  rule isUpperFF(X) => Base2String(X +Int 250, 16) ==String "FF"
 
   rule [sa]: <k> stall(N) => y(N) ... </k>
   rule [sb]: <k> stall(N) => w(N) ... </k>

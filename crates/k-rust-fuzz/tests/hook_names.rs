@@ -140,17 +140,19 @@ fn reasons(report: &FuzzReport) -> Json {
     json(report)["totals"]["unsupported-reasons"].clone()
 }
 
-/// CHOSEN's `listKeys(1, N)` lists the keys of a map of two keys for every N other than 1:
-/// `MAP.keys_list` chooses their order (class `order`), so every end carries the mark and the
-/// case is `unsupported` with `implementation-chosen-value` (KEVM's `store4` in TRIAL3). The
-/// reason names the hook that read the value, in the totals and in the statement.
+/// CHOSEN's `hex(N)` writes `Base2String(N, 16)`, one letter digit for N from 10 to 15:
+/// `STRING.base2string` chooses its case (class `letter-case`), so every end carries the mark and
+/// the case is `unsupported` with `implementation-chosen-value` (KEVM's `store4` in TRIAL3). The
+/// reason names the hook that read the value, in the totals and in the statement. (Moved: it was
+/// `listKeys(1, N)`, whose mark `order` became the open point collection-member-order,
+/// kk:t451-collection-member-order, which marks nothing.)
 #[test]
 fn an_implementation_chosen_value_names_the_hook_that_read_it() {
     let report = run(
         spec(
             &CHOSEN,
-            "chosen/keys.pgm",
-            hole("chosen/keys.pgm", "listKeys(1, 2)", "2", (2, 5)),
+            "chosen/hex.pgm",
+            hole("chosen/hex.pgm", "hex(10)", "10", (10, 13)),
             target(final_pattern("<out> .List </out>"), false),
             PathMode::OnePath,
         ),
@@ -164,12 +166,12 @@ fn an_implementation_chosen_value_names_the_hook_that_read_it() {
     );
     assert_eq!(
         json(&report)["totals"]["unsupported-hooks"],
-        json!({"implementation-chosen-value": {"hooks": [{"hook": "MAP.keys_list", "class": "order"}], "cases": 4}})
+        json!({"implementation-chosen-value": {"hooks": [{"hook": "STRING.base2string", "class": "letter-case"}], "cases": 4}})
     );
     let statement = statement(&report);
     assert!(
         statement.contains(
-            "4 implementation-chosen-value (hook MAP.keys_list [order] named in 4 of them)"
+            "4 implementation-chosen-value (hook STRING.base2string [letter-case] named in 4 of them)"
         ),
         "{statement}"
     );
@@ -309,16 +311,19 @@ fn body_warnings(report: &FuzzReport) -> Vec<&String> {
 /// warning counts the judged case only, and says why the others are not counted.
 #[test]
 fn the_pattern_body_warning_counts_only_cases_whose_ends_were_judged() {
+    // The chosen value is CHOSEN `hex(N)`'s letter case (moved: `listKeys(1, N)`, whose mark
+    // `order` became the open point collection-member-order, kk:t451-collection-member-order,
+    // which marks nothing).
     let campaign = |range| {
         spec(
             &CHOSEN,
-            "chosen/keys.pgm",
-            hole("chosen/keys.pgm", "listKeys(1, 2)", "2", range),
+            "chosen/hex.pgm",
+            hole("chosen/hex.pgm", "hex(10)", "10", range),
             target(final_pattern("<out> .List </out>"), false),
             PathMode::OnePath,
         )
     };
-    let unjudged = run(campaign((2, 5)), 4);
+    let unjudged = run(campaign((10, 13)), 4);
     assert_eq!(
         reasons(&unjudged),
         json!({"implementation-chosen-value": 4})
@@ -330,9 +335,9 @@ fn the_pattern_body_warning_counts_only_cases_whose_ends_were_judged() {
         "{:?}",
         unjudged.warnings
     );
-    // N = 1 lists one key, with no mark: a clean end, judged (and not matched). The domain of
-    // three values is exhausted after three cases.
-    let mixed = run(campaign((1, 3)), 10);
+    // N = 9 writes a decimal digit, with no mark: a clean end, judged (and not matched). The
+    // domain of three values is exhausted after three cases.
+    let mixed = run(campaign((9, 11)), 10);
     assert_eq!(reasons(&mixed), json!({"implementation-chosen-value": 2}));
     assert_eq!(json(&mixed)["totals"]["pattern-body-judged"], json!(1));
     let warnings = body_warnings(&mixed);
@@ -345,9 +350,12 @@ fn the_pattern_body_warning_counts_only_cases_whose_ends_were_judged() {
     );
 }
 
-/// HOOKNAME's `which(N)` reads `MAP.keys_list`'s order for N > 0 and `SET.set2list`'s otherwise:
-/// the five cases of N in -2..2 are all `implementation-chosen-value`, and the reason names the
-/// union of the hooks its cases named, with how many named one.
+/// HOOKNAME's `which(N)` reads `Base2String`'s letter case for N > 0 and `substrString`'s value
+/// over an empty inner range otherwise: the five cases of N in -2..2 are all
+/// `implementation-chosen-value`, and the reason names the union of the hooks its cases named,
+/// with how many named one. (Moved: they read `MAP.keys_list`'s and `SET.set2list`'s orders,
+/// whose mark `order` became the open point collection-member-order,
+/// kk:t451-collection-member-order, which marks nothing.)
 #[test]
 fn a_reason_names_every_hook_its_cases_named() {
     let report = run(
@@ -370,8 +378,8 @@ fn a_reason_names_every_hook_its_cases_named() {
         json(&report)["totals"]["unsupported-hooks"],
         json!({"implementation-chosen-value": {
             "hooks": [
-                {"hook": "MAP.keys_list", "class": "order"},
-                {"hook": "SET.set2list", "class": "order"}
+                {"hook": "STRING.base2string", "class": "letter-case"},
+                {"hook": "STRING.substr", "class": "outside-domain"}
             ],
             "cases": 5
         }})
@@ -379,8 +387,8 @@ fn a_reason_names_every_hook_its_cases_named() {
     let statement = statement(&report);
     assert!(
         statement.contains(
-            "5 implementation-chosen-value (hooks MAP.keys_list [order], SET.set2list [order] \
-             named in 5 of them)"
+            "5 implementation-chosen-value (hooks STRING.base2string [letter-case], \
+             STRING.substr [outside-domain] named in 5 of them)"
         ),
         "{statement}"
     );
@@ -462,8 +470,10 @@ fn differential(
 /// precedes the run's `unsupported-hook` among a baseline's reasons): the baseline names the hook
 /// in `baseline-incomplete-hooks`, where the mutant (HOOKNAME-M, no such path) names none. With
 /// VANISH-KILL as the baseline and VANISH as the mutant, the mutant's leaf carries a mark of
-/// `MAP.keys_list`'s order (`implementation-chosen-value`, an `unsupported` case read from the
-/// mutant), which the complete baseline never reads.
+/// `Base2String`'s letter case (`implementation-chosen-value`, an `unsupported` case read from the
+/// mutant), which the complete baseline never reads. (Moved: VANISH read `MAP.keys_list`'s order,
+/// whose mark `order` became the open point collection-member-order,
+/// kk:t451-collection-member-order, which marks nothing.)
 #[test]
 fn a_differential_case_names_the_hooks_of_the_side_its_reason_reads() {
     let incomplete = run(
@@ -510,7 +520,7 @@ fn a_differential_case_names_the_hooks_of_the_side_its_reason_reads() {
     assert_eq!(
         json(&no_evidence)["totals"]["unsupported-hooks"],
         json!({"implementation-chosen-value": {
-            "hooks": [{"hook": "MAP.keys_list", "class": "order"}],
+            "hooks": [{"hook": "STRING.base2string", "class": "letter-case"}],
             "cases": 4
         }})
     );

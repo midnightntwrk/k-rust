@@ -2,13 +2,16 @@
 //! leaves to the implementation, or outside one, where only consequences of the definition are
 //! computed.
 //!
-//! Some hooks have several values the definition admits on the same arguments: `keys_list`,
-//! `values` and `Set2List` of two or more items list them in some order that domains.md does not
-//! fix. A run of a program needs a value, and any one the definition admits is a correct run, so
-//! an execution lists the items in k-rust's documented order. A proof, an implication check, a
-//! simplification or a model asked for outside an execution must not depend on that choice: a
-//! verdict that holds only in k-rust's order is not a consequence of the definition, so there the
-//! application stays unevaluated, as a defined value the definition leaves open
+//! Some hooks have several values the definition admits on the same arguments: the letter case
+//! of `Base2String`, the format of a Float result over two formats, and others. A run of a
+//! program needs a value, and any one the definition admits is a correct run, so an execution
+//! takes k-rust's documented value and marks it. (The order in which `keys_list`, `values` and
+//! `Set2List` list two or more items, and the item `choice` gives, are instead the open point
+//! collection-member-order, kk:t451-collection-member-order, which an execution reads in its
+//! reading mode: `builtin`'s `member_order`.) A proof, an implication check, a simplification or
+//! a model asked for outside an execution must not depend on that choice: a verdict that holds
+//! only in k-rust's value is not a consequence of the definition, so there the application stays
+//! unevaluated, as a defined value the definition leaves open
 //! (`UnsupportedHookReason::Unspecified` with `defined: true`).
 //!
 //! The mode is the innermost open [`EvaluationScope`] on the thread, and [`EvaluationMode::Proof`]

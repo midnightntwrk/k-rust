@@ -533,7 +533,7 @@ pub(crate) fn judge_pair_explained(
     )?;
     if (killing_leaf.is_some() || removed_end.is_some()) && no_evidence(mutant) {
         // Not `kill-on-chosen-value` alone: `no_evidence` also holds for a contradicted claim,
-        // whose remedy is not about map or set order.
+        // whose remedy is not about a value k-rust chose.
         return Ok((
             DifferentialJudgement::class(OutcomeClass::Unsupported),
             Some(UnjudgedReason::KillWithoutEvidence),
@@ -1303,7 +1303,7 @@ mod tests {
     fn a_kill_beside_a_contradicted_claim_is_a_kill_without_evidence() {
         // `no_evidence` also holds for a contradicted claim, on another leaf than the killing
         // one or on the result's lists; its reason is not the chosen-value one, whose remedy is
-        // about map or set order.
+        // about a value k-rust chose.
         let on_leaf = result(vec![
             natural(config(5, 0), Some(true)),
             leaf(
@@ -2609,28 +2609,51 @@ mod fixture_tests {
 
     #[test]
     fn a_marked_baseline_end_makes_it_incomplete_and_an_unmarked_pair_kills() {
-        // listKeys(1, 2): both sides read keys_list of a two-key map and carry the mark, and the
-        // ends differ; the marked baseline end makes its set incomplete.
+        // hex(10): both sides read the letter case of `Base2String(10, 16)` and carry the mark,
+        // and the ends differ (the mutant appends 10); the marked baseline end makes its set
+        // incomplete.
+        // Moved off listKeys(1, 2): an open point, where a strict run stops on both sides unmarked.
         for paths in BOTH_MODES {
-            let program = support::CHOSEN.program("chosen/keys.pgm");
+            let hex = support::CHOSEN.program("chosen/hex.pgm");
+            let options = options(paths);
+            let plan = plan(&options);
+            let baseline =
+                Side::new(&support::CHOSEN, &plan.baseline, &options).run(hex.file, hex.text);
+            let mutant =
+                Side::new(&support::CHOSEN_KILL, &plan.mutant, &options).run(hex.file, hex.text);
+            assert_ne!(
+                baseline.leaves[0].state, mutant.leaves[0].state,
+                "{paths:?}"
+            );
+            let (judgement, reason) =
+                judge_pair_explained(&baseline, &mutant, paths, false).expect("no engine defect");
             assert_eq!(
-                judge_on(
-                    &support::CHOSEN,
-                    &support::CHOSEN_KILL,
-                    program.file,
-                    program.text,
-                    &options(paths)
-                ),
+                judgement,
                 DifferentialJudgement::class(OutcomeClass::BaselineIncomplete),
                 "{paths:?}"
             );
+            // The cause: the baseline end's `letter-case` mark.
+            assert_eq!(
+                reason,
+                Some(UnjudgedReason::ImplementationChosenValue),
+                "{paths:?}"
+            );
+            assert_eq!(
+                exec::hooks::reason_hooks(&baseline, UnjudgedReason::ImplementationChosenValue),
+                BTreeSet::from([crate::report::ReasonHook::chosen(
+                    "STRING.base2string",
+                    "letter-case"
+                )]),
+                "{paths:?}"
+            );
             // listKeys(1, 1): one key, no mark; the mutant ends with [1, 1], the baseline [1].
+            let program = support::CHOSEN.program("chosen/keys.pgm");
             let judgement = judge_on(
                 &support::CHOSEN,
                 &support::CHOSEN_KILL,
                 program.file,
                 "listKeys(1, 1)",
-                &options(paths),
+                &options,
             );
             assert_eq!(judgement.class, OutcomeClass::Hit, "{paths:?}");
             assert_eq!(judgement.killing_leaf, Some(0), "{paths:?}");
@@ -2808,7 +2831,9 @@ mod fixture_tests {
     #[test]
     fn a_state_set_merge_moves_an_arrival_mark_to_the_result_list_which_the_judge_reads() {
         // DIAMOND: `go(5)` reaches `d(5)` through `b` and through `c`, and only `c` reads a
-        // chosen value. Under path-set the `c` leaf carries the mark; under state-set the
+        // chosen value (the letter case of `Base2String(255, 16)`; moved: it read the size of a
+        // two-key `keys_list`, whose mark `order` became the open point collection-member-order,
+        // kk:t451-collection-member-order, which marks nothing). Under path-set the `c` leaf carries the mark; under state-set the
         // arrivals merge into one unmarked `d(5)` leaf, and the mark is on the result's list,
         // which `run_facts_off_leaves` reads (docs/compatibility.md, "Marks in executions").
         let program = support::DIAMOND.program("diamond/go.pgm");
@@ -2859,9 +2884,11 @@ mod fixture_tests {
 
     #[test]
     fn a_baseline_end_that_vanished_in_another_model_makes_the_baseline_incomplete() {
-        // VANISH's `split` reads keys_list, divides by zero in k-rust's listing and vanishes
-        // beside `plain` (end 0); the mutant ends with 10, which `split` gives in the other
-        // listing (review B1, D16).
+        // VANISH's `split` reads the letter case of `Base2String(255, 16)`, divides by zero in
+        // k-rust's lower case and vanishes beside `plain` (end 0); the mutant ends with 10, which
+        // `split` gives in upper case (review B1, D16). (Moved: `split` read `keys_list`'s order
+        // of two keys, whose mark `order` became the open point collection-member-order,
+        // kk:t451-collection-member-order, which marks nothing.)
         for paths in BOTH_MODES {
             let options = unbudgeted(paths);
             assert_eq!(options.effective_max_work(), None);
@@ -2903,7 +2930,10 @@ mod fixture_tests {
     #[test]
     fn a_mutant_that_read_an_open_value_on_no_leaf_does_not_kill() {
         // The roles exchanged: the mutant's end 0 is outside the baseline's {10}, but the
-        // mutant noted a chosen value on no leaf (condition 3).
+        // mutant noted a chosen value on no leaf (condition 3): the letter case of
+        // `Base2String(255, 16)` (moved: VANISH read `keys_list`'s order of two keys, whose mark
+        // `order` became the open point collection-member-order, kk:t451-collection-member-order,
+        // which marks nothing).
         for paths in BOTH_MODES {
             let options = unbudgeted(paths);
             let plan = plan(&options);

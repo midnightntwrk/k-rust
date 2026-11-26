@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use k_rust_backend::builtin::UnsupportedHookReason;
 use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::evaluation::EvaluationMode;
 use k_rust_backend::open_point::{OpenPoint, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
@@ -399,7 +400,22 @@ fn assert_reads(
     reading: &'static str,
     pick: Pick,
 ) {
-    let definition = definition(&go("go{}()", wrap, application));
+    assert_reads_beside("", wrap, application, point, reading, pick);
+}
+
+/// [`assert_reads`] in the definition that also declares `declarations`.
+fn assert_reads_beside(
+    declarations: &str,
+    wrap: &str,
+    application: &str,
+    point: OpenPoint,
+    reading: &'static str,
+    pick: Pick,
+) {
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", wrap, application)
+    ));
     let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
     let start = printed("go{}()");
     assert_eq!(
@@ -575,6 +591,1089 @@ fn an_untaken_branch_at_an_open_point_is_read() {
         "no-value",
         Pick::NoValue,
     );
+}
+
+/// The sorts and hooks of the scalar and collection points beyond [`PRELUDE`]'s: `MInt{8}`,
+/// `Float`, a `Set` and a `Map` of `KItem`, `Endianness` and `Signedness`, and their wrappers.
+const SCALARS: &str = r#"
+  sort Sort8{} []
+  hooked-sort SortMInt{S} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  hooked-symbol sdivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), hook{}("MINT.sdiv")]
+  hooked-symbol sremMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), hook{}("MINT.srem")]
+  hooked-symbol udivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), hook{}("MINT.udiv")]
+  hooked-symbol uremMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), hook{}("MINT.urem")]
+  symbol doneM{}(SortMInt{Sort8{}}) : SortC{} [constructor{}()]
+
+  hooked-symbol chrChar{}(SortInt{}) : SortString{} [function{}(), hook{}("STRING.chr")]
+  hooked-symbol ordChar{}(SortString{}) : SortInt{} [function{}(), hook{}("STRING.ord")]
+
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+  hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  hooked-symbol setChoice{}(SortSet{}) : SortKItem{} [function{}(), hook{}("SET.choice")]
+  hooked-sort SortMap{}
+    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+  hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol mapChoice{}(SortMap{}) : SortKItem{} [function{}(), hook{}("MAP.choice")]
+
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-symbol roundFloat{}(SortFloat{}, SortInt{}, SortInt{}) : SortFloat{}
+    [function{}(), hook{}("FLOAT.round")]
+  hooked-symbol int2Float{}(SortInt{}, SortInt{}, SortInt{}) : SortFloat{}
+    [function{}(), hook{}("FLOAT.int2float")]
+  hooked-symbol maxValueFloat{}(SortInt{}, SortInt{}) : SortFloat{}
+    [function{}(), hook{}("FLOAT.maxValue")]
+  hooked-symbol minValueFloat{}(SortInt{}, SortInt{}) : SortFloat{}
+    [function{}(), hook{}("FLOAT.minValue")]
+  symbol doneF{}(SortFloat{}) : SortC{} [constructor{}()]
+
+  sort SortEndianness{} []
+  symbol LbllittleEndianBytes{}() : SortEndianness{} [constructor{}()]
+  symbol LblbigEndianBytes{}() : SortEndianness{} [constructor{}()]
+  sort SortSignedness{} []
+  symbol LblsignedBytes{}() : SortSignedness{} [constructor{}()]
+  symbol LblunsignedBytes{}() : SortSignedness{} [constructor{}()]
+  hooked-symbol bytes2Int{}(SortBytes{}, SortEndianness{}, SortSignedness{}) : SortInt{}
+    [function{}(), total{}(), hook{}("BYTES.bytes2int")]
+"#;
+
+fn mint(text: &str) -> String {
+    format!(r#"\dv{{SortMInt{{Sort8{{}}}}}}("{text}")"#)
+}
+
+/// kk:t441-mint-division-by-zero's instances: `7p8 /sMInt 0p8`, `7p8 %sMInt 0p8`, `7p8 /uMInt
+/// 0p8` and `7p8 %uMInt 0p8`, each the open point mint-division-by-zero. A strict run stops
+/// there; a default-mode run takes the policy `stated-value-else-none`'s pick and records it:
+/// `modulus-dividend` at the moduli, whose value is the dividend, and `no-value` at the
+/// quotients, which have none.
+#[test]
+fn a_machine_integer_division_by_zero_is_the_point_mint_division_by_zero() {
+    let point = OpenPoint::MINT_DIVISION_BY_ZERO;
+    let operands = format!("{}, {}", mint("7p8"), mint("0p8"));
+    for modulus in ["sremMInt", "uremMInt"] {
+        assert_reads_beside(
+            SCALARS,
+            "doneM",
+            &format!("{modulus}{{}}({operands})"),
+            point,
+            "modulus-dividend",
+            Pick::Value(mint("7p8")),
+        );
+    }
+    for quotient in ["sdivMInt", "udivMInt"] {
+        assert_reads_beside(
+            SCALARS,
+            "doneM",
+            &format!("{quotient}{{}}({operands})"),
+            point,
+            "no-value",
+            Pick::NoValue,
+        );
+    }
+}
+
+/// kk:t174-chr-off-range's instances: `chrChar(1114112)`, `chrChar(-1)` and `ordChar("ab")`
+/// (and `ordChar("")`), each the open point chr-ord-off-range, whose default `no-value` a
+/// default-mode run takes; a strict run stops there.
+#[test]
+fn a_conversion_off_the_code_points_is_the_point_chr_ord_off_range() {
+    let point = OpenPoint::CHR_ORD_OFF_RANGE;
+    for number in [1_114_112, -1] {
+        assert_reads_beside(
+            SCALARS,
+            "doneS",
+            &format!("chrChar{{}}({})", int(number)),
+            point,
+            "no-value",
+            Pick::NoValue,
+        );
+    }
+    for text in ["ab", ""] {
+        assert_reads_beside(
+            SCALARS,
+            "doneI",
+            &format!(r#"ordChar{{}}(\dv{{SortString{{}}}}("{text}"))"#),
+            point,
+            "no-value",
+            Pick::NoValue,
+        );
+    }
+}
+
+fn set_of(items: &[i64]) -> String {
+    items
+        .iter()
+        .map(|value| format!("setItem{{}}({})", item(*value)))
+        .reduce(|left, right| format!("setConcat{{}}({left}, {right})"))
+        .unwrap_or_else(|| "setUnit{}()".into())
+}
+
+fn map_of(keys: &[i64]) -> String {
+    keys.iter()
+        .map(|key| format!("mapItem{{}}({}, {})", item(*key), item(0)))
+        .reduce(|left, right| format!("mapConcat{{}}({left}, {right})"))
+        .unwrap_or_else(|| "mapUnit{}()".into())
+}
+
+/// kk:t206-collection-order-choice (4): `choice(.Set)` and `choice(.Map)` are the open point
+/// collection-order-and-choice, whose default `empty-no-value` a default-mode run takes; a
+/// strict run stops there.
+#[test]
+fn a_choice_of_an_empty_collection_is_the_point_collection_order_and_choice() {
+    let point = OpenPoint::COLLECTION_ORDER_AND_CHOICE;
+    for application in [
+        format!("setChoice{{}}({})", set_of(&[])),
+        format!("mapChoice{{}}({})", map_of(&[])),
+    ] {
+        assert_reads_beside(
+            SCALARS,
+            "doneK",
+            &application,
+            point,
+            "empty-no-value",
+            Pick::NoValue,
+        );
+    }
+}
+
+/// The listing hooks over `SCALARS`' `Set` and `Map`, KItem constructors over `Int` for
+/// elements that are not constructor-like, a start holding a `Set` for an opaque rest, and a map
+/// sort whose keys and a `SET.Set` sort whose elements are `Int`, not `KItem`.
+const MEMBER_ORDER: &str = r#"
+  hooked-symbol setToList{}(SortSet{}) : SortList{} [function{}(), total{}(), hook{}("SET.set2list")]
+  hooked-symbol keysList{}(SortMap{}) : SortList{} [function{}(), hook{}("MAP.keys_list")]
+  hooked-symbol valuesMap{}(SortMap{}) : SortList{} [function{}(), hook{}("MAP.values")]
+  symbol c1{}(SortInt{}) : SortKItem{} [constructor{}()]
+  symbol c2{}(SortInt{}) : SortKItem{} [constructor{}()]
+  symbol goX{}(SortInt{}) : SortC{} [constructor{}()]
+  symbol goSet{}(SortSet{}) : SortC{} [constructor{}()]
+  hooked-sort SortISet{}
+    [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()), concat{}(isetConcat{}())]
+  hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol isetItem{}(SortInt{}) : SortISet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  hooked-symbol isetChoice{}(SortISet{}) : SortInt{} [function{}(), hook{}("SET.choice")]
+  hooked-sort SortIMap{}
+    [hook{}("MAP.Map"), unit{}(imapUnit{}()), element{}(imapItem{}()), concat{}(imapConcat{}())]
+  hooked-symbol imapUnit{}() : SortIMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol imapItem{}(SortInt{}, SortInt{}) : SortIMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol imapConcat{}(SortIMap{}, SortIMap{}) : SortIMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol imapChoice{}(SortIMap{}) : SortInt{} [function{}(), hook{}("MAP.choice")]
+"#;
+
+/// The map binding each key to `key + 100`, at `KItem` keys.
+fn bindings(keys: &[i64]) -> String {
+    keys.iter()
+        .map(|key| format!("mapItem{{}}({}, {})", item(*key), item(key + 100)))
+        .reduce(|left, right| format!("mapConcat{{}}({left}, {right})"))
+        .unwrap_or_else(|| "mapUnit{}()".into())
+}
+
+/// The run of `definition` from `initial` in reading mode `mode`, in `EvaluationMode::Execution`.
+fn execution(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    execute(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            evaluation: EvaluationMode::Execution,
+            ..ExecutionOptions::default()
+        },
+    )
+}
+
+/// The leaves of a strict run: each one's term, its readings, and the open point it stopped at,
+/// before a step (a partial hook) or when it simplified the step's result (a `total` one).
+fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
+    leaves(result)
+        .into_iter()
+        .zip(&result.leaves)
+        .map(|((term, readings, point), leaf)| {
+            let point = point.or(match &leaf.halt_reason {
+                HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+                    Some(*point)
+                }
+                _ => None,
+            });
+            (term, readings, point)
+        })
+        .collect()
+}
+
+/// kk:t451-collection-member-order (kk:t206-collection-order-choice (3) and (5)): `choice` of a
+/// `Set` and of a `Map` of two or more items, `Set2List`, `keys_list` and `values` are the open
+/// point collection-member-order. In an execution (`EvaluationMode::Execution`):
+///
+/// - a strict run stops, taking no reading, at every collection: before the step at the partial
+///   hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which keeps
+///   the application as written;
+/// - a default-mode run at a closed collection of constructor-like `KItem` members takes
+///   `value-order` and records it: krust's order is `Term`'s structural order, a domain value
+///   by its text's bytes, so `10` comes before `9` (the least member, the increasing listing,
+///   one value per key in `keys_list`'s order);
+/// - a default-mode run at a member that is not constructor-like (`c1(X)`, `c2(X)`) or at keys
+///   of a sort other than `KItem` leaves the application unevaluated as defined, recording no
+///   reading: no registered reading gives krust's value there.
+///
+/// A `Proof` run leaves the application unevaluated in both modes, which holds in every reading.
+/// (Moved: a strict choice stopped at collection-order-and-choice, a default one took the first
+/// stored member marked `item`, and the listings were marked `order` without a stop.)
+#[test]
+fn a_collection_member_or_order_is_the_point_collection_member_order() {
+    let point = OpenPoint::COLLECTION_MEMBER_ORDER;
+    let declarations = format!("{SCALARS}\n{MEMBER_ORDER}");
+    let closed = [
+        (
+            "doneK",
+            format!("setChoice{{}}({})", set_of(&[9, 10])),
+            item(10),
+        ),
+        (
+            "doneK",
+            format!("mapChoice{{}}({})", bindings(&[9, 10])),
+            item(10),
+        ),
+        (
+            "doneL",
+            format!("setToList{{}}({})", set_of(&[9, 10])),
+            list(&[10, 9]),
+        ),
+        (
+            "doneL",
+            format!("keysList{{}}({})", bindings(&[9, 10])),
+            list(&[10, 9]),
+        ),
+        (
+            "doneL",
+            format!("valuesMap{{}}({})", bindings(&[9, 10])),
+            list(&[110, 109]),
+        ),
+    ];
+    for (wrap, application, value) in &closed {
+        let definition = definition(&format!(
+            "{declarations}\n{}",
+            go("go{}()", wrap, application)
+        ));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let stopped = if application.starts_with("setToList") {
+            printed(&format!("{wrap}{{}}({application})"))
+        } else {
+            printed("go{}()")
+        };
+        assert_eq!(
+            strict_leaves(&execution(&definition, "go{}()", ReadingMode::Strict)),
+            [(stopped, vec![], Some(point))],
+            "{application}: strict"
+        );
+        assert_eq!(
+            leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                printed(&format!("{wrap}{{}}({value})")),
+                vec![("collection-member-order", "value-order")],
+                None
+            )],
+            "{application}: default"
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(printed(&format!("{wrap}{{}}({application})")), vec![], None)],
+                "{application}: proof {mode:?}"
+            );
+        }
+    }
+    let symbolic_set = r"setConcat{}(setItem{}(c1{}(Y:SortInt{})), setItem{}(c2{}(Y:SortInt{})))";
+    let symbolic_map = r"mapConcat{}(mapItem{}(c1{}(Y:SortInt{}), c1{}(Y:SortInt{})), mapItem{}(c2{}(Y:SortInt{}), c1{}(Y:SortInt{})))";
+    let symbolic = "goX{}(Y:SortInt{})";
+    let ground = "go{}()";
+    let with_rest = "goSet{}(S:SortSet{})";
+    let elsewhere = [
+        ("doneK", format!("setChoice{{}}({symbolic_set})"), symbolic),
+        ("doneK", format!("mapChoice{{}}({symbolic_map})"), symbolic),
+        ("doneL", format!("setToList{{}}({symbolic_set})"), symbolic),
+        ("doneL", format!("keysList{{}}({symbolic_map})"), symbolic),
+        ("doneL", format!("valuesMap{{}}({symbolic_map})"), symbolic),
+        // Keys of sort `Int`, and a `SET.Set` sort of `Int` elements: no order on `KItem`.
+        (
+            "doneI",
+            format!(
+                "imapChoice{{}}(imapConcat{{}}(imapItem{{}}({}, {}), imapItem{{}}({}, {})))",
+                int(9),
+                int(0),
+                int(10),
+                int(0)
+            ),
+            ground,
+        ),
+        (
+            "doneI",
+            format!(
+                "isetChoice{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})))",
+                int(9),
+                int(10)
+            ),
+            ground,
+        ),
+        // Two stored items beside an opaque rest.
+        (
+            "doneK",
+            format!(
+                "setChoice{{}}(setConcat{{}}(setItem{{}}({}), setConcat{{}}(setItem{{}}({}), S:SortSet{{}})))",
+                item(9),
+                item(10)
+            ),
+            with_rest,
+        ),
+    ];
+    for (wrap, application, initial) in &elsewhere {
+        let left = *initial;
+        let initial = *initial;
+        let definition = definition(&format!("{declarations}\n{}", go(left, wrap, application)));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let stopped = if application.starts_with("setToList") {
+            printed(&format!("{wrap}{{}}({application})"))
+        } else {
+            printed(initial)
+        };
+        assert_eq!(
+            strict_leaves(&execution(&definition, initial, ReadingMode::Strict)),
+            [(stopped, vec![], Some(point))],
+            "{application}: strict"
+        );
+        // The application is left as written, recording nothing. Beside an opaque rest the step
+        // also keeps its start where the set may be undefined (the rest holding 9 or 10).
+        let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
+        let default = leaves(&execution(&definition, initial, ReadingMode::Default));
+        if initial == with_rest {
+            assert!(default.contains(&unevaluated), "{application}: default");
+            assert!(
+                default
+                    .iter()
+                    .all(|(_, readings, stopped)| readings.is_empty() && stopped.is_none()),
+                "{application}: default"
+            );
+        } else {
+            assert_eq!(default, [unevaluated], "{application}: default");
+        }
+    }
+}
+
+/// An evaluation that reads only an application's definedness (the operand a decided `ite`
+/// discards) reads what holds in every reading of collection-member-order: a strict run does
+/// not stop there and a default-mode run records nothing.
+#[test]
+fn a_discarded_listing_is_no_step_at_collection_member_order() {
+    let application = format!(
+        "ite{{}}(\\dv{{SortBool{{}}}}(\"true\"), {}, sizeList{{}}(setToList{{}}({})))",
+        int(7),
+        set_of(&[9, 10])
+    );
+    let definition = definition(&format!(
+        "{SCALARS}\n{MEMBER_ORDER}\n{}",
+        go("go{}()", "doneI", &application)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&execution(&definition, "go{}()", mode)),
+            [(printed(&format!("doneI{{}}({})", int(7))), vec![], None)],
+            "{mode:?}"
+        );
+    }
+}
+
+/// The predicate `\ceil(application)` simplifies to over `SCALARS` and `MEMBER_ORDER`, without a
+/// solver, knowing `\not(X = Y)` of the `Int` variables `X` and `Y` when `distinct`.
+fn member_order_ceil(application: &str, distinct: bool) -> Predicate {
+    let definition = definition(&format!("{SCALARS}\n{MEMBER_ORDER}"));
+    let known = if distinct {
+        vec![Predicate::Not(Arc::new(Predicate::Equals(
+            internal_term(&definition, "X:SortInt{}"),
+            internal_term(&definition, "Y:SortInt{}"),
+        )))]
+    } else {
+        Vec::new()
+    };
+    crate::support::unstopped::simplify_predicate_with_solver(
+        &definition,
+        &Predicate::Ceil(internal_term(&definition, application)),
+        &known,
+        k_rust_backend::simplify::SimplificationOptions::default(),
+        &k_rust_backend::smt::NoSolver,
+    )
+    .unwrap_or_else(|error| panic!("{application}: {error:?}"))
+}
+
+/// `choice` and `keys_list` over two stored items are defined wherever their collection is
+/// (`hook_definedness`, symbolic members included): the definedness of
+/// `choice(SetItem(X) SetItem(Y))` and of `keys_list(X |-> 0  Y |-> 0)` is exactly the
+/// collection's own obligation, that `X` and `Y` differ, so it is neither `\top` nor `\bottom` on
+/// its own; knowing `\not(X = Y)` it is `\top`.
+#[test]
+fn a_member_or_listing_of_two_symbolic_items_is_defined_where_its_collection_is() {
+    let x = "inj{SortInt{}, SortKItem{}}(X:SortInt{})";
+    let y = "inj{SortInt{}, SortKItem{}}(Y:SortInt{})";
+    let set = format!("setConcat{{}}(setItem{{}}({x}), setItem{{}}({y}))");
+    let map = format!(
+        "mapConcat{{}}(mapItem{{}}({x}, {zero}), mapItem{{}}({y}, {zero}))",
+        zero = item(0)
+    );
+    for (application, collection) in [
+        (format!("setChoice{{}}({set})"), &set),
+        (format!("keysList{{}}({map})"), &map),
+    ] {
+        let alone = member_order_ceil(&application, false);
+        assert_ne!(alone, Predicate::True, "{application}");
+        assert_ne!(alone, Predicate::False, "{application}");
+        assert_eq!(
+            alone,
+            member_order_ceil(collection, false),
+            "{application}: the collection's own obligation"
+        );
+        assert_eq!(
+            member_order_ceil(&application, true),
+            Predicate::True,
+            "{application}: knowing X =/= Y"
+        );
+    }
+}
+
+/// The same definedness read by a step, with Z3: from `goXY(X, Y)`, the rule
+/// `goXY(X, Y) => wrap(choice(SetItem(X) SetItem(Y)))` (and the same with `keys_list` of
+/// `X |-> 0  Y |-> 0`) splits on the definedness of its result without a path condition (a
+/// trivial leaf beside the successor), and under the path condition `X =/=Int Y` steps to its one
+/// successor in both modes, with no reading: the condition entails the collection's obligation,
+/// which is all the application's definedness asks.
+#[cfg(feature = "z3")]
+#[test]
+fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality() {
+    let x = "inj{SortInt{}, SortKItem{}}(X:SortInt{})";
+    let y = "inj{SortInt{}, SortKItem{}}(Y:SortInt{})";
+    let set = format!("setConcat{{}}(setItem{{}}({x}), setItem{{}}({y}))");
+    let map = format!(
+        "mapConcat{{}}(mapItem{{}}({x}, {zero}), mapItem{{}}({y}, {zero}))",
+        zero = item(0)
+    );
+    let start = "goXY{}(X:SortInt{}, Y:SortInt{})";
+    for (wrap, application) in [
+        ("doneK", format!("setChoice{{}}({set})")),
+        ("doneL", format!("keysList{{}}({map})")),
+    ] {
+        let rule = go(start, wrap, &application);
+        let definition = definition(&format!(
+            r#"{SCALARS}
+{MEMBER_ORDER}
+  symbol goXY{{}}(SortInt{{}}, SortInt{{}}) : SortC{{}} [constructor{{}}()]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+{rule}"#
+        ));
+        let successor = format!("{wrap}{{}}({application})");
+        assert_decided_exactly(
+            &definition,
+            start,
+            "neInt{}(X:SortInt{}, Y:SortInt{})",
+            &successor,
+        );
+        let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+        for mode in MODES {
+            let free = k_rust_backend::rewrite::execute_with_solver(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, start),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions {
+                    reading_mode: mode,
+                    ..ExecutionOptions::default()
+                },
+                &solver,
+            );
+            let mut halts = free
+                .leaves
+                .iter()
+                .map(|leaf| match leaf.halt_reason {
+                    HaltReason::Trivial { .. } => "trivial",
+                    HaltReason::Stuck => "stuck",
+                    _ => "other",
+                })
+                .collect::<Vec<_>>();
+            halts.sort_unstable();
+            assert_eq!(
+                halts,
+                ["stuck", "trivial"],
+                "{wrap} {mode:?}: {:#?}",
+                summary(&free)
+            );
+            assert!(
+                free.leaves.iter().all(|leaf| leaf.readings().is_empty()),
+                "{wrap} {mode:?}: {:#?}",
+                summary(&free)
+            );
+        }
+    }
+}
+
+/// At one item the member `choice` gives is determined, in both modes; no point is met.
+#[test]
+fn a_choice_of_one_item_is_determined() {
+    for single in [
+        format!("setChoice{{}}({})", set_of(&[2])),
+        format!("mapChoice{{}}({})", map_of(&[2])),
+    ] {
+        let one = self::definition(&format!("{SCALARS}\n{}", go("go{}()", "doneK", &single)));
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&one, "go{}()", mode)),
+                [(
+                    format!(
+                        "{:?}",
+                        internal_term(&one, &format!("doneK{{}}({})", item(2)))
+                    ),
+                    vec![],
+                    None
+                )],
+                "{single} {mode:?}"
+            );
+        }
+    }
+}
+
+/// kk:t442-float-nonpositive-format-field's instances: `roundFloat(1.0, 0, 11)`,
+/// `Int2Float(1, 53, 0)`, `maxValueFloat(-1, 11)` and a negative exponent width, each the open
+/// point float-format-nonpositive-field, whose default `no-value` a default-mode run takes; a
+/// strict run stops there. `minValueFloat` has no evaluator, and is refused on values in both
+/// modes, taking no reading.
+#[test]
+fn a_float_format_field_that_is_not_positive_is_the_point_float_format_nonpositive_field() {
+    let point = OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD;
+    let one = r#"\dv{SortFloat{}}("1.0")"#;
+    for application in [
+        format!("roundFloat{{}}({one}, {}, {})", int(0), int(11)),
+        format!("roundFloat{{}}({one}, {}, {})", int(53), int(-1)),
+        format!("int2Float{{}}({}, {}, {})", int(1), int(53), int(0)),
+        format!("maxValueFloat{{}}({}, {})", int(-1), int(11)),
+    ] {
+        assert_reads_beside(
+            SCALARS,
+            "doneF",
+            &application,
+            point,
+            "no-value",
+            Pick::NoValue,
+        );
+    }
+    let definition = definition(&format!(
+        "{SCALARS}\n{}",
+        go(
+            "go{}()",
+            "doneF",
+            &format!("minValueFloat{{}}({}, {})", int(53), int(-1))
+        )
+    ));
+    for mode in MODES {
+        let result = run(&definition, "go{}()", mode);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("minValueFloat {mode:?}: {:#?}", result.leaves);
+        };
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                    hook,
+                    reason: UnsupportedHookReason::NotImplemented,
+                    ..
+                }) if hook == "FLOAT.minValue"
+            ),
+            "minValueFloat {mode:?}: {:#?}",
+            leaf.halt_reason
+        );
+        assert!(leaf.readings().is_empty(), "minValueFloat {mode:?}");
+    }
+}
+
+/// kk:t445-bytes2int-empty's instances: `Bytes2Int(.Bytes, BE, Unsigned)` and
+/// `Bytes2Int(.Bytes, LE, Signed)`, each the open point bytes-to-int-empty, whose default `zero`
+/// a default-mode run takes, recording it, giving 0. `Bytes2Int` is `total`, so the step's
+/// result is defined under every reading and the step applies; a strict run then stops at the
+/// point when it simplifies that result, the application left as written, taking no reading.
+#[test]
+fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
+    let point = OpenPoint::BYTES_TO_INT_EMPTY;
+    for (order, signedness) in [
+        ("LblbigEndianBytes", "LblunsignedBytes"),
+        ("LbllittleEndianBytes", "LblsignedBytes"),
+    ] {
+        let application = format!(
+            r#"bytes2Int{{}}(\dv{{SortBytes{{}}}}(""), {order}{{}}(), {signedness}{{}}())"#
+        );
+        let definition = definition(&format!(
+            "{SCALARS}\n{}",
+            go("go{}()", "doneI", &application)
+        ));
+        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{application}: strict: {:#?}", result.leaves);
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            internal_term(&definition, &format!("doneI{{}}({application})")),
+            "{application}: strict"
+        );
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { point: stopped, .. })
+                    if *stopped == point
+            ),
+            "{application}: strict: {:#?}",
+            leaf.halt_reason
+        );
+        assert!(leaf.readings().is_empty(), "{application}: strict");
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneI{{}}({})", int(0)))
+                ),
+                vec![(point.parameter, "zero")],
+                None
+            )],
+            "{application}: default"
+        );
+    }
+}
+
+/// The `replaceAtBytes` hooks over `Bytes`: `BYTES.replaceAt`, and `BYTES.replaceAtMInt`, which
+/// has no evaluator.
+const REPLACE_AT: &str = r#"
+  hooked-symbol replaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
+    [function{}(), hook{}("BYTES.replaceAt")]
+  hooked-symbol replaceAtBytesMInt{}(SortBytes{}, SortMInt{Sort8{}}, SortBytes{}) : SortBytes{}
+    [function{}(), hook{}("BYTES.replaceAtMInt")]
+"#;
+
+fn bytes(text: &str) -> String {
+    format!(r#"\dv{{SortBytes{{}}}}("{text}")"#)
+}
+
+fn replace_at(index: i64, source: &str) -> String {
+    format!(
+        "replaceAtBytes{{}}({}, {}, {})",
+        bytes("abc"),
+        int(index),
+        bytes(source)
+    )
+}
+
+/// kk:t178-replaceat-end-bound's instances: `replaceAtBytes(abc, INDEX, SRC)` at `0 <= INDEX`
+/// with `INDEX + N` the length 3, `N = 0` at `INDEX = 3` included, each the open point
+/// replaceat-end-bound, whose default `description` a default-mode run takes, recording it, giving
+/// the replacement; a strict run stops there. Short of the end the replacement is determined, in
+/// both modes.
+#[test]
+fn a_replacement_up_to_the_end_is_the_point_replaceat_end_bound() {
+    let declarations = format!("{SCALARS}\n{REPLACE_AT}");
+    for (index, source, replaced) in [(1, "xy", "axy"), (0, "xyz", "xyz"), (3, "", "abc")] {
+        assert_reads_beside(
+            &declarations,
+            "doneB",
+            &replace_at(index, source),
+            OpenPoint::REPLACEAT_END_BOUND,
+            "description",
+            Pick::Value(bytes(replaced)),
+        );
+    }
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", "doneB", &replace_at(0, "xy"))
+    ));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", mode)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneB{{}}({})", bytes("xyc")))
+                ),
+                vec![],
+                None
+            )],
+            "{mode:?}"
+        );
+    }
+}
+
+/// Hooked symbols declared `total` at the hooks' points, beside [`PRELUDE`]'s and [`SCALARS`]'
+/// partial ones.
+const TOTALS: &str = r#"
+  hooked-symbol totalGet{}(SortList{}, SortInt{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("LIST.get")]
+  hooked-symbol totalSdivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), total{}(), hook{}("MINT.sdiv")]
+  hooked-symbol totalSremMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
+    [function{}(), total{}(), hook{}("MINT.srem")]
+  hooked-symbol totalPow{}(SortInt{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("INT.pow")]
+  hooked-symbol totalPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
+    [function{}(), total{}(), hook{}("INT.powmod")]
+  hooked-symbol totalRoundFloat{}(SortFloat{}, SortInt{}, SortInt{}) : SortFloat{}
+    [function{}(), total{}(), hook{}("FLOAT.round")]
+  hooked-symbol totalSetChoice{}(SortSet{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("SET.choice")]
+  hooked-symbol totalMapChoice{}(SortMap{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("MAP.choice")]
+  hooked-symbol totalChrChar{}(SortInt{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.chr")]
+  hooked-symbol totalOrdChar{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.ord")]
+  hooked-symbol totalReplaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
+    [function{}(), total{}(), hook{}("BYTES.replaceAt")]
+"#;
+
+/// The definition of [`PRELUDE`], [`SCALARS`], [`TOTALS`] and `go() => wrap(application)`.
+fn totals_definition(wrap: &str, application: &str) -> BackendDefinition {
+    definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{}",
+        go("go{}()", wrap, application)
+    ))
+}
+
+/// The run of `definition` from `go()` in reading mode `mode` and evaluation mode `evaluation`.
+fn run_in(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+    evaluation: EvaluationMode,
+) -> k_rust_backend::rewrite::ExecutionResult {
+    execute(
+        definition,
+        Pattern {
+            term: internal_term(definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            evaluation,
+            ..ExecutionOptions::default()
+        },
+    )
+}
+
+/// The `\ceil` of `source` simplified in evaluation mode `evaluation`, outside any reading scope.
+fn definedness(
+    definition: &BackendDefinition,
+    source: &str,
+    evaluation: EvaluationMode,
+) -> Predicate {
+    let predicate = Predicate::Ceil(internal_term(definition, source));
+    k_rust_backend::evaluation::with_evaluation(evaluation, || {
+        crate::support::unstopped::simplify_predicate_with_solver(
+            definition,
+            &predicate,
+            &[],
+            k_rust_backend::simplify::SimplificationOptions::default(),
+            &k_rust_backend::smt::NoSolver,
+        )
+        .expect("the definedness simplifies")
+    })
+}
+
+/// `application`, at a hook's open point whose parameter's choice gives it no value, of a symbol
+/// declared `total`: the declaration excludes that reading, so the application is a defined
+/// value left unevaluated. In both reading modes and both evaluation modes the step applies and
+/// its successor `wrap(application)` is stuck, with no stop and no reading; its `\ceil` is
+/// `\top` in both evaluation modes.
+fn assert_excluded_at_total(wrap: &str, application: &str) {
+    let definition = totals_definition(wrap, application);
+    let successor = internal_term(&definition, &format!("{wrap}{{}}({application})"));
+    for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        for mode in MODES {
+            let result = run_in(&definition, mode, evaluation);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!(
+                    "{application} {mode:?} {evaluation:?}: {:#?}",
+                    summary(&result)
+                );
+            };
+            assert_eq!(
+                leaf.pattern.term,
+                successor,
+                "{application} {mode:?} {evaluation:?}: {:#?}",
+                summary(&result)
+            );
+            assert!(
+                matches!(leaf.halt_reason, HaltReason::Stuck),
+                "{application} {mode:?} {evaluation:?}: {:#?}",
+                summary(&result)
+            );
+            assert!(
+                leaf.readings().is_empty(),
+                "{application} {mode:?} {evaluation:?}: {:#?}",
+                summary(&result)
+            );
+        }
+        assert_eq!(
+            definedness(&definition, application, evaluation),
+            Predicate::True,
+            "{application} {evaluation:?}"
+        );
+    }
+}
+
+/// At every hook's open point whose parameter's choice gives the application no value, a symbol
+/// declared `total` states a value in every model, which excludes that reading: the application
+/// is a defined value left unevaluated, with no stop in a strict run, no reading in a
+/// default-mode run, and the same in `Proof` and `Execution`. The same applications at the
+/// partial symbols are the points as before: a strict run stops before the step, a default-mode
+/// run takes the choice's reading and records it.
+#[test]
+fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
+    let pair = list(&[1, 2]);
+    let one = r#"\dv{SortFloat{}}("1.0")"#;
+    let quotient = format!("{}, {}", mint("7p8"), mint("0p8"));
+    let ab = r#"\dv{SortString{}}("ab")"#;
+    // (wrap, the application at the total symbol, at the partial one, the point, the reading
+    // the partial symbol's run records)
+    let cases: [(&str, String, String, OpenPoint, &str); 9] = [
+        (
+            "doneK",
+            format!("totalGet{{}}({pair}, {})", int(2)),
+            format!("get{{}}({pair}, {})", int(2)),
+            OpenPoint::LIST_OFF_RANGE,
+            "no-value",
+        ),
+        (
+            "doneM",
+            format!("totalSdivMInt{{}}({quotient})"),
+            format!("sdivMInt{{}}({quotient})"),
+            OpenPoint::MINT_DIVISION_BY_ZERO,
+            "no-value",
+        ),
+        // No reading states a value of `2 ^Int -1`: the policy takes `no-value`.
+        (
+            "doneI",
+            format!("totalPow{{}}({}, {})", int(2), int(-1)),
+            pow(2, -1),
+            OpenPoint::INT_POW_NEGATIVE,
+            "no-value",
+        ),
+        (
+            "doneI",
+            format!("totalPowmod{{}}({}, {}, {})", int(2), int(-1), int(5)),
+            powmod(2, -1, 5),
+            OpenPoint::INT_POWMOD_NEGATIVE,
+            "no-value",
+        ),
+        (
+            "doneF",
+            format!("totalRoundFloat{{}}({one}, {}, {})", int(0), int(11)),
+            format!("roundFloat{{}}({one}, {}, {})", int(0), int(11)),
+            OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
+            "no-value",
+        ),
+        (
+            "doneK",
+            format!("totalSetChoice{{}}({})", set_of(&[])),
+            format!("setChoice{{}}({})", set_of(&[])),
+            OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+            "empty-no-value",
+        ),
+        (
+            "doneK",
+            format!("totalMapChoice{{}}({})", map_of(&[])),
+            format!("mapChoice{{}}({})", map_of(&[])),
+            OpenPoint::COLLECTION_ORDER_AND_CHOICE,
+            "empty-no-value",
+        ),
+        (
+            "doneS",
+            format!("totalChrChar{{}}({})", int(-1)),
+            format!("chrChar{{}}({})", int(-1)),
+            OpenPoint::CHR_ORD_OFF_RANGE,
+            "no-value",
+        ),
+        (
+            "doneI",
+            format!("totalOrdChar{{}}({ab})"),
+            format!("ordChar{{}}({ab})"),
+            OpenPoint::CHR_ORD_OFF_RANGE,
+            "no-value",
+        ),
+    ];
+    let declarations = format!("{SCALARS}\n{TOTALS}");
+    for (wrap, total, partial, point, reading) in cases {
+        assert_excluded_at_total(wrap, &total);
+        assert_reads_beside(&declarations, wrap, &partial, point, reading, Pick::NoValue);
+    }
+}
+
+/// At a symbol declared `total` where the reading the parameter's choice takes gives the
+/// application a value, the declaration excludes no reading that is read, and the point is
+/// answered as at a partial symbol, except that the step applies first, its result defined
+/// under every reading: a strict run stops at the point when it simplifies the step's result,
+/// the application left as written, taking no reading; a default-mode run takes the reading,
+/// records it, and gives its value. So `1 ^Int -3` (`integer-power`), `7p8 %sMInt 0p8`
+/// (`modulus-dividend`) and `replaceAtBytes(abc, 1, xy)` (`description`) at total symbols, as
+/// `Bytes2Int(.Bytes, E, S)` (`zero`) at the library's total `Bytes2Int`
+/// (`bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty`).
+#[test]
+fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
+    for (wrap, application, point, reading, value) in [
+        (
+            "doneI",
+            format!("totalPow{{}}({}, {})", int(1), int(-3)),
+            OpenPoint::INT_POW_NEGATIVE,
+            "integer-power",
+            int(1),
+        ),
+        (
+            "doneM",
+            format!("totalSremMInt{{}}({}, {})", mint("7p8"), mint("0p8")),
+            OpenPoint::MINT_DIVISION_BY_ZERO,
+            "modulus-dividend",
+            mint("7p8"),
+        ),
+        (
+            "doneB",
+            format!(
+                "totalReplaceAtBytes{{}}({}, {}, {})",
+                bytes("abc"),
+                int(1),
+                bytes("xy")
+            ),
+            OpenPoint::REPLACEAT_END_BOUND,
+            "description",
+            bytes("axy"),
+        ),
+    ] {
+        let definition = totals_definition(wrap, &application);
+        let result = run(&definition, "go{}()", ReadingMode::Strict);
+        assert_eq!(
+            strict_leaves(&result),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("{wrap}{{}}({application})"))
+                ),
+                vec![],
+                Some(point)
+            )],
+            "{application}: strict"
+        );
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", ReadingMode::Default)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("{wrap}{{}}({value})"))
+                ),
+                vec![(point.parameter, reading)],
+                None
+            )],
+            "{application}: default"
+        );
+    }
+}
+
+/// The regions of `replaceAtBytes` whose entries are unsettled and have no row in KCore's
+/// registry, kk:t447-replaceat-memset-negative-start (`replaceAtBytes(abc, -1, xy)`) and
+/// kk:t448-replaceat-empty-off-range (`replaceAtBytes(abc, -1, "")`, `replaceAtBytes(abc, 4, "")`),
+/// are refused before the step in both modes, the refusal naming the entry, and no reading is
+/// taken; so is `BYTES.replaceAtMInt`, which has no evaluator. At `N >= 1` an end past the length
+/// has no value in both modes, taking no reading: the step has no successor.
+#[test]
+fn a_replacement_in_an_unregistered_region_is_refused_in_both_modes() {
+    let declarations = format!("{SCALARS}\n{REPLACE_AT}");
+    for (application, entry) in [
+        (
+            replace_at(-1, "xy"),
+            Some("kk:t447-replaceat-memset-negative-start"),
+        ),
+        (
+            replace_at(-1, ""),
+            Some("kk:t448-replaceat-empty-off-range"),
+        ),
+        (replace_at(4, ""), Some("kk:t448-replaceat-empty-off-range")),
+        (
+            format!(
+                "replaceAtBytesMInt{{}}({}, {}, {})",
+                bytes("abc"),
+                mint("1p8"),
+                bytes("x")
+            ),
+            None,
+        ),
+    ] {
+        let definition = definition(&format!(
+            "{declarations}\n{}",
+            go("go{}()", "doneB", &application)
+        ));
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{application} {mode:?}: {:#?}", result.leaves);
+            };
+            assert_eq!(leaf.depth, 0, "{application} {mode:?}");
+            let refused = match (&leaf.halt_reason, entry) {
+                (
+                    HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                        hook,
+                        reason: UnsupportedHookReason::ArgumentOutOfRange { detail },
+                        ..
+                    }),
+                    Some(entry),
+                ) => hook == "BYTES.replaceAt" && detail.contains(entry),
+                (
+                    HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                        hook,
+                        reason: UnsupportedHookReason::NotImplemented,
+                        ..
+                    }),
+                    None,
+                ) => hook == "BYTES.replaceAtMInt",
+                _ => false,
+            };
+            assert!(refused, "{application} {mode:?}: {:#?}", leaf.halt_reason);
+            assert!(leaf.readings().is_empty(), "{application} {mode:?}");
+        }
+    }
+    let definition = definition(&format!(
+        "{declarations}\n{}",
+        go("go{}()", "doneB", &replace_at(2, "xy"))
+    ));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", mode)),
+            [(
+                format!("{:?}", internal_term(&definition, "go{}()")),
+                vec![],
+                None
+            )],
+            "{mode:?}"
+        );
+    }
 }
 
 /// Whether the load discharged the definedness of each rewrite rule.

@@ -625,6 +625,7 @@ export interface ExecutionLeaf {
    * state is as it stood when the bound stopped it, not a result, and the pending states were
    * not explored.
    * Under strategy 'all' without stops, bounds or diagnostics, the leaves' constraints cover the initial state.
+   * An 'indeterminate' leaf whose cause is 'open-point' stopped at a step depending on that parameter, taking no reading of it: in a rule's attempt (the cause names the rule) or while normalising a state (no rule; the cause carries the term).
    * 'stop-undecided', 'probe-difference' and 'probe-done' come only from an in-process execution with a stop condition or a probe, which these bindings do not offer; 'probe-mark' is the halt of an in-process probe's mark, never of a leaf.
    */
   reason:

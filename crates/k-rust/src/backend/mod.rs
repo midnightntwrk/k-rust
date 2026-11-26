@@ -2521,7 +2521,8 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     pub contradicted_total: Option<ContradictedTotalOutput<K>>,
     /// The stopped step's structured cause: on every `indeterminate`, `simplification-error`
     /// and `unsupported-hook` halt, and on no other. For an indeterminate halt it is the reason
-    /// the step could not be decided; for a failed simplification (`simplification-error`, and
+    /// the step could not be decided (an `open-point` cause names the rule whose attempt stopped,
+    /// or no rule when the stop was met while normalising a state); for a failed simplification (`simplification-error`, and
     /// `unsupported-hook`, a simplification that met a hook k-rust does not evaluate) it is the
     /// failure, and `stack-exhausted` for a state that ran out of native stack. A client tells a
     /// bound (`iteration-limit`) or a query the solver did not answer from a defect of k-rust or
@@ -2672,7 +2673,8 @@ pub enum HaltReasonOutput {
     /// (docs/compatibility.md, "Poll budget"). It is the last leaf of its result and never
     /// merged with another under `state-set`.
     PollBound,
-    /// Rule applicability or a remainder could not be decided; no stuckness claim is made.
+    /// Rule applicability or a remainder could not be decided, or the run stopped at an open
+    /// point, in a rule's attempt or while normalising a state; no stuckness claim is made.
     Indeterminate,
     UnsupportedHook,
     SimplificationError,
@@ -4902,6 +4904,13 @@ fn halt_reason(
         HaltReason::BreadthBound => (HaltReasonOutput::BreadthBound, None),
         HaltReason::WorkBound => (HaltReasonOutput::WorkBound, None),
         HaltReason::Indeterminate(_) => (HaltReasonOutput::Indeterminate, detail()),
+        // A stop at an open point met while normalising a state (the starting state, or a
+        // successor's own normalisation) is the same answer as one met in a rule's attempt: the
+        // run took no reading of the parameter, so what lies past the step is open, not failed.
+        // It is the indeterminate open-point halt, whose cause names no rule.
+        HaltReason::Simplification(SimplificationError::OpenPoint { .. }) => {
+            (HaltReasonOutput::Indeterminate, detail())
+        }
         HaltReason::Simplification(error @ SimplificationError::UnsupportedHook { .. }) => {
             (HaltReasonOutput::UnsupportedHook, Some(error.to_string()))
         }

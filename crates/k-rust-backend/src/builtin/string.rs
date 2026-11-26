@@ -493,9 +493,23 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(string_term(value.to_string())))
 }
 
+/// `chrChar` at a number that is no code point, or `ordChar` at a string that is not one code
+/// point (`at`): the open point chr-ord-off-range (kk:t174-chr-off-range). Neither is `total`
+/// in K's text, and there the text states neither a value nor that there is none; the reading
+/// `no-value` gives none, which a default-mode run takes and records
+/// (`super::absent_at_open_point`). At a symbol a definition declares `total` the declaration
+/// excludes `no-value`, and the application is a defined value left unevaluated, taking no
+/// reading (`super::at_open_point`).
+fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
+    super::absent_at_open_point(
+        crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
+        crate::open_point::NO_VALUE,
+        at,
+    )
+}
+
 /// `chrChar(N)` is the string of the one code point N. A number outside the code points
-/// `[0, 0x10FFFF]` is no character, so `chrChar` of one has no value: it is undefined (the hook
-/// is partial).
+/// `[0, 0x10FFFF]` is no character: the open point [`off_the_characters`].
 ///
 /// A surrogate code point (U+D800 to U+DFFF) is left `Unspecified`: K's string syntax writes one
 /// (`\uFFFF` is "a code point between 0x0000 and 0xffff"), and KORE's string literals, in which
@@ -508,10 +522,8 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(value) = read_int(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Universal (GAP D1): the conversion is between a character and "an integer", every
-    // integer, and no character has the number of a non-code-point.
     let Some(value) = value.to_u32().filter(|value| *value <= 0x10ffff) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+        return off_the_characters(&arguments[0]);
     };
     Ok(char::from_u32(value).map_or_else(
         || {
@@ -527,20 +539,16 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     ))
 }
 
-/// `ordChar(S)` is the number of the one code point of S, undefined for any other length.
+/// `ordChar(S)` is the number of the one code point of S. A string of any other length is the
+/// open point [`off_the_characters`].
 fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.ord", arguments, 1)?;
     let Some(value) = read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Scoped (GAP K2): the conversion is "between a character (as represented by a string
-    // containing a single code point) and an integer", which qualifies the string it reads; a
-    // string of another length is an input the description does not cover. `chrChar` differs:
-    // its integer is unqualified, so the description covers every integer and no character has
-    // the number of a non-code-point, which leaves `\bottom` determined there.
     let mut characters = value.chars();
     let (Some(character), None) = (characters.next(), characters.next()) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+        return off_the_characters(&arguments[0]);
     };
     Ok(BuiltinResult::Value(int_term(BigInt::from(u32::from(
         character,
@@ -969,10 +977,59 @@ mod tests {
             evaluate("STRING.ord", vec![string_term("🦀")]),
             BuiltinResult::Value(int_term(BigInt::from(0x1f980)))
         );
-        assert_eq!(
-            evaluate("STRING.ord", vec![string_term("ab")]),
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
-        );
+    }
+
+    /// kk:t174-chr-off-range: `ordChar` of a string that is not one code point (`"ab"`, `""`) and
+    /// `chrChar` of a number that is no code point (-1, 0x110000) are the open point
+    /// chr-ord-off-range: a strict run stops there, and a default-mode run takes `no-value`,
+    /// records it, and gives no value. At a symbol declared `total` it is no point.
+    #[test]
+    fn a_conversion_off_the_characters_is_the_point_chr_ord_off_range() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{NO_VALUE, OpenPoint, ReadingMode};
+        let point = OpenPoint::CHR_ORD_OFF_RANGE;
+        let stated = BuiltinResult::Bottom(Undefinedness::Stated);
+        for text in ["ab", ""] {
+            assert_reads(point, NO_VALUE, &stated, || {
+                super::evaluate("STRING.ord", &[string_term(text)], declared(None))
+            });
+        }
+        for number in [-1, 0x110000] {
+            assert_reads(point, NO_VALUE, &stated, || {
+                super::evaluate("STRING.chr", &[int_term(number.into())], declared(None))
+            });
+        }
+        // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
+        // the declaration excludes `no-value`, and every reading it leaves gives an unnamed
+        // value: defined, unevaluated, in both modes, with no reading.
+        let total = Declaration {
+            result_sort: None,
+            facts: None,
+            total: true,
+        };
+        for (hook, argument) in [
+            ("STRING.ord", string_term("ab")),
+            ("STRING.chr", int_term((-1).into())),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert!(
+                    matches!(
+                        in_mode(mode, || {
+                            let _application = crate::builtin::Application::enter(true);
+                            super::evaluate(hook, std::slice::from_ref(&argument), total)
+                        }),
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                defined: true,
+                                ..
+                            }),
+                            ref readings
+                        )) if readings.is_empty()
+                    ),
+                    "{hook} {mode:?}"
+                );
+            }
+        }
     }
 
     /// `substrString` has its value on the valid indices `0 <= start < end <= length`, and the
@@ -1038,12 +1095,14 @@ mod tests {
         }
     }
 
-    /// A number outside the code points is no character, so `chrChar` of one is undefined.
-    /// Whether a String holds a surrogate code point the definition does not settle (K's string
-    /// syntax writes one, KORE's literals cannot), so `chrChar` of one stays unevaluated as
-    /// `Unspecified`. `ordChar(chrChar(N)) == N` wherever `chrChar(N)` is computed.
+    /// A number outside the code points is no character: outside a run's scope, `chrChar` of one
+    /// is withheld as `Unspecified`, the open point chr-ord-off-range taking no reading
+    /// (`a_conversion_off_the_characters_is_the_point_chr_ord_off_range`). Whether a String holds
+    /// a surrogate code point the definition does not settle (K's string syntax writes one,
+    /// KORE's literals cannot), so `chrChar` of one stays unevaluated as `Unspecified`.
+    /// `ordChar(chrChar(N)) == N` wherever `chrChar(N)` is computed.
     #[test]
-    fn chr_of_a_surrogate_is_unspecified_and_of_a_non_code_point_undefined() {
+    fn chr_of_a_surrogate_or_a_non_code_point_is_unspecified() {
         for code_point in [0xd800, 0xdbff, 0xdc00, 0xdfff] {
             assert!(
                 matches!(
@@ -1065,14 +1124,19 @@ mod tests {
                 "ordChar(chrChar({code_point}))"
             );
         }
-        assert_eq!(
-            evaluate("STRING.chr", vec![int_term((-1).into())]),
-            BuiltinResult::Bottom(Undefinedness::Stated)
-        );
-        assert_eq!(
-            evaluate("STRING.chr", vec![int_term(0x110000.into())]),
-            BuiltinResult::Bottom(Undefinedness::Stated)
-        );
+        // Moved by chr-ord-off-range (kk:t174-chr-off-range): no longer a silent `\bottom`.
+        for code_point in [-1, 0x110000] {
+            assert!(
+                matches!(
+                    evaluate("STRING.chr", vec![int_term(code_point.into())]),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        ..
+                    })
+                ),
+                "chrChar({code_point})"
+            );
+        }
         assert_eq!(
             evaluate("STRING.chr", vec![int_term(0x1f980.into())]),
             BuiltinResult::Value(string_term("🦀"))
@@ -1080,7 +1144,8 @@ mod tests {
     }
 
     /// The code point a `\xNN` escape writes is U+00NN, whose number is the escape's; a string
-    /// of more or fewer than one code point has no `ordChar`.
+    /// of more or fewer than one code point is the open point chr-ord-off-range, withheld outside
+    /// a run's scope.
     #[test]
     fn ord_of_an_escaped_code_point_is_its_value() {
         for (literal, expected) in [(r#""\xe9""#, 233), (r#""\x80""#, 128), (r#""\xff""#, 255)] {
@@ -1095,10 +1160,17 @@ mod tests {
             evaluate("STRING.ord", vec![string_term("é")]),
             BuiltinResult::Value(int_term(BigInt::from(233)))
         );
+        // Moved by chr-ord-off-range (kk:t174-chr-off-range): no longer an `outside-domain`
+        // `\bottom`.
         for text in ["\u{ff}\u{fe}", "\u{ff}a", ""] {
-            assert_eq!(
-                evaluate("STRING.ord", vec![string_term(text)]),
-                BuiltinResult::Bottom(Undefinedness::Undescribed),
+            assert!(
+                matches!(
+                    evaluate("STRING.ord", vec![string_term(text)]),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        ..
+                    })
+                ),
                 "ordChar({text:?})"
             );
         }

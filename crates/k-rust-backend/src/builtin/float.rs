@@ -9,8 +9,8 @@ use k_rust_domain::float::{
 use k_rust_kore::names::BuiltinSort;
 
 use super::{
-    BuiltinError, BuiltinResult, HookResult, Undefinedness, UnsupportedHookReason, bool_term,
-    expect_arity, int_term, read_int,
+    BuiltinError, BuiltinResult, HookResult, UnsupportedHookReason, bool_term, expect_arity,
+    int_term, read_int,
 };
 use crate::{
     choice_sampling,
@@ -47,7 +47,8 @@ impl Operand<'_> {
 
 /// What a pair of format arguments (`roundFloat`, `Int2Float`, `maxValueFloat`) names.
 enum FormatArguments {
-    /// A field of zero or below: no format, so the application is undefined.
+    /// A field of zero or below: the open point float-format-nonpositive-field
+    /// ([`nonpositive_field`]).
     NoFormat,
     /// A field is not an integer value yet, and neither known field is zero or below.
     Symbolic,
@@ -765,12 +766,31 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     ))))
 }
 
-/// `roundFloat(F, P, E)`. The format arguments are read first: where they name no format the
-/// application is undefined whatever `F` is.
+/// `roundFloat`, `Int2Float` or `maxValueFloat` at the format arguments `precision` and
+/// `exponent_bits`, one of which is an integer that is not positive: the open point
+/// float-format-nonpositive-field (kk:t442-float-nonpositive-format-field), at the first such
+/// field. None of the three is `total`, and at a zero or a negative field K's text states neither
+/// a value nor that there is none, whatever the other arguments are; the reading `no-value`
+/// gives none, which a default-mode run takes and records (`super::absent_at_open_point`).
+fn nonpositive_field(precision: &Term, exponent_bits: &Term) -> HookResult<BuiltinResult> {
+    let at = if read_int(precision).is_some_and(|field| !field.is_positive()) {
+        precision
+    } else {
+        exponent_bits
+    };
+    super::absent_at_open_point(
+        crate::open_point::OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
+        crate::open_point::NO_VALUE,
+        at,
+    )
+}
+
+/// `roundFloat(F, P, E)`. The format arguments are read first: where one is not positive the
+/// application is the open point [`nonpositive_field`] whatever `F` is.
 fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 3)?;
     let format = match read_format(&arguments[1], &arguments[2]) {
-        FormatArguments::NoFormat => return Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[1], &arguments[2]),
         FormatArguments::Symbolic => None,
         FormatArguments::Format(format) => Some(format),
     };
@@ -791,12 +811,12 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(float_term(value.round_to(&format))))
 }
 
-/// `Int2Float(I, P, E)`. The format arguments are read first: where they name no format the
-/// application is undefined whatever `I` is.
+/// `Int2Float(I, P, E)`. The format arguments are read first: where one is not positive the
+/// application is the open point [`nonpositive_field`] whatever `I` is.
 fn int_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 3)?;
     let format = match read_format(&arguments[1], &arguments[2]) {
-        FormatArguments::NoFormat => return Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[1], &arguments[2]),
         FormatArguments::Symbolic => return Ok(BuiltinResult::NotApplicable),
         FormatArguments::Format(format) => format,
     };
@@ -871,7 +891,7 @@ fn float_to_int(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
 fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 2)?;
     let format = match read_format(&arguments[0], &arguments[1]) {
-        FormatArguments::NoFormat => return Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+        FormatArguments::NoFormat => return nonpositive_field(&arguments[0], &arguments[1]),
         FormatArguments::Symbolic => return Ok(BuiltinResult::NotApplicable),
         FormatArguments::Format(format) => format,
     };
@@ -885,9 +905,9 @@ fn maximum_value(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(float_term(value)))
 }
 
-/// The format a precision and an exponent-bits argument name. A field of zero or below names
-/// no format (`domains.md` requires positive integers), whatever the other field is; any two
-/// positive fields name one, however large.
+/// The format a precision and an exponent-bits argument name. A field of zero or below is the
+/// open point [`nonpositive_field`], whatever the other field is; any two positive fields name
+/// one, however large.
 fn read_format(precision: &Term, exponent_bits: &Term) -> FormatArguments {
     let (precision, exponent_bits) = (read_int(precision), read_int(exponent_bits));
     if [&precision, &exponent_bits]

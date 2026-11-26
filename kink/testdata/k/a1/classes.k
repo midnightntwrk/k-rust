@@ -16,6 +16,9 @@
 // `curve` are no k-rust classes since GAP A1 (AM-1 to AM-3 determine their values), ECDSA's
 // `outside-domain` is; the byte conversions are still on the census, which would exclude this
 // definition as a whole, and the crypto hooks' values are probed by `crypto.k` (rtb2 RTB2-1).
+// k-rust collection-member-order (`58cf0652cf`): `keys`, `vals`, `s2l`, `choiceMap` and
+// `choiceSet` read no class any more: an execution answers the member and the order of two or more
+// items at the open point `collection-member-order`, where a strict run stops (no mark).
 module CLASSES-SYNTAX
   imports BASIC-K
   imports INT-SYNTAX

@@ -16,6 +16,12 @@
 //! a control's run takes none. The classes and sites the chooser has no other value for
 //! (`literal`, `String2Token` naming no element; `k_rust_backend::choice_sampling`) are asserted
 //! marked and unchanged under every seed instead.
+//!
+//! The member `choice` gives of two or more items and the order of `keys_list`, `values` and
+//! `Set2List` are no mark: they are the open point collection-member-order
+//! (kk:t451-collection-member-order), whose reading `value-order` an unseeded default run records.
+//! The chooser still samples them, per application, which is no `value-order`: a seeded run takes
+//! another model's member or listing and records no reading ([`OPEN_POINT_PROBES`]).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -94,13 +100,18 @@ endmodule
 
 /// GAP's classes (`docs/compatibility.md`, "Implementation-chosen hook values"): a Float
 /// rounding, and the values and `\bottom`s of hooks outside their described domains, each probe
-/// beside a control on which the value is determined; and the values the amendments AM-1, AM-2,
-/// AM-3 and AM-7 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the
-/// pick as a step's result (`ord`, `upd`, `dec`, `rpl`, `add`), as a condition whose rule then
-/// gives way to its `owise` rule (`cnd`), and as an operand a decided `#if` discards, whose
+/// beside a control on which the value is determined; and the values the amendments AM-1, AM-2
+/// and AM-3 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the pick as
+/// a step's result (`upd`, `dec`, `add`), and as an operand a decided `#if` discards, whose
 /// definedness alone is read (`skip`, a `suspend`ed evaluation). `upd` and `skip` read
 /// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
-/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes.
+/// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved:
+/// `ordChar` off one code point (`ord`, and `cnd`, the condition whose rule gives way to its
+/// `owise` rule) is the parameter chr-ord-off-range (kk:t174-chr-off-range), and
+/// `replaceAtBytes` (`rpl`) no longer has an `outside-domain` region: at a negative index whose
+/// end is an index it is refused (kk:t447-replaceat-memset-negative-start, no registry row), and
+/// at the end bound it is the parameter replaceat-end-bound (kk:t178-replaceat-end-bound); each
+/// stays as a control.
 const GAP: &str = r#"
 module MAIN
   imports INT
@@ -151,8 +162,9 @@ endmodule
 /// strictly inside its string (`outside-domain`, defined in every model: the symbol is
 /// `total`), a failed `ECDSARecover` (`outside-domain` at a partial symbol, which a model may
 /// leave undefined), and `replaceAtBytes` at a negative start at a symbol `RA` declared `total`
-/// (`\bottom` is no model there, so k-rust takes no outcome at all), discarded (`rs`) and as a
-/// step's result (`ra`).
+/// (kk:t447-replaceat-memset-negative-start, unsettled with no registry row, so it is refused
+/// and k-rust takes no outcome at all; it was an undescribed `\bottom`, no model at a `total`
+/// symbol), discarded (`rs`) and as a step's result (`ra`).
 const SUSPENDED: &str = r#"
 module MAIN
   imports INT
@@ -212,11 +224,6 @@ const CONSOLE: &[u8] = b"ABC";
 
 /// Programs whose run reads a value of the class.
 const POWER: &[Program] = &[
-    program("order", PROBES, "keys(1)"),
-    program("order", PROBES, "vals(1)"),
-    program("order", PROBES, "s2l(1)"),
-    program("item", PROBES, "choiceMap(1)"),
-    program("item", PROBES, "choiceSet(1)"),
     program("float-destination", PROBES, "mixed(0.1f)"),
     program("nan-sign", PROBES, "nan(0.0)"),
     program("letter-case", PROBES, "b2s(255)"),
@@ -229,13 +236,21 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, "rt(-4.0, 2)"),
     program("outside-domain", GAP, "sub(1)"),
     program("outside-domain", GAP, "fnd(-1)"),
-    program("outside-domain", GAP, "rpl(-1)"),
     program("outside-domain", GAP, "add(1, 3)"),
-    program("outside-domain", GAP, r#"ord("ab")"#),
     program("outside-domain", GAP, "upd(1)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
-    program("outside-domain", GAP, r#"cnd("ab")"#),
     program("outside-domain", GAP, "skip(1)"),
+];
+
+/// Programs whose run reads the open point collection-member-order, labelled by the class the
+/// chooser counts its sampled value under. (Moved from [`POWER`]: they were the marks `order`
+/// and `item`.)
+const OPEN_POINT_PROBES: &[Program] = &[
+    program("order", PROBES, "keys(1)"),
+    program("order", PROBES, "vals(1)"),
+    program("order", PROBES, "s2l(1)"),
+    program("item", PROBES, "choiceMap(1)"),
+    program("item", PROBES, "choiceSet(1)"),
 ];
 
 /// Programs beside each probe whose value of the class is determined, and programs whose value
@@ -246,8 +261,8 @@ const POWER: &[Program] = &[
 /// exempted `literal` probe). GAP A3: the roots in a positive degree of a NaN, a zero, and an
 /// odd one of a negative value (AM-11).
 const CONTROLS: &[Program] = &[
-    program("order", PROBES, "keysOne(1)"),
-    program("item", PROBES, "choiceOne(1)"),
+    program("collection-member-order", PROBES, "keysOne(1)"),
+    program("collection-member-order", PROBES, "choiceOne(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
     program("nan-sign", PROBES, "sg(-0.0)"),
     program("letter-case", PROBES, "b2s(9)"),
@@ -262,7 +277,13 @@ const CONTROLS: &[Program] = &[
     program("AM-2", GAP, r#"kec(b"")"#),
     program("AM-2", GAP, r#"kraw(b"")"#),
     program("AM-3", GAP, "add(1, 2)"),
-    program("AM-7", GAP, "rpl(1)"),
+    // Moved from the probes or from AM-7's controls: open points and a refusal, which no seed
+    // changes (kk:t178-replaceat-end-bound, kk:t447-replaceat-memset-negative-start,
+    // kk:t174-chr-off-range).
+    program("replaceat-end-bound", GAP, "rpl(1)"),
+    program("t447", GAP, "rpl(-1)"),
+    program("chr-ord-off-range", GAP, r#"ord("ab")"#),
+    program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
     program("float-rounding", GAP, "i2f(3)"),
     program("float-rounding", GAP, "f2i(2.4)"),
     program("float-rounding", GAP, "rt(4.0, 2)"),
@@ -294,12 +315,13 @@ const EXEMPTED: &[Program] = &[program("outside-domain", EXEMPT, r#"tok("x")"#)]
 
 const SEEDS: [u64; 3] = [1, 2, 3];
 
-/// What a run gives: its leaves, as the set of (state, halt reason), and the classes of the
-/// run's list of implementation-chosen values.
+/// What a run gives: its leaves, as the set of (state, halt reason), the classes of the run's
+/// list of implementation-chosen values, and the readings its leaves record.
 #[derive(Debug, PartialEq, Eq)]
 struct Run {
     leaves: BTreeSet<(String, String)>,
     classes: BTreeSet<&'static str>,
+    readings: BTreeSet<(&'static str, &'static str)>,
 }
 
 /// Compile `source` (main and syntax module `MAIN`) with the prelude and assemble the initial
@@ -384,6 +406,12 @@ fn run_counting(program: &Program, seed: Option<u64>) -> (Run, Choices) {
                 .iter()
                 .map(|value| value.class.name())
                 .collect(),
+            readings: result
+                .leaves
+                .iter()
+                .flat_map(|leaf| leaf.readings())
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect(),
         };
         (run, choices)
     };
@@ -430,6 +458,42 @@ fn every_class_probe_reads_a_mark_and_some_seed_changes_it() {
         unchanged.is_empty(),
         "probes that no seed changes, or whose class no seed takes a value of: {unchanged:#?}"
     );
+}
+
+/// Every probe of collection-member-order (kk:t451-collection-member-order): its unseeded run
+/// records the reading `value-order` and lists no mark, and takes no value; some seed gives it
+/// other leaves and takes a value of the probe's class; and no seeded run records a reading or a
+/// mark, since the chooser's per-application member or listing is no `value-order`.
+#[test]
+fn a_seeded_run_at_collection_member_order_records_no_value_order() {
+    let value_order = BTreeSet::from([("collection-member-order", "value-order")]);
+    let mut unchanged = Vec::new();
+    for probe in OPEN_POINT_PROBES {
+        let context = format!("{} ({})", probe.program, probe.class);
+        let (default, unseeded) = run_counting(probe, None);
+        assert!(!default.leaves.is_empty(), "{context}: {default:#?}");
+        assert!(default.classes.is_empty(), "{context}: {default:#?}");
+        assert_eq!(default.readings, value_order, "{context}: {default:#?}");
+        assert!(
+            unseeded.compile.is_empty() && unseeded.run.is_empty(),
+            "{context}: no value is taken without a seed: {unseeded:?}"
+        );
+        let mut changed = false;
+        let mut taken = false;
+        for seed in SEEDS {
+            let (seeded, choices) = run_counting(probe, Some(seed));
+            assert!(
+                seeded.readings.is_empty() && seeded.classes.is_empty(),
+                "{context}: seed {seed} records: {seeded:#?}"
+            );
+            changed |= seeded.leaves != default.leaves;
+            taken |= choices.run.contains_key(probe.class);
+        }
+        if !(changed && taken) {
+            unchanged.push(format!("{context}: changed {changed}, taken {taken}"));
+        }
+    }
+    assert!(unchanged.is_empty(), "{unchanged:#?}");
 }
 
 /// Every control's default run has an empty list, and every seed gives it the same leaves and
@@ -488,10 +552,10 @@ fn exempt_classes_are_marked_and_no_seed_takes_another_value_of_them() {
 /// application (`substrString`, `total`) the value does not reach the run's result, the mark is
 /// dropped, and the chooser counts no value taken, so an unmarked run takes none. Where a model
 /// may leave it undefined (a failed `ECDSARecover` at a partial symbol) the definedness read is
-/// the pick: the run is marked and the value is counted. Where the description gives no value
-/// and the symbol is `total` (`replaceAtBytes` at a negative start), `\bottom` is no model and
-/// k-rust takes no outcome, discarded (`rs(-1)`) or as a step's result (`ra(-1)`): no seed
-/// takes one, and the run is unchanged and unmarked.
+/// the pick: the run is marked and the value is counted. Where the application is refused
+/// (`replaceAtBytes` at a negative start, kk:t447-replaceat-memset-negative-start, at a `total`
+/// symbol), k-rust takes no outcome, discarded (`rs(-1)`) or as a step's result (`ra(-1)`): no
+/// seed takes one, and the run is unchanged and unmarked.
 #[test]
 fn a_value_taken_where_only_definedness_is_read_is_counted_as_its_mark_is() {
     let cases = [

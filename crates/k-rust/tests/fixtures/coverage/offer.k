@@ -18,6 +18,7 @@ module OFFER
   imports BOOL
   imports MAP
   imports LIST
+  imports STRING
   imports K-EQUAL
   configuration <k> $PGM:Prog </k>
 
@@ -49,10 +50,12 @@ module OFFER
   // Under strategy any, the later rule of the productive priority.
   rule [yA]:     seq(py(_), _) => halt
   rule [yB]:     seq(py(_), _) => fault
-  // (h) a fresh name, an implementation-chosen value and its diagnostic, with competitors.
+  // (h) a fresh name, an implementation-chosen value (the letter case of `ff`) and its
+  // diagnostic, with competitors. (Moved: `hKeys` listed a two-key map, whose order is now the
+  // open point collection-member-order, kk:t451-collection-member-order, which marks nothing.)
   rule [hFresh]: seq(ph(_), P) => seqf(!_N:Int, P)
   rule [hLow]:   seq(ph(_), _) => fault [priority(60)]
-  rule [hKeys]:  seqf(N, _) => lst(keys_list(N |-> 1 (N +Int 1) |-> 2))
+  rule [hKeys]:  seqf(_, _) => lst(ListItem(Base2String(255, 16)))
   rule [hOw]:    seqf(_, _) => fault [owise]
   // (k) an equation only the definedness decision of an operand `#if` does not evaluate
   // selects among: the priority-60 one is never tried.

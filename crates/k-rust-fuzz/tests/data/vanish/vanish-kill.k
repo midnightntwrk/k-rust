@@ -1,6 +1,7 @@
 // Mutant of vanish.k: only `plain`, which ends with 10. Its end 10 is outside the baseline's
-// reported leaves {0}, yet the baseline reaches 10 in the model that lists key B first, so a
-// kill is not established: the baseline is incomplete (`run_facts_off_leaves`, D16).
+// reported leaves {0}, yet the baseline reaches 10 in the model that writes
+// `Base2String(255, 16)` in upper case, so a kill is not established: the baseline is incomplete
+// (`run_facts_off_leaves`, D16).
 
 module VANISH-SYNTAX
   imports INT-SYNTAX
@@ -11,8 +12,7 @@ endmodule
 module VANISH
   imports VANISH-SYNTAX
   imports INT
-  imports MAP
-  imports LIST
+  imports STRING
   imports K-EQUAL
 
   configuration <k> $PGM:Pgm </k>

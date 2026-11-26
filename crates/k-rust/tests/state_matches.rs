@@ -95,24 +95,16 @@ fn done(out: i64) -> String {
     top("dotk{}()", &int(out))
 }
 
-/// `<k> .K </k> <out> O </out>` requires `O ==K keys_list(1 |-> 0 2 |-> 0)[0]`, a condition
-/// whose value rests on the order in which `keys_list` lists the keys of a two-key map, which the
-/// definition leaves open: k-rust lists them in execution mode, and leaves the listing
-/// unevaluated in proof mode.
+/// `<k> .K </k> <out> O </out>` requires `O ==K lettered()`, a condition whose value rests on
+/// the letter case `Base2String` writes, which the definition leaves open: k-rust writes it in
+/// execution mode, and leaves it unevaluated in proof mode. (Moved: the condition read
+/// `keys_list(1 |-> 0 2 |-> 0)[0]`, whose order is now the open point collection-member-order,
+/// kk:t451-collection-member-order, which a state match's work, holding in every reading, leaves
+/// unevaluated in execution mode too.)
 fn open_requires() -> String {
-    let element = |key: i64| {
-        format!(
-            "Lbl'UndsPipe'-'-GT-Unds'{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}), inj{{SortInt{{}}, SortKItem{{}}}}({}))",
-            int(key),
-            int(0)
-        )
-    };
     format!(
-        "\\and{{SortGeneratedTopCell{{}}}}({}, \\equals{{SortBool{{}}, SortGeneratedTopCell{{}}}}(Lbl'UndsEqlsEqls'K'Unds'{{}}(kseq{{}}(inj{{SortInt{{}}, SortKItem{{}}}}(VarO:SortInt{{}}), dotk{{}}()), kseq{{}}(LblList'Coln'get{{}}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{{}}(Lbl'Unds'Map'Unds'{{}}({}, {})), {}), dotk{{}}())), \\dv{{SortBool{{}}}}(\"true\")))",
+        "\\and{{SortGeneratedTopCell{{}}}}({}, \\equals{{SortBool{{}}, SortGeneratedTopCell{{}}}}(Lbl'UndsEqlsEqls'K'Unds'{{}}(kseq{{}}(inj{{SortInt{{}}, SortKItem{{}}}}(VarO:SortInt{{}}), dotk{{}}()), kseq{{}}(inj{{SortInt{{}}, SortKItem{{}}}}(Lbllettered{{}}()), dotk{{}}())), \\dv{{SortBool{{}}}}(\"true\")))",
         top("dotk{}()", "VarO:SortInt{}"),
-        element(1),
-        element(2),
-        int(0)
     )
 }
 
@@ -410,7 +402,7 @@ fn a_cleaner_merged_arrival_is_reported_as_the_clean_reach() {
 
 /// A state whose verdict rests on a value the definition leaves to the implementation is
 /// refuted in execution mode alone, and undecided under proof agreement, never refuted: the end
-/// of `go(5)` against a `requires` that reads `keys_list` of a two-key map.
+/// of `go(5)` against a `requires` that reads `Base2String`'s letter case (`open_requires`).
 #[test]
 fn a_verdict_only_execution_mode_gives_is_undecided_under_proof_agreement() {
     let mut backend = backend();

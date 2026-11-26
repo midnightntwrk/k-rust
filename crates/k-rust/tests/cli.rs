@@ -3117,9 +3117,12 @@ fn krun_evaluates_mint_division_remainder_and_shifts_on_literals() {
     );
 }
 
-/// No quotient by zero exists and `/uMInt` is partial, so `1p8 /uMInt 0p8` is undefined.
+/// `1p8 /uMInt 0p8` is the open point mint-division-by-zero (kk:t441-mint-division-by-zero):
+/// K's text states neither a value nor its absence at a zero divisor. `kore-simplify` is no run
+/// and takes no reading, so the application stays as written, its definedness unknown. (Moved:
+/// it was a silent `\bottom`.)
 #[test]
-fn kore_simplify_of_a_mint_division_by_zero_is_bottom() {
+fn kore_simplify_of_a_mint_division_by_zero_takes_no_reading() {
     let (root, definition) = fixture();
     fs::write(&definition, MINT_DIVISION_AND_SHIFTS).unwrap();
     let compiled = root.join("compiled");
@@ -3144,7 +3147,7 @@ fn kore_simplify_of_a_mint_division_by_zero_is_bottom() {
     );
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
-        r#"\bottom{SortMInt{Sort8{}}}()"#
+        "Lbl'UndsSlsh'uMInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}(\n  \\dv{SortMInt{Sort8{}}}(\"1p8\"),\n  \\dv{SortMInt{Sort8{}}}(\"0p8\")\n)"
     );
     fs::remove_dir_all(root).unwrap();
 }
@@ -14591,9 +14594,11 @@ fn krun_lists_keys_in_the_documented_order() {
     );
 }
 
-/// Both results of the search read the listing order, a value the definition leaves open
-/// (docs/compatibility.md, "Marks in executions"): `krun` warns of the mark once per run, not
-/// once per result.
+/// Both results of the search read the letter case of `Base2String(255, 16)`, a value the
+/// definition leaves open (docs/compatibility.md, "Marks in executions"): `krun` warns of the mark
+/// once per run, not once per result. (Moved: they read the listing order of `keys_list`, the
+/// mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing.)
 #[test]
 fn krun_warns_of_a_mark_once_per_run() {
     let (root, definition) = fixture();
@@ -14602,10 +14607,10 @@ fn krun_warns_of_a_mark_once_per_run() {
         r#"
 module ONCE
   imports DOMAINS
-  syntax Pgm ::= s(Map) | a(List) | b(List)
+  syntax Pgm ::= s(Int) | a(String) | b(String)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => a(keys_list(M))
-  rule s(M) => b(keys_list(M))
+  rule s(N) => a(Base2String(N, 16))
+  rule s(N) => b(Base2String(N, 16))
 endmodule
 "#,
     )
@@ -14613,14 +14618,7 @@ endmodule
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args(["krun", definition.to_str().unwrap()])
         .args(["--main-module", "ONCE", "--syntax-module", "ONCE"])
-        .args([
-            "--sort",
-            "Pgm",
-            "--expression",
-            "s(1 |-> 0 2 |-> 0)",
-            "--io",
-            "off",
-        ])
+        .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
         .arg("--search-final")
         .stdin(Stdio::null())
         .output()
@@ -14635,14 +14633,17 @@ endmodule
     );
     let warnings = stderr
         .lines()
-        .filter(|line| line.starts_with("warning: ") && line.contains("MAP.keys_list"))
+        .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
         .count();
     assert_eq!(warnings, 1, "{stderr}");
 }
 
 /// A mark on the run's list alone still warns, once: under strategy all, the candidate that read
-/// the listing is undefined on two keys and vanishes beside its defined sibling, so no result
-/// carries the mark, but in another model the candidate may be defined and give another result.
+/// the letter case of `Base2String(255, 16)` is undefined on its two digits and vanishes beside
+/// its defined sibling, so no result carries the mark, but in another model the candidate may be
+/// defined and give another result. (Moved: the candidate read the listing order of `keys_list`,
+/// the mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing.)
 #[test]
 fn krun_warns_of_a_mark_on_the_run_list_alone() {
     let (root, definition) = fixture();
@@ -14651,9 +14652,9 @@ fn krun_warns_of_a_mark_on_the_run_list_alone() {
         r#"
 module ALONE
   imports DOMAINS
-  syntax Pgm ::= s(Map) | x(Int) | y(Int)
+  syntax Pgm ::= s(Int) | x(Int) | y(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => x(1 /Int (size(keys_list(M)) -Int 2))
+  rule s(N) => x(1 /Int (lengthString(Base2String(N, 16)) -Int 2))
   rule s(_) => y(1)
 endmodule
 "#,
@@ -14663,14 +14664,7 @@ endmodule
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", definition.to_str().unwrap()])
             .args(["--main-module", "ALONE", "--syntax-module", "ALONE"])
-            .args([
-                "--sort",
-                "Pgm",
-                "--expression",
-                "s(1 |-> 0 2 |-> 0)",
-                "--io",
-                "off",
-            ])
+            .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
             .args(extra)
             .stdin(Stdio::null())
             .output()
@@ -14684,7 +14678,7 @@ endmodule
         );
         let warnings = stderr
             .lines()
-            .filter(|line| line.starts_with("warning: ") && line.contains("MAP.keys_list"))
+            .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
             .collect::<Vec<_>>();
         assert_eq!(warnings.len(), 1, "{extra:?}: {stderr}");
         assert!(
@@ -15112,18 +15106,20 @@ endmodule
 /// A partial hook whose description covers only some arguments says nothing of the others, so
 /// `\bottom` and every value of its sort are models there (class `outside-domain`): no claim is
 /// proven from k-rust's `\bottom`. Each `owise` claim holds only in the models that take the
-/// application as undefined, and stays undecided at every scoped site (`ordChar`, `String2Int`
-/// and `String2Base` off their syntax, either radix hook outside `2..36`, `decodeBytes` of an
-/// invalid sequence, a partial `String2Token` naming no element, `replaceAtBytes` at a negative
-/// index whose end is an index). So do the claims that hold only vacuously, from a `requires`
-/// that holds such an application, even under `--allow-vacuous`. `L[I <- V]` past the end,
-/// `range`, `updateList` past the end and at a negative index, `L[I]` past the end and
-/// `makeList` of a negative length are the open point list-off-range (kk:t356-list-off-range):
-/// a default-mode proof takes its `no-value` and proves their claims, and a strict one proves
-/// none of the first three's. The controls stay proven: an in-range update and replacement,
-/// and the sites whose description excludes every value (`chrChar` of a non-code-point) or
-/// whose undefinedness the text states (`/Int` by zero, `replaceAtBytes` whose end is below 0 or
-/// past the length), where `\bottom` is determined. The claim that `gu(L, 5)`
+/// application as undefined, and stays undecided at every scoped site (`String2Int` and
+/// `String2Base` off their syntax, either radix hook outside `2..36`, `decodeBytes` of an
+/// invalid sequence, a partial `String2Token` naming no element). So do the claims that hold
+/// only vacuously, from a `requires` that holds such an application, even under
+/// `--allow-vacuous`. `replaceAtBytes` at a negative index whose end is an index
+/// (kk:t447-replaceat-memset-negative-start, unsettled with no registry row) is refused, so its
+/// claims stay undecided too. `L[I <- V]` past the end, `range`, `updateList` past the end and
+/// at a negative index, `L[I]` past the end and `makeList` of a negative length are the open
+/// point list-off-range (kk:t356-list-off-range), and `ordChar("ab")` and `chrChar(-1)` the open
+/// point chr-ord-off-range (kk:t174-chr-off-range): a default-mode proof takes their `no-value`
+/// and proves their claims, and a strict one proves none of them. The controls stay proven: an
+/// in-range update and replacement, and the sites whose undefinedness the text states (`/Int`
+/// by zero, `replaceAtBytes` whose end is below 0 or past the length), where `\bottom` is
+/// determined. The claim that `gu(L, 5)`
 /// reaches some result (`upd-some`) holds in every model, the yes one where the update has a
 /// value and the `owise` one where it has none, and is proven along both branches: the proof
 /// neither uses the undefinedness nor assumes a value.
@@ -15140,10 +15136,11 @@ endmodule
 /// GAP A1 re-pin: `replaceAtBytes` up to the end of its `Bytes` (`rpl-tail-*`, from index 1) was
 /// `#False` under one reading of "valid index" and a value under the other, and undecided from
 /// GAP K2 on, with its vacuous form `vac-rpl-tail` (GAP K2 fix round 3). AM-7 of
-/// `docs/amendments.md` reads the condition as the end bound of the range, so the replacement is
-/// defined, the replaced `Bytes`, in every model: the `yes` claim is proven, and the `owise` claim
-/// and the vacuous form, whose `requires` holds and whose `gu(ListItem(1), 0)` reaches `yes`, are
-/// disproved.
+/// `docs/amendments.md` read the condition as the end bound of the range. Moved: the end bound is
+/// now the open point replaceat-end-bound (kk:t178-replaceat-end-bound), whose default
+/// `description` gives the replaced `Bytes`: a default-mode proof proves the `yes` claim and
+/// disproves the `owise` claim and the vacuous form, whose `requires` holds and whose
+/// `gu(ListItem(1), 0)` reaches `yes`; a strict one decides none of them.
 #[test]
 fn kprove_proves_nothing_from_a_hook_outside_its_described_domain() {
     let source = format!(
@@ -15195,31 +15192,46 @@ endmodule
     // The `LIST` updates and ranges off the list are the open point list-off-range
     // (kk:t356-list-off-range), no class: a default-mode proof takes its `no-value`, proves the
     // `owise` claims on it and warns; a strict one takes no reading and proves none of them.
-    let list_off_range = [
+    // `ordChar("ab")` and `chrChar(-1)` are likewise the open point chr-ord-off-range
+    // (kk:t174-chr-off-range), and `replaceAtBytes` at the end bound replaceat-end-bound
+    // (kk:t178-replaceat-end-bound). Moved: `ord-owise` was undecided (`outside-domain`),
+    // `chr-owise` proven from a silent `\bottom` in both modes, `rpl-tail-*` decided by AM-7 in
+    // both modes.
+    let read_in_default_mode = [
         "upd-owise",
         "upd-negative",
         "rng-owise",
         "ul-owise",
         "ul-negative",
+        "ord-owise",
+        "chr-owise",
+        "rpl-tail-yes",
     ];
-    for claim in list_off_range {
+    for claim in read_in_default_mode {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
             "{claim}: {output}"
         );
     }
-    assert!(
-        output.contains("took the reading no-value of the open parameter list-off-range"),
-        "{output}"
-    );
+    for (parameter, reading) in [
+        ("list-off-range", "no-value"),
+        ("chr-ord-off-range", "no-value"),
+        ("replaceat-end-bound", "description"),
+    ] {
+        assert!(
+            output.contains(&format!(
+                "took the reading {reading} of the open parameter {parameter}"
+            )),
+            "{parameter}: {output}"
+        );
+    }
     let (strict, strict_output) =
         claim_verdicts_with(&source, "OUTSIDE", "OUTSIDE-SPEC", &["--strict-readings"]);
-    for claim in list_off_range {
+    for claim in read_in_default_mode.into_iter().chain(["rpl-tail-no"]) {
         assert_undecided(&strict, claim, &strict_output);
     }
     for claim in [
-        "ord-owise",
         "s2i-owise",
         "s2base-owise",
         "s2base-radix",
@@ -15242,10 +15254,8 @@ endmodule
         "upd-in-range",
         "get-owise",
         "make-owise",
-        "chr-owise",
         "div-owise",
         "rpl-in-range",
-        "rpl-tail-yes",
         "rpl-past",
         "rpl-before",
         "ss-some",
@@ -15288,12 +15298,13 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-ord", "vac-rpl", "vac-ss", "vac-fnd", "vac-rfnd"] {
+    for claim in ["vac-rpl", "vac-ss", "vac-fnd", "vac-rfnd"] {
         assert_undecided(&verdicts, claim, &output);
     }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
-    // false, as `L[5]`'s.
-    for claim in ["vac-upd", "vac-rng", "vac-get", "vac-fnd-end"] {
+    // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
+    // was undecided, `outside-domain`).
+    for claim in ["vac-upd", "vac-rng", "vac-get", "vac-fnd-end", "vac-ord"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",

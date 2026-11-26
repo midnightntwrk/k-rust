@@ -10,7 +10,8 @@ use k_rust::{
     backend::{
         Backend, BackendDiagnosticOutput, CompiledRuleKind, ContradictedClaimKind,
         ContradictedClaimOutput, ExecuteRequest, ExecutionStrategy, HaltReasonOutput,
-        KoreExecutionLeaf, KoreExecutionResult, ObservedInOutput, ResultModalityOutput,
+        KoreExecutionLeaf, KoreExecutionResult, ObservedInOutput, ReadingModeArg,
+        ResultModalityOutput, SearchFailureOutput,
     },
     kore::{ast::Pattern, printer::Printer},
 };
@@ -226,33 +227,95 @@ fn unsigned_parses_a_negative_literal_as_a_negation() {
     assert!(state.contains(&printed_out(2)), "{state}");
 }
 
+/// The readings of a leaf, as `(parameter, reading)`.
+fn readings(leaf: &KoreExecutionLeaf) -> Vec<(String, String)> {
+    leaf.readings
+        .iter()
+        .map(|reading| (reading.parameter.clone(), reading.reading.clone()))
+        .collect()
+}
+
+/// The one reading a default-mode run takes of the listing order of two stored items.
+fn value_order() -> Vec<(String, String)> {
+    vec![(
+        "collection-member-order".to_owned(),
+        "value-order".to_owned(),
+    )]
+}
+
+/// Run `initial` with every path on `krun`'s route, in strict reading mode.
+fn run_all_strict(compiled: &Compiled, initial: &Pattern) -> KoreExecutionResult {
+    let mut request = request(initial, ExecutionStrategy::All);
+    request.reading_mode = ReadingModeArg::Strict;
+    execute(&mut compiled.source_backend(), request)
+}
+
+/// Whether `leaf` stopped at the open point collection-member-order, taking no reading.
+fn stopped_at_member_order(leaf: &KoreExecutionLeaf) -> bool {
+    matches!(
+        &leaf.cause,
+        Some(SearchFailureOutput::OpenPoint { parameter, .. })
+            if parameter == "collection-member-order"
+    ) && leaf.readings.is_empty()
+        && marks(leaf).is_empty()
+}
+
+/// CHOSEN's listing of two distinct keys or elements is the open point collection-member-order
+/// (a value the definition leaves open that no longer marks): a default-mode run takes the
+/// reading `value-order`, ends naturally with it recorded on the leaf and carries no mark; a
+/// strict run stops at the point. One key is determined: no reading, no mark.
 #[test]
-fn chosen_marks_the_listing_order_of_two_keys_or_elements_and_not_of_one() {
+fn chosen_reads_the_member_order_of_two_keys_or_elements_and_not_of_one() {
     let chosen = CHOSEN.compiled();
-    for (file, hook) in [
-        ("chosen/keys.pgm", "MAP.keys_list"),
-        ("chosen/set.pgm", "SET.set2list"),
-    ] {
+    for file in ["chosen/keys.pgm", "chosen/set.pgm"] {
         let result = run_all(chosen, &chosen.initial(file));
         let leaf = only_leaf(&result);
         let state = printed(leaf);
         assert_eq!(leaf.reason, HaltReasonOutput::Stuck, "{file}: {state}");
         assert!(state.contains(EMPTY_K), "{file}: {state}");
-        assert_eq!(
-            marks(leaf),
-            [(hook.to_owned(), "order".to_owned())],
-            "{file}"
+        assert_eq!(readings(leaf), value_order(), "{file}");
+        assert!(marks(leaf).is_empty(), "{file}: {:#?}", leaf.diagnostics);
+        assert!(result.implementation_chosen_values.is_empty(), "{file}");
+        let strict = run_all_strict(chosen, &chosen.initial(file));
+        assert!(
+            stopped_at_member_order(only_leaf(&strict)),
+            "{file}: {strict:#?}"
         );
-        assert_eq!(result.implementation_chosen_values.len(), 1, "{file}");
     }
     let one_key = run_all(
         chosen,
         &variant(chosen, "chosen/keys.pgm", "(1, 2)", "(1, 1)"),
     );
     natural_end(&one_key);
+    assert!(only_leaf(&one_key).readings.is_empty());
     assert!(one_key.implementation_chosen_values.is_empty());
 }
 
+/// CHOSEN's `hex(N)` writes one hexadecimal digit: a letter for `hex(10)`, whose case the
+/// definition leaves to the backend, so the natural end carries the `letter-case` mark and the run
+/// lists it; a decimal digit for `hex(9)`, unmarked.
+#[test]
+fn chosen_hex_marks_the_case_of_a_letter_digit_and_not_of_a_decimal_one() {
+    let chosen = CHOSEN.compiled();
+    let result = run_all(chosen, &chosen.initial("chosen/hex.pgm"));
+    let leaf = only_leaf(&result);
+    let state = printed(leaf);
+    assert_eq!(leaf.reason, HaltReasonOutput::Stuck, "{state}");
+    assert!(state.contains(EMPTY_K), "{state}");
+    assert_eq!(
+        marks(leaf),
+        [("STRING.base2string".to_owned(), "letter-case".to_owned())]
+    );
+    assert_eq!(result.implementation_chosen_values.len(), 1);
+    let decimal = run_all(chosen, &variant(chosen, "chosen/hex.pgm", "10", "9"));
+    natural_end(&decimal);
+    assert!(decimal.implementation_chosen_values.is_empty());
+}
+
+/// For distinct keys both sides read the open point collection-member-order: in default mode
+/// both take `value-order` (no mark) and the ends differ, [1, 2] and [1, 2, 1]; in strict mode
+/// both stop at the point. For equal keys neither reads it, and the mutant ends with [1, 1] where
+/// the baseline ends with [1].
 #[test]
 fn chosen_kill_adds_an_end_that_reads_the_open_order_only_for_distinct_keys() {
     let chosen = CHOSEN.compiled();
@@ -261,7 +324,8 @@ fn chosen_kill_adds_an_end_that_reads_the_open_order_only_for_distinct_keys() {
         let result = run_all(compiled, initial);
         let leaf = only_leaf(&result);
         assert_eq!(leaf.reason, HaltReasonOutput::Stuck);
-        (printed(leaf), marks(leaf))
+        assert!(marks(leaf).is_empty(), "{:#?}", leaf.diagnostics);
+        (printed(leaf), readings(leaf))
     };
     let list = |values: &[i64]| {
         values
@@ -274,24 +338,29 @@ fn chosen_kill_adds_an_end_that_reads_the_open_order_only_for_distinct_keys() {
             })
             .collect::<Vec<_>>()
     };
-    let keys_mark = vec![("MAP.keys_list".to_owned(), "order".to_owned())];
-    // Distinct keys: both sides marked, ends differ.
-    let (baseline, baseline_marks) = one_end(chosen, &chosen.initial("chosen/keys.pgm"));
-    let (mutant, mutant_marks) = one_end(kill, &kill.initial("chosen/keys.pgm"));
+    // Distinct keys: both sides take `value-order`; the ends differ, the mutant's holding 1 twice.
+    let (baseline, baseline_readings) = one_end(chosen, &chosen.initial("chosen/keys.pgm"));
+    let (mutant, mutant_readings) = one_end(kill, &kill.initial("chosen/keys.pgm"));
     assert_eq!(
-        (baseline_marks, mutant_marks),
-        (keys_mark.clone(), keys_mark)
+        (baseline_readings, mutant_readings),
+        (value_order(), value_order())
     );
     assert_ne!(baseline, mutant);
-    for item in list(&[1, 2]) {
-        assert!(mutant.contains(&item), "{mutant}");
+    let [one, two] = [1, 2].map(|value| list(&[value]).remove(0));
+    assert_eq!(baseline.matches(one.as_str()).count(), 1, "{baseline}");
+    assert_eq!(baseline.matches(two.as_str()).count(), 1, "{baseline}");
+    assert_eq!(mutant.matches(one.as_str()).count(), 2, "{mutant}");
+    assert_eq!(mutant.matches(two.as_str()).count(), 1, "{mutant}");
+    for compiled in [chosen, kill] {
+        let strict = run_all_strict(compiled, &compiled.initial("chosen/keys.pgm"));
+        assert!(stopped_at_member_order(only_leaf(&strict)), "{strict:#?}");
     }
-    // Equal keys: neither side marked, and the mutant ends with [1, 1] where the baseline
-    // ends with [1].
+    // Equal keys: neither side reads the point, and the mutant ends with [1, 1] where the
+    // baseline ends with [1].
     let equal = |compiled| variant(compiled, "chosen/keys.pgm", "(1, 2)", "(1, 1)");
-    let (baseline, baseline_marks) = one_end(chosen, &equal(chosen));
-    let (mutant, mutant_marks) = one_end(kill, &equal(kill));
-    assert!(baseline_marks.is_empty() && mutant_marks.is_empty());
+    let (baseline, baseline_readings) = one_end(chosen, &equal(chosen));
+    let (mutant, mutant_readings) = one_end(kill, &equal(kill));
+    assert!(baseline_readings.is_empty() && mutant_readings.is_empty());
     let item = &list(&[1])[0];
     assert_eq!(baseline.matches(item.as_str()).count(), 1, "{baseline}");
     assert_eq!(mutant.matches(item.as_str()).count(), 2, "{mutant}");

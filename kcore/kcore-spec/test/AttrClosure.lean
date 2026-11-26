@@ -61,9 +61,9 @@ def inertAll : List InertReason :=
 theorem inert_all (r : InertReason) : r ∈ inertAll := by cases r <;> decide
 
 def unreadAll : List UnreadReason :=
-  [.cellCollectionInjection, .macroUnused, .parametricUnused, .setIdempotence, .overloadConfusion,
+  [.erratum .cellCollectionNoJunk, .cellCollectionInjection, .macroUnused, .parametricUnused, .setIdempotence, .overloadConfusion,
     .noSortPredicate]
-theorem unread_all (r : UnreadReason) : r ∈ unreadAll := by cases r <;> decide
+theorem unread_all (r : UnreadReason) : r ∈ unreadAll := by cases r <;> first | decide | rename_i id; cases id; decide
 
 def noteAll : List ReadingNote :=
   [.reflectionAsOwn, .streamRule, .ruleRightDefined, .projectionDomainAsClause, .orSplit, .topAsVariable,
@@ -181,7 +181,7 @@ end KCore.AttrClosure
 
 /--
 info: examples/ref-kimp/RefKimp/definition.kore: 1104 sentences: classify refuses 1025, parse refuses 79, accepted 0
-examples/ref-kimp/claims/imp-sum-spec/spec.kore: 3 sentences: classify refuses 3, parse refuses 0, accepted 0 (the text unedited is refused: preludeDiffers)
+examples/ref-kimp/claims/imp-sum-spec/spec.kore: 3 sentences: classify refuses 3, parse refuses 0, accepted 0 (the text unedited is refused: undefinedImport)
 f2-examples/mlempty.kompile.kore: 266 sentences: classify refuses 264, parse refuses 2, accepted 0 (the text unedited is refused: unheldVariable)
 prelude/f1-none.kore: 162 sentences: classify refuses 162, parse refuses 0, accepted 0 (the text unedited is refused: configuration)
 test/constructs/fixtures/hw-ex-unused-empty/hw-ex-unused-empty.kore: 324 sentences: classify refuses 322, parse refuses 2, accepted 0
@@ -211,7 +211,7 @@ test/constructs/fixtures/hw-ex-shadow/hw-ex-shadow.kore: 429 sentences: classify
 f2-examples/rdr-cell-star-sibling.kompile.kore: 456 sentences: classify refuses 456, parse refuses 0, accepted 0
 f2-examples/iot-cfg.kompile.kore: 3273 sentences: classify refuses 3264, parse refuses 9, accepted 0
 synthText: 3 sentences: classify refuses 3, parse refuses 0, accepted 0
-constructors reached by no sentence: [unread overloadConfusion, read ruleRightDefined, read equationPriority, read owiseAsPriority, read owiseDisjunctNarrower, read overloadFunction, read tokKItem, read existsBindsNothing]
+constructors reached by no sentence: [unread erratum kk:t446-cell-collection-nojunk-erratum, unread overloadConfusion, read ruleRightDefined, read equationPriority, read owiseAsPriority, read owiseDisjunctNarrower, read overloadFunction, read tokKItem, read existsBindsNothing]
 kinds read: [axiom, hooked-symbol, symbol, hooked-sort, sort]
 accepted: 0
 -/

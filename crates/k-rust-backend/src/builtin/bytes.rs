@@ -198,23 +198,62 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(bytes_term(slice)))
 }
 
-/// `replaceAtBytes(DEST, INDEX, SRC)`, N the length of `SRC` and K that of `DEST`: "equal to
+/// Where an application `replaceAtBytes(DEST, INDEX, SRC)` falls, `L` the length of `DEST` and
+/// `N` that of `SRC` ([`replace_at`]).
+#[derive(Debug, Eq, PartialEq)]
+enum Replacement {
+    /// `0 <= INDEX` and `INDEX + N < L`: the replaced bytes from `INDEX`.
+    Within(usize),
+    /// `0 <= INDEX` and `INDEX + N = L`, `N = 0` at `INDEX = L` included: the open point
+    /// replaceat-end-bound, the replacement from `INDEX` under its reading `description`.
+    EndBound(usize),
+    /// No value, stated by "`#False` if `index` + `N` is not a valid index" where no other
+    /// sentence states one: at `N >= 1`, `INDEX + N > L` or `INDEX + N < 0`, and `INDEX < 0`
+    /// with `INDEX + N = L`.
+    NoValue,
+    /// `N >= 1`, `INDEX < 0` and `0 <= INDEX + N < L`: kk:t447-replaceat-memset-negative-start.
+    NegativeStart,
+    /// `N = 0` and `INDEX < 0` or `INDEX > L`: kk:t448-replaceat-empty-off-range.
+    EmptyOffRange,
+}
+
+impl Replacement {
+    /// The region of `INDEX` = `index` with `N` = `replaced` in a `DEST` of `length` bytes.
+    fn of(length: usize, index: &BigInt, replaced: usize) -> Self {
+        let length = BigInt::from(length);
+        let end = index + BigInt::from(replaced);
+        let start = index.to_usize();
+        match (start, replaced) {
+            (Some(start), _) if end < length => Self::Within(start),
+            (Some(start), _) if end == length => Self::EndBound(start),
+            (_, 0) => Self::EmptyOffRange,
+            (Some(_), _) => Self::NoValue,
+            (None, _) if end.sign() != Sign::Minus && end < length => Self::NegativeStart,
+            (None, _) => Self::NoValue,
+        }
+    }
+}
+
+/// `replaceAtBytes(DEST, INDEX, SRC)`, `N` the length of `SRC` and `L` that of `DEST`: "equal to
 /// `dest` except the `N` elements starting at `index` are replaced with the contents of `src`",
-/// and "`#False` if `index` + `N` is not a valid index".
+/// and "`#False` if `index` + `N` is not a valid index". A valid index of a `Bytes` of length `L`
+/// is an `i` with `0 <= i < L` (kk:t177-bytes-valid-index, `domains.md`:2104-2105). By region
+/// ([`Replacement`]):
+/// - `0 <= INDEX` and `INDEX + N < L`: the replaced bytes, which both sentences give.
+/// - `0 <= INDEX` and `INDEX + N = L`: the two sentences conflict (kk:t178-replaceat-end-bound):
+///   the description names `N` valid positions and the `#False` sentence's letter excludes the
+///   end `L`. That is the open point replaceat-end-bound, whose default `description` gives the
+///   replacement ([`end_bound`]); at `N = 0` and `INDEX = L` that is `DEST` unchanged.
+/// - At `N >= 1`, `INDEX + N > L`, `INDEX + N < 0`, or `INDEX < 0` with `INDEX + N = L`: the
+///   `#False` is stated and no sentence names a value (kk:t178-replaceat-end-bound), so no value
+///   (`Undefinedness::Stated`).
+/// - At `N >= 1`, `INDEX < 0` with `0 <= INDEX + N < L`: `INDEX + N` is a valid index and the
+///   description names no element at a negative start; no sentence rules it
+///   (kk:t447-replaceat-memset-negative-start, unsettled).
+/// - At `N = 0`, `INDEX < 0` or `INDEX > L`: kk:t448-replaceat-empty-off-range, unsettled.
 ///
-/// "Valid index" is defined two sections above, for `B[I <- V]` (`domains.md`:2104-2105): an
-/// index that is not "less than zero or greater than or equal to the length", `0 <= i < K`. The
-/// sentence applies it to `index + N`, the end of the replaced range, one past its last element,
-/// which amendment AM-7 of `docs/amendments.md` reads as the end bound of the range,
-/// `0 <= INDEX + N <= K`, the bound under which the value clause ("equal to `dest` except the `N`
-/// elements starting at `index` are replaced") names elements of `DEST`. So:
-/// - `INDEX + N < 0` or `INDEX + N > K`: `#False` is stated (`Undefinedness::Stated`).
-/// - `INDEX < 0` with `0 <= INDEX + N <= K`: "the `N` elements starting at `index`" names no
-///   element of `DEST` at a negative start, so the description says nothing there, as
-///   `updateList` at a negative index: k-rust's `\bottom` is one model's (`Undescribed`, class
-///   `outside-domain`).
-/// - `0 <= INDEX` and `INDEX + N <= K`: the described value, a replacement that ends at the
-///   length included (AM-7).
+/// The two unsettled regions have no row in KCore's registry yet, so neither mode takes a reading
+/// of them: the application is refused there ([`awaiting_registry_row`]).
 fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.replaceAt", arguments, 3)?;
     let Some(mut bytes) = read_bytes(&arguments[0]) else {
@@ -226,15 +265,49 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(replacement) = read_bytes(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let end = &index + BigInt::from(replacement.len());
-    if end.sign() == Sign::Minus || end > BigInt::from(bytes.len()) {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
-    }
-    let Some(index) = index.to_usize() else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
+    let region = Replacement::of(bytes.len(), &index, replacement.len());
+    let mut replaced = |start: usize| {
+        bytes[start..start + replacement.len()].copy_from_slice(&replacement);
+        BuiltinResult::Value(bytes_term(&bytes))
     };
-    bytes[index..index + replacement.len()].copy_from_slice(&replacement);
-    Ok(BuiltinResult::Value(bytes_term(&bytes)))
+    match region {
+        Replacement::Within(start) => Ok(replaced(start)),
+        Replacement::EndBound(start) => end_bound(&arguments[1], || replaced(start)),
+        Replacement::NoValue => Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+        Replacement::NegativeStart => Ok(awaiting_registry_row(
+            "kk:t447-replaceat-memset-negative-start",
+            "a negative index whose end index + N is a valid index",
+        )),
+        Replacement::EmptyOffRange => Ok(awaiting_registry_row(
+            "kk:t448-replaceat-empty-off-range",
+            "an empty src at an index below 0 or past the length",
+        )),
+    }
+}
+
+/// `replaceAtBytes` at `0 <= INDEX` with `INDEX + N` the length of `DEST` (`at` the index): the
+/// open point replaceat-end-bound (kk:t178-replaceat-end-bound). Under `description` the value is
+/// the replacement (`replaced`); under `letter` there is none; `rest` names neither. The reading
+/// the parameter's default takes is read as `super::at_open_point` says.
+fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::REPLACEAT_END_BOUND;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::DESCRIPTION).then(replaced)
+    })
+}
+
+/// The answer of `replaceAtBytes` in a region `case` that the unsettled catalogue entry `entry`
+/// rules on, and that KCore's registry has no parameter for yet: the application is refused in
+/// both modes, taking no reading of the entry. Once the registry names a parameter for it, the
+/// region is answered through `super::at_open_point` as [`end_bound`] is.
+fn awaiting_registry_row(entry: &str, case: &str) -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+        detail: format!(
+            "replaceAtBytes at {case}: {entry} is unsettled and awaits its row in KCore's \
+             registry, so no reading of it is taken"
+        ),
+    })
 }
 
 /// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) under the cap that `allowance`
@@ -242,7 +315,10 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// `[0..255]`, or if the length is negative" names the undefined arguments, and no index, so its
 /// `\bottom` is stated. The `MInt` variants of these hooks and of `replaceAtBytes`, `substrBytes`,
 /// `B[I]` and `B[I <- V]` have no evaluator (`evaluated::NOT_EVALUATED`), nor does
-/// `memsetBytes`, whose "`index` + `count` is not a valid index" has the same two readings.
+/// `memsetBytes`, whose sites are catalogued apart: a count of at least 1 whose run leaves `dest`
+/// (kk:t179-memset-bounds, registry parameter memset-bounds), the end bound, settled with the
+/// description's value (kk:t449-memset-end-bound), and a value `v` outside `-128..127`
+/// (kk:t450-memset-value-range).
 fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<BuiltinResult> {
     let hook = if left {
         "BYTES.padLeft"
@@ -363,6 +439,12 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
     Ok(BuiltinResult::Value(bytes_term(&bytes)))
 }
 
+/// `Bytes2Int(B, E, S)`: the integer `B` represents in two's complement (`Signed`) or unsigned,
+/// in byte order `E`. At `.Bytes`, the array of no byte, the representation sentence is read
+/// either way (kk:t445-bytes2int-empty): the open point bytes-to-int-empty, whose default `zero`
+/// gives 0 and `rest` no named integer ([`empty_bytes_to_int`]). The point is met only at a byte
+/// order and a signedness the evaluator reads (kk:t445-bytes2int-empty (5) leaves the others to
+/// another entry).
 fn bytes_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.bytes2int", arguments, 3)?;
     let Some(mut bytes) = read_bytes(&arguments[0]) else {
@@ -374,6 +456,9 @@ fn bytes_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(signedness) = read_signedness(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    if bytes.is_empty() {
+        return empty_bytes_to_int(&arguments[0]);
+    }
     if matches!(endianness, Endianness::Big) {
         bytes.reverse();
     }
@@ -389,6 +474,21 @@ fn bytes_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
         unsigned -= BigInt::from(1_u8) << (bytes.len() * 8);
     }
     Ok(BuiltinResult::Value(int_term(unsigned)))
+}
+
+/// `Bytes2Int(.Bytes, E, S)` (`at` the `.Bytes` argument): the open point bytes-to-int-empty
+/// (kk:t445-bytes2int-empty). `Bytes2Int` is `total`, so it has an integer there under every
+/// reading; under `zero` an array of no byte represents 0, in either byte order and signedness,
+/// and under `rest` the integer is not named, which leaves the application unevaluated as a
+/// defined value. The reading the parameter's default takes is read as `super::at_open_point`
+/// says (a default-mode run takes `zero` and records it, a strict run stops).
+fn empty_bytes_to_int(at: &Term) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::BYTES_TO_INT_EMPTY;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::ZERO)
+            .then(|| BuiltinResult::Value(int_term(BigInt::zero())))
+    })
 }
 
 pub(super) fn read_bytes(term: &Term) -> Option<Vec<u8>> {
@@ -718,37 +818,97 @@ mod tests {
         );
     }
 
-    /// `#False` where `index + N` is no end bound of the range (below 0 or above the length); at
-    /// a negative start whose `index + N` is one, and nowhere the text states it, `\bottom` is one
-    /// model's (`Undescribed`); from a nonnegative start up to the length included, the replaced
-    /// `Bytes` (AM-7).
+    /// `replaceAtBytes(abc, INDEX, SRC)` by region (`Replacement`), each pin moved from AM-7's
+    /// reading where the region is now ruled otherwise:
+    /// - short of the end from a nonnegative index: the replaced `Bytes`;
+    /// - at `N >= 1`, an end past the length or below 0, or a negative index whose end is the
+    ///   length: no value, stated (`(-1, xxxx)` was `Undescribed`; kk:t178-replaceat-end-bound);
+    /// - at a nonnegative index whose end is the length: the open point replaceat-end-bound
+    ///   ([`replace_at_up_to_the_end_is_the_point_replaceat_end_bound`]); `(0, xyz)`, `(1, xy)`
+    ///   and `(3, "")` were AM-7's value;
+    /// - at `N >= 1`, a negative index whose end is an index: refused, kk:t447 being unsettled
+    ///   with no registry row (`(-1, xx)`, `(-2, xx)` were `Undescribed`);
+    /// - at `N = 0`, an index below 0 or past the length: refused, kk:t448 likewise (`(4, "")`,
+    ///   `(100, "")` and `(-1, "")` were stated).
     #[test]
-    fn replace_at_past_the_end_is_bottom() {
+    fn replace_at_answers_by_region() {
         let replace = |index: i64, source: &[u8]| {
             replace_at(&[bytes_term(b"abc"), integer(index), bytes_term(source)])
         };
-        let stated = BuiltinResult::Bottom(Undefinedness::Stated);
-        let undescribed = BuiltinResult::Bottom(Undefinedness::Undescribed);
-        let value = |bytes: &[u8]| BuiltinResult::Value(bytes_term(bytes));
-        for (index, source, result) in [
-            (2, &b"xyz"[..], stated.clone()),
-            (3, b"x", stated.clone()),
-            (4, b"", stated.clone()),
-            (100, b"", stated.clone()),
-            (-4, b"xx", stated.clone()),
-            (-1, b"", stated.clone()),
-            (-1, b"xx", undescribed.clone()),
-            (-1, b"xxxx", undescribed.clone()),
-            (-2, b"xx", undescribed.clone()),
-            (1, b"", value(b"abc")),
-            (0, b"xy", value(b"xyc")),
-            (1, b"xy", value(b"axy")),
-            (0, b"xyz", value(b"xyz")),
-            (3, b"", value(b"abc")),
+        let stated = || Some(BuiltinResult::Bottom(Undefinedness::Stated));
+        let value = |bytes: &[u8]| Some(BuiltinResult::Value(bytes_term(bytes)));
+        let refused = |entry: &'static str| Err(entry);
+        type Expected = Result<Option<BuiltinResult>, &'static str>;
+        let cases: [(i64, &[u8], Expected); 14] = [
+            (1, b"", Ok(value(b"abc"))),
+            (0, b"", Ok(value(b"abc"))),
+            (0, b"xy", Ok(value(b"xyc"))),
+            (2, b"xyz", Ok(stated())),
+            (3, b"x", Ok(stated())),
+            (-4, b"xx", Ok(stated())),
+            (-1, b"xxxx", Ok(stated())),
+            (-1, b"xxxxx", Ok(stated())),
+            (
+                -1,
+                b"xx",
+                refused("kk:t447-replaceat-memset-negative-start"),
+            ),
+            (
+                -2,
+                b"xx",
+                refused("kk:t447-replaceat-memset-negative-start"),
+            ),
+            (-3, b"x", Ok(stated())),
+            (4, b"", refused("kk:t448-replaceat-empty-off-range")),
+            (100, b"", refused("kk:t448-replaceat-empty-off-range")),
+            (-1, b"", refused("kk:t448-replaceat-empty-off-range")),
+        ];
+        for (index, source, expected) in cases {
+            let case = format!("replaceAtBytes(abc, {index}, {source:?})");
+            match expected {
+                Ok(result) => assert_eq!(replace(index, source).ok(), result, "{case}"),
+                Err(entry) => assert!(
+                    matches!(
+                        replace(index, source),
+                        Ok(BuiltinResult::Unsupported(
+                            UnsupportedHookReason::ArgumentOutOfRange { ref detail }
+                        )) if detail.contains(entry)
+                    ),
+                    "{case}"
+                ),
+            }
+        }
+    }
+
+    /// kk:t178-replaceat-end-bound: `replaceAtBytes(DEST, INDEX, SRC)` at `0 <= INDEX` with
+    /// `INDEX + N` the length of `DEST` is the open point replaceat-end-bound: a strict run stops
+    /// there, and a default-mode run takes `description`, records it, and gives `DEST` with its
+    /// last `N` bytes replaced (`DEST` itself at `N = 0`, `INDEX = L`). Outside a run's scope the
+    /// application is withheld.
+    #[test]
+    fn replace_at_up_to_the_end_is_the_point_replaceat_end_bound() {
+        use crate::builtin::open_point_scopes::assert_reads;
+        use crate::open_point::{DESCRIPTION, OpenPoint};
+        for (index, source, replaced) in [
+            (0, &b"xyz"[..], &b"xyz"[..]),
+            (1, b"xy", b"axy"),
+            (2, b"x", b"abx"),
+            (3, b"", b"abc"),
         ] {
-            assert_eq!(
-                replace(index, source),
-                Ok(result),
+            let arguments = [bytes_term(b"abc"), integer(index), bytes_term(source)];
+            assert_reads(
+                OpenPoint::REPLACEAT_END_BOUND,
+                DESCRIPTION,
+                &BuiltinResult::Value(bytes_term(replaced)),
+                || replace_at(&arguments),
+            );
+            assert!(
+                matches!(
+                    replace_at(&arguments),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { defined: false, .. }
+                    ))
+                ),
                 "replaceAtBytes(abc, {index}, {source:?})"
             );
         }
@@ -1129,6 +1289,41 @@ mod tests {
             bytes_to_int(&[bytes_term(&[0xff, 0xfe]), big, unsigned]),
             Ok(BuiltinResult::Value(integer(65_534)))
         );
+    }
+
+    /// kk:t445-bytes2int-empty: `Bytes2Int(.Bytes, E, S)`, in either byte order and signedness, is
+    /// the open point bytes-to-int-empty: a strict run stops there, and a default-mode run takes
+    /// `zero`, records it, and gives 0. Outside a run's scope the application is withheld.
+    #[test]
+    fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
+        use crate::builtin::open_point_scopes::assert_reads;
+        use crate::open_point::{OpenPoint, ZERO};
+        let orders = ["LbllittleEndianBytes", "LblbigEndianBytes"];
+        let signednesses = ["LblsignedBytes", "LblunsignedBytes"];
+        for order in orders {
+            for signedness in signednesses {
+                let arguments = [
+                    bytes_term(&[]),
+                    constructor(order, "SortEndianness"),
+                    constructor(signedness, "SortSignedness"),
+                ];
+                assert_reads(
+                    OpenPoint::BYTES_TO_INT_EMPTY,
+                    ZERO,
+                    &BuiltinResult::Value(integer(0)),
+                    || bytes_to_int(&arguments),
+                );
+                assert!(
+                    matches!(
+                        bytes_to_int(&arguments),
+                        Ok(BuiltinResult::Unsupported(
+                            UnsupportedHookReason::Unspecified { .. }
+                        ))
+                    ),
+                    "{order} {signedness}"
+                );
+            }
+        }
     }
 
     /// One byte per code point (AM-1; see `string_to_bytes`): every code point up to 255 is the

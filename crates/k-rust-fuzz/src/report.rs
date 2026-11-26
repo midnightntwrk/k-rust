@@ -174,13 +174,14 @@ pub const LISTED_HOOKS: usize = 8;
 /// A hook that a fact behind an unjudged reason or a failed comparable condition names
 /// (UNNAMED-HOOK), read from k-rust's typed records, never from their text: the hook of an
 /// `implementation-chosen-value` mark with the `class` of the value the definition leaves open
-/// (`order`, `item`, ...), or the hook of an application left unevaluated as an unsupported hook
+/// (`letter-case`, `outside-domain`, ...), or the hook of an application left unevaluated as an
+/// unsupported hook
 /// (an `unsupported-hook` halt's cause, an `unsupported-hook-unevaluated` diagnostic, a run's or
 /// a load's `unsupportedHooks` record), with no class. Ordered by hook, then class.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct ReasonHook {
-    /// The hook, as the definition's `hook` attribute names it (`MAP.keys_list`).
+    /// The hook, as the definition's `hook` attribute names it (`STRING.base2string`).
     pub hook: String,
     /// For an implementation-chosen value, what the definition leaves open; absent for an
     /// unsupported hook.
@@ -253,8 +254,8 @@ impl ReasonHooks {
         })
     }
 
-    /// The hooks as a reader sees them in a sentence: `hook MAP.keys_list [order]`, `hooks A, B`,
-    /// `hooks A, B and 3 more`.
+    /// The hooks as a reader sees them in a sentence: `hook STRING.base2string [letter-case]`,
+    /// `hooks A, B`, `hooks A, B and 3 more`.
     #[must_use]
     pub fn describe(&self) -> String {
         let listed: Vec<String> = self.hooks.iter().map(ToString::to_string).collect();
@@ -274,8 +275,8 @@ impl ReasonHooks {
 
 /// `count` cases of `reason` as the reports' sentences name them, with the hooks the reason's
 /// cases named and how many of them named one ([`ReasonHooks::cases`]): `4
-/// implementation-chosen-value (hook MAP.keys_list [order] named in 4 of them)`, `5
-/// run-fact-off-leaves (hook MAP.keys_list [order] named in 1 of them)`.
+/// implementation-chosen-value (hook STRING.base2string [letter-case] named in 4 of them)`, `5
+/// run-fact-off-leaves (hook STRING.base2string [letter-case] named in 1 of them)`.
 #[must_use]
 pub fn describe_reason(reason: UnjudgedReason, count: u64, hooks: Option<&ReasonHooks>) -> String {
     match hooks {
@@ -2793,13 +2794,16 @@ mod tests {
     #[test]
     fn typescript_declarations_name_the_reason_hooks() {
         let hooks = ReasonHooks::of(&BTreeSet::from([
-            ReasonHook::chosen("MAP.keys_list", "order"),
+            ReasonHook::chosen("STRING.base2string", "letter-case"),
             ReasonHook::unsupported("INT.shl"),
         ]))
         .expect("hooks");
         assert_eq!(
             serde_json::to_value(&hooks).expect("serializes"),
-            serde_json::json!({"hooks": [{"hook": "INT.shl"}, {"hook": "MAP.keys_list", "class": "order"}]})
+            serde_json::json!({"hooks": [
+                {"hook": "INT.shl"},
+                {"hook": "STRING.base2string", "class": "letter-case"}
+            ]})
         );
         let totals = Totals {
             unsupported_hooks: BTreeMap::from([(

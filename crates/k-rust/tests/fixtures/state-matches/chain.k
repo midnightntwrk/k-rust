@@ -5,8 +5,9 @@
 //   to the `b` branch's state there, so a run without a chain merges it.
 // - `mark(N)`: `me` to `e(N)` or `mf` to `f(N)`, both then ending with `<out> N </out>` at depth
 //   2; the step from `e(N)`, met first, reads an implementation-chosen value
-//   (`size(keys_list(...))` of a two-key map, 2 in every listing order), the step from `f(N)`
-//   reads nothing.
+//   (`lengthString(Base2String(255, 16))`, whose letter case is open, 2 in either case), the
+//   step from `f(N)` reads nothing. (Moved: it read `size(keys_list(...))` of a two-key map,
+//   whose order is now the open point collection-member-order, which marks nothing.)
 // - `loop(N)`: counts N down to 0, one state per value, then ends.
 
 module CHAIN-SYNTAX
@@ -20,8 +21,7 @@ endmodule
 module CHAIN
   imports CHAIN-SYNTAX
   imports INT
-  imports MAP
-  imports LIST
+  imports STRING
   imports BOOL
 
   syntax KItem ::= b(Int) [symbol(b)] | c(Int) [symbol(c)] | t(Int) [symbol(t)]
@@ -40,7 +40,7 @@ module CHAIN
   rule [me]: <k> mark(N) => e(N) ... </k>
   rule [mf]: <k> mark(N) => f(N) ... </k>
   rule [ed]: <k> e(N) => .K ... </k>
-             <out> _ => N +Int size(keys_list((1 |-> 0) (2 |-> 0))) -Int 2 </out>
+             <out> _ => N +Int lengthString(Base2String(255, 16)) -Int 2 </out>
   rule [fd]: <k> f(N) => .K ... </k> <out> _ => N </out>
 
   rule [down]: <k> loop(N) => loop(N -Int 1) ... </k> requires N >Int 0

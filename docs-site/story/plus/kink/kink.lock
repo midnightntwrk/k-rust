@@ -55,26 +55,27 @@ mcdc = [
 ]
 work_factor = 5
 
-# Each family lists its obligations by id: `open`, those no program covers; `argued`, those an
-# argument of FLOW.toml ([[coverage.argued]]) stands in for, each with the `standing` it rests
-# on (text: its text alone; connected, checked-on-runs or proved: its invariant's checks hold;
-# unchecked: a check did not decide); `undecided`, those the records cannot decide.
+# Each family lists its obligations by id: `open`, those no program covers; `waived`, those a
+# waiver of FLOW.toml ([[waiver]] check = "obligation") stands in for, each with the
+# `standing` it rests on (text: its text alone; connected, checked-on-runs or proved: its
+# invariant's checks hold; unchecked: a check did not decide); `undecided`, those the records
+# cannot decide.
 [coverage.rules]
 open = [
 ]
-argued = [
+waived = [
 ]
 
 [coverage.requirements]
 open = [
 ]
-argued = [
+waived = [
 ]
 
 [coverage.syntax]
 open = [
 ]
-argued = [
+waived = [
 ]
 
 # No condition flip ran: the front end derives none, or `--tier 1` runs none.

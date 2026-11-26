@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn each_reason_reads_the_facts_it_rests_on() {
         let marked = LeafHooks {
-            chosen: vec![ReasonHook::chosen("MAP.choice", "item")],
+            chosen: vec![ReasonHook::chosen("STRING.base2string", "letter-case")],
             ..LeafHooks::default()
         };
         let run = result(
@@ -392,8 +392,8 @@ mod tests {
             RunHooks {
                 unsupported: vec!["INT.shl".to_owned()],
                 load_unsupported: vec!["KRYPTO.keccak256".to_owned()],
-                chosen_off_leaves: vec![ReasonHook::chosen("MAP.keys_list", "order")],
-                chosen_on_reach: vec![ReasonHook::chosen("SET.choice", "item")],
+                chosen_off_leaves: vec![ReasonHook::chosen("STRING.find", "outside-domain")],
+                chosen_on_reach: vec![ReasonHook::chosen("STRING.substr", "outside-domain")],
             },
         );
         assert_eq!(
@@ -401,15 +401,21 @@ mod tests {
                 &run,
                 UnjudgedReason::ImplementationChosenValue
             )),
-            ["MAP.choice [item]", "SET.choice [item]"]
+            [
+                "STRING.base2string [letter-case]",
+                "STRING.substr [outside-domain]"
+            ]
         );
         assert_eq!(
             names(&reason_hooks(&run, UnjudgedReason::RunFactOffLeaves)),
-            ["MAP.keys_list [order]"]
+            ["STRING.find [outside-domain]"]
         );
         assert_eq!(
             names(&reason_hooks(&run, UnjudgedReason::KillWithoutEvidence)),
-            ["MAP.choice [item]", "MAP.keys_list [order]"]
+            [
+                "STRING.base2string [letter-case]",
+                "STRING.find [outside-domain]"
+            ]
         );
         assert_eq!(
             names(&reason_hooks(&run, UnjudgedReason::UnsupportedHook)),
@@ -486,11 +492,11 @@ mod tests {
         assert!(listed.describe().starts_with("hooks H.00, H.01"));
         assert!(listed.describe().ends_with(" and 2 more"));
         let one = ReasonHooks::of(&BTreeSet::from([ReasonHook::chosen(
-            "MAP.keys_list",
-            "order",
+            "STRING.base2string",
+            "letter-case",
         )]))
         .expect("a hook");
-        assert_eq!(one.describe(), "hook MAP.keys_list [order]");
+        assert_eq!(one.describe(), "hook STRING.base2string [letter-case]");
         assert!(ReasonHooks::of(&BTreeSet::new()).is_none());
     }
 }

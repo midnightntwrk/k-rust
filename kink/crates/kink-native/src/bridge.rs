@@ -1361,9 +1361,13 @@ pub fn work_bound_stuck_terminals(
 }
 
 /// Whether `leaf` stopped at an open point: an `Indeterminate` leaf whose cause is k-rust's
-/// `open(<parameter>)` halt, a step whose successors depend on a parameter strict mode reads,
-/// which takes no reading of it. Any other `Indeterminate` cause, and a `SimplificationError`
-/// halt, is not one.
+/// `open(<parameter>)` halt, a step whose successors depend on a parameter strict mode reads, or
+/// a state whose own normalization (the starting state's, or a successor's) meets one (cause
+/// with no rule, k-rust `f856ca2ab`); either takes no reading of it. Any other `Indeterminate`
+/// cause, and a `SimplificationError` halt, is not one. A stopped normalization is as sound a
+/// stop as a stopped step: every step before it completed without reading the parameter, and
+/// under any reading the state's normalization only ends its own path (a `\bottom`) or goes on
+/// past it, so it takes none of the run's other terminals away.
 #[must_use]
 pub fn open_point_leaf(leaf: &crate::execution::AdaptedLeaf) -> bool {
     leaf.halt == HaltClass::Indeterminate
