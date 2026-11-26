@@ -288,6 +288,7 @@ import KcoreSpec.ReverseIndex
 import KcoreSpec.ReverseSchema
 import KcoreSpec.ReverseGuarded
 import KcoreSpec.ReverseRuleGuard
+import KcoreSpec.ReverseSplit
 import KcoreSpec.ReverseEquations
 import KcoreSpec.TieRename
 import KcoreSpec.LibEvFn

@@ -1,4 +1,5 @@
 import KcoreSpec.TieRuleW2GuardedGen
+import KcoreSpec.SpecConv
 
 set_option autoImplicit false
 
@@ -81,5 +82,58 @@ theorem builtRuleItems_sound {c : Semantics} [OvlOK c] {it : Item}
   exact TieRuleW2G.rule_w2_builtG hI hcheck.1.2
     (hI _ (.inl (.inr (.inl ⟨_, List.mem_map_of_mem hr, rfl⟩))))
     hcheck.1.1 rfl (functionalGens_checked c) hcheck.2 e m (fun _ x hx => by contradiction)
+
+
+private theorem soleCompetitor {rule competitor : Spec.RuleAx} (hown : Spec.ownWhy? rule = none)
+    (hc : Spec.compAt rule competitor = .yes) (hr : Spec.compAt rule rule = .no) :
+    Spec.ruleState [competitor, rule] rule = .ok [competitor] := by
+  simp [Spec.ruleState, hown, hc, hr]
+
+/-- A smaller-priority competitor matching the whole sort with empty RHS passes the
+undefined-RHS reading's exclusion at every inhabited point. The same valuation fails
+the applied-blocks exclusion. Both tests include the current rule's full RHS ceil. -/
+theorem undefinedCompetitor_guard {c : Semantics} {M : Type} [Inhabited M]
+    {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) {s : Srt}
+    (hs : s < nRegSorts + c.sortNames.length) (e : Valuation M) (m : M)
+    (hm : (inhOf (trSort [] (srtOf c s))).interpret I e m) :
+    let S := srtOf c s
+    let rule : Spec.RuleAx := ⟨⟨2, "rules", ⟨[], .rewrites S (.top S) (.top S), [attr "owise"]⟩⟩,
+      S, .top S, .top S⟩
+    let competitor : Spec.RuleAx := ⟨⟨1, "rules", ⟨[], .rewrites S (.top S) (.bottom S), []⟩⟩,
+      S, .top S, .bottom S⟩
+    Spec.ruleState [competitor, rule] rule = .ok [competitor] ∧
+      ∃ u a, Spec.guardedLhs? .undefinedRhs rule [competitor] = some u ∧
+      Spec.guardedLhs? .appliedBlocks rule [competitor] = some a ∧
+      (tr ⟨[], []⟩ u).interpret I e m ∧ ¬ (tr ⟨[], []⟩ a).interpret I e m := by
+  let S := srtOf c s
+  let T := trSort [] S
+  let l := Kore.Pattern.top S
+  let u := Kore.Pattern.and S [l, .not S (.and S [l, .ceil S S (.bottom S)]), .ceil S S l]
+  let a := Kore.Pattern.and S [l, .not S l, .ceil S S l]
+  refine ⟨?_, u, a, rfl, rfl, ?_, ?_⟩
+  · apply soleCompetitor
+    · rfl
+    · unfold Spec.compAt
+      simp only [Spec.reaches, decide_true, Bool.true_or, Nat.reduceEqDiff, ↓reduceIte]
+      rfl
+    · rfl
+  · have hD := defOK hI
+    have hc := sat_sigItem hI sig_ceilDef
+    obtain ⟨σ, hσ, hsort⟩ := sortSing hI hs
+    have hd : ∀ b, T.interpret I e b ↔ b = σ := hσ
+    have top (b : M) : (sTop T).interpret I e b ↔ (inhOf T).interpret I e b := interp_sTop hD rfl b
+    have empty (b : M) : ¬ (sBot T).interpret I e b := by
+      rw [sBot, interp_sNot, top]
+      exact fun ⟨hn, hy⟩ => hn hy
+    have htu := (top m).mpr hm
+    have hceil := interp_sCeil hD hc hd hd hsort hsort (fun b h => (interp_inhOf_of hd).mp ((top b).mp h)) m
+    have hbot := interp_sCeil hD hc hd hd hsort hsort (fun b h => (empty b h).elim) m
+    change (sAnd (sTop T) (sAnd (sNot T (sAnd (sTop T) (sCeil T T (sBot T))))
+      (sCeil T T (sTop T)))).interpret I e m
+    simp only [interp_sAnd, interp_sNot, hbot, hceil]
+    exact ⟨htu, ⟨fun h => (h.2.1.elim fun b hb => empty b hb), hm⟩, ⟨m, htu⟩, (interp_inhOf_of hd).mp hm⟩
+  · change ¬ (sAnd (sTop T) (sAnd (sNot T (sTop T)) (sCeil T T (sTop T)))).interpret I e m
+    simp only [interp_sAnd, interp_sNot]
+    exact fun h => h.2.1.1 h.1
 
 end KCore.Reverse

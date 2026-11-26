@@ -69,21 +69,22 @@ def checkPattern (sig : TieIndex) (constructors : List KoreAML.P) (φ : KoreAML.
   signatureSchemaB φ || constructors.contains φ || certifyGIdx sig (kp φ)
 
 /-- Share the signature index and the certified finite images across all queried patterns. -/
-def checkOccurrences (k : Kore.Definition) (c : Semantics) (rows : List Occurrence) : KoreAML.P → Bool :=
-  checkPattern (index (kgroups [("signature", sigItems c)])) (constructorImages k c ++ pairedImages c rows)
+def prepareOccurrences (k : Kore.Definition) (c : Semantics) (rows : List Occurrence) : TieIndex × List KoreAML.P :=
+  (index (kgroups [("signature", sigItems c)]), constructorImages k c ++ pairedImages c rows)
 
 /-- A reverse certificate for a selected theory sentence, using the actual finite images
 of the text and its chosen readings. -/
 def certifies (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (_Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : KoreAML.P → Bool :=
-  checkOccurrences k c (finiteIndex Rs Cs k)
+  let (idx, images) := prepareOccurrences k c (finiteIndex Rs Cs k)
+  checkPattern idx images
 
 /-- Every certified sentence of the selected theory of a parsed, accepted text follows from Γ. -/
 theorem certifies_sound {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
     {Hs : List Spec.HookReadingId} {k : Kore.Definition} {d : Definition} {φ : KoreAML.P}
     (_hp : Parse.parse k = .ok d) (_ht : tieCheck Rs Cs k d.sem = true)
     (_hφ : theory Rs Cs Hs k φ) (hc : certifies Rs Cs Hs k d.sem φ = true) : Γ d.sem ⊧ φ := by
-  simp only [certifies, checkOccurrences, checkPattern, Bool.or_eq_true, List.contains_iff_mem, certifyGIdx_eq,
+  simp only [certifies, prepareOccurrences, checkPattern, Bool.or_eq_true, List.contains_iff_mem, certifyGIdx_eq,
     certifyG_kgroups, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hc
   rcases hc with (h | h) | h
   · exact signatureSchema_sound h

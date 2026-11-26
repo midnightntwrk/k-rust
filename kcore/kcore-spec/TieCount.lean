@@ -351,7 +351,8 @@ finite occurrences. Counts of parameterized generators use all-instance certific
 private def reverseJson (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     (Hs : List Spec.HookReadingId) (k : Kore.Definition) (c : Semantics) : Json := Id.run do
   let finite := Reverse.finiteIndex Rs Cs k
-  let check := Reverse.checkOccurrences k c finite
+  let (idx, images) := Reverse.prepareOccurrences k c finite
+  let check := Reverse.checkPattern idx images
   let schemas := Reverse.schemaIndex Rs Cs Hs k
   let fixed := schemas.filterMap fun
     | .fixed s φ => some (s, check φ)

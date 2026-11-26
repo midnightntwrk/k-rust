@@ -1,6 +1,7 @@
 import KcoreSpec.ReverseIndex
 import KcoreSpec.ReverseGuarded
 import KcoreSpec.ReverseRuleGuard
+import KcoreSpec.ReverseSplit
 
 set_option autoImplicit false
 
@@ -42,16 +43,8 @@ private def pairB (gs : List (Nat × GuardedImage)) (p : KoreAML.P) : Bool :=
     gs.any fun (key, g) => key == mask &&
       (Rename.renEqB g.pat p || g.covers t || excludedByText g.pat p || Rename.renLeB g.pat p)
 
-/-- Pair each emitted equation or rewrite in the selected theory with a full kernel consequence. -/
-def pairedImages (c : Semantics) (rows : List Occurrence) : List KoreAML.P :=
-  let gs := candidates (ruleSources c)
-  (rows.filter fun x => (x.origin.family == "equation" || x.origin.family == "rewrite") &&
-    pairB gs x.item.pat).map fun x => x.item.pat
-
-theorem pairedImages_sound {c : Semantics} {rows : List Occurrence} {φ : KoreAML.P}
-    (h : φ ∈ pairedImages c rows) : Γ c ⊧ φ := by
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
-  have hc := (Bool.and_eq_true_iff.mp (List.mem_filter.mp hx).2).2
+private theorem pairB_sound {c : Semantics} {p : KoreAML.P}
+    (hc : pairB (candidates (ruleSources c)) p = true) : Γ c ⊧ p := by
   simp only [pairB, Option.any_eq_true, List.any_eq_true, Prod.exists, Bool.and_eq_true,
     Bool.or_eq_true] at hc
   obtain ⟨t, ht, mask, g, hgs, _, hmatch⟩ := hc
@@ -68,5 +61,27 @@ theorem pairedImages_sound {c : Semantics} {rows : List Occurrence} {φ : KoreAM
     exact GuardedImage.covers_sound h (defOK hI) hg
   · exact excludedByText_sound h (defOK hI) hg
   · exact Rename.renLeB_sat h hg
+
+/-- Use a split only when its target is the actual emitted pattern. Its alternative
+clauses and empty last branch must each have an independent kernel certificate. -/
+private def splitB (c : Semantics) (check : KoreAML.P → Bool) (x : Occurrence) : Bool :=
+  (x.origin.instanceAx.bind (splitImage? c)).any fun b => b.target c == x.item.pat && b.checked c check
+
+/-- Pair each emitted equation or rewrite in the selected theory with a full kernel consequence. -/
+def pairedImages (c : Semantics) (rows : List Occurrence) : List KoreAML.P :=
+  let check := pairB (candidates (ruleSources c))
+  (rows.filter fun x => (x.origin.family == "equation" || x.origin.family == "rewrite") &&
+    (check x.item.pat || splitB c check x)).map fun x => x.item.pat
+
+theorem pairedImages_sound {c : Semantics} {rows : List Occurrence} {φ : KoreAML.P}
+    (h : φ ∈ pairedImages c rows) : Γ c ⊧ φ := by
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
+  rcases Bool.or_eq_true_iff.mp (Bool.and_eq_true_iff.mp (List.mem_filter.mp hx).2).2 with h | h
+  · exact pairB_sound h
+  · simp only [splitB, Option.any_eq_true] at h
+    obtain ⟨b, _, hb⟩ := h
+    obtain ⟨he, hc⟩ := Bool.and_eq_true_iff.mp hb
+    rw [← beq_iff_eq.mp he]
+    exact b.checked_sound hc fun _ hh => pairB_sound hh
 
 end KCore.Reverse
