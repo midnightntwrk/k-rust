@@ -1,6 +1,6 @@
 id = "t469-rangemap-element-choice-writings"
 kind = "text"
-subject = '''Three RANGEMAP points the prose leaves: r|-> (RANGEMAP.elementRng, function, injective, not total) at an empty or reversed range, here [3, 3) r|-> 1 and [5, 3) r|-> 1; choice(RangeMap) (RANGEMAP.choice, not total), whether its "key" is a range or a key in a range, which one at two or more, and its value at .RangeMap; and whether a contiguous split writing of one value, ([0, 1) r|-> 1) ([1, 2) r|-> 1), is the range map [0, 2) r|-> 1, which keys, size and find_range would tell apart. Keys are Int keys here.'''
+subject = '''RANGEMAP points the prose leaves: r|-> (RANGEMAP.elementRng, function, injective, not total) at an empty or reversed range, here [3, 3) r|-> 1 and [5, 3) r|-> 1, and what its attribute injective states; choice(RangeMap) (RANGEMAP.choice, not total), whether its "key" is a range or a key in a range, which one at two or more, and its value at .RangeMap; and whether a contiguous split writing of one value, ([0, 1) r|-> 1) ([1, 2) r|-> 1), is the range map [0, 2) r|-> 1, which keys, size and find_range would tell apart. Keys are Int keys here.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t355-rangemap-off-domain", "kk:t451-collection-member-order", "kk:t206-collection-order-choice", "kk:t467-rangemap-inclusion"]
 
 [text]
@@ -158,5 +158,5 @@ consequence = "A consumer keeps the written ranges of a concatenation, and two w
 [[reading]]
 name = "rest"
 statement = "The text does not choose: at an empty or reversed range r|-> gives some range map or none; the attribute injective states injectivity or nothing beyond function; choice gives at a range map with a binding a range or a key of it, the same at every occurrence, and at .RangeMap some KItem or none; and the split writing and the merged one are one range map or two, as each interpretation gives. The text holds of these only what holds under every choice."
-answer = "[3, 3) r|-> 1 is a range map or nothing; choice([0, 2) r|-> 1) is one of [0, 2), 0 and 1; choice(.RangeMap) a KItem or nothing; size(([0, 1) r|-> 1) ([1, 2) r|-> 1)) is 1 or 2, per interpretation."
+answer = "[3, 3) r|-> 1 is a range map or nothing, and [3, 3) r|-> 1 and [5, 5) r|-> 1 may share a value only where injective states nothing; choice([0, 2) r|-> 1) is one of [0, 2), 0 and 1; choice(.RangeMap) a KItem or nothing; size(([0, 1) r|-> 1) ([1, 2) r|-> 1)) is 1 or 2, per interpretation."
 consequence = "A consumer may rely only on what (1), (2) and kk:t467-rangemap-inclusion state; an element of an empty or reversed range, a value of choice, and whether merged and split writings are one range map are one interpretation's."
