@@ -115,7 +115,7 @@ def allKeys : List Key :=
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
-   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder]
+   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder, .conv .oneCellCollection, .conv .cellCollectionApart]
 
 def Key.key : Key → String
   | .spec R => R.key

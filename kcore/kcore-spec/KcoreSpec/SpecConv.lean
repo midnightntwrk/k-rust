@@ -1234,7 +1234,49 @@ theorem specFull_functionBound {k : Kore.Definition} {d : SymDecl}
     specFull k (readingItem k "kk:t244-eq-many-valued-no-functional" (functionBoundAxiom d)).pat :=
   .inr (.inr (.inr (.inr ⟨_, List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, hf⟩, rfl⟩, rfl⟩)))
 
-/-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four;
+/-- The singleton reading at a Set instance, and at a Map instance constructor
+whose first field is the key (kk:t260-cell-collection-subsort). -/
+def cellSetAx (n e : String) (C Y : Kore.KSort) : Kore.Axiom :=
+  let x := ev "X" C
+  eqAx Y (injApp n C Y x) (app0 e [x])
+
+def cellMapAx (n e f : String) (C Y K : Kore.KSort) (rest : List Kore.KSort) : Kore.Axiom :=
+  let x := app0 f (argVars "X" (K :: rest))
+  eqAx Y (injApp n C Y x) (app0 e [ev "X0" K, x])
+
+def cellMapHead (C K : Kore.KSort) (d : SymDecl) : Bool :=
+  d.params.isEmpty && decide (d.result = C) && decide (d.args.head? = some K) &&
+    d.attrs.any (fun a => a.head.ident.name == "cell" && a.sorts.isEmpty && a.args.isEmpty)
+
+/-- Read the edge and the element signature from the text. The numbered
+admission check uses these same declarations. -/
+def cellPairAxioms (k : Kore.Definition) (apart : Bool) (n : String) (C Y : Kore.KSort) : List Kore.Axiom :=
+  match Y with
+  | .ctor sy [] => Id.run do
+    let name := sy.ident.name
+    let some e := elementSym? k name | return []
+    let args := cellElementSorts k Y
+    match sortHook? k name with
+    | some "SET.Set" =>
+      if args.any (fun ss => decide (ss = [C])) then
+        return [if apart then injApartAx n C Y kItemSort else cellSetAx n e C Y]
+      return []
+    | some "MAP.Map" =>
+      return args.flatMap fun
+        | [K,V] => if V = C then
+            if apart then [injApartAx n C Y kItemSort] else
+              ((symDecls k).filter (cellMapHead C K)).map fun d => cellMapAx n e d.name C Y K d.args.tail
+          else []
+        | _ => []
+    | _ => return []
+  | _ => []
+
+def cellSubsortAxioms (k : Kore.Definition) (apart : Bool) : List Kore.Axiom :=
+  match injName? k with
+  | none => []
+  | some n => (subsortPairs k).flatMap fun (C,Y) => cellPairAxioms k apart n C Y
+
+/-- The conventions' readings. Alternatives: the two cell-subsort readings; the two t03 readings; t400's two; t407's four;
 kk:t214-eq-nonexec-owise's two. -/
 inductive ConvReading where
   | appliedRuleBlocks
@@ -1247,6 +1289,8 @@ inductive ConvReading where
   | overloadAsWritten
   | eqNonExecInOrder
   | eqNonExecOutsideOrder
+  | oneCellCollection
+  | cellCollectionApart
   deriving Repr, DecidableEq
 
 def ConvReading.key : ConvReading → String
@@ -1260,6 +1304,8 @@ def ConvReading.key : ConvReading → String
   | .overloadAsWritten => "kk:t407-overload-uncovered#as-written"
   | .eqNonExecInOrder => "kk:t214-eq-nonexec-owise#in-order"
   | .eqNonExecOutsideOrder => "kk:t214-eq-nonexec-owise#outside-order"
+  | .oneCellCollection => "kk:t260-cell-collection-subsort#one-cell-collection"
+  | .cellCollectionApart => "kk:t260-cell-collection-subsort#apart"
 
 /-- The sentences each conventions' reading states. t407's readings state none: its `[ruling.kore]`
 gives no KORE sentence for distinctness at uncovered arguments (Γ's `distUncItem` rests on
@@ -1272,6 +1318,8 @@ def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.
   | .overloadEqual | .overloadEqualCoveredOnly | .overloadDistinct | .overloadAsWritten => []
   | .eqNonExecInOrder => eqReading k true
   | .eqNonExecOutsideOrder => eqReading k false
+  | .oneCellCollection => (cellSubsortAxioms k false).map (0, ·)
+  | .cellCollectionApart => (cellSubsortAxioms k true).map (0, ·)
 
 def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
   (convReadingAxioms k C).map fun (i, ax) => axiomItem k ⟨i, C.key, ax⟩

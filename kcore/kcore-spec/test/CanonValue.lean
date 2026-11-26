@@ -50,6 +50,14 @@ private def written (map : Bool) : Kore.Definition := Id.run do
 #guard !admit (written true) m (ms ++ ms)
 #guard !admit (written true) { m with userSubsorts := (K,C) :: m.userSubsorts } ms
 
+-- Compare the emitted sentences to the two written-row schemas.
+#guard (Spec.convReadingAxioms (written false) .oneCellCollection) ==
+  [(0, Spec.cellSetAx "inj" "entry" (srtOf s C) (srtOf s Y))]
+#guard (Spec.convReadingAxioms (written true) .oneCellCollection) ==
+  [(0, Spec.cellMapAx "inj" "entry" "cell" (srtOf m C) (srtOf m Y) (srtOf m K) [])]
+#guard [true,false].all fun map => (Spec.convReadingAxioms (written map) .cellCollectionApart) ==
+  [(0, Spec.injApartAx "inj" (srtOf (fixture map) C) (srtOf (fixture map) Y) Spec.kItemSort)]
+
 private def mx := GroundTerm.map Y [(k₀,x)]
 private def sx := GroundTerm.set Y [x]
 
