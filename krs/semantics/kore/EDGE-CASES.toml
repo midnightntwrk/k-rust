@@ -471,7 +471,7 @@ subject = "Float2String(Float, format) (STRING.floatFormat, not total), stated b
 found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its floatFormat point, and a8's stated-by-reference ruling"
 ruling = "kk:t472-floatformat-mpfr-precision"
 reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.floatFormat is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining FLOAT and STRING.floatFormat (native/HOOK-PLAN.md 6.2, E4), until which every control here answers open in strict mode; once the cross-version check of the MPFR passages is done, a native control at Float2String(85.0, \"%.0RNe\") ending in \"8e+1\" under every reading, one at Float2String(1.5, \"%Re\") counting 16 digits after the point under own-precision, and, once N1570's edition check is done too, one at Float2String(Infinity, \"%Re\") ending in \"inf\". No control is filled from what an implementation prints."
+trigger = "Native kore.k gaining FLOAT and STRING.floatFormat (native/HOOK-PLAN.md 6.2, E4), until which every control here answers open in strict mode; once the cross-version check of the MPFR passages is done, a native control at Float2String(85.0, \"%.0RNe\") ending in \"8e+1\" under every reading only once a8 rules the exponent's digit count (t472 (5)(d)) the instance's way, one at Float2String(1.5, \"%Re\") counting 16 digits after the point under own-precision, and, once N1570's edition check is done too, one at Float2String(Infinity, \"%Re\") ending in \"inf\". No control is filled from what an implementation prints."
 
 [[edge]]
 id = "t453-k-kitem-sort-hooks"
