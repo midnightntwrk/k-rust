@@ -3397,7 +3397,25 @@ pub(crate) fn k_sequence_item(term: &Term) -> Option<&Term> {
     Some(item)
 }
 
+/// The element a one-item K sequence `kseq(item, dotk)` holds: the injected term where `item`
+/// is an injection into `KItem`, else `item` itself, a term of sort `KItem`; `None` for any
+/// other term. Two one-item sequences are equal exactly when their elements are: `kseq` is a
+/// free constructor and injections are injective.
+pub(crate) fn k_sequence_element(term: &Term) -> Option<&Term> {
+    let item = k_sequence_head(term)?;
+    match item.kind() {
+        TermKind::Injection { term: element, .. } => Some(element),
+        _ if item.sort().is_builtin(BuiltinSort::KItem) => Some(item),
+        _ => None,
+    }
+}
+
 fn k_sequence_injection(term: &Term) -> Option<&Term> {
+    k_sequence_head(term).filter(|item| matches!(item.kind(), TermKind::Injection { .. }))
+}
+
+/// The item of a one-item K sequence `kseq(item, dotk)`.
+fn k_sequence_head(term: &Term) -> Option<&Term> {
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
@@ -3405,9 +3423,6 @@ fn k_sequence_injection(term: &Term) -> Option<&Term> {
         return None;
     };
     let [first, tail] = arguments.as_slice() else {
-        return None;
-    };
-    let TermKind::Injection { .. } = first.kind() else {
         return None;
     };
     let TermKind::Application {
