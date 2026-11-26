@@ -1,0 +1,161 @@
+id = "t446-cell-collection-nojunk-erratum"
+kind = "text"
+subject = "The no-junk sentence a compiler writes at the sort Y of a cell collection of type Set or Map, \\or{Y}(\\exists{Y}(c:C, inj{C,Y}(c)), \\bottom{Y}()) with C the sort of the collection's instance cell, as for the collection this declaration makes (multiplicity=\"*\", type=\"Map\"): whether K's text states that every element of Y is the injection of one instance, and the sentence's exact form as a compiler erratum."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t261-cell-nojunk-finite", "kk:t399-inj-coherence-convention", "kk:t241-kitem-nojunk-sort-left-out"]
+
+[text]
+declaration = { source = "tutorial", locator = "k-distribution/k-tutorial/1_basic/17_cell_multiplicity/README.md:111-116 (K 7.1.337)", quote = '''configuration <threads> <thread multiplicity="*" type="Map"> <id> 0 </id> <k> $PGM:K </k> </thread> </threads>''' }
+kompile = "not-run"
+frontend = "differs"
+frontend_difference = "kompile 7.1.337 writes, for the sort Y of every Set or Map cell collection, the constructor-attributed sentence \\or{Y}(\\exists{Y}(c:C, inj{C,Y}(c)), \\bottom{Y}()), C the instance cell's sort: that every element of Y is the injection of one instance. K's text does not state it ([ruling]); it is the compiler erratum ruled in [ruling.kore] (1), observed at the seven texts of [ruling.kore] (2)."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''K's text does not state that every element of the sort of a Set or Map cell collection is the injection of one instance. It states what the elements of that sort are: the finite collections of instances, finite sets of instances for a Set collection and finite maps from key cells to instances for a Map collection, the collection of no instance among them, all built from the unit, the element and the concatenation. It names no injection of a cell among the generators of the sort and states no value of one. So the one-step no-junk sentence \or{Y}(\exists{Y}(c:C, inj{C,Y}(c)), \bottom{Y}()) that a compiler writes at that sort is a sentence K's text does not state: a compiler erratum, ruled by its exact form in [ruling.kore]. Where K's text gives the instance sort C finitely many elements, as at kk:t261-cell-nojunk-finite, it also makes the sentence false. Elsewhere the erratum rests on its not being stated alone.'''
+reason = '''
+(1) What K's text states of the collection. A cell of multiplicity="*" may appear any number of times (user_manual.md:1036-1038), and .Bag is the empty cell collection (1091-1092). A Set cell collection behaves as the Set sort at a sort of its own, and a Map cell collection is a Map keyed on its first sub-cell (1_basic/17_cell_multiplicity/README.md:87-92). kk:t405-hook-attribute A and D rule what follows at the collection's sort Y. The unit is the collection of no instance. The element is the collection of one instance (Set), or the binding of the key cell's content to the instance (Map). Every element of Y is a finite collection so built, given by its instances and not their order: a finite set of instances, or a finite map from key cells to instances (its [ruling] D and [ruling.kore] (5); kk:t34-collection-values [ruling.kore] (3) at Y, by its [ruling.kore] (4)). The set and the map with zero elements exist (domains.md:726, 245). So Y holds the empty collection, and it is a different element from every collection that holds an instance (kk:t34-collection-values [ruling.kore] (2)(c), at Y).
+(2) The no junk K's text states at Y. kk:t34-collection-values [ruling.kore] (2)(a), stated at Y by its (4) and kk:t405-hook-attribute [ruling.kore] (5), is a least fixed point. Every element of Y is reached from the unit by adding one instance (one binding) at a time. Its generators are Y's unit, element and concatenation, the symbols hooked SET.unit, SET.element and SET.concat (MAP's at a Map collection). That is the no junk K's text states at Y. It names no injection.
+(3) What K's text states of inj{C,Y}. No sentence of K's text that this entry read states that every element of Y is inj{C,Y}(c) for some instance c. None gives inj{C,Y}(c) as the unit, the element or any other collection, or relates the injection to those symbols. The written text does not relate them either: at kk:t261-cell-nojunk-finite, the subsort sentence and the no-junk sentence are the only sentences that apply inj{XCell, XCellSet} (its [ruling.kore]).
+  - Read: the manual's Collection Cells section (user_manual.md:1029-1135); the tutorial's lesson 1.17 whole, lesson 1.11's subsort production (11_casts/README.md:164-170) and lesson 1.15's cell sorts (15_configurations/README.md:217-229); and domains.md's Set and Map sentences as kk:t34-collection-values and kk:t405-hook-attribute cite them.
+  - Read: kore-syntax.md:78-331, its syntax, attributes and validity conditions. It gives attributes as hints (223-228), and no sentence of it gives a sort a no junk.
+  - Read: introduction-to-matching-logic.tex:1002-1009, which says what a no-junk pattern states, not that a sort of a text has one.
+  - Read whole: kk:t405-hook-attribute, kk:t34-collection-values, kk:t39-cell-collection-map, kk:t261-cell-nojunk-finite, kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct, kk:t241-kitem-nojunk-sort-left-out, kk:t232-sort-above-k, kk:t192-sort-no-constructor, kk:t396-ctor-attribute-alone and kk:t100-ctor-unit.
+  - Read in part: kk:t298-inj-triangle-chains (its [ruling] and reason (1)-(5)), kk:t228-ctor-distinct (its [ruling] and reason), kk:t351-unbound-empty-sort (its [ruling] and reason) and kk:t413-inj-no-subsort-pair (its [ruling]).
+  - None of these states a no junk of a sort from its subsorts. kk:t232-sort-above-k and kk:t241-kitem-nojunk-sort-left-out say what a written no-junk axiom over injections states. Neither rules that K's text states it.
+  - Not read: kore-syntax.md:1-77, its lexical rules; the rest of the manual and of domains.md; the other lessons of the tutorial; the pl-tutorial; and the other entries that mention no junk (kk:t104-kseq-attributes, kk:t194-registry-symbol-name, kk:t321-req-genless, kk:t324-req-genless-rule, kk:t332-ovl-fun-lhs-int, kk:t353-unbound-empty-owise, kk:t357-endianness-extended, kk:t406-ctor-algebraic-attribute, kk:t407-overload-uncovered, kk:t408-syntactic-list, kk:t423-unstated-fact-conditional-end, kk:t439-kompiled-start and kk:t440-hookless-token-dv).
+(4) So the sentence is one K's text does not state, and it is not the no junk K's text states at Y (2). It covers Y by a generator that account does not name, the injection of C. It omits the unit, which that account holds. A compiler that writes it writes a sentence the K text does not state: an erratum (NORTH-STAR, Compiler errata, draft-personal/k-semantics-core-2026-11/NORTH-STAR.md:38, 44). Its form and scope are read from the written text alone ([ruling.kore] (1)). That is the sentence's shape, the sort's hook attribute, the written cell declarations that kk:t405-hook-attribute [ruling.kore] (5)'s test reads, and the injection's key sortInjection{}().
+(5) Where K's text also makes it false. At kk:t261-cell-nojunk-finite the instance sort XCell has at most two elements and Y at least three. That entry rules the no-junk sentence false there under every reading that keeps the subsort sentence, and the text as written has no model. The counting of its reasons (2)-(5) carries to any text where K's text gives C finitely many elements, n say. Y then holds the empty collection and at least n one-instance collections, all distinct (1), and no function from n elements is onto n + 1. Where C has infinitely many elements, as where an instance holds an Int, the finite collections over C can be put in one-to-one correspondence with C. Counting refutes nothing there, and K's text refutes the sentence only with a sentence that makes inj{C,Y}(c) a collection holding an instance, never the empty one. By (3) none states that. So at such a text the erratum rests on (4) alone.
+(6) What this does not sweep in. The ground of (4) is not that every no-junk sentence K's text does not spell out is an erratum. At Y, K's text states what the elements are, by the hook ((1), (2)), and the written sentence is not that account. At a sort whose elements K's text gives by the productions of the sort, the written no junk is over those productions. Examples are a constructor sort's constructors (kk:t261-cell-nojunk-finite (2) uses Cmd's), a cell sort's one constructor, the cell (15_configurations/README.md:223-225), and KItem's injections from the sorts below it (kk:t241-kitem-nojunk-sort-left-out). No account of K's text gives such a sort other elements. This entry rules none of those sentences. What the attribute constructor states is kk:t396-ctor-attribute-alone's open point.
+(7) The other side, weighed. kk:t241-kitem-nojunk-sort-left-out does not take a written no-junk sentence of KItem as an erratum, though K's text makes it false at the injected elements of a sort left out. It gives two reasons. Its form test would have to read sort facts the written text does not carry. And the text's own theory, its written sentences with the conventions, has models of the sentence. Here the first reason does not hold: the form and its scope are written keys (4). The second holds at the texts of (5) where C is infinite. With the conventions of kk:t405-hook-attribute and kk:t399-inj-coherence-convention, those texts have models of the sentence, with an inj{C,Y} onto Y that K's text gives no such meaning. The catalogue's definition of an erratum is a sentence the compiler writes that K's text does not state (NORTH-STAR:44), not a sentence the text's own theory refutes. kk:t35-set-concat-overlap and kk:t100-ctor-unit are errata that the conventions also refute, and this one is refuted only where C is finite. This is the step most open to reversal. If an erratum must also be false in the text's own theory, this entry's form holds only where C is finite. That is a condition no written key carries, so the form would have to change, and at the other texts the sentence would stay in the theory.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1036-1038 (K 7.1.337)"
+quote = '''`multiplicity` can take on values `*` and `?`. Declaring `multiplicity="*"` indicates that the cell may appear any number of times in a runtime configuration.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1091-1092 (K 7.1.337)"
+quote = '''Also note that we use `.Bag` to indicate the empty cell collection in all cases.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/17_cell_multiplicity/README.md:87-92 (K 7.1.337)"
+quote = '''All cell collections are required to have the `type` attribute set to either
+`Set` or `Map`. A `Set` cell collection is represented as a set and behaves
+internally the same as the `Set` sort, although it actually declares a new
+sort. A `Map` cell collection is represented as a `Map` in which the first
+subcell of the cell collection is the key and the remaining cells are the
+value.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:726 (K 7.1.337)"
+quote = '''The set with zero elements is represented by `.Set`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:245 (K 7.1.337)"
+quote = "The map with zero elements is represented by `.Map`."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:164-170 (K 7.1.337)"
+quote = '''Remember from above that such a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/15_configurations/README.md:223-225 (K 7.1.337)"
+quote = '''for each cell you specify in a configuration declaration, a unique sort is assigned for that cell with a single constructor (the cell itself).'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1002-1009 (K 7.1.337)"
+quote = '''\item[No junk:] We require that $A$ contain, or entail, the following pattern $$ \bigvee_{i=1}^n \exists x_i^1:s_i^1\dots\exists x_i^{m_i}:s_i^{m_i}\ .\ c_i(x_i^1,\dots,x_i^{m_i}) $$ This states that any element of sort $s$ is in the image of at least one of the constructors.'''
+
+[ruling.kore]
+statement = '''(1) The form. An axiom axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}()). The \or has exactly these two operands: one \exists over an element variable V of sort C, whose body is inj{C, Y} applied to V and nothing else, and \bottom{Y}(). The axiom has no sort parameter and nothing around the \or. It is matched up to renaming V. The conditions:
+  - inj is the symbol declared with sortInjection{}() (prelude.kore:50);
+  - Y is declared with hook{}("SET.Set") or hook{}("MAP.Map") and is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test;
+  - C is that test's instance sort: the argument sort of Y's element{}() symbol for SET.Set, its second argument sort for MAP.Map, the result sort of a symbol declared with cell{}().
+The axiom's own attributes, constructor{}() among them, are not part of the match: the sentence is the form. Every implementation drops a sentence of this form by this entry's id, citing kk:t405-hook-attribute for the scope, and never silently. It drops it whoever wrote the text, which a reader of a KORE text cannot know. The pins below are evidence of where the sentence occurs, not a condition of the exclusion.
+(2) Instances. kompile 7.1.337 writes the form at the seven texts of the catalogue that declare a Set or Map cell collection. These are the seven kore.txt files of the catalogue that declare a sort with hook{}("SET.Set") or hook{}("MAP.Map"), and no hand-written KORE text of it declares one. Each locator is a kore.txt line, with the //@ sentence number of SCHEMA.md section 1 beside it:
+  - Set: t261-cell-nojunk-finite/kore.txt:204 (//@ 271; C = XCell, which holds a Cmd of two values), t260-cell-collection-subsort/kore.txt:240 (//@ 332; XCell holds an Int), t231-generated-symbol-definition/kore.txt:336 (//@ 380; TCell, whose <v> holds an Int) and c131-set-overlap-library-and-cell/kore.txt:322 (//@ 373; XCell holds an Int).
+  - Map: t39-cell-collection-map/kore.txt:292 (//@ 343), c35-cell-map/kore.txt:374 (//@ 392) and c36-cell-key-twice/kore.txt:384 (//@ 397). At each, C = AcctCell, whose <bal> holds an Int.
+  Only t261's C is finite, so the falsity of the reason's (5) holds there. At the other six the ground is (4) of the reason alone.
+(3) What the exclusion changes. These are consequences, stated so that a reader knows what the exclusion moves. None is a ground of this entry.
+  - The open point of kk:t260-cell-collection-subsort: under its reading one-cell-collection, inj{C,Y}(c) is the one-instance collection, and the sentence is false at the empty collection in every instance. That entry's (4) records it as the one sentence the reading makes false. With the sentence excluded, the reading meets no contradiction from it.
+  - Under that entry's reading apart the text still has no model. The subsort sentence C < Y and the coherence instance at C < Y < KItem (kk:t399-inj-coherence-convention) make inj{C,KItem}(c) a collection's injection into KItem, which apart denies.
+  - The exclusion takes out this sentence only. The three subsort sentences C < Y, C < KItem and Y < KItem, and kk:t399-inj-coherence-convention's triangle and injectivity at them, stay in every theory. Y's own no junk is kk:t34-collection-values [ruling.kore] (2)(a) at Y, a convention of kk:t405-hook-attribute [ruling.kore] (5), and the exclusion does not touch it.
+  - The exclusion is a mutation, and some case must kill it: reading the sentence has to change a case's end. It changes one without any reading of kk:t260-cell-collection-subsort only where C is finite. There the text with the sentence has no model, while without it the end is the text's own. Elsewhere it changes one only under a reading that makes inj{C,Y}(c) a collection holding an instance. No case of the catalogue has a finite instance sort today; kk:t261-cell-nojunk-finite, which has one, is a text entry.
+  - The sentence is a finding about the compiler, for the owner to report upstream.
+(4) Not this erratum.
+  - The no-junk sentence of an optional cell's sort, which has the absent cell as its other disjunct (\or{SortXCellOpt{}}(LblnoXCell{}(), \exists ... inj{SortXCell{}, SortXCellOpt{}} ...), t260-cell-collection-subsort/kore.txt:236 has its TCellOpt form). Its sort carries no collection hook.
+  - A List cell collection, which kk:t405-hook-attribute leaves to kk:t207-hook-result-sort.
+  - A sentence at Y with any further disjunct, such as the unit. It is not of the form and stays in the theory with what it states.
+  - A sentence of the same meaning in another form (a hand-written \forall, or \implies). It stays in the theory, and the text then has no model where (5) of the reason makes the sentence false. The form is exact so that every implementation excludes one sentence by name.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t261-cell-nojunk-finite/kore.txt:204 (K 7.1.337)"
+quote = '''axiom{} \or{SortXCellSet{}} (\exists{SortXCellSet{}} (Val:SortXCell{}, inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \bottom{SortXCellSet{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t261-cell-nojunk-finite/kore.txt:36 (K 7.1.337)"
+quote = '''hooked-symbol LblXCellSetItem{}(SortXCell{}) : SortXCellSet{} [function{}(), hook{}("SET.element")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t260-cell-collection-subsort/kore.txt:240 (K 7.1.337)"
+quote = '''axiom{} \or{SortXCellSet{}} (\exists{SortXCellSet{}} (Val:SortXCell{}, inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \bottom{SortXCellSet{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t231-generated-symbol-definition/kore.txt:336 (K 7.1.337)"
+quote = '''axiom{} \or{SortTCellSet{}} (\exists{SortTCellSet{}} (Val:SortTCell{}, inj{SortTCell{}, SortTCellSet{}} (Val:SortTCell{})), \bottom{SortTCellSet{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../../cases/c131-set-overlap-library-and-cell/kore.txt:322 (K 7.1.337)"
+quote = '''axiom{} \or{SortXCellSet{}} (\exists{SortXCellSet{}} (Val:SortXCell{}, inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \bottom{SortXCellSet{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t39-cell-collection-map/kore.txt:292 (K 7.1.337)"
+quote = '''axiom{} \or{SortAcctCellMap{}} (\exists{SortAcctCellMap{}} (Val:SortAcctCell{}, inj{SortAcctCell{}, SortAcctCellMap{}} (Val:SortAcctCell{})), \bottom{SortAcctCellMap{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t39-cell-collection-map/kore.txt:44 (K 7.1.337)"
+quote = '''hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{} [function{}(), hook{}("MAP.element")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../../cases/c35-cell-map/kore.txt:374 (K 7.1.337)"
+quote = '''axiom{} \or{SortAcctCellMap{}} (\exists{SortAcctCellMap{}} (Val:SortAcctCell{}, inj{SortAcctCell{}, SortAcctCellMap{}} (Val:SortAcctCell{})), \bottom{SortAcctCellMap{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../../cases/c36-cell-key-twice/kore.txt:384 (K 7.1.337)"
+quote = '''axiom{} \or{SortAcctCellMap{}} (\exists{SortAcctCellMap{}} (Val:SortAcctCell{}, inj{SortAcctCell{}, SortAcctCellMap{}} (Val:SortAcctCell{})), \bottom{SortAcctCellMap{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t260-cell-collection-subsort/kore.txt:236 (K 7.1.337)"
+quote = '''axiom{} \or{SortTCellOpt{}} (LblnoTCell{}(), \exists{SortTCellOpt{}} (Val:SortTCell{}, inj{SortTCell{}, SortTCellOpt{}} (Val:SortTCell{})), \bottom{SortTCellOpt{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:50 (K 7.1.337)"
+quote = "symbol inj{From, To}(From) : To [sortInjection{}()]"
+
+[[note]]
+implementation = "kcore"
+text = "Raised as KCore L52 (draft-personal/kcore-reset-2026-11-24/lanes/L52-out/t260-texts.md). KCore found that the seven no-junk bodies are exactly the one-step form, and that with them each text ends nomodel under both readings of kk:t260-cell-collection-subsort. KCore reads the subsort and no-junk sentences of a cell collection unread (RefusalReason.cellCollectionInjection, unsupported, KcoreSpec/RefusalKind.lean:90-93). The registry row cell-below-its-collection (kcore/open-points.toml:125-130) is undecided, leaning one-cell-collection. With this erratum the reader may drop the no-junk sentence by this entry's id, and the subsort sentence stays kk:t260-cell-collection-subsort's point (KCore L15)."

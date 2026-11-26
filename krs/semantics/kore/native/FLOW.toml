@@ -18,10 +18,14 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 [corpus]
 root = ".."
 
-# Declared ends (kore.k, "declared ends"): a run ends where the answer cell holds an answer.
-# done(_), open(_) and nomodel(_) have finished: an open answer is a named silence of the
-# catalogue, a nomodel answer an inconsistency a settled entry rules; coverage and no refusal. refused(_) and unsupported(_) are refused, told apart by the reason, the entry's
-# id or the ticket's name, a String, which a refusal compares by.
+# Declared ends (kore.k, "declared ends"): a run ends where the answer cell holds an answer, and
+# each answer kind of the L0 vocabulary has one end (README.md, "The interface", (e)).
+# - answerFinished: done(_), open(_) and nomodel(_). An open answer is a named silence of the
+#   catalogue, a nomodel answer an inconsistency a settled entry rules; coverage, no refusal.
+# - answerRefused: refused(_), a text a catalogue entry rules invalid; a ruled refusal, coverage.
+# - answerUnsupported: unsupported(_), a construct kore.k does not read yet; open, never coverage.
+# The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
+# answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
 [[end]]
 class = "finished"
 function = "answerFinished"
@@ -29,6 +33,11 @@ function = "answerFinished"
 [[end]]
 class = "refused"
 function = "answerRefused"
+reason = "answerReason"
+
+[[end]]
+class = "refused"
+function = "answerUnsupported"
 reason = "answerReason"
 
 # kore.k's runs are deterministic and short: a few hundred steps on texts under 1 KB.

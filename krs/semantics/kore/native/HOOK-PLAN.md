@@ -359,7 +359,7 @@ The plan takes the ticket first, then the import, family by family, once E4 is a
 **(b) Classes and entries.** All three families are stated-pure.
 - **BYTES (26).**
   - Rulings by entry: t177 for what a valid index is (which update, get, substr, replaceAt and memset use); t178 for replaceAt; t179 for memset; t180 for int2bytes; t181 for padLeft and padRight; t357 for bytes2int's endianness.
-  - t444, the unsigned negative of Int2BytesNoLen (a K-rule function, not a hook), is on a lane, not on main.
+  - t444 rules the unsigned negative of Int2BytesNoLen (a K-rule function, not a hook); t445 leaves bytes2int at `.Bytes` open (readings zero and rest); t180 is settled at a negative length.
   - Gaps (G10): encodeBytes and decodeBytes at an unknown encoding or invalid input (2012-2016); bytes2string and string2bytes, whose character-to-byte mapping is not stated (2089-2096); bytes2hex's letter case; the MInt variants, through G8. The *MInt variants need MINT.
 - **FLOAT (39 + rat2float).** t140-t147, t90, t247, t290, t296, t442 and t141. The per-hook map to those entries is left to the FLOAT slice. Float2Int(NaN) is t296's unnamed value.
 - **MINT (40).**

@@ -1,18 +1,28 @@
 id = "t180-int2bytes-length"
 kind = "text"
-subject = "Int2Bytes(length, I, E) at length 0, at a positive length, and at a negative length: here Int2Bytes(0, 5, BE), Int2Bytes(2, -1, BE), Int2Bytes(-1, 5, BE)."
+subject = "Int2Bytes(length, I, E) at length 0, at a positive length, and at a negative length: here Int2Bytes(0, 5, BE), Int2Bytes(2, -1, BE), Int2Bytes(-1, 5, BE). The prose compares the length, a count of bytes, with the index of a bit; at a negative length no sentence describes the value of the total symbol."
 retro = ["BY4"]
-rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
+rests_on = ["kk:t14-total-no-equation", "kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2083 (K 7.1.337)", quote = "syntax Bytes ::= Int2Bytes(length: Int, Int, Endianness) [function, total, hook(BYTES.int2bytes)]" }
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.int2bytes"]
+statement = '''At a length of at least 0, Int2Bytes(length, I, E) is the length low-order bytes of I in two's complement, in byte order E: .Bytes at length 0 whatever I is, so Int2Bytes(0, 5, BE) = .Bytes, Int2Bytes(2, -1, BE) = b"\xff\xff", Int2Bytes(1, 256, BE) = b"\x00" and Int2Bytes(1, 2, BE) = b"\x02". The prose's comparison of a length in bytes with a bit index (domains.md:2067-2070) is a slip; these values follow from its evident sense. At a negative length Int2Bytes, being total, has exactly one value, and no sentence describes it: Int2Bytes(-1, 5, BE) and Int2Bytes(-1, 0, BE) are each one Bytes the text does not name. The reading under which they have none is rejected.'''
+points = [
+  { at = "Int2Bytes(0, 5, BE)", value = ".Bytes" },
+  { at = "Int2Bytes(2, -1, BE), Int2Bytes(1, 256, BE), Int2Bytes(1, 2, BE)", value = 'b"\xff\xff", b"\x00", b"\x02"' },
+  { at = "Int2Bytes(-1, 5, BE), Int2Bytes(-1, 0, BE)", value = "unstated" },
+]
 reason = '''
-What is stated, under both readings. The length of the result in bytes is the one specified; a longer length pads with 0 bits for a positive number and 1 bits for a negative one, a shorter one truncates the most significant bits, in the specified byte order (domains.md:2065-2072): that is the length low-order bytes of I in two's complement, so Int2Bytes(2, -1, BE) = b"\xff\xff" and Int2Bytes(1, 256, BE) = b"\x00". At length 0 the result has length zero, which is .Bytes (2030), whatever I is: Int2Bytes(0, 5, BE) = .Bytes. Int2Bytes is total (2083; user_manual.md:546-548): it has exactly one value at every argument, a negative length included, and the reading under which it has none there is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B).
-Where the readings part: a negative length. No Bytes has a negative length and no sentence describes the result; the symbol is total, so a value exists and is not given. No equation of the library reaches it either, though the operation's text includes the library's own sentences (kk:t405-hook-attribute A, reason (4)): the equations of module BYTES (2250-2259) are of the second variant; the first gives .Bytes (2250-2251), and each of the other four gives this one a length of at least 1 (2252-2259), since log2Int is at least 0 wherever it has a value (1298-1300) and ~Int I is at least 1 at I < -1 (1227).'''
+(1) What is stated of the symbol. In the first variant the length of the resulting Bytes in bytes is the one specified (domains.md:2065-2067). Where the length is greater than the highest set bit in the magnitude of the integer, the result is padded with 0 bits for a positive number and 1 bits for a negative one; where it is less, the most-significant bits are truncated; the byte order is the one specified (2067-2072). Int2Bytes is total (2083; user_manual.md:546-551): it has exactly one value at every argument, a negative length included, and the reading under which it has none there is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B).
+(2) The slip. The two conditions compare the length, a count of bytes, with the highest set bit in the magnitude of the integer, the index of a bit. Read by their letter, neither holds where the length equals that index, as at Int2Bytes(1, 2, BE) (2 is binary 10, its highest set bit at index 1), and the letter calls for truncating 255 to one byte, which holds all eight of its bits. This is a slip of the prose, as 2148's "values for index and N" is at kk:t178-replaceat-end-bound. The evident sense compares the bits the specified length holds with the bits the integer needs: where it holds more, the result is padded, with 0 bits for a positive number and 1 bits for a negative one; where it holds fewer, the most-significant bits are truncated; where it holds exactly as many, the result is the integer's own bits. Wherever the threshold falls, padding so and truncating so give the same bytes, the length low-order bytes of I in two's complement, in the byte order given. At I = 0, which is neither positive nor negative, those bytes are all 0. So the value is stated at every length of at least 0: Int2Bytes(2, -1, BE) = b"\xff\xff", Int2Bytes(1, 256, BE) = b"\x00", Int2Bytes(1, 2, BE) = b"\x02". At length 0 the result has length zero, which is .Bytes (2030), whatever I is: Int2Bytes(0, 5, BE) = .Bytes.
+(3) A negative length. No Bytes has a negative length, so the length sentence holds of no Bytes there. For I other than 0 the truncation condition holds, the length being below every bit index, and truncating still gives a Bytes of the specified length, which no Bytes is. For I = 0 neither condition reaches, 0 having no set bit. Asserted at a negative length, the length sentence would state of Int2Bytes(-1, 5, BE), which has a value by (1), a property no Bytes has. Every model interprets the symbol at every argument (introduction-to-matching-logic.tex:704-713), so every text that imports BYTES-HOOKED would then have no model. A reading that takes every model from a text whose sentences have one is not what the text states (kk:t296-total-silent-hook (4)); kk:t444-int2bytes-nolen-unsigned-negative (4) limits the round-trip sentence of the second variant the same way. So the length sentence and the padding and truncation sentences describe the value where the length is at least 0, their own condition limits them, and at a negative length none of them is a candidate. Truncating to a length no Bytes has chooses no Bytes, .Bytes included. No equation of the library reaches a negative length either, though the operation's text includes the library's own sentences (kk:t405-hook-attribute A, reason (4)). The equations of module BYTES (2250-2259) are of the second variant: the first gives .Bytes (2250-2251), and each of the other four gives this one a length of at least 1 (2252-2259), since log2Int is at least 0 wherever it has a value (1298-1300) and ~Int I is at least 1 at I < -1 (1227).
+(4) So a negative length is a silent point, t405 B's third kind, as Float2Int(NaN) is at kk:t296-total-silent-hook, and of kk:t14-total-no-equation's shape: no sentence is a candidate, and the text states that exactly one value exists and names none. Int2Bytes(-1, 5, BE) is one Bytes the text does not name. The same holds at I = 0, as at Int2Bytes(-1, 0, BE), where no sentence's condition reaches at all; it is stated here with no reading, as at kk:t170-substr-invalid-indices (5). That the value is any one Bytes, .Bytes or another, is a hypothesis under rest, of the same standing as any further axiom, and no reading (SCHEMA.md 2.2, "A value the text leaves open"). The step most open to reversal is (3)'s. If the truncation sentence is held to choose .Bytes at a negative length with I other than 0, by truncating every byte, the point is unsettled between that value and rest.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -31,8 +41,18 @@ quote = "syntax Bytes ::= Int2Bytes(length: Int, Int, Endianness) [function, tot
 
 [[ruling.basis]]
 source = "manual"
-locator = "docs/user_manual.md:546-548 (K 7.1.337)"
-quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2143-2148 (K 7.1.337)"
+quote = "You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the `N` elements starting at `index` are replaced with the contents of `src` in O(N) time. If `--llvm-mutable-bytes` is active, this will not create a new `Bytes` object and will instead modify the original on concrete backends. The result is `#False` if `index` + `N` is not a valid index. This function accepts both `Int` and `MInt` values for `index` and `N`. Currently, only 64-bit and"
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -57,21 +77,3 @@ quote = "You can compute the log base 2, rounded towards zero, of an integer. Th
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1227 (K 7.1.337)"
 quote = "* Compute the bitwise complement `~Int` of an integer value in twos-complement."
-
-[[reading]]
-name = "empty"
-statement = "At a negative length the value is .Bytes."
-answer = "Int2Bytes(-1, 5, BE) = .Bytes"
-consequence = "A consumer that gives .Bytes there takes one model of the text."
-
-[[reading]]
-name = "other-bytes"
-statement = "At a negative length the value is some other Bytes."
-answer = "Int2Bytes(-1, 5, BE) is a Bytes other than .Bytes, not named"
-consequence = "No sentence excludes it."
-
-[[reading]]
-name = "rest"
-statement = "The text does not choose: Int2Bytes is total, so in each interpretation Int2Bytes at a negative length is some Bytes, and the text holds of it only what holds under every choice."
-answer = "Int2Bytes(-1, 5, BE) is the Bytes each interpretation gives: .Bytes or another."
-consequence = "A consumer may compute Int2Bytes only at a length of at least 0; elsewhere a value it computes is one interpretation's, not the text's."

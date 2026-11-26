@@ -66,22 +66,22 @@ module KORE-NATIVE
       <answer> .K </answer>
     </kore>
 
-  // The ends a run of this definition has, by class (kink's declared ends, FLOW.toml [[end]]).
-  // A run ends where the answer cell holds an answer: done(_), open(_) and nomodel(_) finish (an
-  // open answer is a named silence of the catalogue, a nomodel answer an inconsistency a settled
-  // entry rules; neither is a refusal), refused(_) and unsupported(_) refuse, and the
-  // reason of a refusal is its id or ticket, a String, so that two refusals compare by it. A run
-  // that ends with no answer is of no class.
-  syntax Bool   ::= answerFinished(KoreCell) [function, total, symbol(answerFinished)]
-                  | answerRefused(KoreCell)  [function, total, symbol(answerRefused)]
-  syntax String ::= answerReason(KoreCell)   [function, symbol(answerReason)]
+  // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
+  // answer is a named silence, a nomodel one an inconsistency a settled entry rules. refused(_), a
+  // ruled refusal, and unsupported(_), a construct not read yet, each refuse at an end of its own,
+  // so no reason's form tells them apart. The reason is the id or ticket, a String. No answer: no class.
+  syntax Bool   ::= answerFinished(KoreCell)    [function, total, symbol(answerFinished)]
+                  | answerRefused(KoreCell)     [function, total, symbol(answerRefused)]
+                  | answerUnsupported(KoreCell) [function, total, symbol(answerUnsupported)]
+  syntax String ::= answerReason(KoreCell)      [function, symbol(answerReason)]
   rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
   rule answerFinished(_) => false [owise]
   rule answerRefused(<kore> <answer> refused(_) </answer> ... </kore>) => true
-  rule answerRefused(<kore> <answer> unsupported(_) </answer> ... </kore>) => true
   rule answerRefused(_) => false [owise]
+  rule answerUnsupported(<kore> <answer> unsupported(_) </answer> ... </kore>) => true
+  rule answerUnsupported(_) => false [owise]
   rule answerReason(<kore> <answer> refused(R) </answer> ... </kore>) => R
   rule answerReason(<kore> <answer> unsupported(T) </answer> ... </kore>) => T
 

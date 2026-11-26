@@ -25,9 +25,11 @@
 //   parseKoreNative(krun's stdout), then, over krust's kcompile of kore.k, koreToKast, then
 //   cells(.., "answer"), then printKastNative.
 // The answer cell's content is answered by kore.k's declared ends (kore.k, answerFinished,
-// answerRefused, answerReason): an answer refused(R) or unsupported(R) is
-//   {"end": "rejected", "refused": {"end": "answerRefused", "reason": <R as K text>}};
-// any other content (done(..), open(..), or a cell holding no answer) is
+// answerRefused, answerUnsupported, answerReason), one end per answer kind: an answer refused(R) is
+//   {"end": "rejected", "refused": {"end": "answerRefused", "reason": <R as K text>}},
+// an answer unsupported(T) is
+//   {"end": "rejected", "refused": {"end": "answerUnsupported", "reason": <T as K text>}};
+// any other content (done(..), open(..), nomodel(..), or a cell holding no answer) is
 //   {"end": "final", "cells": {"answer": <the content as K text>}},
 // so that a run that ends with no answer is compared as it is, never read as a refusal.
 //
@@ -410,8 +412,10 @@ function respond(stdin: string): unknown {
     const items = JSON.parse(s.binding.kastSequenceItemsNative(kastDocument(content))) as Item[];
     const only = items.length === 1 ? items[0].term.term : undefined;
     const label = only?.node === "KApply" ? only.label?.name : undefined;
-    if ((label === "refused" || label === "unsupported") && only?.args?.length === 1) {
-      return { end: "rejected", refused: { end: "answerRefused", reason: s.binding.printKastNative(kastDocument(only.args[0])) } };
+    // The declared refused end of each refusing answer kind (FLOW.toml [[end]]).
+    const refusedEnd = label === "refused" ? "answerRefused" : label === "unsupported" ? "answerUnsupported" : undefined;
+    if (refusedEnd !== undefined && only?.args?.length === 1) {
+      return { end: "rejected", refused: { end: refusedEnd, reason: s.binding.printKastNative(kastDocument(only.args[0])) } };
     }
     return { end: "final", cells: { answer: s.binding.printKastNative(kastDocument(content)) } };
   } catch (e) {

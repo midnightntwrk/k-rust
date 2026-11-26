@@ -125,9 +125,10 @@ lean = "setVarKeys"
 [[parameter]]
 name = "cell-below-its-collection"
 entry = "kk:t260-cell-collection-subsort"
-reason = "Undecided (L15). Leaning one-cell-collection: where the text writes a cell for its collection, it means the singleton."
-status = "undecided"
-lean = "the subsort is dropped (droppedSubsorts: unsupported, L15)"
+default = "one-cell-collection"
+reason = "one-cell-collection is the one reading with a model once the compiler's injection-only no-junk sentence at the collection sort is excluded as the erratum kk:t446-cell-collection-nojunk-erratum: inj{XCell, XCellSet}(c) is the collection of the one instance c (for a Map collection, the binding of the instance's key to it), as the K text's cell written where its collection stands is (kk:t260-cell-collection-subsort (1), (3)), and the hooked collection theory with that injection is a model. apart denies the triangle that kk:t399-inj-coherence-convention puts at the written chain XCell < XCellSet < KItem, so it has no model with the written subsort sentence (kk:t260-cell-collection-subsort apart's answer). Without that erratum both readings contradict a written sentence at all seven texts (L52); it lifts only one-cell-collection's. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "Today the subsort is dropped (droppedSubsorts) and a cell collection's injection is refused unsupported (RefusalKind.cellCollectionInjection, RefusalKind.lean:90-93); no sentence of either reading enters Γ. L15w reads the written edge under kk:t260-cell-collection-subsort#one-cell-collection and excludes the no-junk sentence by kk:t446-cell-collection-nojunk-erratum's form"
 
 [[parameter]]
 name = "equation-nonexecutable-beside-owise"
@@ -241,6 +242,14 @@ default = "length-bound"
 reason = "length-bound is the reading of domains.md:2077-2079's own words where they reach: a negative integer has a magnitude, so its highest set bit N bounds the length (at least one byte at -1, never .Bytes). rest instead confines those words to the round-trip sentence's scope through \"in other words\", a limit the sentence does not state (kk:t444-int2bytes-nolen-unsigned-negative (5)). As at int-pow-negative and mint-division-by-zero, the default is the reading under which a K sentence states something at the point. Both readings have models: Int2Bytes(I, E, Signed) meets the bound (kk:t444-int2bytes-nolen-unsigned-negative (6)). Neither names the bytes, so execution is the same under both: no value is computed there. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "KCore reads Int2BytesNoLen as a library parameter (Hooks.lean:23, BuiltinNames.lean:163); no length law enters Γ, and under HookParams.none it has no value at any argument"
+
+[[parameter]]
+name = "bytes-to-int-empty"
+entry = "kk:t445-bytes2int-empty"
+default = "zero"
+reason = "zero is the reading under which Bytes2Int's representation sentence (domains.md:2059-2063) reaches .Bytes, on the accounts under which an array of no byte represents 0: unsigned as the sum of no term, two's complement with no top bit, in either byte order (kk:t445-bytes2int-empty (2), (3)). rest confines the sentence to arrays it says represent an integer, a limit it does not state. As at int-pow-negative, mint-division-by-zero and int-to-bytes-unsigned-negative, the default is the reading under which a K sentence states something at the point. The round-trip sentence (2074-2077) with module BYTES's Int2Bytes(0, E, S) = .Bytes agrees with zero and does not choose it (kk:t445-bytes2int-empty (4)). Both readings have models, and every model of zero is one of rest. Under zero a consumer computes 0 at .Bytes; under rest it computes no value there. A default names a hypothesis; it discharges nothing."
+status = "decided"
+lean = "KCore's frozen BYTES layer computes Bytes2Int at no byte as 0, in either byte order and signedness (StringDomain.lean:269-274, KBytes.toInt; Hooks.lean:650-653), and Γ's domains are hook's graph (Faithful.lean:353, ΓDomains), so the SchemaDomains hypothesis takes zero at .Bytes; under rest it would state more there than the text"
 
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.

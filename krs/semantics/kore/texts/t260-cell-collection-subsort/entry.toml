@@ -115,6 +115,12 @@ consequence = "The kompiled text has no model with the no-junk sentence of XCell
 implementation = "kcore"
 text = "KCore reads apart (designs/CC-0-cell-collections.md D1: the reader leaves the pair out of subsorts by the sorts' names, Parse.isCellCollPair, and classifies the subsort and no-junk sentences unread, UnreadReason.cellCollectionInjection); Γ holds Cons-Dist of the two injections into KItem, and with the subsort sentence and the triangle at the three sorts has no model (KCore.TieE1Starinit.cellcoll_subsort_refuted, test/TieE1StarinitCellColl.lean, on e1-starinit). Ticket Q2.d1-decision decides whether KCore keeps that reading."
 
+[default]
+parameter = "cell-below-its-collection"
+reading = "one-cell-collection"
+decided_by = "KCore"
+reason = "one-cell-collection is the one reading with a model once kk:t446-cell-collection-nojunk-erratum excludes the injection-only no-junk sentence of the collection sort (kore.txt:240): the subsort sentence and the triangle then hold, and the text has the K text's meaning. apart denies kk:t399-inj-coherence-convention's triangle at the written chain XCell < XCellSet < KItem, so it has no model with or without the erratum. The default names a hypothesis and discharges nothing."
+
 [[observe]]
 file = "kore.txt"
 contains = "[subsort{SortXCell{}, SortXCellSet{}}()]"
