@@ -3702,12 +3702,12 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
         assert!(chosen(&execution).is_empty(), "{execution:?}");
         assert_eq!(exclusions.run_exclusion(&execution), None);
         // collection-member-order: a seed that lists two keys is not flagged either, and its
-        // normalization, part of the run, stops at the point, noting no mark. The stop is the
-        // seed's normalization, not a step, so k-rust reports it as a `SimplificationError` leaf
-        // whose cause is `open(collection-member-order)`, which `bridge::open_point_leaf` does not
-        // count as an open-point leaf (it requires `Indeterminate`): the run gives no end and no
-        // one-sided kill reads it, which is fail-closed. Observed at this pin; the halt is pinned
-        // so that a change of either side is read again.
+        // normalization, part of the run, stops at the point, noting no mark. k-rust reports a
+        // stop in a state's normalization as the open-point halt (`Indeterminate`, cause
+        // `open(collection-member-order)`, no rule; k-rust `f856ca2ab`), so it is an open-point
+        // leaf (`bridge::open_point_leaf`): the run gives no end, and it has no other terminal
+        // a one-sided kill could read. The halt is pinned so that a change of either side is
+        // read again.
         let two = parse_pattern(
             r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))))"#,
         )
@@ -3726,7 +3726,7 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
         assert_eq!(exclusions.run_exclusion(&execution), None);
         assert_eq!(
             open_points(&execution),
-            [(false, Some("collection-member-order"))],
+            [(true, Some("collection-member-order"))],
             "{execution:?}"
         );
         assert_eq!(
@@ -3735,7 +3735,7 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
                 .iter()
                 .map(|leaf| leaf.halt)
                 .collect::<Vec<_>>(),
-            [HaltClass::SimplificationError]
+            [HaltClass::Indeterminate]
         );
     });
 }
