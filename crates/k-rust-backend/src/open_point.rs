@@ -372,6 +372,11 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("no-value"),
     },
     Parameter {
+        name: "memset-value-range",
+        entry: "kk:t450-memset-value-range",
+        choice: Choice::Default("letter"),
+    },
+    Parameter {
         name: "rangemap-off-domain",
         entry: "kk:t355-rangemap-off-domain",
         choice: Choice::Default("no-value"),
@@ -413,6 +418,11 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "bytes-to-int-empty",
         entry: "kk:t445-bytes2int-empty",
         choice: Choice::Default("zero"),
+    },
+    Parameter {
+        name: "hookless-token-literal",
+        entry: "kk:t440-hookless-token-dv",
+        choice: Choice::Default("distinct-elements"),
     },
     Parameter {
         name: "replaceat-end-bound",

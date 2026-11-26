@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c30-h0-int-not-literal.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("1"), \dv{N}("7.0"))).
+#   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
+#   in c29-h0-int-add.
+#   At plus's second argument. "7.0" is no literal of Int: a literal is an optional sign and then one
+#   or more decimal digits, and K's text gives a \dv of an Int sort whose string is no literal no
+#   denotation, and the convention states nothing of it (kk:t405-hook-attribute reason (11);
+#   [ruling.kore] (3): such a \dv has none of the literal sentences). So no sentence the entries state
+#   names an element of \dv{N}("7.0"), and the value of plus there, and with it go's successors, is
+#   not what any entry rules.
+#   The end: unsupported("KK-WAVE0-S2"), the interim answer of the hook slices (native/HOOK-PLAN.md
+#   section 4 (a)): a \dv whose string is no literal of its hooked sort answers a ticket, and no host
+#   operation is applied to it. No catalogue end is stated for this point, so the ticket stands until
+#   one is.
+
+[inputs]
+DEF = { "$file" = "c30-h0-int-not-literal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C30-H0-INT-NOT-LITERAL"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2\\\"\",\"String\"))" } }]
