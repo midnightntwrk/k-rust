@@ -390,6 +390,16 @@ pub const PARAMETERS: &[Parameter] = &[
         choice: Choice::Default("letter"),
     },
     Parameter {
+        name: "bytes-negative-start",
+        entry: "kk:t447-replaceat-memset-negative-start",
+        choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "replaceat-empty-off-range",
+        entry: "kk:t448-replaceat-empty-off-range",
+        choice: Choice::Undecided,
+    },
+    Parameter {
         name: "rangemap-off-domain",
         entry: "kk:t355-rangemap-off-domain",
         choice: Choice::Default("no-value"),
