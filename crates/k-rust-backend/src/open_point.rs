@@ -278,7 +278,7 @@ pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "cell-below-its-collection",
         entry: "kk:t260-cell-collection-subsort",
-        choice: Choice::Undecided,
+        choice: Choice::Default("one-cell-collection"),
     },
     Parameter {
         name: "equation-nonexecutable-beside-owise",
