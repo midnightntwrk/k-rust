@@ -54,9 +54,10 @@ private def witness (post : Kore.Pattern) :=
   Kore.Pattern.exist B (evar "w" B) (.and B [varB, topB, post])
 
 #eval show IO Unit from do
-  let k := text (.or B [lit true, lit false])
-  let mem := fun b => Kore.Pattern.in B B varB (lit b)
-  expect "membership in union" true (rhsEntailed k (item basePre (witness (.or B [mem true, mem false])) topB))
-  expect "missing union alternative" false (rhsEntailed k (item basePre (witness (mem true)) topB))
+  let empty := Kore.Pattern.bottom B
+  let k := text (.or B [empty, lit false])
+  let mem := fun p => Kore.Pattern.in B B varB p
+  expect "membership in union" true (rhsEntailed k (item basePre (witness (.or B [mem empty, mem (lit false)])) topB))
+  expect "missing union alternative" false (rhsEntailed k (item basePre (witness (mem empty)) topB))
 
 end RhsEntailTest
