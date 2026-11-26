@@ -5732,6 +5732,294 @@ fn aligns_singleton_k_equality_operands_at_their_declared_supersort() {
     );
 }
 
+/// The comparisons of [`a_bool_fact_of_a_value_comparison_states_the_equality_it_decides`]:
+/// `==Int`, `==Bool`, `==String`, `==K` and their negations, `>=Int`, `notBool`, and `==Float`,
+/// with `Element` items of `K`.
+fn bool_fact_definition() -> BackendDefinition {
+    let syntax = parse_definition(
+        r#"[]
+            module MAIN
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+                sort SortElement{} []
+                sort SortKItem{} []
+                sort SortK{} []
+                symbol dotk{}() : SortK{} [constructor{}()]
+                symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), injective{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(
+                    Value:SortKItem{},
+                    \equals{SortKItem{}, R}(
+                        Value:SortKItem{},
+                        inj{SortElement{}, SortKItem{}}(From:SortElement{})
+                    )
+                ) [subsort{SortElement{}, SortKItem{}}()]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq")]
+                hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge")]
+                hooked-symbol eqBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.eq")]
+                hooked-symbol neBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.ne")]
+                hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.eq")]
+                hooked-symbol neString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.ne")]
+                hooked-symbol eqK{}(SortK{}, SortK{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("KEQUAL.eq")]
+                hooked-symbol neK{}(SortK{}, SortK{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("KEQUAL.ne")]
+                hooked-symbol eqFloat{}(SortFloat{}, SortFloat{}) : SortBool{}
+                    [function{}(), hook{}("FLOAT.eq")]
+            endmodule []"#,
+    )
+    .expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// `subject` simplified without a solver, knowing `known`.
+fn simplified_knowing(
+    definition: &BackendDefinition,
+    subject: &Predicate,
+    known: &[Predicate],
+) -> Predicate {
+    simplify_predicate_with_solver(
+        definition,
+        subject,
+        known,
+        SimplificationOptions::default(),
+        &NoSolver,
+    )
+    .unwrap_or_else(|error| panic!("{subject:?} knowing {known:?}: {error:?}"))
+}
+
+fn not(predicate: Predicate) -> Predicate {
+    Predicate::Not(Arc::new(predicate))
+}
+
+/// A known Boolean fact of a comparison whose hook is total and whose value is its operands'
+/// value equality (`==Int`, `==Bool`, `==String`, `==K` of one-item sequences) or disequality
+/// (their negations) states that (dis)equality, and the predicate simplifier reads it without a
+/// solver: `a =/= b`, `(a == b) = false` (the literal on either side) and `notBool(a == b)` each
+/// make `\not(a = b)` `\top`, and `a == b` and `(a =/= b) = false` make `a = b` `\top`. With no
+/// fact, both stay as they are.
+#[test]
+fn a_bool_fact_of_a_value_comparison_states_the_equality_it_decides() {
+    let definition = bool_fact_definition();
+    // The comparisons and the operands they compare; `==K` compares one-item sequences.
+    let cases = [
+        ("eqInt", "neInt", "X:SortInt{}", "Y:SortInt{}", false),
+        ("eqBool", "neBool", "B:SortBool{}", "C:SortBool{}", false),
+        (
+            "eqString",
+            "neString",
+            "S:SortString{}",
+            "T:SortString{}",
+            false,
+        ),
+        ("eqK", "neK", "X:SortElement{}", "Y:SortElement{}", true),
+    ];
+    let falsity = Term::bool(false);
+    for (equal, unequal, left, right, in_sequences) in cases {
+        let operand = |value: &str| {
+            if in_sequences {
+                format!("kseq{{}}(inj{{SortElement{{}}, SortKItem{{}}}}({value}), dotk{{}}())")
+            } else {
+                value.to_owned()
+            }
+        };
+        let comparison = |hook: &str| format!("{hook}{{}}({}, {})", operand(left), operand(right));
+        let fact = |source: &str| term(&definition, source);
+        let equality = Predicate::Equals(term(&definition, left), term(&definition, right));
+        assert_eq!(
+            simplified_knowing(&definition, &equality, &[]),
+            equality,
+            "{equal}"
+        );
+        assert_eq!(
+            simplified_knowing(&definition, &not(equality.clone()), &[]),
+            not(equality.clone()),
+            "{equal}"
+        );
+        for known in [
+            Predicate::Term(fact(&comparison(unequal))),
+            Predicate::Equals(fact(&comparison(equal)), falsity.clone()),
+            Predicate::Equals(falsity.clone(), fact(&comparison(equal))),
+            Predicate::Term(fact(&format!("notBool{{}}({})", comparison(equal)))),
+        ] {
+            assert_eq!(
+                simplified_knowing(
+                    &definition,
+                    &not(equality.clone()),
+                    std::slice::from_ref(&known)
+                ),
+                Predicate::True,
+                "{equal}: knowing {known:?}"
+            );
+        }
+        for known in [
+            Predicate::Term(fact(&comparison(equal))),
+            Predicate::Equals(fact(&comparison(unequal)), falsity.clone()),
+        ] {
+            assert_eq!(
+                simplified_knowing(&definition, &equality, std::slice::from_ref(&known)),
+                Predicate::True,
+                "{equal}: knowing {known:?}"
+            );
+        }
+    }
+    // An equality a fact states of a Boolean comparison and a literal is a fact in turn:
+    // `(X ==Int Y) ==Bool false` states `(X ==Int Y) = false`, which states `\not(X = Y)`. A
+    // known conjunction states what its conjuncts do.
+    let distinct = not(Predicate::Equals(
+        term(&definition, "X:SortInt{}"),
+        term(&definition, "Y:SortInt{}"),
+    ));
+    for known in [
+        Predicate::Term(term(
+            &definition,
+            r#"eqBool{}(eqInt{}(X:SortInt{}, Y:SortInt{}), \dv{SortBool{}}("false"))"#,
+        )),
+        Predicate::And(
+            vec![
+                Predicate::Term(term(
+                    &definition,
+                    r#"geInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#,
+                )),
+                Predicate::Term(term(&definition, "neInt{}(X:SortInt{}, Y:SortInt{})")),
+            ]
+            .into(),
+        ),
+    ] {
+        assert_eq!(
+            simplified_knowing(&definition, &distinct, std::slice::from_ref(&known)),
+            Predicate::True,
+            "knowing {known:?}"
+        );
+    }
+}
+
+/// The facts a known Boolean comparison states are read at each of the simplifier's entries,
+/// not only by a single predicate's simplification: a conjunction holding `\not(X = Y)` loses
+/// it knowing `X =/=Int Y`, and the term `X` simplifies to `3` knowing `X ==Int 3`, which states
+/// `X = 3`.
+#[test]
+fn a_bool_fact_of_a_value_comparison_is_read_by_every_simplifier_entry() {
+    let definition = bool_fact_definition();
+    let x = term(&definition, "X:SortInt{}");
+    let distinct = not(Predicate::Equals(
+        x.clone(),
+        term(&definition, "Y:SortInt{}"),
+    ));
+    let positive = Predicate::Term(term(
+        &definition,
+        r#"geInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#,
+    ));
+    let conjunction = [distinct, positive.clone()];
+    let simplified = |known: &[Predicate]| {
+        simplify_predicates_with_solver(
+            &definition,
+            &conjunction,
+            known,
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .unwrap()
+    };
+    let fact = Predicate::Term(term(&definition, "neInt{}(X:SortInt{}, Y:SortInt{})"));
+    assert_eq!(simplified(&[]), conjunction);
+    assert_eq!(simplified(&[fact]), [positive]);
+
+    let term_knowing = |known: &[Predicate]| {
+        simplify_with_solver(
+            &definition,
+            &x,
+            known,
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .unwrap()
+        .term
+    };
+    let fact = Predicate::Term(term(
+        &definition,
+        r#"eqInt{}(X:SortInt{}, \dv{SortInt{}}("3"))"#,
+    ));
+    assert_eq!(term_knowing(&[]), x);
+    assert_eq!(
+        term_knowing(&[fact]),
+        term(&definition, r#"\dv{SortInt{}}("3")"#)
+    );
+}
+
+/// A Boolean fact of a comparison whose values are no (dis)equality of its operands states none.
+///
+/// `==Float` is the IEEE 754 comparison, and partial: `-0.0 ==Float 0.0` is `true` though the
+/// two are different `Float` elements (`\equals` of them is `\bottom`), so `(F ==Float G) = true`
+/// does not state `F = G`, and `NaN ==Float NaN` is `false` though `\equals(NaN, NaN)` holds, so
+/// `(F ==Float G) = false` does not state `\not(F = G)`: knowing either, `F = G` and
+/// `\not(F = G)` stay exactly as they are with no fact. `X >=Int Y` is no equality comparison:
+/// knowing it, `\not(X = Y)` stays as it is.
+#[test]
+fn a_bool_fact_of_a_comparison_that_is_not_value_equality_states_nothing() {
+    let definition = bool_fact_definition();
+    let minus_zero = r#"\dv{SortFloat{}}("-0.0")"#;
+    let zero = r#"\dv{SortFloat{}}("0.0")"#;
+    let compared = simplify_with_solver(
+        &definition,
+        &term(&definition, &format!("eqFloat{{}}({minus_zero}, {zero})")),
+        &[],
+        SimplificationOptions::default(),
+        &NoSolver,
+    )
+    .unwrap();
+    assert_eq!(compared.term, Term::bool(true), "-0.0 ==Float 0.0");
+    assert_eq!(
+        simplified_knowing(
+            &definition,
+            &Predicate::Equals(term(&definition, minus_zero), term(&definition, zero)),
+            &[]
+        ),
+        Predicate::False,
+        "-0.0 and 0.0 are different Float elements"
+    );
+
+    let equality = Predicate::Equals(
+        term(&definition, "F:SortFloat{}"),
+        term(&definition, "G:SortFloat{}"),
+    );
+    let comparison = term(&definition, "eqFloat{}(F:SortFloat{}, G:SortFloat{})");
+    for fact in [
+        Predicate::Term(comparison.clone()),
+        Predicate::Equals(comparison, Term::bool(false)),
+    ] {
+        for subject in [equality.clone(), not(equality.clone())] {
+            assert_eq!(
+                simplified_knowing(&definition, &subject, std::slice::from_ref(&fact)),
+                subject,
+                "{subject:?} knowing {fact:?}"
+            );
+        }
+    }
+
+    let distinct = not(Predicate::Equals(
+        term(&definition, "X:SortInt{}"),
+        term(&definition, "Y:SortInt{}"),
+    ));
+    let unrelated = Predicate::Term(term(&definition, "geInt{}(X:SortInt{}, Y:SortInt{})"));
+    assert_eq!(
+        simplified_knowing(&definition, &distinct, &[unrelated]),
+        distinct
+    );
+}
+
 #[test]
 fn normalizes_nested_boolean_term_negation_to_an_equality() {
     let syntax = parse_definition(

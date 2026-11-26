@@ -24,7 +24,8 @@
 #            and heavy entries, optional for ci entries, absent from weekly and on-demand ones
 #            (a schedule or a request selects those). Every pattern must match a tracked file.
 #   host     "human-uid": the entry needs a user systemd manager for its memory scope, or more
-#            memory than an agent-N sandbox has; the runner records it as not run there.
+#            memory than an agent-N sandbox has, or paths outside its view (the /artifacts caches,
+#            the host Nix and npm stores); the runner records it as not run there.
 # A change to an entry's own table owes that entry too, except for on-demand entries.
 #
 # Real-semantics certification protocol (manual, no CI job):
@@ -574,6 +575,37 @@ run = "heavy"
 host = "human-uid"
 command = "krs/tests/gates.sh kwasm"
 paths = ["@krust", "@krs-native", "@krs-harness", "@krs-ports", '^krs/semantics/kwasm/', '^krs/tests/kwasm/']
+
+# The native kore.k flow's document checks (krs/semantics/kore/native/check-documents.sh): every
+# case document is the one its stated end and krust's kcompile of kore.k give (tools/expect.ts,
+# under bun and node), every mutation's premises are listed and every premise is broken
+# (tools/premises.ts), and N3.json and N1.json are current (n3.ts, n1.ts). It builds krust and a
+# debug napi binding into target/kore-native-documents, so krust's sources, the binding's crates,
+# and the documents and tools the checks read owe it. n1 and n3 also read the kompiled caches
+# under /artifacts (their READMEs), which no commit holds, and the build uses the host's Nix and
+# npm stores, hence human-uid. A bun or node packaged by Nix needs K_RUST_NAPI_NIXPKGS, the nixpkgs
+# flake reference it comes from (the setup flake's nixpkgs ref, as build-native-nix.sh takes it),
+# set in the environment and in no tracked file; without it the gate exits 2 at its load probe.
+[[gate]]
+name = "kore-native-documents"
+run = "certification"
+host = "human-uid"
+command = "krs/semantics/kore/native/check-documents.sh"
+paths = [
+  "@krust",
+  '^crates/k-rust-napi/',
+  # The binding's path dependencies outside [path-set.krust] (cargo tree -p k-rust-napi).
+  '^crates/k-rust-fuzz/(src/|build\.rs$|Cargo\.toml$)',
+  '^krs/crates/krs-unparse/(src/|Cargo\.toml$)',
+  '^krs/semantics/kore/native/check-documents\.sh$',
+  '^krs/semantics/kore/native/(controls|tools|n3)/',
+  '^krs/semantics/kore/native/(MUTATIONS|PREMISES|kompiled)\.toml$',
+  '^krs/semantics/kore/native/kore(-syntax)?\.k$',
+  '^krs/semantics/kore/n1/',
+  '^krs/semantics/kore/(texts|cases|malformed)/',
+  '^krs/semantics/kore/kompiled\.toml$',
+  '^krs/semantics/kore/tools/excerpt\.ts$',
+]
 
 # kink's test tiers (kink/scripts/kink-tier.py, kink/.config/kink-tiers.toml), in both solver
 # profiles: the Z3 profile (the kink packages' default features; Z3 acquired as for the other

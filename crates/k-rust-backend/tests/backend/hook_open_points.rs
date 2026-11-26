@@ -1142,6 +1142,228 @@ fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality(
     }
 }
 
+/// The comparisons the Boolean facts below are stated with, beside `PRELUDE`'s `eqInt` and
+/// `geInt`, and the start `goXY(X, Y)`.
+const BOOL_FACTS: &str = r#"
+  hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+  hooked-symbol notBool{}(SortBool{}) : SortBool{}
+    [function{}(), total{}(), hook{}("BOOL.not")]
+  symbol goXY{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
+"#;
+
+/// `choice(SetItem(X) SetItem(Y))` and `keys_list(X |-> 0  Y |-> 0)`, each with its collection.
+fn two_symbolic_items() -> [(String, String); 2] {
+    let x = "inj{SortInt{}, SortKItem{}}(X:SortInt{})";
+    let y = "inj{SortInt{}, SortKItem{}}(Y:SortInt{})";
+    let set = format!("setConcat{{}}(setItem{{}}({x}), setItem{{}}({y}))");
+    let map = format!(
+        "mapConcat{{}}(mapItem{{}}({x}, {zero}), mapItem{{}}({y}, {zero}))",
+        zero = item(0)
+    );
+    [
+        (format!("setChoice{{}}({set})"), set),
+        (format!("keysList{{}}({map})"), map),
+    ]
+}
+
+/// The predicate `subject` simplifies to over `SCALARS`, `MEMBER_ORDER` and `BOOL_FACTS`,
+/// without a solver, knowing the Boolean facts `facts`: `(t, true)` as the atom `t`, the form in
+/// which a rule's `requires` or a path condition carries `t = true`, and `(t, false)` as
+/// `\equals(t, false)`.
+fn simplified_knowing(
+    subject: impl Fn(&BackendDefinition) -> Predicate,
+    facts: &[(&str, bool)],
+) -> Predicate {
+    let definition = definition(&format!("{SCALARS}\n{MEMBER_ORDER}\n{BOOL_FACTS}"));
+    let known = facts
+        .iter()
+        .map(|&(fact, value)| {
+            let fact = internal_term(&definition, fact);
+            if value {
+                Predicate::Term(fact)
+            } else {
+                Predicate::Equals(fact, Term::bool(false))
+            }
+        })
+        .collect::<Vec<_>>();
+    let subject = subject(&definition);
+    crate::support::unstopped::simplify_predicate_with_solver(
+        &definition,
+        &subject,
+        &known,
+        k_rust_backend::simplify::SimplificationOptions::default(),
+        &k_rust_backend::smt::NoSolver,
+    )
+    .unwrap_or_else(|error| panic!("{subject:?} knowing {facts:?}: {error:?}"))
+}
+
+fn ceil_of(source: &str) -> impl Fn(&BackendDefinition) -> Predicate + '_ {
+    move |definition| Predicate::Ceil(internal_term(definition, source))
+}
+
+/// `X = Y` of the `Int` variables `X` and `Y`.
+fn x_equals_y(definition: &BackendDefinition) -> Predicate {
+    Predicate::Equals(
+        internal_term(definition, "X:SortInt{}"),
+        internal_term(definition, "Y:SortInt{}"),
+    )
+}
+
+/// The definedness of `a_member_or_listing_of_two_symbolic_items_is_defined_where_its_collection_is`
+/// knowing, without a solver, a Boolean fact that states `X` and `Y` differ, in the form a rule's
+/// `requires` or a path condition carries it: `X =/=Int Y`, `(X ==Int Y) = false`, and
+/// `notBool(X ==Int Y)`. `INT.ne` and `INT.eq` are total on `Int` and their values are the
+/// integers' disequality and equality, and `BOOL.not` negates its operand's value, so each fact
+/// states `\not(X = Y)`, which is all the collection's obligation asks: the definedness is
+/// `\top`. Knowing `X ==Int Y` instead states `X = Y`, under which the collection repeats an item
+/// and is undefined.
+#[test]
+fn a_member_or_listing_of_two_symbolic_items_is_defined_under_a_bool_fact_of_their_disequality() {
+    let distinct = [
+        ("neInt{}(X:SortInt{}, Y:SortInt{})", true),
+        ("eqInt{}(X:SortInt{}, Y:SortInt{})", false),
+        ("notBool{}(eqInt{}(X:SortInt{}, Y:SortInt{}))", true),
+    ];
+    for (application, collection) in two_symbolic_items() {
+        assert_eq!(
+            simplified_knowing(ceil_of(&application), &[]),
+            simplified_knowing(
+                |definition| Predicate::Not(Arc::new(x_equals_y(definition))),
+                &[]
+            ),
+            "{application}: with no fact, the collection's own obligation"
+        );
+        for fact in distinct {
+            for subject in [&application, &collection] {
+                assert_eq!(
+                    simplified_knowing(ceil_of(subject), &[fact]),
+                    Predicate::True,
+                    "{subject} knowing {fact:?}"
+                );
+            }
+        }
+        let equal = ("eqInt{}(X:SortInt{}, Y:SortInt{})", true);
+        assert_eq!(
+            simplified_knowing(ceil_of(&application), &[equal]),
+            Predicate::False,
+            "{application} knowing {equal:?}"
+        );
+    }
+}
+
+/// Negative controls for the Boolean facts of
+/// `a_member_or_listing_of_two_symbolic_items_is_defined_under_a_bool_fact_of_their_disequality`.
+///
+/// `(X =/=Int Y) = false` states `X = Y`, not `\not(X = Y)`: knowing it, `X = Y` is `\top` and
+/// `\not(X = Y)` is `\bottom`, and the definedness of `choice` or `keys_list` over `X` and `Y` is
+/// `\bottom`, since the collection repeats an item. `X >=Int Y` states no (dis)equality of `X`
+/// and `Y` (`INT.ge` is no equality comparison): knowing it, the definedness is exactly the
+/// collection's own obligation `\not(X = Y)`, as with no fact.
+#[test]
+fn a_bool_fact_that_states_no_disequality_leaves_the_obligation_of_two_symbolic_items() {
+    let not_distinct = ("neInt{}(X:SortInt{}, Y:SortInt{})", false);
+    assert_eq!(
+        simplified_knowing(x_equals_y, &[not_distinct]),
+        Predicate::True
+    );
+    assert_eq!(
+        simplified_knowing(
+            |definition| Predicate::Not(Arc::new(x_equals_y(definition))),
+            &[not_distinct]
+        ),
+        Predicate::False
+    );
+    let unrelated = ("geInt{}(X:SortInt{}, Y:SortInt{})", true);
+    let obligation = simplified_knowing(
+        |definition| Predicate::Not(Arc::new(x_equals_y(definition))),
+        &[],
+    );
+    assert!(
+        matches!(&obligation, Predicate::Not(inner) if matches!(**inner, Predicate::Equals(..))),
+        "{obligation:?}"
+    );
+    for (application, _) in two_symbolic_items() {
+        assert_eq!(
+            simplified_knowing(ceil_of(&application), &[not_distinct]),
+            Predicate::False,
+            "{application} knowing {not_distinct:?}"
+        );
+        assert_eq!(
+            simplified_knowing(ceil_of(&application), &[unrelated]),
+            obligation,
+            "{application} knowing {unrelated:?}: the collection's own obligation"
+        );
+    }
+}
+
+/// The step of `a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality`,
+/// without a solver: under the path condition `X =/=Int Y`, or `notBool(X ==Int Y)`, the rule
+/// steps to its one successor in both modes, with no trivial leaf and no reading, and with no
+/// path condition it keeps the trivial leaf beside the successor. The run simplifies the start's
+/// constraints before the step, which states the fact as `\not(X = Y)` there, so the step reads
+/// the disequality the fact states whichever way it is written.
+#[test]
+fn a_member_or_listing_of_two_symbolic_items_steps_under_their_disequality_without_a_solver() {
+    let start = "goXY{}(X:SortInt{}, Y:SortInt{})";
+    let solver = k_rust_backend::smt::NoSolver;
+    for ((application, _), wrap) in two_symbolic_items().into_iter().zip(["doneK", "doneL"]) {
+        let definition = definition(&format!(
+            "{SCALARS}\n{MEMBER_ORDER}\n{BOOL_FACTS}\n{}",
+            go(start, wrap, &application)
+        ));
+        let successor = internal_term(&definition, &format!("{wrap}{{}}({application})"));
+        for mode in MODES {
+            for condition in [
+                "neInt{}(X:SortInt{}, Y:SortInt{})",
+                "notBool{}(eqInt{}(X:SortInt{}, Y:SortInt{}))",
+            ] {
+                let result = run_under(&definition, start, condition, mode, &solver);
+                let [leaf] = result.leaves.as_slice() else {
+                    panic!(
+                        "{wrap} {condition} {mode:?}: one leaf: {:#?}",
+                        summary(&result)
+                    );
+                };
+                assert_eq!(leaf.pattern.term, successor, "{wrap} {condition} {mode:?}");
+                assert!(
+                    matches!(leaf.halt_reason, HaltReason::Stuck) && leaf.readings().is_empty(),
+                    "{wrap} {condition} {mode:?}: {:#?}",
+                    summary(&result)
+                );
+            }
+            let free = k_rust_backend::rewrite::execute_with_solver(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, start),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions {
+                    reading_mode: mode,
+                    ..ExecutionOptions::default()
+                },
+                &solver,
+            );
+            let mut halts = free
+                .leaves
+                .iter()
+                .map(|leaf| match leaf.halt_reason {
+                    HaltReason::Trivial { .. } => "trivial",
+                    HaltReason::Stuck => "stuck",
+                    _ => "other",
+                })
+                .collect::<Vec<_>>();
+            halts.sort_unstable();
+            assert_eq!(
+                halts,
+                ["stuck", "trivial"],
+                "{wrap} {mode:?}: {:#?}",
+                summary(&free)
+            );
+        }
+    }
+}
+
 /// At one item the member `choice` gives is determined, in both modes; no point is met.
 #[test]
 fn a_choice_of_one_item_is_determined() {

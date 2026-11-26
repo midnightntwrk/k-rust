@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c38-t424-ends-differ.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, r = a => b with owise{}() and priority{}("40"), beside
+#   r' = a => c with priority{}("100"), the number 100 (kk:t02-step-successors [ruling.kore] (1)).
+#   The text states that a, b and c each denote one element and that no two share one. It is
+#   c4-t424-alone's axiom r beside c6-t424-6-inside's r'.
+#   r's form. owise{}() beside priority attributes stating one number, 40, other than 200:
+#   kk:t424-rewrite-owise-beside-another-priority's own form ([ruling.kore], the form), its readings
+#   priority-attribute (40) and priority-owise (200). It is not the form of owise beside two or more
+#   stated numbers, which t424 [ruling.kore] routes to kk:t410-two-priority-attributes's point
+#   (c6-t424-6-inside): r has one priority attribute, so the point stays t424's.
+#   The end. kk:t424-rewrite-owise-beside-another-priority [ruling.kore], "Where it bears": the forms
+#   differ "where another rewrite axiom of its sort has a number q with min(N, 200) <= q <=
+#   max(N, 200)"; here N = 40 and q = 100 lies in [40, 200], and both r and r' apply at a, the start,
+#   with no axiom of a smaller number at SortS{}. Under kk:t02-step-successors [ruling.kore] (1)-(3):
+#   with 40 (priority-attribute), r has the smaller number and is unchanged; r''s guard A_100 holds
+#   r's App, a, which holds the element of a, so r' applies nowhere at a; the element of a (one,
+#   stated) steps to the element of b alone (result restriction (3)), which no left side holds (a and
+#   b share no element, stated), so it is final (kk:t06-final-configuration) and the end is
+#   {Lblb{}()}. With 200 (priority-owise), r''s 100 is the smaller: r' is unchanged, r's guard A_200
+#   holds r''s App, a, so r applies nowhere at a; the element of a steps to the element of c alone,
+#   final in the same way, and the end is {Lblc{}()}. The readings give two ends, so the guards of r
+#   and r' and the closure (2) at SortS{} stay open (t02 (1): "A sentence whose form is the same under
+#   every candidate keeps that form", and only those). The run starts at Lbla{}(), of SortS{}, so the
+#   end is the open point: open("kk:t424-rewrite-owise-beside-another-priority").
+#   What this control tells. c4-t424-alone holds r alone, and c5-t424-6-outside and c6-t424-6-inside
+#   owise beside two numbers; none holds t424's own form where it bears. This control holds it there,
+#   beside a competitor of 100, inside [40, 200]: the readings' ends differ, and the point is open.
+
+[inputs]
+DEF = { "$file" = "c38-t424-ends-differ.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C38-T424-ENDS-DIFFER"
+
+[expect]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t424-rewrite-owise-beside-another-priority\\\"\",\"String\")))" } }]
