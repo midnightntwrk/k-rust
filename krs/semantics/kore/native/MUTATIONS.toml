@@ -57,11 +57,14 @@
 #   commute: the verdicts and answers kore.k combines come from commuting operands (the rules of
 #     the least number at a term, the arguments of a match, the operands of \and and \or), so the
 #     answer does not depend on the order the text writes them in (NORTH-STAR, canonical forms)
-#   hooks: a symbol declared hook{}("INT.add") at sorts declared with hook{}("INT.Int") is the sum
-#     at its arguments' values; an Int literal is an optional sign and decimal digits, and its
-#     spellings of one integer ("7", "07", "+7", "+007") are one element; the value is written back
-#     in its one spelling, Int2String's (kk:t405-hook-attribute [ruling.kore] (2) and (3), reason
-#     (11); domains.md:1822-1823; README.md, "H0")
+#   hooks: a symbol declared hook{}("H"), H a total INT or BOOL hook, at sorts declared with the sort
+#     hooks K's text states H at (INT.Int, BOOL.Bool) is H's operation at its arguments' values, as
+#     domains.md's prose states it (INT.not, INT.and, INT.xor and INT.or at every Int,
+#     kk:t452-int-bitwise-twos-complement); an Int literal is an optional sign and decimal digits,
+#     and its spellings of one integer ("7", "07", "+7", "+007") are one element; Bool's literals are
+#     "true" and "false" alone, and any other \dv text has no denotation; a value is written back in
+#     its one spelling, Int2String's (kk:t405-hook-attribute [ruling] (A), [ruling.kore] (2) and (3),
+#     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1")
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -495,3 +498,45 @@ misunderstanding = "a - before an Int literal's digits makes it no literal, so \
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(D, true) requires C ==String "-"'''
   replace = '''rule signedLit(C, _) => noIntLit requires C ==String "-"'''
+
+# --- hooks: the total INT and BOOL hooks (H1) -----------------------------------------------------
+
+[[mutation]]
+id = "int-add-read-as-sub"
+misunderstanding = "a symbol declared hook{}(\"INT.add\") is read as INT.sub, so plus(1, 02) is -1 (against kk:t405-hook-attribute [ruling] (A): a production declared with hook(H) is H's operation as K's text states it, INT.add's the sum, domains.md:1238; HOOK-PLAN.md section 4 (e)'s first mutant). native/controls/c39-h1-int-add-02 and c29-h0-int-add kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("INT.add", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X +Int Y)'''
+  replace = '''rule hookValue("INT.add", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X -Int Y)'''
+
+[[mutation]]
+id = "int-literal-leading-zero-unread"
+misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no literal, so \\dv(\"02\") has no denotation and a hook applied to it is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): the digits write their value in base ten, in which leading zeros add nothing; HOOK-PLAN.md section 4 (e)'s second mutant). The edit is in the Int decoder, not in digitsOnly, which the priority numerals share (priority-leading-zero-unread). native/controls/c39-h1-int-add-02 kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule signedLit(C, D) => digitsLit(C +String D, false) requires C =/=String "+" andBool C =/=String "-"'''
+  replace = '''rule signedLit(C, D) => #if C ==String "0" andBool D =/=String "" #then noIntLit #else digitsLit(C +String D, false) #fi requires C =/=String "+" andBool C =/=String "-"'''
+
+[[mutation]]
+id = "int-literal-kept-as-written"
+misunderstanding = "a bare Int \\dv in a right side is kept as written, \\dv(\"+007\"), since the literal facts make it one element with \\dv(\"7\") (against the one spelling of a value, Int2String's, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends, and two terms in the seen set; HOOK-PLAN.md section 4 (e)'s third mutant, the canonical spelling dropped, at a value no hook wrote). native/controls/c45-h1-int-bare-literal kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))'''
+  replace = '''rule dvValue(dvLitInt(_), S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L )))'''
+
+[[mutation]]
+id = "bool-non-literal-read-false"
+misunderstanding = "a Bool \\dv whose text is not \"true\" is false, so \\dv(\"True\") denotes the element false and c(\\dv(\"True\")) is one element (against kk:t405-hook-attribute reason (13): Bool's literals are its two tokens true and false, and a \\dv of a Bool sort holding any other string has no denotation, of which the convention states nothing). native/controls/c44-h1-bool-not-literal kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule litText(false, false, true, T) => dvLitNone requires T =/=String "true" andBool T =/=String "false"'''
+  replace = '''rule litText(false, false, true, T) => dvLitBool(false) requires T =/=String "true" andBool T =/=String "false"'''
+
+[[mutation]]
+id = "int-not-read-as-negation"
+misunderstanding = "~Int X is -X, the twos-complement read as the negation (against kk:t452-int-bitwise-twos-complement: ~Int X is the one integer whose bit k is 1 minus bit k of X at every k, -X - 1, at every Int). native/controls/c43-h1-t452-negative kills it (~Int -6 is 5 and ~Int 5 is -6), the one control that applies INT.not"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)'''
+  replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
