@@ -379,6 +379,7 @@ Each is produced in one place and retires with its ruling.
 | `KK-EQ-ENDS-UNDECIDED` | readings whose ends `endsOf` cannot compare | conditioned ends, or a ruling on combined sets |
 | `KK-EQ-OPEN-SET-PARTIAL` | an open point named without a fork, only a lower bound on the open set known (`partialAnswer`); c13 and c24, where t13's any-member run would inspect the unnamed element | the normal form of a conditioned pattern (that end), then a fork on t13's readings with the unnamed value under any-member |
 | `KK-EQ-S1` | constructs slice 1 does not read: `\mu`, `\nu`, `\forall`, `\next`, `\rewrites`, `\dv` or a hooked or sort-parametric symbol in a premise or value, an undetermined `\exists`, set variables, unbound variables, a function symbol in an argument pattern, several values in an argument, an equation's unread marks, two open numbers in one run | later slices |
+| `KK-GUARDED-FACT` | not built, no run answers it (a work ticket, TICKETS.toml): `valuesIn` cannot use a collection concatenation hook's own one value, the union at operands with no item or key in common; such a term with no written one-value sentence answers `KK-WAVE0-L3-UNSTATED` today | a guarded fact derived from the hook's value at disjoint operands (not a new written sentence form); then c67-c69 and c83 are rebuilt with the ordered end as their strict end wherever the operands are provably disjoint |
 
 #### Open points of the slice
 

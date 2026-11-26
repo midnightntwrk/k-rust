@@ -232,6 +232,16 @@ construct = "no model by no one settled id"
 function = "ticketNoModel"
 prose = "No model at an application the run evaluates where no settled entry kore.k reads names it: a tie of apart values, a right side of two apart values, no value beside a one-value fact, kk:t214-eq-nonexec-owise's outside-order (noModelAnswer). Since NOMODEL also a fork whose readings all end in no model where their ids differ or some reading's no model is named by no settled id (keptEnd, noModelKept; k-rust-a8's ruling (a), 2026-11-25); where every reading names the one settled id, the end is nomodel of it. Waits on an entry that states nomodel there (Q1), and on a no-model answer that carries a set of ids (the ruling's (b))."
 
+# A work ticket (INTEG-F, k-rust-a8's ruling on 918e095adf, 2026-11-27): written before it is built.
+# No run answers it yet; its function is where it will be produced.
+
+[[ticket]]
+ticket = "KK-GUARDED-FACT"
+family = "KK-WAVE0-L3"
+construct = "a hook's one value at disjoint operands"
+function = "valuesIn"
+prose = "NOT BUILT; no run answers this name. valuesIn asks every applied symbol's one-value fact of the written sentences alone (oneValueWhy, factOf: an \\exists one-value sentence with distinct variable arguments), so it cannot use what a collection concatenation's hook itself gives: SET.concat (MAP.concat) at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test has one value, the union, at two operands with no item (no key) in common, and no value where they share one (kk:t35-set-concat-overlap, kk:t36-map-concat; kk:t405-hook-attribute [ruling] (A), (B)). A written total one-value sentence on such a symbol states one value at overlapping operands too, which the hook denies, so a text holding both has no model and every end of it holds vacuously (918e095adf's c67-c69 and c83). The fix is a guarded fact derived from the hook's value at disjoint operands, used where the operands are shown disjoint (their items apart, by the facts the matcher already reads), not a new form of written sentence. Today such a term, with no written one-value sentence on the concatenation, answers KK-WAVE0-L3-UNSTATED at valuesIn. Once this lands, c67-c69 and c83 are rebuilt so that the strict end is the ordered end wherever the operands are provably disjoint."
+
 # DD-S1: the input $READINGS (kore.k section 14). Each is answered before the text is read, and no
 # step runs. native/tools/expect.ts refuses both inputs before any run, so no document of the flow
 # reaches them in kore.k; KK-READINGS-INADMISSIBLE is also the end c79-dd-t03-inadmissible states,
