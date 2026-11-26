@@ -24,8 +24,10 @@
 // itself is never written out (it holds host paths) and never looked into: which group is
 // kore.k's is not decided here (README.md, "The origin gap").
 //
-// Applied. An axiom applies a symbol or alias when an `App` node of its pattern names it, and a
-// sort when a `SortApp` node of its pattern names it (its sorts and its subpatterns' sorts). This
+// Applied. An axiom applies a symbol or alias when an `App` node of its pattern names it (or a
+// `LeftAssoc` or `RightAssoc` node's `symbol` does), and a sort when a `SortApp` node of its
+// pattern names it (its sorts and its subpatterns' sorts). Every other tag of the binding's
+// pattern JSON names no symbol or sort (`kore::json`'s pattern and sort fields). This
 // walk over the axiom's pattern JSON, joined to the declarations by the exact `name` field, is
 // the one place this script traverses the binding's JSON. An axiom's attributes are not walked
 // for this; they give the attribute keys (the `name` of each attribute's `App` node).
@@ -102,13 +104,14 @@ function readDefinition(): { pin: string; row: Row; text: string } {
 
 const isObj = (v: Json | undefined): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** The `name` of every node tagged `tag` in a JSON tree. */
-function namesTagged(node: Json, tag: string, into: Set<string>): void {
+/** The value of member `member` of every node tagged one of `tags` in a JSON tree. */
+function namesTagged(node: Json, tags: string[], member: string, into: Set<string>): void {
   if (Array.isArray(node)) {
-    for (const child of node) namesTagged(child, tag, into)
+    for (const child of node) namesTagged(child, tags, member, into)
   } else if (isObj(node)) {
-    if (node.tag === tag && typeof node.name === 'string') into.add(node.name)
-    for (const key of Object.keys(node)) namesTagged(node[key], tag, into)
+    const value = node[member]
+    if (typeof node.tag === 'string' && tags.includes(node.tag) && typeof value === 'string') into.add(value)
+    for (const key of Object.keys(node)) namesTagged(node[key], tags, member, into)
   }
 }
 
@@ -159,8 +162,9 @@ function generate(b: Native): Obj {
     if (s.sentence.tag !== 'Axiom' && s.sentence.tag !== 'Claim') return
     const g = sentenceGroup[i]
     if (!appliedNames.has(g)) { appliedNames.set(g, new Set()); appliedSorts.set(g, new Set()) }
-    namesTagged(s.sentence.pattern, 'App', appliedNames.get(g)!)
-    namesTagged(s.sentence.pattern, 'SortApp', appliedSorts.get(g)!)
+    namesTagged(s.sentence.pattern, ['App'], 'name', appliedNames.get(g)!)
+    namesTagged(s.sentence.pattern, ['LeftAssoc', 'RightAssoc'], 'symbol', appliedNames.get(g)!)
+    namesTagged(s.sentence.pattern, ['SortApp'], 'name', appliedSorts.get(g)!)
   })
   const appliedBy = (name: string, table: Map<number, Set<string>>) =>
     [...table.keys()].sort((x, y) => x - y).filter(g => table.get(g)!.has(name))

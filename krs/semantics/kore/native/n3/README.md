@@ -43,7 +43,10 @@ node native/n3/n3.ts --check  # the same under Node (TOML is then read by python
 - **`attributeKeys`:** each key, in first-appearance order. For each it counts the sentences carrying it, by kind (`onKind`), by group (`onGroup`), and among axioms only (`onAxiomGroup`). It also counts the modules carrying it (`onModule`) and whether the definition carries it (`onDefinition`).
 - **`hooks`:** each distinct hook string, in first-appearance order, with the sorts and symbols carrying it and the groups whose axioms apply one of them.
 
-"Applied" means a node of the axiom's pattern names the declaration: an `App` node for a symbol or alias, a `SortApp` node for a sort.
+"Applied" means a node of the axiom's pattern names the declaration: an `App` node (or the `symbol` of a `LeftAssoc` or `RightAssoc` node) for a symbol or alias, a `SortApp` node for a sort.
+No other tag of the binding's pattern JSON names a symbol or a sort.
+This definition's axiom patterns use no `LeftAssoc` or `RightAssoc` node.
+Every hooked declaration has both the `hooked` flag and a `hook` string, so `counts.hookedSorts` and `counts.hookedSymbols` count either one.
 n3.ts finds these nodes by walking the binding's JSON of each axiom pattern and joins them to the declarations by their exact `name` field.
 That walk is the only place it traverses the binding's JSON.
 An axiom's attributes are not part of this walk; they give the attribute keys.
