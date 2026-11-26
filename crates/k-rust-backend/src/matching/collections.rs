@@ -2854,13 +2854,16 @@ impl Way {
             match next.bindings.get(variable) {
                 // One term bound twice names one element at both only where its hookless
                 // literals denote at most one, and two that differ only at hookless literals
-                // are different values only under sentence (a) (kk:t440-hookless-token-dv):
-                // the way is left open, deciding nothing that rests on the point.
+                // are different values only under sentence (a) (kk:t440-hookless-token-dv). A
+                // default-mode run reads the point and the arms below decide as for any value;
+                // elsewhere the way is left open, which decides nothing and holds in every
+                // reading ([`crate::hookless::decides_symbolically`]).
                 Some(old)
                     if (old.holds_hookless_literal() || value.holds_hookless_literal())
                         && (old == value
                             || crate::definedness::terms_apart_reading_free(None, old, value)
-                                .is_none()) =>
+                                .is_none())
+                        && !crate::hookless::decides_symbolically() =>
                 {
                     next.open = true;
                 }

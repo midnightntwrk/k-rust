@@ -1344,10 +1344,11 @@ impl TranslationState {
             }
             // One constant per hookless literal reads it as at most one element, and two
             // literals' constants as possibly equal: a verdict over them rests on
-            // kk:t440-hookless-token-dv's sentence (b), which the query reads here, or is not
-            // posed where the work takes no reading.
+            // kk:t440-hookless-token-dv's sentence (b), which a default-mode query reads here.
+            // Elsewhere the query is not posed, which decides nothing, so a strict run does not
+            // stop at the translation ([`crate::hookless::decides_symbolically`]).
             TermKind::DomainValue { .. }
-                if term.holds_hookless_literal() && crate::hookless::decides().is_none() =>
+                if term.holds_hookless_literal() && !crate::hookless::decides_symbolically() =>
             {
                 Err(TranslationError::MayDenoteSeveral(term.clone()))
             }

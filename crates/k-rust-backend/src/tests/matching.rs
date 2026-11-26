@@ -42,13 +42,16 @@ fn map_definition() -> Arc<MapDefinition> {
     })
 }
 
+/// Collections over elements, keys and values hooked `STRING.String`: the tests read literals of
+/// different texts as different values, which a hookless sort's literals are only under a
+/// reading of kk:t440-hookless-token-dv.
 fn collection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
-                sort SortElement{} [hasDomainValues{}()]
-                sort SortKey{} [hasDomainValues{}()]
-                sort SortValue{} [hasDomainValues{}()]
+                hooked-sort SortElement{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortValue{} [hook{}("STRING.String"), hasDomainValues{}()]
                 hooked-sort SortList{}
                     [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
                 hooked-sort SortSet{}
@@ -2167,11 +2170,12 @@ fn each_candidate_frame_of_a_symbolic_element_is_one_removal_from_the_subject() 
 /// A set of the constructor terms `wrap(K)`, whose elements a pattern can alias, a constructor
 /// pairing one with such a set, and a map between such terms, keyed like a `multiplicity="*"`
 /// cell's instances by a part of their values, with a constructor pairing a key with such a map.
+/// Keys hooked `STRING.String`, as in [`collection_definition`].
 fn wrapped_collections_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
         module MAIN
-            sort SortKey{} [hasDomainValues{}()]
+            hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortWrapped{} []
             hooked-sort SortWrappedSet{}
                 [hook{}("SET.Set"), unit{}(wrappedSetUnit{}()), element{}(wrappedSetItem{}()), concat{}(wrappedSetConcat{}())]
@@ -2915,6 +2919,57 @@ fn two_ordered_list_items_are_scanned_in_order() {
     let ways = list_ways(&definition, &shared, &twice);
     assert!(ways.complete);
     assert_eq!(ways.solutions.len(), 1, "{:?}", ways.solutions);
+}
+
+/// One variable in two list items over hookless literals: binding it to `"a"` twice names one
+/// element only where a literal denotes at most one, and to `"a"` and `"b"` refutes the placement
+/// only where literals of different texts share no element (kk:t440-hookless-token-dv). A
+/// default-mode scope reads the point, so the scan is complete with the one placement `a .. a`,
+/// and records the reading. Contrast: with no scope nothing reads it, and the placements are left
+/// open, so the scan is not complete.
+#[test]
+fn a_variable_shared_by_list_items_over_hookless_literals_is_decided_by_a_default_reading() {
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortElement{} [hasDomainValues{}()]
+            hooked-sort SortList{}
+                [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+            hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+            hooked-symbol listItem{}(SortElement{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+            hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), hook{}("LIST.concat"), assoc{}()]
+        endmodule []"#,
+    )
+    .expect("hookless list definition should parse");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN")
+        .expect("hookless list definition should internalize");
+    let (a, b) = (list_element("a"), list_element("b"));
+    let subject = concat_list(&definition, &[&a, &b, &a]);
+    let shared = concat_list(
+        &definition,
+        &[
+            "A:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "B:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "C:SortList{}",
+        ],
+    );
+    let unscoped = list_ways(&definition, &shared, &subject);
+    assert!(!unscoped.complete && !unscoped.bounded);
+
+    let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let ways = list_ways(&definition, &shared, &subject);
+    assert!(ways.complete && !ways.bounded);
+    assert_eq!(ways.solutions.len(), 1, "{:?}", ways.solutions);
+    assert!(
+        scope
+            .readings()
+            .contains(&crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                crate::open_point::DISTINCT_ELEMENTS,
+            ))
+    );
 }
 
 /// A subject list with an opaque part: a placement on its known items is a way of its own, but a

@@ -712,11 +712,12 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::And(..) => false,
         // A hookless literal denotes at most one element only under kk:t440-hookless-token-dv's
-        // sentence (b): the caller that concludes so reads the point here ([`crate::hookless`]);
-        // the load, a probe or a proof judgement withholds it, and takes the literal as a
-        // pattern that may denote several elements.
+        // sentence (b). Answering no takes the literal as a pattern that may denote several
+        // elements, which holds in every reading, so a strict run does not stop here: a
+        // default-mode run reads and records the point, and other work answers no
+        // ([`crate::hookless::decides_symbolically`]).
         TermKind::DomainValue { .. } if term.holds_hookless_literal() => {
-            crate::hookless::decides().is_some()
+            crate::hookless::decides_symbolically()
         }
         TermKind::DomainValue { .. }
         | TermKind::Injection { .. }
