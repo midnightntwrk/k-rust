@@ -70,21 +70,43 @@ cases = "malformed/*/case.toml"
 [[patterns]]
 files = "PATTERNS.toml"
 
-[[coverage.argued]]
+# Waived obligations (kink-flow's README, "Waived obligations"): obligations no program can cover.
+# Each waiver's `cites` are the obligations of kore.k its reason rests on, by their coverage ids
+# (`[citations] form = "kk"`, so `coverage` checks that each is one).
+[citations]
+form = "kk"
+
+# The search inserts a configuration into seen only at push-new, under its requires, and pushes it
+# onto the frontier there and nowhere else (push-seen drops one seen before); run-next takes each
+# from the frontier once, and visit-final inserts into finals only what run-next took.
+[[waiver]]
+check = "obligation"
 item = "rule:KORE.ins-dup"
-argument = "insert is applied to a configuration only when it is not yet in seen (push-new), or to a configuration taken from the frontier, which holds each seen configuration once and is visited once; so neither seen nor finals ever receives a configuration it holds"
+cites = ["rule:KORE.push-new", "rule:KORE.push-seen", "rule:KORE.run-next", "rule:KORE.visit-final"]
+reason = "insert is applied to a configuration only when it is not yet in seen (push-new), or to a configuration taken from the frontier, which holds each seen configuration once and is visited once; so neither seen nor finals ever receives a configuration it holds. It also rests on push-seen (a configuration already seen is dropped, so the frontier holds each once), run-next (each configuration is taken from the frontier once) and visit-final (finals receives only a configuration run-next took)"
 
-[[coverage.argued]]
+# The requirement holds exactly where rule:KORE.ins-dup applies, so it rests on what that waiver
+# rests on.
+[[waiver]]
+check = "obligation"
 item = "requirement:KORE.ins-dup:held"
-argument = "as rule:KORE.ins-dup: no insert receives a configuration its list holds"
+cites = ["rule:KORE.push-new", "rule:KORE.push-seen", "rule:KORE.run-next", "rule:KORE.visit-final"]
+reason = "as rule:KORE.ins-dup: no insert receives a configuration its list holds. It rests on what that rule's waiver rests on: push-new (seen receives only a configuration it does not hold), push-seen (a configuration already seen is dropped, so the frontier holds each once), run-next (each configuration is taken from the frontier once) and visit-final (finals receives only a configuration run-next took)"
 
-[[coverage.argued]]
+# cmp-kv and cmp-el compare elements of one kind; one-initial and step-some drop bot from every
+# step's results, so bot is no configuration.
+[[waiver]]
+check = "obligation"
 item = "rule:KORE.tag-other"
-argument = "configurations are values (ap, iv, bv, tk, ij, co); vr, hk, as, cb and bot never reach cmp under kore.k, and kv and el are compared only with their own kind (cmp-kv, cmp-el), since a collection holds elements of one kind; the rule is kept so that a mutant that makes bot a configuration still compares it"
+cites = ["rule:KORE.cmp-kv", "rule:KORE.cmp-el", "rule:KORE.one-initial", "rule:KORE.step-some"]
+reason = "configurations are values (ap, iv, bv, tk, ij, co); vr, hk, as, cb and bot never reach cmp under kore.k, and kv and el are compared only with their own kind (cmp-kv, cmp-el), since a collection holds elements of one kind; the rule is kept so that a mutant that makes bot a configuration still compares it. It also rests on one-initial and step-some (each drops bot from a step's results, so bot is never a configuration)"
 
-[[coverage.argued]]
+# m-inj-same and m-inj-sub compare an injection's sorts before matching what it holds.
+[[waiver]]
+check = "obligation"
 item = "requirement:KORE.m-tok:S:Int ==Int T:Int:false"
-argument = "a token pattern of sort S stands at a position of sort S in a well-sorted left side, and the value matched there is of sort S: a token of S itself, since a token of another sort T < S stands under inj{T,S}, which m-inj-same and m-inj-sub compare by sort before reaching the token; so m-tok never meets two tokens of different sorts"
+cites = ["rule:KORE.m-inj-same", "rule:KORE.m-inj-sub"]
+reason = "a token pattern of sort S stands at a position of sort S in a well-sorted left side, and the value matched there is of sort S: a token of S itself, since a token of another sort T < S stands under inj{T,S}, which m-inj-same and m-inj-sub compare by sort before reaching the token; so m-tok never meets two tokens of different sorts"
 
 # KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
 # the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
@@ -92,11 +114,11 @@ argument = "a token pattern of sort S stands at a position of sort S in a well-s
 # A refusal of KCore's reader is a rejection, its reason the answer's message; where its reason is
 # one of kore.k's (tools/kcore.py, REFUSED_END), the answer names kore.k's refused end for it.
 # Its view is the projection `kore-text`, so it is asked about the cases alone (a malformed
-# program is `outside-domain`). Where kcore or the kompiled texts are not on this host, it answers
-# `unavailable` (kink-implementation/4): a failure of the run, no verdict.
+# program is `outside-domain`). A request names no program, so tools/kcore.py finds the case by its
+# PGM's digest. Where kcore or the kompiled texts are not on this host, it answers `unavailable`: a
+# failure of the run, no verdict.
 [[implementation]]
 name = "kcore"
-protocol = "kink-implementation/4"
 command = ["python3", "-I", "tools/kcore.py"]
 given = "inputs"
 time_ms = 60000

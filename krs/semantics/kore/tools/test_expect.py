@@ -98,8 +98,7 @@ class KCore(unittest.TestCase):
             self.addCleanup(setattr, kcore, name, getattr(kcore, name))
         self.directory = os.path.join(kcore.PACKAGE, 'cases', self.CASE)
         pgm = open(os.path.join(self.directory, 'kore.pgm')).read()
-        self.request = {'protocol': 'kink-implementation/4', 'program': f'cases/{self.CASE}/case.toml',
-                        'inputs': {'PGM': {'$text': pgm}}}
+        self.request = {'protocol': 'kink-implementation/5', 'inputs': {'PGM': {'$text': pgm}}}
 
     def fake_kcore(self, line):
         path = os.path.join(self.tmp.name, 'kcore')
@@ -168,10 +167,11 @@ class KCore(unittest.TestCase):
         self.assertNotIn('refused', self.answer())
 
     def test_malformed_program_not_applied(self):
-        self.request['program'] = 'malformed/n18-hook-code/case.toml'
+        malformed = os.path.join(kcore.PACKAGE, 'malformed', 'n18-hook-code', 'kore.pgm')
+        self.request['inputs'] = {'PGM': {'$text': open(malformed).read()}}
         a = self.answer()
         self.assertEqual(a['end'], 'could-not-apply')
-        self.assertIn('hand-written malformed program', a['reason'])
+        self.assertIn("the request's PGM is no case's kore.pgm", a['reason'])
 
     def test_no_answer_is_not_a_rejection(self):
         self.build()
