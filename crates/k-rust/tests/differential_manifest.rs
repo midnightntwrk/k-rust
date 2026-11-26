@@ -3164,7 +3164,7 @@ fn manual_certification_protocol_names_required_gates() {
         "scripts/reference-differential.sh append ambiguous-rewrite casts cell-map fresh-variables list-set macro-rewrite parametric-semantic-cast hooked-namespaces star-cell-config overload-constructors owise-functions owise-competitors owise concrete-rw2 cast-inner",
         "scripts/reference-differential.sh fun-int-list-config",
         "scripts/reference-differential.sh imp fresh-name-collision parametric assoc-strict undefined-sort semcast2 semcast3 semcast4",
-        "REFERENCE_DIFFERENTIAL_PAIRINGS=haskell/rust scripts/reference-differential.sh wasm mir evm-equivalence",
+        "scripts/reference-differential.sh wasm mir evm-equivalence",
         "scripts/reference-kast-differential.sh wasm mir evm-equivalence",
         "scripts/reference-non-imp-execution-differential.sh imp collections hook-boundaries",
         "scripts/reference-non-imp-execution-differential.sh depth-bounded-search branching-execution concrete-symbolic-rules trivial-result-execution list-cell-positions",

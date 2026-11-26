@@ -158,11 +158,15 @@ run = "certification"
 command = "scripts/reference-differential.sh imp fresh-name-collision parametric assoc-strict undefined-sort semcast2 semcast3 semcast4"
 paths = ["@krust", "@reference", "@compile"]
 
+# Both pairings: the syntax, macro and parsed-definition comparisons run only under kore/llvm
+# (scripts/reference-differential.sh), so a haskell/rust-only run left the real semantics'
+# parsed definitions compared by no entry. Warm, kore/llvm adds 28 s (mir) to 41 s (evm) and
+# 27 s (wasm) per case (2026-11-26).
 [[gate]]
 name = "compile-real-semantics"
 run = "heavy"
 host = "human-uid"
-command = "REFERENCE_DIFFERENTIAL_PAIRINGS=haskell/rust scripts/reference-differential.sh wasm mir evm-equivalence"
+command = "scripts/reference-differential.sh wasm mir evm-equivalence"
 paths = ["@krust", "@reference", "@compile"]
 
 [[gate]]
