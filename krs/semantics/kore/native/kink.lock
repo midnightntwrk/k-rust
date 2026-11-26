@@ -2403,6 +2403,42 @@ identity_sha256 = "ccde822285b8f99da9548dc19f9a76687a7f543af8c81716a271c47914815
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
+program = "native/controls/c37-t425-ends-differ/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "601e66dc57fd3aa59f41f8e09de7f1943ba01f33a165f21156fee3e1994ecde8"
+identity_sha256 = "ccde822285b8f99da9548dc19f9a76687a7f543af8c81716a271c47914815abb"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c37-t425-ends-differ/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "601e66dc57fd3aa59f41f8e09de7f1943ba01f33a165f21156fee3e1994ecde8"
+identity_sha256 = "ccde822285b8f99da9548dc19f9a76687a7f543af8c81716a271c47914815abb"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c38-t424-ends-differ/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "c03e9d09798674cb3a43d8cad36dd0091515cd9a73b59bbd67296a8edc33b740"
+identity_sha256 = "ccde822285b8f99da9548dc19f9a76687a7f543af8c81716a271c47914815abb"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c38-t424-ends-differ/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "c03e9d09798674cb3a43d8cad36dd0091515cd9a73b59bbd67296a8edc33b740"
+identity_sha256 = "ccde822285b8f99da9548dc19f9a76687a7f543af8c81716a271c47914815abb"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
 program = "native/controls/c4-t424-alone/kore-k.toml"
 view = "answer"
 required = true
@@ -2516,12 +2552,12 @@ identity_sha256 = "ccde822285b8f99da9548dc19f9a76687a7f543af8c81716a271c47914815
 implementation = "reference-k-kore-k"
 view = "answer"
 required = true
-compared = 71
-agreeing = 71
+compared = 73
+agreeing = 73
 
 [[compare.view]]
 implementation = "reference-k-kore-k"
 view = "kore-text"
 required = true
-compared = 71
-agreeing = 71
+compared = 73
+agreeing = 73
