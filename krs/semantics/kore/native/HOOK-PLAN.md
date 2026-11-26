@@ -431,7 +431,7 @@ Classes and entries, by family:
 
 | gap | hooks | the point |
 | --- | --- | --- |
-| G1 | INT.not, and, xor, or | Two's complement at arbitrary precision, at negative arguments: described, no entry. |
+| G1 | INT.not, and, xor, or | Two's complement at arbitrary precision, at negative arguments: settled by kk:t452-int-bitwise-twos-complement (no width; `~Int X = -X - 1`). |
 | G2 | the K.K and K.KItem sort hooks | Not in t405 (D). How KEQUAL's sorts are told: by the attribute, or by name as in t405 (2). |
 | G3 | INT.rand, INT.srand, STRING.uuid | World-dependent; a registry row of the silent kind, if wanted. |
 | G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. |
