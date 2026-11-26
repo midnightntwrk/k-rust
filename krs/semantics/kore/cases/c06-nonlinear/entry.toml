@@ -1,7 +1,7 @@
 id = "c06-nonlinear"
 kind = "case"
 subject = "A variable seen twice in a left side: the equation and the rule apply only to equal values."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t12-eq-priority-owise", "kk:t17-nonlinear"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t03-applied-rule-blocks", "kk:t04-rule-priority-owise", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t12-eq-priority-owise", "kk:t17-nonlinear", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -35,3 +35,52 @@ quote = "There is one more rule by which priorities are assigned: a rule with no
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
 quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[ruling.kore]
+statement = '''The written axioms. eq is declared function{}() alone (kore.txt:4). Its two equation axioms: E1, with no priority mark, states eq(X0, X1) = 1 for X0 in X and X1 in X, one variable X at both arguments (kore.txt:107-126); E2, with owise{}(), states eq(X0, X1) = 0 under the premise \not(\or(\exists _Gen0. (X0 in _Gen0 and X1 in _Gen0), \bottom)) beside X0 in _Gen1 and X1 in _Gen2 (kore.txt:129-170). The two rules are rewrite axioms at SortGeneratedTopCell{}, each carrying the counter cell _DotVar0 through, with \top beside their left sides (kore.txt:89-104). The first has no priority mark, a left side whose k cell holds two(X, X), and a right side same (kore.txt:91-94). The second carries priority{}("60"), a left side two(X, Y), and a right side two(X, ((Y +Int 1) +Int eq(Y, 1)) +Int eq(Y, 2)) (kore.txt:100-104).
+eq's value. Under a valuation a variable denotes one element at each of its occurrences (introduction-to-matching-logic.tex:727), so E1's premise holds exactly where X0 and X1 are one integer. Under the priority restriction of equations (kk:t12-eq-priority-owise [ruling.kore]) E1 has number 50 and is unchanged: eq(x, x) = 1. E2 has number 200, its A_200 is E1's premise under \exists, which holds exactly where X0 and X1 are equal, and its written premise holds exactly where they differ, so its restricted premise holds where the written one does: eq(x, y) = 0 at distinct integers x and y (kk:t405-hook-attribute (D)). So eq(0, 1) = eq(0, 2) = eq(1, 2) = 0 and eq(1, 1) = 1, each one element.
+The theory under the conventions of kk:t02-step-successors [ruling.kore]. By (1) the numbers are 50 and 60; the first rule is unguarded, and the second enters guarded by the first's App', its left side.
+- Which left side holds a state whose k cell holds two(x, y). The cells' written no-confusion axioms (in the kompiled definition; an empty module's text holds them too, so kore.txt leaves them out) make an element of the state and of a left side lie in <k>(s) for some s in both sequences; project:S's one equation (kore.txt:245-260) and the bound of function{}() (kore.txt:8; kk:t244-eq-many-valued-no-functional) make the two items share an element, which two's functional and no-confusion axioms (kore.txt:78, 80) allow only argument by argument (t405 (D)). So the first left side holds it exactly where x and y are one integer, at X = x, and the second at X = x, Y = y.
+- two(3, 0): 3 and 0 differ, so the first rule's App' holds no state of it, and the second's guard holds there. Its right side is two(3, ((0 +Int 1) +Int eq(0, 1)) +Int eq(0, 2)) = two(3, 1) (t405 (A); domains.md:1238). two(3, 1): likewise, the right side is two(3, ((1 +Int 1) +Int eq(1, 1)) +Int eq(1, 2)) = two(3, 3). two(3, 3): the first left side holds it, at X = 3, and its right side is P, whose k cell holds same; the second's guard holds the first's App' there, so it gives no successor. Each successor keeps the predecessor's counter cell, and the closure gives each state no successor outside the one named.
+- At a state of P. No left side holds it: project:S would give one element of same and of a two(...), which same's and two's no-confusion axiom denies (kore.txt:76; same's functional axiom, kore.txt:74). So no rule applies to it, and it has no successor (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(two(3, 0)), dotk)), C), two(3, 0) the program (pgm.kore), under each of its readings and of kk:t440-hookless-token-dv's, with its counter C its one open point (t439 [ruling.kore] (4), (5)). Under t439's reading initializer-value C is <generatedCounter>(0), the second argument of initGeneratedTopCell's equation: that argument is initGeneratedCounterCell(), which reads no map, and its one equation states <generatedCounter>(0) (initGeneratedTopCell's and initGeneratedCounterCell's equations, which an empty module's text holds too, so kore.txt leaves them out). Under its counter-unstated the start is the same pattern with every counter, C quantified. initGeneratedTopCell's application at the map from $PGM to the program, read through initKCell's equation (kore.txt:173-188) with project:S's, is a second name for the start under initializer-value only where the key at which initKCell looks $PGM up denotes an element: in every model under kk:t440-hookless-token-dv's every-string-one-element and distinct-elements, its sentence (b), and under its unconstrained and distinct-texts only in the models where that key has an element, the application denoting nothing in the others (t439 [ruling.kore] (3), (4)). The start does not rest on that application, and nothing below uses it: two assignments of readings that differ only at t440's point give the same start, so t440 does not bear on the end (t439 [ruling.kore] (4)). The readings of t439 differ in the counter only, and the rewrite axioms carry the counter cell through unchanged.
+What the end turns on. Every successor holds a sequence kseq{}(inj{SortS{}, SortKItem{}}(...), dotk{}()) the start does not hold. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t104-kseq-attributes, its note; kk:t397-functional-attribute-alone (6)). append's two equations and the bound of function{}() give kseq(k, x) at most one element wherever kseq(k, d) has one for some d in dotk (kk:t397-functional-attribute-alone (6)); nothing read here bounds dotk or makes a sequence non-empty.
+- Under kk:t397-functional-attribute-alone's reading functional-axiom each sequence is one element, and so is each configuration above (the cells, two, same and the injection have their written functional axioms, and eq's applications are one element by its equations). The closure takes the start through two(3, 1) and two(3, 3) to the state of P, which is final: the end is P alone.
+- Under t397's stated-laws-only, the theory fixes no list of patterns as the end. Where dotk denotes two elements, a successor pattern may denote two states while the closure lets a state reach only one of them. Where every sequence the start does not hold denotes nothing, the second rule's right side has no value at the start. Then the two readings of kk:t03-applied-rule-blocks give that model different ends: under applied-blocks the second rule applies at the start, which has no successor and is no end; under undefined-rhs-does-not-block it has failed there, the first does not apply, and the start is final.
+- kk:t396-ctor-attribute-alone's readings state no value count (its reason (5)), and the derivation above uses nothing they add: the states are told apart by the cells' written no-confusion axioms, project:S's equation and two's and same's written axioms. Under each of its readings the models where a sequence has no element or two remain, and a model has the same ends under both, so it does not bear (SCHEMA.md 2.3, "Where a point bears"). Nor does kk:t104-kseq-attributes: no reading of it adds a sentence to the written theory, the one element of kseq and dotk being in it only under kk:t397-functional-attribute-alone's functional-axiom (t104 [ruling.kore], its reading stated-laws-only); under each of its readings the same models remain, with the same ends.
+- kk:t439-kompiled-start's readings give every end that has a final different finals: each final holds the start's counter, <generatedCounter>(0) under initializer-value and every counter, C quantified, under counter-unstated (t439 [ruling.kore] (6)). Under functional-axiom the end is the one pattern above under each, with two different counters, so t439 bears.
+So [ruling.kore].end is open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only. [ruling] holds under each of their readings: eq's values, and which left side holds which two(x, y), are as above whatever kseq and dotk denote, and K's text gives the final configuration same.
+The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the three: functional-axiom, applied-blocks and kk:t439-kompiled-start's initializer-value, which gives the start, and so every final, the counter <generatedCounter>(0). Under the first the end is P alone, as above; its pattern there is P with kompile's symbol names, the counter cell <generatedCounter>(\dv{SortInt{}}("0")). applied-blocks is named because t03 is an id of the open end; where every sequence is one element every right side has a value, and t03 does not bear. That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:91-94"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lbltwo'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(VarX:SortInt{},VarX:SortInt{})),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), ... Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblsame'Unds'CASE-SYNTAX'Unds'S{}()),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:103-104"
+quote = '''Lbleq'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int'Unds'Int{}(VarY:SortInt{},\dv{SortInt{}}("2"))))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}())) [UNIQUE'Unds'ID{}("931e2921274c8fd33047adf269821d0cf933cbe9ccf82f1a0f1de397e16800a0"), priority{}("60")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:111-124"
+quote = '''\in{SortInt{}, R} ( X0:SortInt{}, VarX:SortInt{} ),\and{R} ( \in{SortInt{}, R} ( X1:SortInt{}, VarX:SortInt{} ), \top{R} () ))), \equals{SortInt{},R} ( Lbleq'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int'Unds'Int{}(X0:SortInt{},X1:SortInt{}), \and{SortInt{}} ( \dv{SortInt{}}("1"),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:165-170"
+quote = '''\equals{SortInt{},R} ( Lbleq'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int'Unds'Int{}(X0:SortInt{},X1:SortInt{}), \and{SortInt{}} ( \dv{SortInt{}}("0"), \top{SortInt{}}()))) ... owise{}()]'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:727 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$'''
+
+[ruling.kore.end]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblsame'Unds'CASE-SYNTAX'Unds'S{}()),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks", start-counter = "initializer-value" }
