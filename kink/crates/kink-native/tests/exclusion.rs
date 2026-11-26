@@ -319,14 +319,18 @@ fn k_rust_backend() -> PathBuf {
 /// listed in [`K_RUST_SILENT_POINT_HOOKS`], and `undescribed_value` their sampled values. `ordChar`
 /// of a string that is not one code point is now the open point `chr-ord-off-range`
 /// (`kk:t174-chr-off-range`): a strict run stops at it, a default-mode run reads `no-value` and
-/// records it. `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`),
-/// the one input that arm classified, is now refused as unsupported where that end is below the
-/// length (`kk:t447-replaceat-memset-negative-start`), so a run that reads it lists it on
-/// `unsupportedHooks` and is still excluded, for that list, and undefined, determined, where the
-/// end is the length (`#False`, no sentence naming a value: `\bottom` in every model, no mark
-/// needed; compatibility.md, `replaceAtBytes`'s regions). Its end bound from a nonnegative index,
+/// records it; at a symbol a definition declares `total` over the hook the declaration excludes
+/// `no-value`, and the application is left unevaluated as a defined value in both modes, with no
+/// reading and no stop (compatibility.md, the point's bullet), which is no chosen value either.
+/// `replaceAtBytes` at a negative index whose end is an index (`0 <= I + N <= L`), the one input
+/// that arm classified, is now, by compatibility.md's regions of `replaceAtBytes`, refused as an
+/// unsupported hook where that end is below the length (`kk:t447-replaceat-memset-negative-start`;
+/// an execution lists such an application on `unsupportedHooks`, which excludes its run, not run
+/// here), and undefined, determined, where the end is the length (`#False`, no sentence naming a
+/// value: `\bottom` in every model, no mark needed). Its end bound from a nonnegative index,
 /// which GAP A1 read as determined (AM-7), is the open point `replaceat-end-bound`
-/// (`kk:t178-replaceat-end-bound`), a strict stop, and AM-7 is retired. So no application of the two gives a chosen value any more; the arm only
+/// (`kk:t178-replaceat-end-bound`), a strict stop, and AM-7 is retired. So no application of the
+/// two gives a chosen value any more; the arm only
 /// loses hooks and no other arm changed, so the classifier narrows exactly there. Both were K2
 /// hooks and neither is a census hook (K2's assertion below), so no definition-level status moves.
 /// The `order` and `item` arms stay: the classes still say why a `Proof` evaluation leaves those
@@ -581,7 +585,8 @@ const K_RUST_GAP_A1_HOOKS: [&str; 13] = [
 const K_RUST_LIST_OFF_RANGE_HOOKS: [&str; 3] = ["LIST.update", "LIST.range", "LIST.updateAll"];
 
 /// The hooks the unregistered silent points (k-rust `b4879e4fb`) removed from k-rust's
-/// `chosen_value`: `ordChar` off one code point is the open point `chr-ord-off-range`, and
+/// `chosen_value`: `ordChar` off one code point is the open point `chr-ord-off-range` (a strict
+/// stop, or unevaluated as defined at a `total` symbol), and
 /// `replaceAtBytes` at a negative index whose end is an index is refused as unsupported
 /// (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_SILENT_POINT_HOOKS: [&str; 2] = ["STRING.ord", "BYTES.replaceAt"];
@@ -3620,6 +3625,9 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
 /// leaf naming `collection-member-order`, which no verdict reads as an end (kink `trust.md`,
 /// one-sided v8), so it still decides nothing (before: one `implementation-chosen-value` leaf).
 /// `count(3)` and `keysfree` are unchanged: a listing of fewer than two keys is determined. The
+/// sentence above that the seed's normalization marks a listing of two or more keys no longer
+/// holds: it stops there, as a run's step does, so the initial-state check still need not flag
+/// such a seed (a seed listing two keys on `keysfree` stops in its normalization, below). The
 /// test is renamed from `an_implementation_chosen_hook_excludes_the_runs_that_read_its_value`,
 /// which no longer holds of `keys_list`; that a class value an execution still marks excludes
 /// exactly the runs that read it is `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`.
@@ -3645,22 +3653,7 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
                 None,
                 "{symbol}({argument})"
             );
-            let open = execution
-                .leaves()
-                .iter()
-                .map(|leaf| {
-                    (
-                        kink_native::bridge::open_point_leaf(leaf),
-                        match &leaf.cause {
-                            Some(k_rust::backend::SearchFailureOutput::OpenPoint {
-                                parameter,
-                                ..
-                            }) => Some(parameter.as_str()),
-                            _ => None,
-                        },
-                    )
-                })
-                .collect::<Vec<_>>();
+            let open = open_points(&execution);
             if stops {
                 assert_eq!(
                     open,
@@ -3708,7 +3701,63 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
         let execution = run(&free, &free_module, keys);
         assert!(chosen(&execution).is_empty(), "{execution:?}");
         assert_eq!(exclusions.run_exclusion(&execution), None);
+        // collection-member-order: a seed that lists two keys is not flagged either, and its
+        // normalization, part of the run, stops at the point, noting no mark. The stop is the
+        // seed's normalization, not a step, so k-rust reports it as a `SimplificationError` leaf
+        // whose cause is `open(collection-member-order)`, which `bridge::open_point_leaf` does not
+        // count as an open-point leaf (it requires `Indeterminate`): the run gives no end and no
+        // one-sided kill reads it, which is fail-closed. Observed at this pin; the halt is pinned
+        // so that a change of either side is read again.
+        let two = parse_pattern(
+            r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))))"#,
+        )
+        .unwrap();
+        let flagged = backend(&free, &free_module)
+            .with_solver(None, |definition, _| {
+                Ok::<_, k_rust::backend::BackendError>(state_references_implementation_chosen(
+                    definition,
+                    &support::initial_state(two.clone(), "SortProg"),
+                ))
+            })
+            .unwrap();
+        assert!(!flagged);
+        let execution = run(&free, &free_module, two);
+        assert!(chosen(&execution).is_empty(), "{execution:?}");
+        assert_eq!(exclusions.run_exclusion(&execution), None);
+        assert_eq!(
+            open_points(&execution),
+            [(false, Some("collection-member-order"))],
+            "{execution:?}"
+        );
+        assert_eq!(
+            execution
+                .leaves()
+                .iter()
+                .map(|leaf| leaf.halt)
+                .collect::<Vec<_>>(),
+            [HaltClass::SimplificationError]
+        );
     });
+}
+
+/// Of each leaf of `execution`, whether it stopped at an open point
+/// (`kink_native::bridge::open_point_leaf`) and the parameter its `open(<parameter>)` cause names.
+fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
+    execution
+        .leaves()
+        .iter()
+        .map(|leaf| {
+            (
+                kink_native::bridge::open_point_leaf(leaf),
+                match &leaf.cause {
+                    Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
+                        Some(parameter.as_str())
+                    }
+                    _ => None,
+                },
+            )
+        })
+        .collect()
 }
 
 /// Decision 2 (finding A-13), k-rust's tdiv/td shape: an undefined step through a `total`

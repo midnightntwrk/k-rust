@@ -2081,7 +2081,8 @@ misunderstanding = "a test mutation"
     /// executed cause names the stop at `collection-member-order` (one open-point leaf, no value
     /// kink can compare). It is no longer excluded, so it is cached as any judged run's `unknown`
     /// is since CF-33d (kink-flow `outcomes`, "Unknown outcomes": a leaf k-rust left
-    /// indeterminate is a function of the record's key, the strict request included); before, as
+    /// indeterminate is a function of the record's key: kink's strict request and k-rust's code are
+    /// both fixed by `kink_build`, the executable's digest, in the context); before, as
     /// an excluded run, it wrote no record. The implementation-chosen value this test
     /// is about moves to the new `letter-case`, which stores `V +Int lengthString(Base2String(255,
     /// 16)) -Int 2`: the same value `V` in every model (both cases of `"ff"` have length 2), but its
