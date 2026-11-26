@@ -1828,8 +1828,8 @@ mod tests {
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
 
-    /// A front end with only what every front end has: the comparisons of two answers are its
-    /// defaults, as the krs front end's are.
+    /// A front end with only what every front end has: it overrides none of the comparisons of
+    /// two answers, so each is the trait's default.
     struct Defaults;
 
     impl Vocabulary for Defaults {
