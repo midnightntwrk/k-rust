@@ -619,17 +619,29 @@ impl Assignment {
     /// life of the process: one per distinct assignment, each a reading of a few of the
     /// registry's parameters, of which there are finitely many.
     pub fn interned(self) -> &'static Self {
-        static INTERNED: std::sync::Mutex<BTreeSet<&'static Assignment>> =
-            std::sync::Mutex::new(BTreeSet::new());
-        let mut interned = INTERNED
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut interned = Self::interned_copies();
         if let Some(&known) = interned.get(&self) {
             return known;
         }
         let known: &'static Self = Box::leak(Box::new(self));
         interned.insert(known);
         known
+    }
+
+    /// How many distinct assignments the process keeps ([`Assignment::interned`]): one per
+    /// distinct assignment ever interned, never fewer later. A long-lived host that explores
+    /// many assignments reads it to see what the copies cost.
+    pub fn interned_count() -> usize {
+        Self::interned_copies().len()
+    }
+
+    /// The process's interned copies, locked.
+    fn interned_copies() -> std::sync::MutexGuard<'static, BTreeSet<&'static Assignment>> {
+        static INTERNED: std::sync::Mutex<BTreeSet<&'static Assignment>> =
+            std::sync::Mutex::new(BTreeSet::new());
+        INTERNED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// The assigned readings, by parameter name.
@@ -1287,6 +1299,24 @@ mod tests {
             explore(&[("rule-with-two-priorities", "priority-larger")]),
             ReadingMode::Explore(once.interned())
         );
+    }
+
+    /// Equal assignments are interned as one copy, so interning one again keeps no further copy:
+    /// a thousand repeats return the first copy and leave the count below a thousand more, while
+    /// the tests running beside this one intern only a handful of distinct assignments. The
+    /// contrast is the first interning of an assignment, after which the count holds it.
+    #[test]
+    fn an_assignment_interned_again_is_the_same_copy_and_keeps_no_other() {
+        let assignment = Assignment::empty()
+            .with("rule-with-two-priorities", "priority-smaller")
+            .unwrap();
+        let first = assignment.clone().interned();
+        let after_first = Assignment::interned_count();
+        assert!(after_first >= 1);
+        for _ in 0..1000 {
+            assert!(std::ptr::eq(assignment.clone().interned(), first));
+        }
+        assert!(Assignment::interned_count() < after_first + 1000);
     }
 
     /// Under the empty assignment a step at a decided parameter stops as in strict mode and the
