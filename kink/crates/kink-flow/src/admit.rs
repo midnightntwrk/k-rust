@@ -1247,6 +1247,12 @@ impl<'a> InputSession<'a> {
             self.renderer,
             &|ends| self.spec.declared_ends(self.renderer, ends, not_compared),
             self.spec.ends.is_some(),
+            &|item| {
+                self.spec
+                    .ends
+                    .as_ref()
+                    .is_some_and(|ends| ends.incomplete(item))
+            },
             program,
             &mut row,
             baseline,

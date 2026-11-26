@@ -834,8 +834,19 @@ impl Vocabulary for OwnVocabulary<'_> {
             .and_then(Value::as_str)
             .ok_or("`refused.reason` is not a string, the reason as K text")?;
         let reading = self.reason_reading(&end, text)?;
+        // At an end the flow declares incomplete the reason is the ticket: one that reads as a
+        // blank domain value (`""`) names no work, which `compare` refuses as no reason at all
+        // (`crate::compare::silence`).
+        let incomplete = self.manifest.incomplete_ends().contains(&end.as_str());
         let printed = self
-            .with_cells(|reader| reader.reason(&reading).map(|term| reader.print(&term)))?
+            .with_cells(|reader| {
+                reader.reason(&reading).map(|term| {
+                    (
+                        incomplete && crate::declared_ends::blank(&term),
+                        reader.print(&term),
+                    )
+                })
+            })?
             .map_err(|why| {
                 format!(
                     "`refused.reason` does not read as a ground term of `{}`, the sort of `{}`: \
@@ -843,6 +854,14 @@ impl Vocabulary for OwnVocabulary<'_> {
                     reading.sort, reading.label
                 )
             })?;
+        let (blank, printed) = printed;
+        if blank {
+            return Err(format!(
+                "`refused.reason`: `{end}` is an end the flow declares incomplete, and the reason \
+                 reads as a blank value: a rejection there names its ticket, the work that would \
+                 give the program a value"
+            ));
+        }
         Ok(json!({"end": end, "reason": printed}))
     }
 
