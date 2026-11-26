@@ -736,7 +736,8 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
 /// No definition is at hand here, so the literal is read by its sort's name. That is the hook's
 /// reading wherever such a predicate is built over a `SortBool` term: the loader builds one from
 /// a written term only where the definition hooks `BOOL.Bool` (`rule::internalize_predicate_reading`
-/// refuses a term of another sort in the readings that check), and the simplifier builds one only
+/// reads a term of a `SortBool` without the hook as its equality with that sort's `true`, and
+/// refuses a term of another sort, in the readings that check), and the simplifier builds one only
 /// there (`normalize_hooked_boolean_predicate`). The term-level conjunctions of a simplification's
 /// sides and unstated claims take a term of any sort; at a `SortBool` declared without the hook,
 /// `true` against itself is one term and holds by identity at any hook, while `false` against

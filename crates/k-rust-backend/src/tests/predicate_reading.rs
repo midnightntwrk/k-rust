@@ -778,11 +778,7 @@ fn the_encoding_at_an_unhooked_sort_bool_holds_exactly_where_its_condition_does(
                 .iter()
                 .map(|predicate| decide(&definition, predicate))
                 .collect::<Vec<_>>();
-            assert_eq!(
-                decided,
-                [expected],
-                "{bool} {condition}: {requires:?}"
-            );
+            assert_eq!(decided, [expected], "{bool} {condition}: {requires:?}");
         }
     }
 }
