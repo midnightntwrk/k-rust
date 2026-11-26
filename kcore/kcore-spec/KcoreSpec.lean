@@ -12,7 +12,6 @@ import KcoreSpec.Kore.Read
 import KcoreSpec.Kore.Reorder
 import KcoreSpec.Kore.ReorderTheory
 import KcoreSpec.Kore.Signature
-import KcoreSpec.Kore.Subject
 import KcoreSpec.Kore.Translate
 import KcoreSpec.Account
 import KcoreSpec.Builtins
@@ -21,7 +20,6 @@ import KcoreSpec.BuiltinNames
 import KcoreSpec.Band
 import KcoreSpec.Candidates
 import KcoreSpec.Cert
-import KcoreSpec.Checks
 import KcoreSpec.ClausesAgree
 import KcoreSpec.Core
 import KcoreSpec.DataCmd

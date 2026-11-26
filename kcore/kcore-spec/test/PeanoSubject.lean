@@ -6,6 +6,7 @@
 -/
 import KcoreSpec.Kore.Import
 import KcoreSpec.Kore.Translate
+import KcoreSpec.Statements
 
 set_option autoImplicit false
 
@@ -18,3 +19,8 @@ kore_definition kore from "examples/peano/Peano/definition.kore"
 def ΓD : Theory := Theory.ofDefinition kore
 
 end KoreAML.Peano
+
+open KCore
+
+#guard decide (Tied KoreAML.Peano.kore)
+#guard (Parse.parse KoreAML.Peano.kore).toOption.isSome
