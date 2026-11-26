@@ -209,6 +209,24 @@ One sentence, as `sentences()` or `parseKoreSentences` gives it, can be printed 
   identified: the order of binders, operands and attributes, and the other variables' names, must
   agree.
 
+A pattern built elsewhere, such as a start configuration or a search result, can be read against a
+definition and taken apart, each as KORE JSON v1:
+
+- `definition.patternViolation(module, pattern, expectedSort?)` reads one pattern against the
+  declarations `module` sees, under kore-syntax.md's pattern conditions, and gives
+  `{sort, violation, sortMatches}`: the pattern's sort (or `null`), its first violation, shaped as
+  `validity()`'s without `sentence` and `span` (or `null`), and whether the sort is known and is
+  `expectedSort`, compared structurally by the binding (`null` with no `expectedSort`). A sort can
+  stand beside a violation below the root, and a sort mismatch is no violation, so a caller that
+  needs a pattern of one sort (kink's start, of the top cell's sort) requires
+  `violation === null && sortMatches === true` and compares no sort itself. An unknown or
+  duplicated module throws.
+- `searchSolutions(result, variable)` gives a search result's solutions: `\bottom` none, otherwise
+  each binding `\equals(variable, C)` of an `\or` nest, alone or in an `\and` with predicates, as
+  `{configuration, predicate}` (`predicate` `null` for a bare binding). Every other form throws,
+  naming the form and the disjunct.
+- `appliedSymbols(pattern)` gives the distinct names of the heads a pattern applies, sorted.
+
 `entryExpectedEnds(entryDir)` reads the expected end that a catalogue entry's `entry.toml`
 states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands

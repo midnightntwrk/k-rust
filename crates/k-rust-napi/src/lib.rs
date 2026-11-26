@@ -6,6 +6,7 @@
 mod campaign;
 mod expected_ends;
 pub mod fuzz;
+pub mod pattern_reading;
 
 use std::{
     collections::{BTreeMap, HashMap},

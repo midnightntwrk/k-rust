@@ -320,3 +320,30 @@ mod cell_collection {
         assert_eq!(hooks[2]["element"], "RANGEMAP.elementRng");
     }
 }
+
+/// Every head a pattern applies, once and sorted: under `\exists` and `\forall`, in an operand of
+/// `\equals`, and as an associative application (`kseq`); the text of a domain value, though it
+/// spells a symbol (`Lblghost`), applies nothing.
+#[test]
+fn applied_symbols_are_every_head_once_sorted() {
+    let pattern = k_rust_kore::kore::parser::parse_pattern(include_str!(
+        "fixtures/search-solutions/applied-symbols.kore"
+    ))
+    .unwrap();
+    let names = k_rust_kore::kore::query::applied_symbols(&pattern)
+        .into_iter()
+        .collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        [
+            "Lbl'-LT-'generatedTop'-GT-'",
+            "Lbl'-LT-'k'-GT-'",
+            "Lbl'UndsPlus'Int'Unds'",
+            "dotk",
+            "inj",
+            "kseq",
+        ]
+    );
+    let variable = k_rust_kore::kore::parser::parse_pattern("VarX:SortInt{}").unwrap();
+    assert!(k_rust_kore::kore::query::applied_symbols(&variable).is_empty());
+}

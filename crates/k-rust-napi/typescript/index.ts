@@ -1,4 +1,6 @@
 import {
+  appliedSymbolsNative,
+  searchSolutionsNative,
   collectionHooksNative,
   compileBackendNative,
   compileDefinitionNative,
@@ -3027,6 +3029,78 @@ export class KoreDefinition {
   orderCollections(pattern: string, width?: number): string {
     return this.native.orderCollections(pattern, width)
   }
+
+  /**
+   * `pattern` read against the declarations the module `module` sees (its own and those of the
+   * earlier modules it imports): kore-syntax.md's pattern conditions, read as a pattern with no
+   * sort variables. Given `expectedSort`, the binding also compares the pattern's sort with it
+   * (`sortMatches`). See `KorePatternReading`. Throws where the definition declares no module
+   * `module`, or several, or where `expectedSort` is no sort. Only the pattern is checked; ask
+   * `validity()` of the definition first.
+   */
+  patternViolation(module: string, pattern: Kore, expectedSort?: KoreSort): KorePatternReading {
+    return JSON.parse(
+      this.native.patternViolation(
+        module,
+        JSON.stringify(pattern),
+        expectedSort === undefined ? undefined : JSON.stringify(expectedSort),
+      ),
+    ) as KorePatternReading
+  }
+}
+
+// Reading a reference start and a reference search result.
+
+/**
+ * One pattern read against a module's declarations (`KoreDefinition.patternViolation`). `sort` is
+ * the pattern's sort, or `null` where it cannot be known (an undeclared head at the root, an
+ * ill-formed sort). `violation` is the first violation of kore-syntax.md's pattern conditions,
+ * chosen as `validity()` chooses one, or `null` where the pattern reads. `sortMatches` is whether
+ * `sort` is known and is the expected sort, compared structurally by the binding: `null` where no
+ * expected sort was given, `false` where the sort is unknown or differs. A sort is reported beside
+ * a violation below the root as well, and a sort mismatch is no violation, so a caller that needs
+ * a pattern of one sort requires `violation === null && sortMatches === true`, comparing no sort
+ * itself.
+ */
+export interface KorePatternReading {
+  sort: KoreSort | null
+  violation: KorePatternViolation | null
+  sortMatches: boolean | null
+}
+
+/** A violation of a pattern read alone: `KoreViolation`'s fields, with no `sentence` and no `span`. */
+export type KorePatternViolation = Omit<KoreViolation, 'sentence' | 'span'>
+
+/** One solution of a search result: the configuration its variable is bound to, under `predicate` where one is written. */
+export interface KoreSearchSolution {
+  configuration: Kore
+  /** The solution's predicate conjuncts conjoined (one alone is itself); `null` for a bare binding. */
+  predicate: Kore | null
+}
+
+/**
+ * The solutions of the search result `result` for the element variable named `variable`, in the
+ * order the result writes them, with their multiplicity. `\bottom` has none. Otherwise the result
+ * is a solution or an `\or` nest of solutions, each the binding `\equals(variable, C)` (the
+ * variable on the left) or an `\and` (nested `\and`s of its sort flattened) of exactly one such
+ * binding and predicates. A predicate is recognized from its constructors: `\top`, `\bottom`,
+ * `\ceil`, `\floor`, `\equals`, `\in`, or `\not`, `\and`, `\or`, `\implies`, `\iff`, `\exists`,
+ * `\forall` over predicates. Throws, naming the form and the disjunct (from 1), for any other form:
+ * the variable on the right of `\equals`, a `\bottom` inside the nest, a quantified solution, a
+ * conjunct that is no predicate, no binding or two, or the variable free in the configuration or a
+ * predicate.
+ */
+export function searchSolutions(result: Kore, variable: string): KoreSearchSolution[] {
+  return JSON.parse(searchSolutionsNative(JSON.stringify(result), variable)) as KoreSearchSolution[]
+}
+
+/**
+ * The distinct names of the heads `pattern` applies anywhere in it (under binders, in every
+ * connective's operands, associative applications included), sorted. A name may be a symbol's or
+ * an alias's; a domain value's text applies nothing.
+ */
+export function appliedSymbols(pattern: Kore): string[] {
+  return appliedSymbolsNative(JSON.stringify(pattern))
 }
 
 /** The collection sorts' hooks, `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` and `SET.Set`, each with its roles' hooks. */
