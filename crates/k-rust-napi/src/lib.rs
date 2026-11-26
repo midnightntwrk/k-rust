@@ -9,6 +9,7 @@ mod expected_ends;
 pub mod fuzz;
 mod lexical_census;
 pub mod pattern_reading;
+mod ruling_status;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -763,12 +764,24 @@ pub fn parse_kore_sentences_native(source: String) -> Result<String> {
 /// The expected ends of the catalogue entry in `entry_dir`, read from its `entry.toml`
 /// (`krs/semantics/kore/SCHEMA.md` 2.3), as a JSON list: the strict end, `[ruling.kore.end]`,
 /// with `assignment` null, and where `[ruling.kore.default_end]` stands, the default-mode end with
-/// its readings as `assignment`. Each record has `kind`, `ids` and `finals`, the number of
-/// patterns, each parsed as a KORE pattern. An entry that states no `[ruling.kore.end]` gives
-/// `null`, never a list: a stated empty end (`finals = []`) is one record with `finals` 0.
+/// its readings as `assignment`. Each record has `kind`, `ids`, `finals`, the number of patterns,
+/// and `patterns`, each final in written order as read by k-rust's KORE parser, given as
+/// `{text, kore}`: its canonical text and its KORE JSON v1 document (empty for an end of another
+/// kind). A final the parser does not read is refused, naming the end and the index. An entry
+/// that states no `[ruling.kore.end]` gives `null`, never a list: a stated empty end
+/// (`finals = []`) is one record with `finals` 0.
 #[napi]
 pub fn entry_expected_ends_native(entry_dir: String) -> Result<String> {
     expected_ends::read_entry_dir(Path::new(&entry_dir)).map_err(napi_error)
+}
+
+/// The `status` of the `[ruling]` table of the catalogue entry or case in `entry_dir`, read from
+/// its `entry.toml`, as written: `None` where there is no `[ruling]` table or it has no `status`.
+/// A missing or invalid `entry.toml`, a `[ruling]` that is no table and a `status` that is no
+/// string are errors, naming the entry.
+#[napi]
+pub fn entry_ruling_status_native(entry_dir: String) -> Result<Option<String>> {
+    ruling_status::read_entry_dir(Path::new(&entry_dir)).map_err(napi_error)
 }
 
 /// The end the native control in `control_dir` states in its `end.toml`

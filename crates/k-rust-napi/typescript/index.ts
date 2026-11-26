@@ -8,6 +8,7 @@ import {
   createBackendNative,
   decodeKoreLabelNative,
   entryExpectedEndsNative,
+  entryRulingStatusNative,
   formatKoreDefinitionNative,
   hookPartsNative,
   kastApplyNative,
@@ -3165,6 +3166,12 @@ export interface ExpectedEnd {
   ids: string[]
   /** The number of patterns of a `finals` end, each parsed as a KORE pattern; 0 otherwise. */
   finals: number
+  /**
+   * The patterns of a `finals` end in written order, each as k-rust's KORE parser reads it, in
+   * `parseKore`'s form: its canonical text and its KORE JSON v1 document. Empty otherwise; its
+   * length is `finals`.
+   */
+  patterns: SerializedKore[]
 }
 
 /**
@@ -3172,10 +3179,21 @@ export interface ExpectedEnd {
  * strict end, then the default-mode end where one stands beside an open end; `null` where the
  * entry states no `[ruling.kore.end]`. No end stated is never a list: a stated empty end
  * (`finals = []`) is one record with `finals` 0. Throws where the file is missing or the end is
- * malformed.
+ * malformed; a final that is no KORE pattern throws `… finals[i] is not a KORE pattern`.
  */
 export function entryExpectedEnds(entryDir: string): ExpectedEnd[] | null {
   return JSON.parse(entryExpectedEndsNative(entryDir)) as ExpectedEnd[] | null
+}
+
+/**
+ * The `status` of the `[ruling]` table of the `entry.toml` of the catalogue entry or case
+ * directory `entryDir`, as written (the schema's values are `settled` and `unsettled`); `null`
+ * where there is no `[ruling]` table or it has no `status`. Throws where the file is missing or
+ * is no valid TOML, where `[ruling]` is no table, and where `status` is no string
+ * (`[ruling] status is a <type>, not a string`).
+ */
+export function entryRulingStatus(entryDir: string): string | null {
+  return entryRulingStatusNative(entryDir) ?? null
 }
 
 /**

@@ -13,8 +13,11 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use k_rust::kore::parser::parse_pattern;
-use serde_json::{Value, json};
+use k_rust::kore::{
+    ast::Pattern, json as kore_json, parser::parse_pattern, printer::Printer as KorePrinter,
+};
+use serde::Serialize;
+use serde_json::{json, value::RawValue};
 
 /// The form of an end, one key of `[ruling.kore.end]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,8 +64,11 @@ pub struct ExpectedEnd {
     /// `unsupported`; none for `finals`.
     pub ids: Vec<String>,
     /// The number of patterns of a `finals` end, each of which parses as a KORE pattern; 0 for
-    /// the other forms.
+    /// the other forms. It is `patterns.len()`.
     pub finals: usize,
+    /// The patterns of a `finals` end in written order, each as k-rust's KORE parser reads it;
+    /// none for the other forms.
+    pub patterns: Vec<Pattern>,
 }
 
 const END: &str = "[ruling.kore.end]";
@@ -74,7 +80,7 @@ pub fn read_entry_dir(entry_dir: &Path) -> Result<String, String> {
     let entry = entry_dir.display().to_string();
     let text = std::fs::read_to_string(entry_dir.join("entry.toml"))
         .map_err(|error| format!("{entry}: cannot read entry.toml: {error}"))?;
-    Ok(to_json(expected_ends(&entry, &text)?.as_deref()))
+    to_json(expected_ends(&entry, &text)?.as_deref())
 }
 
 /// The expected ends that the `entry.toml` text `text` states: `None` where it states no
@@ -114,24 +120,60 @@ pub fn expected_ends(entry: &str, text: &str) -> Result<Option<Vec<ExpectedEnd>>
     Ok(Some(ends))
 }
 
+/// One end's JSON record.
+#[derive(Serialize)]
+struct EndRecord<'a> {
+    assignment: &'a Option<BTreeMap<String, String>>,
+    kind: &'static str,
+    ids: &'a [String],
+    finals: usize,
+    patterns: Vec<SerializedPattern>,
+}
+
+/// A pattern in the form the binding gives KORE in (`parseKore`'s `SerializedKore`): its
+/// canonical text, printed at the binding's default width, and its KORE JSON v1 document, placed
+/// in the record as written so no depth limit of a JSON value applies to it.
+#[derive(Serialize)]
+struct SerializedPattern {
+    text: String,
+    kore: Box<RawValue>,
+}
+
+/// The width the binding's KORE printer uses where no width is given.
+const KORE_WIDTH: usize = 100;
+
+fn serialized_pattern(pattern: &Pattern) -> Result<SerializedPattern, String> {
+    let kore = kore_json::to_string(pattern).map_err(|error| error.to_string())?;
+    Ok(SerializedPattern {
+        text: KorePrinter::pretty(KORE_WIDTH).print_pattern(pattern),
+        kore: RawValue::from_string(kore).map_err(|error| error.to_string())?,
+    })
+}
+
 /// The JSON of `ends`: `null` for no end, else the list of its records, per end `assignment`
-/// (`null` or an object of strings), `kind`, `ids` and `finals`.
-pub fn to_json(ends: Option<&[ExpectedEnd]>) -> String {
-    let Some(ends) = ends else {
-        return Value::Null.to_string();
-    };
-    let records: Vec<Value> = ends
-        .iter()
-        .map(|end| {
-            json!({
-                "assignment": end.assignment,
-                "kind": end.kind.key(),
-                "ids": end.ids,
-                "finals": end.finals,
-            })
+/// (`null` or an object of strings), `kind`, `ids`, `finals` and `patterns`, each final of a
+/// `finals` end in written order as `{text, kore}`.
+pub fn to_json(ends: Option<&[ExpectedEnd]>) -> Result<String, String> {
+    let records = ends
+        .map(|ends| {
+            ends.iter()
+                .map(|end| {
+                    Ok(EndRecord {
+                        assignment: &end.assignment,
+                        kind: end.kind.key(),
+                        ids: &end.ids,
+                        finals: end.finals,
+                        patterns: end
+                            .patterns
+                            .iter()
+                            .map(serialized_pattern)
+                            .collect::<Result<_, String>>()?,
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()
         })
-        .collect();
-    Value::Array(records).to_string()
+        .transpose()?;
+    serde_json::to_string(&records).map_err(|error| error.to_string())
 }
 
 /// The end a native control states in its `end.toml`, under the hypotheses it names.
@@ -280,18 +322,19 @@ fn read_end(
             keys.len()
         ));
     };
-    let (ids, finals) = match kind {
+    let (ids, patterns) = match kind {
         EndKind::Finals => (Vec::new(), read_finals(entry, name, value)?),
-        EndKind::Open => (read_open(entry, name, value)?, 0),
+        EndKind::Open => (read_open(entry, name, value)?, Vec::new()),
         EndKind::Nomodel | EndKind::Refused | EndKind::Unsupported => {
-            (vec![string(entry, name, kind.key(), value)?], 0)
+            (vec![string(entry, name, kind.key(), value)?], Vec::new())
         }
     };
     Ok(ExpectedEnd {
         assignment,
         kind,
         ids,
-        finals,
+        finals: patterns.len(),
+        patterns,
     })
 }
 
@@ -320,16 +363,19 @@ fn array<'a>(
     }
 }
 
-/// The number of patterns of a `finals` end, each a string that parses as a KORE pattern.
-fn read_finals(entry: &str, name: &str, value: &toml::Value) -> Result<usize, String> {
-    let patterns = array(entry, name, "finals", value)?;
-    for (index, pattern) in patterns.iter().enumerate() {
-        let pattern = string(entry, name, &format!("finals[{index}]"), pattern)?;
-        parse_pattern(&pattern).map_err(|error| {
-            format!("{entry}: {name} finals[{index}] is not a KORE pattern: {error}")
-        })?;
-    }
-    Ok(patterns.len())
+/// The patterns of a `finals` end in written order, each a string that k-rust's KORE parser reads
+/// as a pattern; a string it does not read is refused, naming the end and the index.
+fn read_finals(entry: &str, name: &str, value: &toml::Value) -> Result<Vec<Pattern>, String> {
+    array(entry, name, "finals", value)?
+        .iter()
+        .enumerate()
+        .map(|(index, pattern)| {
+            let pattern = string(entry, name, &format!("finals[{index}]"), pattern)?;
+            parse_pattern(&pattern).map_err(|error| {
+                format!("{entry}: {name} finals[{index}] is not a KORE pattern: {error}")
+            })
+        })
+        .collect()
 }
 
 /// The ids of an `open` end, in written order: one string, or a non-empty list of distinct ones.

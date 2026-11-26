@@ -233,10 +233,20 @@ states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
 end's `kind` (`finals`, `nomodel`, `open`, `refused` or `unsupported`), its `ids` (an open end's
 ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsupported`, none for
-`finals`) and `finals`, the number of patterns, each of which must parse as a KORE pattern. An
-entry that states no `[ruling.kore.end]` gives `null`, never a list, so no end stated is told apart
-from every stated end: the empty end (`finals = []`) is one record with `finals` 0. A missing
-`entry.toml` or a malformed end throws, naming the entry.
+`finals`), `finals`, the number of patterns, and `patterns`, each final in written order as
+k-rust's KORE parser reads it, in `parseKore`'s form `{text, kore}` (its canonical text and its
+KORE JSON v1 document; empty for an end of another kind), so a caller compares finals as patterns
+and never reads their text itself. A final the parser does not read throws
+`<entry>: [ruling.kore.end] finals[i] is not a KORE pattern: ...` (or `[ruling.kore.default_end]`).
+An entry that states no `[ruling.kore.end]` gives `null`, never a list, so no end stated is told
+apart from every stated end: the empty end (`finals = []`) is one record with `finals` 0 and no
+pattern. A missing `entry.toml` or a malformed end throws, naming the entry.
+
+`entryRulingStatus(entryDir)` reads the `status` of the `[ruling]` table of a catalogue entry's or
+case's `entry.toml` (`krs/semantics/kore/SCHEMA.md`; its values there are `settled` and
+`unsettled`) and gives it as written, or `null` where there is no `[ruling]` table or it has no
+`status`. A missing or invalid `entry.toml`, a `[ruling]` that is no table and a `status` that is
+no string (`<entry>: [ruling] status is a <type>, not a string`) throw, naming the entry.
 
 `controlExpectedEnd(controlDir)` reads, with the same reader, the end a native control states in
 its `end.toml` (`krs/semantics/kore/native/README.md`, "Controls"): one record of its `[end]`

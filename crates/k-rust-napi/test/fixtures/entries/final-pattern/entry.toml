@@ -1,0 +1,6 @@
+# A settled entry with one final, the pattern of `final.kore` beside it.
+[ruling]
+status = "settled"
+
+[ruling.kore.end]
+finals = ['''\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))''']
