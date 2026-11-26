@@ -8,6 +8,13 @@ open ML CellCollection
 
 variable (c : Semantics) (es : List Row)
 
+/-- Use the generator check for the witnessed edges in the standard model. -/
+abbrev HypModelCore := Model.HypModelCore c (CellCollection.genWf c es)
+
+theorem hypModelCore_nil : HypModelCore c [] ↔ Model.HypModelCore c := by
+  simp only [HypModelCore, CellCollection.genWf, rowAt, List.find?_nil, Option.any_none,
+    Bool.or_false, Faithful.genWf]
+
 private def inSort (s : Srt) : Set Elem
   | .val v => sortOf c es v = some s
   | _ => False

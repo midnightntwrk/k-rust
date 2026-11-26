@@ -92,8 +92,8 @@ def HypFnModel (c : Semantics) : Prop :=
 
 /-- `HypSoundCore` with `sortedOKClEx` in place of `sortedOK`: what the value model reads of the
 conditions step soundness reads. -/
-def HypSoundModel (c : Semantics) : Prop :=
-  c.sortedOKClEx = true ∧ c.srReady = true ∧ NamesNumbered c ∧ genWf c = true ∧ patHooksApart c = true ∧
+def HypSoundModel (c : Semantics) (generators : Bool := genWf c) : Prop :=
+  c.sortedOKClEx = true ∧ c.srReady = true ∧ NamesNumbered c ∧ generators = true ∧ patHooksApart c = true ∧
     collSortsOK c = true ∧ collsOK c = true ∧ patHeadsOK c = true ∧ OvlOK c
 
 theorem HypSoundCore.model {c : Semantics} (h : HypSoundCore c) : HypSoundModel c :=
@@ -102,9 +102,9 @@ theorem HypSoundCore.model {c : Semantics} (h : HypSoundCore c) : HypSoundModel 
 /-- `HypModel` with `HypFnModel` and `HypSoundModel` in place of `Hyp` and `HypSound`: what the
 model's proofs read of the clauses and rules is that they are well sorted with each variable
 occurring (`sortedOKClEx`), and of the functions `FnDet`. -/
-structure HypModelCore (c : Semantics) : Prop where
+structure HypModelCore (c : Semantics) (generators : Bool := genWf c) : Prop where
   hyp : HypFnModel c
-  sound : HypSoundModel c
+  sound : HypSoundModel c generators
   names : namesApartK c = true
   lits : LitsApart c = true
   ids : c.idsOK = true
