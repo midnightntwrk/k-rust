@@ -7,7 +7,9 @@
 //! one side holds when it matches, naming the entry. Both call [`matching`], so there is one
 //! form and one implementation.
 
-use super::ast::{Definition, Pattern, Sentence, Sort, VariableKind};
+use std::collections::HashMap;
+
+use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
 use super::query::{attribute_string, cell_collection_sort, library_set_sort};
 
 /// An erratum a sentence can match.
@@ -19,6 +21,12 @@ pub enum Erratum {
     /// 705-709), so at a set with an element the left side has no value and the right one has:
     /// the text with the sentence has no model.
     T35,
+    /// kk:t100-ctor-unit, [ruling.kore] (4): a written no-confusion axiom at a symbol `c` whose
+    /// declaration carries `unit{}(e())`. K's text states the unit law of `c` with `e`
+    /// ([ruling]), and the law makes each such axiom false in every model of the K text
+    /// ([ruling.kore] (3)): `c(e(), e())` is `e()`, so `c` shares an element with `e`, and
+    /// `c(x, e())` and `c(e(), x)` are both `x`, so `c` is not one way.
+    T100,
 }
 
 impl Erratum {
@@ -27,6 +35,7 @@ impl Erratum {
     pub fn id(self) -> &'static str {
         match self {
             Self::T35 => "kk:t35-set-concat-overlap",
+            Self::T100 => "kk:t100-ctor-unit",
         }
     }
 }
@@ -51,8 +60,37 @@ impl Erratum {
 /// or de-duplicates, is open (kk:t207-hook-result-sort (5)), and under de-duplication the
 /// sentence holds. The form names `SET.concat` alone: `MAP.concat` is nilpotent too, but K's text
 /// gives `_Map_` no `idem` (t35 (4)).
+///
+/// [`Erratum::T100`]'s form, [ruling.kore] (4): an axiom with no sort parameters whose pattern is
+/// one of
+///
+/// - (a) `\not{S}(\and{S}(c(X1:S1, ..., Xn:Sn), d(Y1:T1, ..., Ym:Tm)))`, or the same with the
+///   two conjuncts exchanged, `d` any symbol;
+/// - (b) `\implies{S}(\and{S}(c(X1:S1, ..., Xn:Sn), c(Y1:S1, ..., Yn:Sn)),
+///   c(\and{S1}(X1:S1, Y1:S1), ..., \and{Sn}(Xn:Sn, Yn:Sn)))`,
+///
+/// unconditional (nothing around the `\not` or the `\implies`), its variables pairwise different
+/// element variables, matched up to their renaming. `c` is a symbol whose one declaration, a
+/// symbol or hooked-symbol sentence without sort parameters, carries `unit{}(e())` with `e` a
+/// symbol applied to no argument. Every symbol of the form is applied with no sort arguments, as
+/// the ruling writes it. In (a) the conjunct headed by `c` may be either one; when both carry a
+/// unit, the sentence matches all the same. In (b) the inner conjunctions pair the arguments in
+/// the order the outer one pairs the applications: exchanging the outer conjuncts and every inner
+/// pair together is a renaming of the form, and exchanging one alone is not the form. The axiom's
+/// own attributes, `constructor{}()` among them, are not part of the match.
 #[must_use]
 pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum> {
+    matching_in(&Declarations::scanning(definition), sentence)
+}
+
+/// [`matching`], reading the declarations of `declarations`' definition through its index: the
+/// same forms, for a reader that asks of many sentences of one definition.
+#[must_use]
+pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Erratum> {
+    let definition = declarations.definition;
+    if unit_no_confusion(declarations, sentence) {
+        return Some(Erratum::T100);
+    }
     let Sentence::Axiom {
         parameters,
         pattern,
@@ -92,23 +130,7 @@ pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum>
     {
         return None;
     }
-    let declarations = definition
-        .modules
-        .iter()
-        .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
-            Sentence::SymbolDeclaration {
-                symbol: declared,
-                result_sort,
-                attributes,
-                ..
-            } if declared.name == symbol.name => Some((declared, result_sort, attributes)),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let [(declared, result_sort, attributes)] = declarations.as_slice() else {
-        return None;
-    };
+    let (declared, result_sort, attributes) = declarations.sole(&symbol.name)?;
     if !declared.sort_parameters.is_empty()
         || attribute_string(attributes, "hook") != Some("SET.concat")
     {
@@ -128,4 +150,201 @@ pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum>
         return None;
     }
     Some(Erratum::T35)
+}
+
+/// A symbol's declaration, symbol or hooked-symbol: its symbol, result sort and attributes.
+pub type Declaration<'a> = (&'a Symbol, &'a Sort, &'a Attributes);
+
+/// The symbol declarations of one definition, as the forms of this module read them: each
+/// symbol's one declaration. A text that declares a
+/// symbol twice is not valid KORE (kore-syntax.md, "Validity", 3), and no declaration is read
+/// from it.
+pub struct Declarations<'a> {
+    definition: &'a Definition,
+    /// Each declared name with its one declaration, or `None` when it is declared more than
+    /// once; absent when the definition is scanned at each question instead.
+    index: Option<HashMap<&'a str, Option<Declaration<'a>>>>,
+}
+
+impl<'a> Declarations<'a> {
+    /// The declarations of `definition`, indexed once: for a reader that asks of many
+    /// sentences.
+    #[must_use]
+    pub fn indexed(definition: &'a Definition) -> Self {
+        let mut index = HashMap::new();
+        for (symbol, result_sort, attributes) in declarations_of(definition) {
+            index
+                .entry(symbol.name.as_str())
+                .and_modify(|declaration| *declaration = None)
+                .or_insert(Some((symbol, result_sort, attributes)));
+        }
+        Self {
+            definition,
+            index: Some(index),
+        }
+    }
+
+    /// The declarations of `definition`, scanned at each question: for one sentence.
+    #[must_use]
+    pub fn scanning(definition: &'a Definition) -> Self {
+        Self {
+            definition,
+            index: None,
+        }
+    }
+
+    /// The definition the declarations are of.
+    #[must_use]
+    pub fn definition(&self) -> &'a Definition {
+        self.definition
+    }
+
+    /// The one declaration of the symbol `name`, if it is declared exactly once.
+    #[must_use]
+    pub fn sole(&self, name: &str) -> Option<Declaration<'a>> {
+        if let Some(index) = &self.index {
+            return index.get(name).copied().flatten();
+        }
+        let mut found = declarations_of(self.definition).filter(|(symbol, ..)| symbol.name == name);
+        let first = found.next()?;
+        found.next().is_none().then_some(first)
+    }
+}
+
+fn declarations_of(definition: &Definition) -> impl Iterator<Item = Declaration<'_>> {
+    definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort,
+                attributes,
+                ..
+            } => Some((symbol, result_sort, attributes)),
+            _ => None,
+        })
+}
+
+/// Whether `sentence` is [`Erratum::T100`]'s form (see [`matching`]).
+fn unit_no_confusion(declarations: &Declarations<'_>, sentence: &Sentence) -> bool {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        ..
+    } = sentence
+    else {
+        return false;
+    };
+    if !parameters.is_empty() {
+        return false;
+    }
+    match pattern.as_ref() {
+        Pattern::Not { sort, argument } => {
+            let Some((left, right)) = binary_and(argument, sort) else {
+                return false;
+            };
+            let (Some((c, xs)), Some((d, ys))) =
+                (applied_to_variables(left), applied_to_variables(right))
+            else {
+                return false;
+            };
+            pairwise_different(xs.iter().chain(&ys).copied())
+                && (carries_unit(declarations, c) || carries_unit(declarations, d))
+        }
+        Pattern::Implies { sort, left, right } => {
+            let Some((first, second)) = binary_and(left, sort) else {
+                return false;
+            };
+            let (Some((c, xs)), Some((c_again, ys))) =
+                (applied_to_variables(first), applied_to_variables(second))
+            else {
+                return false;
+            };
+            let Pattern::Application {
+                symbol: c_result,
+                arguments,
+            } = right.as_ref()
+            else {
+                return false;
+            };
+            c == c_again
+                && c == c_result
+                && xs.len() == ys.len()
+                && arguments.len() == xs.len()
+                && arguments
+                    .iter()
+                    .zip(xs.iter().zip(&ys))
+                    .all(|(argument, (x, y))| {
+                        binary_and(argument, &x.sort).is_some_and(|(inner_x, inner_y)| {
+                            matches!(inner_x, Pattern::Variable(v) if v == *x)
+                                && matches!(inner_y, Pattern::Variable(v) if v == *y)
+                        })
+                    })
+                && pairwise_different(xs.iter().chain(&ys).copied())
+                && carries_unit(declarations, c)
+        }
+        _ => false,
+    }
+}
+
+/// The two operands of `pattern` when it is `\and{sort}(left, right)` with exactly two operands.
+fn binary_and<'a>(pattern: &'a Pattern, sort: &Sort) -> Option<(&'a Pattern, &'a Pattern)> {
+    match pattern {
+        Pattern::And {
+            sort: and_sort,
+            arguments,
+        } if and_sort == sort => match arguments.as_slice() {
+            [left, right] => Some((left, right)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The symbol and the element variables of `pattern` when it is a symbol applied with no sort
+/// arguments to element variables only.
+fn applied_to_variables(pattern: &Pattern) -> Option<(&Symbol, Vec<&Variable>)> {
+    let Pattern::Application { symbol, arguments } = pattern else {
+        return None;
+    };
+    if !symbol.sort_parameters.is_empty() {
+        return None;
+    }
+    let variables = arguments
+        .iter()
+        .map(|argument| match argument {
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(variable),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some((symbol, variables))
+}
+
+/// Whether no two of `variables` share a name. Two variables of one name and different sorts
+/// are different KORE variables; the form writes different names, so they are not the form.
+fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool {
+    let mut names = std::collections::BTreeSet::new();
+    variables
+        .into_iter()
+        .all(|variable| names.insert(&variable.name))
+}
+
+/// Whether `symbol`'s one declaration, without sort parameters, carries `unit{}(e())` with `e`
+/// a symbol applied to no argument.
+fn carries_unit(declarations: &Declarations<'_>, symbol: &Symbol) -> bool {
+    let Some((declared, _, attributes)) = declarations.sole(&symbol.name) else {
+        return false;
+    };
+    declared.sort_parameters.is_empty() && attributes.0.iter().any(|attribute| match attribute {
+        Pattern::Application {
+            symbol: key,
+            arguments,
+        } if key.name == "unit" => matches!(
+            arguments.as_slice(),
+            [Pattern::Application { arguments: unit_arguments, .. }] if unit_arguments.is_empty()
+        ),
+        _ => false,
+    })
 }

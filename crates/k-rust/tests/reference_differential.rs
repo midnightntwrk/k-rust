@@ -806,6 +806,7 @@ fn emitted_kore_matches_the_reference_frontend() {
 /// accepted this way is never silent.
 fn accept_errata(definition: &mut Definition) -> BTreeMap<&'static str, usize> {
     let mut accepted = BTreeMap::new();
+    let declarations = k_rust::kore::errata::Declarations::indexed(definition);
     let errata = definition
         .modules
         .iter()
@@ -813,7 +814,7 @@ fn accept_errata(definition: &mut Definition) -> BTreeMap<&'static str, usize> {
             module
                 .sentences
                 .iter()
-                .map(|sentence| k_rust::kore::errata::matching(definition, sentence))
+                .map(|sentence| k_rust::kore::errata::matching_in(&declarations, sentence))
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();

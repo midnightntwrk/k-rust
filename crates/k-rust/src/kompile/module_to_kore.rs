@@ -220,7 +220,8 @@ fn leave_out_errata(module: &mut Module, axioms: &mut Vec<KoreSentence>) {
         attributes: Attributes::default(),
         modules: vec![std::mem::replace(module, placeholder)],
     };
-    axioms.retain(|axiom| k_rust_kore::kore::errata::matching(&context, axiom).is_none());
+    let declarations = k_rust_kore::kore::errata::Declarations::indexed(&context);
+    axioms.retain(|axiom| k_rust_kore::kore::errata::matching_in(&declarations, axiom).is_none());
     *module = context
         .modules
         .into_iter()
