@@ -218,6 +218,19 @@ ids in written order, the one id of `nomodel` or `refused`, the ticket of `unsup
 `finals`) and `finals`, the number of patterns, each of which must parse as a KORE pattern. An
 entry with no `[ruling.kore.end]` gives `[]`; a malformed end throws, naming the entry.
 
+`koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
+each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
+string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
+literal that does not unquote, throws.
+
+`hookParts(hook)` splits a hook attribute's value (`INT.add`) where krust's dispatch splits it,
+at the first `.`, into `namespace` and `name`, with `dispatched`, whether krust's dispatch
+evaluates it under the default hook table (false for a sort's hook such as `INT.Int`, and for a
+name the dispatch refuses by name). It is `null` where krust's code names no namespace for the
+string: no `.`, an empty name, or a namespace neither the backend's dispatch nor the frontend's
+list of K's builtin hook namespaces names.
+`hookPartsAll(hooks)` maps it over a list, with `{hook, unknown: true}` for a `null`.
+
 ## K terms against a compiled definition
 
 ```typescript
@@ -236,6 +249,13 @@ const cells = definition.cells(result.kast, 'k')
 krun types `$PGM`, `patternKore` compiled as `krun --pattern` compiles one, and `koreToKast` as
 krun reads its result back. `cells` finds the applications of the labels the definition declares
 as cells, named by their declared syntax, with their paths.
+
+`canonicalTerm(kast)` is the one way to compare two terms of a definition, such as two answers:
+the term is read into the KORE pattern it denotes, its collections are put in the canonical form
+of `KoreDefinition.orderCollections` under the laws the definition's `definition.kore` declares by
+hook attribute (a Set's or Map's operands ordered, a List's kept, units dropped, nothing merged),
+and the pattern is read back as KAST. Two terms are equal by those laws exactly where their
+canonical `text`s are equal; `kore` is the canonical pattern, printed.
 
 The KAST functions need no definition. A path is one child step per level, as the term's
 children are stepped (annotations are not nodes):

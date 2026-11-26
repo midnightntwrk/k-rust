@@ -6,12 +6,14 @@ import {
   decodeKoreLabelNative,
   entryExpectedEndsNative,
   formatKoreDefinitionNative,
+  hookPartsNative,
   kastApplyNative,
   kastFirstDifferenceNative,
   kastSequenceItemsNative,
   kastTokenNative,
   kastTokensNative,
   koreDefinitionFromJsonNative,
+  koreLexicalCensusNative,
   koreSentenceAttributeStringNative,
   koreSentencesEqualNative,
   openRunnableDefinitionNative,
@@ -3200,6 +3202,22 @@ export class RunnableDefinition {
     return { text: converted.text ?? null, kast: JSON.parse(converted.json) as Kast }
   }
 
+  /**
+   * `kast`, a term of this definition, in the one form k-rust compares terms in: read into the
+   * KORE pattern it denotes in the main module, its collections put in the canonical form of
+   * `KoreDefinition.orderCollections` under the laws this definition's `definition.kore` declares
+   * by hook attribute (a Set's or Map's operands ordered, a List's kept, units dropped, nothing
+   * merged), and read back as KAST. Two terms are equal by those laws exactly where their
+   * canonical `text`s are equal: two `done(Set)` answers with the same ends in another order
+   * compare equal. `kore` is the canonical KORE pattern, printed at `width` (100 by default).
+   * Throws where the term denotes no pattern of the definition (a label it does not declare), or
+   * where textual KAST cannot spell the canonical term (a variable with a sort): an answer is ground.
+   */
+  canonicalTerm(kast: Kast, width?: number): CanonicalTerm {
+    const canonical = this.native.canonicalTerm(JSON.stringify(kast), width)
+    return { text: canonical.text, kast: JSON.parse(canonical.json) as Kast, kore: canonical.kore }
+  }
+
   /** The cells of `kast` in pre-order, nested ones included; with `name`, only that cell's. */
   cells(kast: Kast, name?: string): KastCell[] {
     return JSON.parse(this.native.cells(JSON.stringify(kast), name)) as KastCell[]
@@ -3277,4 +3295,67 @@ function normalizeSources(
 ): NativeParseProgramOptions['sources'] {
   if (sources === undefined || Array.isArray(sources)) return sources
   return Object.entries(sources).map(([name, text]) => ({ name, text }))
+}
+
+/** A hook string's namespace and name, as krust's dispatch splits it. */
+export interface HookParts {
+  namespace: string
+  name: string
+  /**
+   * Whether krust's dispatch evaluates the hook under the default hook table: false for a sort's
+   * hook (`INT.Int`) and for a name the dispatch refuses by name (`IO.system`).
+   */
+  dispatched: boolean
+}
+
+/**
+ * The namespace and name of `hook`, a hook attribute's whole value (`INT.add`), split where
+ * krust's dispatch splits it (at the first `.`), and whether the dispatch evaluates it; `null`
+ * where krust's code names no namespace for it: no `.`, an empty name, or a namespace neither the
+ * backend's dispatch nor the frontend's list of K's builtin hook namespaces names.
+ */
+export function hookParts(hook: string): HookParts | null {
+  return hookPartsNative(hook) ?? null
+}
+
+/** `hookParts` of each of `hooks`, in order, each with its hook; `unknown` where it is `null`. */
+export function hookPartsAll(
+  hooks: string[],
+): Array<({ hook: string } & HookParts) | { hook: string; unknown: true }> {
+  return hooks.map((hook) => {
+    const parts = hookParts(hook)
+    return parts === null ? { hook, unknown: true as const } : { hook, ...parts }
+  })
+}
+
+/** The lexical census of a KORE text, counted by k-rust-kore's own lexer. */
+export interface KoreLexicalCensus {
+  /**
+   * Every escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`), each with
+   * the number of times the text's string literals write it; zero included.
+   */
+  escapes: Record<string, number>
+  /** The number of `//` comments. */
+  lineComments: number
+  /** The number of `/* *\/` comments. */
+  blockComments: number
+}
+
+/**
+ * The escape sequences and comments of the KORE text `text` as written: what parsing decodes
+ * (escapes) or drops (comments). Any KORE text the lexer reads is counted, a definition or a
+ * pattern; throws where the lexer refuses it or a string literal does not unquote.
+ */
+export function koreLexicalCensus(text: string): KoreLexicalCensus {
+  return JSON.parse(koreLexicalCensusNative(text)) as KoreLexicalCensus
+}
+
+/** A term in canonical form (`RunnableDefinition.canonicalTerm`). */
+export interface CanonicalTerm {
+  /** The canonical term as textual KAST: equal texts, equal terms by the collection laws. */
+  text: string
+  /** The canonical term as typed KAST JSON v4. */
+  kast: Kast
+  /** The KORE pattern the term denotes, its collections ordered, printed. */
+  kore: string
 }
