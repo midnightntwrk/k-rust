@@ -1032,8 +1032,8 @@ module KORE-NATIVE
 
   syntax String ::= kstring(KoreString) [function, total, hook(STRING.token2string), symbol(kstring)]
   syntax String ::= unquote(String)     [function, total, symbol(unquote)]
-  rule unquote(S) => substrString(S, 1, lengthString(S) -Int 1) requires lengthString(S) >=Int 2
-  rule unquote(S) => S requires lengthString(S) <Int 2
+  rule unquote(S) => substrString(S, 1, lengthString(S) -Int 1) requires lengthString(S) >=Int 3
+  rule unquote(S) => #if lengthString(S) ==Int 2 #then "" #else S #fi requires lengthString(S) <Int 3   // H0b: "\"\"" gives "" with no substrString over an empty range
 
   syntax Bool ::= digitsOnly(String) [function, total, symbol(digitsOnly)]
                 | allDigits(String)  [function, total, symbol(allDigits)]
