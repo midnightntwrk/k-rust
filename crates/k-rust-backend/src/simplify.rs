@@ -6911,7 +6911,10 @@ fn normalize_hooked_boolean_predicate(
 ///   when the two strings are the same sequence of characters, which is what makes two
 ///   `String` elements one.
 /// - `KEQUAL.eq`, `KEQUAL.ne` (`==K`, `=/=K`): total on `K`, and true exactly when the two
-///   operands are the same element of `K`. Only operands that are one-item sequences are read
+///   operands are the same element of `K`, however they are written, which is element equality
+///   and not a comparison of spellings: the settled ruling kk:t32-keq-ite
+///   (krs/semantics/kore/texts/t32-keq-ite/entry.toml:12-15; its own point:
+///   `(1 |-> 2) (3 |-> 4) ==K (3 |-> 4) (1 |-> 2)` is `true`). Only operands that are one-item sequences are read
 ///   ([`comparison_operands`]): the sequence constructors are free and injections are
 ///   injective, so two such sequences are equal exactly when their items are, compared at a
 ///   common sort.
