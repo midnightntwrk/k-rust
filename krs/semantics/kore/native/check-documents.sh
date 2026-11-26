@@ -131,7 +131,10 @@ if ! (cd "$binding" && npm run build:typescript); then
 fi
 for runtime in "${runtimes[@]}"; do
   if ! "$runtime" --eval "require('$binding/dist/index.js')"; then
-    build_failed "$runtime cannot load the binding (K_RUST_NAPI_NIXPKGS, above)"
+    if [[ -z ${K_RUST_NAPI_NIXPKGS:-} ]]; then
+      build_failed "$runtime cannot load the binding; a runtime packaged by Nix needs K_RUST_NAPI_NIXPKGS set to the nixpkgs flake reference it comes from (the setup flake's nixpkgs ref, the argument crates/k-rust-napi/scripts/build-native-nix.sh takes)"
+    fi
+    build_failed "$runtime cannot load the binding linked with $K_RUST_NAPI_NIXPKGS's toolchain; is it the nixpkgs revision $runtime comes from?"
   fi
 done
 
