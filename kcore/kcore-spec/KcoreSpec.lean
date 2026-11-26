@@ -493,3 +493,7 @@ import KcoreSpec.SpecSoundStep
 import KcoreSpec.ConsEntail
 import KcoreSpec.Clean
 import KcoreSpec.KItemWritten
+-- L15w 2b (cell collections): the staged modules, built with the library; no production reader imports them yet
+import KcoreSpec.CellModelTheory
+import KcoreSpec.CellCollectionCert
+import KcoreSpec.CellCollectionTheory
