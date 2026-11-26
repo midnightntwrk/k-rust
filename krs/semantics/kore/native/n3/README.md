@@ -10,10 +10,10 @@ Its consumers are KCore's must-be-complete set (K7 and K9) and family 1 of HP an
 ## Source
 
 - **Text of record:** native/kompiled.toml's current row: the one row with id `kore-k` whose key is the file's top-level `current`. The table may also hold rows of earlier kore.k builds that a consumer pins by key; n3.ts reads none of them. N3.json's `source` records `selected = "current"`, the pin, the key and the definition's sha256.
-  Since H0b (2026-11-26) that is pin `k-7.1.337-4a46d1231473`, key `61d1df251f75bcc5694ee14b4ee6696eeb01c8029f9f73b30e62651414ddc08b` (before it, H0's `1cfedcbb…`, and L0-K9's `90a4c0e3…`).
+  Since H0b (2026-11-26) that is pin `k-7.1.337-4a46d1231473`, key `62c99a87fb71a1121da98478ddd09c470101c1f979724f2a0208b33630320d9f` (before it, H0's `1cfedcbb…`, and L0-K9's `90a4c0e3…`).
 - **Where it is read:** the reference kompile's `kompiled/definition.kore` in the kompiled cache, at `<root>/<pin>/<key>/`.
   `<root>` is the cache root, resolved as tools/excerpt.ts resolves it; `KK_KOMPILED` moves it.
-- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`c9f819a5…`).
+- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`e9d1b2b9…`).
 - **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` was cut from the earlier key `3058e50c…` (definition sha256 `f4364403…`), whose row the table keeps; it follows that key until KCore re-cuts it.
   N3 does not check the fixture: that it matches its row is KCore's check (`check-kk.sh`), so a KCore re-cut never turns N3's `--check` red.
 - **A new build:** when a new kore.k build becomes the current row, `--check` fails until `N3.json` is regenerated.
@@ -61,7 +61,7 @@ Deciding "from kore.k" from that string would mean matching an attribute string,
 So sentences are grouped by the exact string, used only as an opaque key. Groups are numbered by first appearance, with 0 for no Source.
 The strings are never written out, because they hold host paths.
 N3 does not say which group is kore.k's.
-The counts identify it: on key `61d1df25…`, group 4 is the one with 542 symbols and 1147 axioms (503 and 1077 on `1cfedcbb…`, 484 and 1040 on `90a4c0e3…`, 483 and 1039 on `3058e50c…`).
+The counts identify it: on key `62c99a87…`, group 4 is the one with 542 symbols and 1147 axioms (503 and 1077 on `1cfedcbb…`, 484 and 1040 on `90a4c0e3…`, 483 and 1039 on `3058e50c…`).
 A field such as the Source path, or the file a sentence's Source names, would let N3 name the group.
 
 ## Cross-check against the survey (key 3058e50c…)
@@ -77,6 +77,6 @@ On key `90a4c0e3…` (L0-K9: kore.k's `answerUnsupported`, and `answerRefused` o
 
 On key `1cfedcbb…` (H0: kore.k's section 9, INT.add on two Int literals) KORE-NATIVE holds 99 sorts, 894 symbols and 3123 axioms, and the whole definition 101, 898 and 3126. Group 4 has 503 symbols and 1077 axioms, and the axioms with no Source are 1938. The definition declares 122 hook strings on 8 hooked sorts and 114 hooked symbols; the new one is kore.k's own `koreString` (`STRING.string2token`). Group 4's axioms apply 50 hook strings (47 before) and 44 hooked symbols (41 before).
 
-On key `61d1df25…` (H0b: kore.k's section 10, one ticket per construct and the gate's walk) KORE-NATIVE holds 100 sorts, 935 symbols and 3240 axioms, and the whole definition 102, 939 and 3243. Group 4 has 542 symbols and 1147 axioms. The hook counts are unchanged: 122 hook strings on 8 hooked sorts and 114 hooked symbols, of which group 4's axioms apply 50 hook strings and 44 hooked symbols.
+On key `62c99a87…` (H0b: kore.k's section 10, one ticket per construct and the gate's walk) KORE-NATIVE holds 100 sorts, 935 symbols and 3240 axioms, and the whole definition 102, 939 and 3243. Group 4 has 542 symbols and 1147 axioms. The hook counts are unchanged: 122 hook strings on 8 hooked sorts and 114 hooked symbols, of which group 4's axioms apply 50 hook strings and 44 hooked symbols.
 
 N3 gives no per-family hook tallies: a hook's family is not a binding field.

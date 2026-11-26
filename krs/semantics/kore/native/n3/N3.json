@@ -4,8 +4,8 @@
   "row": "kore-k",
   "selected": "current",
   "pin": "k-7.1.337-4a46d1231473",
-  "key": "61d1df251f75bcc5694ee14b4ee6696eeb01c8029f9f73b30e62651414ddc08b",
-  "definition_kore_sha256": "c9f819a58ab014308d35a4c0ca976ac64e178b6d227202cec669eb83e489935d"
+  "key": "62c99a87fb71a1121da98478ddd09c470101c1f979724f2a0208b33630320d9f",
+  "definition_kore_sha256": "e9d1b2b99cc1ecdef45f9c3828bde8386a5b2b6fa39b623696e9c26e1f3f228b"
  },
  "modules": [
   "BASIC-K",
