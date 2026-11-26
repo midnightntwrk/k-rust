@@ -542,7 +542,7 @@ misunderstanding = "a symbol declared hook{}(\"INT.add\") is read as INT.sub, so
 
 [[mutation]]
 id = "int-literal-leading-zero-unread"
-misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no literal, so \\dv(\"02\") has no denotation and a hook applied to it is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): the digits write their value in base ten, in which leading zeros add nothing; HOOK-PLAN.md section 4 (e)'s second mutant). The edit is in the Int decoder, not in digitsOnly, which the priority numerals share (priority-leading-zero-unread). native/controls/c39-h1-int-add-02 kills it"
+misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no literal, so \\dv(\"02\") has no denotation and a hook applied to it is unsupported (against kk:t405-hook-attribute reason (11) and [ruling.kore] (3): the digits write their value in base ten, in which leading zeros add nothing; HOOK-PLAN.md section 4 (e)'s second mutant). The edit is in the Int decoder, not in digitsOnly, which the priority numerals share (priority-leading-zero-unread). native/controls/c39-h1-int-add-02 kills it, by its reading document kore-k.t466-string-int-conversions-off-syntax.no-leading-zeros.toml (INTEG-C: its strict document states open at kk:t466 and is waived)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule signedLit(C, D) => digitsLit(C +String D, false) requires C =/=String "+" andBool C =/=String "-"'''
@@ -550,7 +550,7 @@ misunderstanding = "an unsigned Int literal with a leading zero (\"02\") is no l
 
 [[mutation]]
 id = "int-literal-kept-as-written"
-misunderstanding = "a bare Int \\dv in a right side is kept as written, \\dv(\"+007\"), since the literal facts make it one element with \\dv(\"7\") (against the one spelling of a value, Int2String's, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends, and two terms in the seen set; HOOK-PLAN.md section 4 (e)'s third mutant, the canonical spelling dropped, at a value no hook wrote). native/controls/c45-h1-int-bare-literal kills it"
+misunderstanding = "a bare Int \\dv in a right side is kept as written, \\dv(\"+007\"), since the literal facts make it one element with \\dv(\"7\") (against the one spelling of a value, Int2String's, domains.md:1822-1823: an end is compared as a term, so two spellings of one value would be two ends, and two terms in the seen set; HOOK-PLAN.md section 4 (e)'s third mutant, the canonical spelling dropped, at a value no hook wrote; under kk:t466-string-int-conversions-off-syntax#no-leading-zeros the one spelling is the digits with no leading 0, and the mutant's \"+007\" also carries a sign 1822-1823 excludes). native/controls/c45-h1-int-bare-literal kills it, by its reading document kore-k.t466-string-int-conversions-off-syntax.no-leading-zeros.toml (INTEG-C: its strict document states open at kk:t466 and is waived)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))'''
