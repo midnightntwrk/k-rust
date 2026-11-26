@@ -50,14 +50,17 @@ def matchesLaw (k : Kore.Definition) (r : Overlap) (b : Bool) (row : Nat × Kore
     decide (ConstructorEquationConflict.eqPat k row = law r b)
 
 /-- Look for opposite resolved equations at the injected element and constructor image.
-Check every premise used to build their common sequence in the free-sequences reading. -/
+Read the functionality of dotk and kseq from the functional-attribute reading and the other premises from the text. -/
 def check (k : Kore.Definition) : Bool :=
   k.axiomDecls.any fun ad => (candidate? ad.ax).any fun r =>
     let rows := Spec.eqSpec k
     rows.any (matchesLaw k r false) && rows.any (matchesLaw k r true) &&
     (Spec.hookedSorts k "BOOL.Bool").any (fun s => decide (s = srt "Bool")) &&
-    (let items := Spec.specSentences k ++ Spec.convReadingItems k .kFreeSequences
-     (premises r).all fun p => items.any fun it => decide (it.pat = p))
+    (let spec := Spec.specSentences k
+     let functional := Spec.readings k .functionalAttr
+     (premises r).all fun p =>
+       let items := if p = ConsEntail.funPrem "K" nilGen ∨ p = ConsEntail.funPrem "K" seqGen then functional else spec
+       items.any fun it => decide (it.pat = p))
 
 end KCore.FreeSequenceConflict
 
@@ -67,11 +70,12 @@ namespace KCore.NoModelCheck
 inductive ConflictScope where
   | specFull
   | reading (C : Spec.ConvReading)
+  | specReading (R : Spec.ReadingId)
   deriving DecidableEq
 
-def conflictScope? (Cs : List Spec.ConvReading) (k : Kore.Definition) : Option ConflictScope :=
+def conflictScope? (Rs : List Spec.ReadingId) (_Cs : List Spec.ConvReading) (k : Kore.Definition) : Option ConflictScope :=
   if contradiction k then some .specFull
-  else if Cs.contains .kFreeSequences && FreeSequenceConflict.check k then some (.reading .kFreeSequences)
+  else if Rs.contains .functionalAttr && FreeSequenceConflict.check k then some (.specReading .functionalAttr)
   else none
 
 end KCore.NoModelCheck

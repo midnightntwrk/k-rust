@@ -49,16 +49,20 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   per-source classification of 2026-11-25 (L29c) lists them. Non-literal strings at Int or Bool and non-canonical spellings are
   never named by Γ (`den` writes each value's own literal), so nothing here concerns them.
 
-## Consistency under the census readings (L30b)
+## Consistency under the census readings (L32)
 
-The reader accepts 163 of the 194 kompiled texts. The forward tie accepted 88 at `fba531dee` and 84 at `d64dfa389`.
-With free sequences among the default readings it now accepts 83.
-The table follows the original 88 and identifies the two texts checked separately.
+The L30b census read 163 of 194 files and accepted 83, down from 88 at `fba531dee` and 84 at `d64dfa389`.
+The L31 guarded census read 170 of 201 files and accepted 89 at both `13d9c2072` and L31.
+L31 changed the reading named by t344’s refusal.
+At L31's head `ce1a752ba` and at L32 the guarded census read 170 of the same 201 files and accepted 89.
+Every sound verdict and rejection also agreed.
+All 89 accepted texts now certify SortK's one-step no junk under `kk:t396-ctor-attribute-alone#constructors-for-sort`.
+The table follows the original 88.
 
-| Class and theory | Among the original 88 | Outside the census |
+| Class and theory | Among the original 88 | Outside the original 194 files |
 | --- | --- | --- |
 | (i) Contradiction derived in `Spec.specFull` | 4, unsupported: kk:t190-eq-ens-total, kk:t191-eq-rhs-unbound-var, kk:t340-hook-eq-values, kk:t351-unbound-empty-sort | kk:t398-hooked-algebraic-attribute, checked on a separate kompilation |
-| no model under kk:t104-kseq-attributes#free-sequences | 1, unsupported: kk:t344-pred-user-equation-false | |
+| no model under kk:t397-functional-attribute-alone#functional-axiom | 1, unsupported: kk:t344-pred-user-equation-false, with constructors-for-sort on or off | |
 | (ii) Model of `Spec.specFull` constructed | 0 | The inline identity equation `f(X) = X`, by `SingletonFunctionModel.identity_model` |
 | (iii) Consistency not shown | 83, all still accepted | |
 
@@ -69,7 +73,7 @@ constructor images. For t340 the hook and the equation disagree at (0, 1).
 For t351 the universal equation identifies a constructor image with a disjoint
 constructor. In t398 idempotency gives 1 at (1, 1) and subtraction gives 0.
 
-For kk:t344-pred-user-equation-false, the free-sequences reading supplies the functionality of `dotk` and `kseq`.
+For kk:t344-pred-user-equation-false, the functional-axiom reading supplies the functionality of `dotk` and `kseq`.
 This gives an element of `kseq(inj(pair(x,y)), dotk())` at which the generated predicate equation requires true and the user equation requires false.
 `NoModelTexts.predicateSequence_noModel` proves the fixture contradiction for every theory choosing that reading.
 

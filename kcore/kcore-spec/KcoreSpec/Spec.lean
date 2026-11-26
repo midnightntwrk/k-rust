@@ -21,6 +21,7 @@
   **`readings k R`** for the finite readings (`ReadingId`, keyed `kk:<dir>#<reading>`, the entry's directory and one of its `[[reading]]` names):
   - `kk:t396-ctor-attribute-alone#no-confusion`: for the symbols carrying `constructor`, the no confusion of each with
     itself and of two of one result sort, in the shape a kompiled text writes them;
+  - `kk:t396-ctor-attribute-alone#constructors-for-sort`: no confusion of the sequence constructors and one-step coverage of SortK;
   - `kk:t397-functional-attribute-alone#functional-axiom`: for the symbols carrying `functional`, `∃Val. Val = f(X̄)`;
   - `kk:t207-hook-result-sort#dedup` (`cellSetDedup`): at a cell Set the idem sentence is no erratum: it is
     held open under kk:t207-hook-result-sort (`heldOpen`), and this reading adds it back. (The axioms the
@@ -379,6 +380,7 @@ theorem specSentences_sub (k : Kore.Definition) :
 element, which (3)'s collection no-junk makes a statement at values; it is in `hookSpec`. -/
 inductive ReadingId where
   | ctorNoConfusion
+  | ctorsForSort
   | functionalAttr
   /-- kk:t207-hook-result-sort's reading `dedup`: SET.concat at a cell Set is idempotent on overlap. It adds back the
   held-open written idem sentence at a cell Set (`heldOpen`). It and `kk:t207-hook-result-sort#hook-carries`
@@ -389,6 +391,7 @@ inductive ReadingId where
 
 def ReadingId.key : ReadingId → String
   | .ctorNoConfusion => "kk:t396-ctor-attribute-alone#no-confusion"
+  | .ctorsForSort => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   | .functionalAttr => "kk:t397-functional-attribute-alone#functional-axiom"
   | .cellSetDedup => "kk:t207-hook-result-sort#dedup"
 
@@ -440,6 +443,27 @@ def functionalAxiom (f : SymDecl) : Kore.Axiom :=
   ⟨R :: f.params, .exist (.var R) (evarK "Val" f.result)
     (.equals f.result (.var R) v (appD f (argVars "X" f.args))), []⟩
 
+/-- The one-step coverage sentence of SortK: every element is dotk or a kseq of a KItem and a K
+(kk:t396-ctor-attribute-alone entry.toml:178-179, reading constructors-for-sort; t104 entry.toml:36).
+It is not t104 (c) at entry.toml:88, whose μ states finiteness. -/
+def seqNoJunkAx : Kore.Axiom :=
+  let K := KoreAML.srt "K"
+  let xs := numbered "X" 0 ["KItem", "K"]
+  ⟨[], .or K [KoreAML.ap "dotk" [], KoreAML.existsAll K xs (KoreAML.ap "kseq" (vars xs))], []⟩
+
+/-- Under t396's constructors-for-sort, t104 entry.toml:36 gives the sequence constructors
+no confusion and the one-step no junk of introduction-to-matching-logic.tex:1002-1009.
+Coverage by these two constructors requires that they exhaust the constructors at SortK. -/
+def seqCtorAxioms (k : Kore.Definition) : List Kore.Axiom := Id.run do
+  let K := KoreAML.srt "K"
+  let cs := (symDecls k).filter fun d => d.attrs.any fun a => a.head.ident.name == "constructor" && a.sorts.isEmpty && a.args.isEmpty
+  let some ks := cs.find? (fun d => d.name == "kseq" && d.params.isEmpty &&
+      d.args = [KoreAML.srt "KItem", K] && d.result = K) | return []
+  let some dk := cs.find? (fun d => d.name == "dotk" && d.params.isEmpty &&
+      d.args.isEmpty && d.result = K) | return []
+  let other := cs.any fun d => d != ks && d != dk && (d.result = K || d.result matches .var _)
+  return [noConfusionPair ks dk, noConfusionSelf ks] ++ (if other then [] else [seqNoJunkAx])
+
 /-- The sentences each finite reading states, as KORE axioms. -/
 def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
   | .ctorNoConfusion =>
@@ -447,6 +471,7 @@ def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
     cs.map noConfusionSelf ++
       ((pairs cs).filter fun (c, d) => c.name ≠ d.name && c.result = d.result).map
         fun (c, d) => noConfusionPair c d
+  | .ctorsForSort => seqCtorAxioms k
   | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
 

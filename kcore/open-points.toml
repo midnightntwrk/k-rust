@@ -48,7 +48,7 @@ entry = "kk:t396-ctor-attribute-alone"
 default = "constructors-for-sort"
 reason = "No confusion and no junk make the ground constructor terms the model at that sort up to isomorphism, so a ground run answers for every model. The soundness chain already uses no-junk with no sentence behind it, and this default names that dependence (L13)."
 status = "decided"
-lean = "ReadingId.ctorNoConfusion (no-confusion), plus an unnamed no-junk that L13 replaces with this reading"
+lean = "ReadingId.ctorsForSort gives no confusion and one-step no junk at SortK. ReadingId.ctorNoConfusion also covers other constructor sorts."
 
 [[parameter]]
 name = "functional-attribute-meaning"
@@ -65,14 +65,6 @@ default = "one-value"
 reason = "A configuration is a ground term taken as one state. Under at-least-one a term may denote several states, and a step from it would not be a step from one configuration."
 status = "decided"
 lean = "names one-value and at-least-one"
-
-[[parameter]]
-name = "k-sequence-structure"
-entry = "kk:t104-kseq-attributes"
-default = "free-sequences"
-reason = "Exec represents K as finite lists and matches ~> by list decomposition, which is sound exactly when K is the free monoid over KItem."
-status = "decided"
-lean = "names free-sequences"
 
 [[parameter]]
 name = "rule-with-two-priorities"
@@ -205,7 +197,7 @@ lean = "Hooks.silent marks the point and Semantics.fallback reads the hook param
 name = "list-off-range"
 entry = "kk:t356-list-off-range"
 default = "no-value"
-reason = "Every off-range point of range, get, set, makeList, updateList and fillList is open; no-value chooses no value no sentence names. from-back-update stays a reading at -size <= i < 0 for set. A default names a hypothesis; it discharges nothing."
+reason = "Every off-range point of range, get, set, makeList, updateList and fillList is open, among them range at a negative count and updateList and fillList at a negative index; no-value chooses no value no sentence names. from-back-update stays a reading: it reads L[i]'s one from-end count into every index-taking sentence, set at -size <= i < 0, and updateList and fillList at -size <= index with index + N <= 0. A default names a hypothesis; it discharges nothing."
 status = "decided"
 lean = "Hooks.silent marks the point and Semantics.fallback reads the hook parameter; the parsed default (HookParams.none) gives no value, so Γ asserts the application is ⊥ there (Faithful.lean:357-359, 757-762)"
 

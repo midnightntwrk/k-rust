@@ -1,11 +1,8 @@
 /-
   Two closure items of Γ entailed by one sentence of the text's theory each, generically over texts
   (lane L12d):
-  - **K's no-junk** (`KoreAML.Cons.noJunkItem "K" [kseq, dotk]`), from the image of the least fixed
-    point kk:t104-kseq-attributes's reading free-sequences states (`Spec.seqMuAx`):
-    `⊤ → (μS. dotk ∨[K] (∃X0:KItem. kseq X0 S)) = ⟦K⟧` (`seqMuPrem`). The μ is the intersection of
-    its pre-fixpoints, so it lies inside the pre-fixpoint `⟦K⟧ ∩ (dotk ∪ kseq(⟦KItem⟧, ⟦K⟧))`; that
-    reads neither monotonicity nor the arities of kseq and dotk.
+  - **K's no-junk** (`KoreAML.Cons.noJunkItem "K" [kseq, dotk]`), from the image of
+    t396's constructors-for-sort sentence at SortK (`Spec.seqNoJunkAx`).
   - **Bool's closure** (`Faithful.boolClosed`, `⟦Bool⟧ ⊆ (dv"true" ∨ dv"false")`), from the image of
     t405 D's sentence `axiom{} \or{S}(\dv{S}("true"), \dv{S}("false"))` (`Spec.boolAxioms`):
     `⊤ → (dv"true" ∨[S] dv"false") = ⟦S⟧` (`boolOrPrem`). The two differ in form only: the image
@@ -28,17 +25,12 @@ open KoreAML.Cons (sortP)
 
 /-! ## The premise patterns and the items -/
 
-/-- K's generators as the text declares them (t104's names and signatures, `Spec.seqSyms?`). -/
+/-- K's generators as the text declares them (t104's names and signatures, `Spec.seqCtorAxioms`). -/
 def kseqGen : KoreAML.Gen := .ctor ⟨"kseq", ["KItem", "K"], "K"⟩
 def dotkGen : KoreAML.Gen := .ctor ⟨"dotk", [], "K"⟩
 
-/-- The image of `seqMuAx`: `⊤ → (μS. dotk ∨[K] (∃X0:KItem. kseq X0 S)) = ⟦K⟧`, S at set variable 1,
-X0 at element variable 2. -/
-def seqMuPrem : KoreAML.P :=
-  KoreAML.conjList [] ⇒
-    (.mu ⟨1⟩ (KoreAML.sOr (sortP "K") (KoreAML.sym (.symbol "dotk"))
-        (KoreAML.sExists ⟨2⟩ (sortP "KItem") (KoreAML.appList (KoreAML.sym (.symbol "kseq")) [.evar ⟨2⟩, .svar ⟨1⟩]))) ≡
-      KoreAML.inhOf (sortP "K"))
+/-- The T-axiom image of the one-step coverage sentence in the constructors-for-sort reading. -/
+def seqNoJunkPrem : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "", Spec.seqNoJunkAx⟩).pat
 
 /-- Γ's no-junk item of K. -/
 def seqNoJunkItem : KoreAML.Item := KoreAML.Cons.noJunkItem "K" [kseqGen, dotkGen]
@@ -64,8 +56,6 @@ section Tests
 private def ks (n : String) : Kore.KSort := .ctor ⟨⟨"Sort" ++ n⟩⟩ []
 private def img (ax : Kore.Axiom) : KoreAML.P := (KoreAML.trAxiom [] [] ⟨0, "t", ax⟩).pat
 
-example : img (Spec.seqMuAx ⟨"kseq", [], [ks "KItem", ks "K"], ks "K", false, []⟩
-    ⟨"dotk", [], [], ks "K", false, []⟩) = seqMuPrem := by decide
 example : (Spec.boolAxioms (ks "Bool")).drop 3 = [⟨[], .or (ks "Bool") [.dv (ks "Bool") "true", .dv (ks "Bool") "false"], []⟩] := by
   decide
 example : img ⟨[], .or (ks "Bool") [.dv (ks "Bool") "true", .dv (ks "Bool") "false"], []⟩ = boolOrPrem "Bool" := by
@@ -118,42 +108,38 @@ theorem noJunkItem_of (hD : DefOK I) {N : String} {gs : List KoreAML.Gen}
     rw [htr t, genPat_eq, interp_appList]
     exact ⟨a0, (genHead_val0 N g e' a0).mpr ha0, xs, tieAll2_evars hall, happ⟩
 
-/-- The elements of K that `dotk` or `kseq` builds from elements of KItem and K: a pre-fixpoint of
-`seqMuPrem`'s body, so a superset of its μ. -/
-def seqBuilt (I : Interpretation KoreAML.Sym M) (m : M) : Prop :=
-  InS I "K" m ∧ (GS I "K" dotkGen [] m ∨ ∃ x0 x1, InS I "KItem" x0 ∧ InS I "K" x1 ∧ GS I "K" kseqGen [x0, x1] m)
-
-/-- **K's no-junk entailed** by the μ sentence of the reading free-sequences, in every model of
-definedness: no arity, sort or functionality sentence is read. -/
-theorem seqNoJunk_entailed (hD : DefOK I) (h : I ⊧ᴵ seqMuPrem) : I ⊧ᴵ seqNoJunkItem.pat := by
+/-- Every K in the constructors-for-sort sentence is either dotk or a kseq of two sorted arguments.
+These are precisely the generators required by Γ's Cons-NoJunk at SortK. -/
+theorem seqNoJunk_of_ctorsForSort (hD : DefOK I) (h : I ⊧ᴵ seqNoJunkPrem) : I ⊧ᴵ seqNoJunkItem.pat := by
   refine noJunkItem_of hD fun x hx => ?_
-  have h1 := h KoreAML.val0 x
-  unfold seqMuPrem at h1
-  rw [interpret_impl] at h1
-  have h2 := (KoreAML.interp_equal hD).mp (h1 interp_top) x
-  have hmu := h2.mpr ((inS_iff _).mpr hx)
-  have hB : seqBuilt I x := hmu (seqBuilt I) fun m hm => by
-    rw [KoreAML.interp_sOr] at hm
-    obtain ⟨hK, hm | hm⟩ := hm
-    · exact ⟨(inS_iff _).mp hK, .inl ⟨m, hm, rfl⟩⟩
-    · rw [KoreAML.interp_sExists] at hm
-      obtain ⟨a, ha, hm⟩ := hm
-      rw [KoreAML.interp_member hD] at ha
-      simp only [Function.update_same] at ha
-      rw [interp_appList] at hm
-      obtain ⟨f, hf, bs, hbs, happ⟩ := hm
-      match bs, hbs with
-      | [b0, b1], .cons h0 (.cons h1 .nil) =>
-        rw [KoreAML.interp_evar] at h0
-        simp only [Function.update_same] at h0
-        subst h0
-        have hb1 : seqBuilt I b1 := by
-          simp only [Pattern.interpret] at h1
-          simpa [Function.update] using h1
-        exact ⟨(inS_iff _).mp hK, .inr ⟨_, b1, (inS_iff _).mp ha, hb1.1, f, hf, happ⟩⟩
-  obtain ⟨-, ⟨a, ha, hx⟩ | ⟨x0, x1, h0, h1, hg⟩⟩ := hB
-  · exact ⟨dotkGen, by simp, [], .nil, a, ha, hx⟩
-  · exact ⟨kseqGen, by simp, [x0, x1], .cons h0 (.cons h1 .nil), hg⟩
+  let K := sortP "K"
+  let cons := KoreAML.sExists ⟨1⟩ (sortP "KItem") (KoreAML.sExists ⟨2⟩ K
+    (KoreAML.appList (KoreAML.sym (.symbol "kseq")) [.evar ⟨1⟩, .evar ⟨2⟩]))
+  have hp := h KoreAML.val0 x
+  change (KoreAML.conjList [] ⇒ (KoreAML.sOr K (KoreAML.sym (.symbol "dotk")) cons ≡
+    KoreAML.inhOf K)).interpret I KoreAML.val0 x at hp
+  rw [interpret_impl] at hp
+  have hor := ((KoreAML.interp_equal hD).mp (hp interp_top) x).mpr ((inS_iff _).mpr hx)
+  rw [KoreAML.interp_sOr] at hor
+  obtain ⟨_, hd | hs⟩ := hor
+  · exact ⟨dotkGen, by simp, [], .nil, x, hd, rfl⟩
+  · unfold cons at hs
+    rw [KoreAML.interp_sExists] at hs
+    obtain ⟨a, ha, hs⟩ := hs
+    rw [KoreAML.interp_sExists] at hs
+    obtain ⟨b, hb, hs⟩ := hs
+    rw [KoreAML.interp_member hD] at ha hb
+    simp only [Function.update_same] at ha hb
+    rw [interp_appList] at hs
+    obtain ⟨f, hf, bs, hbs, happ⟩ := hs
+    match bs, hbs with
+    | [a', b'], .cons h₀ (.cons h₁ .nil) =>
+      rw [KoreAML.interp_evar] at h₀ h₁
+      have ea : a' = a := by simpa [Function.update] using h₀
+      have eb : b' = b := by simpa [Function.update] using h₁
+      subst a'; subst b'
+      exact ⟨kseqGen, by simp, [a, b], .cons ((inS_iff _).mp ha) (.cons ((inS_iff _).mp hb) .nil),
+        f, hf, happ⟩
 
 omit [Inhabited M] in
 /-- **Bool's closure entailed** by the image of t405's sentence `\or{N}(\dv{N}("true"),

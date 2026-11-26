@@ -89,11 +89,6 @@
   states a distinctness "at the arguments no more specific overload covers"; until it does, nothing is
   written. Function-overload families are unruled: nothing.
 
-  **`kk:t104-kseq-attributes#free-sequences`** (t104 reading, entry.toml:85-88; `[ruling.kore]` :34-38): (a) the
-  functional sentences of `dotk` and `kseq`, (b) `kseq` apart from `dotk` and `kseq` injective, (c)
-  `\mu{}(@S:SortK{}, \or{SortK{}}(dotk{}(), \exists{SortK{}}(X0:SortKItem{}, kseq{}(X0, @S))))`,
-  keyed on the names and signatures t104 names.
-
   **`\next{S}`'s signature** (`nextArityItems`): its image at every declared sort, in spec.
 -/
 import KcoreSpec.Spec
@@ -770,34 +765,6 @@ def atLeastOneAx (c : SymDecl) : Kore.Axiom :=
   let R : Kore.SortVar := ⟨⟨⟨"R"⟩⟩⟩
   ⟨[R], .ceil c.result (.var R) (appK c), []⟩
 
-/-! ### `kk:t104-kseq-attributes#free-sequences` -/
-
-/-- t104's sequence symbols, keyed on the names and signatures its `[ruling.kore]` names (entry.toml:35,
-85: `kseq{}(SortKItem{}, SortK{}) : SortK{}` and `dotk{}() : SortK{}`). -/
-def seqSyms? (k : Kore.Definition) : Option (SymDecl × SymDecl) :=
-  let kitem : Kore.KSort := .ctor ⟨⟨"SortKItem"⟩⟩ []
-  match (symDecls k).find? (fun d => d.name = "kseq" && d.params.isEmpty && d.args = [kitem, sortK] && d.result = sortK),
-        (symDecls k).find? (fun d => d.name = "dotk" && d.params.isEmpty && d.args.isEmpty && d.result = sortK) with
-  | some ks, some dk => some (ks, dk)
-  | _, _ => none
-
-/-- (c), every element of K a finite sequence (t104 reading free-sequences, entry.toml:88):
-`axiom{} \mu{}(@S:SortK{}, \or{SortK{}}(dotk{}(), \exists{SortK{}}(X0:SortKItem{},
-kseq{}(X0:SortKItem{}, @S:SortK{}))))`. -/
-def seqMuAx (ks dk : SymDecl) : Kore.Axiom :=
-  let kitem : Kore.KSort := .ctor ⟨⟨"SortKItem"⟩⟩ []
-  let S : Kore.SVar := ⟨⟨⟨"S"⟩⟩, sortK⟩
-  ⟨[], .mu S (.or sortK [.app ⟨⟨dk.name⟩⟩ [] [],
-    .exist sortK (evarK "X0" kitem) (.app ⟨⟨ks.name⟩⟩ [] [ev "X0" kitem, .var (.svar S)])]), []⟩
-
-/-- `kk:t104-kseq-attributes#free-sequences`, its three parts (entry.toml:86-88): (a) the functional sentences of
-dotk and kseq, `oneValueAx`'s shape with `K0, K1`; (b) no confusion, kseq apart from dotk and kseq
-injective, in `Spec.lean`'s no-confusion shapes; (c) `seqMuAx`. -/
-def seqAxioms (k : Kore.Definition) : List Kore.Axiom :=
-  match seqSyms? k with
-  | some (ks, dk) => [oneValueAx dk, oneValueAx ks, noConfusionPair ks dk, noConfusionSelf ks, seqMuAx ks dk]
-  | none => []
-
 /-- The symbols t400's test selects, with no sort parameters. -/
 def oneValueSyms (k : Kore.Definition) : List SymDecl :=
   (symDecls k).filter fun d => oneValueScope d && d.params.isEmpty
@@ -1272,7 +1239,6 @@ kk:t214-eq-nonexec-owise's two. -/
 inductive ConvReading where
   | appliedRuleBlocks
   | undefinedRhsDoesNotBlock
-  | kFreeSequences
   | ctorOneValue
   | ctorDefined
   | overloadEqual
@@ -1286,7 +1252,6 @@ inductive ConvReading where
 def ConvReading.key : ConvReading → String
   | .appliedRuleBlocks => "kk:t03-applied-rule-blocks#applied-blocks"
   | .undefinedRhsDoesNotBlock => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
-  | .kFreeSequences => "kk:t104-kseq-attributes#free-sequences"
   | .ctorOneValue => "kk:t400-ctor-functional#one-value"
   | .ctorDefined => "kk:t400-ctor-functional#at-least-one"
   | .overloadEqual => "kk:t407-overload-uncovered#overload-equal"
@@ -1302,7 +1267,6 @@ gives no KORE sentence for distinctness at uncovered arguments (Γ's `distUncIte
 def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.Axiom)
   | .appliedRuleBlocks => stepReading k .appliedBlocks
   | .undefinedRhsDoesNotBlock => stepReading k .undefinedRhs
-  | .kFreeSequences => (seqAxioms k).map (0, ·)
   | .ctorOneValue => (oneValueSyms k).map fun c => (0, oneValueAx c)
   | .ctorDefined => (oneValueSyms k).map fun c => (0, atLeastOneAx c)
   | .overloadEqual | .overloadEqualCoveredOnly | .overloadDistinct | .overloadAsWritten => []
@@ -1816,7 +1780,7 @@ private def injectiveAt? (ax : Kore.Axiom) : Option String :=
 sentences of spec's conventions and of every reading are at `constructor{}()` symbols (t396) and at
 `inj` (t399); t400's sentences are no injectivity. -/
 example : ((readingAxioms injText .ctorNoConfusion ++ injAxioms injText ++ ctorApartAxioms injText ++
-      seqAxioms injText ++ ((ConvReading.ctorOneValue :: ConvReading.ctorDefined ::
+      readingAxioms injText .ctorsForSort ++ ((ConvReading.ctorOneValue :: ConvReading.ctorDefined ::
         [.overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten]).flatMap
           fun C => (convReadingAxioms injText C).map (·.2))).filterMap injectiveAt?) =
     ["e", "g", "o1", "o2", "dotk", "inj", "inj", "inj", "inj"] := by decide
@@ -1838,20 +1802,25 @@ example : (oneValueSyms injText).map (·.name) = ["e", "g", "q", "o1", "o2"] ∧
 /-- No sortInjection symbol, no injection sentences. -/
 example : injAxioms (stepText []) = [] := by decide
 
-/-- `free-sequences` at K: (a) dotk's and kseq's functional sentences, (b) kseq apart from dotk and
-kseq injective, (c) the `\mu` sentence, as t104's reading writes them. -/
+/-- The two no-confusion sentences and one-step coverage of the sequence constructors. -/
 example : let KI := srt "SortKItem"
-    seqAxioms ⟨[], [⟨⟨⟨"M"⟩⟩, [
-      sym1 "kseq" [KI, sortK] sortK [ap "constructor"], sym1 "dotk" [] sortK [ap "constructor"]], []⟩]⟩ =
-    [⟨[sv "R"], .exist (.var (sv "R")) (evarK "Val" sortK) (.equals sortK (.var (sv "R")) (ev "Val" sortK) (f "dotk" [])), []⟩,
-     ⟨[sv "R"], .exist (.var (sv "R")) (evarK "Val" sortK)
-       (.equals sortK (.var (sv "R")) (ev "Val" sortK) (f "kseq" [ev "K0" KI, ev "K1" sortK])), []⟩,
-     ⟨[], .not sortK (.and sortK [f "kseq" [ev "X0" KI, ev "X1" sortK], f "dotk" []]), []⟩,
+    readingAxioms ⟨[], [⟨⟨⟨"M"⟩⟩, [
+      sym1 "kseq" [KI, sortK] sortK [ap "constructor"], sym1 "dotk" [] sortK [ap "constructor"]], []⟩]⟩ .ctorsForSort =
+    [⟨[], .not sortK (.and sortK [f "kseq" [ev "X0" KI, ev "X1" sortK], f "dotk" []]), []⟩,
      ⟨[], .implies sortK (.and sortK [f "kseq" [ev "X0" KI, ev "X1" sortK], f "kseq" [ev "Y0" KI, ev "Y1" sortK]])
        (f "kseq" [.and KI [ev "X0" KI, ev "Y0" KI], .and sortK [ev "X1" sortK, ev "Y1" sortK]]), []⟩,
-     ⟨[], .mu ⟨⟨⟨"S"⟩⟩, sortK⟩ (.or sortK [f "dotk" [],
-       .exist sortK (evarK "X0" KI) (f "kseq" [ev "X0" KI, .var (.svar ⟨⟨⟨"S"⟩⟩, sortK⟩)])]), []⟩] := by
+     ⟨[], .or sortK [f "dotk" [], .exist sortK (evarK "X0" KI)
+       (.exist sortK (evarK "X1" sortK) (f "kseq" [ev "X0" KI, ev "X1" sortK]))], []⟩] := by
   decide
+
+/-- A third constructor of SortK keeps the two no-confusion sentences but prevents two-head coverage.
+A sequence signature without the constructor attributes contributes no items. -/
+example : let seq := sym1 "kseq" [srt "SortKItem", sortK] sortK
+    let dot := sym1 "dotk" [] sortK [ap "constructor"]
+    let text := fun ds => (⟨[], [⟨⟨⟨"M"⟩⟩, ds, []⟩]⟩ : Kore.Definition)
+    readingAxioms (text [seq [ap "constructor"], dot, sym1 "third" [] sortK [ap "constructor"]])
+      .ctorsForSort = (readingAxioms (text [seq [ap "constructor"], dot]) .ctorsForSort).take 2 ∧
+    readingAxioms (text [seq [], dot]) .ctorsForSort = [] := by decide
 
 
 /-! ### Equations: the priority restriction, on the catalogue's shapes as Lean data -/

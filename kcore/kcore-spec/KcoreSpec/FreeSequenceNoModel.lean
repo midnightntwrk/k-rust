@@ -124,9 +124,9 @@ private theorem checkedLaw {Rs Cs Hs k r b} (hI : I ⊧ᴵP theory Rs Cs Hs k)
   simp only [Spec.convSentences, List.mem_append, List.mem_map]
   exact .inl (.inl (.inl (.inl (.inl (.inr ⟨row, hr, rfl⟩)))))
 
-/-- The sequence predicate conflict has no model under kk:t104-kseq-attributes#free-sequences.
+/-- The sequence predicate conflict has no model under kk:t397-functional-attribute-alone#functional-axiom.
 The two equations apply to the same inhabited sequence in every theory choosing that reading. -/
-theorem check_noModel {Rs Cs Hs k} (hC : Spec.ConvReading.kFreeSequences ∈ Cs) (h : check k = true) :
+theorem check_noModel {Rs Cs Hs k} (hR : Spec.ReadingId.functionalAttr ∈ Rs) (h : check k = true) :
     ¬ (I ⊧ᴵP theory Rs Cs Hs k) := by
   intro hI
   simp only [check, List.any_eq_true, Option.any_eq_true, Bool.and_eq_true, List.all_eq_true,
@@ -136,16 +136,17 @@ theorem check_noModel {Rs Cs Hs k} (hC : Spec.ConvReading.kFreeSequences ∈ Cs)
   intro p hp
   obtain ⟨it, hi, he⟩ := hs p hp
   rw [← he]
-  rcases List.mem_append.mp hi with hi | hi
+  split at hi
+  · have live : Spec.ReadingId.functionalAttr ∈ Spec.liveReadings Rs := hR
+    exact hI _ (.inr (readingsFull_of_reading live hi))
   · exact hI _ (.inl (specFull_of_mem (List.mem_append_left _ hi)))
-  · exact hI _ (.inr (readingsFull_of_conv hC hi))
 
 end
 end KCore.FreeSequenceConflict
 
 /-- Any reported contradiction rules out a model of the theory under its chosen readings. -/
 theorem KCore.NoModelCheck.conflictScope_noModel {M : Type} [Inhabited M] {I : ML.Interpretation KoreAML.Sym M}
-    {Rs Cs Hs k scope} (h : conflictScope? Cs k = some scope) : ¬ (I ⊧ᴵP TieCheck.theory Rs Cs Hs k) := by
+    {Rs Cs Hs k scope} (h : conflictScope? Rs Cs k = some scope) : ¬ (I ⊧ᴵP TieCheck.theory Rs Cs Hs k) := by
   unfold conflictScope? at h
   split at h
   next hc => exact fun hI => contradiction_noModel hc (fun p hp => hI p (.inl hp))
