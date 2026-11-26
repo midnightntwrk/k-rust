@@ -1,4 +1,4 @@
-//! Exact integer readings of bounded literal shifts and finite nonnegative masks.
+//! Exact integer readings of bounded literal shifts and literal masks of either sign.
 //!
 //! These identities hold for all signed K Int values, with no machine width assumption.
 //! The caller retains the original operand definedness. Unsupported amounts/ranks and resource
@@ -34,7 +34,7 @@ enum Reading {
     LeftShift(u32),
     Mask {
         value: BigInt,
-        runs: Vec<(u32, u32)>,
+        runs: Vec<(u32, Option<u32>)>,
         operation: MaskOperation,
     },
 }
@@ -52,27 +52,38 @@ fn amount(term: &Term) -> Option<u32> {
         .filter(|n| *n <= AMOUNT_LIMIT)
 }
 
-/// Maximal runs of set bits, from low to high. A run (o,l) reads
-/// `2^o * ((x div 2^o) mod 2^l)`. This extracts the same two's-complement bits for negative x.
-fn runs(value: &BigInt) -> Option<Vec<(u32, u32)>> {
-    if value.sign() == Sign::Minus || value.bits() > u64::from(AMOUNT_LIMIT) {
-        return None;
-    }
+/// Maximal runs of set bits, from low to high, of a mask's width-free twos-complement bits
+/// (kk:t452-int-bitwise-twos-complement): bit k of an integer v is `(v div 2^k) mod 2`, so the
+/// bits of v from index `end` on all equal its sign, 0 for v >= 0 and 1 for v < 0, where `end` is
+/// the bit length of v, or of `-v - 1` (whose bits are those of v complemented) when v < 0.
+/// A finite run (o,Some(l)) reads `2^o * ((x div 2^o) mod 2^l)`, the bits of x at o..o+l, and a
+/// negative mask's sign run (end,None) reads `2^end * (x div 2^end)`, the bits of x from `end`
+/// on. Their sum is `x &Int v` for every signed x: x's bits at the set bits of v. `end` is
+/// bounded by AMOUNT_LIMIT and the number of runs, the sign run counted, by RUN_LIMIT.
+fn runs(value: &BigInt) -> Option<Vec<(u32, Option<u32>)>> {
+    let negative = value.sign() == Sign::Minus;
+    let end = if negative {
+        (-value - 1u8).bits()
+    } else {
+        value.bits()
+    };
+    let end = u32::try_from(end).ok().filter(|n| *n <= AMOUNT_LIMIT)?;
     let mut result = Vec::new();
+    let mut push = |run| (result.len() < RUN_LIMIT).then(|| result.push(run));
     let mut position = 0;
-    while u64::from(position) < value.bits() {
+    while position < end {
         if !value.bit(u64::from(position)) {
             position += 1;
             continue;
         }
         let start = position;
-        while value.bit(u64::from(position)) {
+        while position < end && value.bit(u64::from(position)) {
             position += 1;
         }
-        if result.len() == RUN_LIMIT {
-            return None;
-        }
-        result.push((start, position - start));
+        push((start, Some(position - start)))?;
+    }
+    if negative {
+        push((end, None))?;
     }
     Some(result)
 }
@@ -174,7 +185,7 @@ impl Operation<'_> {
                 let parts = runs
                     .into_iter()
                     .map(|(offset, length)| {
-                        let bits = projection(x.clone(), offset, Some(length));
+                        let bits = projection(x.clone(), offset, length);
                         if offset == 0 {
                             bits
                         } else {
@@ -187,6 +198,9 @@ impl Operation<'_> {
                     1 => parts.into_iter().next().expect("one run"),
                     _ => SExpr::application("+", parts),
                 };
+                // Bitwise, a + b = (a |Int b) + (a &Int b) and a xorInt b = (a |Int b) - (a &Int b)
+                // at every pair of integers of either sign (kk:t452-int-bitwise-twos-complement,
+                // reason (6)), so with A = x &Int M: x |Int M = x + M - A, x xorInt M = x + M - 2A.
                 let result = match operation {
                     MaskOperation::And => intersection,
                     MaskOperation::Or | MaskOperation::Xor => {

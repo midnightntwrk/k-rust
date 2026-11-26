@@ -201,6 +201,7 @@ reason     = "<KCore's reason>"
   - Its `parameter`, `reading`, `policy` and `picks` are the row's `name`, `default`, `policy` and `picks`, with the picks in any order. `reason` is copied, and not compared.
   - An undecided row gives no default. Its entry has no `[default]`, and default mode answers open there, as strict mode does.
 - **Where a default differs from another implementation**, `kore.k`'s case documents record the difference, not the entry.
+- **`interpreter` and the end are independent.** `interpreter = "unsupported"` records a coverage gap of one implementation, `kore.k`, and never contradicts `[ruling.kore].end` or `[ruling.kore.default_end]`, which state what the written KORE gives whatever any implementation computes; kk:c131-set-overlap-library-and-cell is the first case to carry both.
 
 ## 3. The ruling of a text entry
 

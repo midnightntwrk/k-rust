@@ -4300,8 +4300,9 @@ mod tests {
         );
     }
 
-    /// Literal projections/shifts and finite masks retain the hook's signed integer meaning.
-    /// Symbolic/negative amounts and unsupported masks keep the attribute's opaque reading.
+    /// Literal projections/shifts and literal masks of either sign retain the hook's signed
+    /// integer meaning. Symbolic/negative amounts keep the attribute's opaque reading, and so does
+    /// a mask past the reading's bounds.
     #[test]
     fn reads_bit_operations_by_literal_amounts_as_division_by_powers_of_two() {
         let int = Sort::simple("SortInt");
@@ -4390,8 +4391,18 @@ mod tests {
             ),
             (
                 apply(&and, vec![x.clone(), integer("-1")]),
-                "(andInt SMT-1 -1)",
-                Exactness::Approximate,
+                "SMT-1",
+                Exactness::Exact,
+            ),
+            (
+                apply(&and, vec![x.clone(), integer("-8")]),
+                "(* 8 (div SMT-1 8))",
+                Exactness::Exact,
+            ),
+            (
+                apply(&or, vec![integer("-6"), x.clone()]),
+                "(- (+ SMT-1 -6) (+ (* 2 (mod (div SMT-1 2) 2)) (* 8 (div SMT-1 8))))",
+                Exactness::Exact,
             ),
             (
                 apply(&shr, vec![x.clone(), y.clone()]),
@@ -4414,6 +4425,15 @@ mod tests {
             assert_eq!(translated.to_string(), expected, "{application:?}");
             assert_eq!(translation.exactness(), exactness, "{application:?}");
         }
+        // A negative mask whose sign run starts at index 4097, past the 4096 bit positions the
+        // reading admits (`literal::AMOUNT_LIMIT`).
+        let past = (-(num_bigint::BigInt::from(1u8) << 4097u32)).to_string();
+        let mut translation = TranslationState::new();
+        let translated = translation
+            .translate_term(&apply(&and, vec![x.clone(), integer(&past)]))
+            .unwrap();
+        assert_eq!(translated.to_string(), format!("(andInt SMT-1 {past})"));
+        assert_eq!(translation.exactness(), Exactness::Approximate);
 
         // The readings against the hooks' values.
         let value = |hook: &str, arguments: &[i64]| {

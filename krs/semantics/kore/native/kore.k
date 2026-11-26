@@ -1528,7 +1528,7 @@ module KORE-NATIVE
   rule oneWayInAll(_, .KorePatterns) => noWhy
   rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
   rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => worse(oneValueWhy(Fa, F), valuesInAll(Fa, Ps))
-  rule valuesIn(_, _) => noWhy [owise]
+  rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   rule valuesInAll(_, .KorePatterns) => noWhy
   rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
   rule termsValuesWhy(_, .List) => noWhy
@@ -1584,7 +1584,7 @@ module KORE-NATIVE
     requires F =/=K G
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, _:KoreSorts, Ts:KorePatterns))
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
-  rule match(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]   // a \dv value, or a form allFormed reads out
+  rule match(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]   // two \dv values (section 11), else ticketDvMatch
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
   // Whether a head is an unnamed value's: a function symbol the evaluation reads (fnSym), since a
@@ -2126,8 +2126,8 @@ module KORE-NATIVE
   rule fnSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
-    => ((ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)) orBool intAddTerm(Sy, At, F, Ps)
-  rule fnTerm(_, _, _, _) => false [owise]
+    => ((ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)) orBool hookTerm(Sy, At, F, Ps, B)
+  rule fnTerm(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]   // a \dv of a domain the hooks read (section 11)
   rule fnTerms(_, _, .KorePatterns, _) => true
   rule fnTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
     => fnTerm(Sy, At, P, B) andBool fnTerms(Sy, At, Ps, B)
@@ -2250,7 +2250,7 @@ module KORE-NATIVE
   rule ev(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => vals(ListItem(Th[`kore'ElemVar`(X, S)]))
     requires `kore'ElemVar`(X, S) in_keys(Th)
   rule ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => evAppAt(Stk ==K .List andBool intAddSym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
+    => evAppAt(Stk ==K .List andBool h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule ev(_, _, _, _, \bottom { _:KoreSort } ( )) => vals(.List)
   rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
     => evAnd(Cx, Sg, Stk, Th, A, B)
@@ -2259,7 +2259,7 @@ module KORE-NATIVE
     => evAnd(Cx, Sg, Stk, Th, B, A)
     requires isPred(A) andBool notBool isPred(B)
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
-  rule ev(_, _, _, _, _) => evStop(unsupported(ticketEqS1())) [owise]
+  rule ev(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]   // a \dv where Stk is empty (section 11), else KK-EQ-S1
 
   // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
   // The predicate is judged first: where it fails the value is empty whatever T answers. Where it
@@ -2982,51 +2982,51 @@ module KORE-NATIVE
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
-  // ================================================================ 9. hooks: INT.add on two Int literals (H0)
+  // ================================================================ 9. hooks: the total INT and BOOL hooks (H0, H1)
   //
-  // native/HOOK-PLAN.md section 3 ("Family 1's first slice, H0") and section 4 (a). A right side or
-  // the start may apply a symbol that is INT.add to two arguments each written as a \dv of Int's
-  // domain. The application's value is the sum, written back as an Int \dv in its one spelling.
-  // Nothing else that a hook or a \dv gives is read: a bare \dv, a \dv in a left side, any other
-  // hooked symbol, INT.add at an argument not written as a \dv (a variable, a nested application)
-  // and INT.add at a failing signature stay unsupported at the gate (fnTerm, section 6), each with
-  // its construct's ticket (section 10); INT.add in an equation's premise or right side
-  // stays unsupported (KK-EQ-S1), as any hooked symbol there (ev, below: the hook is applied only
-  // where Stk is empty, at the start or a right side; apply puts the application it evaluates on Stk
-  // before any equation of it is judged).
+  // native/HOOK-PLAN.md section 4 (a), (b) and (e), slice H1, which widens H0's INT.add (section 3).
+  // A right side or the start may write a \dv of a sort declared with the sort hook INT.Int or
+  // BOOL.Bool, and may apply a symbol that is one of the total INT and BOOL hooks (the table,
+  // hookSig, section 11) at the sorts K's text states it at. The application's value is the hook's
+  // at its arguments' values, written back as a \dv of the symbol's result sort in its one spelling.
+  // A \dv of another sort, a \dv in a left side, any other hooked symbol and a hook at a failing
+  // signature stay unsupported at the gate (fnTerm, section 6), each with its construct's ticket
+  // (section 10). A hook or a \dv in an equation's premise or right side stays unsupported
+  // (KK-EQ-S1): a hook is applied, and a \dv read as a value, only where Stk is empty, at the start
+  // or a right side (ev, below; evOther, section 11), and apply puts the application it evaluates on
+  // Stk before any equation of it is judged. Not read: the partial INT hooks (H2), KEQUAL (H3), and
+  // INT.rand and INT.srand, which are never called (HOOK-PLAN 4 (e)).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
-  //   - a symbol is INT.add where its declaration carries hook{}("INT.add"), whichever keyword
-  //     declares it (hooked-symbol or symbol), and every hook attribute it carries says so (hookIs);
-  //   - a sort is Int's domain where its declaration carries hook{}("INT.Int"), whichever keyword
-  //     declares it, and it has no sort parameter (intSort). The reader keeps each sort's attributes
-  //     beside each symbol's, by name, in <attrs> (sortAttrs): a valid text gives no sort and symbol
-  //     one name (kk:t414-duplicate-declaration, definition condition 3).
+  //   - a symbol is the hook H where its declaration carries hook{}("H"), whichever keyword declares
+  //     it (hooked-symbol or symbol), and every hook attribute it carries says so (hookIs, hookOf);
+  //   - a sort is a domain's where its declaration carries the domain's sort hook, hook{}("INT.Int")
+  //     or hook{}("BOOL.Bool"), whichever keyword declares it, and it has no sort parameter
+  //     (domainSort). The reader keeps each sort's attributes beside each symbol's, by name, in
+  //     <attrs> (sortAttrs): a valid text gives no sort and symbol one name (kk:t414).
   // A hook string with an escape is not decoded, so it names no hook read here.
-  // The signature, t405 [ruling.kore] (2)'s test: K's text states INT.add at (Int, Int) : Int, so the
-  // declaration has no sort parameter and two arguments, and each argument sort and the result sort
-  // is of Int's domain (intAddDecl). INT.add at other sorts is kk:t207-hook-result-sort's point; it
-  // keeps the answer of a construct not read (ticketAddSig, at the gate).
-  // A sentence of the text that applies the symbol (an equation axiom, an equality, a sentence this
-  // definition does not read: kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's points) is not read
-  // beside the hook: the application is unsupported (ticketAddEq), and no sum is taken.
+  // The signature, t405 [ruling.kore] (2)'s test: the declaration has no sort parameter, and each
+  // argument sort and the result sort is of the domain K's text states H at (hookSig: INT.le at
+  // (Int, Int) : Bool, BOOL.not at (Bool) : Bool), h1Sym. A hook at other sorts is
+  // kk:t207-hook-result-sort's point and keeps the answer it had (ticketAddSig for INT.add,
+  // ticketHook for the others, at the gate). A sentence of the text that applies the symbol (an
+  // equation axiom, an equality, a sentence this definition does not read: kk:t193-hook-eq-user's
+  // and kk:t341-hook-eq-owise's points) is not read beside the hook: unsupported (eqTicket).
   //
-  // A \dv{S}(L) of Int's domain is decoded (HOOK-PLAN 4 (a); t405 reason (11)), each step before any
-  // host call:
-  //   - kstring(L) is the literal's text, with its quotes (unquote);
-  //   - a backslash begins an escape, which no decoder here reads: unsupported (ticketAddLit);
-  //   - the text must be a literal of Int, an optional + or - and then one or more of the digits 0
-  //     to 9. Any other text has no denotation that K's text states: unsupported (ticketAddLit);
-  //   - a literal writes its digits' value in base ten, negated after -: String2Int is read on the
-  //     digits alone, inside the domain digitsOnly guards (section 1), as its prose states it
-  //     (domains.md:1820-1822). So "7", "07", "+7" and "+007" are the one value 7
-  //     (t405 [ruling.kore] (3)).
-  // The value of the application is the sum (+Int; INT.add's prose, domains.md:1238), written back
-  // as \dv{R}("<Int2String(I)>"), R the symbol's result sort. Int2String writes the sign only where
-  // the integer is negative (domains.md:1822-1823): one spelling for each value, so a value is one
-  // pattern in a configuration and in an end. The token is built by string2token at KoreString
-  // (koreString), from a string in KoreString's lexical syntax only: a quote, an optional -, one or
-  // more digits, a quote. The value stays an object pattern: no host value leaves the application.
+  // A \dv{S}(L) of a domain is read (HOOK-PLAN 4 (a); t405 reasons (11), (13)), before any host call:
+  //   - kstring(L) is its text, with its quotes (unquote); a backslash begins an escape, which no
+  //     decoder here reads (litOf, dvLitEsc);
+  //   - Int: an optional + or - and one or more of the digits 0 to 9, the digits' value in base ten,
+  //     negated after - (intLit; String2Int read on the digits alone, inside the domain digitsOnly
+  //     guards, section 1, domains.md:1820-1822): "7", "07", "+7" and "+007" are the one value 7;
+  //   - Bool: exactly "true" or "false" (domains.md:1084, 1093-1094);
+  //   - any other text has no denotation K's text states (dvLitNone): no fact of it is stated.
+  // A hook's value is its operation's at the values (hookValue, section 11, by domains.md's prose):
+  // INT.not, INT.and, INT.xor and INT.or at every Int (kk:t452-int-bitwise-twos-complement), and
+  // andThenBool and orElseBool andBool's and orBool's where every argument has a value. It is written
+  // back as \dv{R}("<Int2String(I)>"), \dv{R}("true") or \dv{R}("false"), R the symbol's result sort:
+  // one spelling per value (domains.md:1822-1823), so a value is one pattern in a configuration and
+  // in an end, built by string2token at KoreString (koreString) from KoreString's lexical syntax.
 
   syntax KoreString ::= koreString(String) [function, total, hook(STRING.string2token), symbol(koreString)]
 
@@ -3056,31 +3056,31 @@ module KORE-NATIVE
     => unquote(kstring(S)) ==String H
   rule hookAttrIs(_, _) => false [owise]
 
-  // A sort of Int's domain, and a symbol that is INT.add at t405 (2)'s signature.
-  syntax Bool ::= intSort(Map, KoreSort)                         [function, total, symbol(intSort)]
-                | intAddSym(Map, Map, KoreSymbolId)               [function, total, symbol(intAddSym)]
-                | intAddDecl(Map, SymDecl)                        [function, total, symbol(intAddDecl)]
-                | intAddTerm(Map, Map, KoreSymbolId, KorePatterns) [function, total, symbol(intAddTerm)]
-  rule intSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookIs(At, N, "INT.Int")
-  rule intSort(_, _) => false [owise]
-  rule intAddSym(Sy, At, F:KoreSymbolId) => intAddDecl(At, {Sy[F]}:>SymDecl) andBool hookIs(At, F, "INT.add")
+  // A sort of the domain whose sort hook is D (INT.Int, BOOL.Bool), and a symbol that is an H1 hook
+  // at t405 (2)'s signature: its hook by its attribute (hookOf), its sorts by the table (hookSig).
+  syntax Bool ::= domainSort(Map, KoreSort, String)                    [function, total, symbol(domainSort)]
+                | h1Sym(Map, Map, KoreSymbolId)                        [function, total, symbol(h1Sym)]
+                | sigPasses(Map, SymDecl, HookSig)                     [function, total, symbol(sigPasses)]
+                | hookTerm(Map, Map, KoreSymbolId, KorePatterns, Bool) [function, total, symbol(hookTerm)]
+  rule domainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => hookIs(At, N, D)
+  rule domainSort(_, _, _) => false [owise]
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy[F]}:>SymDecl, hookSig(hookOf(At, F)))
     requires F in_keys(Sy)
-  rule intAddSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
-  rule intAddDecl(At, sym(.KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort, _))
-    => intSort(At, A1) andBool intSort(At, A2) andBool intSort(At, R)
-  rule intAddDecl(_, _) => false [owise]
-  // The gate (fnTerm): INT.add applied to two arguments each written as a \dv. The \dv's sort is
-  // the argument sort, by validity (pattern condition 1b).
-  rule intAddTerm(Sy, At, F:KoreSymbolId,
-                  `kore'Patterns`(\dv { _:KoreSort } ( _:KoreString ), `kore'Patterns`(\dv { _:KoreSort } ( _:KoreString ), .KorePatterns)))
-    => intAddSym(Sy, At, F)
-  rule intAddTerm(_, _, _, _) => false [owise]
+  rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
+    => domainSort(At, R, D) andBool sortsAre(At, As, Ds)
+  rule sigPasses(_, _, _) => false [owise]
+  // The gate (fnTerm): an H1 hook at a passing signature, its arguments read as fnTerm reads any (a
+  // \dv of a domain read, a variable on a rule's side, an application the gate reads). A \dv's sort
+  // is the argument sort, by validity (pattern condition 1b).
+  rule hookTerm(Sy, At, F:KoreSymbolId, Ps:KorePatterns, B) => h1Sym(Sy, At, F) andBool fnTerms(Sy, At, Ps, B)
+  // (H0's intAddTerm read INT.add at two arguments written as \dv only; H1 evaluates them, ev.)
 
-  // An application in ev: INT.add where Stk is empty (the start or a right side), else as before,
-  // its arguments evaluated and the symbol's kind applied (evApp). Dispatch by rule, so that the
-  // arguments are evaluated only on the second branch.
+  // An application in ev: an H1 hook where Stk is empty (the start or a right side), its arguments
+  // evaluated and the hook applied (hookApp); else as before, its arguments evaluated and the
+  // symbol's kind applied (evApp). Dispatch by rule, so that each branch is taken alone.
   syntax EvRes ::= evAppAt(Bool, SymKind, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evAppAt)]
-  rule evAppAt(true, _, Cx, _, _, _, F:KoreSymbolId, Ps:KorePatterns) => intAdd(Cx, F, Ps)
+  rule evAppAt(true, _, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookApp(Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
   rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
 
   // A literal of Int, decoded: its value, or none read (an escape, or no literal of Int).
@@ -3100,22 +3100,22 @@ module KORE-NATIVE
   rule digitsLit(D, true) => intVal(0 -Int String2Int(D)) requires digitsOnly(D)
   rule digitsLit(D, _) => noIntLit requires notBool digitsOnly(D)
 
-  // INT.add F at its two written arguments: the sum where no sentence of the text applies F and both
-  // are literals of Int; else ticketAddEq where a sentence applies F, and ticketAddLit otherwise.
-  syntax EvRes ::= intAdd(Ctx, KoreSymbolId, KorePatterns)       [function, total, symbol(intAdd)]
-                 | intAddBy(Bool, KoreSort, IntLit, IntLit)      [function, total, symbol(intAddBy)]
+  // An H1 hook F at its arguments' values: the hook's value where no sentence of the text applies F
+  // and each value is a literal of its domain; else the hook's ticket (section 11): eqTicket where a
+  // sentence applies F (tested first, as H0 did), argTicket where a value is no \dv, litTicket where
+  // a \dv holds a backslash or no literal. An argument with no value leaves none (kk:t10-fn-innermost).
+  syntax EvRes ::= hookApp(Ctx, KoreSymbolId, EvArgs)         [function, total, symbol(hookApp)]
+                 | hookBy(Bool, String, KoreSort, HArgs)      [function, total, symbol(hookBy)]
   syntax KoreSort ::= resultOf(SymDecl) [function, total, symbol(resultOf)]
   rule resultOf(sym(_, _, R:KoreSort, _)) => R
   rule resultOf(ali(_, _, R:KoreSort)) => R
-  rule intAdd(Cx, F:KoreSymbolId,
-              `kore'Patterns`(\dv { _:KoreSort } ( L1:KoreString ), `kore'Patterns`(\dv { _:KoreSort } ( L2:KoreString ), .KorePatterns)))
-    => intAddBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
-                resultOf({cxSy(Cx)[F]}:>SymDecl), intLit(unquote(kstring(L1))), intLit(unquote(kstring(L2))))
+  rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
+    => hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
+              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)[F]}:>SymDecl), argsOf(cxAt(Cx), Vs))
     requires F in_keys(cxSy(Cx))
-  rule intAdd(_, _, _) => evStop(unsupported(ticketAddArg())) [owise]
-  rule intAddBy(true, R:KoreSort, intVal(I), intVal(J)) => vals(ListItem(intDv(R, I +Int J)))
-  rule intAddBy(true, _, _, _) => evStop(unsupported(ticketAddLit())) [owise]
-  rule intAddBy(false, _, _, _) => evStop(unsupported(ticketAddEq()))
+  rule hookApp(_, _, argNone) => vals(.List)
+  rule hookBy(true, H, R:KoreSort, hargs(L)) => encodeH(R, hookValue(H, L))
+  rule hookBy(false, H, _, _) => evStop(unsupported(eqTicket(H)))
   // An Int value written back: \dv{R}("<Int2String(I)>"), its one spelling.
   syntax KorePattern ::= intDv(KoreSort, Int) [function, total, symbol(intDv)]
   rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )
@@ -3124,7 +3124,7 @@ module KORE-NATIVE
   //
   // A construct this definition does not read yet answers unsupported(T), with T the construct's
   // own ticket (k-rust-a8, ticket H0b, decision 1): one whole name per construct, each produced
-  // here alone. Before H0b every one of them answered the one ticket KK-WAVE0-S2, which is now
+  // here alone (H1's three hook tickets in section 11). Before H0b all answered KK-WAVE0-S2, now
   // their family and no answer. native/TICKETS.toml declares each ticket's family, its construct
   // and a line of prose; whatever groups tickets reads that table. A ticket is a whole String: it is
   // compared only by ==String, and where two meet as commuting operands the lesser by <String is
@@ -3137,20 +3137,20 @@ module KORE-NATIVE
                   | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // a rewrite axiom whose sort holds a sort variable
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
                   | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other
-                  | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv in a right side or the start, not INT.add's
+                  | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv not read: another sort, or an escape
                   | ticketDvLhs()     [function, total, symbol(ticketDvLhs)]      // a \dv in a left side
                   | ticketHookLhs()   [function, total, symbol(ticketHookLhs)]    // a hooked symbol in a left side
                   | ticketFnLhs()     [function, total, symbol(ticketFnLhs)]      // a function symbol in a left side
-                  | ticketHook()      [function, total, symbol(ticketHook)]       // another hooked symbol than H0's INT.add
+                  | ticketHook()      [function, total, symbol(ticketHook)]       // a hooked symbol that is no H1 hook
                   | ticketParam()     [function, total, symbol(ticketParam)]      // an application with sort parameters
                   | ticketSide()      [function, total, symbol(ticketSide)]       // another form in a side or the start
                   | ticketRhsVar()    [function, total, symbol(ticketRhsVar)]     // a right side's variable its left side lacks
                   | ticketNonGround() [function, total, symbol(ticketNonGround)]  // a start that is not ground
-                  | ticketAddArg()    [function, total, symbol(ticketAddArg)]     // INT.add at an argument not written as a \dv
+                  | ticketAddArg()    [function, total, symbol(ticketAddArg)]     // INT.add at a value that is no \dv
                   | ticketAddSig()    [function, total, symbol(ticketAddSig)]     // INT.add at a failing signature
                   | ticketAddLit()    [function, total, symbol(ticketAddLit)]     // INT.add at a text with a backslash or no literal
                   | ticketAddEq()     [function, total, symbol(ticketAddEq)]      // INT.add applied by a sentence of the text
-                  | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a match that reads a \dv value
+                  | ticketDvMatch()   [function, total, symbol(ticketDvMatch)]    // a \dv value matched against an application
                   | ticketUnbuilt()   [function, total, symbol(ticketUnbuilt)]    // a case no rule builds
   rule ticketFixpoint()  => "KK-WAVE0-S2-FIXPOINT"
   rule ticketAssoc()     => "KK-WAVE0-S2-ASSOC"
@@ -3180,8 +3180,8 @@ module KORE-NATIVE
   // (groundChecked, section 5) are Bool, and kore.k decides by them as before; on their false
   // branch alone, this walk names the construct. It reads the forms the gate reads, the same way:
   // a left side as ctorTerm (element variables, and applications of the symbols ctorSym reads), a
-  // right side and the start as fnTerm (those, the symbols fnSym reads, and H0's INT.add at two
-  // \dv; a variable only on a rule's side), and a right side's variables as its left side's.
+  // right side and the start as fnTerm (those, the symbols fnSym reads, an H1 hook at a passing
+  // signature, a \dv of a domain read; a variable only on a rule's side), and a right side's variables.
   // Where a symbol is read its arguments are walked; where it is not, its construct is named and
   // its arguments are not walked. The constructs met in several rules, sides or arguments are
   // combined as commuting operands (&&G, the lesser ticket), so the ticket does not depend on the
@@ -3206,7 +3206,7 @@ module KORE-NATIVE
                 | rhsGate(Map, Map, KorePattern, Bool)                        [function, total, symbol(rhsGate)]     // variables allowed
                 | rhsGates(Map, Map, KorePatterns, Bool)                      [function, total, symbol(rhsGates)]
                 | rhsAppGate(Bool, Bool, Bool, Map, Map, KoreSymbolId, KorePatterns, Bool) [function, total, symbol(rhsAppGate)]
-                | addGate(Bool, Bool, Map, Map, KoreSymbolId)                 [function, total, symbol(addGate)]
+                | addGate(Bool, Map, Map, KoreSymbolId)                       [function, total, symbol(addGate)]
                 | symGate(Map, Map, KoreSymbolId, String, String)             [function, total, symbol(symGate)]
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
@@ -3233,22 +3233,22 @@ module KORE-NATIVE
   rule rhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), true) => formed
   rule rhsGate(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), false) => notRead(ticketNonGround())
   rule rhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
-    => rhsAppGate(intAddTerm(Sy, At, F, Ps), ctorSym(Sy, At, F), fnSym(Sy, At, F), Sy, At, F, Ps, B)
+    => rhsAppGate(h1Sym(Sy, At, F), ctorSym(Sy, At, F), fnSym(Sy, At, F), Sy, At, F, Ps, B)
   rule rhsGate(_, _, `kore'App`(_:KoreSymbolId, `kore'Sorts`(_:KoreSort, _:KoreSorts), _:KorePatterns), _) => notRead(ticketParam())
-  rule rhsGate(_, _, \dv { _:KoreSort } ( _:KoreString ), _) => notRead(ticketDv())
+  rule rhsGate(_, At, \dv { S:KoreSort } ( _:KoreString ), _) => dvGate(dvRead(At, S))
   rule rhsGate(_, _, _, _) => notRead(ticketSide()) [owise]
   rule rhsGates(_, _, .KorePatterns, _) => formed
   rule rhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B) => rhsGate(Sy, At, P, B) &&G rhsGates(Sy, At, Ps, B)
-  rule rhsAppGate(true, _, _, _, _, _, _, _) => formed   // H0's INT.add at two \dv
+  rule rhsAppGate(true, _, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)   // an H1 hook at a passing signature
   rule rhsAppGate(false, true, _, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
   rule rhsAppGate(false, false, true, Sy, At, _, Ps:KorePatterns, B) => rhsGates(Sy, At, Ps, B)
   rule rhsAppGate(false, false, false, Sy, At, F:KoreSymbolId, _, _)
-    => addGate(hookIs(At, F, "INT.add"), intAddSym(Sy, At, F), Sy, At, F)
-  // INT.add by its attribute, not at two \dv: its signature passes t405 (2)'s test and an argument
-  // is no \dv, or it fails the test. Another symbol is named by its declaration (symGate).
-  rule addGate(true, true, _, _, _) => notRead(ticketAddArg())
-  rule addGate(true, false, _, _, _) => notRead(ticketAddSig())
-  rule addGate(false, _, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, ticketHook(), ticketParam())
+    => addGate(hookIs(At, F, "INT.add"), Sy, At, F)
+  // INT.add by its attribute and no H1 hook: its signature fails t405 (2)'s test, H0's answer kept.
+  // Another symbol, an H1 hook at a failing signature among them, is named by its declaration
+  // (symGate). (H0's argument not written as a \dv, ticketAddArg here, is evaluated since H1.)
+  rule addGate(true, _, _, _) => notRead(ticketAddSig())
+  rule addGate(false, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, ticketHook(), ticketParam())
 
   // A symbol the gate does not read, by its declaration and attributes, the first that holds:
   // hooked (the hooked-symbol keyword, or a hook attribute), H; carrying function, Fn; declared
@@ -3262,5 +3262,238 @@ module KORE-NATIVE
   rule declGate(false, true, sym(_, _, _, false), _, Fn) => notRead(Fn)
   rule declGate(false, false, sym(_, _, _, false), _, _) => notRead(ticketParam())
   rule declGate(false, _, ali(_, _, _), _, _) => notRead(ticketAlias())
+
+  // ================================================================ 11. hooks: the H1 table, the values of a domain, the literal facts (H1)
+  //
+  // native/HOOK-PLAN.md section 4 (a), (b) and (e), slice H1 (section 9 holds the gate and the
+  // application). Here: the tickets of the H1 hooks other than INT.add, the hooks a symbol may be
+  // (hookOf) with the sorts K's text states each at (hookSig) and its value (hookValue), the reading
+  // of a \dv of a domain (litOf), a bare \dv as a value (evOther), and the facts the step reads of
+  // such values, kk:t405-hook-attribute [ruling.kore] (3)'s literal sentences:
+  //   one value: each literal one element (valuesIn, dvValuesWhy);
+  //   apart:     literals of different values apart (match, dvMatch);
+  //   one:       two literals of one value one element (dvMatch: matched).
+  // A \dv whose text is no literal of its domain has none of these sentences (t405 reasons (11),
+  // (13)): it is held as written, an opaque pattern, and where the step needs a fact of it the
+  // answer is the missing fact's, KK-WAVE0-L3-UNSTATED (HOOK-PLAN 4 (a), "A \dv with no literal";
+  // README.md, "The step", Matching). A \dv whose text holds a backslash is a literal no decoder here
+  // reads, so where its fact is needed it answers ticketDv, the \dv not read. The facts are added
+  // where a right side's or the start's value meets a comparison the step already makes (two values
+  // matched: a variable met twice, two ends, two values of one application, a premise's \equals
+  // and \in); a \dv in a left side is slice H3's, so a \dv against an application stays
+  // ticketDvMatch (an application at a hooked sort is kk:t103-ctor-hooked-sort's question).
+  // valuesIn's folds (section 3) now also meet a \dv's two tickets, both of rank 3; worse keeps the
+  // lesser of two tickets, so the fold is still one Why whatever the order.
+
+  // The tickets of an H1 hook other than INT.add. INT.add keeps H0's (section 10: ticketAddLit,
+  // ticketAddArg, ticketAddEq; ticketAddSig at the gate), so the answers H0 gave stand; the other
+  // hooks answer their own (native/TICKETS.toml). The choice reads the hook string whole.
+  syntax String ::= ticketHookLit() [function, total, symbol(ticketHookLit)]   // an H1 hook but INT.add at a \dv with a backslash or no literal
+                  | ticketHookArg() [function, total, symbol(ticketHookArg)]   // an H1 hook but INT.add at a value that is no \dv
+                  | ticketHookEq()  [function, total, symbol(ticketHookEq)]    // an H1 hook but INT.add applied by a sentence of the text
+  rule ticketHookLit() => "KK-WAVE0-S2-HOOK-LIT"
+  rule ticketHookArg() => "KK-WAVE0-S2-HOOK-ARG"
+  rule ticketHookEq()  => "KK-WAVE0-S2-HOOK-EQ"
+  syntax String ::= litTicket(String) [function, total, symbol(litTicket)]
+                  | argTicket(String) [function, total, symbol(argTicket)]
+                  | eqTicket(String)  [function, total, symbol(eqTicket)]
+  rule litTicket(H) => ticketAddLit() requires H ==String "INT.add"
+  rule litTicket(H) => ticketHookLit() requires H =/=String "INT.add"
+  rule argTicket(H) => ticketAddArg() requires H ==String "INT.add"
+  rule argTicket(H) => ticketHookArg() requires H =/=String "INT.add"
+  rule eqTicket(H) => ticketAddEq() requires H ==String "INT.add"
+  rule eqTicket(H) => ticketHookEq() requires H =/=String "INT.add"
+
+  // The hook a symbol is by its attribute: the string of its first hook attribute of the form
+  // hook{}("H"), where every hook attribute it carries is that one (hookIs); "" otherwise, which no
+  // row of the table names.
+  syntax String ::= hookOf(Map, KoreSymbolId) [function, total, symbol(hookOf)]
+                  | hookOfBy(Bool, String)    [function, total, symbol(hookOfBy)]
+                  | hookCand(List)            [function, total, symbol(hookCand)]   // the attributes
+  rule hookOf(At, F:KoreSymbolId) => hookOfBy(hookIs(At, F, hookCand({At[F]}:>List)), hookCand({At[F]}:>List))
+    requires F in_keys(At)
+  rule hookOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At)
+  rule hookOfBy(true, H) => H
+  rule hookOfBy(false, _) => ""
+  rule hookCand(.List) => ""
+  rule hookCand(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) _) => unquote(kstring(S))
+    requires N ==K #token("hook", "KoreId")
+  rule hookCand(ListItem(_) L) => hookCand(L) [owise]
+
+  // The table: each total hook of INT and BOOL (HOOK-PLAN 4 (b), the rows marked total), keyed by
+  // the hook's whole string, with the sorts K's text states it at: the sort hooks of its argument
+  // sorts' domains and of its result's (domains.md:1120-1129, 1248-1293, 1328-1333).
+  syntax HookSig ::= hsig(List, String) [symbol(hsig)]   // the argument sorts' sort hooks, the result's
+                   | "noSig"            [symbol(noSig)]
+  syntax HookSig ::= hookSig(String) [function, total, symbol(hookSig)]
+  rule hookSig("INT.not")      => hsig(ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.mul")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.add")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.sub")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.and")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.xor")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.or")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.min")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.max")      => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.abs")      => hsig(ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.le")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "BOOL.Bool")
+  rule hookSig("INT.lt")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "BOOL.Bool")
+  rule hookSig("INT.ge")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "BOOL.Bool")
+  rule hookSig("INT.gt")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "BOOL.Bool")
+  rule hookSig("INT.eq")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "BOOL.Bool")
+  rule hookSig("INT.ne")       => hsig(ListItem("INT.Int") ListItem("INT.Int"), "BOOL.Bool")
+  rule hookSig("BOOL.not")     => hsig(ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.and")     => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.andThen") => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.xor")     => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.or")      => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.orElse")  => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.implies") => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.eq")      => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig("BOOL.ne")      => hsig(ListItem("BOOL.Bool") ListItem("BOOL.Bool"), "BOOL.Bool")
+  rule hookSig(_) => noSig [owise]
+  syntax Bool ::= sortsAre(Map, KoreSorts, List) [function, total, symbol(sortsAre)]   // the argument sorts, their sort hooks
+  rule sortsAre(_, .KoreSorts, .List) => true
+  rule sortsAre(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), ListItem(D:String) Ds) => domainSort(At, S, D) andBool sortsAre(At, Ss, Ds)
+  rule sortsAre(_, _, _) => false [owise]
+
+  // A hook's value at the values of its arguments, each the operation domains.md's prose states:
+  // ~Int the complement, -X - 1, and &Int, xorInt and |Int bitwise over the width-free bits, at
+  // every Int (kk:t452-int-bitwise-twos-complement); andThenBool and orElseBool, whose short circuit
+  // is a remark on evaluation order, andBool's and orBool's where every argument has a value
+  // (HOOK-PLAN 4 (b)). hNone answers no row, which no application at a passing signature reaches.
+  syntax HVal ::= hInt(Int)   [symbol(hInt)]
+                | hBool(Bool) [symbol(hBool)]
+                | "hNone"     [symbol(hNone)]
+  syntax HVal ::= hookValue(String, List) [function, total, symbol(hookValue)]   // the hook, the HVal arguments
+  rule hookValue("INT.not", ListItem(hInt(X))) => hInt(~Int X)
+  rule hookValue("INT.mul", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X *Int Y)
+  rule hookValue("INT.add", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X +Int Y)
+  rule hookValue("INT.sub", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X -Int Y)
+  rule hookValue("INT.and", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X &Int Y)
+  rule hookValue("INT.xor", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X xorInt Y)
+  rule hookValue("INT.or", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(X |Int Y)
+  rule hookValue("INT.min", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(minInt(X, Y))
+  rule hookValue("INT.max", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(maxInt(X, Y))
+  rule hookValue("INT.abs", ListItem(hInt(X))) => hInt(absInt(X))
+  rule hookValue("INT.le", ListItem(hInt(X)) ListItem(hInt(Y))) => hBool(X <=Int Y)
+  rule hookValue("INT.lt", ListItem(hInt(X)) ListItem(hInt(Y))) => hBool(X <Int Y)
+  rule hookValue("INT.ge", ListItem(hInt(X)) ListItem(hInt(Y))) => hBool(X >=Int Y)
+  rule hookValue("INT.gt", ListItem(hInt(X)) ListItem(hInt(Y))) => hBool(X >Int Y)
+  rule hookValue("INT.eq", ListItem(hInt(X)) ListItem(hInt(Y))) => hBool(X ==Int Y)
+  rule hookValue("INT.ne", ListItem(hInt(X)) ListItem(hInt(Y))) => hBool(X =/=Int Y)
+  rule hookValue("BOOL.not", ListItem(hBool(X))) => hBool(notBool X)
+  rule hookValue("BOOL.and", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X andBool Y)
+  rule hookValue("BOOL.andThen", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X andBool Y)
+  rule hookValue("BOOL.xor", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X xorBool Y)
+  rule hookValue("BOOL.or", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X orBool Y)
+  rule hookValue("BOOL.orElse", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X orBool Y)
+  rule hookValue("BOOL.implies", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X impliesBool Y)
+  rule hookValue("BOOL.eq", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X ==Bool Y)
+  rule hookValue("BOOL.ne", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X =/=Bool Y)
+  rule hookValue(_, _) => hNone [owise]
+
+  // The arguments' values read (hookApp, section 9): hargs of their values where each is a \dv
+  // holding a literal; hargsNoDv where one is no \dv (a constructor at a hooked sort, t103's
+  // question, or an unnamed value), before hargsNoLit where one is a \dv with a backslash or no
+  // literal. Either is decided by whether some argument is so, whatever the order of the arguments.
+  syntax HArgs ::= hargs(List)  [symbol(hargs)]
+                 | "hargsNoDv"  [symbol(hargsNoDv)]
+                 | "hargsNoLit" [symbol(hargsNoLit)]
+  syntax HArgs ::= argsOf(Map, KorePatterns)      [function, total, symbol(argsOf)]
+                 | argOf(Map, KorePattern, HArgs) [function, total, symbol(argOf)]
+                 | litArg(DvLit, HArgs)           [function, total, symbol(litArg)]
+  rule argsOf(_, .KorePatterns) => hargs(.List)
+  rule argsOf(At, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => argOf(At, V, argsOf(At, Vs))
+  rule argOf(At, \dv { S:KoreSort } ( L:KoreString ), A) => litArg(litOf(At, S, L), A)
+  rule argOf(_, _, _) => hargsNoDv [owise]
+  rule litArg(_, hargsNoDv) => hargsNoDv
+  rule litArg(dvLitInt(I), hargs(L)) => hargs(ListItem(hInt(I)) L)
+  rule litArg(dvLitBool(B), hargs(L)) => hargs(ListItem(hBool(B)) L)
+  rule litArg(_, _) => hargsNoLit [owise]
+  // hookApp's and hookBy's other cases (section 9).
+  rule hookApp(_, _, argStop(E)) => E
+  rule hookApp(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
+  rule hookBy(true, H, _, hargsNoDv) => evStop(unsupported(argTicket(H)))
+  rule hookBy(true, H, _, hargsNoLit) => evStop(unsupported(litTicket(H)))
+  // The value written back at the symbol's result sort R, in its one spelling.
+  syntax EvRes ::= encodeH(KoreSort, HVal) [function, total, symbol(encodeH)]
+  rule encodeH(R:KoreSort, hInt(I)) => vals(ListItem(intDv(R, I)))
+  rule encodeH(R:KoreSort, hBool(B)) => vals(ListItem(boolDv(R, B)))
+  rule encodeH(_, hNone) => evStop(unsupported(ticketUnbuilt()))
+  syntax KorePattern ::= boolDv(KoreSort, Bool) [function, total, symbol(boolDv)]
+  rule boolDv(R:KoreSort, true) => \dv { R } ( koreString("\"true\"") )
+  rule boolDv(R:KoreSort, false) => \dv { R } ( koreString("\"false\"") )
+
+  // A \dv{S}(L) of a domain, read: its value, an escape, or no literal (section 9's list). The text
+  // is tested for "" before findString is applied at its index 0, as intLit does (H0b).
+  syntax DvLit ::= dvLitInt(Int)   [symbol(dvLitInt)]
+                 | dvLitBool(Bool) [symbol(dvLitBool)]
+                 | "dvLitEsc"      [symbol(dvLitEsc)]
+                 | "dvLitNone"     [symbol(dvLitNone)]
+  syntax DvLit ::= litOf(Map, KoreSort, KoreString)     [function, total, symbol(litOf)]
+                 | litText(Bool, Bool, Bool, String)    [function, total, symbol(litText)]   // a backslash stands, Int's domain, Bool's, the text
+                 | litOfInt(IntLit)                     [function, total, symbol(litOfInt)]
+  syntax Bool ::= hasEsc(String) [function, total, symbol(hasEsc)]
+  rule hasEsc(T) => false requires T ==String ""
+  rule hasEsc(T) => findString(T, "\\", 0) >=Int 0 requires T =/=String ""
+  rule litOf(At, S:KoreSort, L:KoreString)
+    => litText(hasEsc(unquote(kstring(L))), domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"), unquote(kstring(L)))
+  rule litText(true, _, _, _) => dvLitEsc
+  rule litText(false, true, _, T) => litOfInt(intLit(T))
+  rule litText(false, false, true, T) => dvLitBool(true) requires T ==String "true"
+  rule litText(false, false, true, T) => dvLitBool(false) requires T ==String "false"
+  rule litText(false, false, true, T) => dvLitNone requires T =/=String "true" andBool T =/=String "false"
+  rule litText(false, false, false, _) => dvLitNone
+  rule litOfInt(intVal(I)) => dvLitInt(I)
+  rule litOfInt(noIntLit) => dvLitNone
+
+  // A \dv as a value (ev's other forms, section 7): where Stk is empty, at the start or a right
+  // side, a literal of Int is written in its one spelling (t405 [ruling.kore] (3): "07" and "7" are
+  // one element, so the value is one pattern); a Bool literal is its one spelling already; any other
+  // \dv is held as written. Every other form, and a \dv inside an equation, is KK-EQ-S1 as before.
+  syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
+                 | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
+  rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValue(litOf(cxAt(Cx), S, L), S, L)
+  rule evOther(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]
+  rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))
+  rule dvValue(_, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L ))) [owise]
+
+  // The gate's \dv (fnTerm's other forms, section 6; rhsGate, section 10): a \dv of a domain read.
+  syntax Bool ::= dvRead(Map, KoreSort)     [function, total, symbol(dvRead)]
+                | dvTerm(Map, KorePattern)  [function, total, symbol(dvTerm)]
+  rule dvRead(At, S:KoreSort) => domainSort(At, S, "INT.Int") orBool domainSort(At, S, "BOOL.Bool")
+  rule dvTerm(At, \dv { S:KoreSort } ( _:KoreString )) => dvRead(At, S)
+  rule dvTerm(_, _) => false [owise]
+  syntax Gate ::= dvGate(Bool) [function, total, symbol(dvGate)]
+  rule dvGate(true) => formed
+  rule dvGate(false) => notRead(ticketDv())
+
+  // The one-value fact of a \dv (valuesIn, section 3): a literal is one element; a text with a
+  // backslash is not read (ticketDv); a \dv that is no literal has no stated fact.
+  syntax Why ::= dvValuesWhy(Facts, KorePattern) [function, total, symbol(dvValuesWhy)]
+               | litWhy(DvLit)                   [function, total, symbol(litWhy)]
+  rule dvValuesWhy(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString )) => litWhy(litOf(At, S, L))
+  rule dvValuesWhy(_, _) => noWhy [owise]
+  rule litWhy(dvLitInt(_)) => noWhy
+  rule litWhy(dvLitBool(_)) => noWhy
+  rule litWhy(dvLitEsc) => why(unsupported(ticketDv()))
+  rule litWhy(dvLitNone) => why(unsupported(ticketUnstated()))
+
+  // Two \dv values of one sort matched (match, section 4): one term is matched, as two equal ground
+  // terms are; else the literal facts decide, where both are literals: one value matched (one
+  // element), two values apart; a missing fact gives its answer (worse, the lesser ticket). A \dv
+  // against anything else stays ticketDvMatch.
+  syntax Match ::= dvMatch(Facts, KorePattern, KorePattern) [function, total, symbol(dvMatch)]
+                 | dvMatchBy(Bool, DvLit, DvLit)            [function, total, symbol(dvMatchBy)]
+                 | litMatch(Why, DvLit, DvLit)              [function, total, symbol(litMatch)]
+  rule dvMatch(facts(_, _, _, At, _), \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
+    => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
+    requires S1 ==K S2
+  rule dvMatch(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  rule dvMatchBy(true, _, _) => matched(.Map)
+  rule dvMatchBy(false, X:DvLit, Y:DvLit) => litMatch(worse(litWhy(X), litWhy(Y)), X, Y)
+  rule litMatch(why(A:Answer), _, _) => undecided(A)
+  rule litMatch(noWhy, X:DvLit, Y:DvLit) => #if X ==K Y #then matched(.Map) #else apart #fi
 
 endmodule

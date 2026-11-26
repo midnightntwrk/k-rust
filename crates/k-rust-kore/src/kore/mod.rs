@@ -15,6 +15,7 @@ pub mod normalize;
 pub mod parser;
 pub mod printer;
 pub mod query;
+pub mod search_result;
 pub mod string;
 pub mod validity;
 pub mod walk;
