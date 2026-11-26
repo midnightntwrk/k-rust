@@ -1,12 +1,11 @@
-//! A rewrite axiom whose left side is a bare term `L` is the axiom whose left side is
+//! A rewrite axiom whose left side is a bare pattern `L` is the axiom whose left side is
 //! `\and{S}(L, \top{S}())`: the two denote one pattern (`rule::classify_axiom`). The load gives
 //! the two spellings one theory, a run reaches the same finals under both, and a bare left side
-//! that is no term is still refused.
+//! that is no term has its wrapped spelling's outcome.
 
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
     rewrite::{ExecutionOptions, ExecutionResult, HaltReason, Pattern, execute},
-    rule::AxiomError,
 };
 use k_rust_kore::kore::parser::parse_definition;
 
@@ -118,20 +117,46 @@ endmodule []
     );
 }
 
-/// A bare left side that is no term is refused at load with today's error, naming the left
-/// side's shape; the same text with a bare term left side loads, so the shape is the cause.
+/// A bare left side of any shape and its conjunction with `\top` give one outcome: the two
+/// denote one pattern, and a rewrite reads its left side only through what it denotes. For each
+/// shape the load gives both spellings the same result, the same refusal or the same theory, and
+/// where both load, the runs from `a` are equal. The bare term `a` is the contrast: it loads.
 #[test]
-fn a_bare_left_side_that_is_no_term_is_refused() {
-    let Err(error) = load(r#"axiom{} \rewrites{SortS{}} (\top{SortS{}} (), Lblb{}()) []"#) else {
-        panic!("a bare \\top left side is refused");
-    };
-    assert_eq!(error, DefinitionError::Axiom(AxiomError::MalformedRewrite));
-    assert!(
-        error
-            .to_string()
-            .contains(r"the left-hand side of the rewrite is not an \and pattern"),
-        "{error}"
-    );
+fn a_bare_left_side_of_any_shape_has_its_conjunction_with_top_outcome() {
+    for left in [
+        r"\top{SortS{}} ()",
+        r"\bottom{SortS{}} ()",
+        r"\equals{SortS{}, SortS{}} (X:SortS{}, Lbla{}())",
+        r"\or{SortS{}} (Lbla{}(), Lblb{}())",
+        r"\not{SortS{}} (Lbla{}())",
+        r"\exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}))",
+    ] {
+        let bare = load(&format!(
+            r"axiom{{}} \rewrites{{SortS{{}}}} ({left}, Lblc{{}}()) []"
+        ));
+        let wrapped = load(&format!(
+            r"axiom{{}} \rewrites{{SortS{{}}}} (\and{{SortS{{}}}} ({left}, \top{{SortS{{}}}} ()), Lblc{{}}()) []"
+        ));
+        match (bare, wrapped) {
+            (Err(bare), Err(wrapped)) => {
+                assert_eq!(bare, wrapped, "{left}");
+                assert_eq!(bare.to_string(), wrapped.to_string(), "{left}");
+            }
+            (Ok(bare), Ok(wrapped)) => {
+                assert_eq!(
+                    bare.classified_axioms(),
+                    wrapped.classified_axioms(),
+                    "{left}"
+                );
+                assert_eq!(run(&bare, "Lbla{}()"), run(&wrapped, "Lbla{}()"), "{left}");
+            }
+            (bare, wrapped) => panic!(
+                "{left}: one outcome expected, bare {:?} against wrapped {:?}",
+                bare.err(),
+                wrapped.err()
+            ),
+        }
+    }
     load(r#"axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []"#)
-        .expect("the same text with a bare term left side loads");
+        .expect("a bare term left side loads");
 }
