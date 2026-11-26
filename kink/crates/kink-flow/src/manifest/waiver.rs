@@ -7,13 +7,17 @@
 //!   what the specification reaches today, written as an expectation is (`ends` on a K flow);
 //! - `obligation`: `item`, a coverage obligation's id, and optionally `invariant`, the
 //!   `[[coverage.invariant]]` its reason rests on;
-//! - `view`: `implementation`, `program` and `view`, a view's verdict on one program.
+//! - `view`: `implementation`, `program` and `view`, a view's verdict on one program;
+//! - `mutation`: `mutation`, the row id `run` gives a mutation the corpus does not kill yet. The
+//!   list is `run`'s, not the flow's, so `run` checks the id against it
+//!   ([`crate::mutation::MutationList::check_waivers`]).
 //!
 //! Every waiver states `cites`, what it rests on, and `reason`, why, both nonblank, and may name
 //! `ticket`, the work that would make it lapse: one whole name, nonblank, which kink never parses
 //! and never reads as a citation, only carries beside the waiver's reason. Under
 //! `[citations] form = "kk"` an expectation or view waiver, which accepts a difference in meaning,
-//! cites a catalogue entry by its full id (`kk:t241-layout-kitem`), and an obligation waiver,
+//! and a mutation waiver, which accepts a gap of the corpus the catalogue rules on, cites a
+//! catalogue entry by its full id (`kk:t241-layout-kitem`), and an obligation waiver,
 //! which argues from the specification's own structure, cites the coverage ids of the obligations
 //! its argument rests on, a string or an array, never the item it waives (`coverage` checks that
 //! each is an obligation of the definition). Without the form a citation is any nonblank string.
@@ -21,11 +25,12 @@
 //!
 //! Decoding distributes the waivers to what each check reads: an expectation waiver to its
 //! program ([`super::SpecGap`]), an obligation waiver to `coverage` ([`super::ArguedItem`]), a
-//! view waiver to its implementation ([`super::DifferenceSection`]).
+//! view waiver to its implementation ([`super::DifferenceSection`]), a mutation waiver to the
+//! manifest's own list ([`super::MutationWaiver`]).
 
 use super::{
-    ArguedItem, CoverageSection, DifferenceSection, ImplementationSection, ManifestError, Program,
-    SpecGap, join, known_keys, missing, table,
+    ArguedItem, CoverageSection, DifferenceSection, ImplementationSection, ManifestError,
+    MutationWaiver, Program, SpecGap, join, known_keys, missing, table,
 };
 use toml::{Table, Value};
 
@@ -112,6 +117,7 @@ const CHECKS: &[(&str, &[&str])] = &[
     ("expectation", &["program", "reaches"]),
     ("obligation", &["item", "invariant"]),
     ("view", &["implementation", "program", "view"]),
+    ("mutation", &["mutation"]),
 ];
 
 fn nonblank(entry: &Table, prefix: &str, key: &str, why: &str) -> Result<String, ManifestError> {
@@ -182,13 +188,14 @@ fn cites(
 }
 
 /// Decode `[[waiver]]` and give each waiver to what its check reads: `programs`' gaps,
-/// `coverage`'s argued items, `implementations`' differences.
+/// `coverage`'s argued items, `implementations`' differences, `mutations`.
 pub(super) fn distribute(
     value: &Value,
     form: CitationForm,
     programs: &mut [Program],
     implementations: &mut [ImplementationSection],
     coverage: &mut CoverageSection,
+    mutations: &mut Vec<MutationWaiver>,
 ) -> Result<(), ManifestError> {
     let Value::Array(entries) = value else {
         return Err(ManifestError::new("waiver", "expected [[waiver]] tables"));
@@ -209,6 +216,7 @@ pub(super) fn distribute(
                 "invariant",
                 "implementation",
                 "view",
+                "mutation",
                 "cites",
                 "reason",
                 "ticket",
@@ -224,7 +232,8 @@ pub(super) fn distribute(
             return Err(ManifestError::new(
                 check_key,
                 format!(
-                    "`{check}` is no check a waiver accepts: `expectation`, `obligation` or `view`"
+                    "`{check}` is no check a waiver accepts: `expectation`, `obligation`, `view` or \
+                     `mutation`"
                 ),
             ));
         };
@@ -262,6 +271,7 @@ pub(super) fn distribute(
         match check.as_str() {
             "expectation" => expectation(entry, &prefix, cites, reason, ticket, programs)?,
             "obligation" => obligation(entry, &prefix, cites, reason, ticket, form, coverage)?,
+            "mutation" => mutation(entry, &prefix, cites, reason, ticket, mutations)?,
             _ => view(
                 entry,
                 &prefix,
@@ -444,6 +454,35 @@ fn view(
         view,
         reason,
         cites: cites.into_iter().next().unwrap_or_default(),
+        ticket,
+    });
+    Ok(())
+}
+
+fn mutation(
+    entry: &Table,
+    prefix: &str,
+    cites: Vec<String>,
+    reason: String,
+    ticket: Option<String>,
+    mutations: &mut Vec<MutationWaiver>,
+) -> Result<(), ManifestError> {
+    let id = nonblank(
+        entry,
+        prefix,
+        "mutation",
+        "name a mutation by the row id `run` gives it",
+    )?;
+    if mutations.iter().any(|waiver| waiver.mutation == id) {
+        return Err(ManifestError::new(
+            join(prefix, "mutation"),
+            format!("`{id}` is waived twice"),
+        ));
+    }
+    mutations.push(MutationWaiver {
+        mutation: id,
+        cites: cites.into_iter().next().unwrap_or_default(),
+        reason,
         ticket,
     });
     Ok(())

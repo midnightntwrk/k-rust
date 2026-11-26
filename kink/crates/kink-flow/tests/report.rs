@@ -221,6 +221,8 @@ fn the_missing_report_names_the_z3_build_under_the_z3_profile() {
 #[test]
 fn report_reprints_the_same_bytes() {
     let dir = fixture("calc", "reprint");
+    // The survivor the runs below select is a control, so each run exits 0.
+    flow_support::calc_control(&dir);
     let cache = dir.join(CACHE_DIRECTORY);
     // No run yet: nothing to print.
     let output = binary(&["report", "FLOW.toml"], &dir);
@@ -945,7 +947,13 @@ mod kink_tier {
                     contents.push_str(&text);
                     fs::write(dir.join(argument), contents).unwrap();
                 }
+                // `run N`: each command exits N (0 when no status is written).
                 "run" => {
+                    let status = if argument.is_empty() {
+                        i32::from(EXIT_YES)
+                    } else {
+                        argument.parse().unwrap()
+                    };
                     for command in step.body.lines().filter(|line| !line.trim().is_empty()) {
                         let words = command.split_whitespace().collect::<Vec<_>>();
                         assert_eq!(words[0], "kink-flow", "{command}");
@@ -953,7 +961,7 @@ mod kink_tier {
                         let output = binary(&words[1..], &dir);
                         assert_eq!(
                             output.status.code(),
-                            Some(i32::from(EXIT_YES)),
+                            Some(status),
                             "{command}: {}",
                             String::from_utf8_lossy(&output.stdout)
                         );

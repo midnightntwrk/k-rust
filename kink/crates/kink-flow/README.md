@@ -849,15 +849,22 @@ program = "print"
 view = "out"
 cites = "kk:t241-layout-kitem"
 reason = "the build prints one more"
+
+[[waiver]]
+check = "mutation"       # a survivor the corpus should kill and does not yet ("Every survivor is accounted for")
+mutation = "owise/beside-above"
+cites = "kk:t211-eq-owise-prio250"
+reason = "the case that kills it, c60, misses its own expectation until the owise order is read"
+ticket = "KK-C60"
 ```
 
-- `check` is `expectation`, `obligation` or `view`, and a waiver takes `check`, `cites`, `reason`, optionally `ticket`, and that check's keys alone: `program` and `reaches` for an expectation, `item` and optionally `invariant` for an obligation, `implementation`, `program` and `view` for a view. Any other key is refused, naming the key.
+- `check` is `expectation`, `obligation`, `view` or `mutation`, and a waiver takes `check`, `cites`, `reason`, optionally `ticket`, and that check's keys alone: `program` and `reaches` for an expectation, `item` and optionally `invariant` for an obligation, `implementation`, `program` and `view` for a view, `mutation` (the row id `run` gives it, `<stem>/<id>` for a list directory) for a mutation. Any other key is refused, naming the key.
 - `cites` is required and nonblank: a string, or for an obligation waiver a string or a nonempty array of strings, none twice. `reason` is required and nonblank. `ticket`, when written, is nonblank: one whole name of the work that would make the waiver lapse (a tracker's ticket), which kink never parses and never reads as a citation. All three are reported beside the waiver (`ticket` null where none is written), never compared, and none is in a lock.
-- One determination is waived at most once: a program's expectation, an obligation's item, an (implementation, program, view).
-- Under `[citations] form = "kk"`, the catalogue's form, an expectation or a view waiver accepts a difference in meaning, so it cites a catalogue entry by its full id, `kk:` then `t` or `c`, digits, `-` and a name of lowercase letters and digits joined by single hyphens (`kk:t241-layout-kitem`); kink checks the shape, refusing the manifest otherwise, and whether the entry exists is the catalogue's to say. An obligation waiver argues from the specification's own structure, so it cites the coverage ids of the obligations its reason rests on, never the item it waives (refused); `coverage` checks that each is an obligation of the definition, and a cite that is none fails the waiver (`summary.failed_waivers`, check `citation`; "Waived obligations"). A ticket is never a citation. Without `form` a citation is any nonblank string, and nothing checks it.
+- One determination is waived at most once: a program's expectation, an obligation's item, an (implementation, program, view), a mutation.
+- Under `[citations] form = "kk"`, the catalogue's form, an expectation or a view waiver accepts a difference in meaning, and a mutation waiver a gap of the corpus the catalogue rules on, so each cites a catalogue entry by its full id, `kk:` then `t` or `c`, digits, `-` and a name of lowercase letters and digits joined by single hyphens (`kk:t241-layout-kitem`); kink checks the shape, refusing the manifest otherwise, and whether the entry exists is the catalogue's to say. An obligation waiver argues from the specification's own structure, so it cites the coverage ids of the obligations its reason rests on, never the item it waives (refused); `coverage` checks that each is an obligation of the definition, and a cite that is none fails the waiver (`summary.failed_waivers`, check `citation`; "Waived obligations"). A ticket is never a citation. Without `form` a citation is any nonblank string, and nothing checks it.
 
 What became of a waiver against the determination it names is its outcome, one vocabulary for every check: `waived`, the check does not hold as the waiver states (status 0); `lapsed`, the waiver accepts nothing, since the check holds or the item is no obligation, so it should go (status 1, whether or not the check is required); `not-waived`, the check does not hold otherwise than the waiver states, or is inconclusive (the check's own status).
-An expectation's and a view's `waiver` member states it as `outcome`; an obligation's item states it by its status (`waived`), `waiver_lapsed` or `waiver_failed`.
+An expectation's, a view's and a mutation row's `waiver` member states it as `outcome`; an obligation's item states it by its status (`waived`), `waiver_lapsed` or `waiver_failed`.
 
 ## Exit status
 
@@ -883,7 +890,7 @@ What else is a finding, or no answer, follows from what each command asks:
 | --- | --- | --- | --- |
 | `check` | whether every verdict the corpus promises is possible before any mutant runs, and whether each gated definition-sourced metric stays within its accepted baselines | a program every baseline run of which is `excluded`, or a baseline without data (`spec.baseline_findings`); a gated definition-sourced metric that regressed beyond its `max_regression` | a case of a gated definition-sourced metric with no baseline accepted or no value (`pending`, `value-undecided`, `no-record`) |
 | `coverage` | what the corpus covers, whether each program's baseline run can count, and whether it meets its expectation | a `does-not-hold` expectation; an end in no declared class the case does not expect (`undeclared-end`, "Declared ends"); a lapsed waiver (a waived item a program covers, or that is no obligation); a failed waiver (an invariant whose connection or evidence fails, or under `[citations] form = "kk"` a cite that is no obligation, "Waived obligations"); under `--locked`, a coverage lock the command would change (an open obligation is no finding) | a program that is `timeout` or `unknown` (a `comparable-prefix` program is an answer); an `inconclusive` expectation; an end whose declared class is not decided (`end-undecided`); a waived item whose standing is `unchecked` ("Waived obligations") |
-| `run` | each selected mutation's verdict, and whether it is the verdict the mutation expects | a `does-not-hold` expectation (`expect`, "`MUTATIONS.toml`"), with or without `--locked`; under `--locked`, a lock the run would change (a stored record that differs from the live value, as a `--verify` mismatch is); a verdict alone is no finding: `killed`, `survived`, `equivalent` and `unkillable` are answers | a mutation that is `timeout` or `unknown`; an `inconclusive` expectation |
+| `run` | each selected mutation's verdict, and whether every mutation is killed or accounted for | a `does-not-hold` expectation (`expect`, "`MUTATIONS.toml`"), with or without `--locked`; a survivor nothing accounts for (no `expect`, no waiver: "Every survivor is accounted for"); a lapsed mutation waiver; under `--locked`, a lock the run would change (a stored record that differs from the live value, as a `--verify` mismatch is) | a mutation that is `timeout` or `unknown`; an `inconclusive` expectation |
 | `report` | what the last `run` answered | as that run | as that run |
 | `query` | whether each asked program reaches a state matching each pattern, and whether each pattern's obligation is discharged ("Checking a pattern") | a refuted claim (`no` for a program the pattern claims); a `does-not-hold` expectation (`expect = "no"` on a hit); under `--locked`, a `[query]` section the query would change (an `open` or `undecided` obligation is no finding) | an `unknown` answer; an `inconclusive` expectation; under `--locked`, a section whose only differences rest on runs the clock stopped |
 | `compare` | whether each implementation ends as the definition does on every program, under each required view, and whether its record of the `[observe]` channels agrees with the definition's up to the definition's horizon, under each required trace view ("Comparing implementations") | a `different` verdict of a required view | a required view `not-compared` with no answer (`several-ends`, `several-paths`, `observed-nothing`, `undecided`, a baseline `timeout` or `unknown`); a required trace view `agree-up-to` a horizon the implementation's answer set; a `timeout` of an implementation with a required view |
@@ -896,7 +903,7 @@ Every check's answer in a document is one determination (kink/terminology.toml, 
 
 `check`'s warnings, and a case's expectation in `check` and `run`, decide no status: `check` runs nothing and asks only whether verdicts are possible, and `run` asks about the mutations.
 The rows of a definition-sourced metric with `max_regression` are the one part of `check` read from records that decides a status, by `compare`'s metric view statuses ("`kink-flow check`").
-A mutation's expectation joins `run`'s status from its row's status on every run, cached or live, whatever the schedule: `run` exits non-zero and prints one line on stderr (`mutation ID: ...`) for each expectation that is unmet or inconclusive, whatever the output format.
+A mutation's expectation, stated or implied, joins `run`'s status from its row's status on every run, cached or live, whatever the schedule: `run` exits non-zero and prints one line on stderr (`mutation ID: ...`) for each expectation that does not hold or is inconclusive, and for each lapsed waiver, whatever the output format.
 In `run`, `invalid-mutation` and `not-admitted` name a mutation its author must fix before it is judged, 2, as does an `error` that is not a `--verify` mismatch (a corpus error that stopped the run, no comparable program, a failed run); a program that times out or is unknown on the baseline only cannot kill, which the mutations' verdicts already show.
 `report` exits with the status its document gives as `run` reads it, so that it exits on the answer as the run did; 2 when there is no stored document.
 
@@ -1802,7 +1809,7 @@ It is required (`note`, its former name, is accepted as an alias; giving both is
 `expect` states the verdict the author claims the corpus gives the mutation, and `run` fails when the corpus does not give it.
 `expect = "survive"` makes the mutation a control: a claim that no program of the corpus distinguishes the mutant from the specification, such as an edit of a cell the definition never lets a run observe.
 `expect = "kill"` claims that some program does: a misunderstanding the corpus must catch.
-Without `expect` the mutation states no expectation, and every verdict is an answer: a survivor is a gap of the corpus, the normal state of the loop, so no default is implied, and a list has no file-level default either (an expectation is a claim about one edit, and moving a mutation between files must not change it).
+Without `expect` the mutation is held to be killed, or accounted for ("Every survivor is accounted for"): a mutations run is a check, and a survivor nothing explains is an obligation of the corpus it does not meet, so `run` exits 1 on it, as a test runner does on a failing test while the test is being made to pass. (Until landing 7 a survivor without `expect` was read as the normal state of the loop and implied nothing; that is how an invariant every survivor should meet came to be kept outside kink.) A list has no file-level `expect` either: an expectation is a claim about one edit, and moving a mutation between files must not change it.
 `run` checks the expectation against the row's status, which no schedule moves (`--full` and first-kill give one verdict), on every run, cached or live, and never from the lock:
 
 | Status | `expect = "survive"` | `expect = "kill"` |
@@ -1832,6 +1839,25 @@ The string form keeps its meaning: it is checked against the row's own status, w
 
 Unknown keys, values of the wrong type, duplicate or empty ids, a mutation without edits and one without its misunderstanding are errors naming the key.
 `testdata/flow/calc/MUTATIONS.toml`, `testdata/flow/register/MUTATIONS.toml` and `testdata/flow/markdown/MUTATIONS.toml` are complete examples.
+
+### Every survivor is accounted for
+
+A mutation without `expect` is held to be killed (its row's `expectation` is `{verdict, detail, implied: true}`), and a survivor is accounted for in one of three ways:
+- **a proof:** kink shows that no program of any corpus can kill it (`equivalent`, `unkillable`), and the implied expectation holds;
+- **a control:** the mutation states `expect = "survive"`, with the argument in its `misunderstanding`, because no corpus should kill it, such as an equivalent mutant kink cannot prove equivalent. A kill refutes the claim (the table above);
+- **a waiver:** the flow states `[[waiver]] check = "mutation"` ("Waivers"), because the corpus should kill the mutation and does not yet, citing what it rests on and why, optionally with the `ticket` that will kill it. A kill makes the waiver lapse, which is good news: drop it.
+
+A control and a waiver are opposite claims, so a mutation that states `expect` takes no waiver: `run` and `check --mutations` refuse the list (exit 2, key `waiver of mutation "ID"`). They also refuse a waiver that names no mutation of the list, since it would accept nothing unseen. One that names a mutation of another list the flow names (`[mutations] lists`) is not judged by this run, nor is one whose mutation `--only` leaves out. A waiver names a row: a generated grammar set is refused (waive one of its rows, `<set id>/...`).
+
+| Row status | no waiver | a waiver |
+| --- | --- | --- |
+| `killed` | holds | holds; the waiver has `lapsed` (1) |
+| `survived` | does-not-hold (1): unaccounted | `waived` (0) |
+| `equivalent`, `unkillable` | holds | holds; the waiver has `lapsed` (1): the proof replaces it |
+| `timeout`, `unknown` | inconclusive (3) | inconclusive, `not-waived` |
+| `invalid-mutation`, `not-admitted`, `error` | none; the row's own status (2) | inconclusive, `not-waived` |
+
+The rule judges the row's own status, which in a flow that declares projections is survival under the union of their observations, and so under every one; a kill under one projection is an obligation `prune` reads ("Kill obligations under each projection"), not `run`'s finding. A waived row's `expectation` has `waiver: {cites, reason, ticket, outcome}`, and the run document lists the unaccounted, waived and lapsed rows (`expectations`). As `expect` does, a waiver enters no digest, key, memo, outcome record or lock, so adding one moves no lock line.
 
 ### Grammar edits
 
@@ -2525,8 +2551,8 @@ Besides `results/` and `report.json` (the last run's document, also written when
 Every file is written atomically; deleting any of them, or the whole directory, is always safe.
 The `killers/` directory of F-05 and the `hints.json` of F-14 are no longer read or written and can be deleted: the killer record (`--lock`, "The corpus record"), a file of the corpus outside the cache, replaces them.
 
-Exit status ("Exit status"): 0 when every selected mutation got its verdict (survivors included);
-1 when `--verify` found a mismatch, or `--locked` found that the run would change its lock;
+Exit status ("Exit status"): 0 when every selected mutation got its verdict and is killed or accounted for ("Every survivor is accounted for");
+1 when a survivor is unaccounted, an expectation does not hold or a mutation waiver lapsed, when `--verify` found a mismatch, or `--locked` found that the run would change its lock;
 3 when a selected mutation is `timeout` or `unknown`;
 2 when the manifest, the mutation list, the lock, the specification or a program is refused, the lock cannot be written, a selected mutation is `invalid-mutation` or `not-admitted` (its author must fix it before it is judged: it does not resolve, or its mutant does not compile or may have no model), a run failed, a cache file could not be written,
 no program is comparable, a corpus error stopped the run, or on a usage error (including an `--only` id that names no mutation, or `--verify` given twice).
@@ -2547,7 +2573,7 @@ The document is the same whatever the status: the exit status is how a script or
 | `mutations` | One row per selected mutation, in the list's order (below). |
 | `counts` | The number of mutations per status (all nine statuses). |
 | `survivors` | The ids of the mutations whose status is `survived`, `timeout` or `unknown`: no program killed them, and a new program could. Each survives relative to the cells compared (`result`). A control (`expect = "survive"`) is listed too: the list is of statuses. |
-| `expectations` | `{met, unmet, inconclusive, unchecked}`: the ids of the rows whose `expectation` has each verdict, in row order, and in `unchecked` the ids of the mutations of the list that state `expect` and have no row, in list order (the run stopped at a corpus error before them, which already exits 2, or `--only` left them out), so that no expectation the run did not check reads as met; a mutation without `expect` is in none. Since version 37. |
+| `expectations` | `{holds, does-not-hold, inconclusive, unaccounted, waived, lapsed, unchecked}`: in the first three, the ids of the rows whose stated `expectation` (`expect`) has each verdict, in row order; in `unaccounted`, the survivors no expectation and no waiver accounts for, in `waived` the survivors a mutation waiver accepts, and in `lapsed` the rows whose waiver accepts nothing ("Every survivor is accounted for"); in `unchecked` the ids of the mutations of the list that state `expect` and have no row, in list order (the run stopped at a corpus error before them, which already exits 2, or `--only` left them out), so that no expectation the run did not check reads as met. Since version 37; the implied expectation's keys since landing 7. |
 | `result` | `{slots, compared, not_compared, unobservable}`: the slots and the cells the programs' second slot compares (above, "Which cells are compared"); null when the specification is refused. |
 | `stop` | `{before, after, count, counts}` of `[stop]` ("Where a run ends"); absent without it. Each survivor survives relative to the stop. |
 | `observe` | `{points, logs}` of `[observe]` ("What a run observes"); absent without it. Each survivor survives relative to the declared observation, and one that rests on a horizon has `horizon`. Since version 33. |

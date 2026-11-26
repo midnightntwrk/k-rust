@@ -499,6 +499,86 @@ impl MutationList {
         }
         Ok(())
     }
+
+    /// Whether the list agrees with `manifest` on every claim either makes of the other: each
+    /// mutation's `expect` ([`Self::check_projections`]) and each mutation waiver
+    /// ([`Self::check_waivers`]). Every command that reads a list with its flow checks it.
+    pub fn check_flow(&self, manifest: &FlowManifest) -> Result<(), ManifestError> {
+        self.check_projections(manifest)?;
+        self.check_waivers(manifest)
+    }
+
+    /// Whether every `[[waiver]] check = "mutation"` of `manifest`
+    /// ([`FlowManifest::mutation_waivers`]) names a mutation it can accept: a written mutation of
+    /// the list that states no `expect`, or a row of one of its generated grammar sets
+    /// (`<set id>/...`, which the expansion decides), or a mutation of another list the flow
+    /// names (`[mutations] lists`), which this run does not judge. A waiver of a mutation that
+    /// states `expect` is refused: `expect = "survive"` makes the mutation a control, which no
+    /// corpus should kill, where a waiver accepts a survivor the corpus should kill, so the two
+    /// claims are opposite, and `expect = "kill"` already says what the corpus gives the
+    /// mutation. A waiver naming no mutation is refused, as one naming no program is: it would
+    /// accept nothing, unseen.
+    pub fn check_waivers(&self, manifest: &FlowManifest) -> Result<(), ManifestError> {
+        for waiver in &manifest.mutation_waivers {
+            let id = waiver.mutation.as_str();
+            let key = || format!("waiver of mutation {id:?}");
+            if let Some(mutation) = self.mutations.iter().find(|mutation| mutation.id == id) {
+                match &mutation.expect {
+                    None => {}
+                    Some(Expected::Row(Expect::Survive)) => {
+                        return Err(ManifestError::new(
+                            key(),
+                            format!(
+                                "`{id}` states expect = \"survive\", a control no corpus should \
+                                 kill; a waiver accepts a survivor the corpus should kill, the \
+                                 opposite claim: keep one of them"
+                            ),
+                        ));
+                    }
+                    Some(_) => {
+                        return Err(ManifestError::new(
+                            key(),
+                            format!(
+                                "`{id}` states `expect`, which already says what the corpus \
+                                 gives it; a waiver accepts a survivor no expectation accounts \
+                                 for: keep one of them"
+                            ),
+                        ));
+                    }
+                }
+                continue;
+            }
+            if self.grammar_sets.iter().any(|set| set.id == id) {
+                return Err(ManifestError::new(
+                    key(),
+                    format!(
+                        "`{id}` is a generated grammar set, which expands into one row per \
+                         patch: waive a row by its id (`{id}/...`)"
+                    ),
+                ));
+            }
+            if self.names(id) {
+                continue;
+            }
+            let elsewhere = manifest.mutation_lists.iter().any(|list| {
+                Self::read(&manifest.directory.join(list)).is_ok_and(|other| other.names(id))
+            });
+            if !elsewhere {
+                return Err(ManifestError::new(
+                    key(),
+                    format!(
+                        "`{id}` names no mutation of the list{}: the waiver would accept nothing",
+                        if manifest.mutation_lists.is_empty() {
+                            ""
+                        } else {
+                            " or of a list the flow names"
+                        }
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 fn mutation_key(id: &str) -> String {

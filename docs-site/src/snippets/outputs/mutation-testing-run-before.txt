@@ -40,3 +40,5 @@ status = "survived"
 [[run.mutation]]
 id = "survivors/swap"
 status = "survived"
+krs kink: mutation survivors/one: survived, and no expectation or waiver accounts for it: kill it with a case; or, if no corpus should kill it, mark it a control with `expect = "survive"` and the argument in its `misunderstanding`; or waive it with `[[waiver]] check = "mutation"`, citing what it rests on
+exit status 1

@@ -109,11 +109,14 @@ The loop:
      open: every rule in scope fires, and every requirement of its condition is covered
   2. write mutations (MUTATIONS.toml, or one <topic>.toml per topic in a directory);
      kink-flow check FLOW.toml --mutations MUTATIONS until it exits 0
-  3. kink-flow run FLOW.toml MUTATIONS: it reports the survivors, mutations no program kills
-  4. for each survivor, write a program that kills it, or argue that no program can and
+  3. kink-flow run FLOW.toml MUTATIONS: it reports the survivors, mutations no program kills,
+     and exits 1 while one is unaccounted
+  4. for each survivor, write a program that kills it; or argue that no program can and
      drop the mutation, or keep it with the argument in its misunderstanding and
-     expect = \"survive\" (its status stays survived, and run fails if a program kills
-     it); run again (cached outcomes are not re-run)
+     expect = \"survive\" (run fails if a program kills it); or, where the corpus should
+     kill it and cannot yet, waive it in FLOW.toml ([[waiver]] check = \"mutation\",
+     mutation, cites, reason; it lapses once killed); run again (cached outcomes are not
+     re-run)
   5. kink-flow prune FLOW.toml MUTATIONS --output text: which programs are redundant, each
      killing, hitting and covering only what others also do, and one set removable together
 
@@ -1946,7 +1949,7 @@ pub fn run_command(
         } => {
             // `run_front` annotates every document it writes and returns.
             return match MutationList::read(mutations)
-                .and_then(|list| list.check_projections(manifest).map(|()| list))
+                .and_then(|list| list.check_flow(manifest).map(|()| list))
             {
                 Err(error) => {
                     let mut document = mutation_list_refused(&error.to_string(), options.schedule);
@@ -3499,7 +3502,7 @@ pub fn check_corpus_mutations(
 ) -> CorpusMutationCheck {
     // A list whose expectations name a projection the flow does not declare is refused, as `run`
     // refuses it.
-    let list = list.and_then(|list| list.check_projections(manifest).map(|()| list));
+    let list = list.and_then(|list| list.check_flow(manifest).map(|()| list));
     let (record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
         return CorpusMutationCheck {

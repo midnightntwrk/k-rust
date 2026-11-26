@@ -6,7 +6,7 @@
 #   does-not-hold  it does not
 #   inconclusive   whether it holds is not decided (a clock, a bound, an undecided step)
 #   waived         it does not hold, and a waiver the author wrote covers it ([[waiver]] of an
-#                  expectation, an obligation or a view)
+#                  expectation, an obligation, a view or a mutation)
 #
 # A word under `not_run` is no determination: the check did not run, and the word's number is
 # the exit status it gives under every stake.
@@ -83,12 +83,13 @@ note = "survived holds on the corpus, equivalent for every input (the mutant's t
 
 [[check]]
 name = "mutation-expectation"
-proposition = "the mutation's kill check gives what its `expect` says (kill or survive)"
-oracle = "the mutation's `expect`"
+proposition = "the mutation's kill check gives what its `expect` says (kill or survive); without `expect`, some program kills the mutation, or kink proves none can"
+oracle = "the mutation's `expect`, else the corpus's obligation to kill it"
 member = "mutations[].expectation.verdict"
 stake = { run = "asserted" }
 rename = true
-words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
+note = "A mutation without `expect` is held to be killed (`implied`): a survivor nothing accounts for does not hold (`expectations.unaccounted`). waived: a survivor a [[waiver]] check = \"mutation\" accepts. A waiver of a killed, equivalent or unkillable row accepts nothing and lapses (`expectations.lapsed`), exit 1."
 
 [[check]]
 name = "obligation"

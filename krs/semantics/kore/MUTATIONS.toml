@@ -1,9 +1,11 @@
 # Mutations of kore.k: each is a wrong reading of KORE's semantics (`misunderstanding`).
 #
 # Every mutation is killed by a case (kink.lock, kill-matrix.json), or is marked equivalent
-# (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
-# with `[premise: NAME, ...]`: the premises of kore.k's reading (its header; README.md, "The
-# reading of KORE") that the mutation breaks. tools/test_mutations.py checks both. The premises:
+# (`expect = "survive"`) with the argument in its `misunderstanding`, or is a survivor FLOW.toml
+# waives (`[[waiver]] check = "mutation"`: owise-beside-above-200-read); kink-flow's `run` exits 1
+# on a survivor neither accounts for. Each `misunderstanding` ends with `[premise: NAME, ...]`: the
+# premises of kore.k's reading (its header; README.md, "The reading of KORE") that the mutation
+# breaks; no tool checks them. The premises:
 #
 #   innermost: a function application is evaluated innermost, arguments first; an undefined argument makes it undefined; a constructor application is a value
 #   equation: an equation applies when its argument patterns match and its requires evaluates to true; one applicable equation of the least priority gives the result ([owise] is priority 200, no attribute 50); an application no equation applies to has no value

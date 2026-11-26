@@ -106,7 +106,7 @@ Copy the flow and run the mutation search, so that the fuzz can read which progr
 ```sh
 cp -r kink/testdata/flow/fuzz/imp /tmp/fuzz-imp
 cd /tmp/fuzz-imp
-kink-flow run FLOW.toml MUTATIONS.toml > run.json # exit 3
+kink-flow run FLOW.toml MUTATIONS.toml > run.json # exit 1
 ```
 
 ```json
@@ -119,6 +119,7 @@ kink-flow run FLOW.toml MUTATIONS.toml > run.json # exit 3
 }
 ```
 
+It exits 1, a finding, which outranks the 3 of the `unknown` mutations: the survivors are unaccounted; kill them, mark one equivalent with `expect = "survive"`, or waive it with a citation (kink-flow's README, "Every survivor is accounted for").
 `and-true-ignores-rhs` rewrites `true && B` to `true` whatever `B` is.
 `primes` matches the rule (it is the mutation's witness), but on its input both definitions give the same result.
 Fuzz the template built on it:

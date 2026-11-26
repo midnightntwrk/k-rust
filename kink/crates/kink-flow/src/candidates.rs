@@ -1262,7 +1262,7 @@ impl KillList {
         lock: Option<&Path>,
     ) -> Result<Self, (&'static str, String)> {
         let list = MutationList::read(path)
-            .and_then(|list| list.check_projections(manifest).map(|()| list))
+            .and_then(|list| list.check_flow(manifest).map(|()| list))
             .map_err(|error| ("mutations", error.to_string()))?;
         let lock = lock
             .map(|file| {

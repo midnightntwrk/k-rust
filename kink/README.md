@@ -52,8 +52,8 @@ Its corpus is `<package>/kink/`, with a `FLOW.toml` whose `[spec]` is `krs = { p
    A list may also name the default grammar operator set (`[[mutation]] id = "grammar"`, `grammar = "default"`) or the grammar forms it wants (`grammar = { forms = [...] }`), which `check` and `run` expand into one grammar mutation per generated patch of the syntax module's grammar ([`crates/kink-flow/README.md`](crates/kink-flow/README.md), "A generated grammar set").
    Every run report lists the rules no mutation targets yet (`untargeted_rules`, with each rule's K text and how to address it).
 4. **Kill search with an outcome cache.** `kink-flow run` checks, for each mutation, whether some program's final configuration changes.
-   It reports the survivors: mutations no program kills.
-   For each survivor, write a program that kills it, or argue that no program can and drop the mutation, or keep it with the argument in its `misunderstanding` and `expect = "survive"`, which makes `run` fail if a program ever kills it; then run again.
+   It reports the survivors: mutations no program kills. While one is unaccounted, `run` exits 1: a mutations run is a check, and an unexplained survivor is an obligation of the corpus it does not meet.
+   For each survivor, write a program that kills it; or argue that no program can and drop the mutation, or keep it with the argument in its `misunderstanding` and `expect = "survive"`, which makes `run` fail if a program ever kills it; or, where the corpus should kill it and cannot yet, waive it in `FLOW.toml` (`[[waiver]] check = "mutation"`, citing what it rests on), which lapses once a program kills it; then run again (kink-flow README, "Every survivor is accounted for").
    A grammar mutation's survivor asks for a case whose parse differs: where the mutant adds texts, one the specification must reject (`expect = { rejected = "parse" }`), else one it accepts that the mutant parses otherwise; it is listed in `grammar_targets` ("What a kill means", below).
    An argued survivor stays `survived`: the status `equivalent` is only that of a mutant kink shows to be the specification: one that compiles to the baseline's definition, or whose every edit only adds to an equation's `requires` a condition that holds of every value of its variables' sorts (reason `valid-condition`).
    Each proved outcome of a mutation on a program is cached, so a later run with the same specification, budget and kink build
@@ -352,12 +352,13 @@ misunderstanding = "correlated: + multiplies and * adds"
 
 Run the kill search:
 
-<!-- example: run -->
+<!-- example: run 1 -->
 ```sh
 kink-flow run FLOW.toml MUTATIONS.toml
 ```
 
-Three mutations are killed; `2 * 2` equals `2 + 2`, and the one product `operands` computes is `2 * 2` too, so `mul-becomes-add` survives:
+Three mutations are killed; `2 * 2` equals `2 + 2`, and the one product `operands` computes is `2 * 2` too, so `mul-becomes-add` survives.
+It exits 1: the survivor is unaccounted; kill it, mark it equivalent with `expect = "survive"`, or waive it with a citation (kink-flow README, "Every survivor is accounted for"):
 
 <!-- example: output /survivors -->
 ```json
@@ -396,9 +397,9 @@ Every program agreed with the baseline on both oracle slots, the exit stop and t
  "slots": {"exit-stop": {"outcome": "agree"}, "whole-term": {"outcome": "agree"}}}
 ```
 
-`kink-flow report` prints the same document again, from `.kink-flow/report.json`:
+`kink-flow report` prints the same document again, from `.kink-flow/report.json`, and exits as the run did (1):
 
-<!-- example: run -->
+<!-- example: run 1 -->
 ```sh
 kink-flow report FLOW.toml
 ```
@@ -457,7 +458,7 @@ for the whole final configuration it gives each side's number of final configura
 
 A survivor its author argues no program can kill stays `survived`: kink decides two such cases by itself, `equivalent` for a mutant it shows to be the specification (it compiles to the baseline's definition, or its edits only add conditions that hold everywhere) and `unkillable` for an edit that only weakens the specification, and an author's argument is neither.
 Swapping the operands of `+Int`, for example, changes no result, yet its mutant is another definition and its edit is no weakening, so it survives every program.
-Argue why, then drop it from `MUTATIONS.toml`, or keep it with the argument in its `misunderstanding` and `expect = "survive"`: the mutation is then a control, and `run` exits 1 naming it when a program kills it (kink-flow README, "`MUTATIONS.toml`").
+Argue why, then drop it from `MUTATIONS.toml`, or keep it with the argument in its `misunderstanding` and `expect = "survive"`: the mutation is then a control, and `run` exits 1 naming it when a program kills it (kink-flow README, "`MUTATIONS.toml`"). Left as it is, it is an unaccounted survivor, and `run` exits 1 naming it.
 
 ### Reading the report
 

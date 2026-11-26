@@ -419,6 +419,9 @@ fn a_fuzz_kill_job_of_a_refused_mutation_is_refused() {
 fn a_refused_mutation_leaves_the_other_rows_as_without_it() {
     let refused_dir = calc("refused-list");
     let plain_dir = calc("plain-list");
+    // The list's one survivor is a control, so the plain run's status is its verdicts' (0).
+    flow_support::calc_control(&refused_dir);
+    flow_support::calc_control(&plain_dir);
     let options: [&str; 0] = [];
     let (with, status) = command(
         &refused_dir,
@@ -663,6 +666,8 @@ fn annotate(document: &mut Value) {
 #[test]
 fn the_annotation_reaches_the_printed_and_the_stored_run_document() {
     let dir = calc("annotate");
+    // The list's one survivor is a control, so the run's status is its verdicts' (0).
+    flow_support::calc_control(&dir);
     let front = || FrontEnd {
         annotate: Some(&annotate),
         ..FrontEnd::default()

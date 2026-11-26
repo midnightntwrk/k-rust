@@ -1748,7 +1748,7 @@ fn a_waiver_states_its_check_its_key_its_cites_and_its_reason() {
         (
             at("[[waiver]]\ncheck = \"kill\"\ncites = \"c\"\nreason = \"r\"\n"),
             "waiver[0].check",
-            "`kill` is no check a waiver accepts: `expectation`, `obligation` or `view`",
+            "`kill` is no check a waiver accepts: `expectation`, `obligation`, `view` or `mutation`",
         ),
         (
             at("[[waiver]]\nitem = \"rule:a\"\ncites = \"c\"\nreason = \"r\"\n"),
@@ -1844,5 +1844,70 @@ fn a_waiver_states_its_check_its_key_its_cites_and_its_reason() {
         ),
     ] {
         assert_error(&text, key, message);
+    }
+}
+
+/// `[[waiver]] check = "mutation"`: decoded with its `mutation`, `cites`, `reason` and `ticket`,
+/// once per mutation, its cite a catalogue id under `[citations] form = "kk"`; `run` checks it
+/// against its list (`MutationList::check_waivers`): a mutation the list does not name, a
+/// generated set rather than one of its rows, and a mutation that states `expect` (a control's
+/// `survive`, the opposite claim, or `kill`) are refused; a written mutation without `expect`,
+/// and a row of a generated set, are accepted.
+#[test]
+fn a_mutation_waiver_names_a_mutation_the_list_holds_that_states_no_expectation() {
+    let waiver = |id: &str| {
+        format!(
+            "[[waiver]]\ncheck = \"mutation\"\nmutation = \"{id}\"\ncites = \"kk:t1-a\"\n\
+             reason = \"r\"\nticket = \"T\"\n"
+        )
+    };
+    let manifest = decode(&format!("{SPEC}{}", waiver("plain"))).unwrap();
+    assert_eq!(
+        manifest.mutation_waivers,
+        vec![kink_flow::manifest::MutationWaiver {
+            mutation: "plain".to_owned(),
+            cites: "kk:t1-a".to_owned(),
+            reason: "r".to_owned(),
+            ticket: Some("T".to_owned()),
+        }]
+    );
+    assert_error(
+        &format!("{SPEC}{}{}", waiver("plain"), waiver("plain")),
+        "waiver[1].mutation",
+        "`plain` is waived twice",
+    );
+    assert_error(
+        &format!(
+            "{SPEC}[citations]\nform = \"kk\"\n[[waiver]]\ncheck = \"mutation\"\nmutation = \"m\"\n\
+             cites = \"free text\"\nreason = \"r\"\n"
+        ),
+        "waiver[0].cites",
+        "no catalogue entry's id",
+    );
+    assert_error(
+        &format!(
+            "{SPEC}[[waiver]]\ncheck = \"mutation\"\nmutation = \"m\"\nprogram = \"p\"\ncites = \"c\"\nreason = \"r\"\n"
+        ),
+        "waiver[0].program",
+        "is no key of a waiver of `mutation`",
+    );
+    let edit = "\n  [[mutation.edit]]\n  rule = \"r\"\n  find = \"a\"\n  replace = \"b\"\n";
+    let list = kink_flow::MutationList::decode(&format!(
+        "[[mutation]]\nid = \"plain\"\nmisunderstanding = \"m\"\n{edit}\n\
+         [[mutation]]\nid = \"control\"\nmisunderstanding = \"m\"\nexpect = \"survive\"\n{edit}\n\
+         [[mutation]]\nid = \"claimed\"\nmisunderstanding = \"m\"\nexpect = \"kill\"\n{edit}"
+    ))
+    .unwrap();
+    list.check_waivers(&manifest).unwrap();
+    for (id, refusal) in [
+        ("absent", "names no mutation of the list"),
+        ("control", "a control no corpus should kill"),
+        ("claimed", "already says what the corpus gives it"),
+    ] {
+        let manifest = decode(&format!("{SPEC}{}", waiver(id))).unwrap();
+        let error = list.check_waivers(&manifest).unwrap_err();
+        assert_eq!(error.key, format!("waiver of mutation \"{id}\""));
+        assert!(error.message.contains(refusal), "{id}: {error:?}");
+        assert_eq!(list.check_flow(&manifest).unwrap_err(), error);
     }
 }

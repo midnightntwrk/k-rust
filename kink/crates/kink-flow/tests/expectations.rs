@@ -48,7 +48,7 @@ fn row(id: &str, status: &str, expect: Option<&str>) -> Value {
 
 /// The run document of `rows`, its expectations checked as the run checks them.
 fn document(mut rows: Vec<Value>) -> Value {
-    let expectations = check_expectations(&mut rows, &[]);
+    let expectations = check_expectations(&mut rows, &[], &[]);
     json!({
         "spec": {"outcome": "admitted"},
         "programs": [],
@@ -96,11 +96,131 @@ fn every_status_meets_fails_or_leaves_open_each_expectation() {
                 );
             }
         }
-        // A row without `expect` has no expectation, and its run exits by its status alone.
+        // A row without `expect` is held to be killed, or accounted for (`implied`): a survivor
+        // nothing accounts for does not hold; a row no program can kill holds; an undecided one
+        // is inconclusive; a row with no verdict has no expectation, and exits by its status.
         let document = document(vec![row("m", status, None)]);
-        assert_eq!(document["mutations"][0]["expectation"], Value::Null);
-        assert_eq!(run_status(&document), mutation_exit_status(status, None));
-        assert!(expectation_lines(&document).is_empty());
+        let checked = &document["mutations"][0]["expectation"];
+        let own = mutation_exit_status(status, None);
+        let implied = match status {
+            "killed" | "equivalent" | UNKILLABLE => Some(("holds", EXIT_YES)),
+            "survived" => Some(("does-not-hold", EXIT_NO)),
+            "timeout" | "unknown" => Some(("inconclusive", EXIT_UNANSWERED)),
+            _ => None,
+        };
+        match implied {
+            None => {
+                assert_eq!(*checked, Value::Null, "{status}");
+                assert_eq!(run_status(&document), own, "{status}");
+                assert!(expectation_lines(&document).is_empty(), "{status}");
+            }
+            Some((verdict, exit)) => {
+                assert_eq!(checked["verdict"], verdict, "{status}: {checked}");
+                assert_eq!(checked["implied"], true, "{status}");
+                assert_eq!(checked.get("waiver"), None, "{status}");
+                assert_eq!(
+                    run_status(&document),
+                    kink_flow::cli::exit_join(own, exit),
+                    "{status}"
+                );
+                assert_eq!(
+                    expectation_lines(&document).len(),
+                    usize::from(verdict != "holds"),
+                    "{status}"
+                );
+            }
+        }
+        let unaccounted = if status == "survived" {
+            json!(["m"])
+        } else {
+            json!([])
+        };
+        assert_eq!(
+            document["expectations"]["unaccounted"], unaccounted,
+            "{status}"
+        );
+        // An implied expectation is listed in none of the stated ones.
+        for verdict in ["holds", "does-not-hold", "inconclusive"] {
+            assert_eq!(document["expectations"][verdict], json!([]), "{status}");
+        }
+    }
+}
+
+/// A `[[waiver]] check = "mutation"` against every status: a survivor is waived (status 0); a
+/// killed, equivalent or unkillable row makes it lapse (status 1, and a line naming the
+/// mutation), since a kill or a proof leaves it nothing to accept; an undecided row leaves it
+/// not-waived, inconclusive; a row with no verdict, not-waived, with the row's own status. The
+/// row carries the waiver beside its verdict; a waiver of another row changes nothing.
+#[test]
+fn a_mutation_waiver_accepts_a_survivor_and_lapses_where_nothing_survives() {
+    let waiver = kink_flow::manifest::MutationWaiver {
+        mutation: "m".to_owned(),
+        cites: "kk:t1-a".to_owned(),
+        reason: "no case reaches it yet".to_owned(),
+        ticket: Some("T-1".to_owned()),
+    };
+    for status in STATUSES {
+        let mut rows = vec![row("m", status, None), row("other", "survived", None)];
+        let expectations = check_expectations(&mut rows, &[], std::slice::from_ref(&waiver));
+        let document = json!({
+            "spec": {"outcome": "admitted"},
+            "programs": [],
+            "mutations": rows,
+            "expectations": expectations,
+            "mismatches": [],
+        });
+        let checked = &document["mutations"][0]["expectation"];
+        let (verdict, outcome, exit) = match status {
+            "survived" => ("waived", "waived", EXIT_YES),
+            "killed" | "equivalent" | UNKILLABLE => ("holds", "lapsed", EXIT_NO),
+            _ => ("inconclusive", "not-waived", EXIT_UNANSWERED),
+        };
+        assert_eq!(checked["verdict"], verdict, "{status}: {checked}");
+        assert_eq!(
+            checked["waiver"],
+            json!({"cites": "kk:t1-a", "reason": "no case reaches it yet", "ticket": "T-1", "outcome": outcome}),
+            "{status}"
+        );
+        // The other row is an unaccounted survivor whatever this one is.
+        assert_eq!(
+            document["expectations"]["unaccounted"],
+            json!(["other"]),
+            "{status}"
+        );
+        assert_eq!(
+            document["expectations"]["waived"],
+            if outcome == "waived" {
+                json!(["m"])
+            } else {
+                json!([])
+            },
+            "{status}"
+        );
+        assert_eq!(
+            document["expectations"]["lapsed"],
+            if outcome == "lapsed" {
+                json!(["m"])
+            } else {
+                json!([])
+            },
+            "{status}"
+        );
+        let alone = json!({
+            "spec": {"outcome": "admitted"},
+            "programs": [],
+            "mutations": [document["mutations"][0].clone()],
+            "mismatches": [],
+        });
+        assert_eq!(
+            run_status(&alone),
+            kink_flow::cli::exit_join(mutation_exit_status(status, None), exit),
+            "{status}"
+        );
+        if outcome == "lapsed" {
+            let lines = expectation_lines(&alone);
+            assert_eq!(lines.len(), 1, "{status}: {lines:?}");
+            assert!(lines[0].contains("drop it"), "{lines:?}");
+        }
     }
 }
 
@@ -167,6 +287,9 @@ fn an_expectation_says_what_the_row_shows_against_it() {
             "holds": ["horizon", "hidden", "control", "vacuous"],
             "does-not-hold": ["first", "full", "gap", "impossible"],
             "inconclusive": ["open", "refused"],
+            "unaccounted": [],
+            "waived": [],
+            "lapsed": [],
             "unchecked": [],
         })
     );
@@ -287,13 +410,16 @@ expect = "survive"
     )
     .unwrap();
     let mut rows = vec![row("ran", "survived", Some("survive"))];
-    let expectations = check_expectations(&mut rows, &list.mutations);
+    let expectations = check_expectations(&mut rows, &list.mutations, &[]);
     assert_eq!(
         expectations,
         json!({
             "holds": ["ran"],
             "does-not-hold": [],
             "inconclusive": [],
+            "unaccounted": [],
+            "waived": [],
+            "lapsed": [],
             "unchecked": ["left-out", "also-left-out"],
         })
     );
@@ -480,6 +606,9 @@ mod kink_tier {
                     "holds": [],
                     "does-not-hold": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                     "inconclusive": [],
+                    "unaccounted": [],
+                    "waived": [],
+                    "lapsed": [],
                     "unchecked": ["add-unbound"],
                 }),
                 "{round}"
@@ -587,6 +716,9 @@ mod kink_tier {
                 "holds": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                 "does-not-hold": [],
                 "inconclusive": [],
+                "unaccounted": [],
+                "waived": [],
+                "lapsed": [],
                 "unchecked": [],
             })
         );
@@ -624,7 +756,8 @@ mod kink_tier {
 
     /// Every expectation of the list is right: `run` exits 0 and prints no expectation line, the
     /// control's `survived` row asks nothing, the equivalent control is met and vacuous, and the lock
-    /// is byte for byte the lock of the same list without any `expect`.
+    /// is byte for byte the lock of the same list without any `expect` (whose survivor is
+    /// unaccounted, so that run exits 1).
     #[test]
     #[ignore = "kink"]
     fn met_expectations_leave_the_run_and_its_lock_unchanged() {
@@ -655,6 +788,9 @@ mod kink_tier {
                 "holds": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
                 "does-not-hold": [],
                 "inconclusive": [],
+                "unaccounted": [],
+                "waived": [],
+                "lapsed": [],
                 "unchecked": [],
             })
         );
@@ -670,10 +806,29 @@ mod kink_tier {
             "{}",
             rows[2]
         );
+        // Without `expect` every mutation is held to be killed: the survivor is unaccounted and
+        // the run exits 1 on it, the equivalent mutant's implied expectation holds, and neither
+        // moves the lock.
         let (status, document, stderr, _) =
             binary(&dir, "run", &["PLAIN.toml", "--lock", "plain.lock"]);
-        assert_eq!(status, code(EXIT_YES), "{stderr}");
-        assert_eq!(document["mutations"][1]["expectation"], Value::Null);
+        assert_eq!(status, code(EXIT_NO), "{stderr}");
+        assert!(
+            stderr.contains(
+                "kink-flow: mutation add-commutes: survived, and no expectation or waiver accounts \
+                 for it: "
+            ),
+            "{stderr}"
+        );
+        assert_eq!(
+            document["expectations"]["unaccounted"],
+            json!(["add-commutes"])
+        );
+        assert_eq!(document["mutations"][1]["expectation"]["implied"], true);
+        assert_eq!(
+            document["mutations"][1]["expectation"]["verdict"],
+            "does-not-hold"
+        );
+        assert_eq!(document["mutations"][2]["expectation"]["verdict"], "holds");
         assert_eq!(
             fs::read(dir.join("expect.lock")).unwrap(),
             fs::read(dir.join("plain.lock")).unwrap()

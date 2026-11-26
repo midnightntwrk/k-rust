@@ -2533,7 +2533,7 @@ endmodule
             &manifest.parent().unwrap().join("MUTATIONS.toml"),
             &kink_flow::search::RunOptions::default(),
         );
-        assert_eq!(status, EXIT_YES, "{searched:#}");
+        assert_eq!(status, EXIT_NO, "{searched:#}");
         assert_eq!(
             searched["counts"],
             json!({
@@ -2548,6 +2548,12 @@ endmodule
             .find(|row| row["status"] == "survived")
             .unwrap();
         assert_eq!(survivor["id"], "update-as-concat");
+        // The one program stores into an empty map, where adding a binding beside the old one
+        // and updating agree: a gap of the corpus nothing accounts for, so the run exits 1.
+        assert_eq!(
+            searched["expectations"]["unaccounted"],
+            json!(["update-as-concat"])
+        );
     }
 
     /// Packet CACHE-ID (re-pin R0-tail review 1, minor): every record key holds kink's semantics

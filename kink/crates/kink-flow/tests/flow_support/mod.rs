@@ -56,6 +56,24 @@ pub fn copy_all(from: &Path, to: &Path) {
     }
 }
 
+/// Mark `add-swaps-operands` of the calc list in `dir` (a private copy of `testdata/flow/calc`)
+/// a control, `expect = "survive"`: swapping the operands of `+Int` changes no result, so no
+/// program of any corpus kills it, yet its mutant is another definition and its edit is no
+/// weakening, so kink cannot show it `equivalent` or `unkillable`. Without the mark it is an
+/// unaccounted survivor and `run` exits 1 on it; a test whose point is another than the account
+/// of survivors marks it so that its run's status is that point's. `expect` enters no lock.
+pub fn calc_control(dir: &Path) {
+    let list = dir.join("MUTATIONS.toml");
+    let text = fs::read_to_string(&list).unwrap();
+    let id = "id = \"add-swaps-operands\"\n";
+    assert_eq!(text.matches(id).count(), 1, "{}", list.display());
+    fs::write(
+        &list,
+        text.replacen(id, &format!("{id}expect = \"survive\"\n"), 1),
+    )
+    .unwrap();
+}
+
 /// Rewrite the manifest at `manifest` with its `[[program]]` entries in reverse order: a corpus
 /// with the same programs, whose search order lists them the other way round. A program's
 /// digest does not name its place, so every result record stays in use.
