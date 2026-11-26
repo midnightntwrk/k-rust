@@ -29,6 +29,8 @@ bun native/n3/n3.ts --check   # regenerates and compares with the committed file
 node native/n3/n3.ts --check  # the same under Node (TOML is then read by python3 -I tomllib)
 ```
 
+The gate `kore-native-documents` (`scripts/gates.toml`, `native/check-documents.sh`) runs `--check` under bun, on a binding it builds.
+
 ## What N3.json holds
 
 - **`counts`:** sentences by kind, for the whole definition and per module.
