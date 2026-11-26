@@ -439,7 +439,7 @@ subject = "randInt, srandInt and newUUID (function, impure, not total): no sente
 found = "a8's ruling on GGAP-2 (2026-11-27), through ticket GGAP-3: native/HOOK-PLAN.md section 9's gap G3"
 ruling = "kk:t468-rand-uuid-results"
 reason = "A declaration entry with no K text of its own. A text applying one of the three is refused by the encoder: INT.rand, INT.srand and STRING.uuid are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md section 7, a8's ruling: unsupported(\"KK-HOOK-WORLD\") at a symbol not total); then a native control at randInt(5) ==Int randInt(5), whose readings any-member (true) and closure-none (no successor) part and which no reading ends in false."
+trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md section 7, revised 2026-11-27: strict mode answers open on t468 at the three; a value only in default mode under a named reading, once a registry row is decided); then a native control at randInt(5) ==Int randInt(5), whose readings any-member (true) and closure-none (no successor) part and which no reading ends in false."
 
 [[edge]]
 id = "t469-rangemap-element-choice-writings"
@@ -447,7 +447,7 @@ subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range,
 found = "Ticket GGAP-3 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its elementRng and choice points, and a8's ruling 4 on t467"
 ruling = "kk:t469-rangemap-element-choice-writings"
 reason = "A declaration entry with no K text of its own. A text applying a RANGEMAP hook is refused by the encoder: every RANGEMAP hook is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit and no successor under empty-range-no-value."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit (injective read by its manual gloss, one output per input; read by its word, injectivity, that reading leaves the text no model) and no successor under empty-range-no-value."
 
 [[edge]]
 id = "t453-k-kitem-sort-hooks"
