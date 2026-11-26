@@ -35,10 +35,8 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 
 ## Not entailed, and why (the claim lists these; owner, 2026-11-25)
 
-* Value items and distinctness at a token sort with no hook attribute (`c.lib.tokenSorts`, among
-  `distinctSorts`, FaithOK.lean:100): t405 (3) is keyed on a sort's hook attribute, so no sentence
-  of the theory states them. Not entailed; a hypothesis pending the catalogue entry KRS is opening
-  for token sorts. Nothing here proves them through Spec.
+* For `Srt.kconfigVar` and each sort in `c.lib.tokenSorts`, Γ takes one element per token and distinct elements for distinct texts under `kk:t440-hookless-token-dv#distinct-elements` (FaithOK.lean:100-102, Value.lean:169/182).
+  The literal convention in kk:t405-hook-attribute (3) requires a hook attribute, so `specFull` supplies neither property at these hookless sorts.
 * Value items and distinctness at Float and Bytes literals where the text writes no literal
   sentence (t405 (3) gives Float's only at literals whose values K's text states, Bytes' none).
 * The parameter graph of a symbol whose hook no registry interprets (`impl = none`): no catalogue
