@@ -398,8 +398,16 @@ id = "t462-requested-module-absent"
 subject = "A valid KORE text asked of under a module name that is none of its modules (its one module T462-REQUESTED-MODULE-ABSENT, the name T462-NO-SUCH-MODULE): the pair denotes no theory, so no run or end is asked of anything; the request is refused naming the entry, and the text is not invalid."
 found = "e1's request under k-rust-a8's L3 ruling (a shared id names a shared question, not one leg's wave limit), ticket MAINMOD (2026-11-27): native kore.k answers unsupported(\"KK-WAVE0-L2\") there, and krust's direct leg reuses that ticket"
 ruling = "kk:t462-requested-module-absent"
-reason = "No case, malformed program or control can hold it: a text entry's run is at the text's one module (native/tools/expect.ts:209-210, 217), and a malformed program's or a control's end.toml must name a module of its text, expect.ts refusing one that names none (expect.ts:229, 251). Nor does an end form state it: SCHEMA 2.3's refused end is that of an invalid text, naming a validity entry, and this text is valid."
-trigger = "A program form whose document names a module its text lacks, with an end that states a refused request on a valid text (SCHEMA 2.3's refused row and native/README.md (c)'s refused(Id) widened, or a key of their own); then a program on this entry's text under T462-NO-SUCH-MODULE whose end is refused(\"kk:t462-requested-module-absent\"), which kore.k's unsupported(\"KK-WAVE0-L2\") of today fails and the direct leg's answer is compared with."
+reason = "The entry states its end, refused(\"kk:t462-requested-module-absent\") with refuses = true (SCHEMA 2.3's refused row, widened by k-rust-a8's ruling of 2026-11-27), but no program form yet asks the run at a module its text lacks: native/tools/expect.ts writes a text entry's document at the text's one module (expect.ts:209-210, 217), which here is the module that exists, and a malformed program's or a control's end.toml must name a module of its text (expect.ts:229, 251)."
+trigger = "expect.ts asking an entry's run at the module name its statement gives where the text lacks it (the integration lane's module_absent), with native/README.md (c)'s refused(Id) widened as SCHEMA's row is; then this entry's kore-k.toml, MODULE T462-NO-SUCH-MODULE and PGM start.kore, whose end refused(\"kk:t462-requested-module-absent\") kore.k's unsupported(\"KK-WAVE0-L2\") of today fails and the direct leg's answer is compared with."
+
+[[edge]]
+id = "t463-start-not-valid-pattern"
+subject = "A valid KORE text asked of from a start that is no valid pattern of its module (Lblf{}(Lblc{}()), Lblf asking for SortA and Lblc of sort SortC): the start denotes nothing, so no run or end is asked of anything; the request is refused naming the entry, and the text is not invalid."
+found = "MAINMOD follow-up (orchestrator, 2026-11-27): KK-WAVE0-L2's other use, which native kore.k answers at a start that is no valid pattern of the theory"
+ruling = "kk:t463-start-not-valid-pattern"
+reason = "No program holds it yet: the entry states its end, refused(\"kk:t463-start-not-valid-pattern\") with refuses = true, and native/tools/expect.ts would write its document as it writes any text entry with an end (its one module, PGM start.kore), but this lane writes no kore-k.toml, and native/README.md (c)'s refused(Id) is still stated of an invalid text."
+trigger = "native/README.md (c) widened as SCHEMA 2.3's refused row is, and expect.ts run over this entry; then its kore-k.toml, whose end refused(\"kk:t463-start-not-valid-pattern\") kore.k's unsupported(\"KK-WAVE0-L2\") of today fails and the direct leg's answer is compared with."
 
 [[edge]]
 id = "k1b-x7-private-makerat"
