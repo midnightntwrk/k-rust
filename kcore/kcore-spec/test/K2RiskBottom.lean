@@ -60,6 +60,9 @@ theorem bottom_noModel (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
 private abbrev Rs : List Spec.ReadingId := [.ctorNoConfusion, .functionalAttr]
 private abbrev Cs : List Spec.ConvReading := [.appliedRuleBlocks, .kFreeSequences]
 
+/-- The contradiction detector misses the kept bottom even with free sequences selected. -/
+theorem bottom_conflict_clear : NoModelCheck.conflictScope? Cs modified = none := by decide +kernel
+
 /-- The tiecount entry point needs a successful parse before calling the checker. -/
 def readAndCheck (k : Kore.Definition) : Bool :=
   match Parse.parse k with
@@ -85,7 +88,10 @@ theorem bottom_reader_tie_refused : readAndCheck modified = false := by
     · simp only [readAndCheck, Parse.parse, hv, last, hp, ↓reduceIte]
 
 /- Check the control, the actual reader refusal and the raw check with the
-control's semantics. `tieCheck` takes the text and semantics independently. -/
+control's semantics. `tieCheck` takes the text and semantics independently.
+The raw Boolean is an executable assertion. Direct kernel reduction exceeded
+the lane budget. Its keyed comparisons and constructor index use `String.hash`
+(`TieCheck.lean:429–445,474–485,637–641`), opaque in Lean's `Init.Prelude`. -/
 #eval show IO Unit from do
   let k ← IO.ofExcept (Kore.parseDefinition
     (← IO.FS.readFile "test/fixtures/kk-t105-concrete-rule/definition.kore"))
