@@ -473,13 +473,12 @@ pub fn kast_token_native(text: String, sort: String) -> Result<String> {
 }
 
 /// The value of a K `String` token given as KAST JSON v4, its escapes decoded by k-rust's decoder
-/// of K's `String` literals (`k_rust::kast::string::string_value`). A term that is no token, a
-/// token of another sort than K's `String`, and an undecodable literal throw, each naming its
-/// cause.
+/// of K's `String` literals (`k_rust::kast::string_value`). A term that is no token, a token of
+/// another sort than K's `String`, and an undecodable literal throw, each naming its cause.
 #[napi]
 pub fn kast_string_value_native(token: String) -> Result<String> {
     let term = kast_json::from_str(&token).map_err(napi_error)?;
-    k_rust::kast::string::string_value(&term).map_err(napi_error)
+    k_rust::kast::string_value(&term).map_err(napi_error)
 }
 
 /// Convert KAST JSON v4 into canonical textual KAST.
