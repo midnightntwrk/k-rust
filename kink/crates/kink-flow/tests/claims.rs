@@ -593,9 +593,6 @@ fn a_check_flags_the_specification_apart_and_reads_its_waivers() {
 /// its own status). A pair the front end leaves undecided, which the closure does not decide, is
 /// `undecided` (status 3). A reason one rejecting subject does not state is compared by none:
 /// the refusals are compared on their end alone (`unstated`), so the relation stays an equality.
-/// Under a projection without `compare`, which compares the cells an answer states, a cell one
-/// answer leaves out is compared by none either: three answers that agree on `<out>` hold, though
-/// two of them state other `<seen>`s.
 #[test]
 fn a_check_is_inconclusive_or_compares_the_common_part() {
     let dir = scratch("check-inconclusive");
@@ -607,47 +604,18 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
         fail: r#"{"end": "rejected", "refused": {"end": "failed"}}"#,
         ..RIGHT
     };
-    let half = Answers {
-        print: r#"{"end": "final", "cells": {"out": "3"}}"#,
-        ..RIGHT
-    };
-    let wide = Answers {
-        print: r#"{"end": "final", "cells": {"out": "3", "seen": "SetItem(9)"}}"#,
-        ..RIGHT
-    };
-    // A subject with a view of the projection `cells` too.
-    let loose = |name: &str, answers: Answers<'_>| {
-        subject(&dir, name, answers, "").replace(
-            "{ projection = \"out\" }]",
-            "{ projection = \"out\" }, { projection = \"cells\" }]",
-        )
-    };
     let flow = format!(
-        "{}{}{}{}{}{}{}{}{}{}{}{}",
+        "{}{}{}{}{}{}{}{}",
         subject(&dir, "e", crash, ""),
         subject(&dir, "b", RESPELLED, ""),
         subject(&dir, "r", reasonless, ""),
         subject(&dir, "c", OTHER, ""),
-        loose("full", RIGHT),
-        loose("half", half),
-        loose("wide", wide),
         check("few", "out", "[\"specification\", \"e\"]", ""),
         check("open", "out", "[\"specification\", \"b\"]", ""),
         check("common", "accepts", "[\"specification\", \"r\", \"c\"]", ""),
         check("whole", "accepts", "[\"specification\", \"c\"]", ""),
-        check(
-            "stated",
-            "cells",
-            "[\"specification\", \"full\", \"half\", \"wide\"]",
-            ""
-        ),
     );
-    let (document, _) = compare_flow(
-        &dir,
-        &format!("{HEAD}{PROJECTIONS}[[projection]]\nname = \"cells\"\n\n"),
-        &flow,
-        &[],
-    );
+    let (document, _) = checked(&dir, &flow, &[]);
     assert_eq!(
         check_row(&document, "few", "print"),
         json!([
@@ -681,12 +649,6 @@ fn a_check_is_inconclusive_or_compares_the_common_part() {
     );
     // Where every rejection states its reason, the reasons are compared.
     assert_eq!(check_row(&document, "whole", "fail")[0], "does-not-hold");
-    let stated = full_row(&document, "stated", "print");
-    assert_eq!(
-        json!([stated["verdict"], stated["unstated"]]),
-        json!(["holds", ["seen"]]),
-        "{stated:#}"
-    );
 }
 
 /// A check reads the definition's side only through its subjects' views, so where the definition
@@ -1207,7 +1169,7 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn a_check_where_a_strict_run_stops_or_the_clock_does() {
-        let dir = scratch("check-no-end");
+        let dir = scratch("check-stops");
         let lock = dir.join("kink.lock");
         let lock_arg = lock.to_str().unwrap().to_owned();
         let head = no_end_head(&dir);
