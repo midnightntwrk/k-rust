@@ -959,9 +959,9 @@ pub enum RulePatternError {
         sentence: Option<Box<SentenceKey>>,
     },
     /// A term of a `SortBool{}` declared with no hook `BOOL.Bool` and no domain values where a
-    /// predicate is read: the term would state that it equals the sort's value `true`, which
-    /// such a sort does not have, so it states nothing. Located as
-    /// [`Self::NonBoolTermAsPredicate`] is.
+    /// predicate is read. Read as written, the term is compared with the sort's value `true`;
+    /// the cause of the refusal is that the sort has no domain values, so there is no `true` to
+    /// compare it with. Located as [`Self::NonBoolTermAsPredicate`] is.
     UnhookedBoolTermWithoutTrue {
         axiom: Option<String>,
         sentence: Option<Box<SentenceKey>>,
@@ -1076,9 +1076,10 @@ impl std::fmt::Display for RulePatternError {
             Self::UnhookedBoolTermWithoutTrue { axiom, sentence } => {
                 write!(
                     formatter,
-                    "a term of sort SortBool{{}} is read as a predicate, which states that the \
-                     term is true; SortBool{{}} has no hook BOOL.Bool and declares no domain \
-                     values, so it has no value true and the term states nothing"
+                    "a term of sort SortBool{{}} is read as a predicate, which compares the term \
+                     with the value true; SortBool{{}} has no domain values (no hook BOOL.Bool \
+                     and no hasDomainValues attribute), so there is no value true to compare \
+                     the term with"
                 )?;
                 match (axiom, sentence) {
                     (Some(axiom), Some(sentence)) => write!(
