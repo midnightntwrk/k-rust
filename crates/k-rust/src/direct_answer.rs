@@ -117,6 +117,31 @@ pub mod tickets {
     /// A refusal of a kind this table has no row for (a kind a `#[non_exhaustive]` enum adds, or
     /// an error of the facade that carries no kind).
     pub const UNMAPPED: &str = "KK-KRUST-L3-UNMAPPED";
+
+    /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
+    /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
+    /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction).
+    pub const ALL: [&str; 19] = [
+        STRICT_STOP,
+        UNRULED_INPUT,
+        START,
+        UNPARSED,
+        PLAIN_SYMBOL,
+        LOAD_CHECK,
+        INJECTION,
+        AXIOM,
+        DECLARATION,
+        LOAD,
+        UNDECIDED,
+        HOOK,
+        CYCLE,
+        CHOSEN_VALUE,
+        NO_MODEL,
+        SHORT_CIRCUIT,
+        EFFECTS,
+        END_FORM,
+        UNMAPPED,
+    ];
 }
 
 /// The K `String` whose value is `reason`, a full entry id or a ticket: the term kore.k's
@@ -847,9 +872,20 @@ fn reason_answer<K>(reason: Reason, cause: String) -> Result<DirectAnswer<K>, Di
     }
 }
 
+/// The search's own budget, counted in steps and states, never in time or memory, so that a run
+/// that spends it answers `exhausted` the same way on every host.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Budget {
+    /// The rewrite steps of a path (`maxDepth`): past them, a `depth-bound` entry.
+    pub max_depth: u64,
+    /// The states of the search's frontier (`maxBreadth`): a frontier that holds more is a
+    /// `breadth-bound` entry, so a branching run is bounded in states as a deep one is in steps.
+    pub max_breadth: usize,
+}
+
 /// krust's answer to a native case: the KORE text `definition_kore`, the theory of its module
-/// `module_name`, and a strict `final` search from the pattern `start_kore`, bounded at
-/// `max_depth` steps ([`direct_record`] in strict mode, whose record holds no reading).
+/// `module_name`, and a strict `final` search from the pattern `start_kore` within `budget`
+/// ([`direct_record`] in strict mode, whose record holds no reading).
 ///
 /// # Errors
 /// [`DirectFailure`] where the run gives no answer: a stop of the host, or a defect of krust.
@@ -857,13 +893,13 @@ pub fn direct_answer(
     definition_kore: &str,
     module_name: &str,
     start_kore: &str,
-    max_depth: u64,
+    budget: Budget,
 ) -> Result<DirectAnswer, DirectFailure> {
     direct_record(
         definition_kore,
         module_name,
         start_kore,
-        max_depth,
+        budget,
         ReadingModeArg::Strict,
     )
     .map(|record| record.answer)
@@ -871,8 +907,8 @@ pub fn direct_answer(
 
 /// krust's record of a native case: the KORE text `definition_kore`, the theory of its module
 /// `module_name`, and a `final` search in reading mode `mode` from the pattern `start_kore`,
-/// bounded at `max_depth` steps, with the backend's default solver budget (Z3 resource units,
-/// never the clock). The native flow's leg asks for `strict`; `default` gives the end under the
+/// within `budget`, with the backend's default solver budget (Z3 resource units, never the
+/// clock). The native flow's leg asks for `strict`; `default` gives the end under the
 /// registry's decided readings, which the record names.
 ///
 /// # Errors
@@ -881,7 +917,7 @@ pub fn direct_record(
     definition_kore: &str,
     module_name: &str,
     start_kore: &str,
-    max_depth: u64,
+    budget: Budget,
     mode: ReadingModeArg,
 ) -> Result<DirectRecord, DirectFailure> {
     let before_search = |answer: Result<DirectAnswer, DirectFailure>| {
@@ -932,7 +968,8 @@ pub fn direct_record(
     };
     let request = SearchRequest {
         search_type: SearchTypeArg::Final,
-        max_depth: Some(max_depth),
+        max_depth: Some(budget.max_depth),
+        max_breadth: Some(budget.max_breadth),
         reading_mode: mode,
         ..SearchRequest::new(start)
     };

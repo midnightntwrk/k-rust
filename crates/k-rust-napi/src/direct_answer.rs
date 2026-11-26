@@ -4,13 +4,14 @@
 //! over as JSON, so that the adapter routes the answer and never composes K or KORE text.
 
 use k_rust::backend::ReadingModeArg;
-use k_rust::direct_answer::direct_record;
+use k_rust::direct_answer::{Budget, direct_record};
 use napi::{Error, Result};
 use napi_derive::napi;
 
 /// krust's record of the native case of the KORE text `definitionKore`, its module `moduleName`
-/// and the start pattern `startKore`, by a `final` search bounded at `maxDepth` steps in reading
-/// mode `readingMode` (`"strict"`, the default, or `"default"`), as the JSON of
+/// and the start pattern `startKore`, by a `final` search bounded at `maxDepth` steps and at
+/// `maxBreadth` states of its frontier, in reading mode `readingMode` (`"strict"`, the default,
+/// or `"default"`), as the JSON of
 /// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings}`,
 /// `answer` one of `finals`, `refused`, `unsupported`, `exhausted`; each final a KORE JSON v1
 /// document (a string); `reason` the entry's full id or the ticket as `{value, kast, text}` (the
@@ -24,6 +25,7 @@ pub fn krust_direct_answer_native(
     module_name: String,
     start_kore: String,
     max_depth: u32,
+    max_breadth: u32,
     reading_mode: Option<String>,
 ) -> Result<String> {
     let mode = match reading_mode.as_deref() {
@@ -39,7 +41,10 @@ pub fn krust_direct_answer_native(
         &definition_kore,
         &module_name,
         &start_kore,
-        u64::from(max_depth),
+        Budget {
+            max_depth: u64::from(max_depth),
+            max_breadth: usize::try_from(max_breadth).unwrap_or(usize::MAX),
+        },
         mode,
     )
     .and_then(|record| record.document())

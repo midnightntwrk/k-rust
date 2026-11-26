@@ -11,8 +11,8 @@ use k_rust::{
     backend::{ReadingModeArg, SearchResponse},
     builtin::embedded,
     direct_answer::{
-        DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record, search_answer,
-        tickets,
+        Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
+        search_answer, tickets,
     },
     kast::Sort,
     kompile::{
@@ -24,7 +24,10 @@ use k_rust::{
 };
 use serde_json::{Value, json};
 
-const DEPTH: u64 = 100_000;
+const BUDGET: Budget = Budget {
+    max_depth: 100_000,
+    max_breadth: 1_000,
+};
 
 fn catalogue() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
@@ -46,7 +49,7 @@ fn case_inputs(document: &Path) -> (String, String, String) {
 }
 
 fn answer(definition: &str, module: &str, start: &str) -> DirectAnswer {
-    direct_answer(definition, module, start, DEPTH).unwrap()
+    direct_answer(definition, module, start, BUDGET).unwrap()
 }
 
 fn printed(finals: &[Pattern]) -> Vec<String> {
@@ -231,14 +234,56 @@ fn a_start_the_search_refuses_answers_the_start_ticket() {
 /// rule applies to, is its own final, so the budget, not the text, decides the first.
 #[test]
 fn a_run_past_the_depth_budget_is_exhausted() {
-    match direct_answer(GROWING, "M", r"Lbls{}(Lblz{}())", 20).unwrap() {
+    match direct_answer(
+        GROWING,
+        "M",
+        r"Lbls{}(Lblz{}())",
+        Budget {
+            max_depth: 20,
+            ..BUDGET
+        },
+    )
+    .unwrap()
+    {
         DirectAnswer::Exhausted { cause } => assert!(cause.contains("depth"), "{cause}"),
         other => panic!("{other:?}"),
     }
     assert_eq!(
-        direct_answer(GROWING, "M", r"Lblz{}()", 20).unwrap(),
+        direct_answer(
+            GROWING,
+            "M",
+            r"Lblz{}()",
+            Budget {
+                max_depth: 20,
+                ..BUDGET
+            }
+        )
+        .unwrap(),
         DirectAnswer::Finals(vec![parse_pattern("Lblz{}()").unwrap()])
     );
+}
+
+/// A frontier wider than the breadth budget answers exhausted, whatever the host: the start's two
+/// successors under a budget of one state. The contrast, the same text and start under a budget
+/// of two, finishes with both.
+#[test]
+fn a_run_past_the_breadth_budget_is_exhausted() {
+    let narrow = Budget {
+        max_breadth: 1,
+        ..BUDGET
+    };
+    match direct_answer(CONSTRUCTORS, "M", "Lbla{}()", narrow).unwrap() {
+        DirectAnswer::Exhausted { cause } => assert!(cause.contains("breadth"), "{cause}"),
+        other => panic!("{other:?}"),
+    }
+    let wide = Budget {
+        max_breadth: 2,
+        ..BUDGET
+    };
+    assert!(matches!(
+        direct_answer(CONSTRUCTORS, "M", "Lbla{}()", wide).unwrap(),
+        DirectAnswer::Finals(ref finals) if finals.len() == 2
+    ));
 }
 
 const HOOKS: &str = r"
@@ -441,14 +486,15 @@ fn every_mark_of_the_response_has_its_answer() {
 fn a_default_run_records_its_readings_and_a_strict_run_none() {
     let (definition, start) = compile(HOOKS, "chr(-1)");
     let default =
-        direct_record(&definition, "MAIN", &start, DEPTH, ReadingModeArg::Default).unwrap();
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
     assert_eq!(
         default.readings,
         ["kk:t174-chr-off-range#no-value"],
         "{:?}",
         default.answer
     );
-    let strict = direct_record(&definition, "MAIN", &start, DEPTH, ReadingModeArg::Strict).unwrap();
+    let strict =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
     assert!(strict.readings.is_empty(), "{strict:?}");
     assert!(
         matches!(strict.answer, DirectAnswer::Unsupported { ticket, .. } if ticket == tickets::STRICT_STOP),
@@ -471,4 +517,31 @@ fn a_record_without_readings_does_not_read() {
     let without = json!({"answer": "exhausted", "cause": "the depth bound"});
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
+}
+
+/// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,
+/// native/tools/expect.ts), and no two are one: an `unsupported` answer always names one of them.
+#[test]
+fn every_ticket_is_a_named_ticket() {
+    let mut seen = std::collections::BTreeSet::new();
+    for ticket in tickets::ALL {
+        let mut parts = ticket.split('-');
+        let head = parts.next().unwrap();
+        let rest: Vec<_> = parts.collect();
+        assert!(
+            head.starts_with(|c: char| c.is_ascii_uppercase())
+                && head
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                && !rest.is_empty()
+                && rest.iter().all(|part| {
+                    !part.is_empty()
+                        && part
+                            .chars()
+                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                }),
+            "{ticket}"
+        );
+        assert!(seen.insert(ticket), "{ticket} twice");
+    }
 }
