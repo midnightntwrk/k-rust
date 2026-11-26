@@ -1398,7 +1398,24 @@ fn premise_binds<'p>(premise: &'p Pattern, bound: &mut Vec<(&'p str, &'p str)>) 
             }
             _ => false,
         },
-        _ => false,
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::Application { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Or { .. }
+        | Pattern::Not { .. }
+        | Pattern::Next { .. }
+        | Pattern::Implies { .. }
+        | Pattern::Iff { .. }
+        | Pattern::Rewrites { .. }
+        | Pattern::Exists { .. }
+        | Pattern::Forall { .. }
+        | Pattern::Mu { .. }
+        | Pattern::Nu { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::DomainValue { .. }
+        | Pattern::AssociativeApplication { .. } => false,
     }
 }
 
@@ -1420,7 +1437,27 @@ fn form_a<'p>(
             [right, Pattern::Top { .. }] => right,
             _ => right,
         },
-        right => right,
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::Application { .. }
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Or { .. }
+        | Pattern::Not { .. }
+        | Pattern::Next { .. }
+        | Pattern::Implies { .. }
+        | Pattern::Iff { .. }
+        | Pattern::Rewrites { .. }
+        | Pattern::Exists { .. }
+        | Pattern::Forall { .. }
+        | Pattern::Mu { .. }
+        | Pattern::Nu { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::Equals { .. }
+        | Pattern::In { .. }
+        | Pattern::DomainValue { .. }
+        | Pattern::AssociativeApplication { .. } => right,
     };
     let map = match (takes_map, arguments) {
         (false, []) if bound.is_empty() => BTreeSet::new(),
@@ -1539,17 +1576,39 @@ impl<'d> Unfolder<'d> {
                     }),
                 }
             }
-            pattern
+            pattern @ (Pattern::String(_)
+            | Pattern::Variable(_)
+            | Pattern::Top { .. }
+            | Pattern::Bottom { .. }
+            | Pattern::And { .. }
+            | Pattern::Or { .. }
+            | Pattern::Not { .. }
+            | Pattern::Next { .. }
+            | Pattern::Implies { .. }
+            | Pattern::Iff { .. }
+            | Pattern::Rewrites { .. }
+            | Pattern::Exists { .. }
+            | Pattern::Forall { .. }
+            | Pattern::Mu { .. }
+            | Pattern::Nu { .. }
+            | Pattern::Ceil { .. }
+            | Pattern::Floor { .. }
+            | Pattern::Equals { .. }
+            | Pattern::In { .. }
+            | Pattern::DomainValue { .. }
+            | Pattern::AssociativeApplication { .. }) => {
                 if pattern
                     .free_variables()
                     .iter()
-                    .any(|variable| map.contains(variable.name.as_str())) =>
-            {
-                Err(StartRefusal::MapUnderConnective {
-                    symbol: enclosing.to_owned(),
-                })
+                    .any(|variable| map.contains(variable.name.as_str()))
+                {
+                    Err(StartRefusal::MapUnderConnective {
+                        symbol: enclosing.to_owned(),
+                    })
+                } else {
+                    Ok(pattern.clone())
+                }
             }
-            pattern => Ok(pattern.clone()),
         }
     }
 

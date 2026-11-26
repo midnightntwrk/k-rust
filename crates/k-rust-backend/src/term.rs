@@ -937,6 +937,13 @@ impl TermAttributes {
     /// (`OpenPoint::HOOKLESS_TOKEN_LITERAL`). Within one definition it is a function of the
     /// sort, so two equal terms agree on it; it is a shape fact, and a step that concludes
     /// something from a hookless literal reads the point itself (`crate::hookless`).
+    ///
+    /// Term equality and hashing do not read it: a sort hooked in one definition and unhooked
+    /// in another gives domain values of one text that are equal terms with different marks.
+    /// So no cache keyed on terms may serve one definition's work to another's; the term-keyed
+    /// caches are each scoped to work on one definition (`simplify`'s condition memo and normal
+    /// forms, which also key on the definition, `deferred`'s hook values, `instance_normal`'s
+    /// scan).
     pub fn holds_hookless_literal(&self) -> bool {
         self.hookless_literal
     }

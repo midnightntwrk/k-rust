@@ -761,39 +761,59 @@ fn string_definition(hooked: bool) -> String {
 /// A hook reads no Float and no machine integer from a token sort that only shares the name of
 /// `SortFloat` or `SortMInt{W}`, whatever its result sort. At `SortMInt{Sort8{}}` hooked
 /// `MINT.MInt` the literals `01p8` and `1p8` are one element, so `==MInt` holds of them;
-/// unhooked, they are two tokens, which `==K` keeps apart, and `==MInt`, the readings, the
-/// ordering and the width are not evaluated on them, not even on a variable: the definition gives
-/// a token no machine-integer value. `1.0` and `1.00` at an unhooked `SortFloat` likewise.
+/// unhooked, `SortMInt{S}` is a hookless sort with a sort argument, outside
+/// kk:t440-hookless-token-dv's scope, so no text is read as a value of it: the literals are
+/// refused where they are internalized, and `widthW` is not evaluated on a variable of it either:
+/// the definition gives such a sort no machine-integer value. `1.0` and `1.00` at an unhooked
+/// `SortFloat` are two tokens, which `==Float` is not evaluated on.
 #[test]
 fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
     let (hooked, unhooked) = (
         load(&scalar_definition(true)),
         load(&scalar_definition(false)),
     );
-    for pattern in [
-        r#"eqW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("1p8"))"#,
-        r#"ultW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("2p8"))"#,
-        r#"uW{}(\dv{SortMInt{Sort8{}}}("01p8"))"#,
-        r#"sW{}(\dv{SortMInt{Sort8{}}}("255p8"))"#,
-        r#"widthW{}(\dv{SortMInt{Sort8{}}}("1p8"))"#,
-        "widthW{}(VarX:SortMInt{Sort8{}})",
-        r#"eqF{}(\dv{SortFloat{}}("1.0"), \dv{SortFloat{}}("1.00"))"#,
+    let refused = |pattern: &str| {
+        matches!(
+            unhooked.internalize_term(&parse_pattern(pattern).expect("pattern should parse"), &[]),
+            Err(crate::definition::DefinitionError::HooklessParametricDomainValue { .. })
+        )
+    };
+    for (pattern, literal) in [
+        (
+            r#"eqW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("1p8"))"#,
+            true,
+        ),
+        (
+            r#"ultW{}(\dv{SortMInt{Sort8{}}}("01p8"), \dv{SortMInt{Sort8{}}}("2p8"))"#,
+            true,
+        ),
+        (r#"uW{}(\dv{SortMInt{Sort8{}}}("01p8"))"#, true),
+        (r#"sW{}(\dv{SortMInt{Sort8{}}}("255p8"))"#, true),
+        (r#"widthW{}(\dv{SortMInt{Sort8{}}}("1p8"))"#, true),
+        ("widthW{}(VarX:SortMInt{Sort8{}})", false),
+        (
+            r#"eqF{}(\dv{SortFloat{}}("1.0"), \dv{SortFloat{}}("1.00"))"#,
+            false,
+        ),
     ] {
         let at_hooked = evaluated(&hooked, pattern);
         assert!(
             matches!(at_hooked, BuiltinResult::Value(_)),
             "{pattern} at the hooked sort: {at_hooked:?}"
         );
-        assert_eq!(
-            evaluated(&unhooked, pattern),
-            BuiltinResult::NotApplicable,
-            "{pattern} at the token sort"
-        );
+        if literal {
+            assert!(refused(pattern), "{pattern} at the token sort");
+        } else {
+            assert_eq!(
+                evaluated(&unhooked, pattern),
+                BuiltinResult::NotApplicable,
+                "{pattern} at the token sort"
+            );
+        }
     }
 
     // The contradiction a reading by the sort's name gives: at the hooked sort `01p8` and `1p8`
-    // are one term and `==MInt` holds; at the token sort they are two terms, so `==MInt` must not
-    // hold of them.
+    // are one term and `==MInt` holds; at the unhooked sort neither is a term at all.
     assert_eq!(
         term(&hooked, r#"\dv{SortMInt{Sort8{}}}("01p8")"#),
         term(&hooked, r#"\dv{SortMInt{Sort8{}}}("1p8")"#)
@@ -805,10 +825,8 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
         ),
         BuiltinResult::Value(term(&hooked, r#"\dv{SortBool{}}("true")"#))
     );
-    assert_ne!(
-        term(&unhooked, r#"\dv{SortMInt{Sort8{}}}("01p8")"#),
-        term(&unhooked, r#"\dv{SortMInt{Sort8{}}}("1p8")"#)
-    );
+    assert!(refused(r#"\dv{SortMInt{Sort8{}}}("01p8")"#));
+    assert!(refused(r#"\dv{SortMInt{Sort8{}}}("1p8")"#));
 }
 
 /// A `String` or `Bytes` value holds its payload as its one text, in the encoding of its sort's
