@@ -1,6 +1,6 @@
 id = "t445-bytes2int-empty"
 kind = "text"
-subject = "Bytes2Int at the empty Bytes, here Bytes2Int(.Bytes, BE, Unsigned) and Bytes2Int(.Bytes, LE, Signed): the prose reads a Bytes as a two's-complement or an unsigned representation of an integer and names no integer at the array of length zero; the library's equation gives Int2Bytes(0, E, S) = .Bytes, and the prose says that the second variant of Int2Bytes gives a Bytes that converts back to the integer by Bytes2Int."
+subject = "Bytes2Int at the empty Bytes, here Bytes2Int(.Bytes, BE, Unsigned) and Bytes2Int(.Bytes, LE, Signed): Bytes2Int's prose reads a Bytes as a two's-complement or an unsigned representation of an integer and says nothing of the array of length zero. The round-trip sentence of the second variant of Int2Bytes and the library's equation Int2Bytes(0, E, S) = .Bytes, both of that other production, are weighed as evidence."
 rests_on = ["kk:t296-total-silent-hook", "kk:t405-hook-attribute"]
 
 [text]
@@ -8,22 +8,22 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 
 [ruling]
-status = "settled"
-form = "hook-value"
-hook = ["BYTES.bytes2int"]
-statement = "For each Endianness E of LE and BE and each Signedness S of Signed and Unsigned, Bytes2Int(.Bytes, E, S) is 0. No sentence says so in words: the round-trip sentence of the second variant of Int2Bytes (domains.md:2074-2077) and the library's equation that gives Int2Bytes(0, E, S) = .Bytes (2250-2251) state it together. At an Endianness or a Signedness a text adds to BYTES' constructors, the value is not ruled here (kk:t357-endianness-extended)."
-points = [
-  { at = "Bytes2Int(.Bytes, LE, Unsigned), Bytes2Int(.Bytes, BE, Unsigned)", value = "0, 0" },
-  { at = "Bytes2Int(.Bytes, LE, Signed), Bytes2Int(.Bytes, BE, Signed)", value = "0, 0" },
-]
+status = "unsettled"
 reason = '''
-(1) What is stated of the symbol. Bytes2Int is declared function and total with hook(BYTES.bytes2int) (domains.md:2082): it has exactly one value at every argument, .Bytes included, and the reading under which it has none there is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B). That value is an integer (kk:t405-hook-attribute D). What the hook carries is the operation as K's text states it: the prose beside the library production, with the library's own sentences (kk:t405-hook-attribute A, reason (4)).
-(2) The representation sentence alone. The resulting integer interprets the Bytes as a two's-complement or an unsigned representation of an integer, in the specified byte order (2059-2063, 2038-2040), and .Bytes is the byte array of length zero (2030). No sentence says in words which integer an array of no byte represents, or that it represents one. Read alone, the sentence gives 0 at .Bytes only through a premise: that the unsigned value of an array is the sum of its bytes' values at their places, a sum of no term at .Bytes, and that two's complement subtracts 2^(8L) only where the top bit of an L-byte array is set, which .Bytes has not. That premise is the one kk:t444-int2bytes-nolen-unsigned-negative (2) names empty.
-(3) The round-trip sentence at 0. In the second variant "both endianness and signedness are specified, and the resulting `Bytes` object will be the smallest number of bytes necessary for the resulting `Bytes` object to be convertible back to the original integer via `Bytes2Int`" (2074-2077). Converting back is by Bytes2Int at the endianness and signedness specified; the sentence names no other. At 0 some Bytes converts back under each of LE and BE and each of Signed and Unsigned, without (2)'s premise: b"\x00", one byte of value 0, represents 0 read unsigned, and read as two's complement, its top bit being clear (2059-2063). So at 0 the sentence's condition holds, whatever scope it has where no Bytes converts back, and it states that Int2Bytes(0, E, S) is a Bytes B with Bytes2Int(B, E, S) = 0.
-(4) The equation. Module BYTES holds rule Int2Bytes(I::Int, _::Endianness, _) => .Bytes requires I ==Int 0 (2245-2251). Its requires holds at I = 0, and its other two arguments are variables, so it states Int2Bytes(0, E, S) = .Bytes at every Endianness and every Signedness.
-(5) Together. By (4) the B of (3) is .Bytes, so Bytes2Int(.Bytes, E, S) = 0 for E of LE and BE and S of Signed and Unsigned. No sentence of K's text names another integer there, so the conclusion takes no model from a text whose sentences have one. (2)'s premise agrees: under it .Bytes represents 0 read either way. So where (3) and (4) both hold, that premise is a consequence of the text at the described byte orders and signednesses, and not a further assumption.
-(6) The KORE level, and a text without module BYTES. The equation is a sentence of module BYTES on the second variant (symbol Int2BytesNoLen, which has no hook, 2084), and the round-trip sentence is prose beside the production hooked BYTES.bytes2int (2082), which it applies. The operation a symbol hooked BYTES.bytes2int has is what K's text states of it, the library's own sentences included (kk:t405-hook-attribute A, reason (4)), in the way the library's equation of replaceFirst fixes STRING.substr at the edge empty ranges (kk:t171-substr-empty-range). So 0 at .Bytes is BYTES.bytes2int's value at the described orders and signednesses, which the hook attribute carries in every text, one that imports BYTES-HOOKED and not BYTES included. The written sentences of a text that imports BYTES hold the equation but not the round-trip sentence, which is prose of a symbol with no hook; so in a written text the value at .Bytes is carried by Bytes2Int's hook attribute, not by its written sentences alone. The step most open to reversal is this one. The equation is neither a sentence on Bytes2Int's production nor one that applies it, and the round-trip sentence reaches Bytes2Int only through Int2Bytes. If the equation is held outside BYTES.bytes2int's text, then in a text that imports BYTES-HOOKED without BYTES the round-trip sentence alone makes Int2Bytes(0, E, S) the shortest Bytes that converts back to 0, which is .Bytes exactly where .Bytes converts back to 0, and the value at .Bytes rests on (2)'s sentence and premise. There the point would be unsettled, between that premise and rest, and this entry would rule only a text that imports BYTES.
-(7) Not ruled here. At an Endianness or a Signedness a text adds (kk:t357-endianness-extended's ME and Biased) the equation still gives Int2Bytes(0, E, S) = .Bytes, but no sentence describes Bytes2Int there, and whether some Bytes converts back to 0 under it is kk:t357-endianness-extended's open point, so (3) does not reach it.'''
+(1) What is stated of the symbol. Bytes2Int is declared function and total with hook(BYTES.bytes2int) (domains.md:2082). It has exactly one value at every argument, .Bytes included, and the reading under which it has none there is rejected (kk:t296-total-silent-hook (1), (4); kk:t405-hook-attribute B). That value is an integer (kk:t405-hook-attribute D). What the hook carries is the operation as K's text states it: the prose beside the library production, with the library's own sentences on that production (kk:t405-hook-attribute A, reason (4)). The library holds no equation on Bytes2Int: module BYTES's equations are of the second variant of Int2Bytes (2245-2259).
+(2) Bytes2Int's own prose, for each byte order and signedness. The resulting integer interprets the Bytes as a two's-complement or an unsigned representation of an integer, in the specified byte order (2059-2063). A byte array can be treated as little endian or big endian (2038-2040), and as signed or unsigned (2049-2050). .Bytes is the byte array of length zero (2030).
+  - Unsigned. The sentence names an unsigned representation and does not say how it gives an integer. Read as the sum of the bytes' values at their places in base 256, in the order given, an array of no byte gives the sum of no term, 0. That sum is a reader's account of "unsigned representation", not the sentence's words, and on an account that asks a representation for at least one digit, an array of no byte represents nothing. The sentence states neither.
+  - Signed. A two's-complement representation of L bytes represents the integers -2^(8L-1) to 2^(8L-1) - 1, and its value is the unsigned one less 2^(8L) where the top bit is set. At L = 0 there is no top bit: the second account gives 0, and the first gives the integers from -1/2 to -1/2, of which there is none. So width zero does not fix the value, and the sentence says nothing more.
+  - The byte order. At an array of no byte the two orders order nothing, and neither sentence on them reaches a value.
+  So for no Endianness and no Signedness does Bytes2Int's wording state the value at .Bytes.
+(3) The sentence is still a candidate. It speaks of Bytes2Int at every Bytes, .Bytes included, and at .Bytes its words can be met: by 0, on the accounts of (2) under which an array of no byte represents 0. Read as reaching .Bytes on those accounts, it gives 0. Read as describing the integer only where an array represents one in its own words, which it does not say of .Bytes, it describes none there, and the value is one no sentence names. It is the sentence that would choose between 0 and an unnamed integer, and it chooses neither. So the point is not one of kk:t14-total-no-equation (4)'s, where no sentence is a candidate: the entry is unsettled (SCHEMA.md 2.2), with the readings zero and rest.
+(4) Evidence for zero, and not its grounds.
+  - In the second variant, "the resulting `Bytes` object will be the smallest number of bytes necessary for the resulting `Bytes` object to be convertible back to the original integer via `Bytes2Int`" (2074-2077). At 0 some Bytes converts back under each signedness without (2)'s accounts: b"\x00", one byte of value 0, represents 0 read unsigned, and read as two's complement, its top bit being clear. So at 0 the sentence says that Int2Bytes(0, E, S) converts back to 0.
+  - Module BYTES's equation Int2Bytes(I::Int, _::Endianness, _) => .Bytes requires I ==Int 0 (2245-2251) gives Int2Bytes(0, E, S) = .Bytes.
+  - Read together, the two would give Bytes2Int(.Bytes, E, S) = 0. Both are sentences of the production Int2Bytes(Int, Endianness, Signedness) (symbol Int2BytesNoLen, no hook, 2084), not of Bytes2Int's. The text that the hook BYTES.bytes2int carries is Bytes2Int's prose and the library's sentences on Bytes2Int's own production (kk:t405-hook-attribute A, reason (4)), so neither states Bytes2Int's value. They show that the library writes as though .Bytes converts back to 0, and they agree with zero. They do not choose it.
+  - The neighbour kk:t444-int2bytes-nolen-unsigned-negative (2) calls zero's premise empty; it is the premise of this entry's zero reading, cited in place.
+(5) Not ruled here. At an Endianness or a Signedness that a text adds (kk:t357-endianness-extended's ME and Biased), no sentence describes Bytes2Int at all: that is kk:t357-endianness-extended's point.
+(6) The step most open to reversal is (2)'s Unsigned case. If "an unsigned representation" is held to state the positional sum, the two Unsigned cases are settled at 0 from Bytes2Int's own prose, and the entry stays unsettled at Signed only, for the width-zero reason of (2).'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -47,6 +47,11 @@ quote = "When converting to/from an integer, byte arrays can be treated as eithe
 
 [[ruling.basis]]
 source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2049-2050 (K 7.1.337)"
+quote = "When converting to/from an integer, byte arrays can be treated as either signed or unsigned."
+
+[[ruling.basis]]
+source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:2030 (K 7.1.337)"
 quote = "The byte array of length zero is represented by `.Bytes`."
 
@@ -60,3 +65,15 @@ source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:2245-2251 (K 7.1.337)"
 quote = '''module BYTES ... rule Int2Bytes(I::Int, _::Endianness, _)        => .Bytes
     requires I ==Int 0'''
+
+[[reading]]
+name = "zero"
+statement = "Bytes2Int's representation sentence reaches .Bytes: an array of no byte represents 0, read unsigned as the sum of no term and read as two's complement with no top bit, in either byte order."
+answer = "Bytes2Int(.Bytes, E, S) = 0 for E of LE and BE and S of Signed and Unsigned."
+consequence = "A consumer may compute Bytes2Int(.Bytes, E, S) as 0. The round-trip sentence and the library's equation at 0 agree with it."
+
+[[reading]]
+name = "rest"
+statement = "The representation sentence describes the integer only where an array represents one in its own words, which it does not say of .Bytes. Bytes2Int is total, so in each interpretation Bytes2Int(.Bytes, E, S) is some integer, and the text holds of it only what holds under every choice."
+answer = "Bytes2Int(.Bytes, E, S) is the integer each interpretation gives: 0 or another, not named."
+consequence = "A consumer may compute Bytes2Int only at a non-empty Bytes; at .Bytes a value it computes is one interpretation's, not the text's."
