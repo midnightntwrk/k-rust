@@ -63,6 +63,9 @@ KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flo
 
 The recut is the test itself: under `KINK_K9_RECUT=1` it runs every check above and writes `cut.json` and the goldens instead of comparing them, so the bytes written are exactly the bytes the test later checks.
 Review the diff of the goldens before committing it: a changed `cell_text` or `cell_kore` is a changed answer of kore.k, a changed reading by kink, or a changed canonical form of k-rust's.
+A recut for a moved key or re-recorded answers should change only `cut.json` (the key, the identity and the record names).
+If any golden's `cell_text`, `cell_kore`, `end`, `refused` or `answer` changes too, that is a finding: report it to kink's owner with the diff, and don't commit it as a routine recut.
+State in the recut's commit message either "patterns unchanged" or the cases whose values moved and why.
 
 ## Cases
 
