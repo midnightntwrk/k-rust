@@ -1,6 +1,7 @@
 //! Questions about a KORE definition that a script asks in one call: its sentences by kind,
 //! module and attribute; its symbols by attribute or hook; its axioms by attribute or label; its
-//! claims; its cells; and its collection sorts.
+//! claims; its cells; and its collection sorts. And one question about a pattern alone: the heads
+//! it applies ([`applied_symbols`]).
 //!
 //! Every answer reads only the definition's written text: a declaration, its sorts and its
 //! attributes as KORE writes them. Nothing is inferred from how a frontend names things, and
@@ -227,6 +228,27 @@ pub fn attribute_string<'a>(attributes: &'a Attributes, key: &str) -> Option<&'a
         },
         _ => None,
     }
+}
+
+/// The distinct names of the heads `pattern` applies anywhere in it (plainly or as an associative
+/// application, under binders and in the operands of every connective), sorted. A head is a
+/// symbol or an alias: the pattern alone does not tell which a name declares. A domain value's
+/// text and a string literal apply nothing.
+#[must_use]
+pub fn applied_symbols(pattern: &Pattern) -> std::collections::BTreeSet<&str> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut pending = vec![pattern];
+    // Invariant: `names` holds the heads of every node popped so far, and `pending` holds the
+    // nodes not yet popped whose parents were; each node of `pattern` is popped once.
+    while let Some(pattern) = pending.pop() {
+        if let Pattern::Application { symbol, .. }
+        | Pattern::AssociativeApplication { symbol, .. } = pattern
+        {
+            names.insert(symbol.name.as_str());
+        }
+        pending.extend(super::walk::children(pattern));
+    }
+    names
 }
 
 /// The symbols declared with the attribute `cell`, the attribute that declares a cell's symbol
@@ -534,7 +556,7 @@ pub struct CellCollectionParts<'a> {
     pub instances: Vec<Instance<'a>>,
 }
 
-impl CellCollectionParts<'_> {
+impl<'a> CellCollectionParts<'a> {
     /// Whether the sort passes the test: (a) holds, and (b) holds of some instance, whose first
     /// argument sort is the key `K` for `MAP.Map`.
     #[must_use]
@@ -544,6 +566,21 @@ impl CellCollectionParts<'_> {
                 .instances
                 .iter()
                 .any(|instance| instance.key_cell.unwrap_or(true))
+    }
+
+    /// The test's instance sort `C`, where the sort passes it ([`Self::passes`]): the argument
+    /// sort of the element symbol for `SET.Set`, its second argument sort for `MAP.Map`, which
+    /// is the result sort of every instance cell (b) reads there. `None` where the sort does not
+    /// pass.
+    #[must_use]
+    pub fn instance_sort(&self) -> Option<&'a Sort> {
+        if !self.passes() {
+            return None;
+        }
+        match self.element?.sentence {
+            Sentence::SymbolDeclaration { argument_sorts, .. } => argument_sorts.last(),
+            _ => None,
+        }
     }
 }
 
@@ -668,6 +705,17 @@ pub fn library_collection_sort<'a>(
 #[must_use]
 pub fn cell_collection_sort(definition: &Definition, name: &str) -> bool {
     cell_collection_parts(definition, name).is_some_and(|parts| parts.passes())
+}
+
+/// The instance sort `C` of the cell collection whose sort is declared as `name`
+/// ([`CellCollectionParts::instance_sort`]), where that sort passes [`cell_collection_sort`]'s
+/// test; `None` elsewhere.
+#[must_use]
+pub fn cell_collection_instance_sort<'a>(
+    definition: &'a Definition,
+    name: &str,
+) -> Option<&'a Sort> {
+    cell_collection_parts(definition, name)?.instance_sort()
 }
 
 fn symbol_name(sentence: &Sentence) -> Option<&str> {
