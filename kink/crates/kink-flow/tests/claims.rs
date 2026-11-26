@@ -177,15 +177,13 @@ fn a_function_left_in_an_answer_makes_it_different() {
     let entry = entry(&document, "b", "print", "out");
     assert_eq!(entry["verdict"], "different", "{document:#}");
     assert_eq!(
-        entry["difference"]["unevaluated"],
-        "unevaluated `_+Int_` in the implementation's answer",
+        entry["difference"]["unevaluated"], "unevaluated `_+Int_` in the implementation's answer",
         "{document:#}"
     );
     let pair = pair(&document, "print", "out");
     assert_eq!(pair[0], "does-not-hold", "{document:#}");
     assert_eq!(
-        pair[1]["unevaluated"],
-        "unevaluated `_+Int_` in the `agrees_with` answer",
+        pair[1]["unevaluated"], "unevaluated `_+Int_` in the `agrees_with` answer",
         "{document:#}"
     );
 }

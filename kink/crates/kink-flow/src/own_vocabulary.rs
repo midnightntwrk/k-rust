@@ -343,15 +343,12 @@ impl<'m> OwnVocabulary<'m> {
         legs: [&str; 2],
     ) -> Result<Reasons, String> {
         self.with_cells(|reader| {
-            let unevaluated = [left, right]
-                .into_iter()
-                .zip(legs)
-                .find_map(|(term, leg)| {
-                    reader
-                        .matcher
-                        .unevaluated(term)
-                        .map(|function| format!("unevaluated `{function}` in {leg}"))
-                });
+            let unevaluated = [left, right].into_iter().zip(legs).find_map(|(term, leg)| {
+                reader
+                    .matcher
+                    .unevaluated(term)
+                    .map(|function| format!("unevaluated `{function}` in {leg}"))
+            });
             if unevaluated.is_none()
                 && reader.matcher.canonical(left) == reader.matcher.canonical(right)
             {

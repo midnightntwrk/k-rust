@@ -789,10 +789,9 @@ impl EndMatcher {
         }
         let one = cells.iter().all(|(pattern, end)| {
             pattern.len() == end.len()
-                && pattern
-                    .iter()
-                    .zip(end.iter())
-                    .all(|(left, right)| self.searcher.canonical(left) == self.searcher.canonical(right))
+                && pattern.iter().zip(end.iter()).all(|(left, right)| {
+                    self.searcher.canonical(left) == self.searcher.canonical(right)
+                })
         });
         if one { Matched::Hit } else { Matched::No }
     }
@@ -888,7 +887,11 @@ impl EndMatcher {
                 let mut found = Vec::new();
                 collect_applications(end, symbol, &mut found);
                 match found.as_slice() {
-                    [one] if !one.iter().any(|term| holds_variable(term) || holds_top(term)) => {
+                    [one]
+                        if !one
+                            .iter()
+                            .any(|term| holds_variable(term) || holds_top(term)) =>
+                    {
                         Some((content, *one))
                     }
                     _ => None,

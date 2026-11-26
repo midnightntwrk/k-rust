@@ -375,7 +375,11 @@ fn the_collection_symbols_are_told_from_their_hooks() {
     ] {
         assert!(laws.constructs(name), "{name}");
     }
-    for name in ["Lbl'Unds'BareSet'Unds'", "Lbl'Unds'RangeMap'Unds'", "LblBareSetItem"] {
+    for name in [
+        "Lbl'Unds'BareSet'Unds'",
+        "Lbl'Unds'RangeMap'Unds'",
+        "LblBareSetItem",
+    ] {
         assert!(!laws.constructs(name), "{name}");
     }
     let unhooked = parse_definition(

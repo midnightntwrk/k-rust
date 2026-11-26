@@ -476,7 +476,10 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
             ),
             (
                 "unhooked.toml",
-                &case("1", "ends = [\"<k> I:Int </k> <steps> 0 </steps> requires odd(I)\", \"<k> odd(1) </k>\"]"),
+                &case(
+                    "1",
+                    "ends = [\"<k> I:Int </k> <steps> 0 </steps> requires odd(I)\", \"<k> odd(1) </k>\"]",
+                ),
             ),
         ],
     );
