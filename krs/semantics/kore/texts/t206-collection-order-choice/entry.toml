@@ -105,3 +105,9 @@ name = "rest"
 statement = "The text does not choose at any open point: in each interpretation choice of a collection with a member is one of its members, the same at every occurrence; Set2List, keys_list and values list in an order the interpretation gives; choice of an empty collection has a value or none; values lists a shared value once or once per key; and the text holds of these only what holds under every choice."
 answer = "choice(SetItem(1) SetItem(2)) is 1 or 2, the same at every occurrence; Set2List(SetItem(1) SetItem(2)) is ListItem(1) ListItem(2) or ListItem(2) ListItem(1); choice(.Set) and choice(.Map) are some KItem or nothing; values((1 |-> 5) (2 |-> 5)) is ListItem(5) or ListItem(5) ListItem(5). In each interpretation each is the one that interpretation gives; the text names none of them."
 consequence = "A consumer may rely only on what (1) and (2) of the reason state: membership, the stability of choice per collection, Set2List's set and its equality at equal sets. An order, a value at an empty collection or a count of a shared value it computes is one interpretation's, not the text's."
+
+[default]
+parameter = "collection-order-and-choice"
+reading = "empty-no-value"
+decided_by = "KCore"
+reason = "At kk:t206-collection-order-choice (4), choice of an empty Set or Map is open, the text stating neither a value nor that there is none, and empty-no-value chooses no KItem no sentence names; the order of Set2List, keys_list and values, the member choice gives at a collection of two or more ((3)), and the multiplicity of values ((5)) stay as rest leaves them, open in default mode; the default names a hypothesis and discharges nothing."

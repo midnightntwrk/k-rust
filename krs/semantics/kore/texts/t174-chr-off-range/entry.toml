@@ -45,3 +45,9 @@ name = "rest"
 statement = "The text does not choose: in each interpretation chrChar at a number that is no code point, and ordChar at a string that is not one code point, take some value or none (neither is total), and the text holds of them only what holds under every choice."
 answer = 'chrChar(1114112), chrChar(-1) and ordChar("ab") are what each interpretation gives: a string or an integer, or none.'
 consequence = "A consumer may compute chrChar only at a code point and ordChar only at one code point; elsewhere a value it computes is one interpretation's, not the text's."
+
+[default]
+parameter = "chr-ord-off-range"
+reading = "no-value"
+decided_by = "KCore"
+reason = "At kk:t174-chr-off-range, chrChar and ordChar are declared function and not total, and both a value and none are consistent with the text at a number that is no code point and at a string that is not one code point, so no-value chooses no string or integer no sentence names; the default names a hypothesis and discharges nothing."

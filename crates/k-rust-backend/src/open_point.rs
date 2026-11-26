@@ -278,6 +278,29 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t356-list-off-range",
         choice: Choice::Default("no-value"),
     },
+    Parameter {
+        name: "chr-ord-off-range",
+        entry: "kk:t174-chr-off-range",
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "collection-order-and-choice",
+        entry: "kk:t206-collection-order-choice",
+        choice: Choice::Default("empty-no-value"),
+    },
+    Parameter {
+        name: "mint-division-by-zero",
+        entry: "kk:t441-mint-division-by-zero",
+        choice: Choice::Policy {
+            name: "stated-value-else-none",
+            picks: &["modulus-dividend", "no-value"],
+        },
+    },
+    Parameter {
+        name: "float-format-nonpositive-field",
+        entry: "kk:t442-float-nonpositive-format-field",
+        choice: Choice::Default("no-value"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
