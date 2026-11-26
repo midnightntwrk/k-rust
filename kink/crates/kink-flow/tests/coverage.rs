@@ -1236,7 +1236,7 @@ mod kink_tier {
         assert_eq!(
             document["settings"],
             json!({"tiers": [1], "depth": 1, "mcdc": [], "max_obligations": 10,
-                   "invariants": [], "waived": [], "source": "manifest", "work_factor": 5})
+                   "invariants": [], "waivers": [], "source": "manifest", "work_factor": 5})
         );
         write(&manifest, &format!("[coverage]\nwidth = 1\n\n{text}"));
         let (document, status) = run(&manifest, false);

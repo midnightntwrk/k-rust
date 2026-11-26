@@ -4845,7 +4845,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
         assert_eq!(
             document["spec"]["detail"],
             "spec.mode: unknown key; the table takes `entry`, `main_module`, `syntax_module`, \
-             `include_dirs`, `md_selector`, `assume_joined`, `hook_modules`, `krs`, `gap`"
+             `include_dirs`, `md_selector`, `assume_joined`, `hook_modules`, `krs`"
         );
 
         for args in [

@@ -1036,7 +1036,7 @@ endmodule
         );
         let case = witness(&report);
         assert_eq!(case["comparable"], json!({"holds": true, "reasons": []}));
-        assert_eq!(case["subjects"][0]["halts"], json!(["trivial"]), "{case:#}");
+        assert_eq!(case["sides"][0]["halts"], json!(["trivial"]), "{case:#}");
         assert_eq!(row(&kink_results(&dir), "one")["class"], "comparable");
         // The program's result record, the one record of the flow's result cache.
         let records = fs::read_dir(dir.join("cache/results"))
@@ -1306,7 +1306,7 @@ endmodule
             json!({"holds": false, "reasons": ["end-not-data"]}),
             "{case:#}"
         );
-        assert_eq!(case["subjects"][0]["halts"], json!(["trivial"]), "{case:#}");
+        assert_eq!(case["sides"][0]["halts"], json!(["trivial"]), "{case:#}");
 
         let document = kink_results(&dir);
         assert_eq!(row(&document, "one")["class"], "unknown", "{document:#}");

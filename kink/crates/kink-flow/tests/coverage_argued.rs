@@ -531,7 +531,7 @@ mod kink_tier {
         assert_eq!(
             after["settings"]["waivers"][0],
             json!({"check": "obligation", "item": WAKE, "cites": [CITES],
-                   "reason": waived[0].1, "invariant": null})
+                   "reason": waived[0].1, "ticket": null, "invariant": null})
         );
         // The text names each waived item with its reason.
         let text = text(&after).unwrap();
@@ -2038,7 +2038,7 @@ mod kink_tier {
         assert_eq!(
             document["settings"]["waivers"][1],
             json!({"check": "obligation", "item": BUMP_HELD, "cites": [CITES],
-                   "reason": "no state has a above b", "invariant": "ordered"})
+                   "reason": "no state has a above b", "ticket": null, "invariant": "ordered"})
         );
         let summary = &document["summary"];
         assert_eq!(

@@ -45,7 +45,7 @@ The specification is admitted, and with it each `[[end]]`: its label resolves to
 
 Each case of `cases/*.toml` is a program whose id is its path (`[[program]] cases = "cases/*.toml"`).
 `check` runs nothing, so a case's expectation is `inconclusive` until `coverage` has run it.
-The parse negative is `rejected` at `inputs`/`parse`, as its entry states, so its expectation is `met`:
+The parse negative is `rejected` at `inputs`/`parse`, as its entry states, so its expectation `holds`:
 
 <!-- example: excerpt FLOW.toml -->
 ```toml
@@ -61,7 +61,7 @@ expect = { rejected = "parse" }
   {"id": "cases/short.toml", "outcome": "ok", "expectation": {"verdict": "inconclusive"}},
   {"id": "cases/slug.toml", "outcome": "ok", "expectation": {"verdict": "inconclusive"}},
   {"id": "malformed/missing-semicolon.vend", "outcome": "rejected", "stage": "inputs",
-   "reason": "parse", "expectation": {"verdict": "met"}}
+   "reason": "parse", "expectation": {"verdict": "holds"}}
 ]
 ```
 
@@ -167,7 +167,7 @@ reason = "shortfall"     # the refusal's reason, a function of the same configur
 ```
 
 `cases/exact.toml` ends with `<k>` empty, so `served` holds; `cases/short.toml` stops at `buy 2` with a credit of 1, so `unpaid` holds and `shortfall` gives `"short by 1"`; `cases/slug.toml` has one end of each class, one per run of the slug.
-Each case's `[expect] ends` is checked against its ends, and every one is `met`.
+Each case's `[expect] ends` is checked against its ends, and every one `holds`.
 The parse negative has no run, so its class is `rejected` and it has no ends.
 
 <!-- example: output /programs -->
@@ -175,22 +175,22 @@ The parse negative has no run, so its class is `rejected` and it has no ends.
 [
   {"id": "cases/exact.toml", "class": "comparable",
    "ends": [{"declared": "finished", "declared_by": "served", "head": {"text": ".K"}}],
-   "expectation": {"verdict": "met"}},
+   "expectation": {"verdict": "holds"}},
   {"id": "cases/short.toml", "class": "comparable",
    "ends": [{"declared": "refused", "declared_by": "unpaid", "head": {"text": "buy 2"},
              "reason_text": "\"short by 1\""}],
-   "expectation": {"verdict": "met"}},
+   "expectation": {"verdict": "holds"}},
   {"id": "cases/slug.toml", "class": "comparable",
    "ends": [{"declared": "finished", "declared_by": "served", "head": {"text": ".K"}},
             {"declared": "refused", "declared_by": "unpaid", "head": {"text": "buy 2"},
              "reason_text": "\"short by 2\""}],
-   "expectation": {"verdict": "met"}},
+   "expectation": {"verdict": "holds"}},
   {"id": "malformed/missing-semicolon.vend", "class": "rejected",
-   "expectation": {"verdict": "met"}}
+   "expectation": {"verdict": "holds"}}
 ]
 ```
 
-The slug's expectation lists two patterns; it is met because each of the run's two ends matches one of them (a list of patterns is a set of acceptable ends, [kink-flow's README](../../crates/kink-flow/README.md#expectations-of-a-k-flow)):
+The slug's expectation lists two patterns; it holds because each of the run's two ends matches one of them (a list of patterns is a set of acceptable ends, [kink-flow's README](../../crates/kink-flow/README.md#expectations-of-a-k-flow)):
 
 <!-- example: excerpt cases/slug.toml -->
 ```toml
@@ -202,7 +202,7 @@ ends = [
 ```
 
 A pattern is the content of a rule over the final configuration, and the cells it leaves out (`<credit>`, `<returned>` here) say nothing.
-Had an end matched neither pattern, the case's `expectation` would be `unmet` with the end and the patterns in `difference`, and `coverage` would exit 1.
+Had an end matched neither pattern, the case's `expectation` would be `does-not-hold` with the end and the patterns in `difference`, and `coverage` would exit 1.
 
 No obligation is open, and the five equations of `served`, `unpaid` and `shortfall` are no obligation (`declared_end`): an edit of one of them changes no comparison of two runs (the search compares configurations, and `session` classes both sides' ends by the specification's own functions), so no case could kill such an edit, and none is asked to cover them.
 
@@ -308,7 +308,7 @@ Row by row, from the edit and the cases:
 - `slug-always-returned` deletes the rule that keeps a slug, so `cases/slug.toml` has only its refused end. That case is the only one that runs a slug, and `session`'s domain leaves it out, so no case of that domain can tell the mutant apart (survived under `session`); `till` compares the sets of ends and sees one end where the specification has two (killed).
 - The grammar row is killed by the parse negative, direction `mutant-accepts`: the mutant's grammar parses `coin 2 buy 2` (as `coin 2 ; buy 2`), and the mutant's run alone of it (`killer_source` `alone`; the specification has no run of a text it does not parse) ends at an end where `served` holds, so the mutant accepts a text the specification rejects. A verdict decided by acceptance alone holds under every projection whose domain holds the case.
 
-The mutations that state `expect` are checked against these columns, and each claim is met (a claim the corpus did not bear out would fail `run`, exit 1):
+The mutations that state `expect` are checked against these columns, and each claim holds (a claim the corpus did not bear out would fail `run`, exit 1):
 
 <!-- example: excerpt MUTATIONS.toml -->
 ```toml
@@ -319,8 +319,8 @@ expect = { session = "survive", till = "kill" }
 
 <!-- example: output /expectations -->
 ```json
-{"met": ["buy-forgets-count", "refund-needs-credit", "buy-needs-surplus"],
- "unmet": [], "inconclusive": []}
+{"holds": ["buy-forgets-count", "refund-needs-credit", "buy-needs-surplus"],
+ "does-not-hold": [], "inconclusive": [], "unchecked": []}
 ```
 
 The counts per projection, and the matrix of the comparable cases (a case is the sole killer of a mutation no other case kills):
@@ -401,7 +401,7 @@ Two edits of `FLOW.toml` show what each declaration decides; the walkthrough's t
 
 Without `session`'s domain, `cases/slug.toml` is judged under `session` too.
 Its two runs end one accepted and one rejected, so the specification's acceptance of the session is not one answer, and no mutant's can be compared with it: the case is `unknown` under `session`, and so is every mutation it does not kill there.
-`buy-forgets-count`'s claim to survive under `session` is then not confirmed (exit 3, and a line on stderr):
+`buy-forgets-count`'s claim to survive under `session` is then `inconclusive` (exit 3, and a line on stderr):
 
 <!-- example: delete FLOW.toml -->
 ```toml
@@ -422,7 +422,7 @@ kink-flow run FLOW.toml MUTATIONS.toml --only buy-forgets-count
 <!-- example: output /mutations/0/expectation -->
 ```json
 {"verdict": "inconclusive",
- "projections": [{"name": "session", "verdict": "inconclusive"}, {"name": "till", "verdict": "met"}]}
+ "projections": [{"name": "session", "verdict": "inconclusive"}, {"name": "till", "verdict": "holds"}]}
 ```
 
 <!-- example: restore FLOW.toml -->

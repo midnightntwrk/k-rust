@@ -3097,7 +3097,7 @@ endmodule
             .iter()
             .find(|row| row["program"] == id.as_str())
             .unwrap_or_else(|| panic!("{answers:#}"));
-        assert_eq!(row["claim"], "confirmed", "{row:#}");
+        assert_eq!(row["claim"], "holds", "{row:#}");
     }
 
     /// Final review ux S6 (FZ-ENGINE-R4): `run-holes` has 10 assignments (X in 0..=9), none of
