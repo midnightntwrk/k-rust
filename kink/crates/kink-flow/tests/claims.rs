@@ -682,3 +682,347 @@ fn a_lock_records_and_checks_the_pairs() {
     let section = fs::read_to_string(&lock).unwrap();
     assert!(!section.contains("compare.pair"), "{section}");
 }
+
+/// `compare ARGS...` on `dir`'s flow of `head` and `implementations`.
+fn compare_flow(dir: &Path, head: &str, implementations: &str, args: &[&str]) -> (Value, u8) {
+    fs::write(dir.join("FLOW.toml"), format!("{head}{implementations}")).unwrap();
+    let args = args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+    let command = FlowCommand::parse("compare", CommandFiles::default(), &args).unwrap();
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    dispatch(manifest, command, FrontEnd::default()).expect("the command's thread does not panic")
+}
+
+/// `compare` on `dir`'s flow whose `[budget]` cuts the definition's run of `seen` (three steps)
+/// after its first, under an `[observe]` point the first passes: the definition has no end
+/// there, only a prefix (`comparable-prefix`), and no implementation here has a trace view.
+fn compare_cut(dir: &Path, implementations: &str) -> (Value, u8) {
+    let head = format!(
+        "{HEAD}[budget]\nmax_depth = 1\n\n[[observe.point]]\nname = \"added\"\nbefore = \
+         [\"CLAIMS.add\"]\nstutter = \"collapse\"\ncells = [\"seen\"]\n\n"
+    );
+    compare_flow(dir, &head, implementations, &[])
+}
+
+/// `dir`'s definition with two more programs the definition gives no end: `pow -1 ;`, a power at
+/// a negative exponent, at which a strict run stops (the open point `int-pow-negative`), and
+/// `spin ;`, which never ends, so the clock (500 ms, the work budget too large to bind first)
+/// stops it on every host. Each implementation here answers both as it answers `fail 4`; its own
+/// clock is the default's.
+fn no_end_head(dir: &Path) -> String {
+    let k = CLAIMS_K
+        .replace(
+            "| \"fail\" Int [symbol(fail)]",
+            "| \"fail\" Int [symbol(fail)]\n                | \"pow\" Int \";\" \
+             [symbol(pow)]\n                | \"spin\" \";\" [symbol(spin)]",
+        )
+        .replace(
+            "  rule [add]:",
+            "  rule [pow]: <k> pow I ; => .K ... </k> <out> _ => 2 ^Int I </out>\n  rule [spin]: \
+             <k> spin ; => spin ; ... </k>\n  rule [add]:",
+        );
+    fs::write(dir.join("claims.k"), k).unwrap();
+    format!(
+        "{HEAD}[[program]]\nid = \"pow\"\ntext = \"pow -1 ;\"\n\n[[program]]\nid = \
+         \"spin\"\ntext = \"spin ;\"\n\n[budget]\ntime_ms = 500\nmax_depth = 1000000000\n\
+         work_factor = 1000000000000\n\n"
+    )
+}
+
+/// The class of the definition's run of `program` in `document`.
+fn class<'d>(document: &'d Value, program: &str) -> &'d Value {
+    &document["programs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["id"] == program)
+        .unwrap_or_else(|| panic!("{program}: {document:#}"))["class"]
+}
+
+/// The row of `implementation` on `program`.
+#[track_caller]
+fn row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Value {
+    document["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|row| row["implementation"] == implementation && row["program"] == program)
+        .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"))
+}
+
+/// Every pair verdict of `program` under `view`, as `[implementation, agrees_with, verdict]`, in
+/// the document's order.
+fn pairs_of(document: &Value, program: &str, view: &str) -> Value {
+    document["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .filter(|pair| pair["program"] == program && pair["view"] == view)
+        .map(|pair| json!([pair["implementation"], pair["agrees_with"], pair["verdict"]]))
+        .collect()
+}
+
+/// M2a: `agrees_with` names several implementations as an array, so the pairs of N
+/// implementations each compared with each other are declared; a pair declared from both sides is
+/// one pair. A declaration of one name keeps the string it had in the document.
+///
+/// A pair reads no side of the definition, so it is compared where the definition's run has no
+/// end (here cut by `[budget]`): each implementation in a pair is asked there, its view rows stay
+/// the definition's `not-compared` as they were, and its answer is the pair's side. An
+/// implementation in no pair is not asked there, as before.
+#[test]
+fn pairs_of_several_implementations_are_compared_where_the_definition_has_no_end() {
+    let dir = scratch("pair-matrix");
+    let other = Answers {
+        seen: r#"{"end": "final", "cells": {"out": "6", "seen": "SetItem(1) SetItem(2)"}}"#,
+        ..RIGHT
+    };
+    let flow = format!(
+        "{}{}{}{}",
+        implementation(&dir, "a", RIGHT, "agrees_with = [\"b\", \"c\"]\n"),
+        implementation(&dir, "b", RIGHT, "agrees_with = [\"c\", \"a\"]\n"),
+        implementation(&dir, "c", other, ""),
+        implementation(&dir, "lone", RIGHT, ""),
+    );
+    let (document, _) = compare_cut(&dir, &flow);
+    assert_eq!(
+        class(&document, "seen"),
+        "comparable-prefix",
+        "{document:#}"
+    );
+    // The definition has no end on `seen`: every row's view says so, as the row of `lone`, in no
+    // pair, does.
+    let unpaired = entry(&document, "lone", "seen", "out");
+    assert_eq!(unpaired["verdict"], "not-compared", "{document:#}");
+    for name in ["a", "b", "c"] {
+        let out = entry(&document, name, "seen", "out");
+        assert_eq!(
+            json!([out["verdict"], out["reason"], out["detail"]]),
+            json!([unpaired["verdict"], unpaired["reason"], unpaired["detail"]]),
+            "{document:#}"
+        );
+    }
+    assert!(
+        row(&document, "a", "seen")["answer"].is_object(),
+        "{document:#}"
+    );
+    assert!(
+        row(&document, "c", "seen")["answer"].is_object(),
+        "{document:#}"
+    );
+    assert!(
+        row(&document, "lone", "seen")["answer"].is_null(),
+        "{document:#}"
+    );
+    assert!(
+        row(&document, "lone", "seen")["request_sha256"].is_null(),
+        "{document:#}"
+    );
+    // Three pairs, each once, compared on `seen` by the answers alone.
+    assert_eq!(
+        pairs_of(&document, "seen", "out"),
+        json!([
+            ["a", "b", "agree"],
+            ["a", "c", "disagree"],
+            ["b", "c", "disagree"]
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        pairs_of(&document, "seen", "accepts"),
+        json!([
+            ["a", "b", "agree"],
+            ["a", "c", "agree"],
+            ["b", "c", "agree"]
+        ]),
+        "{document:#}"
+    );
+    assert_eq!(
+        document["implementations"][0]["agrees_with"],
+        json!(["b", "c"])
+    );
+    let (one, _) = compare(
+        &dir,
+        &format!(
+            "{}{}",
+            implementation(&dir, "a", RIGHT, "agrees_with = \"b\"\n"),
+            implementation(&dir, "b", RIGHT, "")
+        ),
+        &[],
+    );
+    assert_eq!(one["implementations"][0]["agrees_with"], json!("b"));
+}
+
+/// M2a: where the definition has no end, a pair one of whose sides spends its own budget
+/// (`exhausted`) is `not-compared` (`no-answer`), never `agree`, and so is a pair both of whose
+/// sides do.
+#[test]
+fn a_pair_with_an_exhausted_side_is_not_compared_where_the_definition_has_no_end() {
+    let dir = scratch("pair-exhausted");
+    let exhausted = Answers {
+        seen: r#"{"end": "exhausted", "reason": "out of fuel"}"#,
+        ..RIGHT
+    };
+    for (first, second) in [(RIGHT, exhausted), (exhausted, exhausted)] {
+        let flow = format!(
+            "{}{}",
+            implementation(&dir, "a", first, "agrees_with = [\"b\"]\n"),
+            implementation(&dir, "b", second, "")
+        );
+        let (document, _) = compare_cut(&dir, &flow);
+        for view in ["accepts", "out"] {
+            assert_eq!(
+                pair(&document, "seen", view),
+                json!(["not-compared", null, "no-answer"]),
+                "{document:#}"
+            );
+        }
+        assert_eq!(
+            row(&document, "b", "seen")["failure"]["kind"],
+            "exhausted",
+            "{document:#}"
+        );
+        assert_eq!(
+            entry(&document, "b", "seen", "out")["verdict"],
+            "not-compared",
+            "{document:#}"
+        );
+    }
+}
+
+/// M2a: an array `agrees_with` names each implementation once, each another implementation of
+/// the flow, and at least one; each mistake refuses the manifest at the item.
+#[test]
+fn an_agrees_with_array_names_other_implementations_once() {
+    let dir = scratch("pair-array-errors");
+    let b = implementation(&dir, "b", RIGHT, "");
+    for (keys, expected) in [
+        (
+            "agrees_with = []\n",
+            "implementation[0].agrees_with: names no implementation",
+        ),
+        (
+            "agrees_with = [\"b\", \"b\"]\n",
+            "implementation[0].agrees_with[1]: `b` is named twice",
+        ),
+        (
+            "agrees_with = [\"b\", \"a\"]\n",
+            "implementation[0].agrees_with[1]: `a` is this implementation",
+        ),
+        (
+            "agrees_with = [\"b\", \"z\"]\n",
+            "implementation[0].agrees_with[1]: `z` is no implementation of the flow",
+        ),
+        (
+            "agrees_with = [\"b\", 3]\n",
+            "implementation[0].agrees_with[1]: expected a string",
+        ),
+    ] {
+        let flow = format!("{}{b}", implementation(&dir, "a", RIGHT, keys));
+        let error = refused(&dir, &flow);
+        assert!(error.starts_with(expected), "{error}");
+    }
+}
+
+/// M2a: a pair is compared where a strict run of the definition stops at an open point (`unknown`)
+/// and where the clock stops it (`timeout`), as where its bounds cut it. In the lock, a pair whose
+/// definition run the clock stopped keeps its recorded row, as that run's rows do, but where it
+/// now disagrees, which no host's definition run changes; a run asked only for a pair that fails
+/// gave the pair no answer, and keeps its record.
+#[test]
+fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
+    let dir = scratch("pair-no-end");
+    let lock = dir.join("kink.lock");
+    let lock_arg = lock.to_str().unwrap().to_owned();
+    let head = no_end_head(&dir);
+    let flow = |answers: Answers<'_>| {
+        format!(
+            "{}{}{}",
+            implementation(&dir, "a", RIGHT, "agrees_with = [\"b\"]\ntime_ms = 60000\n"),
+            implementation(&dir, "b", answers, "time_ms = 60000\n"),
+            implementation(&dir, "lone", RIGHT, "time_ms = 60000\n"),
+        )
+    };
+    let (document, _) = compare_flow(&dir, &head, &flow(RIGHT), &["--lock", &lock_arg]);
+    assert_eq!(
+        json!([class(&document, "pow"), class(&document, "spin")]),
+        json!(["unknown", "timeout"]),
+        "{document:#}"
+    );
+    for program in ["pow", "spin"] {
+        for name in ["a", "b"] {
+            assert!(
+                row(&document, name, program)["answer"].is_object(),
+                "{document:#}"
+            );
+            assert_eq!(
+                entry(&document, name, program, "out")["reason"],
+                "definition",
+                "{document:#}"
+            );
+        }
+        assert!(
+            row(&document, "lone", program)["answer"].is_null(),
+            "{document:#}"
+        );
+        for view in ["accepts", "out"] {
+            assert_eq!(
+                pairs_of(&document, program, view),
+                json!([["a", "b", "agree"]]),
+                "{document:#}"
+            );
+        }
+    }
+    assert_eq!(row(&document, "a", "spin")["clock_stopped"], "baseline");
+    let section = fs::read_to_string(&lock).unwrap();
+    assert!(
+        section.contains("program = \"spin\"\nview = \"accepts\"\nverdict = \"agree\"\n"),
+        "{section}"
+    );
+
+    // `b` fails wherever it answers as on `fail 4`: no pair has its answer, and the lock keeps
+    // every recorded pair row.
+    let broken = Answers {
+        fail: "not json",
+        ..RIGHT
+    };
+    let (failed, _) = compare_flow(
+        &dir,
+        &head,
+        &flow(broken),
+        &["--lock", &lock_arg, "--locked"],
+    );
+    assert_eq!(row(&failed, "b", "pow")["failure"]["kind"], "malformed");
+    assert_eq!(
+        pair(&failed, "pow", "accepts"),
+        json!(["not-compared", null, "no-answer"]),
+        "{failed:#}"
+    );
+    // Not confirmed either: the failed run decided nothing, so no recorded row moves.
+    assert_eq!(failed["lock"]["status"], "undecided", "{failed:#}");
+    assert_eq!(failed["lock"]["changes"], json!([]), "{failed:#}");
+    assert!(
+        failed["lock"]["pair_changes"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "{failed:#}"
+    );
+
+    // `b` now ends where `a` rejects: on `spin`, whose definition run the clock stopped, the
+    // pair's `disagree` replaces the record.
+    let ends = Answers {
+        fail: r#"{"end": "final", "cells": {"out": "0", "seen": ".Set"}}"#,
+        ..RIGHT
+    };
+    let (moved, status) =
+        compare_flow(&dir, &head, &flow(ends), &["--lock", &lock_arg, "--locked"]);
+    assert_eq!(status, EXIT_NO, "{moved:#}");
+    assert_eq!(moved["lock"]["status"], "stale", "{moved:#}");
+    let changed = moved["lock"]["pair_changes"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{moved:#}"))
+        .iter()
+        .filter(|change| change["program"] == "spin" && change["view"] == "accepts")
+        .map(|change| json!([change["recorded"]["verdict"], change["now"]["verdict"]]))
+        .collect::<Vec<_>>();
+    assert_eq!(changed, vec![json!(["agree", "disagree"])], "{moved:#}");
+}
