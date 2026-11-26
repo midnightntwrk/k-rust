@@ -4,6 +4,7 @@
 // library (this crate's Rust code has no test harness: it links against Node's symbols).
 #[path = "../../k-rust-wasm/src/campaign.rs"]
 mod campaign;
+pub mod direct_answer;
 mod expected_ends;
 pub mod fuzz;
 
