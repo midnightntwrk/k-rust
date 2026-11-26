@@ -99,3 +99,13 @@ private def rightAccepted (ps : List KoreAML.P) :=
 #guard_msgs in
 #eval (rightAccepted rightCover.premises, rightAccepted (rightCover.premises.filter
   (· != (KoreAML.Cons.noJunkItem "V" [.inj "I"]).pat)))
+
+#check singletonDist_entailed
+#print axioms singletonDist_entailed
+
+private def singletonDist := ConsDatum.singletonDist "A" "B" "wide" "narrow" "unit"
+
+/-- info: (true, false) -/
+#guard_msgs in
+#eval (accepts singletonDist singletonDist.premises, accepts singletonDist
+  (singletonDist.premises.filter (· != (KoreAML.Cons.noJunkItem "A" [.ctor ⟨"unit", [], "A"⟩]).pat)))

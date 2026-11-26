@@ -56,6 +56,7 @@ import KcoreSpec.Rename
 import KcoreSpec.FreeSequenceCheck
 import KcoreSpec.ConsInjectionPath
 import KcoreSpec.ConsOverlap
+import KcoreSpec.ConsUnaryOverload
 import KcoreSpec.ConsUncovered
 import KcoreSpec.ClosedEntail
 import KcoreSpec.CollEntail
@@ -587,6 +588,7 @@ inductive ConsDatum where
   | injUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | funUnc (N : String) (g : KoreAML.Gen) (covs : List (List String))
   | distUnc (N : String) (g g' : KoreAML.Gen) (ug ug' : Option (List (List String))) (swap : Bool)
+  | singletonDist (A B f g z : String)
   | rightOverlap (N A B : String) (lbs outer : List String)
   | overlap (N A B : String) (lbs branches : List String) (swap : Bool)
   | viaPath (A N : String) (via : List String) (goal : ConsDatum)
@@ -603,6 +605,8 @@ def ConsDatum.item : ConsDatum → KoreAML.Item
   | .injUnc N g covs => KoreAML.Cons.injUncItem N g covs
   | .funUnc N g covs => KoreAML.Cons.funUncItem N g covs
   | .distUnc N g g' ug ug' _ => KoreAML.Cons.distUncItem N g g' ug ug'
+  | .singletonDist A B f _ _ =>
+    KoreAML.Cons.distUncItem B (.ctor (ConsEntail.endoSig B f)) (.inj A) (some [[A]]) none
   | .rightOverlap N A B lbs _ => distLbItem N A B lbs
   | .overlap N A B lbs _ _ => distLbItem N A B lbs
   | .viaPath _ _ _ goal => goal.item
@@ -620,6 +624,7 @@ def ConsDatum.premises : ConsDatum → List KoreAML.P
   | .injUnc N g _ => ConsEntail.injPremises N g
   | .funUnc N g _ => ConsEntail.funPremises N g
   | .distUnc N g g' _ _ swap => ConsEntail.distPremises N g g' swap
+  | .singletonDist A B f g z => ConsEntail.singletonDistPremises A B f g z
   | .rightOverlap N A B lbs outer => ConsEntail.rightOverlapPremises N A B lbs outer
   | .overlap N A B lbs branches swap => ConsEntail.overlapPremises N A B lbs branches swap
   | .viaPath A N via goal =>
@@ -640,6 +645,7 @@ theorem ConsDatum.entailed {M : Type} [Inhabited M] {I : Interpretation KoreAML.
   | .injUnc _ _ covs, h => ConsEntail.injUnc_entailed hD covs h
   | .funUnc _ _ covs, h => ConsEntail.funUnc_entailed hD covs h
   | .distUnc _ _ _ ug ug' _, h => ConsEntail.distUnc_entailed hD ug ug' h
+  | .singletonDist .., h => ConsEntail.singletonDist_entailed hD h
   | .rightOverlap .., h => ConsEntail.rightOverlap_entailed hD h
   | .overlap .., h => ConsEntail.overlap_entailed hD h
   | .viaPath A N via goal, h => by
@@ -668,6 +674,13 @@ private def intermediateSorts (succ : NatMap (List Nat)) (dest : Srt) :
     if next.contains dest then some [] else next.findSome? fun b =>
       if visited.contains b then none
       else (intermediateSorts succ dest fuel b (b :: visited)).map (b :: ·)
+
+/-- Unary overloads whose argument and result are lifted along the same edge. -/
+private def endoOverloads (c : Semantics) : List (Srt × Srt × String × String) :=
+  c.ovls.flatMap fun o => (c.ovlOver o).filterMap fun k =>
+    if o.sig.args == [o.sig.result] && k.args == [k.result] && k.result != o.sig.result then
+      some (k.result, o.sig.result, c.symName o.sig.name, c.symName k.name)
+    else none
 
 /-- The generator data of `c`, as `consItemsK` enumerates its constructor items: per constructor
 sort, Fun, Inj and Dist (both orders) of its generators that are no open generator, then the
@@ -719,7 +732,10 @@ def consData (c : Semantics) : List ConsDatum :=
     | .fn N (.inj A) | .inj N (.inj A) | .dist N (.inj A) _ _ =>
       (paths.get? (A, N)).map fun via => ConsDatum.viaPath A N via d
     | _ => none
-  withPath ++ composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
+  let singletonDists := (endoOverloads c).flatMap fun (a, b, f, g) =>
+    (c.ctorSigs.filter fun k => k.result == a && k.args.isEmpty).map fun k =>
+      ConsDatum.singletonDist (n a) (n b) f g (c.symName k.name)
+  singletonDists ++ withPath ++ composed ++ perSort ++ coh ++ [.noJunkSeq, .boolClosed (n Srt.bool)] ++ colls
 
 /-- The data by their item's label, a lookup only: soundness reads none of it. -/
 abbrev ConsIndex := Std.HashMap String (List ConsDatum)
@@ -767,6 +783,11 @@ private def consCandidates (G : List (String × List KP)) (X : ConsIndex) (label
         match writtenCoverage? A s.pat with
         | some ds => [.overlap N A B lbs ds false, .overlap N A B lbs ds true]
         | none => (writtenCoverage? B s.pat).toList.map (.rightOverlap N A B lbs ·)
+    | d@(.singletonDist A B f g _) =>
+      let changed := G.any fun (key, _) => [Spec.ConvReading.overloadEqual.key,
+        Spec.ConvReading.overloadEqualCoveredOnly.key, Spec.ConvReading.overloadDistinct.key].contains key
+      if !changed && hasWritten G (ConsEntail.unaryOverloadPrem A B f g) &&
+          hasWritten G (ConsEntail.injPrem B (.ctor (ConsEntail.endoSig B f))) then [d] else []
     | d@(.injUnc N g _) => if hasWritten G (ConsEntail.injPrem N g) then [d] else []
     | d@(.funUnc N g _) => if hasWritten G (ConsEntail.funPrem N g) then [d] else []
     | d@(.distUnc N g g' _ _ swap) =>
