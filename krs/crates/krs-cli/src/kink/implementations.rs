@@ -32,10 +32,10 @@
 //!   cells, since kink-flow compares the words `stopped` and `final` itself. Where the definition
 //!   has several ends and they differ under the view from each other, one answer cannot be
 //!   compared with them by equality: `several-ends`.
-//! - The two answers of a pair (`agrees_with`) are compared under an end view both declare as
-//!   one answer is compared with the definition's end, each read as an end document, the view's
-//!   cells decided with the cells either side omits and the corpus's ends leave out
-//!   ([`Vocabulary::compare_answers`]).
+//! - The answers of two subjects of a check (`[[check]]`) are compared under their views of one
+//!   end projection as one answer is compared with the definition's end, each read as an end
+//!   document, the view's cells decided with the cells either side omits and the corpus's ends
+//!   leave out ([`Vocabulary::compare_answers`]).
 //! - A trace view (`channels`) compares no cell: it compares the implementation's record of the
 //!   corpus's `[observe]` channels with the definition's ([`super::traces`]). The request's
 //!   `observe` asks each channel in the declaration's own vocabulary
@@ -49,7 +49,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use k_rust::kore::ast::Pattern;
-use kink_flow::compare::{AnswerRefusals, AnswersQuestion, PAIR_DIFFERENCE_FORMAT};
+use kink_flow::compare::{ANSWERS_DIFFERENCE_FORMAT, AnswerRefusals, AnswersQuestion};
 use kink_flow::{
     Distance, EndsJudged, EndsQuestion, ImplementationSection, Judged, NotCompared, Program,
     Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion, ViewSection, Vocabulary,
@@ -85,8 +85,8 @@ pub(crate) struct KrsImplementations {
 /// One end view of one implementation, resolved once per command: its observation (a named
 /// projection's, or its own keys' for an inline view), its observer prepared (`None`: the
 /// definition), and what it compares given the cells the corpus's ends leave out and the cells
-/// left unstated (`omits`: the implementation's, or both sides' of a pair), decided once per such
-/// pair of sets ([`KrsImplementations::decided`]).
+/// left unstated (`omits`: the implementation's, or both sides' of two answers compared), decided
+/// once per such pair of sets ([`KrsImplementations::decided`]).
 struct ResolvedView {
     observation: Arc<Observation>,
     observer: Option<Arc<Observer>>,
@@ -261,7 +261,7 @@ fn overlap(left: &str, right: &str) -> bool {
 }
 
 /// What the end view `view`, observing `observation`, compares of answers that may omit the cells
-/// `omits` (an implementation's `omits`, or both sides' of a pair), its views bound in `observer`
+/// `omits` (an implementation's `omits`, or both sides' of two answers), its views bound in `observer`
 /// (else `semantics`) through `observers`, given the cells the corpus's ends leave out
 /// (`left_out`, by declared path): `Ok(Err(..))` when it is not compared (a compared cell omitted
 /// or left out, or no cell compared), `Err` when it is no comparison of the definition.
@@ -595,21 +595,19 @@ impl Vocabulary for KrsImplementations {
         true
     }
 
-    /// Two answers' cells under one end view both implementations declare alike, compared as
-    /// [`Self::compare`] compares an answer's cells with the definition's end: an end view is one
-    /// comparison of an end's cells (its compared cells, through its views, in its observer), and
-    /// the pair's second side is a second answer read by the reader of the first
+    /// Two answers' cells under the two implementations' views of one end projection, compared
+    /// as [`Self::compare`] compares an answer's cells with the definition's end: an end view is
+    /// one comparison of an end's cells (its compared cells, through its views, in its observer),
+    /// and the second side is a second answer read by the reader of the first
     /// ([`answer_end`]), so the comparison asks whether the two readings are one end under the
     /// view, whichever is called the first. What the view compares is decided as for one
     /// implementation's row ([`comparison`]), with the cells either answer may leave unstated
     /// (both `omits`) and the cells the corpus's ends leave out (`not_compared`). A compared cell
     /// either side omits is no cell both answers state. One the corpus's ends leave out is no
     /// part of what the corpus observes of an end, which is what the view is a view of: the two
-    /// rows of the view do not compare it, and the pair's verdict is read beside theirs (it is
-    /// `both-differ-from-definition` where it agrees and both differ from the definition), so it
-    /// answers the question they answer. Either way the view is `not-compared` there for the
-    /// reason it is for a row. The first difference is `kink-pair/1` at a cell
-    /// ([`pair_difference`]).
+    /// rows of the view do not compare it, so the two answers are compared on the question the
+    /// rows answer. Either way the view is `not-compared` there for the reason it is for a row.
+    /// The first difference is `kink-answers/1` at a cell ([`pair_difference`]).
     fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
         let AnswersQuestion {
             implementations,
@@ -814,7 +812,7 @@ impl Vocabulary for KrsImplementations {
     /// declared result type of that end's reason, and each reason is a value of the definition
     /// read at it. Where both are data (no function application and no opaque part,
     /// [`is_data`]) each is its own value, so they are one value exactly when they are equal:
-    /// equal reasons agree and others differ (`kink-pair/1` at `refused`, each side its canonical
+    /// equal reasons agree and others differ (`kink-answers/1` at `refused`, each side its canonical
     /// refusal). A reason that applies a function (`$call`) states a computation, whose value
     /// another spelling may state, and equality of the two terms does not decide it: undecided.
     fn judge_answer_refusals(
@@ -823,10 +821,10 @@ impl Vocabulary for KrsImplementations {
     ) -> Result<RefusalJudged, String> {
         let different = || {
             RefusalJudged::Different(json!({
-                "format": PAIR_DIFFERENCE_FORMAT,
+                "format": ANSWERS_DIFFERENCE_FORMAT,
                 "at": "refused",
-                "implementation": question.canonical[0],
-                "agrees_with": question.canonical[1],
+                "first": question.canonical[0],
+                "second": question.canonical[1],
             }))
         };
         self.inputs
@@ -993,8 +991,8 @@ fn is_data(values: &ValueIndex, value: &krs_exec::Value) -> bool {
     }
 }
 
-/// The first difference of a pair's two answers ([`PAIR_DIFFERENCE_FORMAT`]) from krs's first
-/// difference of their ends (`difference`, its sides the pair's first and second): `at = "cell"`,
+/// The first difference of two answers ([`ANSWERS_DIFFERENCE_FORMAT`]) from krs's first
+/// difference of their ends (`difference`, its sides the first and the second): `at = "cell"`,
 /// `cell` the differing cell (instances indexed or keyed), `path` the position inside it where
 /// the values first differ (the cell's path followed by the segments), and each side's value
 /// there as a difference shows a value (its canonical document, or K text where it has none),
@@ -1007,12 +1005,12 @@ fn pair_difference(difference: &Value) -> Result<Value, String> {
         ));
     };
     Ok(json!({
-        "format": PAIR_DIFFERENCE_FORMAT,
+        "format": ANSWERS_DIFFERENCE_FORMAT,
         "at": "cell",
         "cell": cell,
         "path": difference["path"],
-        "implementation": difference["left"]["value"],
-        "agrees_with": difference["right"]["value"],
+        "first": difference["left"]["value"],
+        "second": difference["right"]["value"],
     }))
 }
 

@@ -137,6 +137,7 @@ import KcoreSpec.ClosureCheck
 import KcoreSpec.TieCheck
 import KcoreSpec.ClosureEntail
 import KcoreSpec.ClosureMatch
+import KcoreSpec.LegacyTie
 import KcoreSpec.CollEntail
 import KcoreSpec.CollDistinct
 import KcoreSpec.CollDistinctSem
@@ -491,5 +492,6 @@ import KcoreSpec.FallbackGuard
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecSoundStep
 import KcoreSpec.ConsEntail
+import KcoreSpec.ConsFragment
 import KcoreSpec.Clean
 import KcoreSpec.KItemWritten

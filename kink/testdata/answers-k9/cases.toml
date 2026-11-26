@@ -1,0 +1,108 @@
+# The K9 answer-interface fixtures (README.md beside this file): which committed answers of the
+# native kore.k's reference leg are cut into goldens, and what each must decode to.
+#
+# This file is written by hand. The recut (README.md, "Recut") writes `cut.json` and one
+# `<case>.json` per case beside it and never touches this file. Add a case with a new [[case]]
+# table and recut; the test needs no change.
+
+# The flow whose committed records are read, relative to this directory: FLOW.toml, its
+# kink.lock and answers/ beside it, and kompiled.toml, whose `current` key the fixtures are pinned
+# to. Read only.
+flow = "../../../krs/semantics/kore/native/FLOW.toml"
+kompiled = "../../../krs/semantics/kore/native/kompiled.toml"
+implementation = "reference-k-kore-k"
+view = "answer"
+
+# The cell a /5 answer states the end in, and kore.k's Answer constructor each declared refused
+# end holds for (native/FLOW.toml [[end]], kore.k "declared ends"). The test checks this map
+# against each rejected case's case document, whose expected cell states the constructor.
+cell = "answer"
+
+[ends]
+answerRefused = "refused"
+answerUnsupported = "unsupported"
+
+# Each case: `program` is the program's id in the flow (relative to its corpus root, as kink.lock
+# names it), `constructor` the Answer constructor its record holds (for a rejected record, the one
+# its case document's expected cell applies). `run = true` also runs kore.k on the program on
+# k-rust's backend and requires the run's Answer term, canonicalized as the record's is, to be
+# byte for byte the golden's `cell_text` and `cell_kore` (README.md, "What the test checks").
+# KCore's K5 tests read the records of done-empty, done-one, done-int-negative, nomodel,
+# refused-dup-symbol and unsupported (cut.json names each record file).
+
+[[case]]
+name = "done-empty"
+program = "native/controls/c17-t07-start-empty/kore-k.toml"
+constructor = "done"
+pins = "the empty set of finals"
+
+# KCore's duplicate-finals record (KCore: two equal finals, which a K Set holds as one element).
+[[case]]
+name = "done-one"
+program = "native/controls/c23-bare-equals-value/kore-k.toml"
+constructor = "done"
+pins = "one constant final; two equal finals are one Set element"
+run = true
+
+[[case]]
+name = "done-nested"
+program = "native/controls/c25-t14-uninspected/kore-k.toml"
+constructor = "done"
+pins = "g(f(c)): nested kore'Patterns"
+
+[[case]]
+name = "done-dv"
+program = "native/controls/c29-h0-int-add/kore-k.toml"
+constructor = "done"
+pins = "an object \\dv and its KoreString token, quotes kept"
+run = true
+
+[[case]]
+name = "done-int-negative"
+program = "native/controls/c33-h0b-int-negative/kore-k.toml"
+constructor = "done"
+pins = "a negative Int literal at a sort of its own"
+
+[[case]]
+name = "open-one"
+program = "native/controls/c12-t03-false-ensures/kore-k.toml"
+constructor = "open"
+pins = "one full entry id"
+
+# The AC witness: the record states the two ids in the other order than its case document.
+[[case]]
+name = "open-two"
+program = "native/controls/c19-two-open-points/kore-k.toml"
+constructor = "open"
+pins = "two ids, the record's order against the case document's"
+run = true
+
+[[case]]
+name = "nomodel"
+program = "native/controls/c22-bare-equals-conflict/kore-k.toml"
+constructor = "nomodel"
+pins = "a full entry id"
+
+[[case]]
+name = "refused"
+program = "malformed/n24-import-after-sentence/kore-k.toml"
+constructor = "refused"
+pins = "answerRefused and an entry id"
+
+[[case]]
+name = "refused-dup-symbol"
+program = "malformed/n23-dup-symbol/kore-k.toml"
+constructor = "refused"
+pins = "answerRefused and another entry id"
+
+[[case]]
+name = "unsupported"
+program = "native/controls/c26-t14-inspected/kore-k.toml"
+constructor = "unsupported"
+pins = "answerUnsupported and a ticket"
+
+# A protocol-level answer: no record holds one, and it holds no K. The reason is the reference
+# adapter's own for a run that took every step of its depth (adapters/reference-k-kore-k.mts).
+[[protocol_case]]
+name = "exhausted"
+answer = { end = "exhausted", reason = "krun --depth 100000: the run took all 100000 steps" }

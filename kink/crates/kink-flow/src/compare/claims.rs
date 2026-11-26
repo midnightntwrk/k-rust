@@ -119,7 +119,7 @@ pub const CHECK_ROW: &str = "check";
 pub const PAIR_ROW: &str = "pair";
 
 /// A check row's verdicts, in the order a summary counts them.
-pub(super) const CHECK_VERDICTS: [&str; 4] = ["holds", "does-not-hold", "inconclusive", "waived"];
+pub const CHECK_VERDICTS: [&str; 4] = ["holds", "does-not-hold", "inconclusive", "waived"];
 
 /// The outcomes of a waiver, in the order a summary counts them.
 pub(super) const WAIVER_OUTCOMES: [&str; 3] = [
@@ -199,19 +199,25 @@ pub(super) fn selected_checks<'m>(
         .collect()
 }
 
+/// An implementation's view row for an answer against the definition's side
+/// ([`Specification::judge`]): the implementation (declaring that one view), the answer and its
+/// canonical `refused`.
+pub(super) type JudgeView<'a> =
+    dyn Fn(&ImplementationSection, &Stated, Option<&Value>) -> Result<Value, String> + 'a;
+
 /// The specification's side of one program, as a check reads it.
 pub(super) struct Specification<'a> {
     pub definition: &'a Definition,
     pub acceptance: &'a Acceptance,
     /// Whether the clock stopped the program's baseline run on this host.
     pub baseline_stopped: bool,
-    /// The program row's end summaries (`ends`: `halt`, and `declared`, `declared_by` and
-    /// `reason` where the definition declares ends, `crate::evidence`).
+    /// The program row's end summaries (`ends`: `halt`, and `declared`, `declared_by`, `reason`
+    /// and `reason_text` where the definition declares ends, `crate::evidence`).
     pub summaries: &'a [Value],
     /// An implementation's view row for an answer against the definition's side, as compare
     /// judges it: the view's own comparison, asked again for an answer cut to the common part.
     /// The implementation given declares that one view.
-    pub judge: &'a dyn Fn(&ImplementationSection, &Stated, Option<&Value>) -> Result<Value, String>,
+    pub judge: &'a JudgeView<'a>,
 }
 
 /// How a subject stands to a check's projection on one program.
@@ -347,8 +353,11 @@ fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
                 .as_str()
                 .filter(|_| summary["declared"] == "refused")
                 .map(str::to_owned);
-            let reason = Some(&summary["reason"])
-                .filter(|reason| !reason.is_null())
+            // A front end that reads the definition at its own level writes the reason as a
+            // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
+            let reason = [&summary["reason"], &summary["reason_text"]]
+                .into_iter()
+                .find(|reason| !reason.is_null())
                 .cloned();
             (end, reason)
         })
@@ -458,7 +467,8 @@ fn implementation_standing(
 struct CommonPart {
     end: bool,
     reason: bool,
-    /// The compared cells some accepting implementation omits, which no comparison reads.
+    /// Under a projection without `compare`, the cells some accepting implementation omits or
+    /// does not state while another states them, which no comparison reads.
     cells: Vec<String>,
 }
 
@@ -879,16 +889,39 @@ pub(super) fn program_checks(
                     .clone()
                     .all(|(_, reading)| reading.reason.is_some()),
             cells: if end_projection && projection.compare.is_none() {
-                answering
+                // A projection without `compare` compares the cells an answer states: a cell one
+                // accepting implementation omits, or states where another does not, is no part
+                // every accepting subject states.
+                let stated = answering
                     .iter()
                     .filter(|(_, reading)| reading.accepted())
                     .filter_map(|(index, _)| match subjects[*index] {
-                        Subject::Implementation(_, implementation, _) => {
-                            Some(implementation.omits.iter().cloned())
+                        Subject::Implementation(position, implementation, _) => {
+                            let cells = sides[position]
+                                .as_ref()
+                                .and_then(|(stated, _)| stated.cells.as_ref())
+                                .and_then(Value::as_object)
+                                .map(|cells| cells.keys().cloned().collect::<BTreeSet<_>>())
+                                .unwrap_or_default();
+                            Some((cells, implementation.omits.iter().cloned()))
                         }
                         Subject::Specification => None,
                     })
-                    .flatten()
+                    .collect::<Vec<_>>();
+                let every = stated
+                    .iter()
+                    .map(|(cells, _)| cells.clone())
+                    .reduce(|every, cells| &every & &cells)
+                    .unwrap_or_default();
+                stated
+                    .into_iter()
+                    .flat_map(|(cells, omits)| {
+                        cells
+                            .into_iter()
+                            .filter(|cell| !every.contains(cell))
+                            .chain(omits)
+                            .collect::<Vec<_>>()
+                    })
                     .collect::<BTreeSet<_>>()
                     .into_iter()
                     .collect()
@@ -1151,11 +1184,15 @@ fn specification_against(
         }
     } else if spec.accepted()
         && answer.accepted()
-        && common
-            .cells
-            .iter()
-            .any(|cell| !implementation.omits.contains(cell))
         && let Some(side) = side
+        && common.cells.iter().any(|cell| {
+            !implementation.omits.contains(cell)
+                && side
+                    .0
+                    .cells
+                    .as_ref()
+                    .is_some_and(|cells| cells.get(cell).is_some())
+        })
     {
         return again(side);
     }
@@ -1791,8 +1828,8 @@ mod tests {
     use k_rust::kore::ast::Pattern;
     use serde_json::{Value, json};
 
-    /// A front end with only what every front end has: the comparisons of two answers are its
-    /// defaults, as the krs front end's are.
+    /// A front end with only what every front end has: it overrides none of the comparisons of
+    /// two answers, so each is the trait's default.
     struct Defaults;
 
     impl Vocabulary for Defaults {
@@ -2114,6 +2151,299 @@ mod tests {
                 "{verdict} {reason:?} {outcome:?} {required}"
             );
         }
+    }
+
+    /// A front end whose refusal comparison says two reasons differ, every other comparison
+    /// left to the defaults.
+    struct Refusals;
+
+    impl Vocabulary for Refusals {
+        fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+            Ok(())
+        }
+        fn start(&self, _: &Pattern) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn inputs(&self, _: &Program, _: &mut dyn InputFiles) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+            unreachable!()
+        }
+        fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+            unreachable!()
+        }
+        fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+            unreachable!()
+        }
+        fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+            unreachable!()
+        }
+        fn judge_answer_refusals(
+            &self,
+            question: &crate::compare::AnswerRefusals<'_>,
+        ) -> Result<crate::compare::RefusalJudged, String> {
+            let [first, second] = question.canonical;
+            Ok(if first == second {
+                crate::compare::RefusalJudged::Agree
+            } else {
+                crate::compare::RefusalJudged::Different(json!({"at": "refused"}))
+            })
+        }
+    }
+
+    /// The rows of the check `c` (`subjects = "all"`, the acceptance projection) on one program
+    /// the definition refuses at the end `e` with the reason 1, against `a` and `b`, each of
+    /// whose acceptance views found it `equal`, and who refuse with `reasons` (`None`: no
+    /// reason), compared by `vocabulary`; `judged` collects what the view's comparison is asked
+    /// again for.
+    fn checked(
+        vocabulary: &dyn Vocabulary,
+        reasons: [Option<Value>; 2],
+        judged: &std::cell::RefCell<Vec<Value>>,
+    ) -> Result<Vec<Value>, String> {
+        let implementation = |name: &str| {
+            format!(
+                "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
+                 \"inputs\"\nviews = [{{ projection = \"accepts\" }}]\n"
+            )
+        };
+        let manifest = crate::manifest::FlowManifest::decode(
+            &format!(
+                "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[program]]\nid = \
+                 \"p\"\ntext = \"x\"\n\n[[projection]]\nname = \"accepts\"\nkind = \
+                 \"accepts\"\n\n{}{}[[check]]\nname = \"c\"\nprojection = \"accepts\"\nsubjects \
+                 = \"all\"\n",
+                implementation("a"),
+                implementation("b"),
+            ),
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let selected = manifest.implementations.iter().collect::<Vec<_>>();
+        let checks = manifest.checks.iter().collect::<Vec<_>>();
+        let rows = ["a", "b"]
+            .map(|name| {
+                json!({"implementation": name, "program": "p", "failure": null,
+                       "views": [{"view": "accepts", "verdict": "equal"}]})
+            })
+            .to_vec();
+        let sides = reasons
+            .map(|reason| {
+                let mut refused = json!({"end": "e"});
+                if let Some(reason) = reason {
+                    refused["reason"] = reason;
+                }
+                let mut canonical = refused.clone();
+                if canonical.get("reason").is_none() {
+                    canonical["reason"] = Value::Null;
+                }
+                let (stated, _) = rejected(refused);
+                Some((stated, Some(canonical)))
+            })
+            .to_vec();
+        let definition = crate::compare::Definition::Ends {
+            ends: std::collections::BTreeSet::new(),
+            words: std::collections::BTreeSet::new(),
+            refused: true,
+        };
+        let summaries =
+            [json!({"halt": "own", "declared": "refused", "declared_by": "e", "reason": 1})];
+        let judge = |_: &ImplementationSection, stated: &Stated, _: Option<&Value>| {
+            judged.borrow_mut().push(stated.value());
+            Ok(json!({"view": "accepts", "verdict": "equal"}))
+        };
+        let specification = super::Specification {
+            definition: &definition,
+            acceptance: &crate::compare::Acceptance::Rejected,
+            baseline_stopped: false,
+            summaries: &summaries,
+            judge: &judge,
+        };
+        super::program_checks(
+            &manifest,
+            vocabulary,
+            &checks,
+            &selected,
+            &manifest.programs[0],
+            &rows,
+            &sides,
+            &specification,
+            &[],
+            true,
+        )
+    }
+
+    /// Where the front end's comparisons contradict transitivity (the specification agrees with
+    /// `a` and with `b`, by their views, and `a` and `b` differ), no determination stands on them:
+    /// the command is refused, naming the check, the program and the class.
+    #[test]
+    fn comparisons_that_contradict_transitivity_refuse_the_command() {
+        let judged = std::cell::RefCell::new(Vec::new());
+        let error = checked(&Refusals, [Some(json!(1)), Some(json!(2))], &judged).unwrap_err();
+        assert_eq!(
+            error,
+            "check `c`, program `p`: the front end's comparison is no equality: `a` and `b` \
+             differ, while the comparisons that agree put them in one class (`specification`, \
+             `a`, `b`)"
+        );
+    }
+
+    /// A reason one rejecting subject does not state is compared by no comparison of the row:
+    /// `a` and `b` are compared on their refused end alone, the specification against `a` by
+    /// `a`'s view asked again for `a`'s refusal without its reason, and the row says what it left
+    /// out (`unstated`).
+    #[test]
+    fn a_reason_one_subject_does_not_state_is_compared_by_none() {
+        let judged = std::cell::RefCell::new(Vec::new());
+        let rows = checked(&Refusals, [Some(json!(2)), None], &judged).unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row["verdict"], "holds", "{row:#}");
+        assert_eq!(row["unstated"], json!(["reason"]), "{row:#}");
+        assert_eq!(
+            row["classes"][0]["subjects"],
+            json!(["specification", "a", "b"]),
+            "{row:#}"
+        );
+        assert_eq!(
+            judged.borrow().as_slice(),
+            [json!({"end": "rejected", "reason": null, "message": null,
+                    "refused": {"end": "e"}})],
+            "{row:#}"
+        );
+    }
+
+    /// A front end that compares two answers' cells as whole documents: equal only where the
+    /// cells it is given are one object, so a cell one side states and the other does not is a
+    /// difference unless the common part cut it from both.
+    struct WholeCells;
+
+    impl Vocabulary for WholeCells {
+        fn check(&self, _: &ImplementationSection) -> Result<(), String> {
+            Ok(())
+        }
+        fn start(&self, _: &Pattern) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn inputs(&self, _: &Program, _: &mut dyn InputFiles) -> Result<Value, String> {
+            unreachable!()
+        }
+        fn read_answer(&self, _: &ImplementationSection, _: &Value) -> Result<(), String> {
+            unreachable!()
+        }
+        fn compare(&self, _: &Question<'_>) -> Result<Judged, String> {
+            unreachable!()
+        }
+        fn observe_request(&self, _: &[String]) -> Result<Vec<Value>, String> {
+            unreachable!()
+        }
+        fn judge_trace(&self, _: &TraceQuestion<'_>) -> Result<TraceAnswer, String> {
+            unreachable!()
+        }
+        fn compares_answer_cells(&self) -> bool {
+            true
+        }
+        fn compare_answers(
+            &self,
+            question: &crate::compare::AnswersQuestion<'_>,
+        ) -> Result<Judged, String> {
+            let [first, second] = question.cells;
+            let compared_cells = first.as_object().map_or(0, serde_json::Map::len);
+            Ok(if first == second {
+                Judged::Equal {
+                    omitted: Vec::new(),
+                    compared_cells,
+                }
+            } else {
+                Judged::Different {
+                    difference: json!({"at": "cells"}),
+                    omitted: Vec::new(),
+                    distance: crate::compare::Distance {
+                        differing_cells: 1,
+                        compared_cells,
+                    },
+                }
+            })
+        }
+    }
+
+    /// Under a projection without `compare`, whose comparison reads the cells an answer states,
+    /// a cell some accepting subject does not state is compared by none: `a`, `b` and `c` agree
+    /// on `out`, and `b` states no `seen` while `a` and `c` state two others, so the row holds
+    /// with `seen` unstated, by a front end that would tell any two of them apart on whole cells.
+    #[test]
+    fn a_cell_one_answer_does_not_state_is_compared_by_none() {
+        let implementation = |name: &str| {
+            format!(
+                "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
+                 \"inputs\"\nviews = [{{ projection = \"cells\" }}]\n"
+            )
+        };
+        let manifest = crate::manifest::FlowManifest::decode(
+            &format!(
+                "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n[[program]]\nid = \
+                 \"p\"\ntext = \"x\"\n\n[[projection]]\nname = \"cells\"\n\n{}{}{}[[check]]\nname \
+                 = \"c\"\nprojection = \"cells\"\nsubjects = [\"a\", \"b\", \"c\"]\n",
+                implementation("a"),
+                implementation("b"),
+                implementation("c"),
+            ),
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let selected = manifest.implementations.iter().collect::<Vec<_>>();
+        let checks = manifest.checks.iter().collect::<Vec<_>>();
+        let rows = ["a", "b", "c"]
+            .map(|name| {
+                json!({"implementation": name, "program": "p", "failure": null, "views": []})
+            })
+            .to_vec();
+        let sides = [
+            json!({"out": "3", "seen": ".Set"}),
+            json!({"out": "3"}),
+            json!({"out": "3", "seen": "SetItem(9)"}),
+        ]
+        .map(|cells| Some(ended(cells)))
+        .to_vec();
+        let definition = crate::compare::Definition::Ends {
+            ends: std::collections::BTreeSet::new(),
+            words: std::collections::BTreeSet::new(),
+            refused: false,
+        };
+        let judge = |_: &ImplementationSection,
+                     _: &Stated,
+                     _: Option<&Value>|
+         -> Result<Value, String> { unreachable!("no specification subject") };
+        let specification = super::Specification {
+            definition: &definition,
+            acceptance: &crate::compare::Acceptance::Accepted,
+            baseline_stopped: false,
+            summaries: &[],
+            judge: &judge,
+        };
+        let rows = super::program_checks(
+            &manifest,
+            &WholeCells,
+            &checks,
+            &selected,
+            &manifest.programs[0],
+            &rows,
+            &sides,
+            &specification,
+            &[],
+            true,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row["verdict"], "holds", "{row:#}");
+        assert_eq!(row["unstated"], json!(["seen"]), "{row:#}");
+        assert_eq!(
+            row["classes"][0]["subjects"],
+            json!(["a", "b", "c"]),
+            "{row:#}"
+        );
     }
 
     /// A waiver is matched against the subjects that answered: waived where the two classes are

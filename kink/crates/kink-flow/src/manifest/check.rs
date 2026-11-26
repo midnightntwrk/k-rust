@@ -119,16 +119,6 @@ impl CheckSection {
     }
 }
 
-/// The keys a `[[check]]` takes.
-const KEYS: &[&str] = &[
-    "name",
-    "projection",
-    "subjects",
-    "relation",
-    "required",
-    "reason",
-];
-
 /// The names a check of the flow may not take: the checks a waiver names by that word
 /// (`builtin`, decoded first so that a waiver's `check` names one check), and every check
 /// kink-flow's documents answer (`reference/checks.toml`), so that no later built-in waiver check
@@ -191,7 +181,18 @@ fn check(
     implementations: &[ImplementationSection],
     builtin: &[&str],
 ) -> Result<CheckSection, ManifestError> {
-    known_keys(entry, prefix, KEYS)?;
+    known_keys(
+        entry,
+        prefix,
+        &[
+            "name",
+            "projection",
+            "subjects",
+            "relation",
+            "required",
+            "reason",
+        ],
+    )?;
     let name_key = join(prefix, "name");
     let name = match entry.get("name") {
         None => return Err(missing(&name_key)),

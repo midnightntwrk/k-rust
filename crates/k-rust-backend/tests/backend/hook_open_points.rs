@@ -482,9 +482,9 @@ fn a_negative_power_is_the_point_int_pow_negative() {
 
 /// kk:t208-int-powmod-negative's instances: at a negative exponent and a modulus that is not 0,
 /// the open point int-powmod-negative, whose policy picks as int-pow-negative's at the same base
-/// and exponent: `1 ^%Int -3 5 = 1`, and `2 ^%Int -1 5` has no value. (The entry's
-/// `(-1) ^%Int -3 5 = -1` is the t-division remainder; k-rust's remainder there is Euclidean,
-/// 4, a separate question this test does not settle.) A zero modulus is no point.
+/// and exponent: `1 ^%Int -3 5 = 1` and `(-1) ^%Int -3 5 = -1`, the t-division remainder of the
+/// power (krs/semantics/kore/texts/t208-int-powmod-negative/entry.toml:34, kk:t203-int-powmod),
+/// and `2 ^%Int -1 5` has no value. A zero modulus is no point.
 #[test]
 fn a_negative_power_modulo_is_the_point_int_powmod_negative() {
     let point = OpenPoint::INT_POWMOD_NEGATIVE;
@@ -494,6 +494,13 @@ fn a_negative_power_modulo_is_the_point_int_powmod_negative() {
         point,
         "integer-power",
         Pick::Value(int(1)),
+    );
+    assert_reads(
+        "doneI",
+        &powmod(-1, -3, 5),
+        point,
+        "integer-power",
+        Pick::Value(int(-1)),
     );
     assert_reads("doneI", &powmod(2, -1, 5), point, "no-value", Pick::NoValue);
     let definition = definition(&go("go{}()", "doneI", &powmod(2, -1, 0)));
@@ -2572,7 +2579,7 @@ fn a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode() {
 /// one pick, `integer-power`.
 #[test]
 fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
-    for (base, power, remainder) in [(1, 1, 1), (-1, -1, 4)] {
+    for (base, power, remainder) in [(1, 1, 1), (-1, -1, -1)] {
         let definition = definition(&go(
             "go{}()",
             "doneII",

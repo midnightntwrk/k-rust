@@ -15,12 +15,13 @@
 "implementation.difference" = "is `[[waiver]]` with `check = \"view\"`, `implementation`, `program`, `view`, `cites` and `reason`"
 "coverage.argued" = "is `[[waiver]]` with `check = \"obligation\"`, `item`, `invariant`, `cites` and `reason` (was `argument`)"
 "spec.gap" = "is `[[waiver]]` with `check = \"expectation\"`, `program`, `reaches` (the expectation keys), `cites` and `reason`"
+"implementation.agrees_with" = "is `[[check]]`: name the specification and the implementations that compute one function in `subjects`, and the projection they are compared under in `projection`; a split is a finding unless the check says `required = false` with a `reason`; an expected split is `[[waiver]]` with `check` (the check's name), `program`, `apart`, `cites` and `reason`"
 
 [[table]]
 file = "FLOW.toml"
 path = ""
 meaning = "A flow: the specification, its corpus, how its programs run and are observed, what is checked of them."
-keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "end", "patterns", "mutations", "waiver", "citations"]
+keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "check", "end", "patterns", "mutations", "waiver", "citations"]
 refused_at = "zz_unknown"
 probe = '''
 zz_unknown = 1
@@ -33,7 +34,7 @@ main_module = "CALC"
 file = "FLOW.toml"
 path = "waiver[]"
 meaning = "A waiver: a recorded, reasoned acceptance of one determination of `check` that does not hold, with what it cites; each check takes its own keys."
-keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "mutation", "cites", "reason", "ticket"]
+keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "mutation", "apart", "cites", "reason", "ticket"]
 refused_at = "waiver[0].zz_unknown"
 probe = '''
 [spec]
@@ -272,8 +273,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "end[]"
-meaning = "A declared end: its class and the function that recognises it, and for a refusal its reason."
-keys = ["class", "function", "reason"]
+meaning = "A declared end: its class and the function that recognises it, and for a refusal its reason and whether it says the definition gives the program no value yet."
+keys = ["class", "function", "reason", "incomplete"]
 refused_at = "end[0].zz_unknown"
 probe = '''
 [spec]
@@ -286,14 +287,28 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[]"
-meaning = "An implementation subject: its command, inputs, identity and views, and the implementations it claims to agree with."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views", "agrees_with"]
+meaning = "An implementation subject: its command, inputs, identity and views."
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "views"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]
 entry = "calc.k"
 main_module = "CALC"
 [[implementation]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "check[]"
+meaning = "A check between subjects: the specification and implementations compared with each other under one projection, by a relation, each case giving one partition of them."
+keys = ["name", "projection", "subjects", "relation", "required", "reason"]
+refused_at = "check[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[check]]
 zz_unknown = 1
 '''
 
