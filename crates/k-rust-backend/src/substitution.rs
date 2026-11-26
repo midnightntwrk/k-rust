@@ -605,7 +605,8 @@ mod tests {
         let value = Term::raw_domain_value(sort(), "value");
         let constraint = integer_equality(var("X"), value.clone());
 
-        let (substitution, remaining) = extract_substitution(&[constraint.clone()], &booleans());
+        let (substitution, remaining) =
+            extract_substitution(std::slice::from_ref(&constraint), &booleans());
 
         assert_eq!(substitution, Substitution::from([(variable("X"), value)]));
         assert!(remaining.is_empty());

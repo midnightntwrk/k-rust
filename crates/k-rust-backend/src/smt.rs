@@ -2826,7 +2826,16 @@ fn collect_binders(predicate: &Predicate, sorts: &mut Vec<Sort>) {
             collect_binders(left, sorts);
             collect_binders(right, sorts);
         }
-        _ => {}
+        // These bind no variable; their terms are walked by `visit_terms`.
+        Predicate::True
+        | Predicate::False
+        | Predicate::Term(_)
+        | Predicate::Equals(..)
+        | Predicate::Ceil(_)
+        | Predicate::Floor(_)
+        | Predicate::In(..)
+        | Predicate::Absent(_)
+        | Predicate::Defined(_) => {}
     }
 }
 
