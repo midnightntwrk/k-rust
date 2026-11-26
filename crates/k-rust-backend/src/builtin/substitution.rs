@@ -147,8 +147,8 @@ impl KVarSorts {
             // Every symbol declared constructor, whatever its role: an equation head or a macro
             // declared constructor may keep its application, arguments included, in a value, so
             // counting it keeps `kvar_free` an under-approximation.
-            let builds_values = symbol.attributes.symbol_type == SymbolType::Constructor
-                || symbol.attributes.collection.is_some();
+            let builds_values =
+                symbol.attributes.is_constructed() || symbol.attributes.collection.is_some();
             if !builds_values || symbol.is(WellKnownSymbol::Inj) || symbol.argument_sorts.is_empty()
             {
                 continue;
@@ -1386,7 +1386,9 @@ mod tests {
 
     fn function(name: &str, argument: Sort, result: Sort) -> Arc<Symbol> {
         let mut symbol = Symbol::constructor(name, vec![argument], result);
-        symbol.attributes.symbol_type = SymbolType::Function(crate::term::FunctionType::Total);
+        symbol
+            .attributes
+            .set_symbol_type(SymbolType::Function(crate::term::FunctionType::Total));
         Arc::new(symbol)
     }
 

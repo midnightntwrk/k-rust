@@ -66,7 +66,7 @@ fn function() -> Arc<Symbol> {
         result_sort: sort(),
         attributes: {
             let mut attributes = SymbolAttributes::constructor().with_declared_function(true);
-            attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+            attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
             attributes
         },
     })
@@ -113,7 +113,9 @@ fn list_update_pattern(index: Term, value: Term, hooked: bool) -> Term {
     let mut symbol = (*function()).clone();
     symbol.argument_sorts = vec![Sort::simple("ListSort"), index.sort(), sort()];
     symbol.result_sort = Sort::simple("ListSort");
-    symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+    symbol
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Partial));
     symbol.attributes.hook = hooked.then(|| "LIST.update".into());
     Term::application(
         Arc::new(symbol),
@@ -1075,7 +1077,9 @@ fn defers_sort_aligned_injection_pairs_for_a_supersort_pattern_function() {
     let sup = Sort::simple("SortSup");
     let top = Sort::simple("SortTop");
     let mut function = Symbol::constructor("f", vec![sub], sup);
-    function.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    function
+        .attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Total));
     function.attributes.has_evaluators = true;
     let pattern_child = Term::application(Arc::new(function), Vec::new(), vec![var("X", sub)]);
     let subject_child = domain_value(sub, "a");
@@ -2098,7 +2102,8 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
     ));
     let successor = Arc::new(Symbol::constructor("succ", vec![key_sort], key_sort));
     let mut g = Symbol::constructor("g", vec![key_sort], key_sort);
-    g.attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+    g.attributes
+        .set_symbol_type(SymbolType::Function(FunctionType::Total));
     let g = Arc::new(g);
     let x = variable("X", key_sort);
     let one = domain_value(Sort::simple("MapValue"), "1");

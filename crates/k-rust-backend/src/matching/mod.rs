@@ -1302,7 +1302,7 @@ impl SubjectNormalForms<'_> {
                         self.instance_normal.insert(argument.clone(), subterm);
                     }
                 }
-                HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {}
+                HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => {}
             },
             TermKind::Injection { term, .. } => {
                 self.instance_normal.insert(term.clone(), subterm);
@@ -1861,7 +1861,7 @@ impl<'a> Matcher<'a> {
 
         // A lower production would replace this root with one whose arguments can
         // be compared. An uninterpreted application supplies no such decomposition.
-        if symbol.attributes.head_role() == HeadRole::Uninterpreted {
+        if matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain) {
             return OverloadLowering::Indeterminate;
         }
 
@@ -1990,8 +1990,8 @@ impl<'a> Matcher<'a> {
         }
         // Lifting to a common free head must not give an uninterpreted application
         // argument bindings that its own role forbids.
-        if pattern_symbol.attributes.head_role() == HeadRole::Uninterpreted
-            || subject_symbol.attributes.head_role() == HeadRole::Uninterpreted
+        if matches!(pattern_symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
+            || matches!(subject_symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
         {
             return None;
         }
@@ -3459,7 +3459,7 @@ fn is_function(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+            if symbol.attributes.is_computed()
     )
 }
 
@@ -3570,7 +3570,7 @@ mod tests {
     /// `is_constructor` of the transcribed commit.
     fn head_is_constructor(flags: Flags, term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| match flags {
-            Flags::Declared => symbol.attributes.symbol_type == SymbolType::Constructor,
+            Flags::Declared => symbol.attributes.is_constructed(),
             Flags::Roles => symbol.attributes.head_role() == HeadRole::FreeConstructor,
         })
     }
@@ -3580,7 +3580,7 @@ mod tests {
         matches!(
             term.kind(),
             TermKind::Application { symbol, .. }
-                if matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+                if symbol.attributes.is_computed()
         )
     }
 
@@ -3620,8 +3620,7 @@ mod tests {
                 | TermKind::Set { .. }
         ) || symbol(term).is_some_and(|symbol| match flags {
             Flags::Declared => {
-                symbol.attributes.symbol_type == SymbolType::Constructor
-                    || symbol.attributes.macro_or_alias
+                symbol.attributes.is_constructed() || symbol.attributes.macro_or_alias
             }
             Flags::Roles => matches!(
                 symbol.attributes.head_role(),
@@ -3865,15 +3864,13 @@ mod tests {
     fn changed_role(term: &Term) -> bool {
         symbol(term).is_some_and(|symbol| {
             let declared = symbol.attributes.declaration();
-            symbol.attributes.head_role() == HeadRole::Uninterpreted
+            matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
                 || declared.macro_or_alias
-                || (declared.anywhere
-                    && !declared.declared_function
-                    && declared.symbol_type == SymbolType::Constructor)
+                || (declared.anywhere && !declared.declared_function && declared.symbol_type == SymbolType::Constructor)
                 || (declared.anywhere
                     && declared.declared_function
                     && declared.injective
-                    && matches!(declared.symbol_type, SymbolType::Function(_)))
+                    && declared.is_computed())
         })
     }
 
@@ -3945,7 +3942,7 @@ mod tests {
                     let arm = policy_arm(mode, &pattern, &subject, fixed, &overloaded);
                     let uninterpreted = |term: &Term| {
                         symbol(term).is_some_and(|symbol| {
-                            symbol.attributes.head_role() == HeadRole::Uninterpreted
+                            matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain)
                         })
                     };
                     let reading = if uninterpreted(&pattern) || uninterpreted(&subject) {

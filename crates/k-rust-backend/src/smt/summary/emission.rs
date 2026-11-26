@@ -122,7 +122,7 @@ fn calls<'a>(
                         }
                         if symbol.attributes.hook.is_none()
                             && symbol.attributes.smt.is_none()
-                            && matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
+                            && symbol.attributes.is_computed()
                         {
                             candidates.push(term);
                         }

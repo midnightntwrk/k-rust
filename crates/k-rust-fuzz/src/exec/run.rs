@@ -1684,9 +1684,7 @@ fn partial_application(definition: &BackendDefinition, term: &Term) -> Option<St
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial)
-                && !application_owes_nothing(definition, term)
-            {
+            if symbol.attributes.owes_definedness() && !application_owes_nothing(definition, term) {
                 let name: &str = &symbol.name;
                 return Some(
                     k_rust::kast::identifier::decode_label(name)

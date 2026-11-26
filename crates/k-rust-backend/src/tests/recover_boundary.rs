@@ -271,13 +271,11 @@ impl Closure {
                     TermKind::Application {
                         symbol, arguments, ..
                     } => {
-                        matches!(
-                            symbol.attributes.symbol_type,
-                            SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                        ) && arguments.iter().all(|argument| {
-                            let argument = self.add(argument);
-                            defined_classes.contains(&self.find(argument))
-                        })
+                        !symbol.attributes.owes_definedness()
+                            && arguments.iter().all(|argument| {
+                                let argument = self.add(argument);
+                                defined_classes.contains(&self.find(argument))
+                            })
                     }
                     TermKind::Injection { term, .. } => {
                         let inner = self.add(term);

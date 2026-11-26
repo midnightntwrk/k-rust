@@ -601,9 +601,7 @@ impl BackendDefinition {
                 continue;
             }
             // H2: an irreducible application is an element.
-            if attributes.symbol_type == SymbolType::Function(FunctionType::Partial)
-                && !self.is_value_production(name)
-            {
+            if attributes.owes_definedness() && !self.is_value_production(name) {
                 continue;
             }
             // H3: no lemma or ceil equation is offered at the index (the ceil equations as the
@@ -674,7 +672,7 @@ impl BackendDefinition {
                     }
                     HeadRole::EquationHead
                     | HeadRole::Function { .. }
-                    | HeadRole::Uninterpreted
+                    | HeadRole::Uninterpreted | HeadRole::Plain
                     | HeadRole::Residual => return false,
                 },
                 TermKind::Map { entries, rest, .. } => {

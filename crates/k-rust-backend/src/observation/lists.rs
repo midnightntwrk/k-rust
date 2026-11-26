@@ -94,8 +94,7 @@ impl Operations {
                     && (!matches!(
                         symbol.attributes.hook.as_deref(),
                         Some("LIST.get" | "LIST.range")
-                    ) || symbol.attributes.symbol_type
-                        == SymbolType::Function(FunctionType::Partial))
+                    ) || symbol.attributes.owes_definedness())
                     && (symbol.sort_variables.is_empty()
                         || symbol.attributes.hook.as_deref() == Some("KEQUAL.ite"))
                     && matches!(
@@ -190,7 +189,7 @@ impl Operations {
         let TermKind::Application { symbol, .. } = term.kind() else {
             unreachable!();
         };
-        (symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)).then_some(term)
+        (symbol.attributes.is_total_function()).then_some(term)
     }
 
     fn scalar(
@@ -204,7 +203,7 @@ impl Operations {
         let TermKind::Application { symbol, .. } = term.kind() else {
             unreachable!();
         };
-        (symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+        (symbol.attributes.is_total_function()
             && matches!(&symbol.attributes.smt, Some(SmtType::Hook(SExpr::Atom(op))) if op == operator)).then_some(term)
     }
 

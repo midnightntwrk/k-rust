@@ -295,7 +295,7 @@ fn same_values(left: &ArgumentSort, right: &ArgumentSort) -> bool {
 /// Whether `symbol` may head a generated data value (see the module documentation).
 fn admissible(symbol: &Symbol) -> bool {
     let attributes = &symbol.attributes;
-    attributes.symbol_type == SymbolType::Constructor
+    attributes.is_constructed()
         && matches!(
             attributes.head_role(),
             HeadRole::FreeConstructor | HeadRole::EquationHead

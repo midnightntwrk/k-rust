@@ -3150,7 +3150,7 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
         }
         TermKind::Variable(_) => CellIndex::Anything,
         TermKind::Application { symbol, .. }
-            if symbol.attributes.head_role() == HeadRole::Uninterpreted =>
+            if matches!(symbol.attributes.head_role(), HeadRole::Uninterpreted | HeadRole::Plain) =>
         {
             CellIndex::Anything
         }
@@ -4658,9 +4658,7 @@ fn computed_attributes<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Compute
     for term in terms {
         term.visit_symbols(&mut |symbol| {
             result.contains_ac_symbols |= !symbol.attributes.algebraic_axioms().is_empty();
-            if symbol.attributes.symbol_type
-                == crate::term::SymbolType::Function(crate::term::FunctionType::Partial)
-            {
+            if symbol.attributes.owes_definedness() {
                 result.undefined_symbols.insert(symbol.name.clone());
             }
         });

@@ -268,7 +268,7 @@ pub(super) fn taintable(symbol: &Symbol) -> bool {
     match symbol.attributes.head_role() {
         HeadRole::FreeConstructor => false,
         HeadRole::EquationHead => true,
-        HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Residual => {
+        HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain | HeadRole::Residual => {
             symbol.attributes.hook.is_none()
         }
     }
@@ -502,8 +502,7 @@ fn revision_two_reading(definition: &BackendDefinition, symbol: &Symbol) -> OnNe
             injective: true,
             ..
         }
-    ) && symbol.attributes.symbol_type
-        == SymbolType::Function(FunctionType::Total)
+    ) && symbol.attributes.is_total_function()
         && symbol.attributes.hook.is_none()
         && !definition
             .sorts()

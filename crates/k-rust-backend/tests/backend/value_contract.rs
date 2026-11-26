@@ -1419,10 +1419,7 @@ fn holds_a_claimed_head(term: &k_rust_backend::term::Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            !matches!(symbol.attributes.symbol_type, SymbolType::Constructor)
-                || arguments.iter().any(holds_a_claimed_head)
-        }
+        } => !symbol.attributes.is_constructed() || arguments.iter().any(holds_a_claimed_head),
         TermKind::Injection { term, .. } => holds_a_claimed_head(term),
         TermKind::List { heads, .. } => heads.iter().any(holds_a_claimed_head),
         TermKind::Set { elements, .. } => elements.iter().any(holds_a_claimed_head),

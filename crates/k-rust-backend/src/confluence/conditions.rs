@@ -758,10 +758,8 @@ fn membership_defined(
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            matches!(
-                symbol.attributes.symbol_type,
-                SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-            ) && symbol.attributes.collection.is_none()
+            !symbol.attributes.owes_definedness()
+                && symbol.attributes.collection.is_none()
                 && arguments
                     .iter()
                     .all(|argument| membership_defined(memberships, facts, items, argument))
@@ -949,10 +947,8 @@ impl Definedness {
                         self.nonzero.contains(divisor) && arguments_defined()
                     }
                     _ => {
-                        matches!(
-                            symbol.attributes.symbol_type,
-                            SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                        ) && symbol.attributes.collection.is_none()
+                        !symbol.attributes.owes_definedness()
+                            && symbol.attributes.collection.is_none()
                             && arguments_defined()
                     }
                 }

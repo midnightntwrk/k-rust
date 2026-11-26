@@ -933,7 +933,7 @@ fn verify_function_head(
     }
     if symbols
         .get(symbol.name.as_str())
-        .is_some_and(|symbol| symbol.attributes.symbol_type == SymbolType::Constructor)
+        .is_some_and(|symbol| symbol.attributes.is_constructed())
     {
         return Err(DefinitionError::Verification(
             ctx.error("Expected function symbol, but found constructor symbol:"),

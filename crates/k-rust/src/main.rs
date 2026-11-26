@@ -6369,7 +6369,7 @@ mod tests {
     fn test_function(arguments: Vec<Term>) -> Term {
         let sort = BackendSort::simple("SortGeneratedTopCell");
         let mut attributes = SymbolAttributes::constructor();
-        attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         Term::application(
             std::sync::Arc::new(Symbol {
                 name: "LbltestFunction".into(),
@@ -6534,7 +6534,7 @@ mod tests {
         let sort = BackendSort::simple("SortBool");
         let variable = Variable::new("Var'Unds'Gen0", sort);
         let mut attributes = SymbolAttributes::constructor();
-        attributes.symbol_type = SymbolType::Function(FunctionType::Total);
+        attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
         let function = Term::application(
             std::sync::Arc::new(Symbol {
                 name: "LbltestFunction".into(),

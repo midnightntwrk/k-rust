@@ -467,7 +467,7 @@ impl Join<'_, '_> {
             TermKind::Application { symbol, .. } => match symbol.attributes.head_role() {
                 HeadRole::FreeConstructor => None,
                 HeadRole::EquationHead => (!self.settled_application(term)).then(|| path.clone()),
-                HeadRole::Function { .. } | HeadRole::Residual | HeadRole::Uninterpreted => {
+                HeadRole::Function { .. } | HeadRole::Residual | HeadRole::Uninterpreted | HeadRole::Plain => {
                     Some(path.clone())
                 }
             },
@@ -501,7 +501,7 @@ impl Join<'_, '_> {
                     arguments.iter().all(|argument| self.is_settled(argument))
                 }
                 HeadRole::EquationHead => self.settled_application(term),
-                HeadRole::Function { .. } | HeadRole::Residual | HeadRole::Uninterpreted => false,
+                HeadRole::Function { .. } | HeadRole::Residual | HeadRole::Uninterpreted | HeadRole::Plain => false,
             },
         }
     }
@@ -758,7 +758,7 @@ impl Join<'_, '_> {
                 symbol, arguments, ..
             } => {
                 let total = symbol.attributes.head_role() == HeadRole::FreeConstructor
-                    || symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total);
+                    || symbol.attributes.is_total_function();
                 total
                     && arguments
                         .iter()
@@ -803,7 +803,7 @@ impl Join<'_, '_> {
                         }
                     }
                 }
-                HeadRole::FreeConstructor | HeadRole::Residual | HeadRole::Uninterpreted => {}
+                HeadRole::FreeConstructor | HeadRole::Residual | HeadRole::Uninterpreted | HeadRole::Plain => {}
             }
         }
         false
@@ -846,7 +846,7 @@ impl Join<'_, '_> {
             let splittable = match symbol.attributes.head_role() {
                 HeadRole::EquationHead => true,
                 HeadRole::Function { .. } => symbol.attributes.hook.is_none(),
-                HeadRole::FreeConstructor | HeadRole::Residual | HeadRole::Uninterpreted => false,
+                HeadRole::FreeConstructor | HeadRole::Residual | HeadRole::Uninterpreted | HeadRole::Plain => false,
             };
             if !splittable || !arguments.iter().all(|argument| self.is_settled(argument)) {
                 continue;

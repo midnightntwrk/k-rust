@@ -96,8 +96,9 @@ use crate::{
     smt::{SExpr, SmtType},
     term::{
         AlgebraicAxioms, CollectionMetadata, CollectionSymbols, DomainKind, FunctionType, HeadRole,
-        ListDefinition, MapDefinition, Name, SetSortKind, Sort, SortNode, Sorts, Symbol,
-        SymbolAttributes, SymbolDeclaration, SymbolType, Term, TermKind, Variable, VariableKind,
+        ListDefinition, MapDefinition, Name, SetSortKind, Sort, SortNode, Sorts, StatedSymbolFacts,
+        Symbol, SymbolAttributes, SymbolDeclaration, SymbolType, Term, TermKind, Variable,
+        VariableKind,
         domain::{TextRejection, validate_text},
         names::{HookName, variable_name_problems},
         sort_name,
@@ -654,12 +655,7 @@ fn denotes_one_element(term: &Term) -> bool {
         TermKind::Injection { term, .. } => denotes_one_element(term),
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            matches!(
-                symbol.attributes.symbol_type,
-                SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-            ) && arguments.iter().all(denotes_one_element)
-        }
+        } => !symbol.attributes.owes_definedness() && arguments.iter().all(denotes_one_element),
         _ => false,
     }
 }
@@ -1638,10 +1634,10 @@ pub enum DefinitionError {
         /// and imports.
         sentence: Box<SentenceKey>,
     },
-    /// A symbol declared with none of the attributes that give the backend its kind (a
-    /// constructor or a function): valid KORE the backend does not execute (ticket
-    /// `backend-plain-symbol`), not a text without meaning.
-    InvalidSymbolType(String),
+    /// A plain symbol (no constructor, function or anywhere role) that carries `hook{}(..)`: a
+    /// hook evaluates a computed symbol, so the backend does not run this one (ticket
+    /// `hooked-symbol-without-function-role`). Valid KORE, not a text without meaning.
+    HookedSymbolWithoutFunctionRole(String),
     /// The text breaks a condition of `kore-syntax.md`'s validity
     /// (`k_rust_kore::kore::validity`): it names no theory, so it is refused before anything is
     /// read from it.
@@ -1911,9 +1907,9 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "Unlicensed injection from {source} to {target} in axiom {axiom}"
             ),
-            Self::InvalidSymbolType(symbol) => write!(
+            Self::HookedSymbolWithoutFunctionRole(symbol) => write!(
                 formatter,
-                "unsupported: symbol '{symbol}' is declared with neither `constructor` nor `function` (nor `functional` or `sortInjection`; `total`, alone or beside `anywhere`, gives it no role), and the backend executes no such symbol (ticket backend-plain-symbol); the text is valid KORE, which this backend does not run"
+                "unsupported: symbol '{symbol}' carries a hook but neither `function` nor `anywhere`, and the backend runs the hook of a computed symbol only (ticket hooked-symbol-without-function-role); the text is valid KORE, which this backend does not run"
             ),
             Self::Invalid(violation) => {
                 write!(
@@ -2931,8 +2927,8 @@ impl BackendDefinition {
         };
         let loaded = match loaded {
             Ok(loaded) => invalid().map_or(Ok(loaded), Err),
-            Err(DefinitionError::InvalidSymbolType(symbol)) => {
-                Err(invalid().unwrap_or(DefinitionError::InvalidSymbolType(symbol)))
+            Err(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)) => {
+                Err(invalid().unwrap_or(DefinitionError::HookedSymbolWithoutFunctionRole(symbol)))
             }
             Err(error) => Err(error),
         };
@@ -3076,6 +3072,16 @@ impl BackendDefinition {
             }
         }
 
+        // The facts the written sentences state, each read by its form: every symbol holds its
+        // own, and the sentences read as facts are classified as nothing else.
+        let (stated_facts, stated_sentences) = k_rust_kore::kore::stated_facts::stated_facts_of(
+            &k_rust_kore::kore::errata::Declarations::indexed(definition),
+            ordered.iter().copied(),
+        );
+        let stated_sentences = stated_sentences
+            .into_iter()
+            .map(|(module, index)| (Name::from(module), index))
+            .collect::<BTreeSet<SentenceKey>>();
         let mut symbols = BTreeMap::new();
         for module in ordered {
             for sentence in &module.sentences {
@@ -3110,7 +3116,17 @@ impl BackendDefinition {
                     .get(symbol.name.as_str())
                     .copied()
                     .unwrap_or_default();
-                let attributes = symbol_attributes(symbol.name.as_str(), attributes, facts)?;
+                let name = symbol.name.as_str();
+                let stated = StatedSymbolFacts::new(
+                    stated_facts.one_value(name),
+                    stated_facts.one_way(name),
+                    stated_facts
+                        .apart_from(name)
+                        .into_iter()
+                        .map(Name::from)
+                        .collect(),
+                );
+                let attributes = symbol_attributes(name, attributes, facts, stated)?;
                 validate_binder_attribute(&attributes, &argument_sorts, &sorts)?;
                 let internal = Arc::new(Symbol {
                     name: symbol.name.as_str().into(),
@@ -3150,6 +3166,7 @@ impl BackendDefinition {
                 sorts,
                 symbols,
                 aliases,
+                &stated_sentences,
                 deepest,
                 hooks,
             )
@@ -3170,6 +3187,7 @@ impl BackendDefinition {
         sorts: BTreeMap<Name, SortInfo>,
         symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
+        stated_sentences: &BTreeSet<SentenceKey>,
         deepest: usize,
         hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
@@ -3265,6 +3283,10 @@ impl BackendDefinition {
             axioms
                 .iter()
                 .zip(axiom_sentences)
+                // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is
+                // a law of the theory the symbols' attributes hold, and no rule: it is
+                // classified as nothing else, whatever attributes it carries.
+                .filter(|(_, sentence)| !stated_sentences.contains(sentence))
                 .filter_map(|(axiom, sentence)| {
                     classify_axiom(
                         axiom.module.clone(),
@@ -3472,8 +3494,7 @@ impl BackendDefinition {
                             && matches!(
                                 rule.lhs.kind(),
                                 TermKind::Application { symbol, .. }
-                                    if symbol.attributes.symbol_type
-                                        == SymbolType::Function(FunctionType::Total)
+                                    if symbol.attributes.is_total_function()
                             );
                     let theory = match kind {
                         RuleKind::Function => &mut result.function_theory,
@@ -4681,13 +4702,7 @@ fn inhabited_sorts(definition: &BackendDefinition) -> BTreeSet<ClosedSort> {
     let builders = definition
         .symbols
         .values()
-        .filter(|symbol| {
-            symbol.sort_variables.is_empty()
-                && matches!(
-                    symbol.attributes.symbol_type,
-                    SymbolType::Constructor | SymbolType::Function(FunctionType::Total)
-                )
-        })
+        .filter(|symbol| symbol.sort_variables.is_empty() && !symbol.attributes.owes_definedness())
         .filter_map(|symbol| {
             let result = ClosedSort::new(symbol.result_sort).ok()?;
             let arguments = symbol
@@ -4974,6 +4989,7 @@ fn symbol_attributes(
     symbol_name: &str,
     attributes: &kore::Attributes,
     axiom_facts: AlgebraicAxioms,
+    stated: StatedSymbolFacts,
 ) -> Result<SymbolAttributes, DefinitionError> {
     let constructor =
         attributes.has(KoreAttribute::Constructor) || attributes.has(KoreAttribute::SortInjection);
@@ -4986,32 +5002,36 @@ fn symbol_attributes(
     let total = attributes.has(KoreAttribute::Functional)
         || (function && attributes.has(KoreAttribute::Total));
     // `anywhere{}()` on a symbol states no fact of it: no upper bound on its values, and no one
-    // value. Beside `total{}()` without `function{}()` the declaration therefore means exactly
-    // what `total{}()` alone means, and the symbol gets total alone's role (plain, refused
-    // until the plain role lands), not a computed partial one. Without `total{}()`, an
-    // `anywhere{}()` symbol is still given the computed partial role below; reading it as plain
-    // too waits for the plain role.
-    let anywhere_counts = attributes.has(KoreAttribute::Anywhere)
-        && !(attributes.has(KoreAttribute::Total) && !function);
-    let evaluated_by_equations = anywhere_counts
-        || [
-            KoreAttribute::Macro,
-            KoreAttribute::MacroRec,
-            KoreAttribute::Alias,
-            KoreAttribute::AliasRec,
-        ]
-        .into_iter()
-        .any(|key| attributes.has(key));
+    // value. It makes the symbol computed (its anywhere rules are equations of it,
+    // `SymbolAttributes::is_computed`) but gives it no type: with no other role attribute the
+    // symbol is plain, as with `total{}()` alone or `injective{}()` alone.
+    let evaluated_by_preprocessing = [
+        KoreAttribute::Macro,
+        KoreAttribute::MacroRec,
+        KoreAttribute::Alias,
+        KoreAttribute::AliasRec,
+    ]
+    .into_iter()
+    .any(|key| attributes.has(key));
     let symbol_type = if constructor {
         SymbolType::Constructor
     } else if total {
         SymbolType::Function(FunctionType::Total)
-    } else if function || evaluated_by_equations {
+    } else if function || evaluated_by_preprocessing {
         // A symbol evaluated by its equations without a totality claim is partial:
         // its applications carry definedness obligations.
         SymbolType::Function(FunctionType::Partial)
     } else {
-        return Err(DefinitionError::InvalidSymbolType(symbol_name.to_owned()));
+        // A relation: its applications have a value, one value or a root apart from another
+        // only where a written sentence says so (`stated`). A hook evaluates a computed
+        // symbol, and a plain one is computed only by anywhere rules; the backend runs no hook
+        // of a symbol that is neither.
+        if attributes.has(KoreAttribute::Hook) && !attributes.has(KoreAttribute::Anywhere) {
+            return Err(DefinitionError::HookedSymbolWithoutFunctionRole(
+                symbol_name.to_owned(),
+            ));
+        }
+        SymbolType::Plain
     };
     let mut algebraic = axiom_facts;
     for (attribute, fact) in [
@@ -5074,6 +5094,7 @@ fn symbol_attributes(
         // Both are decided once every sort is known (`attach_collection_metadata`).
         collection: None,
         result_collection: None,
+        stated,
     }
     .into())
 }

@@ -81,6 +81,8 @@ mod set_aside_equations;
 mod simplify;
 #[path = "backend/smt_unknowns.rs"]
 mod smt_unknowns;
+#[path = "backend/stated_symbol_facts.rs"]
+mod stated_symbol_facts;
 #[path = "backend/structural_distinctness.rs"]
 mod structural_distinctness;
 #[path = "backend/stuck_instances.rs"]

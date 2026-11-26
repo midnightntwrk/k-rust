@@ -979,7 +979,7 @@ fn evaluate_declared_agrees_with_the_entry() {
                 panic!("{pattern} is no application");
             };
             let hook = symbol.attributes.hook.as_deref().unwrap();
-            let total = symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Total);
+            let total = symbol.attributes.is_total_function();
             for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
                 let entry =
                     with_evaluation(mode, || evaluate_in_definition(&application, &definition))

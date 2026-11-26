@@ -59,17 +59,21 @@ endmodule []
 }
 
 /// A symbol with neither `constructor` nor `function` in a valid text is valid KORE the backend
-/// does not execute: refused as unsupported, naming the symbol and the ticket.
+/// loads, as a plain symbol. The contrast differs only in a hook: a plain symbol carrying a hook
+/// is refused as unsupported, naming the symbol and the ticket.
 #[test]
-fn a_plain_symbol_of_a_valid_text_is_refused_as_unsupported() {
+fn a_plain_symbol_of_a_valid_text_loads_and_a_hooked_one_is_unsupported() {
     let text = "[] module M sort SortA{} [] symbol plain{}() : SortA{} [] endmodule []";
-    let Err(error @ DefinitionError::InvalidSymbolType(_)) = load(text, "M") else {
-        panic!("the plain symbol is refused");
+    let loaded = load(text, "M").expect("the plain symbol loads");
+    assert!(loaded.symbols()["plain"].attributes.is_plain());
+    let hooked = r#"[] module M sort SortA{} [] hooked-symbol plain{}() : SortA{} [hook{}("INT.abs")] endmodule []"#;
+    let Err(error @ DefinitionError::HookedSymbolWithoutFunctionRole(_)) = load(hooked, "M") else {
+        panic!("the hooked plain symbol is refused");
     };
     let message = error.to_string();
     assert!(
         message.starts_with("unsupported: symbol 'plain'")
-            && message.contains("backend-plain-symbol"),
+            && message.contains("hooked-symbol-without-function-role"),
         "{message}"
     );
 }

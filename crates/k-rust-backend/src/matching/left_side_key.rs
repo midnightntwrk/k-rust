@@ -105,7 +105,10 @@ impl LeftSideKey {
         else {
             return Self::default();
         };
-        if !compares_arguments(symbol.attributes.head_role(), symbol.attributes.symbol_type) {
+        if !compares_arguments(
+            symbol.attributes.head_role(),
+            symbol.attributes.is_computed(),
+        ) {
             return Self::default();
         }
         let arguments = arguments
@@ -157,14 +160,16 @@ impl LeftSideKey {
 /// Whether a left-hand side rooted at a symbol with this role matches a subject application of
 /// the symbol only argument by argument (fact 1 of the module documentation).
 #[deny(clippy::wildcard_enum_match_arm)]
-fn compares_arguments(role: HeadRole, symbol_type: SymbolType) -> bool {
+fn compares_arguments(role: HeadRole, computed: bool) -> bool {
     match role {
         HeadRole::FreeConstructor => true,
         HeadRole::Function {
             refutable_arguments,
             ..
-        } => refutable_arguments && matches!(symbol_type, SymbolType::Function(_)),
-        HeadRole::EquationHead | HeadRole::Residual | HeadRole::Uninterpreted => false,
+        } => refutable_arguments && computed,
+        HeadRole::EquationHead | HeadRole::Residual | HeadRole::Uninterpreted | HeadRole::Plain => {
+            false
+        }
     }
 }
 

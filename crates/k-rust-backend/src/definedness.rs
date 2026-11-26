@@ -202,7 +202,7 @@ pub fn application_owes_nothing(definition: &BackendDefinition, term: &Term) -> 
     let TermKind::Application { symbol, .. } = term.kind() else {
         return true;
     };
-    symbol.attributes.symbol_type != SymbolType::Function(FunctionType::Partial)
+    !symbol.attributes.owes_definedness()
         || crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
             crate::open_point::reading_free(|| {
                 crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
@@ -633,7 +633,7 @@ fn ceil_term_node<'a>(
         TermKind::Application {
             symbol, arguments, ..
         } => {
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial) {
+            if symbol.attributes.owes_definedness() {
                 before.extend(
                     apply_ceil_equation(definition, term)
                         .unwrap_or_else(|| vec![Predicate::Ceil(term.clone())]),
@@ -1244,7 +1244,7 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     let at_least = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
             && candidate.attributes.hook.as_deref() == Some("INT.ge")
-            && candidate.attributes.symbol_type == SymbolType::Function(FunctionType::Total)
+            && candidate.attributes.is_total_function()
             && matches!(&candidate.attributes.smt,
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
             && candidate.argument_sorts == [exponent.sort(), exponent.sort()]

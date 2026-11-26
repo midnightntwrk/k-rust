@@ -2031,13 +2031,21 @@ fn a_macro_expansion_with_a_defined_rhs_keeps_functional() {
     );
 }
 
-/// A head whose `functional` the judgement withholds loads as a partial symbol with the role
-/// the backend gives a declaration that carries only the same equation marker: an anywhere head
-/// (`wrap`, the self-referential `foo`, the overload-greater `fE`) stays an equation head, whose
-/// normal-form applications are values of its sort, and a macro head stays residual.
+/// A head whose `functional` the judgement withholds loads with the type and role the backend
+/// gives a declaration that carries only the same equation marker: an anywhere head (`wrap`,
+/// the self-referential `foo`, the overload-greater `fE`) is plain, since `anywhere{}()` states
+/// no fact of a symbol, and stays an equation head, whose normal-form applications are values of
+/// its sort; a macro head is a partial symbol and stays residual.
 #[test]
 fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
-    use k_rust_backend::term::{FunctionType, HeadRole, SymbolType};
+    use k_rust_backend::term::{HeadRole, SymbolAttributes};
+    let declared_type = |attributes: &SymbolAttributes| {
+        (
+            attributes.is_plain(),
+            attributes.is_partial_function(),
+            attributes.owes_definedness(),
+        )
+    };
     let definition = assert_equation_head_functional(
         indoc! {r#"
         module A
@@ -2083,15 +2091,16 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
     .expect("unclaimed equation heads should load");
     let unclaimed_role = |name: &str| {
         let attributes = &unclaimed.symbols()[name].attributes;
-        assert_eq!(
-            attributes.symbol_type,
-            SymbolType::Function(FunctionType::Partial),
-            "{name}"
-        );
-        attributes.head_role()
+        (declared_type(attributes), attributes.head_role())
     };
-    assert_eq!(unclaimed_role("anywhereHead"), HeadRole::EquationHead);
-    assert_eq!(unclaimed_role("macroHead"), HeadRole::Residual);
+    assert_eq!(
+        unclaimed_role("anywhereHead"),
+        ((true, false, true), HeadRole::EquationHead)
+    );
+    assert_eq!(
+        unclaimed_role("macroHead"),
+        ((false, true, true), HeadRole::Residual)
+    );
     for (name, unclaimed_head) in [
         ("Lblwrap", "anywhereHead"),
         ("Lblfoo", "anywhereHead"),
@@ -2100,14 +2109,9 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
     ] {
         let attributes = &definition.symbols()[name].attributes;
         assert_eq!(
-            attributes.symbol_type,
-            SymbolType::Function(FunctionType::Partial),
-            "{name} backend symbol type"
-        );
-        assert_eq!(
-            attributes.head_role(),
+            (declared_type(attributes), attributes.head_role()),
             unclaimed_role(unclaimed_head),
-            "{name} backend head role"
+            "{name} backend type and head role"
         );
     }
 }

@@ -333,7 +333,7 @@ impl<'d> ShortCircuitAnalysis<'d> {
                     conjunctions.insert(name.clone());
                 }
             }
-            if symbol.attributes.symbol_type == SymbolType::Function(FunctionType::Partial) {
+            if symbol.attributes.owes_definedness() {
                 partial.insert(name);
             }
         }
