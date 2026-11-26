@@ -104,7 +104,7 @@ ticket = "KK-WAVE0-S2-HOOK"
 family = "KK-WAVE0-S2"
 construct = "other hook"
 function = "ticketHook"
-prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H2, the partial INT hooks too; before H3, KEQUAL.eq and KEQUAL.ne. Since H2 still INT.powmod at every argument: krust, the specification's host, gives (-2) ^%Int 3 5 the value 2 where kk:t203-int-powmod states -3. Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, slice C3), still answer it."
+prose = "A hooked symbol that no row of the table reads at a passing signature (another hook, KEQUAL.ite among them; an INT, BOOL or KEQUAL hook other than INT.add at a failing signature; a hook string with an escape; a hook attribute naming no hook) in a rule's right side or the start (the gate's walk, symGate). Before H1, every hook but INT.add; before H2, the partial INT hooks too; before H3, KEQUAL.eq and KEQUAL.ne. INT.powmod answered it at every argument until it was read by kk:t203-int-powmod's statement (INTEG-A, a8's ruling of 2026-11-27). Since C1 also not MAP.unit, MAP.element, MAP.concat, MAP.lookup, SET.unit, SET.element or SET.concat at the library's signature (c1Sym); those at another signature, a cell collection's sort among them (kk:t207-hook-result-sort, slice C3), still answer it."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PARAM"
@@ -196,6 +196,13 @@ family = "KK-WAVE0-S2"
 construct = "INT.pow at a negative exponent"
 function = "ticketPowNeg"
 prose = "INT.pow at a passing signature, at a literal exponent B < 0: kk:t202-int-pow-negative's point, unsettled (readings rest, integer-power, no-value; rest leaves an unnamed choice), so the open set is known only from below (HOOK-PLAN 4 (e), slice H4, which reads the readings and widens powDom alone) (powDom, h2Value, encodeH)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-POWMOD-NEG"
+family = "KK-WAVE0-S2"
+construct = "INT.powmod at a negative exponent"
+function = "ticketPowmodNeg"
+prose = "INT.powmod at a passing signature, at a literal exponent B < 0 and a modulus C not 0: kk:t208-int-powmod-negative's point, unsettled (its value is that of (A ^Int B) %Int C, and A ^Int B at B < 0 is kk:t202-int-pow-negative's open point), so the open set is known only from below (HOOK-PLAN 4 (e), slice H4, which widens powmodDom alone). At C = 0 there is no value at every B (kk:t203-int-powmod (4)), no ticket (powmodDom, h2Value, encodeH)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COLL-ARG"

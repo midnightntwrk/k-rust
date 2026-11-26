@@ -3010,7 +3010,7 @@ module KORE-NATIVE
   // (KK-EQ-S1): a hook is applied, and a \dv read as a value, only where Stk is empty, at the start
   // or a right side (ev, below; evOther, section 11), and apply puts the application it evaluates on
   // Stk before any equation of it is judged. The partial INT hooks by the same table, guarded (section
-  // 11, "H2"); KEQUAL.eq and .ne (section 11, "H3"). Not read: INT.powmod (H2), KEQUAL.ite, INT.rand and INT.srand (never called).
+  // 11, "H2", INT.powmod by t203's statement); KEQUAL.eq and .ne (section 11, "H3"). Not read: KEQUAL.ite, INT.rand and INT.srand (never called).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
   //   - a symbol is the hook H where its declaration carries hook{}("H"), whichever keyword declares
@@ -3526,8 +3526,9 @@ module KORE-NATIVE
   //              (kk:t07-undefined-initial-term), an empty argument (kk:t10-fn-innermost);
   //   h2Open(T)  at a point an unsettled entry leaves open, its construct ticket T (slice H4's,
   //              which widens that hook's one predicate and nothing else).
-  // INT.powmod is not read here: krust, the specification's host, gives (-2) ^%Int 3 5 the value 2
-  // where kk:t203-int-powmod states -3, so it keeps its ticket (ticketHook, at the gate).
+  // INT.powmod is read by kk:t203-int-powmod's own statement, (A ^Int B) %Int C, the power and the
+  // t-division remainder composed (the rows INT.pow and INT.tmod read), never by a host powmod: the
+  // value t203 states at (-2) ^%Int 3 5 is -3, the remainder's sign the power's.
   // The domains, each the complement of the points its entry states no value at or leaves open:
   //   INT.tdiv, tmod, ediv, emod: a divisor not 0 (kk:t31-int-division; divDom);
   //   INT.shr, shl: N >= 0 (kk:t200-int-shift-log2; shiftDom); INT.log2: X > 0 (t200; log2Dom);
@@ -3535,14 +3536,17 @@ module KORE-NATIVE
   //     equations at domains.md:1438 and 1440, a shift by a negative amount having no value
   //     (kk:t201-int-bitrange; bitRangeDom, sextDom);
   //   INT.pow: B >= 0, the integer power (domains.md:1228; what every reading of
-  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled (powDom).
+  //     kk:t202-int-pow-negative shares, its (1)); B < 0 is t202's, unsettled (powDom);
+  //   INT.powmod: C not 0 and B >= 0 (t203); at C = 0 no value whatever A and B (t203 (4)), and
+  //     B < 0 at C not 0 is kk:t208-int-powmod-negative's, unsettled (powmodDom).
   // Every other point of a passing signature is in its domain (each predicate's owise rule); a list
   // of another shape is no passing signature's, and h2Value's owise answers it (hNone).
 
-  // H2: the rows of H1's table (hookSig, hookValue) for the partial INT hooks but INT.powmod
+  // H2: the rows of H1's table (hookSig, hookValue) for the partial INT hooks
   // (domains.md:1250-1270, 1304, 1318-1319): each argument and the result at INT.Int; each value
   // read through its predicate.
   rule hookSig("INT.pow")                => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("INT.powmod")             => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
   rule hookSig("INT.tdiv")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
   rule hookSig("INT.tmod")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
   rule hookSig("INT.ediv")               => hsig(ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
@@ -3553,6 +3557,7 @@ module KORE-NATIVE
   rule hookSig("INT.bitRange")           => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
   rule hookSig("INT.signExtendBitRange") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "INT.Int")
   rule hookValue("INT.pow", L)                => h2Value(powDom(L), "INT.pow", L)
+  rule hookValue("INT.powmod", L)             => h2Value(powmodDom(L), "INT.powmod", L)
   rule hookValue("INT.tdiv", L)               => h2Value(divDom(L), "INT.tdiv", L)
   rule hookValue("INT.tmod", L)               => h2Value(divDom(L), "INT.tmod", L)
   rule hookValue("INT.ediv", L)               => h2Value(divDom(L), "INT.ediv", L)
@@ -3574,6 +3579,7 @@ module KORE-NATIVE
                 | bitRangeDom(List) [function, total, symbol(bitRangeDom)]
                 | sextDom(List)     [function, total, symbol(sextDom)]
                 | powDom(List)      [function, total, symbol(powDom)]
+                | powmodDom(List)   [function, total, symbol(powmodDom)]
   // t31: at B = 0 none of the four has a value.
   rule divDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B ==Int 0
   rule divDom(_) => h2In [owise]
@@ -3592,6 +3598,11 @@ module KORE-NATIVE
   // t202, unsettled: B < 0 answers its ticket until H4 reads its readings.
   rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0
   rule powDom(_) => h2In [owise]
+  // t203: at C = 0 no value, at every B (tested first); t208, unsettled: B < 0 at C not 0 answers
+  // its ticket until H4 reads its readings.
+  rule powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2None requires C ==Int 0
+  rule powmodDom(ListItem(hInt(_)) ListItem(hInt(B)) ListItem(hInt(C))) => h2Open(ticketPowmodNeg()) requires C =/=Int 0 andBool B <Int 0
+  rule powmodDom(_) => h2In [owise]
 
   // The value: the host operation at h2In alone (domains.md's prose and the entries' statements):
   // /Int and %Int by t-division, divInt and modInt by Euclidean division (t31); >>Int the arithmetic
@@ -3602,6 +3613,7 @@ module KORE-NATIVE
                 | hTicket(String) [symbol(hTicket)]
   syntax HVal ::= h2Value(HDom, String, List) [function, total, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
+  rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
   rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)
   rule h2Value(h2In, "INT.tmod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A %Int B)
   rule h2Value(h2In, "INT.ediv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A divInt B)
@@ -3618,9 +3630,11 @@ module KORE-NATIVE
   rule encodeH(_, hNoValue) => vals(.List)
   rule encodeH(_, hTicket(T)) => evStop(unsupported(T))
 
-  // The ticket of the unsettled point (native/TICKETS.toml), H4's to lift.
-  syntax String ::= ticketPowNeg() [function, total, symbol(ticketPowNeg)]   // INT.pow at B < 0 (kk:t202-int-pow-negative)
-  rule ticketPowNeg() => "KK-WAVE0-S2-POW-NEG"
+  // The tickets of the unsettled points (native/TICKETS.toml), H4's to lift.
+  syntax String ::= ticketPowNeg()    [function, total, symbol(ticketPowNeg)]      // INT.pow at B < 0 (kk:t202-int-pow-negative)
+                  | ticketPowmodNeg() [function, total, symbol(ticketPowmodNeg)]   // INT.powmod at B < 0, C not 0 (kk:t208-int-powmod-negative)
+  rule ticketPowNeg()    => "KK-WAVE0-S2-POW-NEG"
+  rule ticketPowmodNeg() => "KK-WAVE0-S2-POWMOD-NEG"
 
   // ---------------------------------------------------------------- H3: KEQUAL and left-side literals
   //

@@ -70,8 +70,9 @@
 #     reasons (11) and (13); domains.md:1822-1823; README.md, "Hooks: H0" and "Hooks: H1"); a partial
 #     INT hook (H2) is its operation only inside the domain its entry rules, has no value where the
 #     entry states none (kk:t31-int-division, kk:t200-int-shift-log2, kk:t201-int-bitrange), and
-#     answers its ticket where an unsettled entry leaves the point open (kk:t202-int-pow-negative);
-#     the host is called inside the domain alone
+#     answers its ticket where an unsettled entry leaves the point open (kk:t202-int-pow-negative,
+#     kk:t208-int-powmod-negative); the host is called inside the domain alone; INT.powmod is
+#     (A ^Int B) %Int C by kk:t203-int-powmod's statement, no value at C = 0
 #   kequal: a symbol declared hook{}("KEQUAL.eq") at (SortK{}, SortK{}) to a sort declared with
 #     BOOL.Bool's sort hook is ==K: true where both arguments denote one element, false only where
 #     an apart fact says they denote different ones (literals of different values, written
@@ -622,6 +623,14 @@ misunderstanding = "the B < 0 guard dropped, a negative exponent read as settled
   file = "kore.k"
   find = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2Open(ticketPowNeg()) requires B <Int 0'''
   replace = '''rule powDom(ListItem(hInt(_)) ListItem(hInt(B))) => h2None requires B <Int 0'''
+
+[[mutation]]
+id = "h2-powmod-euclidean"
+misunderstanding = "A ^%Int B C is the Euclidean remainder of the power, always in 0 to |C| - 1, as the declaration's smt-hook (mod (^ #1 #2) #3) would give, so (-2) ^%Int 3 5 is 2 (against kk:t203-int-powmod: A ^%Int B C is (A ^Int B) %Int C, the t-division remainder, whose sign is the power's, domains.md:1229-1231, so (-2) ^%Int 3 5 is -3; the smt-hook states no value, t203 reason (5)). native/controls/c81-h2-int-powmod kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)'''
+  replace = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) modInt C)'''
 
 # --- hooks: left-side literals and KEQUAL (H3) ----------------------------------------------------
 
