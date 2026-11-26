@@ -346,6 +346,14 @@ reason = "A declaration entry with no K text of its own. A text applying the sym
 trigger = "The encoder carrying BYTES's equations for Int2BytesNoLen and reading Bytes values, and kore.k gaining BYTES.int2bytes; then an unsettled case at Int2Bytes(-1, BE, Unsigned) whose readings have prose answers (length-bound: at least one byte, not named; rest), compared by acceptance and as reading:rest, its default length-bound recorded by default mode."
 
 [[edge]]
+id = "t448-replaceat-empty-off-range"
+subject = "replaceAtBytes with an empty src at an index outside dest, as replaceAtBytes(b\"abcd\", 5, b\"\") and replaceAtBytes(b\"abcd\", -1, b\"\"): the #False sentence's letter gives no value, and whether the description names dest there, so that the two sentences conflict, the text does not say."
+found = "k-rust-a8, ticket T178-T447 (2026-11-26): the N = 0 points that NORTH-STAR's ruling on t178 sets apart"
+ruling = "kk:t448-replaceat-empty-off-range"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: BYTES.replaceAt is outside its hook list (tools/korek.py:181-186, refused at 368), and a Bytes value is a domain value it refuses (tools/korek.py:346; kk:t357-endianness-extended's row). kore.k has no BYTES hook."
+trigger = "The encoder reading Bytes values and kore.k gaining BYTES.replaceAt with an end at an empty replacement off the range; then an unsettled case at replaceAtBytes(b\"abcd\", 5, b\"\") whose readings letter (no successor), description (b\"abcd\") and rest give different ends."
+
+[[edge]]
 id = "k1b-x7-private-makerat"
 subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
 found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
