@@ -6,7 +6,7 @@
 
 use kink_flow::{
     CommandFiles, FlowCommand, FlowManifest, FrontEnd,
-    cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, dispatch},
+    cli::{EXIT_NO, EXIT_UNASKED, EXIT_YES, dispatch},
 };
 use serde_json::{Value, json};
 use std::{
@@ -152,6 +152,42 @@ fn pair(document: &Value, program: &str, view: &str) -> Value {
         .find(|pair| pair["program"] == program && pair["view"] == view)
         .unwrap_or_else(|| panic!("{program} {view}: {document:#}"));
     json!([pair["verdict"], pair["difference"], pair["reason"]])
+}
+
+/// A function of the definition left in an answer's cell makes the cell different from the
+/// definition's end and from another answer's, the difference naming the function and the leg:
+/// nothing is evaluated, since an answer states a value (`1 +Int 2` is not the answer `3`).
+#[test]
+fn a_function_left_in_an_answer_makes_it_different() {
+    let dir = scratch("unevaluated");
+    let unevaluated = Answers {
+        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        ..RIGHT
+    };
+    let (document, status) = compare(
+        &dir,
+        &format!(
+            "{}{}",
+            implementation(&dir, "a", RIGHT, ""),
+            implementation(&dir, "b", unevaluated, "agrees_with = \"a\"\n")
+        ),
+        &[],
+    );
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    let entry = entry(&document, "b", "print", "out");
+    assert_eq!(entry["verdict"], "different", "{document:#}");
+    assert_eq!(
+        entry["difference"]["unevaluated"],
+        "unevaluated `_+Int_` in the implementation's answer",
+        "{document:#}"
+    );
+    let pair = pair(&document, "print", "out");
+    assert_eq!(pair[0], "does-not-hold", "{document:#}");
+    assert_eq!(
+        pair[1]["unevaluated"],
+        "unevaluated `_+Int_` in the `agrees_with` answer",
+        "{document:#}"
+    );
 }
 
 /// R20: a view waiver of the implementation (`[[waiver]] check = "view"`) makes the row's
@@ -309,15 +345,16 @@ fn a_view_waiver_names_a_program_and_a_view_once() {
 /// R21: `agrees_with` compares two implementations' answers with each other under every view
 /// both declare, by the comparisons that compare an answer with the definition: whether each
 /// accepts, the refusals' parts both state (reasons as terms), the end's word and its cells (K
-/// terms, up to the structure of a set and the values of functions). The verdict does not depend
-/// on which side declares the claim, and a pair declared on both sides is one pair.
+/// terms, by k-rust's canonical form: up to the unit, associativity and commutativity of a set).
+/// The verdict does not depend on which side declares the claim, and a pair declared on both
+/// sides is one pair.
 #[test]
 fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
     let dir = scratch("pairs");
     let respelled = Answers {
-        print: r#"{"end": "final", "cells": {"out": "1 +Int 2", "seen": ".Set"}}"#,
+        print: r#"{"end": "final", "cells": {"out": "3", "seen": ".Set .Set"}}"#,
         seen: r#"{"end": "final", "cells": {"out": "5", "seen": "SetItem(2) SetItem(1)"}}"#,
-        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail \" +String \"4\""}}"#,
+        fail: r#"{"end": "rejected", "refused": {"end": "failed", "reason": "\"fail 4\""}}"#,
     };
     let flows = [
         format!(
@@ -338,14 +375,7 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
     ];
     for flow in &flows {
         let (document, status) = compare(&dir, flow, &[]);
-        // `1 +Int 2` against the definition's end is not decided (a function the pattern
-        // applies), status 3; against `a`'s content the other order decides it.
-        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        assert_eq!(
-            entry(&document, "b", "print", "out")["reason"],
-            "undecided",
-            "{document:#}"
-        );
+        assert_eq!(status, EXIT_YES, "{document:#}");
         let pairs = document["pairs"].as_array().unwrap();
         assert_eq!(pairs.len(), 6, "{document:#}");
         for pair in pairs {

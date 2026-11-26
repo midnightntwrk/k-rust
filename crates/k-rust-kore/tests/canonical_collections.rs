@@ -355,3 +355,37 @@ fn a_sentence_has_its_pattern_ordered_and_its_attributes_kept() {
     assert_eq!(*pattern, parsed(&concat(SET, &set_item(1), &set_item(2))));
     assert_eq!(attributes.0, [parsed(&written)]);
 }
+
+/// `CollectionLaws::constructs` names the element, concatenation and unit symbols of the sorts
+/// the laws hold at, each told from its hook, never from its name: a symbol named `SetItem` that
+/// is declared without a hook is no collection symbol, nor is one of a sort that fails the test.
+#[test]
+fn the_collection_symbols_are_told_from_their_hooks() {
+    let laws = CollectionLaws::of(&definition());
+    for name in [
+        "LblSetItem",
+        SET,
+        "Lbl'Stop'Set",
+        "LblListItem",
+        LIST,
+        "Lbl'Stop'List",
+        "Lbl'UndsPipe'-'-GT-Unds'",
+        MAP,
+        "Lbl'Stop'Map",
+    ] {
+        assert!(laws.constructs(name), "{name}");
+    }
+    for name in ["Lbl'Unds'BareSet'Unds'", "Lbl'Unds'RangeMap'Unds'", "LblBareSetItem"] {
+        assert!(!laws.constructs(name), "{name}");
+    }
+    let unhooked = parse_definition(
+        "[]\nmodule M\n  sort SortKItem{} []\n  sort SortSet{} []\n  \
+         symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}()]\n  \
+         symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [function{}()]\n\
+         endmodule []\n",
+    )
+    .unwrap();
+    let laws = CollectionLaws::of(&unhooked);
+    assert!(!laws.constructs("LblSetItem"));
+    assert!(!laws.constructs(SET));
+}

@@ -452,8 +452,10 @@ fn an_expectation_is_in_no_key() {
 
 /// Refused at admission, in `coverage` and `check` alike: a pattern that does not parse
 /// (`inputs`/`expectation-value`, naming the pattern), an `ends` that is no list of texts, and an
-/// expectation of a value (`inputs`/`typed-expectation`, pointing to `ends`); a refused case's
-/// expectation is inconclusive.
+/// expectation of a value (`inputs`/`typed-expectation`, pointing to `ends`), and a pattern that
+/// applies a function of the definition in its configuration, hooked (`+Int`) or not (`odd`),
+/// since an expectation states an end as a value (a function in a `requires` is a condition, and
+/// is admitted); a refused case's expectation is inconclusive.
 #[test]
 fn a_pattern_that_does_not_parse_refuses_the_case() {
     let dir = flow(
@@ -468,6 +470,14 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
             ("form.toml", &case("1 + 2", "ends = \"<k> 3 </k>\"")),
             ("value.toml", &case("1 + 2", "halt = \"stuck\"")),
             ("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+            (
+                "hooked.toml",
+                &case("1 + 2", "ends = [\"<k> 3 </k>\", \"<k> 1 +Int 2 </k>\"]"),
+            ),
+            (
+                "unhooked.toml",
+                &case("1", "ends = [\"<k> I:Int </k> <steps> 0 </steps> requires odd(I)\", \"<k> odd(1) </k>\"]"),
+            ),
         ],
     );
     let (document, _) = coverage(&dir);
@@ -504,7 +514,26 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
                 && value.contains("ends = ["),
             "{value}"
         );
-        for id in ["cases/parse.toml", "cases/form.toml", "cases/value.toml"] {
+        for (id, function) in [
+            ("cases/hooked.toml", "_+Int_"),
+            ("cases/unhooked.toml", "odd"),
+        ] {
+            let refused = cause(document, id);
+            assert!(
+                refused.starts_with(&format!(
+                    "inputs/expectation-value: expect.ends[1]: the pattern applies the function \
+                     `{function}"
+                )),
+                "{refused}"
+            );
+        }
+        for id in [
+            "cases/parse.toml",
+            "cases/form.toml",
+            "cases/value.toml",
+            "cases/hooked.toml",
+            "cases/unhooked.toml",
+        ] {
             assert_eq!(verdict(document, id), "inconclusive", "{id}: {document:#}");
         }
     }

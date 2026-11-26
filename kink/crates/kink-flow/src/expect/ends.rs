@@ -35,7 +35,36 @@
 //! value, which a K flow reads none of: the case keeps the refusal it had (`inputs`/
 //! `typed-expectation`), its detail naming the key and pointing to `ends`.
 //!
-//! Each end is matched against each pattern alone, by a search of depth 0 from the end
+//! # Ground ends
+//!
+//! A pattern that states its cells as ground terms is compared with an end by k-rust's canonical
+//! form, not by a matcher. Two ground terms are one term under the definition exactly where they
+//! are one term up to the laws the definition states of its terms' identity; the laws k-rust
+//! writes in one form are the collection laws its hooks state (the unit, associativity and, for
+//! SET and MAP, commutativity of a collection's concatenation), and
+//! `k_rust::kore::canonical::order_collections` under `CollectionLaws::of` the compiled
+//! definition writes each ground term in that one form ([`Searcher::canonical`]). kink writes no
+//! second form. A pattern is ground for this ([`EndMatcher::ground_cells`]) where its conditions
+//! are all `\top`, every variable of its body is of a cell sort and occurs once (a completion, a
+//! whole cell the pattern omits, as a rule omits it), and its body is made of cells; its stated
+//! cells are the maximal applications of a cell symbol that hold no variable, and the end must
+//! apply each one's symbol exactly once, to arguments that hold no variable and no placeholder.
+//! Each stated cell's content is then compared with the end's: a hit where every pair has one
+//! canonical form, a `no` otherwise. A function of the definition left in a compared cell of
+//! either side (an application of a symbol declared neither a constructor nor an injection and
+//! not a collection's symbol by its hook, `Searcher::unevaluated`; never told from its name)
+//! makes the two different, with the reason `unevaluated f in <leg>` ([`Matched::Unevaluated`]):
+//! an end is a value, and the comparison does not evaluate either side. An expectation that
+//! applies a function in its body is refused at admission (`expectation-value`), so the
+//! expectation states the value it means. While the matcher is kept beside the canonical form,
+//! a ground comparison whose canonical forms differ is also asked of the matcher, and a match it
+//! finds is written to standard error as a warning naming both canonical forms; the canonical
+//! forms decide. Every other pattern (a frame, an anonymous or named variable in a cell's
+//! content, a `requires`, a stated cell the end leaves out or holds other than once) is
+//! symbolic, and is matched as below (`trust.md`, "What an expected end and a compared cell
+//! trust").
+//!
+//! Each end is matched against each symbolic pattern alone, by a search of depth 0 from the end
 //! ([`Searcher::match_end`]), whose answer is read by the answer rules of a query ([`judge`]):
 //! a decided match is a hit, a match refuted with every premise of a query's `no` (no undecided
 //! solver answer, no value the definition leaves open read, no exclusion, the definition's data)
@@ -88,6 +117,7 @@ use k_rust::kast::Label;
 use k_rust::kompile::encode_kore_label;
 use k_rust::kore::{
     ast::{Pattern, Variable, VariableKind},
+    printer::Printer,
     walk,
 };
 use kink_corpus::admission::AdmissionRefusal;
@@ -392,6 +422,49 @@ impl EndMatcher {
         imports: &[String],
         pattern: &EndPattern,
     ) -> Result<LoweredPattern, Unlowered> {
+        let lowered = self.lower_pattern_as_written(imports, pattern)?;
+        match self.applied_function(&lowered) {
+            Some(function) => Err(Unlowered::Function(function)),
+            None => Ok(lowered),
+        }
+    }
+
+    /// The first function of the definition the body of `lowered` applies (its configuration,
+    /// not its conditions, which hold the sort tests and the `requires`), as a K label where it
+    /// decodes: an expectation states an end, and an end is a value, so a pattern that applies a
+    /// function is refused (module documentation, "Ground ends"). A cell's own symbol is
+    /// walked through.
+    fn applied_function(&self, lowered: &LoweredPattern) -> Option<String> {
+        let body = match &lowered.target {
+            Pattern::And { arguments, .. } => arguments.first()?,
+            target => target,
+        };
+        let cells = self.searcher.cells();
+        let mut pending = vec![body];
+        while let Some(node) = pending.pop() {
+            match node {
+                Pattern::Application { symbol, arguments }
+                    if cells.symbols.contains(&symbol.name) =>
+                {
+                    pending.extend(arguments);
+                }
+                Pattern::Variable(_) => {}
+                term => {
+                    if let Some(function) = self.searcher.unevaluated(term) {
+                        return Some(function_name(&function));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// [`Self::lower_pattern`] before its check for a function.
+    fn lower_pattern_as_written(
+        &mut self,
+        imports: &[String],
+        pattern: &EndPattern,
+    ) -> Result<LoweredPattern, Unlowered> {
         match pattern {
             EndPattern::Text(text) => self.lower(imports, text).map_err(Unlowered::Pattern),
             EndPattern::Cells(cells) => {
@@ -437,6 +510,7 @@ impl EndMatcher {
                         format!("{ENDS}[{index}]: the pattern does not lower: {why}")
                     }
                     Unlowered::Cell(why) => format!("{ENDS}[{index}].{CELLS}: {why}"),
+                    Unlowered::Function(_) => format!("{ENDS}[{index}]: {}", why.text()),
                 })?;
         }
         Ok(())
@@ -478,6 +552,7 @@ impl EndMatcher {
             let at = MatchedEnd::of(end);
             let left_out = &at.left_out;
             let mut first_unknown = None;
+            let mut unevaluated = None;
             let mut hit = false;
             for (pattern, lowered) in lowered.iter().enumerate() {
                 match self.matched(&at, lowered) {
@@ -486,6 +561,14 @@ impl EndMatcher {
                         break;
                     }
                     Matched::No => {}
+                    matched @ Matched::Unevaluated { .. } => {
+                        unevaluated.get_or_insert_with(|| {
+                            matched.unevaluated_reason(|side| match side {
+                                Side::Pattern => "the pattern",
+                                Side::End => "the baseline end",
+                            })
+                        });
+                    }
                     Matched::Undecided(cause) => {
                         first_unknown.get_or_insert((pattern, cause));
                     }
@@ -504,8 +587,12 @@ impl EndMatcher {
                         verdict: ExpectationVerdict::Unmet,
                         detail: Some(format!(
                             "end {index} of the baseline matches none of the {} pattern(s) of \
-                             `{ENDS}`: each pattern's match against it is refuted",
-                            lowered.len()
+                             `{ENDS}`: each pattern's match against it is refuted{}",
+                            lowered.len(),
+                            unevaluated
+                                .flatten()
+                                .map(|reason| format!(" ({reason})"))
+                                .unwrap_or_default()
                         )),
                         difference: Some(json!({
                             "format": K_ENDS_FORMAT,
@@ -582,12 +669,19 @@ impl<'e> MatchedEnd<'e> {
 enum Unlowered {
     Pattern(String),
     Cell(String),
+    /// The pattern applies this function ([`EndMatcher::applied_function`]).
+    Function(String),
 }
 
 impl Unlowered {
-    fn text(&self) -> &str {
+    fn text(&self) -> String {
         match self {
-            Self::Pattern(why) | Self::Cell(why) => why,
+            Self::Pattern(why) | Self::Cell(why) => why.clone(),
+            Self::Function(function) => format!(
+                "the pattern applies the function `{function}`, which an end does not hold \
+                 evaluated: an expectation states an end as a value, so write the value the \
+                 function has"
+            ),
         }
     }
 }
@@ -606,14 +700,53 @@ fn cells_text<'c>(cells: impl IntoIterator<Item = (&'c str, &'c str)>) -> String
         .join("\n")
 }
 
-/// How one lowered pattern stands to one end: a decided match, a refuted one, or neither, with
-/// the query's cause.
+/// How one lowered pattern stands to one end: a decided match, a refuted one, a ground
+/// comparison one side of which applies a function (module documentation, "Ground ends"), or
+/// none of these, with the query's cause.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Matched {
     Hit,
     No,
+    /// A compared cell of `side` applies `function` (its K label where it decodes, else its KORE
+    /// name), left unevaluated: the two sides are different, whatever the other states.
+    Unevaluated {
+        function: String,
+        side: Side,
+    },
     Undecided(String),
 }
+
+/// The side of a ground comparison ([`Matched::Unevaluated`]): the pattern (an expectation, an
+/// answer's reading, a pair's first reading) or the end it is compared with (a recorded end, a
+/// pair's second reading).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Side {
+    Pattern,
+    End,
+}
+
+impl Matched {
+    /// The reason a function makes the comparison different, `unevaluated f in <leg>`, the leg
+    /// named by `leg` from the side; `None` for any other match.
+    #[must_use]
+    pub fn unevaluated_reason(&self, leg: impl Fn(Side) -> &'static str) -> Option<String> {
+        match self {
+            Self::Unevaluated { function, side } => {
+                Some(format!("unevaluated `{function}` in {}", leg(*side)))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The K label of the KORE symbol `name` where it decodes, else `name`.
+fn function_name(name: &str) -> String {
+    k_rust::kast::identifier::decode_label(name).unwrap_or_else(|_| name.to_owned())
+}
+
+/// The cells a ground comparison compares ([`EndMatcher::ground_cells`]): each stated cell's
+/// content in the pattern and the content of the end's one application of the same symbol.
+type GroundCells<'p, 'e> = Vec<(&'p [Pattern], &'e [Pattern])>;
 
 /// The format of a K cell difference (`crate::own_vocabulary`): `{format, cell, definition,
 /// implementation}`, the cell's K name and each side's content as K text on one line, cut.
@@ -624,6 +757,150 @@ impl EndMatcher {
     /// where every premise of a query's `no` holds and the pattern leaves out every placeholder,
     /// else undecided with the query's cause.
     fn matched(&mut self, at: &MatchedEnd<'_>, lowered: &LoweredPattern) -> Matched {
+        if let Some(cells) = self.ground_cells(lowered, at.recorded) {
+            let matched = self.compare_ground(&cells);
+            if matched == Matched::No && self.searched(at, lowered) == Matched::Hit {
+                self.disagreement(&cells);
+            }
+            return matched;
+        }
+        self.searched(at, lowered)
+    }
+
+    /// The comparison of a ground pattern with an end, cell by cell (module documentation,
+    /// "Ground ends"): a function in a compared cell of either side, the pattern's first, makes
+    /// them different ([`Matched::Unevaluated`]); else they match exactly where each pair of
+    /// contents has one canonical form ([`Searcher::canonical`]).
+    fn compare_ground(&self, cells: &GroundCells<'_, '_>) -> Matched {
+        for side in [Side::Pattern, Side::End] {
+            if let Some(function) = cells
+                .iter()
+                .flat_map(|(pattern, end)| match side {
+                    Side::Pattern => pattern.iter(),
+                    Side::End => end.iter(),
+                })
+                .find_map(|term| self.searcher.unevaluated(term))
+            {
+                return Matched::Unevaluated {
+                    function: function_name(&function),
+                    side,
+                };
+            }
+        }
+        let one = cells.iter().all(|(pattern, end)| {
+            pattern.len() == end.len()
+                && pattern
+                    .iter()
+                    .zip(end.iter())
+                    .all(|(left, right)| self.searcher.canonical(left) == self.searcher.canonical(right))
+        });
+        if one { Matched::Hit } else { Matched::No }
+    }
+
+    /// The diagnostic of a ground comparison whose canonical forms differ where the backend's
+    /// matcher finds a match (module documentation, "Ground ends"): written to standard error
+    /// with both canonical forms of each differing cell, and no part of any verdict or record.
+    fn disagreement(&self, cells: &GroundCells<'_, '_>) {
+        let print = |terms: &[Pattern]| {
+            terms
+                .iter()
+                .map(|term| Printer::compact().print_pattern(&self.searcher.canonical(term)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        for (pattern, end) in cells {
+            let (left, right) = (print(pattern), print(end));
+            if left != right {
+                eprintln!(
+                    "kink-flow: warning: the canonical forms of a ground cell differ, `{left}` \
+                     against `{right}`, where the backend's matcher matches them; the canonical \
+                     forms decide (the comparison is different)"
+                );
+            }
+        }
+    }
+
+    /// The cells of a ground comparison of `lowered` with `end`, a recorded end (module
+    /// documentation, "Ground ends"), or `None` where it is no such comparison and the backend's
+    /// matcher decides. It is one where:
+    /// - every condition of the lowered target is `\top` (no `requires`, no sort test of a
+    ///   variable the text writes);
+    /// - every variable of the body is of a cell sort ([`crate::pattern::Cells`]) and occurs once
+    ///   in the target: a completion, standing for a whole cell the pattern omits;
+    /// - the body is made of cells: walked from its top, every node is a variable, an application
+    ///   of a cell symbol that holds a variable (walked on), or one that holds none, a stated cell;
+    /// - it states some cell, and `end` applies each stated cell's symbol exactly once, to
+    ///   arguments that hold no variable and no `\top` (a left-out cell's placeholder).
+    fn ground_cells<'p, 'e>(
+        &self,
+        lowered: &'p LoweredPattern,
+        end: &'e Pattern,
+    ) -> Option<GroundCells<'p, 'e>> {
+        let (body, conditions) = match &lowered.target {
+            Pattern::And { arguments, .. } => {
+                let (body, conditions) = arguments.split_first()?;
+                (body, conditions)
+            }
+            target => (target, &[][..]),
+        };
+        if !conditions
+            .iter()
+            .all(|condition| matches!(condition, Pattern::Top { .. }))
+        {
+            return None;
+        }
+        let cells = self.searcher.cells();
+        let mut occurrences = BTreeMap::<String, usize>::new();
+        walk::for_each_post_order(&lowered.target, |node| {
+            if let Pattern::Variable(variable) = node {
+                *occurrences.entry(variable.name.clone()).or_default() += 1;
+            }
+        });
+        let mut stated = Vec::new();
+        let mut pending = vec![body];
+        while let Some(node) = pending.pop() {
+            match node {
+                Pattern::Variable(variable) => {
+                    if !cells.sorts.contains(&variable.sort)
+                        || occurrences.get(&variable.name) != Some(&1)
+                    {
+                        return None;
+                    }
+                }
+                Pattern::Application { symbol, arguments }
+                    if cells.symbols.contains(&symbol.name) =>
+                {
+                    if arguments.iter().any(holds_variable) {
+                        pending.extend(arguments);
+                    } else {
+                        stated.push((symbol.name.as_str(), arguments.as_slice()));
+                    }
+                }
+                _ => return None,
+            }
+        }
+        if stated.is_empty() {
+            return None;
+        }
+        stated
+            .into_iter()
+            .map(|(symbol, content)| {
+                let mut found = Vec::new();
+                collect_applications(end, symbol, &mut found);
+                match found.as_slice() {
+                    [one] if !one.iter().any(|term| holds_variable(term) || holds_top(term)) => {
+                        Some((content, *one))
+                    }
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    /// The match of `lowered` against the prepared end `at` by the backend's matcher (module
+    /// documentation): a hit, a `no` where every premise of a query's `no` holds and the pattern
+    /// leaves out every placeholder, else undecided with the query's cause.
+    fn searched(&mut self, at: &MatchedEnd<'_>, lowered: &LoweredPattern) -> Matched {
         let refutable = at
             .placeholders
             .iter()
@@ -656,8 +933,10 @@ impl EndMatcher {
     /// and checked to be a ground pattern of that cell: the lowered target applies the cell's
     /// label exactly once (a text that closes the cell and opens it again states more than the
     /// cell) and its content holds no variable (an anonymous variable, a frame `...` or a named
-    /// variable stands for many contents). Such a pattern matches an end exactly where the end's cell is the content, up to the
-    /// definition's own structure (the AC of its maps and sets) and its functions.
+    /// variable stands for many contents). Such a pattern is ground, and is compared with an end
+    /// by the canonical form of its content (module documentation, "Ground ends"); the reading
+    /// itself, K text lowered into a pattern by k-rust's parser and compiler, is a premise of the
+    /// comparison (`trust.md`).
     ///
     /// # Errors
     ///
@@ -696,19 +975,25 @@ impl EndMatcher {
     /// is, in the main module, so the text is parsed at the reason's sort, then the term taken
     /// from the pattern's condition, checked to be one ground term (the condition is a
     /// conjunction of sort predicates, the cells' over their variables and the text's over the
-    /// term alone), and brought to its normal form ([`Self::normal_form`]).
+    /// term alone), in its canonical form ([`Self::canonical`]). It is not evaluated: an answer
+    /// states the reason its run ended with, and a function it leaves in it is its own.
     ///
     /// # Errors
     ///
     /// Why the text is no ground term of the reason's sort: k-rust's message where it does not
-    /// lower (a text of another sort does not), the part that is not one ground term, or why it
-    /// has no normal form.
+    /// lower (a text of another sort does not), or the part that is not one ground term.
     pub fn read_reason(&mut self, reading: &ReasonReading) -> Result<Pattern, String> {
         let lowered = self.lower(&[], &reading.text)?;
         let term = one_ground_term(&lowered).map_err(|why| {
             format!("{why}: an answer states the reason its run refused with, one ground term")
         })?;
-        self.normal_form(&term)
+        Ok(self.canonical(&term))
+    }
+
+    /// `term` in k-rust's canonical form under the definition (`Searcher::canonical`).
+    #[must_use]
+    pub fn canonical(&self, term: &Pattern) -> Pattern {
+        self.searcher.canonical(term)
     }
 
     /// The normal form of the ground term `term` under the definition (`Searcher::simplify`).
@@ -727,10 +1012,13 @@ impl EndMatcher {
         self.lowering.configuration_cells()
     }
 
-    /// Whether `term` applies no function of the definition (`Searcher::is_value`).
+    /// The first function of the definition `term` applies, as a K label where it decodes, or
+    /// `None` where it applies none (`Searcher::unevaluated`).
     #[must_use]
-    pub fn is_value(&self, term: &Pattern) -> bool {
-        self.searcher.is_value(term)
+    pub fn unevaluated(&self, term: &Pattern) -> Option<String> {
+        self.searcher
+            .unevaluated(term)
+            .map(|function| function_name(&function))
     }
 
     /// The match of a reading ([`Self::read_cell`], [`Self::read_reason`]) against `end`, a
@@ -742,53 +1030,39 @@ impl EndMatcher {
 }
 
 impl EndMatcher {
-    /// The match of `lowered` against `other`, two readings of one cell's content
-    /// ([`Self::read_cell`]), as [`Self::match_cell`] matches a reading against an end: `other`
-    /// is made an end of the configuration its own lowering completes (its body, with its
-    /// content brought to its normal form, [`Self::normal_form`], and every other cell, each a
-    /// variable there, left out as a recorded end leaves out a cell: `\top` of its sort). A
-    /// pattern that leaves those cells out matches that end exactly where the two contents are
-    /// one term up to the definition's structure and the values of its functions, the same
-    /// question in either order, decided as the match against a recorded end is.
+    /// The comparison of `lowered` with `other`, two readings of one cell's content
+    /// ([`Self::read_cell`]), both ground: a function either applies makes them different, the
+    /// first's ([`Side::Pattern`]) before the second's ([`Side::End`]); else they are one where
+    /// their contents have one canonical form (module documentation, "Ground ends"). Neither is
+    /// evaluated, so the question is the same in either order. Where the canonical forms differ,
+    /// the backend's matcher is asked too, `other` made an end of the configuration its own
+    /// reading completes, every other cell left out as a recorded end leaves out a cell (`\top`
+    /// of its sort), and a match it finds is reported as a disagreement, which decides nothing.
     pub fn match_reading(
         &mut self,
         lowered: &LoweredPattern,
         other: &LoweredPattern,
         cell: &str,
     ) -> Matched {
+        let (Some(first), Some(second)) = (
+            cell_content(&lowered.target, cell),
+            cell_content(&other.target, cell),
+        ) else {
+            return Matched::Undecided(format!("a reading holds no one <{cell}>"));
+        };
+        let cells = vec![(first, second)];
+        let matched = self.compare_ground(&cells);
+        if matched != Matched::No {
+            return matched;
+        }
         let body = match &other.target {
-            Pattern::And { arguments, .. } => match arguments.first() {
-                Some(body) => body,
-                None => return Matched::Undecided("the reading has no body".to_owned()),
-            },
+            Pattern::And { arguments, .. } => arguments.first().unwrap_or(&other.target),
             target => target,
         };
-        let Some(content) = cell_content(body, cell) else {
-            return Matched::Undecided(format!("the reading holds no one <{cell}>"));
-        };
-        let normal = match content
-            .iter()
-            .map(|term| self.normal_form(term))
-            .collect::<Result<Vec<_>, _>>()
-        {
-            Ok(normal) => normal,
-            Err(why) => {
-                return Matched::Undecided(format!(
-                    "the content of <{cell}> has no normal form: {why}"
-                ));
-            }
-        };
-        let symbol = cell_symbol(cell);
         let end = walk::rebuild(body, |node, children: Vec<Pattern>| match node {
             Pattern::Variable(variable) => Pattern::Top {
                 sort: variable.sort.clone(),
             },
-            Pattern::Application { symbol: head, .. } if head.name == symbol => {
-                Pattern::Application {
-                    symbol: head.clone(),
-                    arguments: normal.clone(),
-                }
-            }
             Pattern::Application { symbol, .. } => Pattern::Application {
                 symbol: symbol.clone(),
                 arguments: children,
@@ -804,7 +1078,11 @@ impl EndMatcher {
             },
             other => other.clone(),
         });
-        self.match_cell(lowered, &end)
+        let at = MatchedEnd::of(&end);
+        if self.searched(&at, lowered) == Matched::Hit {
+            self.disagreement(&cells);
+        }
+        Matched::No
     }
 }
 
@@ -858,6 +1136,15 @@ fn collect_applications<'p>(pattern: &'p Pattern, symbol: &str, found: &mut Vec<
             }
         }
     }
+}
+
+/// Whether `pattern` holds a `\top`, the placeholder of a left-out cell's content.
+fn holds_top(pattern: &Pattern) -> bool {
+    let mut holds = false;
+    walk::for_each_post_order(pattern, |node| {
+        holds |= matches!(node, Pattern::Top { .. });
+    });
+    holds
 }
 
 /// Whether `pattern` holds a variable.

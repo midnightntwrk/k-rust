@@ -332,6 +332,10 @@ fn flatten_connective(
 ///   `(S, S) : S` for such a sort `S`.
 /// - The units: a symbol declared exactly once, without sort parameters, with the unit hook of
 ///   `S`'s domain (`LIST.unit`, `SET.unit`, `MAP.unit`), at `() : S`.
+/// - The elements: a symbol declared exactly once, without sort parameters, with the element hook
+///   of `S`'s domain (`LIST.element`, `SET.element`, `MAP.element`), of result sort `S`. No law
+///   here reads them; they are kept so that [`CollectionLaws::constructs`] names every symbol a
+///   collection of these sorts is written with.
 ///
 /// A name declared more than once makes the text invalid ("No sort, symbol, or alias may be
 /// declared more than once", `kore-syntax.md`, "Validity", 3), and its declarations give no law.
@@ -339,6 +343,8 @@ fn flatten_connective(
 pub struct CollectionLaws {
     /// By symbol name, the concatenations the laws hold of.
     concatenations: BTreeMap<String, Concatenation>,
+    /// The names of the element symbols of the sorts the laws hold at.
+    elements: BTreeSet<String>,
 }
 
 /// A concatenation symbol of [`CollectionLaws`].
@@ -409,8 +415,9 @@ impl CollectionLaws {
         }
         let mut concatenations = Vec::<(&str, &str)>::new();
         let mut units = BTreeMap::<&str, BTreeSet<String>>::new();
-        // Invariant: `concatenations` holds each concatenation visited with its sort, and `units`
-        // each unit visited under its sort.
+        let mut elements = BTreeSet::new();
+        // Invariant: `concatenations` holds each concatenation visited with its sort, `units`
+        // each unit visited under its sort, and `elements` each element visited.
         for sentence in all() {
             let Sentence::SymbolDeclaration {
                 symbol,
@@ -448,6 +455,8 @@ impl CollectionLaws {
                 concatenations.push((&symbol.name, sort));
             } else if hook == Some(hooks.unit) && argument_sorts.is_empty() {
                 units.entry(sort).or_default().insert(symbol.name.clone());
+            } else if hook == Some(hooks.element) {
+                elements.insert(symbol.name.clone());
             }
         }
         let concatenations = concatenations
@@ -462,7 +471,24 @@ impl CollectionLaws {
                 )
             })
             .collect();
-        Self { concatenations }
+        Self {
+            concatenations,
+            elements,
+        }
+    }
+
+    /// Whether `name` is a concatenation, a unit or an element symbol of a sort these laws hold
+    /// at: one of the symbols a collection of that sort is written with, each told from its hook
+    /// attribute as the laws are, never from its name. A term built from such applications over
+    /// values is a collection, not an application of a function still to be evaluated.
+    #[must_use]
+    pub fn constructs(&self, name: &str) -> bool {
+        self.elements.contains(name)
+            || self.concatenations.contains_key(name)
+            || self
+                .concatenations
+                .values()
+                .any(|concatenation| concatenation.units.contains(name))
     }
 
     /// The symbol `pattern` applies and its law, where it is an application of a concatenation of

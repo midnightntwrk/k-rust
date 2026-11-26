@@ -1255,10 +1255,10 @@ endmodule
 
 /// R19 (kc3): a `rejected` answer's `refused.reason` on a K flow is
 /// K text, read as a ground term at the sort of the declared end's reason function (`why`, a
-/// `String`) and compared with its value at the end, both in their normal form: `"fail 4"` and
-/// `"fail " +String "4"` agree, and the entry holds the one normal form for both, so no spelling
-/// changes the record;
-/// `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`.
+/// `String`) and compared by its canonical form with the definition's value at the end: `"fail 4"`
+/// agrees, and the entry holds its canonical form; `"fail " +String "4"` differs, since an answer
+/// states its reason's value and the comparison evaluates nothing (`unevaluated`, naming the
+/// function); `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`.
 #[test]
 fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\", required = true }";
@@ -1284,13 +1284,19 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
     assert!(document["refusal"].is_null(), "{document:#}");
     let entry = |name: &str| compare_row(&document, name, "fail")["views"][0].clone();
     let agreed = json!({"end": "failed", "reason": "\"fail 4\""});
-    for name in ["same", "respelled"] {
-        assert_eq!(
-            json!([entry(name)["verdict"], entry(name)["refused"]]),
-            json!(["equal", agreed]),
-            "{name}: {document:#}"
-        );
-    }
+    assert_eq!(
+        json!([entry("same")["verdict"], entry("same")["refused"]]),
+        json!(["equal", agreed]),
+        "{document:#}"
+    );
+    assert_eq!(entry("respelled")["verdict"], "different", "{document:#}");
+    assert!(
+        entry("respelled")["difference"]["unevaluated"]
+            .as_str()
+            .is_some_and(|reason| reason.starts_with("unevaluated `_+String_")
+                && reason.ends_with("` in the implementation's answer")),
+        "{document:#}"
+    );
     assert_eq!(entry("other")["verdict"], "different", "{document:#}");
     assert_eq!(
         entry("other")["difference"],
@@ -1518,8 +1524,8 @@ fn an_end_view_naming_an_undeclared_cell_is_refused() {
 }
 
 /// R19 (kc3): an `accepts` snapshot of an answer stores its refusal as kink read it, the
-/// reason's normal form as kink prints it, so an answer that respells the same reason is `equal`
-/// to the snapshot `accept` wrote.
+/// reason's canonical form as kink prints it, so an answer that respells the same reason (here
+/// only its spacing) is `equal` to the snapshot `accept` wrote.
 #[test]
 fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
     let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
@@ -1545,7 +1551,7 @@ fn an_acceptance_snapshot_stores_the_reason_as_kink_reads_it() {
             ),
         );
     };
-    manifest(declaration(r#""\"fail \" +String \"4\"""#));
+    manifest(declaration(r#""  \"fail 4\"  ""#));
     let (accepted, status) = command(
         &dir,
         "accept",
