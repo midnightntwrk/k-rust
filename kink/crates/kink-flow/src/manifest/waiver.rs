@@ -9,7 +9,9 @@
 //!   `[[coverage.invariant]]` its reason rests on;
 //! - `view`: `implementation`, `program` and `view`, a view's verdict on one program.
 //!
-//! Every waiver states `cites`, what it rests on, and `reason`, why, both nonblank. Under
+//! Every waiver states `cites`, what it rests on, and `reason`, why, both nonblank, and may name
+//! `ticket`, the work that would make it lapse: one whole name, nonblank, which kink never parses
+//! and never reads as a citation, only carries beside the waiver's reason. Under
 //! `[citations] form = "kk"` an expectation or view waiver, which accepts a difference in meaning,
 //! cites a catalogue entry by its full id (`kk:t241-layout-kitem`), and an obligation waiver,
 //! which argues from the specification's own structure, cites the coverage ids of the obligations
@@ -194,7 +196,8 @@ pub(super) fn distribute(
     for (index, entry) in entries.iter().enumerate() {
         let prefix = format!("waiver[{index}]");
         let entry = table(entry, &prefix)?;
-        // Every key a waiver may write; each check takes `check`, `cites`, `reason` and its own.
+        // Every key a waiver may write; each check takes `check`, `cites`, `reason`, `ticket` and
+        // its own.
         known_keys(
             entry,
             &prefix,
@@ -208,6 +211,7 @@ pub(super) fn distribute(
                 "view",
                 "cites",
                 "reason",
+                "ticket",
             ],
         )?;
         let check_key = join(&prefix, "check");
@@ -225,7 +229,8 @@ pub(super) fn distribute(
             ));
         };
         if let Some(key) = entry.keys().find(|key| {
-            !own.contains(&key.as_str()) && !["check", "cites", "reason"].contains(&key.as_str())
+            !own.contains(&key.as_str())
+                && !["check", "cites", "reason", "ticket"].contains(&key.as_str())
         }) {
             return Err(ManifestError::new(
                 join(&prefix, key),
@@ -245,10 +250,27 @@ pub(super) fn distribute(
             "reason",
             "say why the determination is accepted",
         )?;
+        let ticket = match entry.get("ticket") {
+            None => None,
+            Some(_) => Some(nonblank(
+                entry,
+                &prefix,
+                "ticket",
+                "name the work that would make the waiver lapse, or drop the key",
+            )?),
+        };
         match check.as_str() {
-            "expectation" => expectation(entry, &prefix, cites, reason, programs)?,
-            "obligation" => obligation(entry, &prefix, cites, reason, form, coverage)?,
-            _ => view(entry, &prefix, cites, reason, programs, implementations)?,
+            "expectation" => expectation(entry, &prefix, cites, reason, ticket, programs)?,
+            "obligation" => obligation(entry, &prefix, cites, reason, ticket, form, coverage)?,
+            _ => view(
+                entry,
+                &prefix,
+                cites,
+                reason,
+                ticket,
+                programs,
+                implementations,
+            )?,
         }
     }
     Ok(())
@@ -259,6 +281,7 @@ fn expectation(
     prefix: &str,
     cites: Vec<String>,
     reason: String,
+    ticket: Option<String>,
     programs: &mut [Program],
 ) -> Result<(), ManifestError> {
     let key = join(prefix, "program");
@@ -307,6 +330,7 @@ fn expectation(
         reason,
         reaches,
         cites: cites.into_iter().next().unwrap_or_default(),
+        ticket,
     });
     Ok(())
 }
@@ -316,6 +340,7 @@ fn obligation(
     prefix: &str,
     cites: Vec<String>,
     reason: String,
+    ticket: Option<String>,
     form: CitationForm,
     coverage: &mut CoverageSection,
 ) -> Result<(), ManifestError> {
@@ -361,6 +386,7 @@ fn obligation(
         argument: reason,
         invariant,
         cites,
+        ticket,
     });
     Ok(())
 }
@@ -370,6 +396,7 @@ fn view(
     prefix: &str,
     cites: Vec<String>,
     reason: String,
+    ticket: Option<String>,
     programs: &[Program],
     implementations: &mut [ImplementationSection],
 ) -> Result<(), ManifestError> {
@@ -417,6 +444,7 @@ fn view(
         view,
         reason,
         cites: cites.into_iter().next().unwrap_or_default(),
+        ticket,
     });
     Ok(())
 }

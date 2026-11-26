@@ -239,7 +239,7 @@
 //! family's obligations, so the measure (covered / obligations) does not move, since a waiver is
 //! no program and the measure states what the programs cover; it is neither covered nor open, so
 //! it has no target, and `summary.open` counts only what is left to cover or waive. The item
-//! carries the waiver as `waiver` (`{cites, reason}`, as a waived expectation or view carries
+//! carries the waiver as `waiver` (`{cites, reason, ticket}`, as a waived expectation or view carries
 //! its own), and keeps the status it had as `unwaived_status`. The verdicts rendering lists the waived ids, so adding or removing a
 //! waiver moves the coverage lock. A waiver no family lists is refused before any mutant runs
 //! (reason `waiver-stale`, [`stale_waivers`]). A waiver whose item a program covers, or that is
@@ -1149,6 +1149,7 @@ fn settings(manifest: &FlowManifest, depth: NonZeroU64, flips: bool) -> Value {
                     "item": waiver.item,
                     "cites": waiver.cites,
                     "reason": waiver.argument,
+                    "ticket": waiver.ticket,
                     "invariant": waiver.invariant,
                 })
             })
@@ -4128,7 +4129,7 @@ pub(crate) const WAIVABLE: [&str; 6] = [
 ];
 
 /// The obligation waivers a document's settings state (`settings.waivers`), by item id: what a
-/// waived item carries as its `waiver`, `{cites, reason}`.
+/// waived item carries as its `waiver`, `{cites, reason, ticket}`.
 fn waived_entries(document: &Value) -> BTreeMap<String, Value> {
     document["settings"]["waivers"]
         .as_array()
@@ -4137,7 +4138,11 @@ fn waived_entries(document: &Value) -> BTreeMap<String, Value> {
         .filter_map(|entry| {
             Some((
                 entry["item"].as_str()?.to_owned(),
-                json!({"cites": entry["cites"], "reason": entry["reason"].as_str()?}),
+                json!({
+                    "cites": entry["cites"],
+                    "reason": entry["reason"].as_str()?,
+                    "ticket": entry["ticket"],
+                }),
             ))
         })
         .collect()
@@ -4371,7 +4376,7 @@ struct Applied {
 
 /// Apply the obligation waivers of the document's settings to the derived items of `document` (module
 /// documentation, "Waived obligations"). Every item a waiver names carries the waiver as
-/// `waiver` (`{cites, reason}`). An open obligation a waiver names takes status [`WAIVED`], keeps
+/// `waiver` (`{cites, reason, ticket}`). An open obligation a waiver names takes status [`WAIVED`], keeps
 /// the status it had as `unwaived_status`, and its `waiver_check`; it stays in its family's
 /// obligations, is not covered, and gives no target. A waiver naming an item that is covered, or
 /// that is no obligation, has lapsed (`waiver_lapsed`, [`NEEDLESS_COVERED`] or

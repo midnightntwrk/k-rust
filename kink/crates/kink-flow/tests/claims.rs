@@ -186,13 +186,14 @@ fn a_view_waiver_is_a_claim_about_one_verdict() {
     );
     assert_eq!(
         off["waiver"],
-        json!({"cites": "KC3-C", "reason": "it prints one more", "outcome": "waived"})
+        json!({"cites": "KC3-C", "reason": "it prints one more", "ticket": null,
+               "outcome": "waived"})
     );
     assert_eq!(
         document["waivers"],
         json!([{"check": "view", "implementation": "off", "program": "print", "view": "out",
-                "cites": "KC3-C", "reason": "it prints one more", "outcome": "waived",
-                "verdict": "different"}])
+                "cites": "KC3-C", "reason": "it prints one more", "ticket": null,
+                "outcome": "waived", "verdict": "different"}])
     );
     assert_eq!(
         document["summary"]["waivers"],

@@ -92,10 +92,13 @@ pub struct DifferenceSection {
     /// `cites`: what the waiver rests on, as written (under `[citations] form = "kk"`, a
     /// catalogue entry's full id).
     pub cites: String,
+    /// `ticket`: the work that would make the waiver lapse, one whole name kink never parses,
+    /// or `None`.
+    pub ticket: Option<String>,
 }
 
 impl DifferenceSection {
-    /// The waiver as documents name it: `{program, view, cites, reason}`.
+    /// The waiver as documents name it: `{program, view, cites, reason, ticket}`.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
         serde_json::json!({
@@ -103,6 +106,7 @@ impl DifferenceSection {
             "view": self.view,
             "cites": self.cites,
             "reason": self.reason,
+            "ticket": self.ticket,
         })
     }
 }

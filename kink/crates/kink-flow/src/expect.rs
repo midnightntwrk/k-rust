@@ -324,7 +324,7 @@ fn with_waiver(
 ) -> Value {
     let verdict = ruling.verdict;
     let mut value = ruling.value();
-    let mut member = json!({"cites": gap.cites, "reason": gap.reason});
+    let mut member = json!({"cites": gap.cites, "reason": gap.reason, "ticket": gap.ticket});
     let outcome = match verdict {
         ExpectationVerdict::Unmet => {
             let reached = reaches();

@@ -1664,6 +1664,7 @@ fn waivers_decode_to_what_each_check_reads() {
         "{SPEC}{WAIVED}[citations]\nform = \"kk\"\n\
          [[waiver]]\ncheck = \"view\"\nimplementation = \"cli\"\nprogram = \"p\"\n\
          view = \"accepts\"\ncites = \"kk:t241-layout-kitem\"\nreason = \"the build refuses it\"\n\
+         ticket = \"KK-WAVE0-S2-ADD-LIT\"\n\
          [[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\n\
          cites = [\"rule:b\", \"requirement:b:held\"]\nreason = \"b decides a\"\n"
     ))
@@ -1672,7 +1673,7 @@ fn waivers_decode_to_what_each_check_reads() {
     assert_eq!(
         manifest.implementations[0].differences[0].value(),
         serde_json::json!({"program": "p", "view": "accepts", "cites": "kk:t241-layout-kitem",
-                           "reason": "the build refuses it"})
+                           "reason": "the build refuses it", "ticket": "KK-WAVE0-S2-ADD-LIT"})
     );
     let waived = &manifest.coverage.argued[0];
     assert_eq!(
@@ -1695,6 +1696,26 @@ fn waivers_decode_to_what_each_check_reads() {
     .unwrap();
     assert_eq!(free.coverage.citations, CitationForm::Free);
     assert_eq!(free.coverage.argued[0].cites, ["rule:a"]);
+    // A ticket is optional, one whole name kink never parses, and never a citation.
+    assert_eq!(free.coverage.argued[0].ticket, None);
+    assert_eq!(manifest.coverage.argued[0].ticket, None);
+    let blank = decode(&format!(
+        "{SPEC}{WAIVED}[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\n\
+         cites = \"rule:b\"\nreason = \"r\"\nticket = \" \"\n"
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        blank.contains("waiver[0].ticket") && blank.contains("blank"),
+        "{blank}"
+    );
+    let number = decode(&format!(
+        "{SPEC}{WAIVED}[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:a\"\n\
+         cites = \"rule:b\"\nreason = \"r\"\nticket = 7\n"
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(number.contains("waiver[0].ticket"), "{number}");
 }
 
 /// A waiver names a check a waiver accepts and takes only that check's keys, with `cites` and

@@ -303,7 +303,7 @@ fn obligation_waivers_decode_and_their_mistakes_are_refused() {
         (
             format!("{waiver}reason = \"x\"\nwhy = \"y\"\n"),
             "waiver[0].why: unknown key; the table takes `check`, `program`, `reaches`, `item`, \
-             `invariant`, `implementation`, `view`, `cites`, `reason`",
+             `invariant`, `implementation`, `view`, `cites`, `reason`, `ticket`",
         ),
         (
             format!("{waiver}reason = \"x\"\n{waiver}reason = \"y\"\n"),

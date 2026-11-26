@@ -442,6 +442,9 @@ pub struct ArguedItem {
     /// `cites`: what the waiver rests on, as written, each nonblank and once (under `[citations]
     /// form = "kk"`, coverage ids of the definition).
     pub cites: Vec<String>,
+    /// `ticket`: the work that would make the waiver lapse, one whole name kink never parses,
+    /// or `None`.
+    pub ticket: Option<String>,
 }
 
 /// One `[[coverage.invariant]]` table: a property claimed of every state the baseline definition
@@ -878,6 +881,9 @@ pub struct SpecGap {
     /// `cites`: what the waiver rests on, as written (under `[citations] form = "kk"`, a
     /// catalogue entry's full id).
     pub cites: String,
+    /// `ticket`: the work that would make the waiver lapse, one whole name kink never parses,
+    /// or `None`.
+    pub ticket: Option<String>,
 }
 
 /// A case's `provenance`, `{ found_by, reason }`: which tool or person found the case, and why it

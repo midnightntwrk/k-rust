@@ -833,6 +833,7 @@ program = "cases/t425/case.toml"
 reaches = { ends = ["<k> refused(owise) </k>"] }
 cites = "kk:t425-owise-order"
 reason = "the specification does not order owise equations yet"
+ticket = "KK-OWISE-ORDER" # optional: the work that would make the waiver lapse
 
 [[waiver]]
 check = "obligation"     # a coverage obligation ("Waived obligations")
@@ -850,8 +851,8 @@ cites = "kk:t241-layout-kitem"
 reason = "the build prints one more"
 ```
 
-- `check` is `expectation`, `obligation` or `view`, and a waiver takes `check`, `cites`, `reason` and that check's keys alone: `program` and `reaches` for an expectation, `item` and optionally `invariant` for an obligation, `implementation`, `program` and `view` for a view. Any other key is refused, naming the key.
-- `cites` is required and nonblank: a string, or for an obligation waiver a string or a nonempty array of strings, none twice. `reason` is required and nonblank. Both are reported, never compared, and neither is in a lock.
+- `check` is `expectation`, `obligation` or `view`, and a waiver takes `check`, `cites`, `reason`, optionally `ticket`, and that check's keys alone: `program` and `reaches` for an expectation, `item` and optionally `invariant` for an obligation, `implementation`, `program` and `view` for a view. Any other key is refused, naming the key.
+- `cites` is required and nonblank: a string, or for an obligation waiver a string or a nonempty array of strings, none twice. `reason` is required and nonblank. `ticket`, when written, is nonblank: one whole name of the work that would make the waiver lapse (a tracker's ticket), which kink never parses and never reads as a citation. All three are reported beside the waiver (`ticket` null where none is written), never compared, and none is in a lock.
 - One determination is waived at most once: a program's expectation, an obligation's item, an (implementation, program, view).
 - Under `[citations] form = "kk"`, the catalogue's form, an expectation or a view waiver accepts a difference in meaning, so it cites a catalogue entry by its full id, `kk:` then `t` or `c`, digits, `-` and a name of lowercase letters and digits joined by single hyphens (`kk:t241-layout-kitem`); kink checks the shape, refusing the manifest otherwise, and whether the entry exists is the catalogue's to say. An obligation waiver argues from the specification's own structure, so it cites the coverage ids of the obligations its reason rests on, never the item it waives (refused); `coverage` checks that each is an obligation of the definition, and a cite that is none fails the waiver (`summary.failed_waivers`, check `citation`; "Waived obligations"). A ticket is never a citation. Without `form` a citation is any nonblank string, and nothing checks it.
 
@@ -1536,7 +1537,7 @@ reason = "no program halts the machine, and only a halted machine wakes"
 `reason` is a nonempty text for the reader, which nothing parses; `cites` is what the reason rests on, a string or an array, which under `[citations] form = "kk"` names obligations of the definition (below); a waiver of an obligation takes these keys and, optionally, `invariant` (below), and an item is waived at most once.
 `settings.waivers` lists them as written, `{check: "obligation", item, cites, reason, invariant}`.
 
-- A waived open obligation has status `waived`, keeps the status it would have as `unwaived_status`, and carries the waiver as `waiver` (`{cites, reason}`, the shape a waived expectation or view carries); a window or path waived through a part it contains (`waived_by`) carries that part's.
+- A waived open obligation has status `waived`, keeps the status it would have as `unwaived_status`, and carries the waiver as `waiver` (`{cites, reason, ticket}`, the shape a waived expectation or view carries); a window or path waived through a part it contains (`waived_by`) carries that part's.
   It stays in its family's obligations, so the measure, covered / obligations, does not move: a waiver is not a program, and the measure states what the programs cover.
   It is neither covered nor open, so it has no target; each family has `waived` and `counts.waived` (taken from the count of the status it had), and the summary counts it apart.
 - A waiver whose item no family lists refuses the command at stage `coverage`, reason `waiver-stale`, naming each such waiver, before any mutant runs: it is a misspelt id or an item the definition no longer has, and its reason is about no obligation the document counts.
@@ -4135,7 +4136,7 @@ A case document is shared by every flow that includes it, and an implementation'
 - any other verdict (`not-compared`, `pending`, `could-not-apply`, a metric's), or none (the run failed, the view is outside its domain): `not-waived`, no evidence either way, with the row's own status. It is neither a pass nor a finding by itself.
 
 A waiver naming no implementation, no program of the flow or no view of its implementation, and a second waiver of one (implementation, program, view), refuse the manifest.
-The document lists every view waiver of a selected implementation with its outcome and verdict (`waivers`: `{check: "view", implementation, program, view, cites, reason, outcome, verdict}`), and `summary.waivers` counts the outcomes (`{waived, lapsed, not-waived}`); `--output text` counts them on its `verdicts:` line (`waivers: N waived, N lapsed, N not-waived`) and prints a waiver whose row has no verdict of its view (`waiver not-waived (no verdict)`).
+The document lists every view waiver of a selected implementation with its outcome and verdict (`waivers`: `{check: "view", implementation, program, view, cites, reason, ticket, outcome, verdict}`), and `summary.waivers` counts the outcomes (`{waived, lapsed, not-waived}`); `--output text` counts them on its `verdicts:` line (`waivers: N waived, N lapsed, N not-waived`) and prints a waiver whose row has no verdict of its view (`waiver not-waived (no verdict)`).
 
 *A pair* (`agrees_with`) is the claim that two implementations compute the same function: for instance a semantics run through a definition of KORE beside a native implementation of KORE.
 The relation is symmetric, and a pair declared on both sides is one pair, its first the implementation declared first.

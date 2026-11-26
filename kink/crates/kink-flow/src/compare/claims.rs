@@ -410,9 +410,9 @@ fn judge(
 }
 
 /// Each view waiver of `selected` read against its verdict in `rows` (module documentation,
-/// "Waived views"): the entry of the view gets `waiver`, `{cites, reason, outcome}`, and the
+/// "Waived views"): the entry of the view gets `waiver`, `{cites, reason, ticket, outcome}`, and the
 /// value is the document's `waivers`, one per waiver, `{check: "view", implementation, program,
-/// view, cites, reason, outcome, verdict}` (`verdict` null where the row has no entry of the
+/// view, cites, reason, ticket, outcome, verdict}` (`verdict` null where the row has no entry of the
 /// view).
 pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Value]) -> Vec<Value> {
     let mut waivers = Vec::new();
@@ -442,6 +442,7 @@ pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Valu
                 entry["waiver"] = json!({
                     "cites": difference.cites,
                     "reason": difference.reason,
+                    "ticket": difference.ticket,
                     "outcome": outcome,
                 });
             }
@@ -452,6 +453,7 @@ pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Valu
                 "view": difference.view,
                 "cites": difference.cites,
                 "reason": difference.reason,
+                "ticket": difference.ticket,
                 "outcome": outcome,
                 "verdict": verdict,
             }));

@@ -33,7 +33,7 @@ main_module = "CALC"
 file = "FLOW.toml"
 path = "waiver[]"
 meaning = "A waiver: a recorded, reasoned acceptance of one determination of `check` that does not hold, with what it cites; each check takes its own keys."
-keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "cites", "reason"]
+keys = ["check", "program", "reaches", "item", "invariant", "implementation", "view", "cites", "reason", "ticket"]
 refused_at = "waiver[0].zz_unknown"
 probe = '''
 [spec]
