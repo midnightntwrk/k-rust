@@ -34,3 +34,31 @@ private def diamond := ConsDatum.overlap "N" "A" "B" ["D"] ["D", "E"] false
 /-- info: false -/
 #guard_msgs in
 #eval accepts diamond (diamond.premises.filter (· != distPrem "N" (.inj "E") (.inj "B")))
+
+#check funUnc_entailed
+#print axioms funUnc_entailed
+#check distUnc_entailed
+#print axioms distUnc_entailed
+
+private def wide : KoreAML.Gen := .ctor ⟨"wide", ["E", "E"], "E"⟩
+private def narrow : KoreAML.Gen := .ctor ⟨"narrow", ["E", "I"], "E"⟩
+private def guardedFn := ConsDatum.funUnc "E" wide [["I", "I"]]
+private def reverseDist := ConsDatum.distUnc "E" narrow wide none (some [["E", "I"]]) true
+
+/-- info: (true, true) -/
+#guard_msgs in
+#eval (accepts guardedFn guardedFn.premises, accepts reverseDist reverseDist.premises)
+
+private def underReading (r : KCore.Spec.ConvReading) : Bool :=
+  let d := reverseDist
+  consEntailed [("spec", d.premises.map kp), (r.key, [])]
+    (({} : ConsIndex).insert d.item.label [d]) d.item
+
+/-- info: (false, false) -/
+#guard_msgs in
+#eval (underReading .overloadEqual, underReading .overloadEqualCoveredOnly)
+
+/-- info: false -/
+#guard_msgs in
+#eval consEntailed [(Spec.ReadingId.functionalAttr.key, guardedFn.premises.map kp)]
+  (({} : ConsIndex).insert guardedFn.item.label [guardedFn]) guardedFn.item
