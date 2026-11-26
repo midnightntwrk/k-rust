@@ -3513,7 +3513,7 @@ module KORE-NATIVE
   // SET.concat, MAP.concat or LIST.concat (hookOf, section 11), declared at (S, S) : S, where S is a
   // sort with no parameter declared with the sort hook SET.Set, MAP.Map or LIST.List (domainSort,
   // section 11) whose element{}() attribute names a symbol declared at (SortKItem{}) : S, or
-  // (SortKItem{}, SortKItem{}) : S for MAP.Map (t405 [ruling.kore] (2) names SortKItem{} itself; collOf).
+  // (SortKItem{}, SortKItem{}) : S for MAP.Map (t405 [ruling.kore] (2) names SortKItem{} itself; nfKindOf).
   // A cell collection's sort (t405 [ruling.kore] (5)) is not read here, and a symbol whose K
   // production says assoc or comm is no collection here (kompile writes no comm{}(): SCHEMA 2.3).
   //
@@ -3534,7 +3534,7 @@ module KORE-NATIVE
   // \implies, \iff, \rewrites, \exists, \forall, \mu, \nu, \ceil, \floor, \equals, \in, \dv, the
   // associative application. A final is a ground tree of applications with no sort parameter whose
   // leaves may be \dv (README.md, "The interface", (c)), so the application (rank 3) and the \dv
-  // (rank 21) are the variants ranked here, and a rest variable never meets the order (collSorted).
+  // (rank 21) are the variants ranked here, and a rest variable never meets the order (nfSorted).
   // An application's fields are its symbol's name, byte by byte, then its sort parameters; a \dv's
   // its sort, then its string's code points. Sorts compare one by one, a sort variable before a sort
   // application, then by name, then by the arguments left to right; then by their count. A name is
@@ -3560,62 +3560,62 @@ module KORE-NATIVE
 
   // The collection a symbol concatenates, by its attributes: a Set or a Map (comm), a List (seq), or
   // none; with the hook of its unit and its sort S.
-  syntax CollKind ::= commColl(String, KoreSort) [symbol(commColl)]
-                    | seqColl(String, KoreSort)  [symbol(seqColl)]
-                    | "noColl"                   [symbol(noColl)]
-  syntax CollKind ::= collOf(Map, Map, KoreSymbolId)          [function, total, symbol(collOf)]
-                    | collBy(Map, Map, String, SymDecl)        [function, total, symbol(collBy)]
-                    | collAt(Bool, String, Map, Map, KoreSort) [function, total, symbol(collAt)]
-                    | collIf(Bool, CollKind)                   [function, total, symbol(collIf)]
-  rule collOf(Sy, At, F:KoreSymbolId) => collBy(Sy, At, hookOf(At, F), {Sy[F]}:>SymDecl) requires F in_keys(Sy)
-  rule collOf(Sy, _, F:KoreSymbolId) => noColl requires notBool F in_keys(Sy)
-  rule collBy(Sy, At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
-    => collAt(A ==K R andBool B ==K R, H, Sy, At, R)
-  rule collBy(_, _, _, _) => noColl [owise]
-  rule collAt(true, H, Sy, At, R:KoreSort) => collIf(collSort(Sy, At, R, "SET.Set", 1), commColl("SET.unit", R)) requires H ==String "SET.concat"
-  rule collAt(true, H, Sy, At, R:KoreSort) => collIf(collSort(Sy, At, R, "MAP.Map", 2), commColl("MAP.unit", R)) requires H ==String "MAP.concat"
-  rule collAt(true, H, Sy, At, R:KoreSort) => collIf(collSort(Sy, At, R, "LIST.List", 1), seqColl("LIST.unit", R)) requires H ==String "LIST.concat"
-  rule collAt(_, _, _, _, _) => noColl [owise]
-  rule collIf(true, K:CollKind) => K
-  rule collIf(false, _) => noColl
+  syntax NfKind ::= nfComm(String, KoreSort) [symbol(nfComm)]
+                    | nfSeq(String, KoreSort)  [symbol(nfSeq)]
+                    | "nfNone"                   [symbol(nfNone)]
+  syntax NfKind ::= nfKindOf(Map, Map, KoreSymbolId)          [function, total, symbol(nfKindOf)]
+                    | nfKindBy(Map, Map, String, SymDecl)        [function, total, symbol(nfKindBy)]
+                    | nfKindAt(Bool, String, Map, Map, KoreSort) [function, total, symbol(nfKindAt)]
+                    | nfKindIf(Bool, NfKind)                   [function, total, symbol(nfKindIf)]
+  rule nfKindOf(Sy, At, F:KoreSymbolId) => nfKindBy(Sy, At, hookOf(At, F), {Sy[F]}:>SymDecl) requires F in_keys(Sy)
+  rule nfKindOf(Sy, _, F:KoreSymbolId) => nfNone requires notBool F in_keys(Sy)
+  rule nfKindBy(Sy, At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => nfKindAt(A ==K R andBool B ==K R, H, Sy, At, R)
+  rule nfKindBy(_, _, _, _) => nfNone [owise]
+  rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "SET.Set", 1), nfComm("SET.unit", R)) requires H ==String "SET.concat"
+  rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "MAP.Map", 2), nfComm("MAP.unit", R)) requires H ==String "MAP.concat"
+  rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "LIST.List", 1), nfSeq("LIST.unit", R)) requires H ==String "LIST.concat"
+  rule nfKindAt(_, _, _, _, _) => nfNone [owise]
+  rule nfKindIf(true, K:NfKind) => K
+  rule nfKindIf(false, _) => nfNone
 
   // S is a collection sort of the library's signature: no parameter, the sort hook D, and its
   // element{}() attribute naming a symbol declared at N arguments of SortKItem{}, of result S.
-  syntax CollElem ::= collElemSym(KoreSymbolId) [symbol(collElemSym)]
-                    | "noCollElem"              [symbol(noCollElem)]
-  syntax CollElem ::= collElemOf(Map, KoreId) [function, total, symbol(collElemOf)]
-                    | collElemAttr(List)      [function, total, symbol(collElemAttr)]   // the sort's attributes
-  syntax Bool ::= collSort(Map, Map, KoreSort, String, Int)   [function, total, symbol(collSort)]
-                | collElem(Map, KoreSort, CollElem, Int)       [function, total, symbol(collElem)]
-                | collElemDecl(SymDecl, KoreSort, Int)         [function, total, symbol(collElemDecl)]
+  syntax NfElem ::= nfElemSym(KoreSymbolId) [symbol(nfElemSym)]
+                    | "nfNoElem"              [symbol(nfNoElem)]
+  syntax NfElem ::= nfElemOf(Map, KoreId) [function, total, symbol(nfElemOf)]
+                    | nfElemAttr(List)      [function, total, symbol(nfElemAttr)]   // the sort's attributes
+  syntax Bool ::= nfSort(Map, Map, KoreSort, String, Int)   [function, total, symbol(nfSort)]
+                | nfElem(Map, KoreSort, NfElem, Int)       [function, total, symbol(nfElem)]
+                | nfElemDecl(SymDecl, KoreSort, Int)         [function, total, symbol(nfElemDecl)]
   syntax KoreSorts ::= kitemSorts(Int) [function, total, symbol(kitemSorts)]
-  rule collSort(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D, K)
-    => domainSort(At, `kore'Sort'App`(N, .KoreSorts), D) andBool collElem(Sy, `kore'Sort'App`(N, .KoreSorts), collElemOf(At, N), K)
-  rule collSort(_, _, _, _, _) => false [owise]
-  rule collElemOf(At, N:KoreId) => collElemAttr({At[N]}:>List) requires N in_keys(At)
-  rule collElemOf(At, N:KoreId) => noCollElem requires notBool N in_keys(At)
-  rule collElemAttr(.List) => noCollElem
-  rule collElemAttr(ListItem(`kore'App`(A:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) _)
-    => collElemSym(E)
+  rule nfSort(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D, K)
+    => domainSort(At, `kore'Sort'App`(N, .KoreSorts), D) andBool nfElem(Sy, `kore'Sort'App`(N, .KoreSorts), nfElemOf(At, N), K)
+  rule nfSort(_, _, _, _, _) => false [owise]
+  rule nfElemOf(At, N:KoreId) => nfElemAttr({At[N]}:>List) requires N in_keys(At)
+  rule nfElemOf(At, N:KoreId) => nfNoElem requires notBool N in_keys(At)
+  rule nfElemAttr(.List) => nfNoElem
+  rule nfElemAttr(ListItem(`kore'App`(A:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))) _)
+    => nfElemSym(E)
     requires A ==K #token("element", "KoreId")
-  rule collElemAttr(ListItem(_) L) => collElemAttr(L) [owise]
-  rule collElem(Sy, S:KoreSort, collElemSym(E:KoreSymbolId), K) => collElemDecl({Sy[E]}:>SymDecl, S, K) requires E in_keys(Sy)
-  rule collElem(_, _, _, _) => false [owise]
-  rule collElemDecl(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), S:KoreSort, K) => R ==K S andBool As ==K kitemSorts(K)
-  rule collElemDecl(_, _, _) => false [owise]
+  rule nfElemAttr(ListItem(_) L) => nfElemAttr(L) [owise]
+  rule nfElem(Sy, S:KoreSort, nfElemSym(E:KoreSymbolId), K) => nfElemDecl({Sy[E]}:>SymDecl, S, K) requires E in_keys(Sy)
+  rule nfElem(_, _, _, _) => false [owise]
+  rule nfElemDecl(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), S:KoreSort, K) => R ==K S andBool As ==K kitemSorts(K)
+  rule nfElemDecl(_, _, _) => false [owise]
   rule kitemSorts(K) => .KoreSorts requires K <=Int 0
   rule kitemSorts(K) => `kore'Sorts`(`kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts), kitemSorts(K -Int 1)) requires K >Int 0
 
   // P is S's unit: an application, with no argument, of a symbol hooked UH (SET.unit, MAP.unit or
   // LIST.unit) declared () : S. The declaration is read first, as ctorSym reads its lookup first.
-  syntax Bool ::= collIsUnit(Map, Map, String, KoreSort, KorePattern) [function, total, symbol(collIsUnit)]
-                | collUnitDecl(SymDecl, KoreSort)                     [function, total, symbol(collUnitDecl)]
-  rule collIsUnit(Sy, At, UH, S:KoreSort, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns))
-    => collUnitDecl({Sy[U]}:>SymDecl, S) andBool hookOf(At, U) ==String UH
+  syntax Bool ::= nfIsUnit(Map, Map, String, KoreSort, KorePattern) [function, total, symbol(nfIsUnit)]
+                | nfUnitDecl(SymDecl, KoreSort)                     [function, total, symbol(nfUnitDecl)]
+  rule nfIsUnit(Sy, At, UH, S:KoreSort, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => nfUnitDecl({Sy[U]}:>SymDecl, S) andBool hookOf(At, U) ==String UH
     requires U in_keys(Sy)
-  rule collIsUnit(_, _, _, _, _) => false [owise]
-  rule collUnitDecl(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), S:KoreSort) => R ==K S
-  rule collUnitDecl(_, _) => false [owise]
+  rule nfIsUnit(_, _, _, _, _) => false [owise]
+  rule nfUnitDecl(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), S:KoreSort) => R ==K S
+  rule nfUnitDecl(_, _) => false [owise]
 
   // The canonical form of a pattern, or the ticket that stops it.
   syntax Canon  ::= canonOk(KorePattern)   [symbol(canonOk)]
@@ -3625,15 +3625,15 @@ module KORE-NATIVE
   syntax Ops    ::= opsOk(List)            [symbol(opsOk)]      // a List of KorePattern
                   | opsStop(String)        [symbol(opsStop)]
   syntax Canon  ::= canonP(Map, Map, KorePattern)                                  [function, total, symbol(canonP)]
-                  | canonApp(Map, Map, CollKind, KoreSymbolId, KoreSorts, Canons)  [function, total, symbol(canonApp)]
-                  | collForm(KoreSymbolId, Ops, Ops)                               [function, total, symbol(collForm)]   // F, the operands kept, the units dropped
+                  | canonApp(Map, Map, NfKind, KoreSymbolId, KoreSorts, Canons)  [function, total, symbol(canonApp)]
+                  | nfForm(KoreSymbolId, Ops, Ops)                               [function, total, symbol(nfForm)]   // F, the operands kept, the units dropped
   syntax Canons ::= canonPs(Map, Map, KorePatterns) [function, total, symbol(canonPs)]
                   | canonCons(Canon, Canons)        [function, total, symbol(canonCons)]
-  syntax KorePattern ::= collNest(KoreSymbolId, KorePattern, List) [function, total, symbol(collNest)]
+  syntax KorePattern ::= nfNest(KoreSymbolId, KorePattern, List) [function, total, symbol(nfNest)]
   rule canonP(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => canonApp(Sy, At, collOf(Sy, At, F), F, .KoreSorts, canonPs(Sy, At, Ps))
+    => canonApp(Sy, At, nfKindOf(Sy, At, F), F, .KoreSorts, canonPs(Sy, At, Ps))
   rule canonP(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns))
-    => canonApp(Sy, At, noColl, F, `kore'Sorts`(S, Ss), canonPs(Sy, At, Ps))
+    => canonApp(Sy, At, nfNone, F, `kore'Sorts`(S, Ss), canonPs(Sy, At, Ps))
   rule canonP(_, _, P:KorePattern) => canonOk(P) [owise]
   rule canonPs(_, _, .KorePatterns) => canonsOk(.KorePatterns)
   rule canonPs(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => canonCons(canonP(Sy, At, P), canonPs(Sy, At, Ps))
@@ -3642,59 +3642,59 @@ module KORE-NATIVE
   rule canonCons(canonOk(_), canonsStop(T)) => canonsStop(T)
   rule canonCons(canonStop(T1), canonsStop(T2)) => canonsStop(lesserTicket(T1, T2))
   rule canonApp(_, _, _, _, _, canonsStop(T)) => canonStop(T)
-  rule canonApp(_, _, noColl, F:KoreSymbolId, Ss:KoreSorts, canonsOk(Ps:KorePatterns)) => canonOk(`kore'App`(F, Ss, Ps))
-  rule canonApp(Sy, At, commColl(UH, S:KoreSort), F:KoreSymbolId, _, canonsOk(Ps:KorePatterns))
-    => collForm(F, collSorted(collKept(Sy, At, UH, S, collFlat(F, Ps))), collSorted(collUnits(Sy, At, UH, S, collFlat(F, Ps))))
-  rule canonApp(Sy, At, seqColl(UH, S:KoreSort), F:KoreSymbolId, _, canonsOk(Ps:KorePatterns))
-    => collForm(F, opsOk(collKept(Sy, At, UH, S, collFlat(F, Ps))), collSorted(collUnits(Sy, At, UH, S, collFlat(F, Ps))))
-  rule collForm(_, opsStop(T), _) => canonStop(T)
-  rule collForm(F:KoreSymbolId, opsOk(ListItem(P:KorePattern) Os), _) => canonOk(collNest(F, P, Os))
-  rule collForm(_, opsOk(.List), opsOk(ListItem(U:KorePattern) _)) => canonOk(U)
-  rule collForm(_, opsOk(.List), opsStop(T)) => canonStop(T)
-  rule collForm(_, _, _) => canonStop(ticketUnbuilt()) [owise]   // no operand: a concatenation has two
-  rule collNest(_, P:KorePattern, .List) => P
-  rule collNest(F:KoreSymbolId, P:KorePattern, ListItem(Q:KorePattern) Os)
-    => `kore'App`(F, .KoreSorts, `kore'Patterns`(P, `kore'Patterns`(collNest(F, Q, Os), .KorePatterns)))
-  rule collNest(F:KoreSymbolId, P:KorePattern, ListItem(_) Os) => collNest(F, P, Os) [owise]
+  rule canonApp(_, _, nfNone, F:KoreSymbolId, Ss:KoreSorts, canonsOk(Ps:KorePatterns)) => canonOk(`kore'App`(F, Ss, Ps))
+  rule canonApp(Sy, At, nfComm(UH, S:KoreSort), F:KoreSymbolId, _, canonsOk(Ps:KorePatterns))
+    => nfForm(F, nfSorted(nfKept(Sy, At, UH, S, nfFlat(F, Ps))), nfSorted(nfUnits(Sy, At, UH, S, nfFlat(F, Ps))))
+  rule canonApp(Sy, At, nfSeq(UH, S:KoreSort), F:KoreSymbolId, _, canonsOk(Ps:KorePatterns))
+    => nfForm(F, opsOk(nfKept(Sy, At, UH, S, nfFlat(F, Ps))), nfSorted(nfUnits(Sy, At, UH, S, nfFlat(F, Ps))))
+  rule nfForm(_, opsStop(T), _) => canonStop(T)
+  rule nfForm(F:KoreSymbolId, opsOk(ListItem(P:KorePattern) Os), _) => canonOk(nfNest(F, P, Os))
+  rule nfForm(_, opsOk(.List), opsOk(ListItem(U:KorePattern) _)) => canonOk(U)
+  rule nfForm(_, opsOk(.List), opsStop(T)) => canonStop(T)
+  rule nfForm(_, _, _) => canonStop(ticketUnbuilt()) [owise]   // no operand: a concatenation has two
+  rule nfNest(_, P:KorePattern, .List) => P
+  rule nfNest(F:KoreSymbolId, P:KorePattern, ListItem(Q:KorePattern) Os)
+    => `kore'App`(F, .KoreSorts, `kore'Patterns`(P, `kore'Patterns`(nfNest(F, Q, Os), .KorePatterns)))
+  rule nfNest(F:KoreSymbolId, P:KorePattern, ListItem(_) Os) => nfNest(F, P, Os) [owise]
 
   // The operands of a nest of F (its children already canonical), the units among them, the rest.
-  syntax List ::= collFlat(KoreSymbolId, KorePatterns)            [function, total, symbol(collFlat)]
-                | collKept(Map, Map, String, KoreSort, List)      [function, total, symbol(collKept)]
-                | collUnits(Map, Map, String, KoreSort, List)     [function, total, symbol(collUnits)]
-                | collRest(List, Bool)                            [function, total, symbol(collRest)]   // the rest variables (true) or the others
-  rule collFlat(_, .KorePatterns) => .List
-  rule collFlat(F:KoreSymbolId, `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Qs:KorePatterns), Ps:KorePatterns))
-    => collFlat(F, Qs) collFlat(F, Ps)
+  syntax List ::= nfFlat(KoreSymbolId, KorePatterns)            [function, total, symbol(nfFlat)]
+                | nfKept(Map, Map, String, KoreSort, List)      [function, total, symbol(nfKept)]
+                | nfUnits(Map, Map, String, KoreSort, List)     [function, total, symbol(nfUnits)]
+                | nfRest(List, Bool)                            [function, total, symbol(nfRest)]   // the rest variables (true) or the others
+  rule nfFlat(_, .KorePatterns) => .List
+  rule nfFlat(F:KoreSymbolId, `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Qs:KorePatterns), Ps:KorePatterns))
+    => nfFlat(F, Qs) nfFlat(F, Ps)
     requires G ==K F
-  rule collFlat(F:KoreSymbolId, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ListItem(P) collFlat(F, Ps) [owise]
-  rule collKept(_, _, _, _, .List) => .List
-  rule collKept(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => ListItem(P) collKept(Sy, At, UH, S, L)
-    requires notBool collIsUnit(Sy, At, UH, S, P)
-  rule collKept(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => collKept(Sy, At, UH, S, L)
-    requires collIsUnit(Sy, At, UH, S, P)
-  rule collKept(Sy, At, UH, S:KoreSort, ListItem(_) L) => collKept(Sy, At, UH, S, L) [owise]
-  rule collUnits(_, _, _, _, .List) => .List
-  rule collUnits(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => ListItem(P) collUnits(Sy, At, UH, S, L)
-    requires collIsUnit(Sy, At, UH, S, P)
-  rule collUnits(Sy, At, UH, S:KoreSort, ListItem(_) L) => collUnits(Sy, At, UH, S, L) [owise]
+  rule nfFlat(F:KoreSymbolId, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ListItem(P) nfFlat(F, Ps) [owise]
+  rule nfKept(_, _, _, _, .List) => .List
+  rule nfKept(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => ListItem(P) nfKept(Sy, At, UH, S, L)
+    requires notBool nfIsUnit(Sy, At, UH, S, P)
+  rule nfKept(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => nfKept(Sy, At, UH, S, L)
+    requires nfIsUnit(Sy, At, UH, S, P)
+  rule nfKept(Sy, At, UH, S:KoreSort, ListItem(_) L) => nfKept(Sy, At, UH, S, L) [owise]
+  rule nfUnits(_, _, _, _, .List) => .List
+  rule nfUnits(Sy, At, UH, S:KoreSort, ListItem(P:KorePattern) L) => ListItem(P) nfUnits(Sy, At, UH, S, L)
+    requires nfIsUnit(Sy, At, UH, S, P)
+  rule nfUnits(Sy, At, UH, S:KoreSort, ListItem(_) L) => nfUnits(Sy, At, UH, S, L) [owise]
   syntax Bool ::= isRestVar(KorePattern) [function, total, symbol(isRestVar)]
   rule isRestVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule isRestVar(`kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => true
   rule isRestVar(_) => false [owise]
-  rule collRest(.List, _) => .List
-  rule collRest(ListItem(P:KorePattern) L, B) => ListItem(P) collRest(L, B) requires isRestVar(P) ==Bool B
-  rule collRest(ListItem(_) L, B) => collRest(L, B) [owise]
+  rule nfRest(.List, _) => .List
+  rule nfRest(ListItem(P:KorePattern) L, B) => ListItem(P) nfRest(L, B) requires isRestVar(P) ==Bool B
+  rule nfRest(ListItem(_) L, B) => nfRest(L, B) [owise]
 
   // The operands of a Set or a Map in the order: the elements by a stable insertion sort (an operand
   // goes before the first that is not less than it), then the rest variables as written.
-  syntax Ops ::= collSorted(List)                           [function, total, symbol(collSorted)]
+  syntax Ops ::= nfSorted(List)                           [function, total, symbol(nfSorted)]
                | opsAppend(Ops, List)                       [function, total, symbol(opsAppend)]
                | opsSort(List)                              [function, total, symbol(opsSort)]
                | opsInsertInto(KorePattern, Ops)            [function, total, symbol(opsInsertInto)]
                | opsInsert(KorePattern, List)               [function, total, symbol(opsInsert)]
                | opsInsertBy(KorePattern, KorePattern, List, Ord) [function, total, symbol(opsInsertBy)]
                | opsCons(KorePattern, Ops)                  [function, total, symbol(opsCons)]
-  rule collSorted(L) => opsAppend(opsSort(collRest(L, false)), collRest(L, true))
+  rule nfSorted(L) => opsAppend(opsSort(nfRest(L, false)), nfRest(L, true))
   rule opsAppend(opsOk(L1), L2) => opsOk(L1 L2)
   rule opsAppend(opsStop(T), _) => opsStop(T)
   rule opsSort(.List) => opsOk(.List)
