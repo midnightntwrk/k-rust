@@ -2808,7 +2808,9 @@ mod fixture_tests {
     #[test]
     fn a_state_set_merge_moves_an_arrival_mark_to_the_result_list_which_the_judge_reads() {
         // DIAMOND: `go(5)` reaches `d(5)` through `b` and through `c`, and only `c` reads a
-        // chosen value. Under path-set the `c` leaf carries the mark; under state-set the
+        // chosen value (the letter case of `Base2String(255, 16)`; moved: it read the size of a
+        // two-key `keys_list`, whose mark `order` became the open point collection-member-order,
+        // kk:t451-collection-member-order, which marks nothing). Under path-set the `c` leaf carries the mark; under state-set the
         // arrivals merge into one unmarked `d(5)` leaf, and the mark is on the result's list,
         // which `run_facts_off_leaves` reads (docs/compatibility.md, "Marks in executions").
         let program = support::DIAMOND.program("diamond/go.pgm");
@@ -2859,9 +2861,11 @@ mod fixture_tests {
 
     #[test]
     fn a_baseline_end_that_vanished_in_another_model_makes_the_baseline_incomplete() {
-        // VANISH's `split` reads keys_list, divides by zero in k-rust's listing and vanishes
-        // beside `plain` (end 0); the mutant ends with 10, which `split` gives in the other
-        // listing (review B1, D16).
+        // VANISH's `split` reads the letter case of `Base2String(255, 16)`, divides by zero in
+        // k-rust's lower case and vanishes beside `plain` (end 0); the mutant ends with 10, which
+        // `split` gives in upper case (review B1, D16). (Moved: `split` read `keys_list`'s order
+        // of two keys, whose mark `order` became the open point collection-member-order,
+        // kk:t451-collection-member-order, which marks nothing.)
         for paths in BOTH_MODES {
             let options = unbudgeted(paths);
             assert_eq!(options.effective_max_work(), None);
@@ -2903,7 +2907,10 @@ mod fixture_tests {
     #[test]
     fn a_mutant_that_read_an_open_value_on_no_leaf_does_not_kill() {
         // The roles exchanged: the mutant's end 0 is outside the baseline's {10}, but the
-        // mutant noted a chosen value on no leaf (condition 3).
+        // mutant noted a chosen value on no leaf (condition 3): the letter case of
+        // `Base2String(255, 16)` (moved: VANISH read `keys_list`'s order of two keys, whose mark
+        // `order` became the open point collection-member-order, kk:t451-collection-member-order,
+        // which marks nothing).
         for paths in BOTH_MODES {
             let options = unbudgeted(paths);
             let plan = plan(&options);

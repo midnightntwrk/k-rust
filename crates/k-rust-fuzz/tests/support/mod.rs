@@ -567,7 +567,11 @@ fixture!(
 );
 
 /// The programs of `chosen.k` and of its mutant.
-pub const CHOSEN_PROGRAMS: &[Program] = &[program!("chosen/keys.pgm"), program!("chosen/set.pgm")];
+pub const CHOSEN_PROGRAMS: &[Program] = &[
+    program!("chosen/keys.pgm"),
+    program!("chosen/set.pgm"),
+    program!("chosen/hex.pgm"),
+];
 fixture!(CHOSEN, "chosen/chosen.k", "CHOSEN", CHOSEN_PROGRAMS);
 fixture!(
     CHOSEN_KILL,

@@ -418,9 +418,11 @@ fn an_undefined_step_is_undefined_and_never_a_hit() {
 #[test]
 fn a_chosen_value_leaf_is_unsupported_never_a_miss_or_a_hit() {
     // With the default work bound every leaf carries every run fact; without a budget only
-    // the leaf's own diagnostics count (review S5).
+    // the leaf's own diagnostics count (review S5). The chosen value is the letter case of
+    // `Base2String(10, 16)` (moved: `keys_list`'s order of two keys, its mark `order`, became the
+    // open point collection-member-order, kk:t451-collection-member-order, which marks nothing).
     for options in budgets() {
-        let result = chosen().run_with("listKeys(1, 2)", &options, &TargetNeeds::default(), &[]);
+        let result = chosen().run_with("hex(10)", &options, &TargetNeeds::default(), &[]);
         let leaf = only_leaf(&result);
         assert_eq!(leaf.halt, HaltReasonOutput::Stuck);
         assert!(
@@ -438,11 +440,10 @@ fn a_chosen_value_leaf_is_unsupported_never_a_miss_or_a_hit() {
                 );
             }
         }
-        let set = chosen().run_with("listSet(1, 2)", &options, &TargetNeeds::default(), &[]);
-        assert_eq!(class(&set, &[false], false), OutcomeClass::Unsupported);
-        // One key: the listing is determined, no mark.
-        let determined =
-            chosen().run_with("listKeys(1, 1)", &options, &TargetNeeds::default(), &[]);
+        let other = chosen().run_with("hex(15)", &options, &TargetNeeds::default(), &[]);
+        assert_eq!(class(&other, &[false], false), OutcomeClass::Unsupported);
+        // A decimal digit: the same in either case, no mark.
+        let determined = chosen().run_with("hex(9)", &options, &TargetNeeds::default(), &[]);
         assert!(only_leaf(&determined).natural_end);
         assert_eq!(class(&determined, &[false], false), OutcomeClass::Miss);
     }
@@ -547,8 +548,11 @@ fn a_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
 
 #[test]
 fn matches_are_judged_on_unclean_decidable_leaves() {
+    // The leaf carries the `letter-case` mark of `Base2String(10, 16)` (moved: `keys_list`'s order
+    // of two keys, its mark `order`, became the open point collection-member-order,
+    // kk:t451-collection-member-order, which marks nothing).
     let result = chosen().run_with(
-        "listKeys(1, 2)",
+        "hex(10)",
         &CaseOptions::default(),
         &TargetNeeds::default(),
         &["<k> .K </k>"],
@@ -1592,9 +1596,12 @@ fn an_end_steered_by_an_unsupported_hook_is_never_clean() {
 
 #[test]
 fn a_vanished_candidate_s_chosen_value_flags_the_all_paths_run() {
-    // Review B3 and S5, VANISH `pick(1, 2)`: `split` reads `keys_list` and vanishes beside
-    // `plain`. Without a work budget under all paths the surviving leaf is clean and the flag
-    // is set; with the budget the leaf carries the mark; on one path the step marks the leaf.
+    // Review B3 and S5, VANISH `pick(1, 2)`: `split` reads the letter case of
+    // `Base2String(255, 16)` and vanishes beside `plain` (moved: it read `keys_list`'s order of two
+    // keys, whose mark `order` became the open point collection-member-order,
+    // kk:t451-collection-member-order, which marks nothing). Without a work budget under all
+    // paths the surviving leaf is clean and the flag is set; with the budget the leaf carries the
+    // mark; on one path the step marks the leaf.
     let fixture = support::VANISH.compiled();
     let text = include_str!("../../tests/data/vanish/pick.pgm");
     let unbudgeted = CaseOptions {
@@ -1660,8 +1667,10 @@ fn an_unsupported_case_names_the_reason_the_engine_decided() {
         UnjudgedReason::ContradictedClaim
     );
     // VANISH `pick(1, 2)` on all paths: under the work budget k-rust copies every run fact onto
-    // every leaf (KINK-27's conservative copy), so the vanished path's chosen value is on the
-    // surviving leaf; without a budget it is on no leaf.
+    // every leaf (KINK-27's conservative copy), so the vanished path's chosen value (the letter
+    // case of `Base2String(255, 16)`) is on the surviving leaf; without a budget it is on no leaf.
+    // (Moved: VANISH read `keys_list`'s order of two keys, whose mark `order` became the open
+    // point collection-member-order, kk:t451-collection-member-order, which marks nothing.)
     let fixture = support::VANISH.compiled();
     let text = include_str!("../../tests/data/vanish/pick.pgm");
     let budgeted = CaseOptions {

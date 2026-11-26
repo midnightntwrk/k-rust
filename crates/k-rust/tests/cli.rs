@@ -14594,9 +14594,11 @@ fn krun_lists_keys_in_the_documented_order() {
     );
 }
 
-/// Both results of the search read the listing order, a value the definition leaves open
-/// (docs/compatibility.md, "Marks in executions"): `krun` warns of the mark once per run, not
-/// once per result.
+/// Both results of the search read the letter case of `Base2String(255, 16)`, a value the
+/// definition leaves open (docs/compatibility.md, "Marks in executions"): `krun` warns of the mark
+/// once per run, not once per result. (Moved: they read the listing order of `keys_list`, the
+/// mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing.)
 #[test]
 fn krun_warns_of_a_mark_once_per_run() {
     let (root, definition) = fixture();
@@ -14605,10 +14607,10 @@ fn krun_warns_of_a_mark_once_per_run() {
         r#"
 module ONCE
   imports DOMAINS
-  syntax Pgm ::= s(Map) | a(List) | b(List)
+  syntax Pgm ::= s(Int) | a(String) | b(String)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => a(keys_list(M))
-  rule s(M) => b(keys_list(M))
+  rule s(N) => a(Base2String(N, 16))
+  rule s(N) => b(Base2String(N, 16))
 endmodule
 "#,
     )
@@ -14616,14 +14618,7 @@ endmodule
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args(["krun", definition.to_str().unwrap()])
         .args(["--main-module", "ONCE", "--syntax-module", "ONCE"])
-        .args([
-            "--sort",
-            "Pgm",
-            "--expression",
-            "s(1 |-> 0 2 |-> 0)",
-            "--io",
-            "off",
-        ])
+        .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
         .arg("--search-final")
         .stdin(Stdio::null())
         .output()
@@ -14638,14 +14633,17 @@ endmodule
     );
     let warnings = stderr
         .lines()
-        .filter(|line| line.starts_with("warning: ") && line.contains("MAP.keys_list"))
+        .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
         .count();
     assert_eq!(warnings, 1, "{stderr}");
 }
 
 /// A mark on the run's list alone still warns, once: under strategy all, the candidate that read
-/// the listing is undefined on two keys and vanishes beside its defined sibling, so no result
-/// carries the mark, but in another model the candidate may be defined and give another result.
+/// the letter case of `Base2String(255, 16)` is undefined on its two digits and vanishes beside
+/// its defined sibling, so no result carries the mark, but in another model the candidate may be
+/// defined and give another result. (Moved: the candidate read the listing order of `keys_list`,
+/// the mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing.)
 #[test]
 fn krun_warns_of_a_mark_on_the_run_list_alone() {
     let (root, definition) = fixture();
@@ -14654,9 +14652,9 @@ fn krun_warns_of_a_mark_on_the_run_list_alone() {
         r#"
 module ALONE
   imports DOMAINS
-  syntax Pgm ::= s(Map) | x(Int) | y(Int)
+  syntax Pgm ::= s(Int) | x(Int) | y(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(M) => x(1 /Int (size(keys_list(M)) -Int 2))
+  rule s(N) => x(1 /Int (lengthString(Base2String(N, 16)) -Int 2))
   rule s(_) => y(1)
 endmodule
 "#,
@@ -14666,14 +14664,7 @@ endmodule
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", definition.to_str().unwrap()])
             .args(["--main-module", "ALONE", "--syntax-module", "ALONE"])
-            .args([
-                "--sort",
-                "Pgm",
-                "--expression",
-                "s(1 |-> 0 2 |-> 0)",
-                "--io",
-                "off",
-            ])
+            .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
             .args(extra)
             .stdin(Stdio::null())
             .output()
@@ -14687,7 +14678,7 @@ endmodule
         );
         let warnings = stderr
             .lines()
-            .filter(|line| line.starts_with("warning: ") && line.contains("MAP.keys_list"))
+            .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
             .collect::<Vec<_>>();
         assert_eq!(warnings.len(), 1, "{extra:?}: {stderr}");
         assert!(

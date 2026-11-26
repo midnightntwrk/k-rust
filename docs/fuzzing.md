@@ -481,9 +481,7 @@ The exit status says what to do next, as for every kink-flow command (kink-flow'
 - "the mutant may not terminate on this program": change the program, not the bounds.
 - `baseline-incomplete` with `work-bound`: the definition itself did not finish. Raise `--max-work` only if the program terminates for those values.
 - `not-ceil-free` naming a function: an end holds an application of that partial function that is not shown to be defined; avoid the construct.
-- `implementation-chosen-value (hook MAP.keys_list [order] …)`: the run read a value k-rust chose where the definition leaves it open (map order, here); the hook and the class are named. Choose values or a program whose run does not read it. The classes ([Implementation-chosen hook values](compatibility.md#implementation-chosen-hook-values)):
-  - `order`: the listing order of `keys_list`, `values` or `Set2List` of two or more items.
-  - `item`: the item `choice` takes from a map or set of two or more.
+- `implementation-chosen-value (hook STRING.base2string [letter-case] …)`: the run read a value k-rust chose where the definition leaves it open (the case of a hexadecimal letter digit, here); the hook and the class are named. Choose values or a program whose run does not read it. The classes a run can note ([Implementation-chosen hook values](compatibility.md#implementation-chosen-hook-values); `order` and `item`, the listing order of `keys_list`, `values` or `Set2List` and the member `choice` takes of two or more items, are no marks in a run: there a case stops at the open point `collection-member-order`, `halt-open-point`):
   - `float-destination`: the result format of a `Float` operation over a binary32 and a binary64 operand.
   - `nan-sign`: the sign `signFloat` gives a NaN.
   - `letter-case`: the case of the letter digits `Base2String` writes above radix 10.
@@ -701,7 +699,7 @@ On WebAssembly and KEVM, compile the definition and the mutant with `krust kcomp
 - A kill, or a rule target with `comparable`, stops `not-comparable` until you name the undecided findings listed (a genuine one's name is refused), and then holds for that reading only.
 - Mark every literal, operands included: the WebAssembly kill of a mutant that divides with `divInt` in place of truncating division needed a hole on the dividend, since the two agree on a positive dividend.
 - KEVM's test driver ends naturally only when the test's `post` block matches the final state; otherwise the run gets stuck at its `check`. A test whose expected storage is `0x2a` and whose code stores `CHAINID` is hit only at `CHAINID = 42`; the other cases are `stuck`, and the summary reports the first as an incidental stuck case.
-- A case whose run reads a value k-rust chooses is `unsupported` with `implementation-chosen-value`, and the summary names the hook: a KEVM test storing several slots reads `SET.set2list [order]`.
+- A case whose run reads a value k-rust chooses is `unsupported` with `implementation-chosen-value`, and the summary names the hook. A case whose run lists a collection of two or more items, as a KEVM test storing several slots does with `Set2List`, stops at the open point `collection-member-order` and is `unsupported` with `halt-open-point`.
 
 ## Checklist for an agent
 

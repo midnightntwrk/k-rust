@@ -1003,6 +1003,138 @@ fn a_discarded_listing_is_no_step_at_collection_member_order() {
     }
 }
 
+/// The predicate `\ceil(application)` simplifies to over `SCALARS` and `MEMBER_ORDER`, without a
+/// solver, knowing `\not(X = Y)` of the `Int` variables `X` and `Y` when `distinct`.
+fn member_order_ceil(application: &str, distinct: bool) -> Predicate {
+    let definition = definition(&format!("{SCALARS}\n{MEMBER_ORDER}"));
+    let known = if distinct {
+        vec![Predicate::Not(Arc::new(Predicate::Equals(
+            internal_term(&definition, "X:SortInt{}"),
+            internal_term(&definition, "Y:SortInt{}"),
+        )))]
+    } else {
+        Vec::new()
+    };
+    crate::support::unstopped::simplify_predicate_with_solver(
+        &definition,
+        &Predicate::Ceil(internal_term(&definition, application)),
+        &known,
+        k_rust_backend::simplify::SimplificationOptions::default(),
+        &k_rust_backend::smt::NoSolver,
+    )
+    .unwrap_or_else(|error| panic!("{application}: {error:?}"))
+}
+
+/// `choice` and `keys_list` over two stored items are defined wherever their collection is
+/// (`hook_definedness`, symbolic members included): the definedness of
+/// `choice(SetItem(X) SetItem(Y))` and of `keys_list(X |-> 0  Y |-> 0)` is exactly the
+/// collection's own obligation, that `X` and `Y` differ, so it is neither `\top` nor `\bottom` on
+/// its own; knowing `\not(X = Y)` it is `\top`.
+#[test]
+fn a_member_or_listing_of_two_symbolic_items_is_defined_where_its_collection_is() {
+    let x = "inj{SortInt{}, SortKItem{}}(X:SortInt{})";
+    let y = "inj{SortInt{}, SortKItem{}}(Y:SortInt{})";
+    let set = format!("setConcat{{}}(setItem{{}}({x}), setItem{{}}({y}))");
+    let map = format!(
+        "mapConcat{{}}(mapItem{{}}({x}, {zero}), mapItem{{}}({y}, {zero}))",
+        zero = item(0)
+    );
+    for (application, collection) in [
+        (format!("setChoice{{}}({set})"), &set),
+        (format!("keysList{{}}({map})"), &map),
+    ] {
+        let alone = member_order_ceil(&application, false);
+        assert_ne!(alone, Predicate::True, "{application}");
+        assert_ne!(alone, Predicate::False, "{application}");
+        assert_eq!(
+            alone,
+            member_order_ceil(collection, false),
+            "{application}: the collection's own obligation"
+        );
+        assert_eq!(
+            member_order_ceil(&application, true),
+            Predicate::True,
+            "{application}: knowing X =/= Y"
+        );
+    }
+}
+
+/// The same definedness read by a step, with Z3: from `goXY(X, Y)`, the rule
+/// `goXY(X, Y) => wrap(choice(SetItem(X) SetItem(Y)))` (and the same with `keys_list` of
+/// `X |-> 0  Y |-> 0`) splits on the definedness of its result without a path condition (a
+/// trivial leaf beside the successor), and under the path condition `X =/=Int Y` steps to its one
+/// successor in both modes, with no reading: the condition entails the collection's obligation,
+/// which is all the application's definedness asks.
+#[cfg(feature = "z3")]
+#[test]
+fn a_member_or_listing_of_two_symbolic_items_is_defined_under_their_disequality() {
+    let x = "inj{SortInt{}, SortKItem{}}(X:SortInt{})";
+    let y = "inj{SortInt{}, SortKItem{}}(Y:SortInt{})";
+    let set = format!("setConcat{{}}(setItem{{}}({x}), setItem{{}}({y}))");
+    let map = format!(
+        "mapConcat{{}}(mapItem{{}}({x}, {zero}), mapItem{{}}({y}, {zero}))",
+        zero = item(0)
+    );
+    let start = "goXY{}(X:SortInt{}, Y:SortInt{})";
+    for (wrap, application) in [
+        ("doneK", format!("setChoice{{}}({set})")),
+        ("doneL", format!("keysList{{}}({map})")),
+    ] {
+        let rule = go(start, wrap, &application);
+        let definition = definition(&format!(
+            r#"{SCALARS}
+{MEMBER_ORDER}
+  symbol goXY{{}}(SortInt{{}}, SortInt{{}}) : SortC{{}} [constructor{{}}()]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+{rule}"#
+        ));
+        let successor = format!("{wrap}{{}}({application})");
+        assert_decided_exactly(
+            &definition,
+            start,
+            "neInt{}(X:SortInt{}, Y:SortInt{})",
+            &successor,
+        );
+        let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
+        for mode in MODES {
+            let free = k_rust_backend::rewrite::execute_with_solver(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, start),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions {
+                    reading_mode: mode,
+                    ..ExecutionOptions::default()
+                },
+                &solver,
+            );
+            let mut halts = free
+                .leaves
+                .iter()
+                .map(|leaf| match leaf.halt_reason {
+                    HaltReason::Trivial { .. } => "trivial",
+                    HaltReason::Stuck => "stuck",
+                    _ => "other",
+                })
+                .collect::<Vec<_>>();
+            halts.sort_unstable();
+            assert_eq!(
+                halts,
+                ["stuck", "trivial"],
+                "{wrap} {mode:?}: {:#?}",
+                summary(&free)
+            );
+            assert!(
+                free.leaves.iter().all(|leaf| leaf.readings().is_empty()),
+                "{wrap} {mode:?}: {:#?}",
+                summary(&free)
+            );
+        }
+    }
+}
+
 /// At one item the member `choice` gives is determined, in both modes; no point is met.
 #[test]
 fn a_choice_of_one_item_is_determined() {

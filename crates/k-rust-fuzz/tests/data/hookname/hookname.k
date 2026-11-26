@@ -12,9 +12,13 @@
 // `r(expFloat(...))`, an application of `FLOAT.exp`, which k-rust does not evaluate, so that path
 // halts `unsupported-hook` with the hook in its cause. One path follows `calm`.
 //
-// `which(N)` reads an implementation-chosen value of a different hook by the sign of N: the order
-// of a two-key map's keys (`MAP.keys_list`) for N > 0, of a two-element set's elements
-// (`SET.set2list`) otherwise. Both end with 2 in <out>, marked.
+// `which(N)` reads an implementation-chosen value of a different hook by the sign of N: the letter
+// case of a hexadecimal letter digit (`STRING.base2string`, class `letter-case`) for N > 0 (up to
+// 6), the value of `substrString` over an empty range strictly inside its string
+// (`STRING.substr`, class `outside-domain`) otherwise (down to -3). Both end with 2 in <out>,
+// marked. (Moved: they read the listing orders of `MAP.keys_list` and `SET.set2list`, whose mark
+// `order` became the open point collection-member-order, kk:t451-collection-member-order, which
+// marks nothing.)
 
 module HOOKNAME-SYNTAX
   imports INT-SYNTAX
@@ -29,10 +33,7 @@ module HOOKNAME
   imports INT
   imports BOOL
   imports FLOAT
-  imports MAP
-  imports SET
-  imports LIST
-  imports COLLECTIONS
+  imports STRING
 
   configuration <k> $PGM:Pgm </k>
                 <out> 0 </out>
@@ -48,10 +49,10 @@ module HOOKNAME
   rule [calm]: <k> exp(N) => .K ... </k> <out> _ => N </out>
   rule [exp]:  <k> exp(N) => r(expFloat(Int2Float(N, 53, 11))) ... </k>
 
-  rule [which-map]: <k> which(N) => .K ... </k>
-                    <out> _ => size(keys_list((N |-> 0) [ N +Int 1 <- 1 ])) </out>
+  rule [which-case]:  <k> which(N) => .K ... </k>
+                      <out> _ => lengthString(Base2String(N +Int 9, 16)) +Int 1 </out>
     requires N >Int 0
-  rule [which-set]: <k> which(N) => .K ... </k>
-                    <out> _ => size(Set2List(SetItem(N) SetItem(N +Int 1))) </out>
+  rule [which-range]: <k> which(N) => .K ... </k>
+                      <out> _ => lengthString(substrString("abcde", 1 -Int N, 1 -Int N)) +Int 2 </out>
     requires N <=Int 0
 endmodule
