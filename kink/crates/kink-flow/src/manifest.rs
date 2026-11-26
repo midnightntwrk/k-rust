@@ -169,6 +169,11 @@ pub struct FlowManifest {
     /// on every program and compares with the definition ([`ImplementationSection`]), in the
     /// order written. No run of the definition reads them, so they are in no digest or key.
     pub implementations: Vec<ImplementationSection>,
+    /// `[[waiver]] check = "mutation"`: the survivors the flow accounts for, each by the row id
+    /// `run` gives its mutation ([`MutationWaiver`]), in the order written. `run` reads them
+    /// against its list ([`crate::mutation::MutationList::check_waivers`]); they are in no digest,
+    /// key or lock.
+    pub mutation_waivers: Vec<MutationWaiver>,
     /// `[[end]]`: the ends a K flow's definition declares, each by a K function the definition
     /// defines ([`EndDeclaration`]), in the order written; empty when the manifest declares none.
     /// Admission resolves them against the definition (stage `ends`), and refuses them in a flow
@@ -886,6 +891,27 @@ pub struct SpecGap {
     pub ticket: Option<String>,
 }
 
+/// `[[waiver]] check = "mutation"`: a survivor the corpus should kill and does not yet, accepted
+/// with what it rests on and why. `run` judges the mutation's row against it: a `survived` row is
+/// waived (status 0); a row whose status is `killed`, `equivalent` or `unkillable` makes the
+/// waiver lapse (status 1), since a kill, or a proof that no program can kill the mutant, leaves
+/// it nothing to accept; a row with no verdict leaves it not-waived, with the row's own status.
+/// It is the opposite claim of a mutation's `expect = "survive"`, a control no corpus should
+/// kill, so a mutation that states `expect` takes no waiver.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MutationWaiver {
+    /// `mutation`: the row id `run` gives the mutation (`<stem>/<id>` for a list directory).
+    pub mutation: String,
+    /// `cites`: what the waiver rests on, as written (under `[citations] form = "kk"`, a
+    /// catalogue entry's full id).
+    pub cites: String,
+    /// `reason`: why the survivor is accepted, as written; reported, never compared.
+    pub reason: String,
+    /// `ticket`: the work that would make the waiver lapse, one whole name kink never parses,
+    /// or `None`.
+    pub ticket: Option<String>,
+}
+
 /// A case's `provenance`, `{ found_by, reason }`: which tool or person found the case, and why it
 /// is in the corpus. It is an authored fact about the case, not a fact about its runs, so a case
 /// document states it and a report shows it beside the case, and it is in no digest or key: two
@@ -1075,6 +1101,8 @@ pub struct ManifestFile {
     pub coverage: CoverageSection,
     /// `[[implementation]]`, as [`FlowManifest::implementations`].
     pub implementations: Vec<ImplementationSection>,
+    /// `[[waiver]] check = "mutation"`, as [`FlowManifest::mutation_waivers`].
+    pub mutation_waivers: Vec<MutationWaiver>,
     /// `[[end]]`, as [`FlowManifest::ends`].
     pub ends: Vec<EndDeclaration>,
     /// `[[patterns]]`, as [`FlowManifest::patterns`].
@@ -1317,6 +1345,7 @@ impl ManifestFile {
             }
         }
         coverage.citations = waiver::citation_form(top.get("citations"))?;
+        let mut mutation_waivers = Vec::new();
         if let Some(waivers) = top.get("waiver") {
             waiver::distribute(
                 waivers,
@@ -1324,6 +1353,7 @@ impl ManifestFile {
                 &mut programs,
                 &mut implementations,
                 &mut coverage,
+                &mut mutation_waivers,
             )?;
         }
         projection::domains_hold(&projections, &programs)?;
@@ -1344,6 +1374,7 @@ impl ManifestFile {
             observe,
             coverage,
             implementations,
+            mutation_waivers,
             ends,
             patterns,
             mutation_lists,
@@ -1409,6 +1440,7 @@ impl ManifestFile {
             observe: self.observe,
             coverage: self.coverage,
             implementations: self.implementations,
+            mutation_waivers: self.mutation_waivers,
             patterns: self.patterns,
             mutation_lists: self.mutation_lists,
             hook_modules: self.hook_modules,

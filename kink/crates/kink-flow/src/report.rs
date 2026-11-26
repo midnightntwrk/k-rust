@@ -1513,6 +1513,87 @@ pub fn mutation_expectation(row: &Value) -> Value {
     status_expectation(row, expect)
 }
 
+/// What the account of a survivor asks for ([`implied_expectation`]).
+const UNACCOUNTED_ACTION: &str = "kill it with a case; or, if no corpus should kill it, mark it a \
+     control with `expect = \"survive\"` and the argument in its `misunderstanding`; or waive it \
+     with `[[waiver]] check = \"mutation\"`, citing what it rests on";
+
+/// The expectation of a row whose mutation states no `expect`: every mutation is held to be
+/// killed, or accounted for. `{verdict, detail, implied: true}`, with `waiver: {cites, reason,
+/// ticket, outcome}` where `waiver` names the row:
+///
+/// | Status | no waiver | a waiver |
+/// | --- | --- | --- |
+/// | `killed` | holds | holds, the waiver `lapsed` (1) |
+/// | `survived` | does-not-hold (1): unaccounted | [`crate::expect::WAIVED`], `waived` (0) |
+/// | `equivalent`, `unkillable` | holds: no program of any corpus can kill it | holds, `lapsed` (1) |
+/// | `timeout`, `unknown` | inconclusive (3) | inconclusive, `not-waived` |
+///
+/// A row with no verdict (`invalid-mutation`, `not-admitted`, `error`) has none (null), and its
+/// own status says what failed; under a waiver it is inconclusive, `not-waived`. A survivor of a
+/// mutation that states `expect = "survive"` is a control, accounted for by its expectation
+/// ([`mutation_expectation`]); a mutation that states `expect` takes no waiver
+/// ([`crate::mutation::MutationList::check_waivers`]).
+#[must_use]
+pub fn implied_expectation(row: &Value, waiver: Option<&crate::manifest::MutationWaiver>) -> Value {
+    use crate::manifest::WaiverOutcome;
+    let status = row["status"].as_str().unwrap_or("no status");
+    let (verdict, detail, outcome) = match status {
+        "killed" => (
+            "holds",
+            waiver.map(|_| {
+                format!(
+                    "killed by {}: the waiver accepts nothing, so drop it",
+                    killers(row)
+                )
+            }),
+            WaiverOutcome::Lapsed,
+        ),
+        "survived" if waiver.is_some() => (crate::expect::WAIVED, None, WaiverOutcome::Waived),
+        "survived" => (
+            "does-not-hold",
+            Some(format!(
+                "survived, and no expectation or waiver accounts for it: {UNACCOUNTED_ACTION}"
+            )),
+            WaiverOutcome::NotWaived,
+        ),
+        "equivalent" | crate::search::UNKILLABLE => (
+            "holds",
+            waiver.map(|_| {
+                format!(
+                    "{status}: no program of any corpus can kill it, so the waiver accepts \
+                     nothing; drop it"
+                )
+            }),
+            WaiverOutcome::Lapsed,
+        ),
+        "timeout" | "unknown" => (
+            "inconclusive",
+            Some(format!(
+                "{}: whether some program kills it is not decided",
+                undecided(row, status)
+            )),
+            WaiverOutcome::NotWaived,
+        ),
+        _ if waiver.is_none() => return Value::Null,
+        _ => (
+            "inconclusive",
+            Some(format!("it has no verdict: {}", with_reason(row, status))),
+            WaiverOutcome::NotWaived,
+        ),
+    };
+    let mut value = json!({"verdict": verdict, "detail": detail, "implied": true});
+    if let Some(waiver) = waiver {
+        value["waiver"] = json!({
+            "cites": waiver.cites,
+            "reason": waiver.reason,
+            "ticket": waiver.ticket,
+            "outcome": outcome.as_str(),
+        });
+    }
+    value
+}
+
 /// [`mutation_expectation`] of `row`'s own status against `expect`.
 fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
     let survive = expect == crate::Expect::Survive;
@@ -1754,25 +1835,53 @@ fn with_reason(row: &Value, status: &str) -> String {
     }
 }
 
-/// Each row's `expectation` ([`mutation_expectation`]), and the `survived` row of a met control
-/// whose survival nothing limits asks nothing ([`EXPECTED_SURVIVOR_ACTION`]; one resting on a
-/// horizon or a hidden edit keeps its action); the run document's `expectations`: the ids of the
-/// rows whose expectation is `met`, `unmet` and `inconclusive`, in row order, and `unchecked`,
-/// the ids of the mutations of `list` that state `expect` and have no row (the run stopped before
-/// them at a corpus error, or `--only` left them out), in list order, so that no expectation the
-/// run did not check reads as met.
-pub fn check_expectations(mutations: &mut [Value], list: &[Mutation]) -> Value {
+/// Each row's `expectation`: the one its mutation states ([`mutation_expectation`]), else the
+/// one every mutation is held to ([`implied_expectation`]: some program kills it, unless a
+/// `[[waiver]] check = "mutation"` of `waivers` accepts its survival); and the `survived` row of
+/// a met control whose survival nothing limits asks nothing ([`EXPECTED_SURVIVOR_ACTION`]; one
+/// resting on a horizon or a hidden edit keeps its action). Returns the run document's
+/// `expectations`: the ids of the rows whose stated expectation holds, does not hold and is
+/// inconclusive (`holds`, `does-not-hold`, `inconclusive`), in row order; `unaccounted`, the
+/// survivors no expectation and no waiver accounts for, `waived`, the survivors a waiver accepts,
+/// and `lapsed`, the rows whose waiver accepts nothing; and `unchecked`, the ids of the mutations
+/// of `list` that state `expect` and have no row (the run stopped before them at a corpus error,
+/// or `--only` left them out), in list order, so that no expectation the run did not check reads
+/// as met.
+pub fn check_expectations(
+    mutations: &mut [Value],
+    list: &[Mutation],
+    waivers: &[crate::manifest::MutationWaiver],
+) -> Value {
     let mut verdicts = BTreeMap::from([
         ("holds", Vec::new()),
         ("does-not-hold", Vec::new()),
         ("inconclusive", Vec::new()),
+        ("unaccounted", Vec::new()),
+        ("waived", Vec::new()),
+        ("lapsed", Vec::new()),
         ("unchecked", Vec::new()),
     ]);
     for row in mutations.iter_mut() {
-        let expectation = mutation_expectation(row);
-        if let Some(ids) = expectation["verdict"]
-            .as_str()
-            .and_then(|verdict| verdicts.get_mut(verdict))
+        let stated = !row["expect"].is_null();
+        let expectation = if stated {
+            mutation_expectation(row)
+        } else {
+            let waiver = waivers
+                .iter()
+                .find(|waiver| row["id"] == waiver.mutation.as_str());
+            implied_expectation(row, waiver)
+        };
+        let listed = match expectation["verdict"].as_str() {
+            Some(verdict) if stated => Some(verdict),
+            Some("does-not-hold") => Some("unaccounted"),
+            Some(crate::expect::WAIVED) => Some("waived"),
+            _ => None,
+        };
+        if let Some(ids) = listed.and_then(|key| verdicts.get_mut(key)) {
+            ids.push(row["id"].clone());
+        }
+        if crate::expect::lapsed(&expectation)
+            && let Some(ids) = verdicts.get_mut("lapsed")
         {
             ids.push(row["id"].clone());
         }
@@ -1799,10 +1908,11 @@ pub fn check_expectations(mutations: &mut [Value], list: &[Mutation]) -> Value {
     json!(verdicts)
 }
 
-/// One line per mutation row of a run document whose expectation is unmet or inconclusive
-/// (`mutation ID: DETAIL`), in row order, and one per obligation of a query document whose
-/// pattern's expectation is (`pattern ID: DETAIL`), which both front ends print on stderr whatever
-/// the output format: a command that fails on an expectation says which.
+/// One line per mutation row of a run document whose expectation does not hold, is inconclusive
+/// or has a lapsed waiver (`mutation ID: DETAIL`), in row order, and one per obligation of a
+/// query document whose pattern's expectation is (`pattern ID: DETAIL`), which both front ends
+/// print on stderr whatever the output format: a command that fails on an expectation says
+/// which.
 #[must_use]
 pub fn expectation_lines(document: &Value) -> Vec<String> {
     let lines = |key: &str, noun: &str| {
@@ -1814,7 +1924,7 @@ pub fn expectation_lines(document: &Value) -> Vec<String> {
                 matches!(
                     row["expectation"]["verdict"].as_str(),
                     Some("does-not-hold" | "inconclusive")
-                )
+                ) || crate::expect::lapsed(&row["expectation"])
             })
             .map(|row| {
                 format!(
