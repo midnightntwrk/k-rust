@@ -1,0 +1,126 @@
+id = "t453-k-kitem-sort-hooks"
+kind = "text"
+subject = "The sort hooks K.K and K.KItem, which kast.md declares on the built-in sorts K and KItem (kast.md:27, 38) and which kk:t405-hook-attribute (D) does not rule: what they state, and how a sort of a KORE text passes kk:t405-hook-attribute [ruling.kore] (2)'s test at K and KItem, by that sort hook attribute or by the sort's name SortK{} or SortKItem{}, as that test writes it. KEQUAL.eq and KEQUAL.ne take K arguments there; LIST.get, MAP.lookup and the collections' elements take or give KItem."
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/kast.md:26-38 (K 7.1.337)", quote = '''module SORT-K syntax K [hook(K.K)] endmodule ... module BASIC-K imports ML-SYNTAX imports SORT-BOOL syntax KItem [hook(K.KItem)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """The sort hook K.K states that the sort declared with it is K's sort K, and K.KItem that it is K's sort KItem: the two built-in sorts K's text names and declares in SORT-K and BASIC-K, of which K's text states what its own sentences about K and KItem state (KItem below K; every other declared sort below KItem; K's sequence ~> associative with unit .K). K's text describes no domain and no operation under either hook name, so the attribute adds nothing to those sentences: no literal (neither sort has tokens), no element, no sentence that there is no other element, and no law of K's sequences. Whether K is the free sequences of KItems stays kk:t104-kseq-attributes's point. K's text states KEQUAL.eq and KEQUAL.ne at K, K, and the collections' elements and LIST.get's and MAP.lookup's results at KItem, at these sorts because they are K and KItem, not by a description of the hooks.
+In a KORE text the two sorts are SortK{} and SortKItem{}, the prelude's, and kk:t405-hook-attribute [ruling.kore] (2)'s test reads them by that name, as it writes them ([ruling.kore])."""
+reason = """
+(1) What K's text says of the two hooks. SORT-K "declares the `K` sort, and nothing else" (kast.md:23), as syntax K [hook(K.K)] (:27); BASIC-K "declares the `K`, `KItem`, and `KConfigVar` sorts" (:31), KItem as syntax KItem [hook(K.KItem)] (:38), with syntax K ::= KItem (:39). The tutorial calls K "a predefined sort in K" and KItem "another built-in sort in K" (13_rewrite_rules/README.md:42-44, 58-59). No sentence describes what either hook computes or names a domain for it: the hook names occur in kast.md alone among the builtin files, the manual and the tutorial; the manual's attribute index has "No reference yet" for hook(_) (user_manual.md:3053) and lists hooked sorts among the features not yet given documentation (3152-3156), which kk:t405-hook-attribute (3) reads as a missing general section and not as silence where a specific sentence exists; here there is none.
+(2) What the attribute states, then. kk:t405-hook-attribute D: the hook attribute of a sort states that the sort is the domain K's text names for it. For INT.Int K's text names the integers, so the sort is the integers. For K.K and K.KItem it names nothing beyond the sort itself, K and KItem, so the attribute states that the sort is K's K, or KItem, and states nothing more. What K's text states of the two sorts it states in its own sentences: KItem is below K (kast.md:39), every declared sort other than K and KItem is below KItem (13_rewrite_rules/README.md:58-68), and K's sequence is associative with unit .K (kast.md:98-100; kk:t104-kseq-attributes, what is stated under both readings). Those hold whether or not the hook is written; they are not the hook's. Neither sort has a token production, so there is no literal and no literal sentence; no sentence says there is no other element; and the free structure of K's sequences, which no sentence states, is kk:t104-kseq-attributes's open point (its reason (iii) found no sentence that gives these hooks a value, and this entry finds none in the coverage of (6)). So the attribute adds no sentence: nothing of K's text is lost by a text that does not write it.
+(3) Where K's text states hooked operations at K and KItem. ==K and =/=K are declared at K, K (domains.md:2325-2326); the tutorial says ==K "takes two terms of sort `K`" (18_equality_and_conditionals/README.md:17-20). The collections hold KItem: Map is "maps from KItem to KItem" (domains.md:205-207), and LIST.get and MAP.lookup give a KItem (968, 271). K's text states those operations at those sorts because they are the sorts K and KItem, and so does kk:t405-hook-attribute (A), at "the sorts of the library's declaration". No sentence ties the operations to the sort hook attribute.
+(4) The KORE spelling of the two sorts, for [ruling.kore]. The prelude (prelude.kore), K's own KORE text, declares SortK{} and SortKItem{} in a module named BASIC-K, with no attribute (prelude.kore:2-3), and over them K's sequence, kseq{}(SortKItem{}, SortK{}) : SortK{} and dotk{}() : SortK{} (prelude.kore:8-9), the two constructors the tutorial gives K, "roughly" KItem "~>" K and "." (13_rewrite_rules/README.md:42-49). The tutorial's KORE output writes a term of sort Boolean injected into KItem as inj{SortBoolean{}, SortKItem{}}(...), and calls the KORE output "largely a name-mangled version" of the KAST (03_parsing/README.md:170, 206-207). So K's sort KItem is SortKItem{} in KORE and K's sort K is SortK{}: two names the prelude fixes, the same in every text that holds it, and not names a text chooses.
+(5) Weighed: keying the test on the attribute. kk:t405-hook-attribute [ruling.kore] (1) keys its conventions on the attribute's string and the declaration's signature, never on which tool wrote the text. That rule says what a convention may read: what the written text carries of K's text. Of the sorts K and KItem it carries the prelude's two declarations, which hold no attribute (prelude.kore:2-3), and the prelude's own symbols over them; no sentence of the prelude carries hook{}("K.K") or hook{}("K.KItem"). A test keyed on the attribute would therefore pass no symbol at K or KItem in a text that holds the prelude, so that ==K, declared at K, K (domains.md:2325), would be at no sort at which K's text states it, against (3). The prelude's names are what the written text carries, as it carries K's sequence as kseq and dotk by their prelude names, which kk:t104-kseq-attributes reads so. So the test reads SortK{} and SortKItem{} by name, whole, as kk:t405-hook-attribute [ruling.kore] (2) already writes them, and no part of a name is read.
+(6) Coverage. Read: kast.md whole; prelude.kore whole; the tutorial's lessons 1.3 whole, 1.13 (30-114), 1.15 (1-120) and 1.18 (1-80); domains.md 200-404 (MAP), 895-1074 (LIST), 2298-2361 (K-EQUAL). Located by file name only (grep -l), over the builtin files, docs/ and the tutorial: K.KItem, hook(K.K) and K.K) occur in kast.md alone; SortKItem and SortK in lesson 1.3 alone; kseq and dotk in ktools.md and lesson 1.16, which name no hook. user_manual.md is not re-read whole here: its lines on the hook attribute (3053) and on hooked sorts (3152-3156) are those kk:t405-hook-attribute (3) and kk:t104-kseq-attributes (iii) read, and t104's lane read the manual whole for the K sort."""
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:23-28 (K 7.1.337)"
+quote = '''The `SORT-K` module declares the `K` sort, and nothing else. ... module SORT-K syntax K [hook(K.K)] endmodule'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:31-42 (K 7.1.337)"
+quote = '''The `BASIC-K` module declares the `K`, `KItem`, and `KConfigVar` sorts, and imports the syntax of matching logic. ... module BASIC-K imports ML-SYNTAX imports SORT-BOOL syntax KItem [hook(K.KItem)] syntax K ::= KItem'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:42-49 (K 7.1.337)"
+quote = '''The K cell contains a single term of sort `K`. `K` is a predefined sort in K with two constructors, that can be roughly represented by the following grammar: ``` syntax K ::= KItem "~>" K | "." ```'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:58-68 (K 7.1.337)"
+quote = '''Now, you may notice that the above grammar mentions the sort `KItem`. This is another built-in sort in K. For every sort `S` declared in a definition (with the exception of `K` and `KItem`), K will implicitly insert the following production: ``` syntax KItem ::= S ``` In other words, every sort is a subsort of the sort `KItem`'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:98-100 (K 7.1.337)"
+quote = '''syntax K ::= ".K" [symbol(#EmptyK)] | "." [symbol(#EmptyK), deprecated, unparseAvoid] syntax K ::= K "~>" K [symbol(#KSequence), left, assoc, unit(#EmptyK)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3053 (K 7.1.337)"
+quote = "| `hook(_)`              | prod  | all     | No reference yet"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3152-3156 (K 7.1.337)"
+quote = '''Backend features not yet given documentation: * Parser of KORE terms and definitions * Term representation of K terms * Hooked sorts and symbols'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2325-2326 (K 7.1.337)"
+quote = '''K "==K" K [function, total, comm, smt-hook(=), hook(KEQUAL.eq), symbol(_==K_), group(equalEqualK)] | K "=/=K" K [function, total, comm, smt-hook(distinct), hook(KEQUAL.ne), symbol(_=/=K_), group(notEqualEqualK)]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/18_equality_and_conditionals/README.md:17-20 (K 7.1.337)"
+quote = '''The operator for this is found in [domains.md](../../../include/kframework/builtin/domains.md) in the `K-EQUAL` module. The operator is `==K` and takes two terms of sort `K` and returns a `Bool`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:205-207 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of immutable, associative, commutative maps from `KItem` to `KItem`.'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:1-4 (K 7.1.337)"
+quote = '''module BASIC-K sort SortK{} [] sort SortKItem{} [] endmodule'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:8-9 (K 7.1.337)"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()] symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:170 (K 7.1.337)"
+quote = "inj{SortBoolean{}, SortKItem{}}("
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:206-207 (K 7.1.337)"
+quote = "Comparing both outputs, you can observe that the former is largely a name-mangled version of the latter."
+
+[ruling.kore]
+statement = """(1) What the written text holds. A KORE text that holds the prelude declares K's sorts K and KItem as sort SortK{} [] and sort SortKItem{} [] in the prelude's module BASIC-K (prelude.kore:2-3): no attribute, and so no hook{}("K.K") or hook{}("K.KItem"). The prelude declares K's sequence over them, kseq{}(SortKItem{}, SortK{}) : SortK{} and dotk{}() : SortK{} (prelude.kore:8-9), and K's text writes KItem in KORE as SortKItem{} (03_parsing/README.md:170, 206-207; reason (4)). kompile writes ==K as a hooked symbol at (SortK{}, SortK{}) : SortBool{} with hook{}("KEQUAL.eq") (the kompiled definition of kk:c01-fn-prio, cached as kompiled.toml records, definition.kore:125).
+(2) The test at K and KItem. kk:t405-hook-attribute [ruling.kore] (2)'s clause "SortKItem{} or SortK{} where K's text states H at KItem or K" reads the sort by its declared name, whole: an argument or result sort that is SortK{} passes where K's text states H at K, and one that is SortKItem{} where K's text states H at KItem, whatever attributes the sort's declaration carries: none, as in the prelude, or hook{}("K.K") or hook{}("K.KItem") where a text writes one, or another. So the symbol hooked KEQUAL.eq at (SortK{}, SortK{}) : SortBool{}, SortBool{} declared with hook{}("BOOL.Bool"), passes; so does LIST.get at (SortList{}, SortInt{}) : SortKItem{}, with SortList{} and SortInt{} passing by their own hooks. The sort hook attribute is no key at these two sorts: the written text carries K and KItem as the prelude's two names, with no attribute (reason (5)).
+(3) What the two hooks add. Where a text writes hook{}("K.K") on SortK{} or hook{}("K.KItem") on SortKItem{}, the attribute adds no sentence: no literal sentence, no sentence that there is no other element, no law of kseq and dotk ([ruling]). What the written KORE states of K's sequences is kk:t104-kseq-attributes's, kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's points, not this entry's.
+(4) A sort of another name. A sort declared with hook{}("K.K") or hook{}("K.KItem") under a name other than SortK{} or SortKItem{} does not pass (2)'s clause: K's text's sort K is the one sort the KORE text names SortK{}, a theory's sorts are the names of its signature (introduction-to-matching-logic.tex:697-698), and the attribute, which adds no sentence (3), does not make one sort another. A symbol hooked KEQUAL.eq or KEQUAL.ne at such a sort is a production at sorts at which K's text does not state its hook, and whether K's text gives it the operation there is kk:t207-hook-result-sort (7)'s point, not this entry's."""
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:2-3 (K 7.1.337)"
+quote = '''sort SortK{} [] sort SortKItem{} []'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:8-9 (K 7.1.337)"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()] symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]'''
+
+[[ruling.kore.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:170 (K 7.1.337)"
+quote = "inj{SortBoolean{}, SortKItem{}}("
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/f16c79b7b28d22a354c111afb1dd76d442e2b0353bae33c0d98f6058fd010115/definition.kore:125 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'UndsEqlsEqls'K'Unds'{}(SortK{}, SortK{}) : SortBool{} [function{}(), functional{}(), hook{}("KEQUAL.eq"),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[note]]
+implementation = "kompile"
+text = "K 7.1.337's kompiled texts hold the prelude's two declarations and no other declaration of SortK or SortKItem, and no sentence with hook K.K or K.KItem: read through the napi binding (KoreDefinition.sentences, 2026-11-27) in c01-fn-prio's cached definition.kore (its definition_kore_sha256 in kompiled.toml) and in N1's universe definition.kore (n1/kompiled.toml, every builtin module imported), each with SortK and SortKItem as sentences 0 and 1 of module BASIC-K, unhooked and with no attribute. kompile drops the two sort hooks K's text writes on K and KItem; by this entry they add no sentence, so nothing of K's text is lost there. The symbols hooked KEQUAL.eq and KEQUAL.ne are written at (SortK{}, SortK{}) : SortBool{}, LIST.get and MAP.lookup with result SortKItem{}. Evidence only."
