@@ -1494,12 +1494,12 @@ misunderstanding = "a test mutation"
                 slots["exit-stop"],
                 json!({
                     "outcome": "distinguish",
-                    "sides": {"baseline": ["normal"], "mutant": []}
+                    "subjects": {"baseline": ["normal"], "mutant": []}
                 }),
                 "{row:#}"
             );
             assert_eq!(
-                slots["whole-term"]["sides"]["mutant"]["final_configurations"], 0,
+                slots["whole-term"]["subjects"]["mutant"]["final_configurations"], 0,
                 "{row:#}"
             );
             for slot in ["exit-stop", "whole-term"] {

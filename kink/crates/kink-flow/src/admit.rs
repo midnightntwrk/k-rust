@@ -18,7 +18,7 @@
 //! Then each program is admitted on
 //! its own: its file is read inside the manifest's directory, its typed inputs are decoded by
 //! the front end's [`InputDecoder`], its configuration is assembled, the concrete-state check and
-//! the input gate run, and its initial configuration must have a value on the baseline. A
+//! the input check run, and its initial configuration must have a value on the baseline. A
 //! refused program never stops the others.
 //!
 //! A case is an assignment of a value to each configuration variable: the program text binds
@@ -610,7 +610,7 @@ pub fn admit_spec_with(
 }
 
 /// Admits the programs of an admitted specification, one at a time and in any order, through
-/// an [`InputSession`]: the manifest's canonical directory, the input gate's backend, and the
+/// an [`InputSession`]: the manifest's canonical directory, the input check's backend, and the
 /// specification's input grammar, built on the first program assembled.
 pub struct ProgramInputs {
     /// The admission these inputs came from; only its [`AdmittedSpec`] opens a session.
@@ -1258,7 +1258,7 @@ impl<'a> InputSession<'a> {
     /// The program's concrete initial configuration (`inputs` is [`Self::read`]'s result):
     /// assembled with the session's specification's own baseline compile (re-pin L1-4: no
     /// compile per program), the program text bound to `$PGM`, the text variables and then the
-    /// typed inputs bound by name; then the concrete-state check, the input gate, and the
+    /// typed inputs bound by name; then the concrete-state check, the input check, and the
     /// baseline's depth-0 run, which refuses a configuration with no value
     /// ([`Self::check_initial_value`]). A failure to build the specification's grammar refuses
     /// every program with the same refusal.
@@ -1798,7 +1798,7 @@ fn admit_definition(
         })?;
     let projections = projection_results(manifest, &compiled, &kore);
     // The input backend (kink-corpus `input_backend`: the compiled KORE for the main module,
-    // refused as `inputs`/`input-gate`), with the corpus's solver budget.
+    // refused as `inputs`/`input-refused`), with the corpus's solver budget.
     let mut backend = compiled
         .backend(
             kore.clone(),
@@ -2126,7 +2126,7 @@ fn observe_resolved(
 fn input_gate_refusal(detail: String) -> AdmissionRefusal {
     AdmissionRefusal {
         stage: "inputs".into(),
-        reason: "input-gate".into(),
+        reason: "input-refused".into(),
         detail,
     }
 }

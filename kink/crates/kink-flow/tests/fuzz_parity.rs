@@ -468,7 +468,7 @@ endmodule
         // explored, so its side is not complete.
         let whole = &executed["slots"]["whole-term"];
         assert_eq!(whole["outcome"], "distinguish", "{executed:#}");
-        assert_eq!(whole["sides"]["mutant"]["complete"], false, "{executed:#}");
+        assert_eq!(whole["subjects"]["mutant"]["complete"], false, "{executed:#}");
         assert_eq!(executed["difference"]["outside"], "mutant", "{executed:#}");
         assert_eq!(
             executed["difference"]["mutant"]["complete"], false,
@@ -1037,7 +1037,7 @@ endmodule
         );
         let case = witness(&report);
         assert_eq!(case["comparable"], json!({"holds": true, "reasons": []}));
-        assert_eq!(case["sides"][0]["halts"], json!(["trivial"]), "{case:#}");
+        assert_eq!(case["subjects"][0]["halts"], json!(["trivial"]), "{case:#}");
         assert_eq!(row(&kink_results(&dir), "one")["class"], "comparable");
         // The program's result record, the one record of the flow's result cache.
         let records = fs::read_dir(dir.join("cache/results"))
@@ -1109,7 +1109,7 @@ endmodule
         assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
         assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
         assert_eq!(
-            slots["whole-term"]["sides"]["baseline"],
+            slots["whole-term"]["subjects"]["baseline"],
             json!({"final_configurations": 1}),
             "{slots:#}"
         );
@@ -1211,7 +1211,7 @@ endmodule
         assert_eq!(one["exit-stop"], json!({"outcome": "agree"}), "{one:#}");
         assert_eq!(one["whole-term"]["outcome"], "distinguish", "{one:#}");
         assert_eq!(
-            one["whole-term"]["sides"]["baseline"],
+            one["whole-term"]["subjects"]["baseline"],
             json!({"final_configurations": 2}),
             "{one:#}"
         );
@@ -1227,12 +1227,12 @@ endmodule
         assert_eq!(slots["exit-stop"], json!({"outcome": "agree"}), "{slots:#}");
         assert_eq!(slots["whole-term"]["outcome"], "distinguish", "{slots:#}");
         assert_eq!(
-            slots["whole-term"]["sides"]["baseline"],
+            slots["whole-term"]["subjects"]["baseline"],
             json!({"final_configurations": 2}),
             "{slots:#}"
         );
         assert_eq!(
-            slots["whole-term"]["sides"]["mutant"]["final_configurations"], 2,
+            slots["whole-term"]["subjects"]["mutant"]["final_configurations"], 2,
             "{slots:#}"
         );
     }
@@ -1307,7 +1307,7 @@ endmodule
             json!({"holds": false, "reasons": ["end-not-data"]}),
             "{case:#}"
         );
-        assert_eq!(case["sides"][0]["halts"], json!(["trivial"]), "{case:#}");
+        assert_eq!(case["subjects"][0]["halts"], json!(["trivial"]), "{case:#}");
 
         let document = kink_results(&dir);
         assert_eq!(row(&document, "one")["class"], "unknown", "{document:#}");

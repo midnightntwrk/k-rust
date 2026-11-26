@@ -205,7 +205,7 @@ fn final_configurations_are_capped_at_4000_characters() {
         true,
         &Value::Null,
     );
-    let sides = &killer["whole-term"]["sides"];
+    let sides = &killer["whole-term"]["subjects"];
     assert_eq!(sides["baseline"], json!({"final_configurations": 1}));
     assert_eq!(sides["mutant"]["final_configurations"], 2);
     let kore = sides["mutant"]["kore"].as_array().unwrap();
@@ -226,7 +226,7 @@ fn final_configurations_are_capped_at_4000_characters() {
         &Value::Null,
     );
     assert_eq!(
-        other["whole-term"]["sides"]["mutant"],
+        other["whole-term"]["subjects"]["mutant"],
         json!({"final_configurations": 2})
     );
 }
@@ -704,11 +704,11 @@ text = 'h(opaque(1), 2)'
         let whole = &killer["slots"]["whole-term"];
         assert_eq!(whole["outcome"], "distinguish");
         assert_eq!(
-            whole["sides"]["baseline"],
+            whole["subjects"]["baseline"],
             json!({"final_configurations": 1})
         );
-        assert_eq!(whole["sides"]["mutant"]["final_configurations"], 1);
-        let kore = whole["sides"]["mutant"]["kore"].as_array().unwrap();
+        assert_eq!(whole["subjects"]["mutant"]["final_configurations"], 1);
+        let kore = whole["subjects"]["mutant"]["kore"].as_array().unwrap();
         assert_eq!(kore.len(), 1);
         assert_eq!(kore[0]["truncated"], false);
         let text = kore[0]["text"].as_str().unwrap();
@@ -767,7 +767,7 @@ text = 'h(opaque(1), 2)'
         assert_eq!(
             cached["slots"],
             json!({"exit-stop": {"outcome": "agree"},
-            "whole-term": {"outcome": "distinguish", "sides": {
+            "whole-term": {"outcome": "distinguish", "subjects": {
                 "baseline": {"final_configurations": 1},
                 "mutant": {"final_configurations": 1},
             }}})

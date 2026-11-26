@@ -246,13 +246,13 @@ pub const QUERY_LEGEND: &[&str] = &[
 /// verdict says, what a trace view's verdict rests on, and what the digests name.
 pub const COMPARE_LEGEND: &[&str] = &[
     "Each [[compare.verdict]] is one view of one implementation on one program, and its verdict:",
-    "equal (its end agrees with the definition's under the view; for a trace view, both sides",
+    "equal (its end agrees with the definition's under the view; for a trace view, both subjects",
     "close every channel after the same elements), agree-up-to (a trace view: no difference up",
-    "to `horizon`, which names per channel the elements that agree and the side that states no",
+    "to `horizon`, which names per channel the elements that agree and the subject that states no",
     "more), different (`difference`, the first difference), could-not-apply (it declined the",
     "program, a disagreement whose reason is reported, never recorded) or not-compared (`reason`",
-    "says why). An acceptance view compares whether each side accepts the program (`refused`,",
-    "the parts of a rejection both sides stated). A trace view is a test at equal indices:",
+    "says why). An acceptance view compares whether each subject accepts the program (`refused`,",
+    "the parts of a rejection both subjects stated). A trace view is a test at equal indices:",
     "that the implementation's element k is its state at the definition's",
     "point k is the implementation's claim. `request_sha256` names the request it was given, and",
     "`identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.",

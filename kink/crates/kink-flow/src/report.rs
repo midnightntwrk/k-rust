@@ -836,7 +836,7 @@ pub fn slots_value(
         let name = names.get(slot).copied().unwrap_or(OBSERVATION_SLOT);
         let mut value = json!({"outcome": slot_name(*outcome)});
         if *outcome == OracleOutcome::Distinguish {
-            value["sides"] =
+            value["subjects"] =
                 match slot_sides(side(baseline, slot), side(mutant, slot), killer_terms) {
                     Value::Null => difference_sides(name, difference),
                     sides => sides,
@@ -1380,8 +1380,8 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
                 .into()
         }
         ExecutionFailureKind::InputGate => {
-            "input-gate: kink's input gate refuses, on the mutant's definition, the initial \
-             configuration the mutant's grammar parses the program to (the gate every \
+            "input-refused: kink refuses, on the mutant's definition, the initial \
+             configuration the mutant's grammar parses the program to (the check every \
              specification start passes), so the mutant's run of it is not made"
                 .into()
         }

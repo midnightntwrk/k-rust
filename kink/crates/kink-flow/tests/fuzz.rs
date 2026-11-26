@@ -2011,7 +2011,7 @@ note = "narrows the pattern to a nonzero second argument"
             assert_eq!(strict["spec"]["has_data"], false, "{name}");
             let mut names = findings
                 .iter()
-                .filter(|f| f["side"] == "baseline")
+                .filter(|f| f["subject"] == "baseline")
                 .map(|f| f["name"].as_str().unwrap().to_owned())
                 .collect::<Vec<_>>();
             names.sort();

@@ -621,7 +621,7 @@ fn entry(document: &Value) -> (Value, Value, Value, Value, Value, Value, Value) 
         executed["outcome"].clone(),
         executed["slots"]["exit-stop"]["outcome"].clone(),
         executed["slots"]["whole-term"]["outcome"].clone(),
-        executed["slots"]["whole-term"]["sides"].clone(),
+        executed["slots"]["whole-term"]["subjects"].clone(),
         executed["cached"].clone(),
     )
 }
