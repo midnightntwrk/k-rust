@@ -196,6 +196,20 @@ status = "decided"
 lean = "KCore's frozen BYTES layer gives memsetBytes no value at v outside -128 to 127 (StringDomain.lean:252-255, KBytes.memset), the point is silent (Hooks.lean:983), and Γ's fallback under the parsed default (HookParams.none, Core.lean:234) asserts the application is ⊥ (Faithful.lean:757-762, ΓFallback): letter's answer; under description the layer would drop its range test and write the byte v % 256, as it does within the range"
 
 [[parameter]]
+name = "bytes-negative-start"
+entry = "kk:t447-replaceat-memset-negative-start"
+reason = "Undecided: kk:t447-replaceat-memset-negative-start is unsettled, between no-value and rest. At replaceAtBytes(dest, index, src) and memsetBytes(dest, index, count, v) with index < 0 and the end (index + N, N the length of src, or index + count) a valid index of dest, memsetBytes at any v, no sentence states a value and none settles its absence (the entry's reason (2)-(4)). The name covers both hooks, since the entry does."
+status = "undecided"
+lean = "KCore's frozen BYTES layer takes a reading at both hooks: replaceAtBytes gives no value at index < 0 (StringDomain.lean:246-247, KBytes.replaceAt; not silent, Hooks.lean:664-667), no-value's answer; memsetBytes gives no value there too (StringDomain.lean:252-255), but the point is silent (Hooks.lean:983), so the value is the interpretation's (Evaluation.lean:79, hookRes), rest's answer, and ⊥ under the parsed HookParams.none (Core.lean:234, Faithful.lean:757-762). Held on the SchemaDomains audit until the entry settles"
+
+[[parameter]]
+name = "replaceat-empty-off-range"
+entry = "kk:t448-replaceat-empty-off-range"
+reason = "Undecided: kk:t448-replaceat-empty-off-range is unsettled, between letter, description and rest. At replaceAtBytes(dest, index, src) with src empty (N = 0) and index < 0 or index > the length of dest, the #False sentence gives no value and the description, where it names dest, gives dest: two sentences of K's text in conflict, which leave the point open (the entry's reason (3)). At N = 0 and index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound)."
+status = "undecided"
+lean = "KCore's frozen BYTES layer gives replaceAtBytes no value there (StringDomain.lean:246-247: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer. Held on the SchemaDomains audit until the entry settles"
+
+[[parameter]]
 name = "rangemap-off-domain"
 entry = "kk:t355-rangemap-off-domain"
 default = "no-value"
