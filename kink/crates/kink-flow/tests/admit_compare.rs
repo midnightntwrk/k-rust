@@ -263,7 +263,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     );
     assert_eq!(
         pairs(&document, "cand/three.toml"),
-        [json!(["agree", 0])],
+        [json!(["holds", 0])],
         "{document:#}"
     );
     let three_part = &row(&document, "cand/three.toml")["compare"];
@@ -272,7 +272,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
         three_part["summary"]["verdicts"]["equal"], 2,
         "{document:#}"
     );
-    assert_eq!(three_part["summary"]["pairs"]["agree"], 1, "{document:#}");
+    assert_eq!(three_part["summary"]["pairs"]["holds"], 1, "{document:#}");
     // `run` rejects `print 4 ;`, which the definition accepts: a plain difference.
     assert_eq!(
         verdicts(&document, "cand/four.toml"),
@@ -299,7 +299,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     );
     assert_eq!(
         pairs(&document, "cand/four.toml"),
-        [json!(["disagree", EXIT_NO])],
+        [json!(["does-not-hold", EXIT_NO])],
         "{document:#}"
     );
     let refused = row(&document, "cand/bad.toml");

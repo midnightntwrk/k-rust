@@ -569,7 +569,7 @@ endmodule
                 let answer = kink_query(dir, pattern, "witness");
                 assert_eq!(
                     (&answer["answer"], &answer["claim"]),
-                    (&json!("hit"), &json!("confirmed")),
+                    (&json!("hit"), &json!("holds")),
                     "{pattern} at {at} on {witness}: {answer:#}"
                 );
             }

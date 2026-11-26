@@ -4327,7 +4327,7 @@ fn confirm(
                 .cloned()
                 .unwrap_or(Value::Null);
             json!({
-                "confirmed": row["claim"] == "confirmed",
+                "confirmed": row["claim"] == "holds",
                 "status": row["claim"],
                 "reason": row["answer"],
                 "answer": row["answer"],

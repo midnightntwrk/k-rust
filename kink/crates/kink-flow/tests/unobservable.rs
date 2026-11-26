@@ -2183,21 +2183,21 @@ fn an_expectation_per_projection_is_checked_under_each() {
     );
     assert_eq!(
         rows[0]["expectation"],
-        json!({"verdict": "met", "detail": null, "projections": [
-            {"name": "out", "verdict": "met", "detail": null},
-            {"name": "scratch", "verdict": "met", "detail": null},
+        json!({"verdict": "holds", "detail": null, "projections": [
+            {"name": "out", "verdict": "holds", "detail": null},
+            {"name": "scratch", "verdict": "holds", "detail": null},
         ]}),
         "{:#}",
         rows[0]
     );
-    assert_eq!(rows[1]["expectation"]["verdict"], "unmet", "{:#}", rows[1]);
+    assert_eq!(rows[1]["expectation"]["verdict"], "does-not-hold", "{:#}", rows[1]);
     assert_eq!(
         rows[1]["expectation"]["detail"], "under out: expected to survive, killed by both",
         "{:#}",
         rows[1]
     );
     assert_eq!(
-        document["expectations"]["unmet"],
+        document["expectations"]["does-not-hold"],
         json!(["emit-offset"]),
         "{document:#}"
     );
@@ -2208,7 +2208,7 @@ fn an_expectation_per_projection_is_checked_under_each() {
     );
     // The string form is the row's own status, which a kill under the union decides.
     let row = locked_search(&manifest, &expecting("\"survive\"", ""), false);
-    assert_eq!(row["mutations"][0]["expectation"]["verdict"], "unmet");
+    assert_eq!(row["mutations"][0]["expectation"]["verdict"], "does-not-hold");
     // A name no projection has: the list is refused before anything runs.
     fs::write(
         dir.join("MUTATIONS.toml"),
@@ -2249,16 +2249,16 @@ fn a_flow_without_projections_names_none_in_its_rows() {
     let text = fs::read_to_string(dir.join("kink.lock")).unwrap();
     assert!(!text.contains("projection"), "{text}");
     let rows = locked["mutations"].as_array().unwrap();
-    assert_eq!(rows[0]["expectation"]["verdict"], "met", "{:#}", rows[0]);
+    assert_eq!(rows[0]["expectation"]["verdict"], "holds", "{:#}", rows[0]);
     assert_eq!(
         rows[0]["expectation"]["projections"],
-        json!([{"name": "default", "verdict": "met", "detail": null}]),
+        json!([{"name": "default", "verdict": "holds", "detail": null}]),
         "{:#}",
         rows[0]
     );
     assert_eq!(
         rows[1]["expectation"],
-        json!({"verdict": "met", "detail": null}),
+        json!({"verdict": "holds", "detail": null}),
         "{:#}",
         rows[1]
     );

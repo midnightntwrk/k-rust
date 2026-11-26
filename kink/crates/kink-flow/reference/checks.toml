@@ -35,7 +35,7 @@ oracle = "the ruling (the case document's [expect], or [expect_for.<definition>]
 member = "programs[].expectation.verdict"
 stake = { coverage = "asserted", run = "measured", query = "measured", check = "measured" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
 note = "A waiver whose check holds has lapsed: `expectation.gap.finding` `gap-closed` exits 1."
 
 [[check]]
@@ -45,7 +45,7 @@ oracle = "the case's `expect = { rejected = STAGE }`"
 member = "programs[].expectation.verdict (with programs[].class)"
 stake = { coverage = "asserted" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 note = "The class says what admission did (`rejected`, `accepted`); the expectation's verdict decides the check."
 
 [[check]]
@@ -88,7 +88,7 @@ oracle = "the mutation's `expect`"
 member = "mutations[].expectation.verdict"
 stake = { run = "asserted" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 
 [[check]]
 name = "obligation"
@@ -108,7 +108,7 @@ oracle = "the specification's baseline run"
 member = "families.flips.items[].status"
 stake = { coverage = "measured" }
 rename = false
-words = { distinguished = "does-not-hold", undistinguished = "holds", equivalent = "holds", unreached = "holds", unknown = "inconclusive" }
+words = { distinguished = "does-not-hold", undistinguished = "holds", equivalent = "holds", unreached = "holds", unknown = "inconclusive", argued = "waived" }
 not_run = { refused = 0 }
 note = "A flip whose search ended in an error (`kink_status` `error`: a corpus error, a failed run, an unwritten record) exits 2. A refused flip is a disagreement between the flips' generator and an admission, not a fault of the corpus."
 
@@ -141,7 +141,7 @@ oracle = "the pattern's `expect`"
 member = "obligations[].expectation.verdict"
 stake = { query = "asserted" }
 rename = true
-words = { met = "holds", unmet = "does-not-hold", inconclusive = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 
 [[check]]
 name = "claim"
@@ -150,7 +150,7 @@ oracle = "the pattern's `programs`"
 member = "rows[].claim"
 stake = { query = "asserted" }
 rename = true
-words = { confirmed = "holds", refuted = "does-not-hold", unconfirmed = "inconclusive" }
+words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 note = "Today only `refuted` moves the status (1): an unconfirmed claim's row is the pattern check's, whose `unknown` exits 3."
 
 [[check]]
@@ -171,7 +171,7 @@ oracle = "none: the relation is symmetric"
 member = "rows[].pairs[].verdict"
 stake = { compare = "asserted" }
 rename = true
-words = { agree = "holds", disagree = "does-not-hold" }
+words = { holds = "holds", does-not-hold = "does-not-hold" }
 note = "Statuses are compare's own (compare/rows.rs). both-differ-from-definition holds between the two, and both do not hold against the specification. Landing 7 replaces pairs by a relation across subjects."
 
 [[check]]

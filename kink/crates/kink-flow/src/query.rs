@@ -932,7 +932,7 @@ fn query_unnamed(
                 accounting: &mut explain_accounting,
             };
             for (index, at) in claimed_rows {
-                if rows[at]["claim"] == "refuted" {
+                if rows[at]["claim"] == "does-not-hold" {
                     rows[at]["explain"] = asker.explain(&entry.id, lowered, &[index]);
                 }
             }
@@ -1274,11 +1274,11 @@ pub fn pattern_expectation(obligation: &Value) -> Value {
     };
     match obligation["status"].as_str() {
         Some("open") => json!({
-            "verdict": "met",
+            "verdict": "holds",
             "detail": "expected no: every program of the corpus answered a final no",
         }),
         Some("hit") => json!({
-            "verdict": "unmet",
+            "verdict": "does-not-hold",
             "detail": format!(
                 "expected no, but {}'s run reaches a state that matches the pattern",
                 obligation["witness"].as_str().unwrap_or("a program")
@@ -1825,9 +1825,9 @@ fn finish_row(
         "claim".into(),
         if claimed {
             json!(match answer.answer {
-                "hit" => "confirmed",
-                "no" => "refuted",
-                _ => "unconfirmed",
+                "hit" => "holds",
+                "no" => "does-not-hold",
+                _ => "inconclusive",
             })
         } else {
             Value::Null
@@ -1859,7 +1859,7 @@ fn document(
         .collect::<Map<_, _>>();
     let refuted = rows
         .iter()
-        .filter(|row| row["claim"] == "refuted")
+        .filter(|row| row["claim"] == "does-not-hold")
         .map(|row| json!({"pattern": row["pattern"], "program": row["program"]}))
         .collect::<Vec<_>>();
     crate::with_z3_build(json!({

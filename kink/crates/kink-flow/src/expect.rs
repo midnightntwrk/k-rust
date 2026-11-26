@@ -104,8 +104,8 @@ impl ExpectationVerdict {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Met => "met",
-            Self::Unmet => "unmet",
+            Self::Met => "holds",
+            Self::Unmet => "does-not-hold",
             Self::Inconclusive => "inconclusive",
         }
     }
@@ -370,7 +370,7 @@ fn combined(mut checked: Vec<(String, CheckedExpectation)>) -> CheckedExpectatio
     }
     let named = |key: &str, detail: Option<&str>, verdict: &str| match detail {
         Some(detail) => format!("`{key}`: {detail}"),
-        None => format!("`{key}` is {verdict}"),
+        None => format!("`{key}`: {verdict}"),
     };
     for verdict in [ExpectationVerdict::Unmet, ExpectationVerdict::Inconclusive] {
         if let Some((key, deciding)) = checked.iter().find(|(_, c)| c.verdict == verdict) {
@@ -383,7 +383,7 @@ fn combined(mut checked: Vec<(String, CheckedExpectation)>) -> CheckedExpectatio
     }
     let details = checked
         .iter()
-        .filter_map(|(key, c)| Some(named(key, Some(c.detail.as_deref()?), "met")))
+        .filter_map(|(key, c)| Some(named(key, Some(c.detail.as_deref()?), "holds")))
         .collect::<Vec<_>>();
     CheckedExpectation {
         verdict: ExpectationVerdict::Met,
@@ -635,7 +635,7 @@ mod tests {
             (scoped.clone(), checked(Unmet, None)),
         ]);
         assert_eq!(unmet.verdict, Unmet);
-        assert_eq!(unmet.detail.as_deref(), Some("`expect_for.X` is unmet"));
+        assert_eq!(unmet.detail.as_deref(), Some("`expect_for.X`: does-not-hold"));
         assert_eq!(unmet.difference, Some(json!({"at": null})));
         let inconclusive = combined(vec![
             (unscoped.clone(), checked(Met, None)),

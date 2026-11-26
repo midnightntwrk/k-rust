@@ -3048,7 +3048,7 @@ endmodule
         );
         let confirmation = &confirmed["attempts"][0]["confirmation"];
         assert_eq!(confirmation["confirmed"], true, "{confirmation:#}");
-        assert_eq!(confirmation["status"], "confirmed");
+        assert_eq!(confirmation["status"], "holds");
         assert_eq!(confirmation["answer"], "hit");
         assert_eq!(document["assumed"], Value::Array(Vec::new()));
         assert!(

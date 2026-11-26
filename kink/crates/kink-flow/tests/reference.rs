@@ -184,7 +184,7 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         listed("declared-end", word);
     }
     for check in ["expectation", "mutation-expectation", "pattern-expectation"] {
-        for word in ["met", "unmet", "inconclusive"] {
+        for word in ["holds", "does-not-hold", "inconclusive"] {
             listed(check, word);
         }
     }
@@ -192,7 +192,7 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
     for word in ["hit", "no", "unknown", "invalid-pattern", "error"] {
         listed("pattern", word);
     }
-    for word in ["confirmed", "refuted", "unconfirmed"] {
+    for word in ["holds", "does-not-hold", "inconclusive"] {
         listed("claim", word);
     }
     for word in ["unchanged", "written", "stale", "undecided", "not-written"] {

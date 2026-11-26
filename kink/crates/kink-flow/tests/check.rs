@@ -4940,7 +4940,7 @@ fn check_reports_a_program_rejected_at_the_stage_it_states() {
     let met = (
         "rejected".to_owned(),
         Value::from("parse"),
-        Some(Value::from("met")),
+        Some(Value::from("holds")),
     );
     assert_eq!(outcome("inline"), ("ok".to_owned(), Value::Null, None));
     assert_eq!(outcome("bad-inline"), met);
@@ -4950,7 +4950,7 @@ fn check_reports_a_program_rejected_at_the_stage_it_states() {
         (
             "accepted".to_owned(),
             Value::Null,
-            Some(Value::from("unmet"))
+            Some(Value::from("does-not-hold"))
         )
     );
     let unmet = rows.iter().find(|row| row["id"] == "bad/b.calc").unwrap();

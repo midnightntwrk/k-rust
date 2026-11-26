@@ -499,9 +499,11 @@ pub const MISSING_SCHEMA: &str = "kink-flow-report";
 pub const SURVIVOR_STATUSES: [&str; 3] = ["survived", "timeout", "unknown"];
 
 /// The document's text on stdout, for `run` and `report` alike, so that `report` prints the
-/// bytes `run` printed.
+/// bytes `run` printed, with each check's `determination` beside its word
+/// ([`crate::determination::annotated`]).
 pub fn render(document: &Value) -> String {
-    serde_json::to_string_pretty(document).expect("JSON values encode")
+    serde_json::to_string_pretty(&crate::determination::annotated(document))
+        .expect("JSON values encode")
 }
 
 /// One edited rule of a mutation: `{module, index, file, label, start_line, end_line, edits,
@@ -1522,21 +1524,21 @@ fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
     let status = row["status"].as_str().unwrap_or("no status");
     let (verdict, detail) = match status {
         "killed" if survive => (
-            "unmet",
+            "does-not-hold",
             Some(format!("{expected}, killed by {}", killers(row))),
         ),
-        "killed" => ("met", None),
-        "survived" if survive => ("met", survival_limits(row)),
-        "survived" => ("unmet", Some(format!("{expected}, survived"))),
+        "killed" => ("holds", None),
+        "survived" if survive => ("holds", survival_limits(row)),
+        "survived" => ("does-not-hold", Some(format!("{expected}, survived"))),
         "equivalent" | crate::search::UNKILLABLE if survive => (
-            "met",
+            "holds",
             Some(format!(
                 "vacuous: the mutant is {status}, so no program of any corpus can kill it, and the \
                  expectation tests no observation"
             )),
         ),
         "equivalent" | crate::search::UNKILLABLE => (
-            "unmet",
+            "does-not-hold",
             Some(format!(
                 "{expected}, {status}: no program of any corpus can kill it"
             )),
@@ -1615,10 +1617,10 @@ fn projection_expectations(row: &Value, named: &serde_json::Map<String, Value>) 
             json!({"name": name, "verdict": value["verdict"], "detail": value["detail"]})
         })
         .collect::<Vec<_>>();
-    let verdict = ["unmet", "inconclusive"]
+    let verdict = ["does-not-hold", "inconclusive"]
         .into_iter()
         .find(|verdict| entries.iter().any(|entry| entry["verdict"] == *verdict))
-        .unwrap_or("met");
+        .unwrap_or("holds");
     let details = entries
         .iter()
         .filter(|entry| entry["verdict"] == verdict)
@@ -1761,8 +1763,8 @@ fn with_reason(row: &Value, status: &str) -> String {
 /// run did not check reads as met.
 pub fn check_expectations(mutations: &mut [Value], list: &[Mutation]) -> Value {
     let mut verdicts = BTreeMap::from([
-        ("met", Vec::new()),
-        ("unmet", Vec::new()),
+        ("holds", Vec::new()),
+        ("does-not-hold", Vec::new()),
         ("inconclusive", Vec::new()),
         ("unchecked", Vec::new()),
     ]);
@@ -1776,7 +1778,7 @@ pub fn check_expectations(mutations: &mut [Value], list: &[Mutation]) -> Value {
         }
         if row["status"] == "survived"
             && row["expect"] == crate::Expect::Survive.as_str()
-            && expectation["verdict"] == "met"
+            && expectation["verdict"] == "holds"
             && expectation["detail"].is_null()
         {
             row["action"] = json!(EXPECTED_SURVIVOR_ACTION);
@@ -1811,7 +1813,7 @@ pub fn expectation_lines(document: &Value) -> Vec<String> {
             .filter(|row| {
                 matches!(
                     row["expectation"]["verdict"].as_str(),
-                    Some("unmet" | "inconclusive")
+                    Some("does-not-hold" | "inconclusive")
                 )
             })
             .map(|row| {

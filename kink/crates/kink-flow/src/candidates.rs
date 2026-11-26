@@ -818,7 +818,7 @@ fn ends_row(value: &mut Value, row: &Value, class: &str, declares_finished: bool
         status = exit_join(
             status,
             match expectation["verdict"].as_str() {
-                Some("unmet") => EXIT_NO,
+                Some("does-not-hold") => EXIT_NO,
                 Some("inconclusive") => EXIT_UNANSWERED,
                 _ => EXIT_YES,
             },
@@ -1793,7 +1793,7 @@ mod tests {
             table: Table::new(),
         };
         let options = AdmitOptions::default();
-        let met = json!({"verdict": "met", "detail": "d", "difference": null});
+        let met = json!({"verdict": "holds", "detail": "d", "difference": null});
         let (value, status) = candidate_row(
             &candidate,
             &json!({"class": "rejected", "cause": "inputs/parse: no parse", "expectation": met}),
@@ -1816,7 +1816,7 @@ mod tests {
             )
         );
         assert_eq!(value["expectation"], met);
-        let unmet = json!({"verdict": "unmet", "detail": "d", "difference": null});
+        let unmet = json!({"verdict": "does-not-hold", "detail": "d", "difference": null});
         let (value, status) = candidate_row(
             &candidate,
             &json!({"class": "accepted", "cause": "d", "expectation": unmet}),

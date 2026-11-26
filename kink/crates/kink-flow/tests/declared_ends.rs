@@ -763,14 +763,14 @@ fn declared_ends_and_k_pattern_expectations_read_one_flow() {
         json!(["finished", "done", null, null]),
         "{document:#}"
     );
-    assert_eq!(print["expectation"]["verdict"], "met", "{document:#}");
+    assert_eq!(print["expectation"]["verdict"], "holds", "{document:#}");
     let fail = program_row(&document, "cases/fail.toml");
     assert_eq!(
         declared(fail),
         json!(["refused", "failed", "\"fail 4\"", null]),
         "{document:#}"
     );
-    assert_eq!(fail["expectation"]["verdict"], "unmet", "{document:#}");
+    assert_eq!(fail["expectation"]["verdict"], "does-not-hold", "{document:#}");
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
 

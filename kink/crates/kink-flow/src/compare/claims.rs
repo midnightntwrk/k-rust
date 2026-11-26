@@ -95,8 +95,8 @@ pub const PAIR_ROW: &str = "pair";
 
 /// The pair verdicts, in the order a summary counts them.
 pub(super) const PAIR_VERDICTS: [&str; 4] = [
-    "agree",
-    "disagree",
+    "holds",
+    "does-not-hold",
     "both-differ-from-definition",
     "not-compared",
 ];
@@ -279,9 +279,9 @@ pub(super) fn program_pairs(
                          definition's side, or both implementations, is wrong here"
                     );
                 }
-                PairJudged::Agree => row["verdict"] = json!("agree"),
+                PairJudged::Agree => row["verdict"] = json!("holds"),
                 PairJudged::Disagree(difference) => {
-                    row["verdict"] = json!("disagree");
+                    row["verdict"] = json!("does-not-hold");
                     row["difference"] = difference;
                     row["status"] = json!(EXIT_NO);
                 }
@@ -569,7 +569,7 @@ pub(super) fn kept_pairs(
             // A live `disagree` is decided whatever the host: both sides answered, and two answers
             // that differ differ against every definition side, so it is never kept over.
             if rests
-                && live["verdict"] != "disagree"
+                && live["verdict"] != "does-not-hold"
                 && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live))
             {
                 let mut row = row.clone();
@@ -665,7 +665,7 @@ pub(super) fn pair_lines(document: &Value) -> Vec<String> {
             let (first, second) = (text(&pair["implementation"]), text(&pair["agrees_with"]));
             let verdict = text(&pair["verdict"]);
             let detail = match verdict.as_str() {
-                "disagree" => {
+                "does-not-hold" => {
                     let difference = &pair["difference"];
                     let at = match difference["at"].as_str() {
                         Some("cell") => format!("cell `{}`", text(&difference["cell"])),
@@ -815,8 +815,8 @@ mod tests {
     ) -> Value {
         let (a, b) = (implementation("a"), implementation("b"));
         match judge(&Defaults, view, [&a, &b], [one, other], &[]).unwrap() {
-            PairJudged::Agree => json!(["agree"]),
-            PairJudged::Disagree(difference) => json!(["disagree", difference["at"]]),
+            PairJudged::Agree => json!(["holds"]),
+            PairJudged::Disagree(difference) => json!(["does-not-hold", difference["at"]]),
             PairJudged::NoAnswer(_) => json!(["not-compared", super::NO_ANSWER, 0]),
             PairJudged::NotCompared(reason) => {
                 json!(["not-compared", reason.reason(), reason.status()])
@@ -883,10 +883,10 @@ mod tests {
         let accepts = ended(json!({"x": 1}));
         let refused = |end: &str, reason: Value| rejected(json!({"end": end, "reason": reason}));
         let (acceptance, end) = (view(true), view(false));
-        assert_eq!(judged(&acceptance, &accepts, &accepts), json!(["agree"]));
+        assert_eq!(judged(&acceptance, &accepts, &accepts), json!(["holds"]));
         assert_eq!(
             judged(&acceptance, &accepts, &refused("e", Value::Null)),
-            json!(["disagree", "accepts"])
+            json!(["does-not-hold", "accepts"])
         );
         assert_eq!(
             judged(
@@ -894,7 +894,7 @@ mod tests {
                 &refused("e", json!(1)),
                 &refused("f", json!(1))
             ),
-            json!(["disagree", "refused"])
+            json!(["does-not-hold", "refused"])
         );
         assert_eq!(
             judged(
@@ -902,7 +902,7 @@ mod tests {
                 &refused("e", json!(1)),
                 &refused("e", json!(1))
             ),
-            json!(["agree"])
+            json!(["holds"])
         );
         assert_eq!(
             judged(&end, &refused("e", json!(1)), &refused("e", json!(2))),
@@ -914,7 +914,7 @@ mod tests {
                 &refused("e", json!(1)),
                 &refused("e", Value::Null)
             ),
-            json!(["agree"])
+            json!(["holds"])
         );
     }
 }

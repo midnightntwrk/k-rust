@@ -155,7 +155,7 @@ fn verdict<'a>(document: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn an_expectation_every_end_matches_is_met() {
     let dir = flow(
-        "met",
+        "holds",
         "",
         "",
         &[
@@ -192,7 +192,7 @@ fn an_expectation_every_end_matches_is_met() {
         "cases/variable.toml",
         "cases/two-ends.toml",
     ] {
-        assert_eq!(verdict(&document, id), "met", "{id}: {document:#}");
+        assert_eq!(verdict(&document, id), "holds", "{id}: {document:#}");
         assert_eq!(row(&document, id)["class"], "comparable", "{id}");
     }
     assert_eq!(
@@ -206,7 +206,7 @@ fn an_expectation_every_end_matches_is_met() {
     let (checked, status) = check(&dir);
     assert_eq!(status, EXIT_YES, "{checked:#}");
     for id in ["cases/one.toml", "cases/two-ends.toml"] {
-        assert_eq!(verdict(&checked, id), "met", "{id}: {checked:#}");
+        assert_eq!(verdict(&checked, id), "holds", "{id}: {checked:#}");
     }
 }
 
@@ -216,7 +216,7 @@ fn an_expectation_every_end_matches_is_met() {
 #[test]
 fn an_end_no_pattern_matches_is_unmet() {
     let dir = flow(
-        "unmet",
+        "does-not-hold",
         "",
         "",
         &[
@@ -230,9 +230,9 @@ fn an_end_no_pattern_matches_is_unmet() {
     );
     let (document, status) = coverage(&dir);
     assert_eq!(status, EXIT_NO, "{document:#}");
-    assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
     let wrong = &row(&document, "cases/wrong.toml")["expectation"];
-    assert_eq!(wrong["verdict"], "unmet", "{document:#}");
+    assert_eq!(wrong["verdict"], "does-not-hold", "{document:#}");
     assert_eq!(wrong["difference"]["format"], "kink-k-ends/1", "{wrong:#}");
     assert_eq!(wrong["difference"]["end"], 0, "{wrong:#}");
     // Beside its index, the end it failed on, printed on one line as kill evidence prints a
@@ -253,7 +253,7 @@ fn an_end_no_pattern_matches_is_unmet() {
         "{wrong:#}"
     );
     let two = &row(&document, "cases/one-of-two.toml");
-    assert_eq!(two["expectation"]["verdict"], "unmet", "{two:#}");
+    assert_eq!(two["expectation"]["verdict"], "does-not-hold", "{two:#}");
     // The end that fails is the one whose computation is 2, by its index in the row's `ends`.
     let end = usize::try_from(two["expectation"]["difference"]["end"].as_u64().unwrap()).unwrap();
     assert_eq!(two["ends"][end]["head"]["text"], "2", "{two:#}");
@@ -261,7 +261,7 @@ fn an_end_no_pattern_matches_is_unmet() {
     // The text rendering counts the expectations' verdicts.
     let text = kink_flow::coverage::text(&document).unwrap();
     assert!(
-        text.contains("\nexpectations: 1 met, 2 unmet, 0 inconclusive; 0 programs state none\n"),
+        text.contains("\nexpectations: 1 holds, 2 does-not-hold, 0 inconclusive; 0 programs state none\n"),
         "{text}"
     );
     // `check` runs nothing, so its expectations decide no exit status.
@@ -269,7 +269,7 @@ fn an_end_no_pattern_matches_is_unmet() {
     assert_eq!(status, EXIT_YES, "{checked:#}");
     assert_eq!(
         verdict(&checked, "cases/wrong.toml"),
-        "unmet",
+        "does-not-hold",
         "{checked:#}"
     );
     // `check` checks against the record, and shows the same end.
@@ -307,12 +307,12 @@ fn an_end_at_a_stop_is_matched_as_it_is() {
     let (document, status) = coverage(&dir);
     assert_eq!(
         verdict(&document, "cases/at-stop.toml"),
-        "met",
+        "holds",
         "{document:#}"
     );
     assert_eq!(
         verdict(&document, "cases/own-end.toml"),
-        "unmet",
+        "does-not-hold",
         "{document:#}"
     );
     assert_eq!(status, EXIT_NO, "{document:#}");
@@ -344,7 +344,7 @@ fn an_undecided_match_is_inconclusive() {
             .contains("whether `ends[0]` does is not decided"),
         "{partial:#}"
     );
-    assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
     assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
 }
 
@@ -380,7 +380,7 @@ fn a_cell_the_ends_leave_out_is_refuted_only_where_no_pattern_states_it() {
     );
     assert_eq!(
         verdict(&document, "cases/omits.toml"),
-        "met",
+        "holds",
         "{document:#}"
     );
     let states = &row(&document, "cases/states.toml")["expectation"];
@@ -391,7 +391,7 @@ fn a_cell_the_ends_leave_out_is_refuted_only_where_no_pattern_states_it() {
     );
     assert_eq!(
         verdict(&document, "cases/differs.toml"),
-        "unmet",
+        "does-not-hold",
         "{document:#}"
     );
     // The unmet end is shown as it is recorded: the left-out cell's content is its placeholder,
@@ -424,7 +424,7 @@ fn an_expectation_is_in_no_key() {
     let (before, status) = coverage(&dir);
     assert_eq!(status, EXIT_YES, "{before:#}");
     let before = row(&before, "cases/case.toml").clone();
-    assert_eq!(before["expectation"]["verdict"], "met", "{before:#}");
+    assert_eq!(before["expectation"]["verdict"], "holds", "{before:#}");
     write(
         &dir.join("cases/case.toml"),
         &case("1 + 2", "ends = [\"<k> 4 </k>\"]"),
@@ -432,7 +432,7 @@ fn an_expectation_is_in_no_key() {
     let (after, status) = coverage(&dir);
     assert_eq!(status, EXIT_NO, "{after:#}");
     let after = row(&after, "cases/case.toml");
-    assert_eq!(after["expectation"]["verdict"], "unmet", "{after:#}");
+    assert_eq!(after["expectation"]["verdict"], "does-not-hold", "{after:#}");
     assert_eq!(after["digest"], before["digest"], "{after:#}");
     assert_eq!(after["cached"], true, "{after:#}");
 }
@@ -495,7 +495,7 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
             assert_eq!(verdict(document, id), "inconclusive", "{id}: {document:#}");
         }
     }
-    assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+    assert_eq!(verdict(&document, "cases/met.toml"), "holds", "{document:#}");
 }
 
 /// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
@@ -595,12 +595,12 @@ fn a_variable_spelled_as_a_token_where_it_stands_refuses_the_case() {
         }
     }
     for (id, expected) in [
-        ("cases/name-token.toml", "unmet"),
-        ("cases/name-own-token.toml", "met"),
-        ("cases/name-cast.toml", "met"),
-        ("cases/k-token.toml", "unmet"),
-        ("cases/k-cast.toml", "met"),
-        ("cases/k-anonymous.toml", "met"),
+        ("cases/name-token.toml", "does-not-hold"),
+        ("cases/name-own-token.toml", "holds"),
+        ("cases/name-cast.toml", "holds"),
+        ("cases/k-token.toml", "does-not-hold"),
+        ("cases/k-cast.toml", "holds"),
+        ("cases/k-anonymous.toml", "holds"),
     ] {
         assert_eq!(verdict(&document, id), expected, "{id}: {document:#}");
         assert_eq!(row(&document, id)["class"], "comparable", "{id}");
@@ -731,8 +731,8 @@ fn an_expectation_may_state_cells_by_name_and_content() {
         "cases/variable.toml",
         "cases/mixed.toml",
     ] {
-        assert_eq!(verdict(&document, id), "met", "{id}: {document:#}");
-        assert_eq!(verdict(&checked, id), "met", "{id}: {checked:#}");
+        assert_eq!(verdict(&document, id), "holds", "{id}: {document:#}");
+        assert_eq!(verdict(&checked, id), "holds", "{id}: {checked:#}");
     }
     assert_eq!(
         row(&document, "cases/variable.toml")["ends"]
@@ -742,7 +742,7 @@ fn an_expectation_may_state_cells_by_name_and_content() {
         "{document:#}"
     );
     let unmet = &row(&document, "cases/unmet.toml")["expectation"];
-    assert_eq!(unmet["verdict"], "unmet", "{document:#}");
+    assert_eq!(unmet["verdict"], "does-not-hold", "{document:#}");
     assert_eq!(unmet["difference"]["format"], "kink-k-ends/1", "{unmet:#}");
     // The difference prints the element as written: a table, not the composed text.
     assert_eq!(
@@ -758,7 +758,7 @@ fn an_expectation_may_state_cells_by_name_and_content() {
     // The text rendering reads a document whose difference holds a table element.
     let text = kink_flow::coverage::text(&document).unwrap();
     assert!(
-        text.contains("\nexpectations: 4 met, 1 unmet, 4 inconclusive; 0 programs state none\n"),
+        text.contains("\nexpectations: 4 holds, 1 does-not-hold, 4 inconclusive; 0 programs state none\n"),
         "{text}"
     );
     for document in [&document, &checked] {
@@ -832,7 +832,7 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
         serde_json::json!(["<k> 4 </k>"]),
         "{wrong:#}"
     );
-    assert_eq!(wrong["gap"]["reaches"], "met", "{wrong:#}");
+    assert_eq!(wrong["gap"]["reaches"], "holds", "{wrong:#}");
     assert!(
         wrong["gap"]["reason"].as_str().unwrap().contains("behind"),
         "{wrong:#}"
@@ -841,7 +841,7 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
     let text = kink_flow::coverage::text(&document).unwrap();
     assert!(
         text.contains(
-            "\nexpectations: 1 met, 0 unmet, 1 waived, 0 inconclusive; 0 programs state none\n"
+            "\nexpectations: 1 holds, 0 does-not-hold, 1 waived, 0 inconclusive; 0 programs state none\n"
         ),
         "{text}"
     );
@@ -860,8 +860,8 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
     );
     let (document, status) = coverage(&missed);
     let wrong = &row(&document, "cases/wrong.toml")["expectation"];
-    assert_eq!(wrong["verdict"], "unmet", "{document:#}");
-    assert_eq!(wrong["gap"]["reaches"], "unmet", "{wrong:#}");
+    assert_eq!(wrong["verdict"], "does-not-hold", "{document:#}");
+    assert_eq!(wrong["gap"]["reaches"], "does-not-hold", "{wrong:#}");
     assert_eq!(status, EXIT_NO, "{document:#}");
 
     let closed = flow(
@@ -872,7 +872,7 @@ fn a_spec_gap_waives_an_unmet_expectation_the_specification_reaches() {
     );
     let (document, status) = coverage(&closed);
     let met = &row(&document, "cases/met.toml")["expectation"];
-    assert_eq!(met["verdict"], "met", "{document:#}");
+    assert_eq!(met["verdict"], "holds", "{document:#}");
     assert_eq!(met["gap"]["finding"], "gap-closed", "{met:#}");
     assert_eq!(status, EXIT_NO, "{document:#}");
 }

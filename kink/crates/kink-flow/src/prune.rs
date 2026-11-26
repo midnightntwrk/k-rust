@@ -2363,7 +2363,7 @@ impl Facts {
         // the case is the evidence of the gap, which shows it closed once the specification
         // meets the ruling.
         for row in rows {
-            if (row["expectation"]["verdict"] == "unmet"
+            if (row["expectation"]["verdict"] == "does-not-hold"
                 || row["expectation"]["verdict"] == crate::expect::WAIVED)
                 && let Some(at) = row["id"].as_str().and_then(index)
             {

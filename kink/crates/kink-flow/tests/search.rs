@@ -427,13 +427,13 @@ mod kink_tier {
         };
         let (stated, bad) = (row("stated"), row("bad"));
         assert_eq!(bad["class"], "rejected", "{bad:#}");
-        assert_eq!(bad["expectation"]["verdict"], "met", "{bad:#}");
+        assert_eq!(bad["expectation"]["verdict"], "holds", "{bad:#}");
         assert!(
             bad["cause"].as_str().unwrap().starts_with("inputs/parse: "),
             "{bad:#}"
         );
         assert_eq!(stated["class"], "accepted", "{stated:#}");
-        assert_eq!(stated["expectation"]["verdict"], "unmet", "{stated:#}");
+        assert_eq!(stated["expectation"]["verdict"], "does-not-hold", "{stated:#}");
         assert_eq!(stated["cause"], stated["expectation"]["detail"]);
         for row in [stated, bad] {
             assert_eq!(row["cached"], false, "{row:#}");

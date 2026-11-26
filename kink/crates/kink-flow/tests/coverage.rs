@@ -3457,7 +3457,7 @@ fn a_program_rejected_before_it_runs_covers_nothing_and_is_no_failure() {
         ])
     );
     let programs = document["programs"].as_array().unwrap();
-    assert_eq!(programs[1]["expectation"]["verdict"], "met");
+    assert_eq!(programs[1]["expectation"]["verdict"], "holds");
     assert!(
         programs[1]["cause"]
             .as_str()
@@ -3465,7 +3465,7 @@ fn a_program_rejected_before_it_runs_covers_nothing_and_is_no_failure() {
             .starts_with("inputs/parse: "),
         "{document:#}"
     );
-    assert_eq!(programs[2]["expectation"]["verdict"], "unmet");
+    assert_eq!(programs[2]["expectation"]["verdict"], "does-not-hold");
     let rule = |label: &str| {
         rules(&document)
             .iter()

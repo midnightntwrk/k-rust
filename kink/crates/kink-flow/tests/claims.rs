@@ -355,13 +355,13 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
                     pair["status"],
                     pair["definition"][0]
                 ]),
-                json!(["a", "b", "agree", 0, "equal"]),
+                json!(["a", "b", "holds", 0, "equal"]),
                 "{document:#}"
             );
         }
         assert_eq!(
             document["summary"]["pairs"],
-            json!({"agree": 6, "disagree": 0, "both-differ-from-definition": 0,
+            json!({"holds": 6, "does-not-hold": 0, "both-differ-from-definition": 0,
                    "not-compared": 0}),
             "{document:#}"
         );
@@ -384,7 +384,7 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
         .collect::<Vec<_>>();
     assert_eq!(
         verdicts,
-        vec![json!(["b", "a", "agree"]); 6],
+        vec![json!(["b", "a", "holds"]); 6],
         "{document:#}"
     );
 
@@ -410,41 +410,41 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
     };
     assert_eq!(
         pair(&document, "print", "out"),
-        json!(["disagree", cell("out", "3", "4"), null]),
+        json!(["does-not-hold", cell("out", "3", "4"), null]),
         "{document:#}"
     );
     assert_eq!(
         pair(&document, "seen", "out"),
         json!([
-            "disagree",
+            "does-not-hold",
             cell("seen", "SetItem(1) SetItem(2)", "SetItem(1)"),
             null
         ])
     );
     assert_eq!(
         pair(&document, "fail", "accepts"),
-        json!(["disagree", {"format": "kink-pair/1", "at": "refused",
+        json!(["does-not-hold", {"format": "kink-pair/1", "at": "refused",
                             "implementation": {"end": "failed", "reason": "\"fail 4\""},
                             "agrees_with": {"end": "failed", "reason": "\"fail 5\""}}, null])
     );
-    assert_eq!(pair(&document, "print", "accepts")[0], "agree");
+    assert_eq!(pair(&document, "print", "accepts")[0], "holds");
     let pair_status = document["pairs"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|pair| pair["verdict"] == "disagree")
+        .find(|pair| pair["verdict"] == "does-not-hold")
         .unwrap()["status"]
         .clone();
     assert_eq!(pair_status, 1);
     let text = kink_flow::compare::text(&document).unwrap();
     assert!(
-        text.contains("a ~ c print out: disagree at cell `out`: a 3, c 4\n"),
+        text.contains("a ~ c print out: does-not-hold at cell `out`: a 3, c 4\n"),
         "{text}"
     );
-    assert!(text.contains("a ~ c print accepts: agree\n"), "{text}");
+    assert!(text.contains("a ~ c print accepts: holds\n"), "{text}");
     assert!(
         text.contains(
-            "; pairs: 2 agree, 4 disagree, 0 both-differ-from-definition, 0 not-compared;"
+            "; pairs: 2 holds, 4 does-not-hold, 0 both-differ-from-definition, 0 not-compared;"
         ),
         "{text}"
     );
@@ -465,7 +465,7 @@ fn a_pair_compares_two_answers_as_an_answer_is_compared_with_the_definition() {
     );
     assert_eq!(
         pair(&document, "print", "accepts"),
-        json!(["disagree", {"format": "kink-pair/1", "at": "accepts", "implementation": "accepts",
+        json!(["does-not-hold", {"format": "kink-pair/1", "at": "accepts", "implementation": "accepts",
                             "agrees_with": "rejects"}, null]),
         "{document:#}"
     );
@@ -497,7 +497,7 @@ fn a_pair_with_no_answer_or_against_the_definition() {
         json!(["not-compared", "no-answer"]),
         "{document:#}"
     );
-    assert_eq!(pair(&document, "seen", "out")[0], "agree");
+    assert_eq!(pair(&document, "seen", "out")[0], "holds");
 
     let both = Answers {
         print: r#"{"end": "final", "cells": {"out": "7", "seen": ".Set"}}"#,
@@ -603,7 +603,7 @@ fn a_lock_records_and_checks_the_pairs() {
     let section = fs::read_to_string(&lock).unwrap();
     for pair in [
         "[[compare.pair]]\nimplementation = \"a\"\nagrees_with = \"b\"\nprogram = \"print\"\nview \
-         = \"accepts\"\nverdict = \"agree\"\n",
+         = \"accepts\"\nverdict = \"holds\"\n",
         "program = \"print\"\nview = \"out\"\nverdict = \"both-differ-from-definition\"\n",
     ] {
         assert!(section.contains(pair), "{section}\n{:#}", written["pairs"]);
@@ -632,14 +632,14 @@ fn a_lock_records_and_checks_the_pairs() {
             json!([{"implementation": "a", "agrees_with": "b", "program": "print", "view": "out",
                     "recorded": {"verdict": "both-differ-from-definition", "reason": null,
                                  "difference": null},
-                    "now": {"verdict": "disagree", "reason": null,
+                    "now": {"verdict": "does-not-hold", "reason": null,
                             "difference": stale["lock"]["pair_changes"][0]["now"]["difference"]}}]),
             "{args:?}: {stale:#}"
         );
         let lines = kink_flow::lock::stale_lines(&stale);
         assert!(
             lines.iter().any(|line| line.ends_with(
-                "a ~ b print out: pair recorded both-differ-from-definition, now disagree \
+                "a ~ b print out: pair recorded both-differ-from-definition, now does-not-hold \
                  {\"agrees_with\":\"SetItem(9)\",\"at\":\"cell\",\"cell\":\"seen\",\"format\":\
                  \"kink-pair/1\",\"implementation\":\".Set\"}"
             )),
@@ -651,7 +651,7 @@ fn a_lock_records_and_checks_the_pairs() {
     let section = fs::read_to_string(&lock).unwrap();
     assert!(
         section.contains(
-            "program = \"print\"\nview = \"out\"\nverdict = \"disagree\"\ndifference = \
+            "program = \"print\"\nview = \"out\"\nverdict = \"does-not-hold\"\ndifference = \
              '{\"agrees_with\":\"SetItem(9)\",\"at\":\"cell\",\"cell\":\"seen\",\"format\":\
              \"kink-pair/1\",\"implementation\":\".Set\"}'\n"
         ),
@@ -821,18 +821,18 @@ fn pairs_of_several_implementations_are_compared_where_the_definition_has_no_end
     assert_eq!(
         pairs_of(&document, "seen", "out"),
         json!([
-            ["a", "b", "agree"],
-            ["a", "c", "disagree"],
-            ["b", "c", "disagree"]
+            ["a", "b", "holds"],
+            ["a", "c", "does-not-hold"],
+            ["b", "c", "does-not-hold"]
         ]),
         "{document:#}"
     );
     assert_eq!(
         pairs_of(&document, "seen", "accepts"),
         json!([
-            ["a", "b", "agree"],
-            ["a", "c", "agree"],
-            ["b", "c", "agree"]
+            ["a", "b", "holds"],
+            ["a", "c", "holds"],
+            ["b", "c", "holds"]
         ]),
         "{document:#}"
     );
@@ -967,7 +967,7 @@ fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
         for view in ["accepts", "out"] {
             assert_eq!(
                 pairs_of(&document, program, view),
-                json!([["a", "b", "agree"]]),
+                json!([["a", "b", "holds"]]),
                 "{document:#}"
             );
         }
@@ -975,7 +975,7 @@ fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
     assert_eq!(row(&document, "a", "spin")["clock_stopped"], "baseline");
     let section = fs::read_to_string(&lock).unwrap();
     assert!(
-        section.contains("program = \"spin\"\nview = \"accepts\"\nverdict = \"agree\"\n"),
+        section.contains("program = \"spin\"\nview = \"accepts\"\nverdict = \"holds\"\n"),
         "{section}"
     );
 
@@ -1024,5 +1024,5 @@ fn a_pair_is_compared_where_a_strict_run_stops_or_the_clock_does() {
         .filter(|change| change["program"] == "spin" && change["view"] == "accepts")
         .map(|change| json!([change["recorded"]["verdict"], change["now"]["verdict"]]))
         .collect::<Vec<_>>();
-    assert_eq!(changed, vec![json!(["agree", "disagree"])], "{moved:#}");
+    assert_eq!(changed, vec![json!(["holds", "does-not-hold"])], "{moved:#}");
 }

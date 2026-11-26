@@ -262,7 +262,7 @@ pub const COMPARE_LEGEND: &[&str] = &[
 pub const PAIR_LEGEND: &[&str] = &[
     "Each [[compare.pair]] is one view on one program of two implementations one of which",
     "declares that they compute the same function (`agrees_with`), their two answers compared",
-    "with each other as an answer is compared with the definition: agree, disagree",
+    "with each other as an answer is compared with the definition: holds, does-not-hold",
     "(`difference`, the first difference), both-differ-from-definition (they agree, and both",
     "are different from the definition there) or not-compared (`reason` says why); a pair a run",
     "gave no answer to keeps its row.",
