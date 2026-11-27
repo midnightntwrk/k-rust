@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c264-strslice-t176-replaceall-empty (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C264-STRSLICE-T176-REPLACEALL-EMPTY"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String"); rpa declared with
+hook{}("STRING.replaceAll") at (T, T, T) : T, function{}() and total{}(); constants go and c of one
+argument at T; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go,
+c(X0))); and the one rewrite axiom go => c(rpa("ab", "", "x")). The run starts at go. No name is
+read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain by its sort hook, and
+rpa passes t405 (2)'s test at the sorts K's text states STRING.replaceAll at, (String, String,
+String) : String (domains.md:1852).
+The value of rpa("ab", "", "x"). replaceAll is replace at countAllOccurrences("ab", "") (1917),
+kk:t176-count-empty-needle's instance, and t176's reason names replaceAll's empty needle as sharing
+its point. t176 is unsettled, its readings letter (the equations as written leave the text no
+model, c = 1 + c) and rest (the count is one integer no sentence names, so the replacement one
+string no sentence names, replaceAll being total). They give different ends at go's step: no model
+under letter, and under rest one final whose argument no sentence names. So the point is open, and no
+registry row decides it: kore.k answers the point's ticket, KK-WAVE0-S2-COUNT-EMPTY, as at
+c207-strslice-t176-count-empty (kore.k section 11, STRSLICE, replaceAllDom through countDom).
+What this control tells. Under letter the answer is the interim unsupported(KK-EQ-NO-MODEL), as at
+c207, and under rest unsupported(KK-WAVE0-S2-STR-UNNAMED), kore.k carrying no unnamed value; neither
+is the point's ticket.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-COUNT-EMPTY"

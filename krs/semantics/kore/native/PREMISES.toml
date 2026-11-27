@@ -112,3 +112,24 @@ t396-stated-laws-only-taken-apart = ["defaults"]
 # kore.k expresses it (native/UNMUTATED.toml).
 t397-stated-laws-only-taken = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
+t174-some-value-taken = ["defaults"]
+t174-rest-taken = ["defaults"]
+t175-some-value-taken = ["defaults"]
+t175-rest-taken = ["defaults"]
+# The undecided STRING points have no registry row: their -taken mutants break the hooks premise's
+# "its point's ticket where an unsettled entry leaves the point open". Each is classed by what the
+# mutated rule computes (k-rust-a8's ruling, 2026-11-28): every one edits a hook's domain rule, so
+# a hook's value, and is `hooks`; t176-letter-taken too, though its taken answer is the no-model
+# interim, since the rule it edits is countDom's.
+t170-empty-string-taken = ["hooks"]
+t170-rest-taken = ["hooks"]
+t171-empty-range-taken = ["hooks"]
+t171-rest-taken = ["hooks"]
+t172-not-found-taken = ["hooks"]
+# kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
+# the strict answer (native/UNMUTATED.toml).
+t176-letter-taken = ["hooks"]
+t176-rest-taken = ["hooks"]
+t245-at-or-before-taken = ["hooks"]
+t245-at-or-after-taken = ["hooks"]
+# kk:t245-rfind-direction's rest likewise (native/UNMUTATED.toml).

@@ -190,3 +190,19 @@ entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"
 reading = "kk:t409-priority-not-numeral#unstated"
 labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends"]
+
+# kore.k section 11, STRSLICE, chrDom and ordDom. Alternatives: some-value, t174-some-value-taken;
+# rest, t174-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
+[[default]]
+entry = "kk:t174-chr-off-range"
+parameter = "chr-ord-off-range"
+reading = "kk:t174-chr-off-range#no-value"
+labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
+
+# kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
+# t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
+[[default]]
+entry = "kk:t175-replace-negative-count"
+parameter = "replace-negative-count"
+reading = "kk:t175-replace-negative-count#no-value"
+labels = ["KORE-NATIVE.t175-replace-no-value"]

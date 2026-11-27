@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c276-strslice-conv-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2i
+#   declared with hook{}("STRING.string2int") at (T) : N and s2b with hook{}("STRING.string2base") at
+#   (T, N) : N, each function{}() and no total{}(); constants go and c of five arguments at N; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, ..., X4))); and the
+#   one rewrite axiom go => c(s2i("+007"), s2i("-12"), s2b("FF", 16), s2b("0101", 2), s2b("z", 36)).
+#   The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is
+#   String's domain and N Int's by their sort hooks, and each symbol passes t405 (2)'s test at the sorts
+#   K's text states its hook at, String2Int (String) : Int and String2Base (String, Int) : Int
+#   (domains.md:1834, 1837).
+#   The values, each one every reading of the entries gives (kk:t466-string-int-conversions-off-syntax
+#   (2), (3); none is at a point of t466 (5)-(8) or of kk:t173-string2base-sign).
+#   - s2i("+007") = 7 and s2i("-12") = -12. Each is a string of INT's syntax, a nonempty sequence of
+#     digits optionally prefixed by a sign (domains.md:1820-1822), and String2Int of it is the integer it
+#     writes in base ten (t466 (2), whose instances are String2Int("+007") = 7 and String2Int("-12") =
+#     -12). The leading zeros of "+007" are read under every reading: t405 (11) gives "02" and "2" one
+#     value, and t466 (9)'s point is the zeros Int2String writes, not those String2Int reads.
+#   - s2b("FF", 16) = 255. 16 is a radix in 2 to 36, and "FF" a nonempty string of its digits, the
+#     letters supported in upper case (1828-1829): t466 (3)'s instance String2Base("FF", 16) = 255.
+#   - s2b("0101", 2) = 5. "0101" is a nonempty string of radix 2's digits, 0 and 1 (1826-1827), writing
+#     5 in radix 2, its leading 0 a digit like any other (t466 (3): String2Base(Base2String(I, N), N) = I
+#     whatever leading zeros Base2String writes).
+#   - s2b("z", 36) = 35. At radix 36 the digits are 0 to 9 and the first 26 letters (1827-1828), z the
+#     last, whose value is 35.
+#   So go steps to c(7, -12, 255, 5, 35), a c-term, which no rule rewrites: the end is that one final
+#   (kk:t06-final-configuration).
+#   What this control tells. A String2Base that read upper-case letters as no digits, or read the
+#   leading 0 of "0101" as off the radix's digits, would answer a ticket; one that read the sign of
+#   "+007" as no part of INT's syntax would too.
+
+[inputs]
+DEF = { "$file" = "c276-strslice-conv-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C276-STRSLICE-CONV-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-12\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"255\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"35\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]
