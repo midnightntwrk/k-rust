@@ -72,4 +72,20 @@ row rest-pick 'status = "decided"' 'policy = "by-instance"' 'picks = ["chosen", 
 row rest-plain 'status = "decided"' 'default = "rest"'
 printf 'reg-default\tkk:sample#rest\tregistry.toml:rest-plain\n' >> "$expected"
 
+# An alternative only an implementation shows (a8, 2026-11-28, kk:t142's nearest-even): a departure may
+# decide it when a measured kompile, haskell or llvm column agrees with it; not where only krust shows it, nor
+# where the column is unmeasured or departs, nor on a plain row.
+impl="{ source = \"llvm\", outcome = \"shown\", relation = \"agrees\", $evidence }"
+text_departs="{ source = \"text\", outcome = \"chosen\", relation = \"departs\", mutant = \"chosen\", $evidence }"
+row impl-depart 'status = "decided"' 'default = "shown"' 'kind = "depart"' "columns = [$text_departs, $impl]"
+row impl-pick 'status = "decided"' 'policy = "by-instance"' 'picks = ["chosen", "shown"]' 'kind = "depart"' "columns = [$text_departs, $impl]"
+row impl-krust 'status = "decided"' 'default = "shown"' 'kind = "depart"' "columns = [$text_departs, ${impl/llvm/krust}]"
+printf 'reg-default\tkk:sample#shown\tregistry.toml:impl-krust\n' >> "$expected"
+row impl-departs 'status = "decided"' 'default = "shown"' 'kind = "depart"' "columns = [{ source = \"llvm\", outcome = \"shown\", relation = \"departs\", mutant = \"shown\", $evidence }]"
+printf 'reg-default\tkk:sample#shown\tregistry.toml:impl-departs\n' >> "$expected"
+row impl-unmeasured 'status = "decided"' 'default = "shown"' 'kind = "depart"' "columns = [$text_departs, { source = \"llvm\", outcome = \"unmeasured\" }]"
+printf 'reg-default\tkk:sample#shown\tregistry.toml:impl-unmeasured\n' >> "$expected"
+row impl-plain 'status = "decided"' 'default = "shown"'
+printf 'reg-default\tkk:sample#shown\tregistry.toml:impl-plain\n' >> "$expected"
+
 python3 -I test/kkids.py "$scratch" "$registry" /dev/null "$expected"
