@@ -133,7 +133,14 @@ ticket = "KK-WAVE0-S2-PARAM"
 family = "KK-WAVE0-S2"
 construct = "sort parameters"
 function = "ticketParam"
-prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk)."
+prose = "An application written with sort parameters, or of a symbol declared with them, in a rule's side or the start (the gate's walk), other than an injection: since PARAM an application of a symbol declared with two sort parameters and carrying sortInjection{}(), inj{S1, S2}(P), is read where P is (kore.k section 16, lhsParamGate, rhsParamGate, ctorOther, fnOther)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-INJ"
+family = "KK-WAVE0-S2"
+construct = "injection off a written pair"
+function = "ticketInj"
+prose = "An injection at sorts kore.k section 16 does not read: its one value or one way asked at a pair the text writes no subsort sentence for (a pair of the relation's closure, whose facts kk:t399-inj-coherence-convention's conventions give but kore.k reads at written pairs only, or a pair off the relation, which has none) (oneValueAt, oneWayAt); or a pattern inj{A,S}(P) matched against a value inj{D,S}(V), D not A, where D < A or A < S is not written, kk:t401-inj-ctor-distinct's convention (2) and coherence through a common lower sort being unread (matchOther)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-SIDE"
