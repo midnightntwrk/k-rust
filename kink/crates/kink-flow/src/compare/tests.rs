@@ -2850,6 +2850,18 @@ fn an_ill_shaped_readings_member_is_malformed() {
             r#""readings": ["kk:t1-a#b", "kk:t2-c#d", "kk:t1-a#b"]"#,
             "`readings[2]`: `kk:t1-a#b` is listed twice",
         ),
+        (
+            r#""readings": ["kk:t143-a/#y"]"#,
+            "`readings[0]` is `kk:t143-a/#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t143-a/Abs#y"]"#,
+            "`readings[0]` is `kk:t143-a/Abs#y`, no reading's id",
+        ),
+        (
+            r#""readings": ["kk:t143-a/kk:t1-b#y"]"#,
+            "`readings[0]` is `kk:t143-a/kk:t1-b#y`, no reading's id",
+        ),
     ] {
         for end in [
             r#""end": "final""#,
@@ -2868,6 +2880,20 @@ fn an_ill_shaped_readings_member_is_malformed() {
             );
         }
     }
+}
+
+/// A reading of one point of an entry of several is `kk:<entry dir>/<point>#<reading>`, and is
+/// read whole, beside a reading of an entry of one point.
+#[test]
+fn a_reading_id_may_name_a_point_of_its_entry() {
+    let read = read_readings(Some(json!([
+        "kk:t143-float-special-operands/abs-special#abs-positive-zero",
+        "kk:t143-float-special-operands/neg-special#rest",
+        "kk:t440-hookless-token-dv#distinct-elements",
+    ])))
+    .expect("well-formed ids");
+    assert_eq!(read.len(), 3);
+    assert!(read.contains("kk:t143-float-special-operands/abs-special#abs-positive-zero"));
 }
 
 /// An answer of `kink-implementation/5`, which has no `readings`, is `malformed` under every end

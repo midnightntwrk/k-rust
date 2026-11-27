@@ -398,7 +398,10 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
 /// `kk:` and the catalogue entry's directory name, its full id as a waiver cites one under
 /// `[citations] form = "kk"` ([`crate::manifest::is_catalogue_id`]), then `#` and the `name` of
 /// one of the entry's `[[reading]]` tables in its `entry.toml`, a nonblank name
-/// (`kk:t440-hookless-token-dv#distinct-elements`); an input-level hypothesis the request's
+/// (`kk:t440-hookless-token-dv#distinct-elements`). A reading of one point of an entry of several
+/// open points (KCore's registry row carries `point`) is `kk:<entry dir>/<point>#<reading>`, the
+/// point lower-case words and digits joined by hyphens, since the reading's name alone need not
+/// say which of the entry's points it answers. An input-level hypothesis the request's
 /// document rests on is listed alike. `[]` says the run took none. kink checks the form, never
 /// that the catalogue holds the entry or the reading: the catalogue is the implementation's
 /// front end's, and no comparison reads the ids.
@@ -436,12 +439,17 @@ pub fn read_readings(member: Option<Value>) -> Result<BTreeSet<String>, String> 
             return Err(format!("`readings[{index}]` is not a string"));
         };
         let well_formed = id.split_once('#').is_some_and(|(entry, reading)| {
-            crate::manifest::is_catalogue_id(entry) && !reading.trim().is_empty()
+            let entry = match entry.split_once('/') {
+                None => Some(entry),
+                Some((entry, point)) => is_point_name(point).then_some(entry),
+            };
+            entry.is_some_and(crate::manifest::is_catalogue_id) && !reading.trim().is_empty()
         });
         if !well_formed {
             return Err(format!(
                 "`readings[{index}]` is `{id}`, no reading's id: `kk:t<n>-<name>#<reading>` (or \
-                 `kk:c<n>-...`), a catalogue entry's full id, `#` and a nonblank reading"
+                 `kk:c<n>-...`), a catalogue entry's full id, `#` and a nonblank reading; or \
+                 `kk:t<n>-<name>/<point>#<reading>` for a point of an entry of several"
             ));
         }
         if readings.contains(&id) {
@@ -450,6 +458,17 @@ pub fn read_readings(member: Option<Value>) -> Result<BTreeSet<String>, String> 
         readings.insert(id);
     }
     Ok(readings)
+}
+
+/// Whether `point` is a point's name as KCore's registry writes one: lower-case words and digits
+/// joined by single hyphens, nonempty.
+fn is_point_name(point: &str) -> bool {
+    point.split('-').all(|part| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    })
 }
 
 /// `difference`, a difference document of two subjects' answers, with both subjects' readings
