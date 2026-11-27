@@ -410,8 +410,14 @@ proptest! {
 }
 
 /// `app` (with only `anywhere` equations) overloads the constructor `appv`; `plus` and `v` are in
-/// no overload relation.
+/// no overload relation. The family `{app, appv}` has no function production and `appv` sits at
+/// the meet of the two, so it is closed under meets.
 fn overload_definition() -> BackendDefinition {
+    overload_definition_with("anywhere{}(), functional{}(), injective{}(), no-evaluators{}()")
+}
+
+/// [`overload_definition`] with `app` declared by `app_attributes`.
+fn overload_definition_with(app_attributes: &str) -> BackendDefinition {
     let rule = |label: &str, head: &str| {
         format!(
             r#"axiom{{}} \rewrites{{SortGeneratedTopCell{{}}}}(
@@ -441,7 +447,10 @@ fn overload_definition() -> BackendDefinition {
           symbol v{}() : SortVal{} [constructor{}(), total{}()]
           symbol appv{}(SortVal{}, SortVal{}) : SortVal{} [constructor{}(), total{}()]
           symbol app{}(SortExp{}, SortExp{}) : SortExp{}
-            [anywhere{}(), functional{}(), injective{}(), no-evaluators{}()]
+            ["#
+        .to_owned()
+            + app_attributes
+            + r#"]
           symbol plus{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), total{}()]
           axiom{R} \exists{R}(
               Value:SortExp{},
@@ -460,7 +469,6 @@ fn overload_definition() -> BackendDefinition {
               inj{SortVal{}, SortExp{}}(appv{}(V1:SortVal{}, V2:SortVal{}))
           ) [symbol-overload{}(app{}(), appv{}())]
         "#
-        .to_owned()
             + &rule(
                 "plus",
                 "inj{SortExp{}, SortKItem{}}(plus{}(X:SortExp{}, Y:SortExp{}))",
@@ -493,15 +501,56 @@ const OVERLOAD_SUBJECT_HEADS: [&str; 6] = [
     "inj{SortVal{}, SortKItem{}}(v{}())",
 ];
 
+/// A rigid head of a production of a family that overload-uncovered-arguments rules (here a
+/// family of constructor productions closed under meets) is told apart from a head outside the
+/// family only by `overload-equal`'s distinctness at uncovered arguments, which the matcher reads
+/// and records, so the index keys nothing for it, on the subject side or the rule side.
+/// Contrast: in a family with a function production the row has no say, and a rigid overloaded
+/// head is still keyed apart from the heads outside every overload
+/// ([`rigid_heads_of_an_unruled_overload_family_are_keyed_apart_from_heads_outside_every_overload`]).
 #[test]
-fn rigid_overloaded_heads_are_keyed_apart_from_heads_outside_every_overload() {
+fn rigid_heads_of_a_ruled_overload_family_key_nothing() {
     let definition = overload_definition();
-    let app = indexed(&definition, OVERLOAD_SUBJECT_HEADS[2]);
+    for head in [OVERLOAD_SUBJECT_HEADS[2], OVERLOAD_SUBJECT_HEADS[4]] {
+        let rigid = indexed(&definition, head);
+        assert_eq!(
+            subject_index(&definition, &rigid).cells(),
+            &[CellIndex::Anything, CellIndex::Anything]
+        );
+        assert_eq!(
+            candidate_ids(&definition, &rigid),
+            ["plus", "app", "appv", "v"]
+        );
+    }
+    // The rules rooted at `app` and `appv` key nothing either, so a subject outside the family
+    // is offered them.
+    let plus = indexed(&definition, OVERLOAD_SUBJECT_HEADS[0]);
+    assert_eq!(candidate_ids(&definition, &plus), ["plus", "app", "appv"]);
+    assert!(CellIndex::Overloaded.covers(&CellIndex::Anywhere(Name::from("h"))));
+    assert!(!CellIndex::Overloaded.covers(&CellIndex::Constructor(Name::from("A"))));
+}
+
+/// `appv`'s family has the function production `app`, so overload-uncovered-arguments has no say
+/// there, and a rigid `appv` head is keyed apart from the heads outside every overload: overload
+/// resolution needs both heads in one relation, and the matcher fails two distinct roots
+/// otherwise.
+#[test]
+fn rigid_heads_of_an_unruled_overload_family_are_keyed_apart_from_heads_outside_every_overload()
+{
+    let definition = overload_definition_with("function{}(), functional{}(), no-evaluators{}()");
+    let appv = indexed(&definition, OVERLOAD_SUBJECT_HEADS[4]);
     assert_eq!(
-        subject_index(&definition, &app).cells(),
+        subject_index(&definition, &appv).cells(),
         &[CellIndex::Overloaded, CellIndex::Anything]
     );
-    assert_eq!(candidate_ids(&definition, &app), ["app", "appv"]);
+    assert_eq!(candidate_ids(&definition, &appv), ["app", "appv"]);
+    let plus = indexed(&definition, OVERLOAD_SUBJECT_HEADS[0]);
+    assert_eq!(candidate_ids(&definition, &plus), ["plus", "app"]);
+}
+
+#[test]
+fn applications_an_overload_equation_rewrites_key_nothing() {
+    let definition = overload_definition();
     // An `app` application that an equation rewrites, for every instance or only for some, may
     // denote a value with another head, so it keys nothing.
     for head in [OVERLOAD_SUBJECT_HEADS[1], OVERLOAD_SUBJECT_HEADS[3]] {
@@ -515,18 +564,21 @@ fn rigid_overloaded_heads_are_keyed_apart_from_heads_outside_every_overload() {
             ["plus", "app", "appv", "v"]
         );
     }
-    let plus = indexed(&definition, OVERLOAD_SUBJECT_HEADS[0]);
-    assert_eq!(candidate_ids(&definition, &plus), ["plus"]);
-    assert!(CellIndex::Overloaded.covers(&CellIndex::Anywhere(Name::from("h"))));
-    assert!(!CellIndex::Overloaded.covers(&CellIndex::Constructor(Name::from("A"))));
 }
 
 proptest! {
     #[test]
     fn every_rule_an_overload_key_filters_would_have_failed_matching(
         head in prop::sample::select(OVERLOAD_SUBJECT_HEADS.to_vec()),
+        app_is_a_function in any::<bool>(),
     ) {
-        let definition = overload_definition();
+        // With `app` a constructor production the family is closed under meets and no rigid head
+        // keys `Overloaded`; with `app` a function the family is outside the row and `appv` does.
+        let definition = if app_is_a_function {
+            overload_definition_with("function{}(), functional{}(), no-evaluators{}()")
+        } else {
+            overload_definition()
+        };
         let subject = indexed(&definition, head);
         let subject_index = subject_index(&definition, &subject);
         // `app` overloads `appv`, a family closed under meets: separating an overloaded root
