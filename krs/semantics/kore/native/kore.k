@@ -2382,14 +2382,15 @@ module KORE-NATIVE
   rule residStepBy(false, resUnknown) => why(silentAnswer())
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
 
-  // A fork (section 8): the state runs to its end under each reading of the parameter in turn, and
-  // the ends are combined (endsOf; every fork is of one reading, a mark, so the end is the one
-  // reading's). Each end is written with each final in the canonical form (endsInOrder, section
-  // 13; INTEG-C, a defect a8 confirmed): a collection value stands as its object term in the order
-  // it was built (section 12).
+  // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
+  // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
+  // classesLive's pNarrow, section 7, each with one reading), so branch's readings left and the
+  // ends before it are always none (.List), and the state it holds is not read again: the rule that
+  // ran a second reading was reached by no run and was deleted (KDRESID4). The end is written with
+  // each final in the canonical form (endsInOrder, section 13; INTEG-C, a defect a8 confirmed): a
+  // collection value stands as its object term in the order it was built (section 12).
   rule <k> fork(Pm, ListItem(R) Rds, St) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, .List) ... </k>
-  rule <k> ended(E:RunEnd) ~> branch(Pm, ListItem(R) Rds, St, Es) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, Es ListItem(E)) ... </k>
-  rule <k> ended(E:RunEnd) ~> branch(Pm, .List, St, Es) => ended(endsOf(cxFa(ctxOfState(St)), Pm, endsInOrder(Sy, At, Es ListItem(E)))) ... </k>
+  rule <k> ended(E:RunEnd) ~> branch(Pm, .List, _, Es) => ended(endsOf(Pm, endsInOrder(Sy, At, Es ListItem(E)))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs>
 
   // The run's end is the answer, each final written in the canonical form (section 13, D1).
@@ -2435,10 +2436,11 @@ module KORE-NATIVE
   //     conditioned on the application's definedness and value (rule [t13-rest]).
   //   KK-EQ-TOTAL-ATTR: an uncovered application of f carrying the attribute total{}() with no
   //     one-value fact written, which no entry rules (Q7 of the design note).
-  //   KK-EQ-ENDS-UNDECIDED: the readings of a parameter that bears gave ends this definition
-  //     cannot compare: an end it cannot tell equal or different (a missing apart fact), an
-  //     answer no end (an unsupported one met under one reading), or two readings each of whose
-  //     ends vary with another parameter (endsOf, section 8).
+  //   KK-EQ-ENDS-UNDECIDED: a totality guard since KDRESID3, reached by no decided input. It was
+  //     the ticket of readings whose ends this definition could not compare, and no fork compares
+  //     ends now (every fork is of one reading); it stands where a total function has no rule
+  //     otherwise: endsOf's [owise] (section 8), classesAt at no class (numReadings gives 0
+  //     always), needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends.
   //   KK-EQ-OPEN-SET-PARTIAL: only a lower bound on the open set is known: an open point named
   //     where it is met, without a fork (partialAnswer).
   syntax String ::= ticketEqS1()            [function, total, symbol(ticketEqS1)]
@@ -2643,11 +2645,6 @@ module KORE-NATIVE
   rule cxEqs(ectx(_, E, _, _), F:KoreSymbolId) => eqsAt(E, F)
   rule cxEqualities(ectx(_, _, Q, _), F:KoreSymbolId) => eqsAt(Q, F)
   rule cxUnread(ectx(_, _, _, U), F:KoreSymbolId) => F in U
-  // The context a fork's state carries.
-  syntax Ctx ::= ctxOfState(KItem) [function, total, symbol(ctxOfState)]
-  rule ctxOfState(begin(Cx, _, _, _)) => Cx
-  rule ctxOfState(explore(Cx, _, _, _, _, _, _)) => Cx
-  rule ctxOfState(_) => ectx(noFacts(), .Map, .Map, .Set) [owise]
 
   // A function symbol the evaluation reads: declared with no sort parameters and not hooked,
   // carrying function and no hook attribute. A term the step and the start read applies these and
@@ -3699,16 +3696,25 @@ module KORE-NATIVE
   // classesAt, rule [t409-unstated-ends], section 7), and no other point forks (the registry
   // decides t410, t425, t214, t03). Before KDRESID3 endsOf also combined the ends of several
   // readings (endsBy, constEnds, and their comparison by what the ends denote); no run reached it
-  // once t409's fork was gone (KDROWS3c), and it was deleted. The [owise] rule is no reading:
-  // where no fork reaches it, it names the undecided ends' ticket.
+  // once t409's fork was gone (KDROWS3c), and it was deleted; its Facts argument, which only that
+  // comparison read, went with branch's rule for a second reading (KDRESID4).
   // No model is an end (../SCHEMA.md 2.3, nomodel); the id a kept no model carries is the common
   // one of every class, else none (NOMODEL).
-  syntax RunEnd ::= endsOf(Facts, Param, List)              [function, total, symbol(endsOf)]
+  syntax RunEnd ::= endsOf(Param, List)              [function, total, symbol(endsOf)]
   // A residual's mark (pResid, section 7, residual) is one reading, no open point: the run under
   // it is the run, and its end the end.
-  rule endsOf(_, pResid(_), ListItem(E:RunEnd)) => E
-  rule endsOf(_, pNarrow(_, _, Ds), ListItem(E:RunEnd)) => narrowEnd(E, Ds)
-  rule endsOf(_, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]   // every fork is of one reading: never
+  rule endsOf(pResid(_), ListItem(E:RunEnd)) => E
+  rule endsOf(pNarrow(_, _, Ds), ListItem(E:RunEnd)) => narrowEnd(E, Ds)
+  // The [owise] rule is no reading, a totality guard; no decided input reaches it. endsOf's one
+  // caller is branch's rule (section 5), which passes the fork's Pm and endsInOrder of one RunEnd,
+  // a List of one RunEnd (endInOrder is total at RunEnd), since that rule matches only where no
+  // reading is left. Pm is that of an evNeeds(Pm, _) the run stopped at (begun, stepAt), and an
+  // evNeeds is made in two places alone: residual, whose Pm is pResid(..), and classesLive, whose
+  // Pm is narrowParam(E, ..) at E:EqAx, whose one constructor is eqn, so pNarrow(..). Every other
+  // rule (needsOf, worseEv, classesAt, the evaluation's combinations) passes an evNeeds on as it
+  // is. So the two rules above cover every input; a fork of two or more readings stops at branch
+  // before endsOf, and a Param of another kind would need an evNeeds no rule makes.
+  rule endsOf(_, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
   syntax RunEnd ::= narrowEnd(RunEnd, List) [function, total, symbol(narrowEnd)]
   rule narrowEnd(E, ListItem(D:RunEnd) Ds) => keptEnd(D, Ds ListItem(E)) requires isNoModelEnd(E)
   rule narrowEnd(E, _) => E [owise]
@@ -5164,7 +5170,9 @@ module KORE-NATIVE
                | canonFinalsCons(Canon, Ops)     [function, total, symbol(canonFinalsCons)]
   rule endInOrder(Sy, At, finalsEnd(_, FL)) => orderedFinals(canonFinals(Sy, At, FL))
   rule endInOrder(_, _, E:RunEnd) => E [owise]
-  // The ends of a fork's readings, each written so, before they are compared (section 5, the fork).
+  // The end of a fork's one reading, written so before endsOf (section 5, the fork), and again at
+  // ended: equal to writing it once where endInOrder is idempotent, an instance of which
+  // c69-d1-set-and-map with c183-endinorder-fixed-point checks (KDRESID4).
   syntax List ::= endsInOrder(Map, Map, List) [function, total, symbol(endsInOrder)]
   rule endsInOrder(_, _, .List) => .List
   rule endsInOrder(Sy, At, ListItem(E:RunEnd) L) => ListItem(endInOrder(Sy, At, E)) endsInOrder(Sy, At, L)

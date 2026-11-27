@@ -13,7 +13,8 @@
 # Each row: the ticket, its family, the construct, the kore.k function that produces it, and what
 # answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2, KK-WAVE0-L3-UNSTATED and the
 # equation slice's (README.md, "Interim tickets") each name one construct already, but for
-# KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too.
+# KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too,
+# and KK-EQ-ENDS-UNDECIDED, a row since KDRESID4 (family KK-EQ), a totality guard no run answers.
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FIXPOINT"
@@ -252,6 +253,15 @@ family = "KK-EQ"
 construct = "no model by no one settled id"
 function = "ticketNoModel"
 prose = "No model at an application the run evaluates where no settled entry kore.k reads names it: a tie of apart values, a right side of two apart values, no value beside a one-value fact, kk:t214-eq-nonexec-owise's outside-order (noModelAnswer). Since NOMODEL also a fork whose readings all end in no model where their ids differ or some reading's no model is named by no settled id (keptEnd, noModelKept; k-rust-a8's ruling (a), 2026-11-25); where every reading names the one settled id, the end is nomodel of it. Waits on an entry that states nomodel there (Q1), and on a no-model answer that carries a set of ids (the ruling's (b))."
+
+# A totality guard (KDRESID4): no decided input answers it.
+
+[[ticket]]
+ticket = "KK-EQ-ENDS-UNDECIDED"
+family = "KK-EQ"
+construct = "no construct: a total function's case no rule builds"
+function = "ticketEndsUndecided"
+prose = "A guard, reached by no decided input. It was the ticket of a fork's readings whose ends kore.k could not compare (a missing apart fact, an unsupported end, two open ends); since KDRESID3 every fork is of one reading (residual's pResid, classesLive's pNarrow) and no ends are compared, so no run answers it. It stands where a total function has no case otherwise: endsOf's [owise] (kore.k section 8: its one caller passes one RunEnd and the Pm of an evNeeds, made only as pResid or pNarrow, which its two rules cover; the argument is the comment beside the rule), classesAt at no class (numReadings gives 0 always), needsOf where anyNeeds held, and evOfEnd beside keptEnd of no-model ends (always one). c20-ends-undecided, which answered it before KDEFAULTS, no longer forks."
 
 # A work ticket (INTEG-F, k-rust-a8's ruling on 918e095adf, 2026-11-27), built by GUARD. No run
 # answers its name: it names work, now done, not an answer.
