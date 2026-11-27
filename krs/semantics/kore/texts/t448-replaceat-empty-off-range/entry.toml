@@ -74,3 +74,9 @@ statement = "The text does not say what the description names at N = 0 off the r
 answer = 'replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b"") are what each interpretation gives: b"abcd", another Bytes, or none'
 consequence = "A consumer may compute replaceAtBytes at N = 0 only from a start that is a valid index; off the range a value it computes is one interpretation's, not the text's."
 value = "some-or-none"
+
+[default]
+parameter = "replaceat-empty-off-range"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Common-value: letter gives no value (the #False sentence), description gives dest (the vacuous replacement), and no outcome is allowed by both: two sentences of K's text conflict at the point (kk:t448-replaceat-empty-off-range (3)), and no meaning of their words makes both hold there, so the text states nothing and each interpretation gives its own value or none. At index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound).'''

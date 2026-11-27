@@ -160,3 +160,33 @@ entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#unique-output"
 labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
+
+# KD-DECIDE4's rows, t214's and t13's choice rules.
+# kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have no row: kore.k
+# reads no BYTES hook, so no rule of it computes their defaults (README.md, "The decided defaults").
+
+# kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
+# (c16-t214-nonexec).
+[[default]]
+entry = "kk:t214-eq-nonexec-owise"
+parameter = "equation-nonexecutable-beside-owise"
+reading = "kk:t214-eq-nonexec-owise#in-order"
+labels = ["KORE-NATIVE.t214-in-order"]
+
+# kore.k, uncoveredBy. Alternatives: closure-none, t13-closure-none-taken (c13-t13-uncovered,
+# c24-self-equation, c136-kd4-t13-uninspected); any-member, t13-any-member-taken (c13, c136).
+[[default]]
+entry = "kk:t13-fn-no-equation"
+parameter = "function-application-without-equation"
+reading = "kk:t13-fn-no-equation#rest"
+labels = ["KORE-NATIVE.t13-rest"]
+
+# KDROWS3: t409's unstated, at an equation axiom's number (numReadings's classes and their ends'
+# combination). At a rewrite axiom kore.k still answers open(kk:t409-priority-not-numeral) where
+# another rule stands at the start's sort (prepareAt, badBears): no fork runs unstated's classes
+# of a rule's number there yet (README.md, "The decided defaults of KDROWS3").
+[[default]]
+entry = "kk:t409-priority-not-numeral"
+parameter = "priority-not-a-numeral"
+reading = "kk:t409-priority-not-numeral#unstated"
+labels = ["KORE-NATIVE.t409-unstated", "KORE-NATIVE.t409-unstated-ends"]

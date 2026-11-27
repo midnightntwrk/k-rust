@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c180-tie-empty-beside-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = \and(\bottom, \top) where X0
+#   is a; e2, f(X0) = b where X0 is a; neither with a priority mark; the rewrite axiom d => f(a). Each
+#   constant denotes one element, and no two share one.
+#   The numbers. Both have 50 (kk:t12-eq-priority-owise [ruling.kore]: neither mark, 50). An equation
+#   is restricted only by its siblings of smaller numbers (t12's priority restriction of equations),
+#   and neither has one, so both enter as written: a tie at a.
+#   At a. Both premises hold, X0 being a. e1 states there that f(a) denotes nothing
+#   (kk:t128-eq-rhs-bottom: "The empty right side of an equation states exactly that the application
+#   denotes nothing where the premise holds"); e2 states that f(a) and b denote one set, b's one
+#   element. Each equation is an axiom of its own, and a model of the text satisfies every axiom, so
+#   in a model f(a) denotes both the empty set and b's element: the two sets are one, and b's element
+#   is in one and not the other. No interpretation satisfies both, so the text has no model there
+#   (k-rust-a8's ruling, KDROWS3: tied equations' right sides are taken together, as axioms conjoin,
+#   never as a union).
+#   The end. The run reaches f(a) at d's one step (kk:t02-step-successors [ruling.kore]), so the
+#   end is no model. No settled entry rules this one: t128 rules an empty right side beside an owise
+#   sibling it restricts, not beside a tied one, and kk:t210-eq-several-owise and
+#   kk:t244-eq-many-valued-no-functional rule ties of element values. A no model that no settled
+#   entry names answers the interim, unsupported("KK-EQ-NO-MODEL") (k-rust-a8's ruling (a),
+#   2026-11-25), as two apart element values of one tie do.
+#   What this control tells. The tie's members are taken together: under their union, which kore.k
+#   took before KDROWS3, f(a) would be b's element and d would step to b, the end {b}.
+
+[inputs]
+DEF = { "$file" = "c180-tie-empty-beside-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C180-TIE-EMPTY-BESIDE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }]

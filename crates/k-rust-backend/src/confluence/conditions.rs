@@ -1,5 +1,6 @@
 //! What the check reads from the conditions of a pair, after the simplifier has simplified their
-//! conjunction with every claim withheld.
+//! conjunction with every claim withheld, and, where that leaves them open, as written ("guards
+//! as written", below).
 //!
 //! The simplifier refutes a conjunction it evaluates to `\bottom`. Two propositional facts it does
 //! not use are decided here, on the conjuncts it leaves. A conjunct states a Boolean literal when
@@ -156,6 +157,33 @@
 //!   may push the cases past 16, and the conjunction as it is keeps every refutation it has. The
 //!   added conjuncts serve only this decision; the equalities the join may apply and the
 //!   literals of the equality classes are read from the conjuncts as they are.
+//!
+//! **Guards as written.** Where the simplified conjunction would leave the pair open (or the
+//! simplifier fails or stops on it), the conditions are also read as written: each equation's
+//! `requires` instantiated by the pair's unifier, with its definedness stated, before the
+//! simplifier rewrites their conjunction ([`complementary_as_written`]). Only the literal rules
+//! above are applied to them (complementary literals, and atoms true or false on every instance
+//! where they are defined), with the same reading of `notBool` and the same caveat for `\not`;
+//! stating definedness keeps a guard `\equals(C, true)` as written (its side `true` is defined)
+//! and adds conjuncts beside it. The two guards of a function split on a condition `C` and its
+//! negation (`requires C` beside `requires notBool C`) are then one written term `C` required
+//! true and false. Each conjunct holds only where `C` is defined and has the value it requires,
+//! so `C ∧ ¬C` holds on no instance whatever `C` unfolds to: the reading needs no evaluation of
+//! `C`, so it is sound in every model where the simplified reading is. The two sides are
+//! comparable because they are instances of written terms by the one unifier and by nothing else:
+//! a term written identically in both guards is one term after instantiation, whatever its
+//! function symbols' equations make of it. After simplification they need not be, which is why
+//! this reading is kept beside the one above: the simplifier rewrites `C` and `notBool C` each
+//! into its own Boolean normal form (a negation pushed inward, a conjunction of the unfolded
+//! function's tests), and its disjunctions may be more than the cases above split: the guard
+//! `L orBool F(X, Y)` with `F(X, Y) = a(X) andBool a(Y) andBool (u(X) ==K c1 orBool u(X) ==K c2
+//! orBool u(X) ==K c3) andBool (the same of Y)` beside its negation simplifies to `a(X)`, `a(Y)`,
+//! `L` false, a disjunction of three equalities for each of `X` and `Y`, and the disjunction of
+//! the two ways the negation fails, which is 3 · 3 · 2 = 18 cases, more than [`DISJUNCT_CASES`],
+//! though each case is refuted (with two equalities each, 8 cases, they are split and refuted).
+//! The reading as written only turns conjunctions the simplified reading leaves open into
+//! refuted ones, wherever the check asks (a pair's conditions, and those the join asks about);
+//! every other answer is the simplified reading's.
 //!
 //! Every remaining conjunct `X = t` (a variable equal to a term without `X`) is an equality every
 //! instance satisfying the conditions has, which the join may apply (`confluence.rs`).
@@ -481,11 +509,46 @@ fn contradictory_without_cases(
     memberships: &Memberships,
     conjuncts: &[Predicate],
 ) -> bool {
+    let facts = Definedness::of(definition, conjuncts);
+    literals_contradictory(definition, &facts, conjuncts)
+        || Classes::of(
+            definition,
+            conjuncts,
+            super::switches::active().misread_literal_classes,
+        )
+        .is_none()
+        || integer_bounds_empty(definition, conjuncts)
+        || Differences::of(definition, conjuncts).is_none()
+        || memberships_contradictory(definition, memberships, &facts, conjuncts)
+}
+
+/// Whether the conditions of a pair as written, each instantiated by the pair's unifier and with
+/// its definedness stated, before the simplifier rewrites their conjunction, hold complementary
+/// literals (module documentation, "guards as written").
+pub(super) fn complementary_as_written(
+    definition: &BackendDefinition,
+    conjuncts: &[Predicate],
+) -> bool {
+    if super::switches::active().drop_guards_as_written {
+        return false;
+    }
+    let facts = Definedness::of(definition, conjuncts);
+    literals_contradictory(definition, &facts, conjuncts)
+}
+
+/// Whether the Boolean literals of the conjuncts are contradictory: an atom required true and
+/// false, false where it is true wherever defined, or true where it is false wherever defined
+/// (module documentation, "complementary literals" and "atoms true on every instance where they
+/// are defined").
+fn literals_contradictory(
+    definition: &BackendDefinition,
+    facts: &Definedness,
+    conjuncts: &[Predicate],
+) -> bool {
     let mut seen = FxHashMap::<Atom, bool>::default();
     // A literal under `\not` holds also where its term is undefined: it is read only where the
     // term is shown defined wherever the conjunction holds (`Definedness`), or a literal not
     // under `\not` requires the same atom.
-    let facts = Definedness::of(definition, conjuncts);
     let read = conjuncts
         .iter()
         .filter_map(|conjunct| {
@@ -518,11 +581,7 @@ fn contradictory_without_cases(
             }
         }
     }
-    let merging = super::switches::active().misread_literal_classes;
-    Classes::of(definition, conjuncts, merging).is_none()
-        || integer_bounds_empty(definition, conjuncts)
-        || Differences::of(definition, conjuncts).is_none()
-        || memberships_contradictory(definition, memberships, &facts, conjuncts)
+    false
 }
 
 /// The membership predicates of a definition, each with its sort (module documentation,

@@ -150,6 +150,7 @@ strict = false
 "kk:t356-list-off-range#from-back-update" = { status = "uncovered", waits_on = "H24" }
 "kk:t356-list-off-range#no-value" = { status = "uncovered", waits_on = "H24" }
 "kk:t356-list-off-range#rest" = { status = "uncovered", waits_on = "H24" }
+"kk:t357-endianness-extended#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t357-endianness-extended#described" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t357-endianness-extended#other" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t357-endianness-extended#rest" = { status = "uncovered", waits_on = "MUTCOV" }
@@ -290,6 +291,9 @@ strict = false
 "kk:t493-injective-attribute-alone#attribute-only" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t493-injective-attribute-alone#injectivity-axiom" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t493-injective-attribute-alone#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t495-bytes-foreign-enum-value#closed-sort" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t495-bytes-foreign-enum-value#described" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t495-bytes-foreign-enum-value#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t90-float-literal-forms#productions" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t90-float-literal-forms#prose-form" = { status = "uncovered", waits_on = "MUTCOV" }
 

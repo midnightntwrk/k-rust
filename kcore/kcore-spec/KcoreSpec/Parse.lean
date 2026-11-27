@@ -9413,13 +9413,14 @@ def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules 
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
   let eqs := S.eqs
   -- Prefer the configuration's `<k>` declaration, then the first cell with a place.
-  -- If every cell is placeless, any matching declaration gives `noLoc` and the empty source.
   let cells := Cell.all (Cell.top E.config)
-  let decl := fun (x : Cell) => S.syms.find? fun s => hasKey s.attributes .cell &&
+  let declares := fun (x : Cell) (s : Kore.SentenceSymbol) => hasKey s.attributes .cell &&
     s.symbol.ident.ident.name == core.symName x.label && sortName? s.sort == some (core.sortName x.sort)
-  let kSym ← need (((cells.find? (·.name == "k")).bind decl).orElse fun _ =>
-    (cells.findSome? fun x => (decl x).filter fun s => s.attributes.any isPlaceAttr).orElse fun _ =>
-      cells.findSome? decl) .configuration "KCell"
+  let decl := fun x => S.syms.find? (declares x)
+  let placeDecl := ((cells.find? (·.name == "k")).bind decl).orElse fun _ =>
+    cells.findSome? fun x => (decl x).filter fun s => s.attributes.any isPlaceAttr
+  if placeDecl.isNone && !(cells.any fun x => S.syms.any (declares x)) then
+    fail .configuration "KCell"
   -- the getter's and the tree's initializers' sentences are those the account takes
   match initFaults E.N E.src m.sentences eqs (functionalSyms S.events) core (Cell.top E.config) with
   | f :: _ => .error f
@@ -9428,15 +9429,19 @@ def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules 
   -- after the productions' and the generated ones, with the generated ones'
   let nFns := (prods.filterMap fun | .fn f _ => some f | _ => none).length + E.genFns.length
   let E := { E with genFns := E.genFns ++ (← predFnsOfPR S E ((core.fns.drop nFns).map (core.symName ·.label))) }
-  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
+  let moduleLoc ← locOrNo m.attributes .moduleLocation
+  let (configLoc, configSource) ← match placeDecl with
+    | none => pure (noLoc, "")
+    | some s => Rd.within (.sentence (.symbol s)) do
+      pure (← locOrNo s.attributes .location, ← sourceOrNo s.attributes .location)
+  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc
          imports := E.imports, simpArg := E.simpArg
          sortUids := cp.sortUids
          order := prods.map prodKind
          ctors := prods.filterMap (fun | .ctor _ kp => some kp | _ => none)
          fns := prods.filterMap (fun | .fn _ fp => some fp | _ => none) ++ E.genFns.map (·.2)
          rules := rules.map (·.2)
-         configLoc := ← Rd.within (.sentence (.symbol kSym)) (locOrNo kSym.attributes .location)
-         configSource := ← Rd.within (.sentence (.symbol kSym)) (sourceOrNo kSym.attributes .location)
+         configLoc, configSource
          cellUids := cp.cellUids, cellInits := cp.cellInits, cellValues := cp.cellValues, pgmCell := cp.pgmCell
          counterUid := ← uidOf eqs "LblgetGeneratedCounterCell" false
          counterVars := ← counterVarsOf eqs
