@@ -93,7 +93,15 @@ REFUSED = 'refused'
 UNSUPPORTED = 'unsupported'
 
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
-            'default', 'disposition', 'observe', 'note'}
+            'default', 'disposition', 'observe', 'note', 'external_quote'}
+# [[external_quote]], a passage of a pinned specification an entry relies on (SCHEMA.md 2.2, "A value
+# stated by reference"): every key is required; `verified` is a bool, the other three are text
+EXTERNAL_QUOTE_KEYS = ('pin', 'locator', 'text', 'verified')
+# a citation of one in [ruling].reason or [ruling.kore].statement, by its index in the array from 0
+EXTERNAL_QUOTE_CITE = re.compile(r'external_quote\[(\d+)\]')
+# the manifest of the pins, relative to the package: check.py reads the names of its [[spec]] rows,
+# and never a pinned copy
+SPECS = os.path.join('specs', 'SPECS.toml')
 TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference'}
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates',
@@ -339,6 +347,7 @@ def schema_faults(entry, directory, index, parameters=None):
                         out.append(f'ruling.kore.rests_on: {r!r} names no entry by its full id')
                     elif r not in rests:
                         out.append(f'ruling.kore.rests_on: {r} is not one of rests_on')
+    out += external_quote_faults(entry, os.path.dirname(os.path.dirname(directory)))
     if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
         out.append(f'{START} stands beside a hand-written KORE text only')
 
@@ -424,6 +433,65 @@ def schema_faults(entry, directory, index, parameters=None):
             for k in ('interpreter', 'unsupported_ticket', 'separates'):
                 if k in ruling:
                     out.append(f'ruling.{k} belongs to an unsettled case')
+    return out
+
+
+def spec_names(package):
+    """(the names of the [[spec]] rows of the package's specs/SPECS.toml, None) or (None, the
+    fault): only the manifest is read, never a pinned copy it names."""
+    path = os.path.join(package, SPECS)
+    if not os.path.exists(path):
+        return None, f'no {SPECS} in the package, whose [[spec]] rows external_quote pins name'
+    try:
+        with open(path, 'rb') as f:
+            specs = tomllib.load(f).get('spec', [])
+    except tomllib.TOMLDecodeError as err:
+        return None, f'{SPECS} does not parse: {err}'
+    if not isinstance(specs, list):
+        return None, f'{SPECS}: spec is not an array of tables'
+    return {s.get('name') for s in specs if isinstance(s, dict)}, None
+
+
+def external_quote_faults(entry, package):
+    """The faults of the entry's [[external_quote]] tables (SCHEMA.md 2.2, "A value stated by
+    reference"): their keys and types, each pin a [[spec]] name of specs/SPECS.toml, and each
+    citation external_quote[N] in [ruling].reason or [ruling.kore].statement an index of the array.
+    A quote's text is not compared with its pin: no pinned copy is read."""
+    quotes = entry.get('external_quote', [])
+    if not isinstance(quotes, list) or not all(isinstance(q, dict) for q in quotes):
+        return ['external_quote is an array of tables']
+    out = []
+    if quotes:
+        names, fault = spec_names(package)
+        if fault:
+            out.append(fault)
+        for i, q in enumerate(quotes):
+            where = f'external_quote[{i}]'
+            for k in sorted(set(q) - set(EXTERNAL_QUOTE_KEYS)):
+                out.append(f'unknown field {where}.{k}')
+            for k in EXTERNAL_QUOTE_KEYS:
+                if k not in q:
+                    out.append(f'{where} needs {k}')
+                elif k == 'verified':
+                    if not isinstance(q[k], bool):
+                        out.append(f'{where}.verified is not true or false')
+                elif not is_text(q[k]):
+                    out.append(f'{where}.{k} is not a text')
+            if names is not None and is_text(q.get('pin')) and q['pin'] not in names:
+                out.append(f'{where}.pin {q["pin"]} names no [[spec]] of {SPECS}')
+    ruling = entry.get('ruling', {})
+    kore = ruling.get('kore')
+    cited = [('ruling.reason', ruling.get('reason'))]
+    if isinstance(kore, dict):
+        cited.append(('ruling.kore.statement', kore.get('statement')))
+    for where, prose in cited:
+        if not isinstance(prose, str):
+            continue
+        missing = sorted({int(m.group(1)) for m in EXTERNAL_QUOTE_CITE.finditer(prose)
+                          if int(m.group(1)) >= len(quotes)})
+        for n in missing:
+            out.append(f'{where} cites external_quote[{n}], and the entry has {len(quotes)} '
+                       'external_quote tables')
     return out
 
 

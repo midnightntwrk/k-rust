@@ -7,7 +7,7 @@ This is S2's interface for hooks, family by family (GOAL-DAG node HP). It is to 
 **Rulings this plan follows** (k-rust-a8, 2026-11-26):
 - Family order: (1) kore.k's own hooks; (2) INT, BOOL and KEQUAL; (3) MAP, LIST and SET; (4) STRING, BYTES, FLOAT, MINT and BUFFER; (5) the rest, IO and KREFLECTION last.
 - IO, KREFLECTION and BUFFER are in the theory. What K states of them (sorts, totality, constants, stated laws) is meaning. StringBuffer is pure, an ordinary library family.
-- World- or interpreter-dependent values are silent points. They take no reading. An executor carries an unknown or answers unsupported there, never `open` and never `refused`.
+- World- or interpreter-dependent values are silent points. They take no reading. An executor carries an unknown or answers unsupported there, never `open` and never `refused`. (Revised 2026-11-27 for a hook whose results an unsettled entry rules, as kk:t468-rand-uuid-results rules INT.rand, INT.srand and STRING.uuid: strict mode answers `open` on that entry, per SCHEMA.md section 2.4; section 7.)
 - Each hook is classed **stated-pure** or **world-dependent**.
 
 All line numbers of `domains.md` and the other builtin files are of K 7.1.337 (`k-distribution/include/kframework/builtin/`), read with the Read tool.
@@ -325,9 +325,9 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 | STRING.rfind | `rfindString` | 1769 | | the direction; out of range | t245, t172 (unsettled) |
 | STRING.findChar | `findChar` | 1779 | | via findString; rules 1891-1892 | t172 |
 | STRING.rfindChar | `rfindChar` | 1780 | | the same; rules 1893-1894 | t245, t172 |
-| STRING.float2string | `Float2String` | 1813 | yes | which string: "determined by the backend", round-tripping (1801-1804) | none (G6) |
-| STRING.floatFormat | `Float2String(F, format)` | 1814 | | the result of `mpfr_printf` (1806-1810) | none (G6) |
-| STRING.string2float | `String2Float` | 1815 | | a string that is no Float literal | none (G6) |
+| STRING.float2string | `Float2String` | 1813 | yes | which string: "determined by the backend", round-tripping (1801-1804) | t471 (settled: one unnamed string of Float's syntax, String2Float of it the Float itself; injective) |
+| STRING.floatFormat | `Float2String(F, format)` | 1814 | | the result of `mpfr_printf` (1806-1810), stated by reference (SCHEMA 2.2) | t472 (unsettled at one R conversion e, E, f, F, g, G: the mpfr_t's precision, own-precision or rest; MPFR 4.2.2 only read, so every MPFR point is pending the cross-version check and strict mode answers open; flags, width and layout stated by C printf by reference, read in C11 N1570 and C23 N3220, pending while C17 N2176, password-protected, is unread; open besides the exponent's digit count, two-digit or minimal, and a negative zero's sign, negative-sign or negative-value, where the + flag's wording differs between C11 and C23; pins specs/SPECS.toml); other formats, a, A, b unruled |
+| STRING.string2float | `String2Float` | 1815 | | a string that is no Float literal | t470 (unsettled; no-value, rest); strings in one of t90's syntaxes only are t90's |
 | STRING.string2int | `String2Int` | 1834 | | a string that is no Int literal | t466 (unsettled) |
 | STRING.int2string | `Int2String` | 1835 | yes | leading zeros (no sentence; the sign, 1822-1823, is stated) | t466 (unsettled; no-leading-zeros or rest) |
 | STRING.base2string | `Base2String` | 1836 | | a base outside 2..36; a negative integer; the letter case (1830-1831); leading zeros | t466 (unsettled; the case lowercase or uppercase, leading zeros no-leading-zeros, each or rest) |
@@ -388,7 +388,7 @@ Classes and entries, by family:
 - **RANGEMAP (19), P.**
   - Entries: t355 (concat over overlapping ranges, and lookup and find_range off the domain), t359 (removing an absent range), t360 (patterns refused).
   - Gaps (G9):
-    - elementRng at an empty or reversed range: unsettled by kk:t469-rangemap-element-choice-writings (empty-range-unit, empty-range-no-value, rest);
+    - elementRng at an empty or reversed range: unsettled by kk:t469-rangemap-element-choice-writings (empty-range-unit, empty-range-no-value, rest), with the reading of its attribute injective a point of its own (injective-word, under which empty-range-unit leaves no model; injective-gloss);
     - inclusion's "strict subset": settled by kk:t467-rangemap-inclusion (2026-11-27), inclusion of the keys with their values, the written ranges not counting, true at equal range maps;
     - RANGEMAP.choice, which t451 and t206 name only for Map and Set: unsettled by t469 (a range or a key; at .RangeMap t206's readings);
     - whether a contiguous split writing of one value is the merged range map, which keys, size and find_range observe: unsettled by t469 (merged, as-written, rest), t355 (5) not deciding it.
@@ -409,7 +409,7 @@ Classes and entries, by family:
   - printKORE (`#unparseKORE`) is pure, but the printed form is the implementation's.
   - sort and getKLabel: no value is described, so they are HOOK-UNDESCRIBED's.
 
-**How a world-dependent hook is read** (a8's ruling). No reading is given, and the answer is never `open` or `refused`. For INT.rand, INT.srand and STRING.uuid, kk:t468-rand-uuid-results states what K's text admits (one value or none per application, readings closure-none, any-member, rest); this execution rule is unchanged by it.
+**How a world-dependent hook is read** (a8's ruling, revised 2026-11-27 to follow SCHEMA.md section 2.4). Where an unsettled entry rules the hook's results, its open point is met as any other: strict mode answers `open` on that entry, and a value comes only in default mode, under a named reading of the registry's default, recorded in the result. For INT.rand, INT.srand and STRING.uuid that entry is kk:t468-rand-uuid-results (one value or none per application; readings closure-none, any-member, rest), so strict mode answers `open` on t468 there; t468 has no registry row yet, and until one is decided default mode answers `open` too. The two cases below are for a world-dependent hook that no unsettled entry rules.
 - **Total, or with a stated one-value fact.** The application is an unnamed value: the term itself, as for t14's and t296's silent points. Examples are `#remove` (declared total) and `#time` if a one-value fact is written. Where a match inspects it, `KK-EQ-SILENT` answers.
 - **Otherwise.** The answer is `unsupported("KK-HOOK-WORLD")`. Examples are `#read` and `#system`, which are `function` and not total.
 
@@ -428,6 +428,7 @@ Classes and entries, by family:
   - STRING.category and STRING.directionality (family 4);
   - KREFLECTION.sort and KREFLECTION.getKLabel (family 5);
   - any hook string in an object text that names no builtin hook. Until it is ruled, kore.k answers that case `unsupported("KK-HOOK-UNDESCRIBED")`, a ticket.
+- STRING.uuid (`newUUID`), though no sentence describes it, is not HOOK-UNDESCRIBED's: what its results are is kk:t468-rand-uuid-results's (section 6.1's row; section 7).
 - So it stays queued after N1. It must land before the STRING slice reads category and directionality, and before family 5's KREFLECTION.
 - A note for its lane: t405 [ruling.kore] (2) already ends "A hook K's text states nothing of (an operation no sentence describes) adds nothing". With t296, that may be its first branch (a reason point, no new entry). Its lane decides that.
 
@@ -440,7 +441,7 @@ Classes and entries, by family:
 | G3 | INT.rand, INT.srand, STRING.uuid | World-dependent. Unsettled by kk:t468-rand-uuid-results (closure-none, any-member, rest): one value or none per application, never two at one argument; a registry row if wanted. |
 | G4 | MAP.inclusion | "Strict subset" at equal maps; t205 rules only SET's. Settled by kk:t455-map-inclusion: inclusion of the pairs, true at equal maps. |
 | G5 | LIST.getMInt, updateMInt, sizeMInt | Out of range, or a size beyond the width; t356 names only the Int variants. Unsettled by kk:t456-list-mint-variants-off-range (no-value, unsigned-index, rest), with an update index whose top bit is 1 among its points. |
-| G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. |
+| G6 | STRING.float2string, floatFormat, string2float | The spelling the backend chooses (a silent choice with a round-trip law); `mpfr_printf`'s output; a string that is no Float literal. Float2String settled by kk:t471-float2string-spelling (one unnamed string per Float, injective). String2Float off Float's syntax: unsettled by kk:t470-string2float-off-syntax (no-value, rest). floatFormat, stated by reference (SCHEMA 2.2): at one R conversion e, E, f, F, g or G unsettled by kk:t472-floatformat-mpfr-precision (the mpfr_t's precision: own-precision, rest; the exponent's digit count: two-digit, minimal; a negative zero's sign, where C11's and C23's + flag differ: negative-sign, negative-value), each MPFR point pending the cross-version check (strict open, SCHEMA 2.2's pending clause), and flags, width and layout stated by C printf by reference (C11 N1570 and C23 N3220 read, alike there; pins specs/SPECS.toml); left: other formats, the conversions a, A, b, C17's draft N2176 (fetched from open-std.org, password-protected, unread), and the cross-version check of the MPFR passages. |
 | G7 | STRING.string2int, base2string, string2base | String2Int of a string that is no literal (kore.k guards its own use with `digitsOnly`); Base2String at a base outside 2..36, and its letter case; String2Base at invalid digits (t173 rules its sign and radix). Unsettled by kk:t466-string-int-conversions-off-syntax (no-value, signed, lowercase, uppercase, no-leading-zeros, rest), with Base2String at a negative integer among its points; Base2String's letter case is one choice for every application, lowercase or uppercase; whether Int2String and Base2String write leading zeros is a point of its own. |
 | G8 | MINT.MInt2bytes, MINT.bytes2MInt | Widths other than 256. (MInt's values and literals are t427's.) |
 | G9 | RANGEMAP.elementRng, inclusion, choice | An empty or reversed range; "strict subset"; choice. (Overlap is t355's.) Inclusion settled by kk:t467-rangemap-inclusion: of the keys with their values, true at equal range maps, at Int keys. elementRng, choice and the identity of a split writing with the merged one: unsettled by kk:t469-rangemap-element-choice-writings. |

@@ -439,15 +439,39 @@ subject = "randInt, srandInt and newUUID (function, impure, not total): no sente
 found = "a8's ruling on GGAP-2 (2026-11-27), through ticket GGAP-3: native/HOOK-PLAN.md section 9's gap G3"
 ruling = "kk:t468-rand-uuid-results"
 reason = "A declaration entry with no K text of its own. A text applying one of the three is refused by the encoder: INT.rand, INT.srand and STRING.uuid are outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md section 7, a8's ruling: unsupported(\"KK-HOOK-WORLD\") at a symbol not total); then a native control at randInt(5) ==Int randInt(5), whose readings any-member (true) and closure-none (no successor) part and which no reading ends in false."
+trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md section 7, revised 2026-11-27: strict mode answers open on t468 at the three; a value only in default mode under a named reading, once a registry row is decided); then a native control at randInt(5) ==Int randInt(5), whose readings any-member (true) and closure-none (no successor) part and which no reading ends in false."
 
 [[edge]]
 id = "t469-rangemap-element-choice-writings"
-subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range, as [3, 3) r|-> 1 (empty-range-unit, empty-range-no-value); choice's key as a range or a key in one, and choice(.RangeMap) (choice-range, choice-key, empty-no-value, empty-some-value); and ([0, 1) r|-> 1) ([1, 2) r|-> 1) against [0, 2) r|-> 1, which keys, size and find_range observe (merged, as-written); each with rest."
+subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range, as [3, 3) r|-> 1 (empty-range-unit, empty-range-no-value), and the reading of its attribute injective (injective-word, injectivity; injective-gloss, nothing beyond function); choice's key as a range or a key in one, and choice(.RangeMap) (choice-range, choice-key, empty-no-value, empty-some-value); and ([0, 1) r|-> 1) ([1, 2) r|-> 1) against [0, 2) r|-> 1, which keys, size and find_range observe (merged, as-written); each with rest."
 found = "Ticket GGAP-3 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its elementRng and choice points, and a8's ruling 4 on t467"
 ruling = "kk:t469-rangemap-element-choice-writings"
 reason = "A declaration entry with no K text of its own. A text applying a RANGEMAP hook is refused by the encoder: every RANGEMAP hook is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit and no successor under empty-range-no-value."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit with injective-gloss (under empty-range-unit with injective-word the text has no model, a claim naming both readings) and no successor under empty-range-no-value."
+
+[[edge]]
+id = "t470-string2float-off-syntax"
+subject = "String2Float (not total) at a string of Float's syntax under neither of t90's readings, as String2Float(\"abc\"), String2Float(\"+NaN\"), String2Float(\"1.0p24\") and String2Float(\"inf\"): the sentence says which syntax its strings are in and names no Float elsewhere, and writes no #False; readings no-value and rest. Strings in one of t90's syntaxes only (\"+.5\", \"1e3\") are t90's."
+found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its String2Float point"
+ruling = "kk:t470-string2float-off-syntax"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.string2float is outside its hook list (tools/korek.py:182-187, HOOKS), as are the STRING conversions. The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining FLOAT and STRING.string2float (native/HOOK-PLAN.md 6.2, E4); then a native control at String2Float(\"abc\"), whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, beside String2Float(\"1.5\") ending in 3/2 at binary64 under every reading."
+
+[[edge]]
+id = "t471-float2string-spelling"
+subject = "Float2String(Float) (total): one string of Float's syntax per Float, which the text names none of (t14's shape), with String2Float of it the Float itself, so injective (the two zeros, 1.0 and 1.0f, two NaN data get two strings; the suffix names the format); ordinary values and infinities have such a string under both of t90's readings; at the zeros and NaN the round trip asks every datum of a format to be some literal's value (a model shown at the zeros, not at NaN)."
+found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its Float2String point"
+ruling = "kk:t471-float2string-spelling"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.float2string is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining FLOAT and STRING.float2string (native/HOOK-PLAN.md 6.2, E4); then native controls asserting only what holds under every hypothesis of the spelling: String2Float(Float2String(1.5)) ==K 1.5, and Float2String(--Float 0.0) ==String Float2String(0.0 -Float 0.0) ending in false. A control that fixes the string (Float2String(1.5) = \"1.5\") asserts a hypothesis and needs a named one."
+
+[[edge]]
+id = "t472-floatformat-mpfr-precision"
+subject = "Float2String(Float, format) (STRING.floatFormat, not total), stated by reference to mpfr_printf (SCHEMA.md 2.2): at a format of one R conversion e, E, f, F, g or G, the MPFR 4.2.2 manual's rounding and precision (85 and 95 under \"%.0RNe\" give the digits 8 and 1, the exponents 1 and 2), and the characters inf of Float2String(Infinity, \"%Re\"), all open while the cross-version check is pending (SCHEMA.md 2.2, pending clause); flags, width (padding) and a string's layout stated by C printf by reference (C11 N1570 and C23 N3220 read and alike there; C17 N2176 password-protected, unread, so pending). Three open points: the exponent's digit count, where printf's \"at least two digits\" and the manual's instance 8e+1 disagree (two-digit: \"8e+01\", \"1e+02\"; minimal: \"8e+1\", \"1e+2\"); a negative zero's sign, where C11's + flag wording and C23's differ (negative-sign: Float2String(--Float 0.0, \"%.1Rf\") = \"-0.0\"; negative-value: \"0.0\"); the precision of the mpfr_t carrying the Float, on which e and E with no precision depend (own-precision, rest). Other formats, a, A and b are not ruled."
+found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its floatFormat point, and a8's stated-by-reference ruling"
+ruling = "kk:t472-floatformat-mpfr-precision"
+reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.floatFormat is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
+trigger = "Native kore.k gaining FLOAT and STRING.floatFormat (native/HOOK-PLAN.md 6.2, E4), until which every control here answers open in strict mode; once the cross-version check of the MPFR passages is done and N2176 is read, a native control at Float2String(85.0, \"%.0RNe\") and one at Float2String(95.0, \"%.0RNe\"), ending in \"8e+01\" and \"1e+02\" under two-digit and in \"8e+1\" and \"1e+2\" under minimal (t472 (5)(d)), which a reader that writes the other count fails; one at Float2String(--Float 0.0, \"%.1Rf\"), \"-0.0\" under negative-sign and \"0.0\" under negative-value (t472 (5)(e)); one at Float2String(1.5, \"%Re\") counting 16 digits after the point under own-precision; and one at Float2String(Infinity, \"%Re\") ending in \"inf\" under every reading. No control is filled from what an implementation prints."
 
 [[edge]]
 id = "t453-k-kitem-sort-hooks"
