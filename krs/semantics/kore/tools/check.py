@@ -2369,6 +2369,45 @@ def index_of(package):
     return index
 
 
+def rests_on_cycles(entries):
+    """The cycles of the rests_on relation among `entries`, a map from entry id to the parsed
+    entry.toml, each as the list of ids around it, first id repeated at the end. An edge is a
+    top-level rests_on id naming an entry of the map (`kk:<id>`); a kk: id written in a reading, a
+    reason or any other text is a cross-reference and no edge, so two readings that cite each
+    other's entries form no cycle. rests_on must be acyclic: an entry that rests on itself, through
+    any chain, rests on nothing."""
+    edges = {}
+    for eid, entry in entries.items():
+        rests = (entry or {}).get('rests_on')
+        rests = rests if is_texts(rests) else []
+        edges[eid] = [r[3:] for r in rests if r.startswith('kk:') and r[3:] in entries]
+    cycles, done, path, on_path = [], set(), [], {}
+
+    def visit(eid):
+        on_path[eid] = len(path)
+        path.append(eid)
+        for nxt in edges[eid]:
+            if nxt in on_path:
+                cycles.append(path[on_path[nxt]:] + [nxt])
+            elif nxt not in done:
+                visit(nxt)
+        path.pop()
+        del on_path[eid]
+        done.add(eid)
+
+    for eid in sorted(edges):
+        if eid not in done:
+            visit(eid)
+    return cycles
+
+
+def rests_on_faults(package):
+    """A fault line per cycle of rests_on among the package's entries (rests_on_cycles)."""
+    entries = {os.path.basename(d): load(d)[0] for d in entries_of(package)}
+    return ['rests_on: FAIL cycle: ' + ' -> '.join(f'kk:{e}' for e in cycle)
+            for cycle in rests_on_cycles(entries)]
+
+
 def families_required(package):
     """Whether every entry must carry a family: the package is this tool's own catalogue
     (krs/semantics/kore, the directory above tools/). Keyed on the path, not on the entries, so
@@ -2517,6 +2556,9 @@ def main(args, package=PACKAGE):
         print(f'open points: FAIL registry: pending rows {pending_path} {fault}')
         registry_fine = False
     pending = set(pending) if pending is not None else None
+    cycles = rests_on_faults(package)
+    for line in cycles:
+        print(line)
     exe = kc = None
     kompile_ms = 0
     if run:
@@ -2554,7 +2596,7 @@ def main(args, package=PACKAGE):
     for line in readings_lines(report, verdict):
         print(line)
     readings_fine = not readings_fail(report, verdict)
-    fine = passed == len(entries) and registry_fine and readings_fine
+    fine = passed == len(entries) and registry_fine and readings_fine and not cycles
     own = differences.pop(INTERPRETER, 0)
     counted = ', '.join(f'{n} {s}' for s, n in statuses.items())
     recorded = ', '.join(f'{impl} {n}' for impl, n in sorted(differences.items())) or 'none'
