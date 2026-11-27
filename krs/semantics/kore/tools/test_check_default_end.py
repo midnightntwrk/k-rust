@@ -173,6 +173,13 @@ class RefusedByDefault(unittest.TestCase):
         faults = self.faults(e, INDEX_OTHER)
         self.assertTrue(any(f'kk:{OWN} is not settled' in f for f in faults), faults)
 
+    def test_the_fixture_needs_its_default_decided_by_the_registry(self):
+        # the registry half: the parameter the end is read under is a decided registry row
+        faults = check.default_end_registry_faults(UNSTATED, [])
+        self.assertTrue(any('the registry decides no parameter two-numbers' in f for f in faults), faults)
+        row = {'name': 'two-numbers', 'entry': f'kk:{OWN}', 'default': 'smaller', 'status': 'decided'}
+        self.assertEqual(check.default_end_registry_faults(UNSTATED, [row]), [])
+
     def test_never_at_the_strict_end(self):
         e = entry({'refused': f'kk:{OWN}'}, dflt=SINGLE)
         faults = check.end_faults(e, '/nonexistent/texts/' + OWN, INDEX)

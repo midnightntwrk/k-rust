@@ -1163,7 +1163,8 @@ def end_form_faults(entry, directory, index, end, where, open_at=None, refuse_at
     every model): the strict end's ids whose entry decides a default, the complement of `open_at`
     there. Such an id's point parts the strict end (its open set names it), and the end is read
     under its default (default_end_faults requires its parameter in `readings`, and
-    default_end_registry_faults requires that parameter to be a decided registry row), so
+    default_end_registry_faults requires that parameter to be a decided registry row, or one
+    pending), so
     under the default its point is met and the run is answered under the registry's reading. That
     this default is one whose interpretations give different ends here (unstated's classes, not
     priority-smaller's one number) is the statement's claim: no TOML field marks a reading that fixes
