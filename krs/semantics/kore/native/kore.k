@@ -4343,8 +4343,8 @@ module KORE-NATIVE
   // The hooks (hookSig, hookValue; HOOK-PLAN 6.1 (b)): concat, length and the six comparisons, total
   // and described at every argument (domains.md:1725, 1733, 1865-1872: the comparisons by code point,
   // lexicographically); chr and ord, substr, find, rfind, findChar, rfindChar, replace, replaceAll,
-  // replaceFirst and countAllOccurrences, each guarded by
-  // the domain its entries rule, as H2's are (strDom predicates below, h2Value's rows). replace and
+  // replaceFirst and countAllOccurrences, and the conversions String2Int, Int2String, Base2String
+  // and String2Base, each guarded by the domain its entries rule, as H2's are (strDom predicates below, h2Value's rows). replace and
   // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916),
   // the prefix before an occurrence and the rest after it being the described strings, never
   // substrString at an empty range (kk:t171-substr-empty-range's point).
@@ -4472,6 +4472,10 @@ module KORE-NATIVE
   rule hookSig("STRING.le") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BOOL.Bool")
   rule hookSig("STRING.gt") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BOOL.Bool")
   rule hookSig("STRING.ge") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BOOL.Bool")
+  rule hookSig("STRING.string2int")  => hsig(ListItem("STRING.String"), "INT.Int")
+  rule hookSig("STRING.int2string")  => hsig(ListItem("INT.Int"), "STRING.String")
+  rule hookSig("STRING.base2string") => hsig(ListItem("INT.Int") ListItem("INT.Int"), "STRING.String")
+  rule hookSig("STRING.string2base") => hsig(ListItem("STRING.String") ListItem("INT.Int"), "INT.Int")
   rule hookValue("STRING.concat", ListItem(hStr(X)) ListItem(hStr(Y))) => hStr(X +String Y)
   rule hookValue("STRING.length", ListItem(hStr(X))) => hInt(lengthString(X))
   rule hookValue("STRING.eq", ListItem(hStr(X)) ListItem(hStr(Y))) => hBool(X ==String Y)
@@ -4491,6 +4495,10 @@ module KORE-NATIVE
   rule hookValue("STRING.rfindChar", L)    => h2Value(rfindCharDom(L), "STRING.rfindChar", L)
   rule hookValue("STRING.replaceAll", L)   => h2Value(replaceAllDom(L), "STRING.replaceAll", L)
   rule hookValue("STRING.replaceFirst", L) => h2Value(replaceFirstDom(L), "STRING.replaceFirst", L)
+  rule hookValue("STRING.string2int", L)   => h2Value(string2IntDom(L), "STRING.string2int", L)
+  rule hookValue("STRING.int2string", L)   => h2Value(int2StringDom(L), "STRING.int2string", L)
+  rule hookValue("STRING.base2string", L)  => h2Value(base2StringDom(L), "STRING.base2string", L)
+  rule hookValue("STRING.string2base", L)  => h2Value(string2BaseDom(L), "STRING.string2base", L)
 
   // The domains, one predicate per hook, each deciding by the arguments' values alone.
   syntax HDom ::= chrDom(List)     [function, total, symbol(chrDom)]
@@ -4707,6 +4715,88 @@ module KORE-NATIVE
   rule countN(S, T, C) => countN(suffixFrom(S, firstAt(S, T) +Int lengthString(T)), T, C +Int 1) requires firstAt(S, T) >=Int 0
   rule countN(S, T, C) => C requires firstAt(S, T) <Int 0
 
+  // The conversions (HOOK-PLAN 6.1 (c), seventh lane): String2Int, Int2String, Base2String and
+  // String2Base (domains.md:1820-1837), whose points are kk:t466-string-int-conversions-off-syntax's
+  // and kk:t173-string2base-sign's. No registry row decides a point of either entry
+  // (kcore/open-points.toml), so each point answers a ticket of its own and no rule is labelled; a
+  // reading taken would be one edit of that point's rule. What every reading states is computed.
+  //   - String2Int(S) at a string of INT's syntax, an optional + or - and one or more digits, is the
+  //     integer it writes in base ten (t466 (2): String2Int("+007") = 7, String2Int("-0") = 0).
+  //     Leading zeros are read on the way in under every reading: "007" is such a string, and
+  //     t405 (11) gives "02" and "2" one value. intLit reads that syntax (t405 (11)'s, the same). Off
+  //     it, t466 (5)'s point ("abc", "", " 7", "7.0"; readings no-value, rest): ticketString2IntSyntax.
+  //   - String2Base(S, N) at a radix 2 <= N <= 36 and a nonempty S of the radix's digits, letters of
+  //     either case, is the integer they write in radix N (t466 (3): String2Base("ff", 16) =
+  //     String2Base("FF", 16) = 255, String2Base("101", 2) = 5), leading zeros read as at String2Int;
+  //     kore.k's own digit fold computes it (radixVal), never the host's String2Base. The radix is
+  //     tested first, the digits being named at 2 to 36 only: outside them nothing is stated (t173's
+  //     reason, and t466 (6) of the same sentence), a point no reading of t173 names yet:
+  //     ticketString2BaseRadix. Then a sign, + or -, before a nonempty string of the radix's digits is
+  //     t173's point (signed, rest): ticketString2BaseSign. Any other S, the empty string and a sign
+  //     before no digit or before another character included, holds a character that is no digit of
+  //     the radix, or none: t466 (8)'s point (no-value, rest): ticketString2BaseDigits. (A sign before
+  //     another character is open under both entries; the digits' ticket is answered there, one
+  //     fixed order.)
+  //   - Int2String(I) is one string at every integer (total, 1835), in INT's syntax, with a sign only
+  //     where I is negative (1822-1823). Whether it writes leading zeros is t466 (9)'s point
+  //     (no-leading-zeros, rest), a point of the string written, not of the string read: under rest
+  //     Int2String(7) is one of "7", "07", "007", ..., so no string is every reading's at any
+  //     integer, and every application answers ticketConvZeros. (intDv, kore.k's one spelling of an
+  //     Int value in a pattern, is the end writer's, and no value of this hook.)
+  //   - Base2String(I, N): the radix first, outside 2 to 36 t466 (6)'s point (no-value, rest):
+  //     ticketBase2StringRadix; then I < 0, t466 (7)'s (no-value, signed, rest): ticketBase2StringNeg.
+  //     At 2 <= N <= 36 and I >= 0 the string is one of the radix's digits writing I (t466 (3)), but
+  //     which one is open at every such argument: its leading zeros (t466 (9)) everywhere, and its
+  //     letter case (t466 (4): lowercase, uppercase, rest) where a digit of I in radix N is 10 or more,
+  //     and so a letter (letterDigit). Where both are open the case's ticket is answered
+  //     (ticketBase2StringCase), and the zeros' elsewhere (ticketConvZeros), so that each point has
+  //     arguments answering its own ticket.
+  syntax HDom ::= string2IntDom(List)               [function, total, symbol(string2IntDom)]
+                | string2IntBy(IntLit)              [function, total, symbol(string2IntBy)]
+                | int2StringDom(List)               [function, total, symbol(int2StringDom)]
+                | base2StringDom(List)              [function, total, symbol(base2StringDom)]
+                | string2BaseDom(List)              [function, total, symbol(string2BaseDom)]
+                | string2BaseBy(Bool, String, Int)  [function, total, symbol(string2BaseBy)]   // a sign stands, the rest, the radix
+  syntax Bool ::= radixIn(Int)              [function, total, symbol(radixIn)]
+                | hasSign(String)           [function, total, symbol(hasSign)]
+                | radixDigits(String, Int)  [function, total, symbol(radixDigits)]   // nonempty, each a digit of the radix
+                | allRadix(String, Int)     [function, total, symbol(allRadix)]
+                | letterDigit(Int, Int)     [function, total, symbol(letterDigit)]   // I >= 0 has a digit of 10 or more in radix N
+  syntax Int ::= digitOf(String)            [function, total, symbol(digitOf)]       // one character's digit value, either case; -1 where none
+               | radixVal(String, Int, Int) [function, total, symbol(radixVal)]      // the digits, the radix, the value so far
+  rule string2IntDom(ListItem(hStr(S))) => string2IntBy(intLit(S))
+  rule string2IntDom(_) => h2In [owise]
+  rule string2IntBy(intVal(I)) => h2Val(I)
+  rule string2IntBy(noIntLit) => h2Open(ticketString2IntSyntax())
+  rule int2StringDom(_) => h2Open(ticketConvZeros())
+  rule radixIn(N) => N >=Int 2 andBool N <=Int 36
+  rule base2StringDom(ListItem(hInt(_)) ListItem(hInt(N))) => h2Open(ticketBase2StringRadix()) requires notBool radixIn(N)
+  rule base2StringDom(ListItem(hInt(I)) ListItem(hInt(N))) => h2Open(ticketBase2StringNeg()) requires radixIn(N) andBool I <Int 0
+  rule base2StringDom(ListItem(hInt(I)) ListItem(hInt(N))) => h2Open(ticketBase2StringCase())
+    requires radixIn(N) andBool I >=Int 0 andBool letterDigit(I, N)
+  rule base2StringDom(ListItem(hInt(I)) ListItem(hInt(N))) => h2Open(ticketConvZeros())
+    requires radixIn(N) andBool I >=Int 0 andBool notBool letterDigit(I, N)
+  rule base2StringDom(_) => h2In [owise]
+  rule letterDigit(I, N) => false requires I <=Int 0 orBool N <Int 2
+  rule letterDigit(I, N) => I %Int N >=Int 10 orBool letterDigit(I /Int N, N) requires I >Int 0 andBool N >=Int 2
+  rule string2BaseDom(ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketString2BaseRadix()) requires notBool radixIn(N)
+  rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(true, suffixFrom(S, 1), N) requires radixIn(N) andBool hasSign(S)
+  rule string2BaseDom(ListItem(hStr(S)) ListItem(hInt(N))) => string2BaseBy(false, S, N) requires radixIn(N) andBool notBool hasSign(S)
+  rule string2BaseDom(_) => h2In [owise]
+  rule string2BaseBy(_, D, N) => h2Open(ticketString2BaseDigits()) requires notBool radixDigits(D, N)
+  rule string2BaseBy(true, D, N) => h2Open(ticketString2BaseSign()) requires radixDigits(D, N)
+  rule string2BaseBy(false, D, N) => h2Val(radixVal(D, N, 0)) requires radixDigits(D, N)
+  rule hasSign(S) => false requires S ==String ""
+  rule hasSign(S) => substrString(S, 0, 1) ==String "+" orBool substrString(S, 0, 1) ==String "-" requires S =/=String ""
+  rule radixDigits(D, N) => D =/=String "" andBool allRadix(D, N)
+  rule allRadix(D, _) => true requires D ==String ""
+  rule allRadix(D, N) => digitOf(substrString(D, 0, 1)) >=Int 0 andBool digitOf(substrString(D, 0, 1)) <Int N
+                         andBool allRadix(suffixFrom(D, 1), N)
+    requires D =/=String ""
+  rule digitOf(C) => maxInt(findString("0123456789abcdefghijklmnopqrstuvwxyz", C, 0), findString("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", C, 0))
+  rule radixVal(D, _, A) => A requires D ==String ""
+  rule radixVal(D, N, A) => radixVal(suffixFrom(D, 1), N, A *Int N +Int digitOf(substrString(D, 0, 1))) requires D =/=String ""
+
   // The tickets of the STRING points (native/TICKETS.toml).
   syntax String ::= ticketChrOrd()         [function, total, symbol(ticketChrOrd)]          // t174's point, under its rest
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
@@ -4723,6 +4813,14 @@ module KORE-NATIVE
                   | ticketRfindDir()       [function, total, symbol(ticketRfindDir)]        // t245, the direction
                   | ticketRfindLength()    [function, total, symbol(ticketRfindLength)]     // t245 (4), the length
                   | ticketRfindRange()     [function, total, symbol(ticketRfindRange)]      // t494
+                  | ticketString2IntSyntax() [function, total, symbol(ticketString2IntSyntax)] // t466 (5)
+                  | ticketConvZeros()        [function, total, symbol(ticketConvZeros)]        // t466 (9)
+                  | ticketBase2StringCase()  [function, total, symbol(ticketBase2StringCase)]  // t466 (4)
+                  | ticketBase2StringRadix() [function, total, symbol(ticketBase2StringRadix)] // t466 (6)
+                  | ticketBase2StringNeg()   [function, total, symbol(ticketBase2StringNeg)]   // t466 (7)
+                  | ticketString2BaseRadix() [function, total, symbol(ticketString2BaseRadix)] // t173's radix, no reading yet
+                  | ticketString2BaseSign()  [function, total, symbol(ticketString2BaseSign)]  // t173, the sign
+                  | ticketString2BaseDigits() [function, total, symbol(ticketString2BaseDigits)] // t466 (8)
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
@@ -4738,6 +4836,14 @@ module KORE-NATIVE
   rule ticketRfindDir()       => "KK-WAVE0-S2-RFIND-DIRECTION"
   rule ticketRfindLength()    => "KK-WAVE0-S2-RFIND-LENGTH"
   rule ticketRfindRange()     => "KK-WAVE0-S2-RFIND-RANGE"
+  rule ticketString2IntSyntax() => "KK-WAVE0-S2-STRING2INT-SYNTAX"
+  rule ticketConvZeros()        => "KK-WAVE0-S2-CONV-ZEROS"
+  rule ticketBase2StringCase()  => "KK-WAVE0-S2-BASE2STRING-CASE"
+  rule ticketBase2StringRadix() => "KK-WAVE0-S2-BASE2STRING-RADIX"
+  rule ticketBase2StringNeg()   => "KK-WAVE0-S2-BASE2STRING-NEG"
+  rule ticketString2BaseRadix() => "KK-WAVE0-S2-STRING2BASE-RADIX"
+  rule ticketString2BaseSign()  => "KK-WAVE0-S2-STRING2BASE-SIGN"
+  rule ticketString2BaseDigits() => "KK-WAVE0-S2-STRING2BASE-DIGITS"
 
   // ================================================================ 12. collections (C1)
   //
