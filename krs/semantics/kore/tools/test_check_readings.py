@@ -465,6 +465,32 @@ class Policy(unittest.TestCase):
         self.assertEqual(faults, ["DEFAULTS.toml [[default]] 1: policy least-candidate over ['high', 'low'] is not "
                                   "the registry's least-candidate over ['low', 'other']"])
 
+    def test_a_policy_of_a_point(self):
+        entry = SEVERAL.replace('''[[default]]
+point = "right"
+parameter = "right-meaning"
+reading = "rest"
+''', '''[[reading]]
+name = "right-own"
+points = ["right"]
+[[default]]
+point = "right"
+parameter = "right-meaning"
+policy = "least-candidate"
+picks = ["rest", "right-own"]
+''')
+        registry = REGISTRY.replace('default = "rest"\n', 'policy = "least-candidate"\npicks = ["rest", "right-own"]\n')
+        cite = cite_policy('kk:t92-several-points', 'right-meaning', 'least-candidate', ['rest', 'right-own'],
+                           {'rest': ['c9-low'], 'right-own': ['c9-high']}, extra='point = "right"\n')
+        p = Package([entry], controls=self.CONTROLS, defaults=cite, registry=registry)
+        report = p.report()
+        self.assertEqual(report['premcheck']['faults'], [])
+        self.assertEqual(list(report['premcheck']['policies']), ['t92-several-points/right'])
+        self.assertEqual(p.status('kk:t92-several-points/right#right-own'), 'covered-by-default')
+        self.assertEqual(p.status('kk:t92-several-points/right#rest'), 'covered-by-default')
+        # rest at left is no pick of the policy at right
+        self.assertEqual(p.status('kk:t92-several-points/left#rest'), 'uncovered(no-mutant)')
+
     def test_ratchet_names_a_pick_that_was_covered_by_its_own_mutant(self):
         p = Package([POLICY], mutations=mutation('t93-low-taken', 'x'), lock=verdict('t93-low-taken'),
                     baseline='strict = false\n[reading]\n'
