@@ -222,7 +222,7 @@ pub enum UnsupportedHookReason {
     /// `crate::evaluation`). In an execution `keys_list`, `values`, `Set2List` and `choice` of
     /// two or more items are the open point collection-member-order
     /// (kk:t451-collection-member-order): this is also their outcome there wherever no reading is
-    /// taken, `defined` set (`member_order`).
+    /// taken, `defined` set where the collection is defined (`member_order`).
     Unspecified {
         detail: String,
         /// The application is defined, so its `\ceil` holds although its value is not computed.
@@ -233,8 +233,11 @@ pub enum UnsupportedHookReason {
         /// `total`, which states that it has one in every model (`Int2MInt` at a sort that
         /// names no width, `String2Token` of a text that names no element). Either fact gives
         /// a value at arguments that have values: application is pointwise, so an application
-        /// left unevaluated at an open point is `defined` only where every argument is defined
-        /// too (`at_open_point`, `arguments_defined`).
+        /// left unevaluated is `defined` only where every argument is defined too, by its own
+        /// construction (`arguments_defined`), at every site that sets it (`at_open_point`,
+        /// `member_order`, the withheld `ChosenValue`, an undescribed `\bottom` at a `total`
+        /// symbol, `Int2MInt` and `bitwidthMInt` at a sort that names no width). `String2Token`
+        /// reads its one argument as a literal, so it is defined there already.
         ///
         /// `false` asserts nothing: neither fact is shown. The definition leaves open whether
         /// a value exists, or the description gives none and the outcome does not read the
@@ -539,9 +542,12 @@ impl ChosenClass {
         matches!(self, Self::OutsideDomain)
     }
 
-    /// Whether an application whose value is of this class is defined in every model, its symbol
-    /// declared `total` exactly when `total` holds ([`ChosenValue::defined`]).
-    pub(crate) fn defined_in_every_model(self, total: bool) -> bool {
+    /// Whether an application whose value is of this class is defined in every model at
+    /// arguments that have values, its symbol declared `total` exactly when `total` holds
+    /// ([`ChosenValue::defined`]). Application is pointwise: at an argument that denotes nothing
+    /// the application denotes nothing too, whatever the class and the declaration, so this
+    /// decides the application's definedness only where every argument is defined.
+    pub(crate) fn defined_at_defined_arguments(self, total: bool) -> bool {
         total || !self.may_be_undefined()
     }
 }
@@ -560,11 +566,15 @@ pub struct ChosenValue {
     /// Whether an evaluation outside an execution leaves the application unevaluated, as the
     /// defined value it is, rather than take k-rust's value.
     pub withheld_in_proof: bool,
-    /// Whether the application is defined in every model (the `Unspecified` outcome's `defined`
-    /// outside an execution): the description gives it a value, whichever it is, or its symbol
-    /// is declared `total`. `false` for `outside-domain` at a partial symbol, where
-    /// `\bottom` is a model too, so that even an evaluation that reads only the application's
-    /// definedness depends on the pick (`crate::path_facts`).
+    /// Whether the application is defined in every model at arguments that have values: the
+    /// description gives it a value there, whichever it is, or its symbol is declared `total`.
+    /// `false` for `outside-domain` at a partial symbol, where `\bottom` is a model too, so that
+    /// even an evaluation that reads only the application's definedness depends on the pick
+    /// (`crate::path_facts`). It is a fact of the class and the declaration, not of the
+    /// arguments: the `Unspecified` outcome outside an execution is `defined` only where this
+    /// holds and every argument is defined too (`arguments_defined`), since application is
+    /// pointwise; `hook_definedness` reads it as the application's `\ceil` on defined
+    /// arguments, which is what it states.
     pub defined: bool,
 }
 
@@ -584,7 +594,7 @@ impl ChosenValue {
             // Every class that is a value. `FreshAssociation` is fixed when the definition is
             // compiled, so no evaluation can leave it open.
             withheld_in_proof: class != ChosenClass::FreshAssociation,
-            defined: class.defined_in_every_model(total),
+            defined: class.defined_at_defined_arguments(total),
         }
     }
 
@@ -1299,7 +1309,8 @@ fn evaluate_composed(
         Some(definition) => definition.hook_host(),
         None => crate::hook_table::context_free(),
     };
-    let evaluation = crate::provided_hooks::Evaluation::enter(hooks, hook, total);
+    let evaluation =
+        crate::provided_hooks::Evaluation::enter(hooks, hook, total && arguments_defined());
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
     // of `SortFloat` for a Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and
     // `bitwidthMInt` takes 8 for any term of that sort. That is the element the argument denotes
@@ -1369,8 +1380,12 @@ fn evaluate_composed(
     // An evaluator's `\bottom` outside the arguments its hook's description covers is one model's
     // answer, beside every value of the result sort. A `total` declaration states that the
     // application has a value in every model, which excludes `\bottom`, and the text names
-    // none: the application is defined and its value unknown on every route, with no pick to
-    // take or mark, as `String2Token` of a text that names no element is at a `total` symbol.
+    // none: the application is left unevaluated with its value unknown on every route, with no
+    // pick to take or mark, as `String2Token` of a text that names no element is at a `total`
+    // symbol. The declaration gives a value at arguments that have values, and application is
+    // pointwise, so it is defined only where every argument is (`arguments_defined`): a
+    // provider's evaluator may answer `Undescribed` over an argument it reads as opaque, a
+    // residual partial application among them.
     if total && result == BuiltinResult::Bottom(Undefinedness::Undescribed) {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
@@ -1378,7 +1393,7 @@ fn evaluate_composed(
                     "{hook} outside the arguments its description covers, declared total: a \
                      value the definition does not determine"
                 ),
-                defined: true,
+                defined: arguments_defined(),
                 point: None,
             },
         )));
@@ -1439,8 +1454,9 @@ fn evaluate_composed(
         // definition admits (the listing order and the item, collection-member-order, are
         // answered above instead, kk:t451-collection-member-order). Elsewhere a verdict that read it would hold only in k-rust's
         // choice, not in every model of the definition, so the application stays unevaluated
-        // (`crate::evaluation`): defined where every model gives it a value, of unknown
-        // definedness otherwise (`ChosenValue::defined`). The outcome is `Unsupported`, not
+        // (`crate::evaluation`): defined where every model gives it a value and every argument
+        // is defined, of unknown definedness otherwise (`ChosenValue::defined`). The outcome is
+        // `Unsupported`, not
         // `NotApplicable`, so that a
         // simplifier records no normal-form certificate for it: its value claim would let
         // apartness tell it from a written list.
@@ -1448,7 +1464,9 @@ fn evaluate_composed(
             return evaluation.exit(Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: chosen_detail(&chosen, arguments),
-                    defined: chosen.defined,
+                    // The class and the declaration give a value at defined arguments; an
+                    // argument that denotes nothing makes the application denote nothing.
+                    defined: chosen.defined && arguments_defined(),
                     point: None,
                 },
             )));
@@ -2868,11 +2886,17 @@ fn member_order_site(hook: &str, arguments: &[Term]) -> Option<MemberOrder> {
 /// - A strict run stops there, taking no reading, whatever the collection.
 /// - A default-mode run takes `value-order` where krust's order is one ([`MemberOrder::ValueOrder`]),
 ///   records it, and gives the evaluator's result. Elsewhere the application has a value in
-///   every reading (a collection of two or more members has a member and a listing), but no
-///   registered reading gives the one krust would compute, so it is left unevaluated as
-///   defined (`Unspecified` with `defined`), recording nothing.
+///   every reading where the collection has one (a collection of two or more members has a
+///   member and a listing), but no registered reading gives the one krust would compute, so it
+///   is left unevaluated, recording nothing.
 /// - Work that must hold in every reading (a withholding scope) and work in no scope, which is
-///   no default mode, leave it unevaluated as defined.
+///   no default mode, leave it unevaluated too.
+///
+/// An application left unevaluated is `defined` only where the collection is defined by its own
+/// construction (`arguments_defined`). Application is pointwise: a collection one of whose items
+/// denotes nothing denotes nothing, and so does its `choice` or listing, in every reading, so
+/// over a residual partial application among the items (or a map's values) the application's
+/// definedness is that item's, which the point does not decide.
 /// - Under a `choice_sampling` seed the evaluator gave another model's member or listing,
 ///   chosen per application, which is no value-order: a default-mode run takes it, recording no
 ///   reading (and no mark); a strict run still stops.
@@ -2906,7 +2930,7 @@ fn member_order(
                  value-order krust computes only on a closed collection of constructor-like \
                  KItem members"
             ),
-            defined: true,
+            defined: arguments_defined(),
             point: Some(point),
         })
     };

@@ -216,14 +216,18 @@ fn limit(bits: u64) -> u64 {
 /// no value, and the application is left unevaluated.
 ///
 /// Whether it has a value all the same is the declaration's statement, not the hook's. A symbol
-/// declared `total` has a value in every model of the definition, which only leaves open which
-/// one, so its application is defined and its `\ceil` holds. A symbol declared without `total`
+/// declared `total` has a value in every model of the definition at arguments that have values,
+/// which only leaves open which one, so its application over defined arguments is defined and
+/// its `\ceil` holds. Application is pointwise: an argument that denotes nothing makes the
+/// application denote nothing, so it is defined only where every argument is defined by its own
+/// construction (`super::arguments_defined`). `bitwidthMInt` reads only its argument's sort, so
+/// a residual partial application of that sort reaches this. A symbol declared without `total`
 /// states no value where its hook gives none, so nothing entails that its application is
 /// defined, and its `\ceil` stays an open obligation.
 fn no_width(operation: &str, total: bool) -> BuiltinResult {
     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
         detail: format!("{operation} at a machine-integer sort whose argument names no width"),
-        defined: total,
+        defined: total && super::arguments_defined(),
         point: None,
     })
 }

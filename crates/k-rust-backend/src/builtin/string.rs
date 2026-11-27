@@ -617,7 +617,8 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
                 ),
                 // The declaration is `total`: the application has a value of the result sort in
                 // every model of the definition, which only leaves open which one, so its
-                // `\ceil` holds.
+                // `\ceil` holds. Its one argument is a literal here (`read_string` above), so
+                // every argument is defined: no residual argument reaches this site.
                 defined: true,
                 point: None,
             })
