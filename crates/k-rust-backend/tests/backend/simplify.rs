@@ -9384,6 +9384,48 @@ fn a_sort_hooked_int_under_another_name_is_the_integers_and_is_read_by_no_hook()
     }
 }
 
+/// A KORE domain value's payload is stored in the encoding of its sort's name
+/// (`LiteralEncoding::of_domain_value`), chosen by the parser, which holds no definition: at a
+/// sort named `SortBytes` one byte per code point, hooked `BYTES.Bytes` or not. At an unhooked
+/// `SortBytes` that is storage only: it is injective on code points up to U+00FF and decoded the
+/// same way, so `é` and `e` are two hookless literals there, as two texts of any hookless sort
+/// are, and `é` is the one byte `0xE9`, as at the hooked sort. A code point above U+00FF names
+/// no byte, so the parser refuses `\dv{SortBytes{}}("ā")` whatever the hook, a refusal of
+/// a text that at an unhooked sort is a value; the same text at a hookless sort of another name
+/// parses (the contrast: the cause is the name).
+#[test]
+fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_larger_ones() {
+    for hooked in [true, false] {
+        let declaration = if hooked {
+            r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#
+        } else {
+            "sort SortBytes{} [hasDomainValues{}()]"
+        };
+        let source = format!(
+            "[]\nmodule MAIN\n    {declaration}\n    sort SortText{{}} [hasDomainValues{{}}()]\nendmodule []\n"
+        );
+        let definition = BackendDefinition::internalize(
+            &parse_definition(&source).expect("definition should parse"),
+            "MAIN",
+        )
+        .expect("definition should internalize");
+        let accented = term(&definition, r#"\dv{SortBytes{}}("é")"#);
+        let plain = term(&definition, r#"\dv{SortBytes{}}("e")"#);
+        assert_ne!(accented, plain, "hooked: {hooked}");
+        assert_eq!(accented.holds_hookless_literal(), !hooked);
+        let TermKind::DomainValue { value, .. } = accented.kind() else {
+            panic!("a domain value: {accented:?}")
+        };
+        assert_eq!(value.as_bytes(), [0xe9], "hooked: {hooked}");
+        assert!(
+            parse_pattern(r#"\dv{SortBytes{}}("ā")"#).is_err(),
+            "hooked: {hooked}"
+        );
+        let text = term(&definition, r#"\dv{SortText{}}("ā")"#);
+        assert!(text.holds_hookless_literal());
+    }
+}
+
 /// A sort named `SortString` that carries another builtin's hook, `INT.Int`, is the integers by
 /// that hook, not the strings by its name: its literal `07` is `7`, and neither the integer readers (which stand at `SortInt`) nor the string
 /// readers (whose kind the sort does not have) read it, so `STRING.concat` over it is left as it
