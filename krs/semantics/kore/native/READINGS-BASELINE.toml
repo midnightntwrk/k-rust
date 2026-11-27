@@ -134,7 +134,7 @@ strict = false
 "kk:t230-claim-reading#counter-unchanged" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t245-rfind-direction#at-or-after" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t245-rfind-direction#at-or-before" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t245-rfind-direction#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t245-rfind-direction#rest" = { status = "recorded-no-mutation" }
 "kk:t260-cell-collection-subsort#apart" = { status = "uncovered", waits_on = "S2" }
 "kk:t260-cell-collection-subsort#one-cell-collection" = { status = "uncovered", waits_on = "S2" }
 "kk:t290-float-literal-neg-zero#rest" = { status = "uncovered", waits_on = "MUTCOV" }

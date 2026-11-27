@@ -3949,8 +3949,8 @@ module KORE-NATIVE
 
   // The arguments' values read (hookApp, section 9): hargs of their values where each is a \dv
   // holding a literal; hargsNoDv where one is no \dv (a constructor at a hooked sort, t103's
-  // question, or an unnamed value), before hargsNoLit where one is a \dv with a backslash or no
-  // literal. Either is decided by whether some argument is so, whatever the order of the arguments.
+  // question, or an unnamed value), before hargsNoLit where one is a \dv whose text is no escape of
+  // KORE's or no literal. Either is decided by whether some argument is so, whatever the order of the arguments.
   syntax HArgs ::= hargs(List)  [symbol(hargs)]
                  | "hargsNoDv"  [symbol(hargsNoDv)]
                  | "hargsNoLit" [symbol(hargsNoLit)]
@@ -3985,32 +3985,40 @@ module KORE-NATIVE
                  | dvLitBool(Bool) [symbol(dvLitBool)]
                  | "dvLitEsc"      [symbol(dvLitEsc)]
                  | "dvLitNone"     [symbol(dvLitNone)]
+  // The literal is read from the string its text decodes to under KORE's escapes (decodeLit,
+  // STRSLICE; kore-syntax.md:17-77), as a String literal is: \dv{N}("\x37") is the literal 7
+  // (kk:t405-hook-attribute reason (11), [ruling.kore] (3)). A text that is no escape of KORE's
+  // (decBad) is not read: dvLitEsc.
   syntax DvLit ::= litOf(Map, KoreSort, KoreString)     [function, total, symbol(litOf)]
-                 | litText(Bool, Bool, Bool, String)    [function, total, symbol(litText)]   // a backslash stands, Int's domain, Bool's, the text
+                 | litDec(DecLit, Bool, Bool)           [function, total, symbol(litDec)]    // the decoded text, Int's domain, Bool's
+                 | litText(Bool, Bool, String)          [function, total, symbol(litText)]   // Int's domain, Bool's, the decoded text
                  | litOfInt(IntLit)                     [function, total, symbol(litOfInt)]
-  syntax Bool ::= hasEsc(String) [function, total, symbol(hasEsc)]
+  syntax Bool ::= hasEsc(String) [function, total, symbol(hasEsc)]   // a backslash in the text (ordText, section 13)
   rule hasEsc(T) => false requires T ==String ""
   rule hasEsc(T) => findString(T, "\\", 0) >=Int 0 requires T =/=String ""
   rule litOf(At, S:KoreSort, L:KoreString)
-    => litText(hasEsc(unquote(kstring(L))), domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"), unquote(kstring(L)))
-  rule litText(true, _, _, _) => dvLitEsc
-  rule litText(false, true, _, T) => litOfInt(intLit(T))
-  rule litText(false, false, true, T) => dvLitBool(true) requires T ==String "true"
-  rule litText(false, false, true, T) => dvLitBool(false) requires T ==String "false"
-  rule litText(false, false, true, T) => dvLitNone requires T =/=String "true" andBool T =/=String "false"
-  rule litText(false, false, false, _) => dvLitNone
+    => litDec(decodeLit(unquote(kstring(L))), domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"))
+  rule litDec(decOk(T), I, B) => litText(I, B, T)
+  rule litDec(decBad, _, _) => dvLitEsc
+  rule litText(true, _, T) => litOfInt(intLit(T))
+  rule litText(false, true, T) => dvLitBool(true) requires T ==String "true"
+  rule litText(false, true, T) => dvLitBool(false) requires T ==String "false"
+  rule litText(false, true, T) => dvLitNone requires T =/=String "true" andBool T =/=String "false"
+  rule litText(false, false, _) => dvLitNone
   rule litOfInt(intVal(I)) => dvLitInt(I)
   rule litOfInt(noIntLit) => dvLitNone
 
   // A \dv as a value (ev's other forms, section 7): where Stk is empty, at the start or a right
   // side, a literal of Int is written in its one spelling (t405 [ruling.kore] (3): "07" and "7" are
-  // one element, so the value is one pattern); a Bool literal is its one spelling already; any other
-  // \dv is held as written. Every other form, and a \dv inside an equation, is KK-EQ-S1 as before.
+  // one element, so the value is one pattern); a Bool literal likewise, "true" or "false" (a text
+  // with an escape, as "\x74rue", decodes to one of them); any other \dv is held as written. Every
+  // other form, and a \dv inside an equation, is KK-EQ-S1 as before.
   syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
                  | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
   rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValue(litOf(cxAt(Cx), S, L), S, L)
   rule evOther(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]
   rule dvValue(dvLitInt(I), S:KoreSort, _) => vals(ListItem(intDv(S, I)))
+  rule dvValue(dvLitBool(B), S:KoreSort, _) => vals(ListItem(boolDv(S, B)))
   rule dvValue(_, S:KoreSort, L:KoreString) => vals(ListItem(\dv { S } ( L ))) [owise]
 
   // The gate's \dv (fnTerm's other forms, section 6; rhsGate, section 10): a \dv of a domain read.
@@ -4023,8 +4031,8 @@ module KORE-NATIVE
   rule dvGate(true) => formed
   rule dvGate(false) => notRead(ticketDv())
 
-  // The one-value fact of a \dv (valuesIn, section 3): a literal is one element; a text with a
-  // backslash is not read (ticketDv); a \dv that is no literal has no stated fact.
+  // The one-value fact of a \dv (valuesIn, section 3): a literal is one element; a text that is no
+  // escape of KORE's is not read (ticketDv); a \dv that is no literal has no stated fact.
   syntax Why ::= dvValuesWhy(Facts, KorePattern) [function, total, symbol(dvValuesWhy)]
                | litWhy(DvLit)                   [function, total, symbol(litWhy)]
   rule dvValuesWhy(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString )) => litWhy(litOf(At, S, L))
@@ -4334,7 +4342,8 @@ module KORE-NATIVE
   //
   // The hooks (hookSig, hookValue; HOOK-PLAN 6.1 (b)): concat, length and the six comparisons, total
   // and described at every argument (domains.md:1725, 1733, 1865-1872: the comparisons by code point,
-  // lexicographically); chr and ord, substr, find, replace and countAllOccurrences, each guarded by
+  // lexicographically); chr and ord, substr, find, rfind, findChar, rfindChar, replace, replaceAll,
+  // replaceFirst and countAllOccurrences, each guarded by
   // the domain its entries rule, as H2's are (strDom predicates below, h2Value's rows). replace and
   // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916),
   // the prefix before an occurrence and the rest after it being the described strings, never
@@ -4447,6 +4456,11 @@ module KORE-NATIVE
   rule hookSig("STRING.find")   => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("INT.Int"), "INT.Int")
   rule hookSig("STRING.replace") => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("STRING.String") ListItem("INT.Int"), "STRING.String")
   rule hookSig("STRING.countAllOccurrences") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "INT.Int")
+  rule hookSig("STRING.rfind")     => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("STRING.findChar")  => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("STRING.rfindChar") => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("INT.Int"), "INT.Int")
+  rule hookSig("STRING.replaceAll")   => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("STRING.String"), "STRING.String")
+  rule hookSig("STRING.replaceFirst") => hsig(ListItem("STRING.String") ListItem("STRING.String") ListItem("STRING.String"), "STRING.String")
   rule hookSig("STRING.eq") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BOOL.Bool")
   rule hookSig("STRING.ne") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BOOL.Bool")
   rule hookSig("STRING.lt") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BOOL.Bool")
@@ -4467,6 +4481,11 @@ module KORE-NATIVE
   rule hookValue("STRING.find", L)   => h2Value(findDom(L), "STRING.find", L)
   rule hookValue("STRING.replace", L) => h2Value(replaceDom(L), "STRING.replace", L)
   rule hookValue("STRING.countAllOccurrences", L) => h2Value(countDom(L), "STRING.countAllOccurrences", L)
+  rule hookValue("STRING.rfind", L)        => h2Value(rfindDom(L), "STRING.rfind", L)
+  rule hookValue("STRING.findChar", L)     => h2Value(findCharDom(L), "STRING.findChar", L)
+  rule hookValue("STRING.rfindChar", L)    => h2Value(rfindCharDom(L), "STRING.rfindChar", L)
+  rule hookValue("STRING.replaceAll", L)   => h2Value(replaceAllDom(L), "STRING.replaceAll", L)
+  rule hookValue("STRING.replaceFirst", L) => h2Value(replaceFirstDom(L), "STRING.replaceFirst", L)
 
   // The domains, one predicate per hook, each deciding by the arguments' values alone.
   syntax HDom ::= chrDom(List)     [function, total, symbol(chrDom)]
@@ -4538,6 +4557,106 @@ module KORE-NATIVE
   rule countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Open(ticketCountEmpty()) requires T ==String ""
   rule countDom(_) => h2In [owise]
 
+  // The second STRING hooks (HOOK-PLAN 6.1 (c), "Left"): rfind, findChar, rfindChar, replaceAll and
+  // replaceFirst. Each open point has one rule, shared by every hook that meets it, so that a reading
+  // taken is one edit of that rule.
+  syntax HDom ::= rfindDom(List)        [function, total, symbol(rfindDom)]
+                | findCharDom(List)     [function, total, symbol(findCharDom)]
+                | rfindCharDom(List)    [function, total, symbol(rfindCharDom)]
+                | replaceAllDom(List)   [function, total, symbol(replaceAllDom)]
+                | replaceFirstDom(List) [function, total, symbol(replaceFirstDom)]
+                | rfindDir(Int, Int, Int) [function, total, symbol(rfindDir)]   // the last position, the last at or before the index, the index
+  // findChar(S, T, I): by its equations (domains.md:1891-1892), -1 at the empty T at every S and I
+  // (1892); else findString of T's characters at I, the least found (1891; findCharEq). So its
+  // domain is findString's at I: an index of S, 0 <= I < the length, the needle being one character
+  // and never empty. Off it the points are findString's, and kk:t172-find-out-of-range's reason
+  // names findChar's as its own ("findChar and rfindChar ... take the same readings"): findDom
+  // answers them (ticketFindPast, ticketFindNeg), and t172-not-found-taken gives findChar there -1,
+  // every findString of the equation being -1.
+  rule findCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
+  rule findCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
+    requires T =/=String ""
+  rule findCharDom(_) => h2In [owise]
+  // rfindString(S, T, I) and rfindChar(S, T, I), "the last occurrence ... starting at a certain
+  // index" (domains.md:1763-1765, 1774-1776). kk:t245-rfind-direction rules them at an index of
+  // the haystack, its own instance rfindString("abc", "b", 3) placing the length among those
+  // indices: 0 <= I <= the length (unlike findString's, t172's, where an index is below the
+  // length). The host's rfindString is never applied (its direction is the point): the positions are
+  // found by findString at indices of S, and a needle occurs at a position p where S's characters
+  // from p on begin with it (overlapping occurrences each a position; lastUpTo).
+  //   - Every reading gives -1 where T occurs at no position of S, and I where T's last position in
+  //     S is I (t245's common values); elsewhere the readings part: ticketRfindDir (rfindDir).
+  //   - rfindChar: -1 at the empty T at every S and I (1894). Else t245 states its common values by
+  //     its own sentence, more than 1893 fixes over rfindString's, never another value: -1 where no
+  //     position of S holds a character of T, and I where the last such position is I
+  //     (rfindChar("abc", "ab", 1) = 1 under both directions); elsewhere the same point
+  //     (charLastUpTo, rfindDir).
+  //   - The empty T in rfindString at an index of S is read by no entry here: ticketStrEmptyNeedle.
+  //   - I > the length or I < 0: t245 leaves it to kk:t172-find-out-of-range, whose reason gives
+  //     rfindChar, and with it rfindString, findString's readings; findDom answers (ticketFindPast,
+  //     ticketFindNeg). t172's not-found states "every index past the end gives -1", so
+  //     t172-not-found-taken gives -1 here too, the entry's stated consequence, though its argument
+  //     is a search forwards from the index (HOOK-PLAN 6.1 (c)).
+  // No registry row decides t245 (kcore/open-points.toml), so its point answers its ticket and no
+  // rule is labelled. The readings, taken (MUTATIONS.toml): t245-at-or-before-taken (the last
+  // position at or before I, -1 where none) and t245-at-or-after-taken (the last position at or
+  // after I, -1 where none); rest, some value or none (rfindString is not total), runs to no one end
+  // and answers the ticket, the rule as written (native/UNMUTATED.toml).
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
+    requires I <Int 0 orBool I >Int lengthString(S)
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => h2Open(ticketStrEmptyNeedle())
+    requires I >=Int 0 andBool I <=Int lengthString(S) andBool T ==String ""
+  rule rfindDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => rfindDir(lastUpTo(S, T, lengthString(S)), lastUpTo(S, T, I), I)
+    requires I >=Int 0 andBool I <=Int lengthString(S) andBool T =/=String ""
+  rule rfindDom(_) => h2In [owise]
+  rule rfindCharDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hInt(_))) => h2Val(-1) requires T ==String ""
+  rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => findDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
+    requires T =/=String "" andBool (I <Int 0 orBool I >Int lengthString(S))
+  rule rfindCharDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I)))
+    => rfindDir(charLastUpTo(S, T, lengthString(S) -Int 1), charLastUpTo(S, T, minInt(I, lengthString(S) -Int 1)), I)
+    requires T =/=String "" andBool I >=Int 0 andBool I <=Int lengthString(S)
+  rule rfindCharDom(_) => h2In [owise]
+  // t245's point, one rule for both hooks.
+  rule rfindDir(L, _, I) => h2Val(L) requires L <Int 0 orBool L ==Int I
+  rule rfindDir(L, _, I) => h2Open(ticketRfindDir()) requires L >=Int 0 andBool L =/=Int I
+  // replaceAll(S, T, R) is replace(S, T, R, countAllOccurrences(S, T)) (domains.md:1917): at a
+  // non-empty T the count's value, and replace's at it; at the empty T the count is
+  // kk:t176-count-empty-needle's point, which t176's reason names replaceAll's too ("shares the
+  // point"), so countDom answers, and t176's mutants take its readings here as well (letter: no
+  // model; rest: one string no sentence names, the count being one integer no sentence names).
+  rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(_))) => countDom(ListItem(hStr(S)) ListItem(hStr(T)))
+  rule replaceAllDom(_) => h2In [owise]
+  // replaceFirst(S, T, R) replaces exactly one occurrence, the first (domains.md:1843-1845), by its
+  // equations (1901-1905): at a non-empty T, the prefix before T's first occurrence, R and the rest
+  // after it, or S where T occurs in S nowhere (replaceN at the count 1, which writes those
+  // equations; the empty S holds no occurrence, firstAt). The empty T meets findString(S, "", 0),
+  // read by no entry here: ticketStrEmptyNeedle.
+  rule replaceFirstDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_))) => h2Open(ticketStrEmptyNeedle()) requires T ==String ""
+  rule replaceFirstDom(_) => h2In [owise]
+  // The positions: the last at most B at which T, not empty, occurs in S (-1 where none), by
+  // findString at indices of S, each next search one past the last found, so that an occurrence
+  // overlapping the last is found; the last position at most P (P below the length) whose character
+  // is one of T's, T not empty; and findChar's equations.
+  syntax Int ::= lastUpTo(String, String, Int)            [function, total, symbol(lastUpTo)]
+               | lastScan(String, String, Int, Int, Int)  [function, total, symbol(lastScan)]       // the index, the last found, B
+               | charLastUpTo(String, String, Int)        [function, total, symbol(charLastUpTo)]
+               | findCharEq(String, String, Int)          [function, total, symbol(findCharEq)]
+               | firstOf(Int, Int)                        [function, total, symbol(firstOf)]        // 1891's choice: the lesser found, -1 where neither is
+  rule lastUpTo(S, T, B) => lastScan(S, T, 0, -1, B)
+  rule lastScan(S, _, J, P, B) => P requires J >=Int lengthString(S) orBool J >Int B
+  rule lastScan(S, T, J, P, B) => P
+    requires J <Int lengthString(S) andBool J <=Int B andBool (findString(S, T, J) <Int 0 orBool findString(S, T, J) >Int B)
+  rule lastScan(S, T, J, _, B) => lastScan(S, T, findString(S, T, J) +Int 1, findString(S, T, J), B)
+    requires J <Int lengthString(S) andBool J <=Int B andBool findString(S, T, J) >=Int 0 andBool findString(S, T, J) <=Int B
+  rule charLastUpTo(_, _, P) => -1 requires P <Int 0
+  rule charLastUpTo(S, T, P) => P requires P >=Int 0 andBool findString(T, substrString(S, P, P +Int 1), 0) >=Int 0
+  rule charLastUpTo(S, T, P) => charLastUpTo(S, T, P -Int 1) requires P >=Int 0 andBool findString(T, substrString(S, P, P +Int 1), 0) <Int 0
+  rule findCharEq(_, T, _) => -1 requires T ==String ""
+  rule findCharEq(S, T, I) => firstOf(findString(S, prefixOf(T, 1), I), findCharEq(S, suffixFrom(T, 1), I)) requires T =/=String ""
+  rule firstOf(A, B) => B requires A ==Int -1
+  rule firstOf(A, B) => A requires A =/=Int -1 andBool B ==Int -1
+  rule firstOf(A, B) => minInt(A, B) requires A =/=Int -1 andBool B =/=Int -1
+
   // The values inside the domains.
   rule h2Value(h2In, "STRING.chr", ListItem(hInt(V))) => hStr(chrChar(V))
   rule h2Value(h2In, "STRING.ord", ListItem(hStr(S))) => hInt(ordChar(S))
@@ -4545,6 +4664,9 @@ module KORE-NATIVE
   rule h2Value(h2In, "STRING.find", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => hInt(findString(S, T, I))
   rule h2Value(h2In, "STRING.replace", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => hStr(replaceN(S, T, R, N))
   rule h2Value(h2In, "STRING.countAllOccurrences", ListItem(hStr(S)) ListItem(hStr(T))) => hInt(countN(S, T, 0))
+  rule h2Value(h2In, "STRING.findChar", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hInt(I))) => hInt(findCharEq(S, T, I))
+  rule h2Value(h2In, "STRING.replaceAll", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => hStr(replaceN(S, T, R, countN(S, T, 0)))
+  rule h2Value(h2In, "STRING.replaceFirst", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => hStr(replaceN(S, T, R, 1))
   // The first occurrence of a non-empty T in S, -1 where none (the empty S holds none, and holds no
   // index at which findString would start).
   syntax Int ::= firstAt(String, String)       [function, total, symbol(firstAt)]
@@ -4580,6 +4702,7 @@ module KORE-NATIVE
                   | ticketFindNeg()        [function, total, symbol(ticketFindNeg)]         // unruled
                   | ticketStrEmptyNeedle() [function, total, symbol(ticketStrEmptyNeedle)]  // unruled here
                   | ticketCountEmpty()     [function, total, symbol(ticketCountEmpty)]      // t176
+                  | ticketRfindDir()       [function, total, symbol(ticketRfindDir)]        // t245
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
@@ -4592,6 +4715,7 @@ module KORE-NATIVE
   rule ticketFindNeg()        => "KK-WAVE0-S2-FIND-NEG"
   rule ticketStrEmptyNeedle() => "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
   rule ticketCountEmpty()     => "KK-WAVE0-S2-COUNT-EMPTY"
+  rule ticketRfindDir()       => "KK-WAVE0-S2-RFIND-DIRECTION"
 
   // ================================================================ 12. collections (C1)
   //

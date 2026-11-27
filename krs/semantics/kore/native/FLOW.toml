@@ -99,14 +99,6 @@ cases = "native/controls/*/kore-k.*.toml"
 [citations]
 form = "kk"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c31-h0b-int-escape/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-ADD-LIT"
-reason = "reason (11) of the ruling gives finals c(42): \\x37 decodes to the literal 7; no decoder reads the escape yet"
-
 # A start that is no valid pattern: its entry rules the end refused, by the entry itself
 # (../SCHEMA.md 2.3, refused, widened by a8's MAINMOD ruling). kore.k answers its wave ticket
 # KK-WAVE0-L2 there today (README.md, "The step"); unverified by a run when written (INTEG-B), the

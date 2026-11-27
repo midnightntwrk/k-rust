@@ -1,0 +1,21 @@
+[]
+module C261-STRSLICE-SEARCH-VALUES
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  // fch, rfnd and rfch are STRING.findChar, STRING.rfind and STRING.rfindChar, by their hooks:
+  // function, not total, as K's text declares them (domains.md:1769, 1779-1780)
+  hooked-symbol Lblfch{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.findChar")]
+  hooked-symbol Lblrfnd{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.rfind")]
+  hooked-symbol Lblrfch{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.rfindChar")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}))) []
+  // go steps to c of six searches, each at a point every reading of its entries gives one value
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfch{}(\dv{SortT{}}("abc"), \dv{SortT{}}("cb"), \dv{SortN{}}("0")), Lblrfnd{}(\dv{SortT{}}("abcb"), \dv{SortT{}}("b"), \dv{SortN{}}("3")), Lblrfnd{}(\dv{SortT{}}("abc"), \dv{SortT{}}("d"), \dv{SortN{}}("3")), Lblrfch{}(\dv{SortT{}}("abc"), \dv{SortT{}}("ab"), \dv{SortN{}}("1")), Lblfch{}(\dv{SortT{}}("abc"), \dv{SortT{}}(""), \dv{SortN{}}("7")), Lblrfch{}(\dv{SortT{}}("x"), \dv{SortT{}}(""), \dv{SortN{}}("-2")))) []
+endmodule []

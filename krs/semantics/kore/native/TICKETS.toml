@@ -174,7 +174,7 @@ ticket = "KK-WAVE0-S2-ADD-LIT"
 family = "KK-WAVE0-S2"
 construct = "INT.add at a text no literal"
 function = "ticketAddLit"
-prose = "INT.add at a \\dv whose text holds a backslash (an escape, which no decoder reads yet) or is no literal of Int (\"7.0\", \"\") (hookBy, litTicket)."
+prose = "INT.add at a \\dv whose text is no escape of KORE's (a backslash before another letter, a surrogate's or a number above U+10FFFF; decodeLit's decBad) or decodes to no literal of Int (\"7.0\", \"\") (hookBy, litTicket). Since STRSLICE's decoder reads Int literals, an escape KORE writes is read: \\x37 is the literal 7 (native/controls/c31-h0b-int-escape, no longer this ticket's)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ADD-EQ"
@@ -428,7 +428,7 @@ ticket = "KK-WAVE0-S2-STR-UNNAMED"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrUnnamed"
-prose = "a STRING hook's value that no sentence names, which kore.k does not carry; no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "a STRING hook's value that no sentence names, which kore.k does not carry; no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171 and t176, whose operations are total so that rest states one unnamed value (t176's at replaceAll's empty needle too) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-SURROGATE"
@@ -470,25 +470,32 @@ ticket = "KK-WAVE0-S2-FIND-PAST"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindPast"
-prose = "findString at an index at or past the haystack's length, kk:t172-find-out-of-range's point (undecided: not-found, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "findString and findChar at an index at or past the haystack's length, and rfindString and rfindChar at an index past it (the length itself is an index of kk:t245-rfind-direction's), kk:t172-find-out-of-range's point (undecided: not-found, rest), its reason giving findChar and rfindChar its readings (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FIND-NEG"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketFindNeg"
-prose = "findString at a negative index, where neither of kk:t172-find-out-of-range's readings has a sentence (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "findString, rfindString, and findChar and rfindChar at a search string not empty, at a negative index, where neither of kk:t172-find-out-of-range's readings has a sentence (kore.k section 11, STRSLICE, findDom; HOOK-PLAN 6.1 (c))."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STR-EMPTY-NEEDLE"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketStrEmptyNeedle"
-prose = "findString at an index of the haystack, or replace at a positive count, with an empty needle, which no entry here rules (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "findString or rfindString at an index of the haystack, replace at a positive count, or replaceFirst, with an empty needle, which no entry here rules (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). kk:t176-count-empty-needle's occurrence premise would place the empty string at every index (findString(\"ab\", \"\", 0) = 0), but t176 is unsettled and rules countAllOccurrences, not these hooks."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COUNT-EMPTY"
 family = "KK-WAVE0-S2"
 construct = "STRING point"
 function = "ticketCountEmpty"
-prose = "countAllOccurrences with an empty needle, kk:t176-count-empty-needle's point (undecided: letter, rest) (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+prose = "countAllOccurrences with an empty needle, kk:t176-count-empty-needle's point (undecided: letter, rest), and replaceAll with one, which t176's reason names as sharing the point (domains.md:1917) (kore.k section 11, STRSLICE, countDom; HOOK-PLAN 6.1 (c))."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RFIND-DIRECTION"
+family = "KK-WAVE0-S2"
+construct = "STRING point"
+function = "ticketRfindDir"
+prose = "rfindString or rfindChar at an index of the haystack (0 to its length) where the readings of kk:t245-rfind-direction part: the needle (a character of the search string) occurs and its last position is not the index (undecided: at-or-before, at-or-after, rest) (kore.k section 11, STRSLICE, rfindDir; HOOK-PLAN 6.1 (c))."

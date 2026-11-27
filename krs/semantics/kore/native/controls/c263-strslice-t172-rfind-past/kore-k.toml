@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c263-strslice-t172-rfind-past.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c260-strslice-t245-rfind-direction's, with the rewrite axiom go => c(rfnd("abc", "c", 5)).
+#   rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
+#   in c260.
+#   The value of rfnd("abc", "c", 5). 5 is past the end of "abc", beyond every index kk:t245-rfind-direction
+#   reads (0 to the length), and t245 leaves an index past the end to kk:t172-find-out-of-range, whose
+#   reason gives rfindChar, and through its equation (domains.md:1893) rfindString, the readings of
+#   findString's point: not-found (the entry's consequence, every index past the end gives -1) and rest
+#   (in each interpretation some value or none). They give different ends at go's step: {c(-1)}, and
+#   under rest no one end in every interpretation. So the point is open, and no registry row decides it:
+#   kore.k answers the point's ticket, KK-WAVE0-S2-FIND-PAST, as at c206-strslice-t172-find-past (kore.k
+#   section 11, STRSLICE, rfindDom through findDom).
+#   What this control tells. Under not-found the end is {c(-1)}, which is not the point's ticket. Under
+#   rest kore.k answers the ticket too (native/UNMUTATED.toml, kk:t172-find-out-of-range#rest).
+
+[inputs]
+DEF = { "$file" = "c263-strslice-t172-rfind-past.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C263-STRSLICE-T172-RFIND-PAST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FIND-PAST\\\"\",\"String\"))" } }]
