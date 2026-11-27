@@ -1,6 +1,7 @@
 import KcoreSpec.RhsEntail
 import KcoreSpec.RuleMembership
 import KcoreSpec.RuleRequirement
+import KcoreSpec.TieEXReadB
 
 /-! Forward certificates for guarded rewrite sentences. -/
 namespace KCore.RuleEntail
@@ -142,19 +143,58 @@ private def sourceMatch (k : Kore.Definition) (s t : Rewrite) : Bool :=
     let r := reindexed s env base
     strongerLeft k r t && renEqB s.pat r.pat
 
+private def specializeTrue (r : Rewrite) (x : EVar) (b : String) : Rewrite :=
+  let point := RuleRequirement.truePoint b
+  let rest := (conjOps acFuel r.guards).filter (· != (x ∈∈ inhOf (RuleRequirement.named b)))
+  ⟨conjList (rest.map (·.substEvar x point)), r.sort.substEvar x point,
+    r.lhs.substEvar x point, r.rhs.substEvar x point⟩
+
+/-- Specialize a universally quantified rule variable to the true element of a hooked Bool sort. -/
+private theorem specializeTrue_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {b : String}
+    (hd : RhsEntail.declared k b = true) (hb : RhsEntail.hookedBool k b = true)
+    (s : Rewrite) (x : EVar) (h : I ⊧ᴵ s.pat) : I ⊧ᴵ (specializeTrue s x b).pat := by
+  obtain ⟨σ,hσ,hS,n,hn⟩ := RhsEntail.carrier hI hd
+  obtain ⟨w,hw,hpoint⟩ := RhsEntail.literalAt hI hb (l := "true") (.inl rfl) hσ hS hn val0
+  have point (e : Valuation M) (m : M) : (RuleRequirement.truePoint b).interpret I e m ↔ m = w := by
+    have eq := (Closed.app (Closed.sym (.dv "true")) (Closed.sym (.sort b))).interp (I := I) e val0 m
+    rw [RuleRequirement.truePoint, interp_sAnd, interp_inhOf_of (S := RuleRequirement.named b) hS]
+    exact ⟨fun ⟨hp,hi⟩ => (hpoint m hi).mp (eq.mp hp), fun hmw =>
+      ⟨eq.mpr ((hpoint m (hmw.symm ▸ hw)).mpr hmw), hmw.symm ▸ hw⟩⟩
+  intro e m hg
+  let inst := fun p : P => p.substEvar x (RuleRequirement.truePoint b)
+  have sub (p : P) := TieEXReadB.interp_substEvar_one (x := x) point p e
+  have reduced := (TieUnion.interp_conjListAll (I := I) (e := e) (m := m)).mp hg
+  let f := TieEX.updX e x w
+  have guards : s.guards.interpret I f m := by
+    apply (conjOps_interp m _ _).mpr
+    intro p hp
+    by_cases he : p = (x ∈∈ inhOf (RuleRequirement.named b))
+    · rw [he, interp_member (RhsEntail.definedLaw hI), interp_inhOf_of (S := RuleRequirement.named b) hS]
+      simpa [f, TieEX.updX] using hw
+    · exact (sub p m).mp (reduced (inst p) (List.mem_map.mpr ⟨p, List.mem_filter.mpr ⟨hp, by simpa using he⟩, rfl⟩))
+  let body := sRewrites s.sort s.lhs s.rhs ≡ inhOf s.sort
+  exact (sub body m).mpr (h f m guards)
+
+private def withTrueWitness (k : Kore.Definition) (s t : Rewrite) : Bool :=
+  (sortedVars s).any fun (x,S) => match S with
+    | .symbol (.sort b) => RhsEntail.declared k b && RhsEntail.hookedBool k b &&
+        sourceMatch k (specializeTrue s x b) t
+    | _ => false
+
 private def sourceItem (k : Kore.Definition) (i : Nat) (ax : Kore.Axiom) : Item :=
   Spec.axiomItem k ⟨i, "kk:t02-step-successors", ax⟩
 
 private def writtenRule (k : Kore.Definition) (t : Rewrite) : Bool :=
   let rs := Spec.rules k
   rs.any fun r => Spec.noCompetitor rs r && (Spec.ruleAxiom? rs .appliedBlocks r).any fun ax =>
-    (rewrite? (sourceItem k r.ad.index ax).pat).any (sourceMatch k · t)
+    (rewrite? (sourceItem k r.ad.index ax).pat).any fun s => sourceMatch k s t || withTrueWitness k s t
 
 private theorem writtenRule_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {t : Rewrite}
     (h : writtenRule k t = true) : I ⊧ᴵ t.pat := by
-  simp only [writtenRule, List.any_eq_true, Bool.and_eq_true, Option.any_eq_true, sourceMatch] at h
-  obtain ⟨r, hr, hn, ax, ha, s, hs, env, _, hm, he⟩ := h
+  simp only [writtenRule, List.any_eq_true, Bool.and_eq_true, Option.any_eq_true] at h
+  obtain ⟨r, hr, hn, ax, ha, s, hs, how⟩ := h
   have hmem : (r.ad.index, ax) ∈ Spec.stepSpec k := List.mem_append_left _
     (List.mem_filterMap.mpr ⟨r, hr, by simp [hn, ha]⟩)
   have hc : sourceItem k r.ad.index ax ∈ Spec.convSentences k := by
@@ -162,7 +202,17 @@ private theorem writtenRule_sound {M : Type} [Inhabited M] {I : Interpretation K
     exact .inl (.inl (.inl (.inl (.inl (.inl (List.mem_map.mpr ⟨_, hmem, rfl⟩))))))
   have hsrc : I ⊧ᴵ s.pat := rewrite?_pat hs ▸
     hI _ (.inl (.inl ⟨_, List.mem_append_right _ hc, rfl⟩))
-  exact strongerLeft_sound hI hm ((renEqB_sat he).mp hsrc)
+  have transfer (q : Rewrite) (hm : sourceMatch k q t = true) (hq : I ⊧ᴵ q.pat) : I ⊧ᴵ t.pat := by
+    simp only [sourceMatch, List.any_eq_true, Bool.and_eq_true] at hm
+    obtain ⟨_, _, ok, eq⟩ := hm
+    exact strongerLeft_sound hI ok ((renEqB_sat eq).mp hq)
+  rcases Bool.or_eq_true_iff.mp how with hm | htrue
+  · exact transfer s hm hsrc
+  · obtain ⟨⟨x,S⟩, _, hm⟩ := List.any_eq_true.mp htrue
+    dsimp only at hm
+    split at hm <;> try contradiction
+    obtain ⟨⟨hd,hb⟩, hsp⟩ := (by simpa only [Bool.and_eq_true] using hm)
+    exact transfer _ hsp (specializeTrue_sound hI hd hb s x hsrc)
 
 /-- Certify an impossible guard or a strengthening of a settled rule’s left side. -/
 def ruleEntailed (k : Kore.Definition) (it : Item) : Bool :=

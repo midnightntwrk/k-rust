@@ -198,7 +198,7 @@ private theorem singletonAt {M : Type} [Inhabited M] {I : Interpretation KoreAML
   rw [← fresh hf e w a]
   simpa only [interp_evar, Function.update_same] using (eq a ha).symm
 
-private theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
+theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M} {s l : String} {σ n : M}
     (hI : I ⊧ᴵP Spec.specFull k) (hb : hookedBool k s = true) (hl : l = "true" ∨ l = "false")
     (hs : IsSort I σ) (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hn : Inh I σ n)
