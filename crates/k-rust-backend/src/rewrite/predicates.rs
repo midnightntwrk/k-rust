@@ -733,8 +733,13 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         Predicate::False => Truth::False,
         Predicate::Term(term) => bool_term_truth(term),
         Predicate::Equals(left, right) if left == right => Truth::True,
+        // Two different constructor-like terms are different values, except where they differ
+        // only through an overloaded production at uncovered arguments, which its family's
+        // reading of kk:t407-overload-uncovered decides (`Term::constructor_like_terms_separate`).
         Predicate::Equals(left, right)
-            if (left.attributes().constructor_like && right.attributes().constructor_like)
+            if (left.attributes().constructor_like
+                && right.attributes().constructor_like
+                && left.constructor_like_terms_separate(right))
                 || left.structurally_distinct_after_normalization(right) =>
         {
             Truth::False

@@ -1,0 +1,261 @@
+// bun test adapters/reference-k-direct.test.mts (in native/; KORE_K_BINDING: the binding's .node
+// file; KORE_K_KRUST_DEFINITION: krust's kcompile of kore.k, as reference-k-direct.mts reads them).
+//
+// No reference K runs here unless REFERENCE_K_DIRECT_LIVE=1. Every other test replays a transcript
+// of reference-k-direct.fixtures/ through runLeg, the adapter's logic over its backend:
+//   c100, c21, c49              recorded live (REFERENCE_K_DIRECT_RECORD) on the indexed
+//                               definition.kore of each case and its init application (*.init.kore,
+//                               reference krun --depth 0 --output kore on a re-kompile of the case);
+//   c100-search-depth-0         recorded live with the search's depth at 0: the cut start comes
+//                               back as a solution, which has a successor;
+//   t410                        recorded live on the native text t410-two-priority-attributes,
+//                               which the server refuses to load;
+//   c100-simplify-unevaluated   c100's replies, with simplify answering the init application
+//                               itself and execute at max-depth 0 c100's recorded reply;
+//   c100-init-unevaluated       both answering the init application itself;
+//   *-heap                      the GHC heap bound reached by the server or by kore-exec (hand-written);
+//   c100-search-clock-stop      a clock stop of the search (hand-written): no answer, since the
+//                               adapter has no clock that answers;
+//   c100-search-empty           c100's replies, the search answering \bottom (built by the binding);
+//   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
+//                               recorded: why the no-successor check is not a one-step search.
+// The c100, c21 and c49 tests read each case's definition.kore by kompiled.toml's path rule
+// (/artifacts/kk-kompiled/<pin>/<key>/definition.kore, not committed), checked against the row's
+// definition_kore_sha256, and are skipped, saying so, where it is absent. Every term is read,
+// printed and compared by the binding.
+//
+// The live test, REFERENCE_K_DIRECT_LIVE=1 with K_KOMPILE set to the pinned kompile, runs the
+// adapter end to end on c100 (one server and one kore-exec, a few seconds, well under 1 GB).
+import { describe, expect, test } from "bun:test";
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
+import { Failure, memoryHalt, runLeg, type Answer, type Backend, type Binding, type Premise, type Transcript } from "./reference-k-direct.mts";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const native = path.resolve(here, "..");
+const fixtures = path.join(here, "reference-k-direct.fixtures");
+const bindingPath = process.env.KORE_K_BINDING;
+const krust = process.env.KORE_K_KRUST_DEFINITION;
+if (!bindingPath || !krust) throw new Error("set KORE_K_BINDING and KORE_K_KRUST_DEFINITION (see the header)");
+const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding & {
+  parseKastNative(source: string): { text: string; json: string };
+};
+let koreKCache: KoreKDefinition | undefined;
+const koreK = () => (koreKCache ??= binding.openRunnableDefinitionNative(krust));
+const fixture = (name: string) => fs.readFileSync(path.join(fixtures, name), "utf8");
+
+// The case's indexed definition.kore (kompiled.toml), or null where this host has none.
+const index = Bun.TOML.parse(fs.readFileSync(path.join(native, "../kompiled.toml"), "utf8")) as {
+  pin: string;
+  entry: { id: string; key: string; definition_kore_sha256: string }[];
+};
+function definitionOf(id: string): string | null {
+  const row = index.entry.find((e) => e.id === id);
+  if (!row) throw new Error(`kompiled.toml has no row ${id}`);
+  const file = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", index.pin, row.key, "definition.kore");
+  if (!fs.existsSync(file)) {
+    console.warn(`reference-k-direct.test: SKIPPING ${id}: ${file} is not on this host`);
+    return null;
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const sha = createHash("sha256").update(text).digest("hex");
+  if (sha !== row.definition_kore_sha256) throw new Error(`${file} has sha256 ${sha}, not the row's ${row.definition_kore_sha256}`);
+  return text;
+}
+const CASES = { c100: "c100-macro-registry-name", c21: "c21-map-concat", c49: "c49-string-bool-eq" } as const;
+const definitions = Object.fromEntries(Object.entries(CASES).map(([k, id]) => [k, definitionOf(id)])) as Record<keyof typeof CASES, string | null>;
+
+const T410 = path.resolve(native, "../texts/t410-two-priority-attributes");
+const t410 = {
+  def: fs.readFileSync(path.join(T410, "t410-two-priority-attributes.kore"), "utf8"),
+  pgm: fs.readFileSync(path.join(T410, "start.kore"), "utf8"),
+  module: "T410-TWO-PRIORITY-ATTRIBUTES",
+};
+
+// A backend that gives a transcript's replies in order, each to the call it was recorded for.
+class Replay implements Backend {
+  private at = 0;
+  constructor(private transcript: Transcript) {}
+  private next(call: string, args?: unknown): any {
+    const entry = this.transcript[this.at++];
+    if (!entry) throw new Error(`the transcript has no reply for call ${this.at} (${call})`);
+    expect(entry.call).toBe(call);
+    if (entry.args !== undefined || args !== undefined) expect(args).toEqual(entry.args);
+    return entry.reply;
+  }
+  async open() {
+    return this.next("open");
+  }
+  async simplify() {
+    return this.next("simplify");
+  }
+  async execute(_state: string, maxDepth: number) {
+    return this.next("execute", { maxDepth });
+  }
+  async search() {
+    return this.next("search");
+  }
+  async close() {}
+  done() {
+    expect(this.at).toBe(this.transcript.length);
+  }
+}
+
+async function replay(name: string, def: string, pgm: string, module = "CASE"): Promise<{ answer: Answer; premise?: Premise }> {
+  const backend = new Replay(JSON.parse(fixture(`${name}.transcript.json`)));
+  let premise: Premise | undefined;
+  const answer = await runLeg({
+    binding, object: binding.parseKoreDefinitionNative(def), module, pgm, backend, koreK, premise: (p) => (premise = p),
+  });
+  backend.done();
+  return { answer, premise };
+}
+
+// Two answer cells are one term: each K text read back by the binding, compared as KAST.
+const sameCell = (left: string, right: string) =>
+  binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
+const doneOf = (def: string, ...finals: string[]) =>
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), finals.map((name) => ({ text: fixture(name) }))).text;
+const cell = (a: Answer) => {
+  if (a.end !== "final") throw new Error(`the answer is ${JSON.stringify(a)}, not final`);
+  return a.cells.answer;
+};
+
+describe("a final answer", () => {
+  test.skipIf(!definitions.c100)("c100: one final, ok(1), from simplify's start", async () => {
+    const { answer, premise } = await replay("c100", definitions.c100!, fixture("c100.init.kore"));
+    expect(answer.readings).toEqual([]);
+    expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
+    expect(premise?.start_by).toBe("simplify");
+    expect(premise?.init.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test.skipIf(!definitions.c49)("c49: the two finals, b(..) and c(\"ac\")", async () => {
+    const { answer } = await replay("c49", definitions.c49!, fixture("c49.init.kore"));
+    expect(sameCell(cell(answer), doneOf(definitions.c49!, "c49.final-1.kore", "c49.final-2.kore"))).toBe(true);
+    expect(sameCell(cell(answer), doneOf(definitions.c49!, "c49.final-1.kore"))).toBe(false);
+  });
+
+  test.skipIf(!definitions.c21)("c21: finals holding Maps", async () => {
+    const { answer } = await replay("c21", definitions.c21!, fixture("c21.init.kore"));
+    expect(answer.end).toBe("final");
+  });
+
+  test.skipIf(!definitions.c100)("execute at max-depth 0 gives the start where simplify leaves the init application", async () => {
+    const { answer, premise } = await replay("c100-simplify-unevaluated", definitions.c100!, fixture("c100.init.kore"));
+    expect(premise?.start_by).toBe("execute");
+    expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
+  });
+});
+
+describe("no answer of the program", () => {
+  test.skipIf(!definitions.c100)("both leaving the init application unevaluated is could-not-apply", async () => {
+    const { answer, premise } = await replay("c100-init-unevaluated", definitions.c100!, fixture("c100.init.kore"));
+    expect(answer.end).toBe("could-not-apply");
+    expect(premise).toBeUndefined();
+  });
+
+  test.skipIf(!definitions.c100)("a solution with a successor (the search cut at depth 0) is exhausted", async () => {
+    const { answer } = await replay("c100-search-depth-0", definitions.c100!, fixture("c100.init.kore"));
+    expect(answer.end).toBe("exhausted");
+    if (answer.end === "exhausted") expect(answer.reason).toContain('"depth-bound"');
+  });
+
+  test("a load refusal is could-not-apply with the backend's message kept raw", async () => {
+    const { answer } = await replay("t410", t410.def, t410.pgm, t410.module);
+    const recorded = JSON.parse(fixture("t410.transcript.json"))[0].reply.refused;
+    expect(answer).toEqual({ end: "could-not-apply", reason: recorded, readings: [] });
+  });
+
+  test("the heap bound reached by the server is exhausted", async () => {
+    const { answer } = await replay("t410-server-heap", t410.def, t410.pgm, t410.module);
+    expect(answer.end).toBe("exhausted");
+  });
+
+  test.skipIf(!definitions.c100)("the heap bound reached by the search is exhausted", async () => {
+    const { answer } = await replay("c100-search-heap", definitions.c100!, fixture("c100.init.kore"));
+    expect(answer.end).toBe("exhausted");
+  });
+});
+
+// Each fails the run (exit 1): no answer, so nothing host-dependent or unestablished is cached.
+const failure = async (name: string, def: string, pgm: string): Promise<Failure> => {
+  try {
+    await replay(name, def, pgm);
+  } catch (e) {
+    if (e instanceof Failure) return e;
+    throw e;
+  }
+  throw new Error(`${name} gave an answer`);
+};
+
+describe("no answer at all", () => {
+  test.skipIf(!definitions.c100)("a clock stop of the search is no answer, never exhausted", async () => {
+    expect((await failure("c100-search-clock-stop", definitions.c100!, fixture("c100.init.kore"))).code).toBe(1);
+  });
+
+  test.skipIf(!definitions.c100)("an empty search result is no answer, never done(.Set)", async () => {
+    const e = await failure("c100-search-empty", definitions.c100!, fixture("c100.init.kore"));
+    expect(e.code).toBe(1);
+    expect(e.message).toContain("empty");
+  });
+
+  test("a kill at the scope's MemoryMax fails the run; the GHC heap report is the heap bound", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reference-k-direct-test-"));
+    try {
+      fs.writeFileSync(path.join(dir, "server.events"), "low 0\nhigh 0\nmax 3\noom 1\noom_kill 1\n");
+      expect(() => memoryHalt(dir, "server")).toThrow(Failure);
+      fs.writeFileSync(path.join(dir, "exec.stderr"), "kore-exec: Error (ErrorException): heap overflow\n");
+      expect(memoryHalt(dir, "exec")?.halt).toBe("heap");
+      fs.writeFileSync(path.join(dir, "other.stderr"), "");
+      expect(memoryHalt(dir, "other")).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test.skipIf(!definitions.c100)("a one-step search from a final returns the final, so it shows no absence of successors", () => {
+  // kore-exec --searchType ONE --depth 1 from ok(1), which no rule rewrites: its one solution is ok(1).
+  const solutions = JSON.parse(binding.searchSolutionsNative(binding.parseKoreNative(fixture("c100-one-step-search-from-final.kore")).json, "X"));
+  expect(solutions.length).toBe(1);
+  const asKoreK = (text: string) => koreK().parseProgram(text, "KorePattern").json;
+  const solution = binding.printKoreNative(JSON.stringify(solutions[0].configuration));
+  expect(binding.kastFirstDifferenceNative(asKoreK(solution), asKoreK(fixture("c100.final.kore")))).toBeNull();
+});
+
+// The adapter as kink runs it, on requests no reference run answers.
+const adapter = path.join(here, "reference-k-direct.mts");
+const request = (protocol: string, def: string, pgm: string, module: string) =>
+  JSON.stringify({ protocol, inputs: { DEF: { $text: def }, PGM: { $text: pgm }, MODULE: { $text: module } } });
+const run = (stdin: string, env: Record<string, string | undefined> = {}) =>
+  spawnSync("bun", [adapter], { cwd: native, input: stdin, encoding: "utf8", env: { ...process.env, ...env } });
+
+describe("the request", () => {
+  test("another protocol exits 2", () => {
+    const r = run(request("kink-implementation/5", "nowhere.kore", t410.pgm, t410.module));
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe("");
+  });
+
+  test("a DEF that is not on this host is unavailable", () => {
+    const r = run(request("kink-implementation/6", "no-such-definition.kore", t410.pgm, t410.module));
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout).end).toBe("unavailable");
+  });
+});
+
+test.skipIf(process.env.REFERENCE_K_DIRECT_LIVE !== "1" || !definitions.c100)("live: c100 end to end on the reference", async () => {
+  const row = index.entry.find((e) => e.id === CASES.c100)!;
+  const def = path.join(process.env.KK_KOMPILED_ROOT ?? "/artifacts/kk-kompiled", index.pin, row.key, "definition.kore");
+  const r = run(request("kink-implementation/6", def, fixture("c100.init.kore"), "CASE"));
+  expect(r.status).toBe(0);
+  const answer = JSON.parse(r.stdout) as Answer;
+  expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
+}, 300000);
