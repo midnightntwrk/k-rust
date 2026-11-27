@@ -1,12 +1,16 @@
 //! `kore::canonical::order_collections`: the unit, associativity and (SET, MAP) commutativity
 //! laws of kk:t34-collection-values [ruling.kore] (2)(b), keyed on the hook attributes of the
-//! written declarations (kk:t405-hook-attribute [ruling.kore] (2), (3) and (5)).
+//! written declarations (kk:t405-hook-attribute [ruling.kore] (2), (3) and (5)); and
+//! `CollectionLaws::overlap`, the SET and MAP concatenations whose operands certainly share an
+//! element or a key, which have no value (kk:t35-set-concat-overlap).
 //!
 //! The definition is `fixtures/canonical-collections.kore`; every pattern is KORE text written
 //! here or in a fixture and read with the crate's own parser.
 
 use k_rust_kore::kore::ast::{Attributes, Definition, Pattern, Sentence};
-use k_rust_kore::kore::canonical::{CollectionLaws, order_collections, order_sentence_collections};
+use k_rust_kore::kore::canonical::{
+    CollectionLaws, Overlap, order_collections, order_sentence_collections,
+};
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::validity::violations;
 
@@ -354,4 +358,214 @@ fn a_sentence_has_its_pattern_ordered_and_its_attributes_kept() {
     };
     assert_eq!(*pattern, parsed(&concat(SET, &set_item(1), &set_item(2))));
     assert_eq!(attributes.0, [parsed(&written)]);
+}
+
+/// `CollectionLaws::constructs` names the element, concatenation and unit symbols of the sorts
+/// the laws hold at, each told from its hook, never from its name: a symbol named `SetItem` that
+/// is declared without a hook is no collection symbol, nor is one of a sort that fails the test.
+#[test]
+fn the_collection_symbols_are_told_from_their_hooks() {
+    let laws = CollectionLaws::of(&definition());
+    for name in [
+        "LblSetItem",
+        SET,
+        "Lbl'Stop'Set",
+        "LblListItem",
+        LIST,
+        "Lbl'Stop'List",
+        "Lbl'UndsPipe'-'-GT-Unds'",
+        MAP,
+        "Lbl'Stop'Map",
+    ] {
+        assert!(laws.constructs(name), "{name}");
+    }
+    for name in [
+        "Lbl'Unds'BareSet'Unds'",
+        "Lbl'Unds'RangeMap'Unds'",
+        "LblBareSetItem",
+    ] {
+        assert!(!laws.constructs(name), "{name}");
+    }
+    let unhooked = parse_definition(
+        "[]\nmodule M\n  sort SortKItem{} []\n  sort SortSet{} []\n  \
+         symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}()]\n  \
+         symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [function{}()]\n\
+         endmodule []\n",
+    )
+    .unwrap();
+    let laws = CollectionLaws::of(&unhooked);
+    assert!(!laws.constructs("LblSetItem"));
+    assert!(!laws.constructs(SET));
+}
+
+/// The one sort of a definition whose element symbol `element` is declared with `arguments`.
+fn one_collection(sort: &str, hook: &str, element: &str, arguments: &str) -> Definition {
+    let definition = parse_definition(&format!(
+        "[]\nmodule M\n  sort SortKItem{{}} []\n  \
+         hooked-sort Sort{sort}{{}} [element{{}}({element}{{}}()), hook{{}}(\"{hook}.{sort}\"), \
+         unit{{}}(Lbl'Stop'{sort}{{}}())]\n  \
+         hooked-symbol Lbl'Stop'{sort}{{}}() : Sort{sort}{{}} [function{{}}(), \
+         hook{{}}(\"{hook}.unit\"), total{{}}()]\n  \
+         hooked-symbol {element}{{}}({arguments}) : Sort{sort}{{}} [function{{}}(), \
+         hook{{}}(\"{hook}.element\"), total{{}}()]\nendmodule []\n"
+    ))
+    .unwrap();
+    assert_eq!(violations(&definition), []);
+    definition
+}
+
+#[test]
+fn an_element_is_named_only_at_the_arity_its_hook_gives() {
+    const BINDING: &str = "Lbl'UndsPipe'-'-GT-Unds'";
+    // A map element is a key and a value.
+    let two = CollectionLaws::of(&one_collection(
+        "Map",
+        "MAP",
+        BINDING,
+        "SortKItem{}, SortKItem{}",
+    ));
+    assert!(two.constructs(BINDING));
+    // Contrast: one argument, or a set element of two, is given no meaning by the hook.
+    let one = CollectionLaws::of(&one_collection("Map", "MAP", BINDING, "SortKItem{}"));
+    assert!(!one.constructs(BINDING));
+    let set_two = CollectionLaws::of(&one_collection(
+        "Set",
+        "SET",
+        "LblSetItem",
+        "SortKItem{}, SortKItem{}",
+    ));
+    assert!(!set_two.constructs("LblSetItem"));
+    let set_one = CollectionLaws::of(&one_collection("Set", "SET", "LblSetItem", "SortKItem{}"));
+    assert!(set_one.constructs("LblSetItem"));
+    // These sorts have no concatenation, and the unit is named on the element's condition.
+    assert!(two.constructs("Lbl'Stop'Map"));
+    assert!(set_one.constructs("Lbl'Stop'Set"));
+}
+
+fn overlap(text: &str) -> Option<Overlap> {
+    CollectionLaws::of(&definition()).overlap(&parsed(text))
+}
+
+fn found(concatenation: &str, shared: &str) -> Option<Overlap> {
+    Some(Overlap {
+        concatenation: concatenation.to_owned(),
+        shared: parsed(shared),
+    })
+}
+
+/// A SET concatenation whose operands share an element has no value: the overlap is found, at
+/// the concatenation, naming the element, whatever the nesting and order it is written in.
+#[test]
+fn a_set_with_an_element_written_twice_overlaps() {
+    let written = concat(
+        SET,
+        &concat(SET, &set_item(1), SET_UNIT),
+        &concat(SET, &set_item(2), &set_item(1)),
+    );
+    assert_eq!(overlap(&written), found(SET, &set_item(1)));
+    // Contrast: distinct elements give none.
+    let distinct = chain(SET, &[set_item(1), set_item(2), set_item(3)]);
+    assert_eq!(overlap(&distinct), None);
+}
+
+/// A MAP concatenation whose operands bind one key has no value, whatever the values: the
+/// overlap names the key.
+#[test]
+fn a_map_binding_one_key_twice_overlaps() {
+    let written = chain(MAP, &[binding(1, 10), binding(2, 20), binding(1, 11)]);
+    assert_eq!(overlap(&written), found(MAP, &k_item(1)));
+    // Contrast: one value under two keys gives none, so the key, not the value, is compared.
+    let apart = chain(MAP, &[binding(1, 10), binding(2, 10)]);
+    assert_eq!(overlap(&apart), None);
+}
+
+/// An overlap is found at any depth: here inside an element of a set whose own elements are
+/// apart.
+#[test]
+fn an_overlap_inside_an_element_is_found() {
+    let inner = format!(
+        "LblSetItem{{}}(inj{{SortSet{{}}, SortKItem{{}}}}({}))",
+        concat(SET, &set_item(1), &set_item(1))
+    );
+    let written = format!(
+        "\\and{{SortSet{{}}}}({}, Rest:SortSet{{}})",
+        concat(SET, &inner, &set_item(2))
+    );
+    assert_eq!(overlap(&written), found(SET, &set_item(1)));
+}
+
+/// Elements are compared in the collection form: two elements that are sets written in
+/// different orders are one element, and the overlap names it in that form.
+#[test]
+fn elements_equal_after_ordering_overlap() {
+    let inner = |first: u32, second: u32| {
+        format!(
+            "LblSetItem{{}}(inj{{SortSet{{}}, SortKItem{{}}}}({}))",
+            concat(SET, &set_item(first), &set_item(second))
+        )
+    };
+    assert_ne!(parsed(&inner(1, 2)), parsed(&inner(2, 1)));
+    let written = concat(SET, &inner(2, 1), &inner(1, 2));
+    assert_eq!(overlap(&written), found(SET, &inner(1, 2)));
+}
+
+/// A LIST with an item written twice is a value: LIST.concat is defined on every pair of lists.
+#[test]
+fn a_list_with_a_repeated_item_does_not_overlap() {
+    let written = chain(LIST, &[list_item(1), list_item(2), list_item(1)]);
+    assert_eq!(overlap(&written), None);
+}
+
+/// The check is keyed on the hooks, as the laws are: a symbol shaped and named like a set
+/// concatenation without the `SET.concat` hook gives none, nor does one named exactly as the
+/// library's in a definition where it carries no hook.
+#[test]
+fn an_unhooked_concatenation_does_not_overlap() {
+    assert_eq!(overlap(&concat(UNION, &set_item(1), &set_item(1))), None);
+    // The hooked concatenation in the same place overlaps, so the pin above is not vacuous.
+    let hooked = concat(SET, &set_item(1), &set_item(1));
+    assert_eq!(overlap(&hooked), found(SET, &set_item(1)));
+    let unhooked = parse_definition(
+        "[]\nmodule M\n  sort SortKItem{} []\n  sort SortSet{} []\n  \
+         symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}()]\n  \
+         symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [function{}()]\n\
+         endmodule []\n",
+    )
+    .unwrap();
+    assert_eq!(
+        CollectionLaws::of(&unhooked).overlap(&parsed(&hooked)),
+        None
+    );
+}
+
+/// Variables need no case of their own: one variable element written twice overlaps; two
+/// different variables, or an opaque rest written twice, may be apart, and give none.
+#[test]
+fn variables_overlap_only_when_written_alike() {
+    let item = |name: &str| format!("LblSetItem{{}}({name}:SortKItem{{}})");
+    assert_eq!(
+        overlap(&concat(SET, &item("X"), &item("X"))),
+        found(SET, &item("X"))
+    );
+    assert_eq!(overlap(&concat(SET, &item("X"), &item("Y"))), None);
+    assert_eq!(
+        overlap(&chain(
+            SET,
+            &[
+                "Rest:SortSet{}".to_owned(),
+                set_item(1),
+                "Rest:SortSet{}".to_owned()
+            ]
+        )),
+        None
+    );
+}
+
+/// A key that is no term may denote several values, of which only some coincide, and is never
+/// compared: an `\or` of two keys bound twice gives none.
+#[test]
+fn a_key_that_is_no_term_is_not_compared() {
+    let key = format!("\\or{{SortKItem{{}}}}({}, {})", k_item(1), k_item(2));
+    let bind = |value: u32| format!("Lbl'UndsPipe'-'-GT-Unds'{{}}({key}, {})", k_item(value));
+    assert_eq!(overlap(&concat(MAP, &bind(10), &bind(11))), None);
 }

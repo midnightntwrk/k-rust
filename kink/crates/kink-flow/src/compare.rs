@@ -120,11 +120,10 @@
 //!
 //! A flow may also declare what it claims of an implementation's verdicts ([`claims`]): a
 //! difference from the definition it waives on one (program, view) (`[[waiver]] check = "view"`,
-//! whose `different` is then status 0 and whose `equal` a finding, the waiver `lapsed`), and that
-//! it computes the same
-//! function as another implementation (`agrees_with`), whose two answers are then compared with
-//! each other under every view both declare, as an answer is compared with the definition, also on
-//! a program where the definition gives no end.
+//! whose `different` is then status 0 and whose `equal` a finding, the waiver `lapsed`), and the
+//! checks between subjects (`[[check]]`): the specification and implementations that give one
+//! value of a projection, each (check, program) one row of the classes the subjects that answered
+//! fall into, compared also on a program where the definition gives no end.
 //!
 //! An implementation that declares `identity` has its answers cached
 //! ([`IMPLEMENTATION_ANSWER_VERSION`]): the protocol answer of a run that exited 0 (an answer the
@@ -169,8 +168,9 @@ use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
-    FlowManifest, Given, IdentitySection, ImplementationSection, Membership, MetricSection,
-    ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage, ViewSection,
+    CheckSection, FlowManifest, Given, IdentitySection, ImplementationSection, Membership,
+    MetricSection, ObserveSection, Program, ProjectionDomain, ProjectionSection, RejectedStage,
+    ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{

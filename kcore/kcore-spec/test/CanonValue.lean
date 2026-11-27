@@ -1,3 +1,4 @@
+import KcoreSpec.CellModel
 import KcoreSpec.CanonValue
 import KcoreSpec.CellCollectionTheory
 import KcoreSpec.CellCollectionCert
@@ -52,6 +53,11 @@ private def written (map : Bool) : Kore.Definition := Id.run do
 #guard !admit (written true) m (ms ++ ms)
 #guard !admit (written true) { m with userSubsorts := (K,C) :: m.userSubsorts } ms
 
+private def literalSet := { s with lib := { tokenSorts := [Y] } }
+private def token := GroundTerm.dv Y (.tok "unrepresented")
+example : sortOf literalSet ss token = some Y ∧ project literalSet ss C Y token = none ∧
+    admit (written false) literalSet ss = false := by decide +kernel
+
 -- Compare the emitted sentences to the two written-row schemas.
 #guard (Spec.convReadingAxioms (written false) .oneCellCollection) ==
   [(0, Spec.cellSetAx "inj" "entry" (srtOf s C) (srtOf s Y))]
@@ -101,6 +107,14 @@ example : embed? lower ss K Y k₀ = some singleton ∧ embed lower ss Y I singl
     project lower ss C Y singleton = some tagged ∧ project lower ss Y I (.inj K I k₀) = some singleton := by
   decide +kernel
 
+-- The curried application in the witnessed model follows the same graph.
+private def modelInj (c : Semantics) (es : List Row) (a b : Srt) (v w : GroundTerm) : Prop :=
+  (Faithful.Model.Witnessed.stdI_T c es (fun _ _ => False)).evalApp
+    (.app .inj [.srt a,.srt b]) (.val v) (.val w)
+
+example : modelInj m ms C Y x mx ∧ modelInj s ss C Y x sx ∧
+    modelInj m ms Y I mx (.inj C I x) := ⟨rfl,rfl,rfl⟩
+
 -- Typed certificates read the t244 function bounds on the unit and Map entry.
 -- With the unit's bound absent only element-not-unit still passes.
 private def boundedText (map unitBound : Bool) : Kore.Definition :=
@@ -128,5 +142,15 @@ private def certified (map unitBound : Bool) : List Bool :=
 #guard certified true true == [true,true,true,true]
 #guard certified false true == [true,true,false,false]
 #guard certified true false == [true,false,false,false]
+
+private def hookCertified (map unitBound : Bool) : List Bool :=
+  let c := fixture map
+  c.colls.flatMap fun s =>
+    [Faithful.setElemAtomAx c s, Faithful.setDecompAx c s].map fun p =>
+      CellCollectionCert.hookCellCert [] [] (boundedText map unitBound) ⟨"", "Coll-Axiom", [], p⟩
+
+#guard hookCertified false true == [true,true]
+#guard hookCertified false false == [false,false]
+#guard hookCertified true true == [false,false]
 
 end CanonValueTest

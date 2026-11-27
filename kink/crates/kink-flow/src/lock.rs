@@ -855,11 +855,17 @@ impl Lock {
             Value::Null
         };
         let open = (kind == LockKind::Coverage).then(|| self.open_changes(document));
-        // A compare section's pair rows that moved (`crate::compare::claims`), named where any did.
-        let pair_changes = if kind == LockKind::Compare {
-            crate::compare::claims::pair_changes(self.recorded_table().as_ref(), document)
+        // A compare section's check rows that moved (`crate::compare::claims`), named where any
+        // did; and whether the section holds the pair rows of a build before checks, which this
+        // run's section replaces.
+        let (check_changes, holds_pairs) = if kind == LockKind::Compare {
+            let recorded = self.recorded_table();
+            (
+                crate::compare::claims::check_changes(recorded.as_ref(), document),
+                crate::compare::claims::holds_pairs(recorded.as_ref()),
+            )
         } else {
-            Vec::new()
+            (Vec::new(), false)
         };
         let standings = (kind == LockKind::Coverage).then(|| self.waiver_changes(document));
         let value = |status: &str, reason: Option<&str>, header: bool, changes: Vec<Value>| {
@@ -880,8 +886,11 @@ impl Lock {
             if let Some(standings) = &standings {
                 value["waiver_changes"] = json!(standings);
             }
-            if !pair_changes.is_empty() {
-                value["pair_changes"] = json!(pair_changes);
+            if !check_changes.is_empty() {
+                value["check_changes"] = json!(check_changes);
+            }
+            if holds_pairs {
+                value["holds_pairs"] = json!(true);
             }
             // A run's entries under a projection it left undecided over a recorded verdict, where
             // there are any (a flow that declares none has no member).
@@ -891,12 +900,13 @@ impl Lock {
             value
         };
         if run.locked {
-            // Under `--only` the pairs it compared are compared row by row too: each is one of two
-            // selected implementations.
+            // Under `--only` the checks it evaluated are compared row by row too: each is one
+            // whose implementation subjects are all selected. A section of pair rows differs
+            // whatever was selected: its rows are replaced.
             let differs = if run.only.is_empty() {
                 !file_header || self.section.as_deref() != Some(section.as_str())
             } else {
-                header || !changes.is_empty() || !pair_changes.is_empty()
+                header || !changes.is_empty() || !check_changes.is_empty() || holds_pairs
             };
             // Not a difference, and not confirmed either: some entry rests on a run the clock
             // stopped (or, for `compare`, on a run of an implementation that gave no answer), so
@@ -1364,10 +1374,13 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
             // So are a compare section's counts per view, snapshot and metric view
             // (`[[compare.view]]`, `[[compare.snapshot]]`, `[[compare.metric]]`).
             toml::Value::Array(_) if count_rows(kind, key) => {}
-            // A compare section's pair rows (`[[compare.pair]]`) are rows, compared as the
-            // section's text is.
+            // A compare section's check rows (`[[compare.check]]`) are rows, compared as the
+            // section's text is; so are the pair rows of a build before checks, which
+            // `check_changes` names as replaced.
             toml::Value::Array(_)
-                if kind == LockKind::Compare && key == crate::compare::claims::PAIR_ROW => {}
+                if kind == LockKind::Compare
+                    && (key == crate::compare::claims::CHECK_ROW
+                        || key == crate::compare::claims::PAIR_ROW) => {}
             toml::Value::Table(_)
                 if kind == LockKind::Coverage
                     && crate::coverage::FAMILIES.contains(&key.as_str()) => {}
@@ -1771,7 +1784,7 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         }
     }
     lines.extend(reordered);
-    lines.extend(crate::compare::claims::pair_change_lines(path, lock));
+    lines.extend(crate::compare::claims::check_change_lines(path, lock));
     if lock["rendering_only"] == true {
         lines.push(format!(
             "{path}: no verdict moved: the {section} section holds the values this run writes and \

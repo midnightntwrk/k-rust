@@ -608,36 +608,6 @@ fn names(units: &[Unit], keep: impl Fn(&Unit) -> bool) -> BTreeSet<String> {
         .collect()
 }
 
-/// The checks on the light subset: every protected fixture is census-natural, maps every rule
-/// author, has no exclusion and passes the representation gate; every pinned census row holds;
-/// t13role.k's compile refusal is pinned; tb02float.k passes the representation gate; and none of
-/// these definitions has an implementation-chosen hook (t13implemented.k had one until rtb2
-/// RTB2-1, its `KRYPTO.keccak256`).
-#[test]
-fn named_definitions_pass_every_definition_check() {
-    let units = units(Some(LIGHT));
-    let findings = sweep(&units);
-    let selected = names(&units, |unit| unit.exclusion);
-    assert_eq!(
-        findings.implementation_chosen,
-        IMPLEMENTATION_CHOSEN
-            .iter()
-            .map(|name| (*name).to_owned())
-            .filter(|name| selected.contains(name))
-            .collect::<BTreeSet<_>>()
-    );
-    assert_eq!(findings.implementation_chosen, BTreeSet::new());
-    // Only t13role.k fails to compile, and the census check pinned its refusal.
-    assert_eq!(
-        (findings.compiled, findings.not_compiled),
-        (LIGHT.len() - 1, 1)
-    );
-    assert!(
-        PROTECTED.iter().all(|name| LIGHT.contains(name)),
-        "every protected fixture is in the light subset"
-    );
-}
-
 mod heavy {
     use super::*;
 
@@ -665,6 +635,41 @@ mod heavy {
                 .iter()
                 .map(|name| (*name).to_owned())
                 .collect::<BTreeSet<_>>()
+        );
+    }
+}
+
+mod kink_tier {
+    use super::*;
+
+    /// The checks on the light subset: every protected fixture is census-natural, maps every rule
+    /// author, has no exclusion and passes the representation gate; every pinned census row holds;
+    /// t13role.k's compile refusal is pinned; tb02float.k passes the representation gate; and none of
+    /// these definitions has an implementation-chosen hook (t13implemented.k had one until rtb2
+    /// RTB2-1, its `KRYPTO.keccak256`).
+    #[test]
+    #[ignore = "kink"]
+    fn named_definitions_pass_every_definition_check() {
+        let units = units(Some(LIGHT));
+        let findings = sweep(&units);
+        let selected = names(&units, |unit| unit.exclusion);
+        assert_eq!(
+            findings.implementation_chosen,
+            IMPLEMENTATION_CHOSEN
+                .iter()
+                .map(|name| (*name).to_owned())
+                .filter(|name| selected.contains(name))
+                .collect::<BTreeSet<_>>()
+        );
+        assert_eq!(findings.implementation_chosen, BTreeSet::new());
+        // Only t13role.k fails to compile, and the census check pinned its refusal.
+        assert_eq!(
+            (findings.compiled, findings.not_compiled),
+            (LIGHT.len() - 1, 1)
+        );
+        assert!(
+            PROTECTED.iter().all(|name| LIGHT.contains(name)),
+            "every protected fixture is in the light subset"
         );
     }
 }

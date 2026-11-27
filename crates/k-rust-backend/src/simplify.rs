@@ -2206,6 +2206,12 @@ fn simplify_rule_predicates_or_keep(
         // attempt stops there too, never deciding on the unsimplified form as if the condition
         // were merely undecided.
         // So does an application whose `owise` premise is undecided (`scan`).
+        //
+        // over-stop: an equation's condition that is false in every reading of the point (`B
+        // andBool false`, `B` reading it) stops the simplification all the same. A rewrite
+        // rule's `requires` is refuted there (`rewrite::apply`'s
+        // `requires_refuted_in_every_reading`); an equation's is not, as this frame of the
+        // simplifier's recursion keeps no record of the stops to withdraw.
         Err(Unwind::Fail(failure))
             if matches!(
                 *failure,
@@ -4550,15 +4556,25 @@ fn defined_arm(
             // Outside the open region every reading gives the definedness: decided exactly,
             // with no reading taken.
             region.stated
-        } else if let Some(picked) = region
-            .picked
-            .filter(|_| crate::open_point::decides_symbolically(region.point, &region.readings))
-        {
-            // A default-mode run decides by the parameter's choice and records it.
-            picked
         } else {
-            // The split holds under every reading: the opaque atom carries the condition.
-            return Ok(predicate.clone());
+            match region.picked {
+                // A default-mode run decides by the parameter's choice and records it, and an
+                // Explore run by its assigned reading.
+                Some(picked)
+                    if crate::open_point::decides_by_reading(region.point, &region.readings) =>
+                {
+                    picked
+                }
+                picked => {
+                    if picked.is_none() {
+                        // An Explore run whose assigned reading states nothing in the open
+                        // region.
+                        crate::open_point::note_unanswered(region.point);
+                    }
+                    // The split holds under every reading: the opaque atom carries the condition.
+                    return Ok(predicate.clone());
+                }
+            }
         };
         if *remaining == 0 {
             return Err(SimplificationError::PredicateIterationLimit {

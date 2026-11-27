@@ -111,8 +111,8 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
     );
 }
 
-// The rewrite axioms write their left side as `\and(L, \top)`, the form the backend reads; a
-// bare left side, as the catalogue's texts write it, is refused (`a_bare_left_side_...`).
+// The rewrite axioms write their left side as `\and(L, \top)`; a bare left side, as the
+// catalogue's texts write it, is read as that conjunction (`a_bare_left_side_...`).
 const CONSTRUCTORS: &str = r"
 []
 module M
@@ -132,6 +132,16 @@ module M
   symbol Lbla{}() : SortS{} [constructor{}()]
   symbol Lblb{}() : SortS{} [constructor{}()]
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []
+";
+
+const WRAPPED_LEFT: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \top{SortS{}}()), Lblb{}()) []
 endmodule []
 ";
 
@@ -185,18 +195,20 @@ fn a_plain_symbol_is_unsupported_not_refused() {
 }
 
 /// A rewrite axiom whose left side is a bare application, as every rewrite axiom of the
-/// catalogue's hand-written texts is, is valid KORE the backend does not read: unsupported,
-/// never refused. The contrast, `CONSTRUCTORS`, writes the same rules as `\and(L, \top)` and
-/// answers finals.
+/// catalogue's hand-written texts is, denotes the left side `\and(L, \top)`: `L` and `\and(L,
+/// \top)` have the same instances, since `\top` holds of every element. So the bare text answers
+/// the finals of `WRAPPED_LEFT`, the same rule written with the conjunction, and neither is
+/// unsupported or refused.
 #[test]
-fn a_bare_left_side_is_unsupported_not_refused() {
-    match answer(BARE_LEFT, "M", "Lbla{}()") {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::AXIOM, "{cause}");
-            assert!(cause.contains("left-hand side"), "{cause}");
+fn a_bare_left_side_answers_the_finals_of_its_conjunction_with_top() {
+    let bare = answer(BARE_LEFT, "M", "Lbla{}()");
+    match &bare {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), [compact("Lblb{}()")]);
         }
         other => panic!("{other:?}"),
     }
+    assert_eq!(bare, answer(WRAPPED_LEFT, "M", "Lbla{}()"));
 }
 
 /// A valid text whose `$MODULE` names none of its modules denotes no theory, so the request is
