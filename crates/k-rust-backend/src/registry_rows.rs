@@ -343,8 +343,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "cell-below-its-collection",
-        "follows",
-        "definition::BackendDefinition::canonical_injection builds one-cell-collection in, recording nothing: inj{XCell, XCellSet}(c) is XCellSetItem(c), at a Map collection the binding of c's first subcell to c, and inj{XCell, T}(c) above the collection is inj{XCellSet, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; a Map instance whose key no constructor shows keeps its injection and the matcher and unifier leave it open, and a LIST.List collection, which the cell-collection reader test does not cover, is not read",
+        "weaker",
+        "krust answers the row wherever it builds the one-instance form and withholds elsewhere, contradicting nothing: definition::BackendDefinition::canonical_injection makes inj{C, Y}(c) YItem(c) at a Set or List cell collection and, at a Map one, the binding of the key the definition's one key equation (f(cell(X1, ..., Xn)) = Xi, found by shape) states, and inj{C, T}(c) above Y inj{Y, T} of that collection, wherever the internalizer, the matcher or the unifier builds or meets it; an instance whose key is not computed (a variable, a function application, no key equation or several) keeps its injection, which the matcher, the unifier and match_injection_equality (Withheld: simplify, KEQUAL, definedness) leave open against its collection, recording nothing; known gap: a ground kept injection (no one key equation, or a right side's kept injection filled by a step) is constructor-like, and rewrite::predicates::predicate_root_truth reads it unequal to its one-instance map",
     ),
     row(
         "equation-nonexecutable-beside-owise",
