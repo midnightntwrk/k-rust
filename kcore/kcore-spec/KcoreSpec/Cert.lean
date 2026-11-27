@@ -287,7 +287,7 @@ theorem wellSorted_withHooks_hr (vars : List Srt) : wellSorted (c.withHooks H) v
 theorem clauseMatches_withHooks_hr (cl : Clause) (vs : List GroundTerm) :
     clauseMatches (c.withHooks H) cl vs = clauseMatches c cl vs := by
   unfold clauseMatches
-  rw [matchL_withHooksC, wellSorted_withHooks_hr c H hr]
+  rw [matchL_withHooksC, ← wellSorted, wellSorted_withHooks_hr c H hr]
 
 theorem paramValC_withHooks (f : Sym) (vs : List GroundTerm) :
     paramValC (c.withHooks H) f vs = paramValC c f vs := by
@@ -566,7 +566,7 @@ mutual
             | none => simp only [hall] at hk ⊢; exact hk
             | some vs =>
               simp only [hall] at hk
-              simp only [Option.bind_some, paramValC_sound hk]
+              simp only [Option.bind_some, CellCollection.valueSort_nil, paramValC_sound hk]
               rfl
           · simp only [hp, ↓reduceIte, Bool.false_eq_true] at hk ⊢
             cases hall : allSome rs with
