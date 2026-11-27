@@ -801,7 +801,7 @@ pub const PARAMETERS: &[Parameter] = &[
         name: "find-past-end",
         entry: "kk:t172-find-out-of-range",
         point: None,
-        readings: &[NOT_FOUND, NO_VALUE, REST],
+        readings: &[NOT_FOUND, REST],
         choice: Choice::Default(NOT_FOUND),
     },
     Parameter {

@@ -450,16 +450,15 @@ fn search(haystack: &str, needle: &str, start: &BigInt, reverse: bool) -> HookRe
 /// `findString(S, N, I)` at `I > lengthString(S)` (`at` the start index): the open point
 /// find-past-end (kk:t172-find-out-of-range). `not-found`, the default, gives -1, at a nonempty
 /// and at the empty needle alike, so a default-mode run records `not-found` and gives -1;
-/// `no-value` gives `\bottom`, and `rest` names no value, each read only under an Explore
+/// `rest`, the entry's other reading, names no value and is read only under an Explore
 /// assignment. Read as `super::at_open_point` says: a
 /// strict run stops; work that must hold in every reading leaves the application unevaluated.
 fn past_end(at: &Term) -> HookResult<BuiltinResult> {
-    use crate::open_point::{NO_VALUE, NOT_FOUND, OpenPoint};
+    use crate::open_point::{NOT_FOUND, OpenPoint};
     let point = OpenPoint::FIND_PAST_END;
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || match reading? {
         NOT_FOUND => Some(BuiltinResult::Value(int_term(BigInt::from(-1)))),
-        NO_VALUE => Some(BuiltinResult::Bottom(Undefinedness::Stated)),
         _ => None,
     })
 }
