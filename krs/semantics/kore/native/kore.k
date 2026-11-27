@@ -2344,12 +2344,14 @@ module KORE-NATIVE
   //     classes end in: their ends are stated under the hypothesis that the theory has a model
   //     (../SCHEMA.md 2.3, nomodel). This differs from the equation case, where the class does
   //     change the equations (rule [t409-unstated-ends]). Control: c188-t409-rule-nomodel-one-class.
-  //   - Otherwise a class that ends in no end gives its ticket, as endsBy gives it.
-  //   - Otherwise every class ends in finals: where all are the same (sameEnds), that end; where two
+  //   - Otherwise a class that ends in no end gives its ticket: the request's answer rests on that
+  //     class's run, which has none (stopsOf, below).
+  //   - Otherwise every class ends in finals: where all are the same (allSame), that end; where two
   //     differ, each interpretation has its own end and none is the same in every model, so the
   //     request has no answer under the decided reading: refused, naming
   //     kk:t409-priority-not-numeral (k-rust-a8's ruling, KDRULESITE; ../SCHEMA.md 2.3, refused).
-  //     Where the comparison is not told, ticketEndsUndecided's ticket, as constEnds gives it.
+  //     Where the comparison is not told, ticketEndsUndecided's ticket: neither the end nor the
+  //     refusal is shown.
   syntax RunEnd ::= orderEnds(Facts, List)          [function, total, symbol(orderEnds)]
                   | orderEndsBy(Facts, List, List)  [function, total, symbol(orderEndsBy)]
                   | orderBy(List, Cmp)              [function, total, symbol(orderBy)]
@@ -2357,6 +2359,25 @@ module KORE-NATIVE
   rule noModelsOf(.List) => .List
   rule noModelsOf(ListItem(E:RunEnd) L) => #if isNoModelEnd(E) #then ListItem(E) noModelsOf(L) #else noModelsOf(L) #fi
   rule noModelsOf(ListItem(_) L) => noModelsOf(L) [owise]
+  // The classes that end in no end (stopEnd), their stops combined as worseEv combines two
+  // operands' (section 7), which is the same whatever the order of the classes: an unsupported
+  // class's ticket, the lesser of two; otherwise open points' union. The answer: the ticket where
+  // a class rests on a construct this definition does not read; where a class's run stops at a
+  // named silence, its finals are only a lower bound on the open set, and so is the request's,
+  // partialAnswer. Another stop is not told (ticketEndsUndecided); vals(.List), no stop, is a
+  // totality guard, since stopsOf is read only where anyStopEnd holds.
+  syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
+  syntax EvRes ::= stopsOf(List)   [function, total, symbol(stopsOf)]
+  syntax Answer ::= stopAnswerOf(EvRes) [function, total, symbol(stopAnswerOf)]
+  rule anyStopEnd(.List) => false
+  rule anyStopEnd(ListItem(stopEnd(_)) _) => true
+  rule anyStopEnd(ListItem(_) L) => anyStopEnd(L) [owise]
+  rule stopsOf(.List) => vals(.List)
+  rule stopsOf(ListItem(stopEnd(A:Answer)) L) => worseEv(evStop(A), stopsOf(L))
+  rule stopsOf(ListItem(_) L) => stopsOf(L) [owise]
+  rule stopAnswerOf(evStop(unsupported(T))) => unsupported(T)
+  rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
+  rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
   rule orderEnds(Fa, Es) => orderEndsBy(Fa, Es, noModelsOf(Es))
   rule orderEndsBy(_, _, ListItem(E:RunEnd) L) => keptEnd(E, L)
   rule orderEndsBy(_, Es, .List) => stopEnd(stopAnswerOf(stopsOf(Es))) requires anyStopEnd(Es)
@@ -2365,6 +2386,55 @@ module KORE-NATIVE
   rule orderBy(ListItem(E:RunEnd) _, cmpSame) => E
   rule orderBy(_, cmpDiffer) => stopEnd(refused(priorityNotNumeral()))
   rule orderBy(_, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
+
+  // The classes' ends compared, local to orderEnds: orderEndsBy compares only where no class
+  // reaches no model and none ends in no end, so every end compared is finals. Two finals ends are
+  // the same where they denote the same set: each final of one is an element of the other's, a
+  // final being one element (it was stepped from or reached as one, the step's one-value facts).
+  // Two finals are one element where they match, two where they are apart (section 4), and
+  // otherwise the comparison is not told. Their sets differ where some final of one is apart from
+  // every final of the other and denotes an element (valuesIn), since that element is then in one
+  // set and not the other. Three values, since a comparison may be not told (orderBy's [owise]).
+  syntax Cmp ::= "cmpSame" [symbol(cmpSame)] | "cmpDiffer" [symbol(cmpDiffer)] | "cmpUndecided" [symbol(cmpUndecided)]
+  syntax Cmp ::= allSame(Facts, List)                  [function, total, symbol(allSame)]
+               | allSameAs(Facts, RunEnd, List)        [function, total, symbol(allSameAs)]
+               | finalsCmp(Facts, RunEnd, RunEnd)      [function, total, symbol(finalsCmp)]
+               | covers(Facts, List, List)             [function, total, symbol(covers)]
+               | elemIn(Facts, KorePattern, List, Cmp) [function, total, symbol(elemIn)]
+               | elemAt(Facts, KorePattern, List, Cmp, Match) [function, total, symbol(elemAt)]
+               | cmpAnd(Cmp, Cmp)                      [function, total, symbol(cmpAnd)]
+  // The conjunction of comparisons: all the same where each is; different where one is, whatever
+  // the others (one difference shows the ends are not all the same); otherwise not told.
+  rule cmpAnd(cmpDiffer, _) => cmpDiffer
+  rule cmpAnd(C, cmpDiffer) => cmpDiffer requires C =/=K cmpDiffer
+  rule cmpAnd(cmpSame, C) => C requires C =/=K cmpDiffer
+  rule cmpAnd(cmpUndecided, C) => cmpUndecided requires C =/=K cmpDiffer
+  // All the ends the same: each the same as the first (sameness of what ends denote is an
+  // equivalence). allSame at .List and the [owise] rules are totality guards: orderEnds passes
+  // endsInOrder's List of one RunEnd per class, at least one.
+  rule allSame(_, .List) => cmpSame
+  rule allSame(Fa, ListItem(E:RunEnd) L) => allSameAs(Fa, E, L)
+  rule allSame(_, _) => cmpUndecided [owise]
+  rule allSameAs(_, _, .List) => cmpSame
+  rule allSameAs(Fa, E, ListItem(E2:RunEnd) L) => cmpAnd(finalsCmp(Fa, E, E2), allSameAs(Fa, E, L))
+  rule allSameAs(_, _, _) => cmpUndecided [owise]
+  // Two finals ends: the same set where each covers the other. An end of another kind is a
+  // totality guard (orderEndsBy compares finals alone, above).
+  rule finalsCmp(Fa, finalsEnd(_, L1), finalsEnd(_, L2)) => cmpAnd(covers(Fa, L1, L2), covers(Fa, L2, L1))
+  rule finalsCmp(_, _, _) => cmpUndecided [owise]
+  rule covers(_, .List, _) => cmpSame
+  rule covers(Fa, ListItem(X:KorePattern) L1, L2) => cmpAnd(elemIn(Fa, X, L2, cmpDiffer), covers(Fa, L1, L2))
+  rule covers(_, _, _) => cmpUndecided [owise]
+  // elemIn(Fa, X, L, C): X matches some element of L (cmpSame); C, cmpDiffer while every element
+  // so far is apart from X, cmpUndecided once one is not told. Apart from all, X differs only if
+  // it denotes an element (valuesIn).
+  rule elemIn(Fa, X:KorePattern, .List, cmpDiffer) => #if valuesIn(Fa, X) ==K noWhy #then cmpDiffer #else cmpUndecided #fi
+  rule elemIn(_, _, .List, C) => C requires C =/=K cmpDiffer
+  rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
+  rule elemIn(_, _, _, _) => cmpUndecided [owise]
+  rule elemAt(_, _, _, _, matched(_)) => cmpSame
+  rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
+  rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
   // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
   // that denotes nothing has no element, so no configuration is reached from it and the finals are
