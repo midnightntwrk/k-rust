@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c451-lhsand-operand-apart (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C451-LHSAND-OPERAND-APART"
+argument = '''
+The text: c450-lhsand-terms-step's, renamed: a, b and d at Exp, e, h and r at S, their one-value,
+apart and one-way axioms, and the rules r1 = e(\and(d(X, _Gen0), d(_Gen1, b))) => h(d(X, X)) and
+r2 = h(\and(d(X, _Gen0), d(_Gen1, X))) => r(X). The start is e(d(a, a)).
+The conjunction denotes the intersection of what its operands denote (kk:t234-lhs-and-pred
+[ruling] (3), reason (1); kk:t233-rule-conn-cut (1) for its place under e).
+The step. d(a, a) is in d(X, _Gen0) at X = a, _Gen0 = a. It is in d(_Gen1, b) at no valuation:
+d is one way, so d(a, a) and d(u, b) meet only in d(a and u, a and b), and a and b are apart. So no
+valuation puts d(a, a) in both operands, and e(d(a, a)) is in r1's left side at none; nor in r2's,
+e and h being apart. No rule applies: the start is final (kk:t02-step-successors [ruling.kore] (2);
+kk:t06-final-configuration).
+The end: {e(d(a, a))}. The mutation lhs-and-second-operand-unread, which reads the conjunction as
+what its first operand matches (kk:t18-as-pattern's reading of a variable operand carried to an
+operand that is a term), applies r1 here and ends {r(a)}.
+'''
+
+[[end]]
+finals = ["Lble{}(Lbld{}(Lbla{}(), Lbla{}()))"]

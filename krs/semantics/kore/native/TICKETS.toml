@@ -147,7 +147,7 @@ ticket = "KK-WAVE0-S2-SIDE"
 family = "KK-WAVE0-S2"
 construct = "side form"
 function = "ticketSide"
-prose = "Another form in a rule's side or the start: a connective (a requires among them), a set variable, a pattern slice 1 does not read as a term (the gate's walk)."
+prose = "Another form in a rule's side or the start: a connective (a requires among them), a set variable, a pattern slice 1 does not read as a term (the gate's walk). Since KDLHSAND a left side's (and an equation argument pattern's) \\and{S}(P1, P2) of two terms is read, the intersection of the two (kk:t234-lhs-and-pred; kore.k section 4, andDone); a conjunction of another arity, or with an operand that is no term (a predicate, \\top), still answers this ticket, or the lesser of its operands' tickets."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RHS-VAR"

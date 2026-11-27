@@ -1598,7 +1598,9 @@ module KORE-NATIVE
   rule setVarTicket(Rs) => ticketSetVarLhs() requires notBool anySetVarRhs(Rs)
 
   // A side as slice 1 reads it: a term built by symbols the step reads, with element variables on
-  // a rule's sides; P and \and{S}(P, \top{S}()) are the same pattern. A right side's variables are
+  // a rule's sides; P and \and{S}(P, \top{S}()) are the same pattern. A left side (and an equation's
+  // argument pattern) may also hold \and{S}(P1, P2) of two such terms, the intersection of what
+  // they denote (kk:t234-lhs-and-pred (2), (3); section 4, "a conjunction"). A right side's variables are
   // its left side's. A right side may also apply function symbols (fnTerm, section 6), whose
   // values the text's equation axioms state (section 7); a left side may not: no entry rules a KORE
   // left side that applies one (kk:t222-rule-lhs-fun-rejected and kk:t361-rule-lhs-ceil-fn-rejected
@@ -1622,6 +1624,10 @@ module KORE-NATIVE
   rule ctorTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule ctorTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
     => ctorSym(Sy, At, F) andBool ctorTerms(Sy, At, Ps, B)
+  // A conjunction of two patterns, read where both operands are (section 4, "a conjunction"):
+  // kk:t234-lhs-and-pred (2) and (3), kompile's form of a left side's term reuse and of #as.
+  rule [t234-lhs-and-read]: ctorTerm(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ), B)
+    => ctorTerm(Sy, At, P1, B) andBool ctorTerm(Sy, At, P2, B)
   rule ctorTerm(Sy, At, P:KorePattern, B) => ctorOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (H3, section 11), else false
   rule ctorTerms(_, _, .KorePatterns, _) => true
   rule ctorTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
@@ -2171,6 +2177,9 @@ module KORE-NATIVE
   // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
   // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
   rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))
+  // A left side's conjunction holds symbols in its operands, each on a path to an occurrence: walked
+  // as an application's arguments are (section 4, "a conjunction"; kk:t234-lhs-and-pred).
+  rule oneWayIn(Fa, \and { _:KoreSort } ( Ps:KorePatterns )) => oneWayInAll(Fa, Ps)
   rule oneWayIn(_, _) => noWhy [owise]
   rule oneWayInAll(_, .KorePatterns) => noWhy
   rule oneWayInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(oneWayIn(Fa, P), oneWayInAll(Fa, Ps))
@@ -2204,6 +2213,11 @@ module KORE-NATIVE
   // apart and f is one way. A variable met twice at two subterms: the same subterm, matched if it
   // denotes one element; two subterms, apart if they are apart and every symbol from that head to
   // the two occurrences is one way (each symbol of the head's subpattern, which holds them).
+  // A conjunction \and{S}(P1, P2), kompile's form of a left side's term reuse (go(z) => ok(z +Int z)
+  // gives go(\and(z(), _Gen4))) and of #as: T is in it at a valuation exactly where T is in both
+  // operands there (kk:t234-lhs-and-pred (2), (3)), each operand matched against T itself and the two
+  // valuations merged on their shared variables (andDone, below). Another arity is not read (the
+  // gate's walk, ticketSide).
   // An unnamed value (section 7, unnamedValue): an application f(Vs) of a function symbol that a
   // value holds where no equation names its one element (kk:t14-total-no-equation's shape). A match
   // is where a verdict reads which element a term is, so this is the one place that decides whether
@@ -2241,6 +2255,11 @@ module KORE-NATIVE
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => undecided(unsupported(ticketUnitMatch()))
     requires unitOpen(Fa, `kore'App`(G, Gs, Gp))
+  // A conjunction: both operands against the same T, their valuations merged as an application's
+  // arguments' are (mergeSub), and the verdict by andDone below.
+  rule [t234-lhs-and-match]: match(Fa, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ), T:KorePattern)
+    => andDone(Fa, \and { S } ( `kore'Patterns`(P1, `kore'Patterns`(P2, .KorePatterns)) ),
+               addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T)))
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -2304,6 +2323,26 @@ module KORE-NATIVE
   syntax Match ::= undecidedOf(Why) [function, total, symbol(undecidedOf)]
   rule undecidedOf(why(A:Answer)) => undecided(A)
   rule undecidedOf(noWhy) => undecided(unsupported(ticketUnbuilt()))
+
+  // The verdict of a conjunction P = \and(P1, P2) at T, from the two operands' (kk:t234-lhs-and-pred
+  // [ruling] (2), (3) and reason (1): \and denotes the intersection of what its operands denote,
+  // introduction-to-matching-logic.tex:732-736; kk:t18-as-pattern [ruling.kore], the operand a
+  // variable). Dispatched on the accumulator's two flags by complementary literals:
+  //   - an operand apart (no element of T in it at any valuation): no element of T is in the
+  //     intersection either, whatever the other operand and whatever symbol is one way;
+  //   - both matched, a variable they share bound at two subterms that are apart: at a valuation
+  //     each operand holds T only where the variable is the subterm its own match bound, where every
+  //     symbol of P is one way (as at an application's two occurrences, oneWayBelow); then no
+  //     valuation holds T in both, apart; otherwise the missing one-way fact's answer;
+  //   - an operand undecided, the other not apart: undecided, its reason;
+  //   - both matched, the shared variables at one subterm (mergeSub, that subterm one element by
+  //     kk:t17-nonlinear's reading of a variable met twice): every element of T is in both at the
+  //     merged valuation, matched.
+  syntax Match ::= andDone(Facts, KorePattern, Acc) [function, total, symbol(andDone)]
+  rule andDone(_, _, acc(_, true, _, _)) => apart
+  rule andDone(Fa, P:KorePattern, acc(_, false, true, W)) => apartBelow(oneWayIn(Fa, P), W)
+  rule andDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
+  rule andDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
 
   syntax KorePattern  ::= subst(Map, KorePattern)    [function, total, symbol(subst)]
   syntax KorePatterns ::= substAll(Map, KorePatterns) [function, total, symbol(substAll)]
@@ -4287,7 +4326,8 @@ module KORE-NATIVE
   // Which construct the gate reads out. allFormed (prepareAt, section 2) and fnTerm at the start
   // (groundChecked, section 5) are Bool, and kore.k decides by them as before; on their false
   // branch alone, this walk names the construct. It reads the forms the gate reads, the same way:
-  // a left side as ctorTerm (element variables, and applications of the symbols ctorSym reads), a
+  // a left side as ctorTerm (element variables, applications of the symbols ctorSym reads, and
+  // conjunctions of two patterns), a
   // right side and the start as fnTerm (those, the symbols fnSym reads, an H1 hook at a passing
   // signature, a \dv of a domain read; a variable only on a rule's side), and a right side's variables.
   // Where a symbol is read its arguments are walked; where it is not, its construct is named and
@@ -4330,6 +4370,9 @@ module KORE-NATIVE
   rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => lhsAppGate(ctorSym(Sy, At, F), Sy, At, F, Ps)
   rule lhsGate(Sy, At, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns)) => lhsParamGate(Sy, At, `kore'App`(F, `kore'Sorts`(S, Ss), Ps))
   rule lhsGate(_, At, \dv { S:KoreSort } ( _:KoreString )) => dvLhsGate(dvRead(At, S))   // H3: a \dv of a domain read
+  // A conjunction of two patterns, as ctorTerm reads it (rule t234-lhs-and-read): both operands walked.
+  rule lhsGate(Sy, At, \and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ))
+    => lhsGate(Sy, At, P1) &&G lhsGate(Sy, At, P2)
   rule lhsGate(_, _, _) => notRead(ticketSide()) [owise]
   rule lhsGates(_, _, .KorePatterns) => formed
   rule lhsGates(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lhsGate(Sy, At, P) &&G lhsGates(Sy, At, Ps)

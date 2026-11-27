@@ -1403,3 +1403,11 @@ misunderstanding = "choice at two or more members orders a member that is no nam
   file = "kore.k"
   find = '''rule choiceLeast(false, _) => evStop(unsupported(ticketChoiceUnnamed()))'''
   replace = '''rule choiceLeast(false, ListItem(M:KorePattern) Ms) => choiceOut(choiceFold(M, Ms))'''
+
+[[mutation]]
+id = "lhs-and-second-operand-unread"
+misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns is read as what its first operand matches, the second unread: kk:t18-as-pattern's reading of the as-pattern \\and(P, V), whose variable operand V holds every element at some valuation, carried to an operand that is a term. Against kk:t234-lhs-and-pred [ruling] (3) and reason (1): \\and denotes the intersection of what its operands denote (introduction-to-matching-logic.tex:732-736), so T is in it only where T is in both. The edit drops the second operand's verdict in match's conjunction rule (rule t234-lhs-and-match, kore.k section 4). native/controls/c451-lhsand-operand-apart kills it (e(d(a, a)) is final, d(a, a) apart from d(_, b); taken, r1 applies and the end is {r(a)}), and so does c452-lhsand-shared-apart (h(d(a, b)) is final, its shared X bound to a and to b; taken, {r(a)}). c450-lhsand-terms-step does not: both operands match there"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T))'''
+  replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), matched(.Map))'''
