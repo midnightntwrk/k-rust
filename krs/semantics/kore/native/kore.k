@@ -2643,7 +2643,7 @@ module KORE-NATIVE
   rule stepValuesWhy(Fa, Sg, ListItem(_) Ts) => stepValuesWhy(Fa, Sg, Ts) [owise]
   rule stepValuesIn(_, Sg, P:KorePattern) => residStepBy(Sg[pBlocks] orDefault blocksDefault(), Sg[pResid(P)] orDefault resUnknown)
     requires pResid(P) in_keys(Sg)
-  rule stepValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueWhy(Fa, F, Ps), stepValuesInAll(Fa, Sg, Ps))
+  rule stepValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), stepValuesInAll(Fa, Sg, Ps))
     requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
   rule stepValuesIn(Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
   rule stepValuesInAll(_, _, .KorePatterns) => noWhy
