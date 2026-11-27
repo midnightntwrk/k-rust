@@ -201,31 +201,37 @@ abbrev wellSorted (c : Semantics) := wellSortedWith c []
 
 mutual
   /-- `some r`: the result (as `EvalTerm`); `none`: out of fuel or no result. -/
-  def evalT (c : Semantics) : Nat → Subst → Term → Option (Option GroundTerm)
+  def evalT (c : Semantics) (fuel : Nat) (subst : Subst) (term : Term)
+      (rows : List CellCollection.Row := []) : Option (Option GroundTerm) :=
+    match fuel, subst, term with
     | 0, _, _ => none
     | _ + 1, σ, .var i => some (σ.lookup i)
     | _ + 1, _, .dv s l => some (some (.dv s l))
-    | n + 1, σ, .inj a b t => (evalT c n σ t).map (·.map (injNormal a b))
+    | n + 1, σ, .inj a b t => (evalT c n σ t rows).map (·.map (CellCollection.inject c rows a b))
     | _ + 1, _, .as _ _ => none
     | n + 1, σ, .app f ts => do
-      let rs ← evalTs c n σ ts
+      let rs ← evalTs c n σ ts rows
       if c.isCtor f then pure ((allSome rs).map (.ctor f))
       else if isHook f then match allSome rs with
         | none => pure none
-        | some vs => c.hookRes f vs
-      else if c.isParam f then pure ((allSome rs).bind (c.paramVal f))
+        | some vs => c.hookRes f vs (CellCollection.valueSort c rows)
+      else if c.isParam f then pure ((allSome rs).bind (fun vs => c.paramVal f vs (CellCollection.valueSort c rows)))
       else match allSome rs with
         | none => pure none
-        | some vs => evalF c n f vs
-  def evalTs (c : Semantics) : Nat → Subst → List Term → Option (List (Option GroundTerm))
+        | some vs => evalF c n f vs rows
+  def evalTs (c : Semantics) (fuel : Nat) (subst : Subst) (terms : List Term)
+      (rows : List CellCollection.Row := []) : Option (List (Option GroundTerm)) :=
+    match fuel, subst, terms with
     | 0, _, _ => none
     | _ + 1, _, [] => some []
-    | n + 1, σ, t :: ts => do pure ((← evalT c n σ t) :: (← evalTs c n σ ts))
-  def evalF (c : Semantics) : Nat → Sym → List GroundTerm → Option (Option GroundTerm)
+    | n + 1, σ, t :: ts => do pure ((← evalT c n σ t rows) :: (← evalTs c n σ ts rows))
+  def evalF (c : Semantics) (fuel : Nat) (symbol : Sym) (args : List GroundTerm)
+      (rows : List CellCollection.Row := []) : Option (Option GroundTerm) :=
+    match fuel, symbol, args with
     | 0, _, _ => none
     | n + 1, f, vs => do
       let fn ← c.lookupFn f
-      firstClause c n vs (c.fnRest fn vs) (byPrio fn.clauses)
+      firstClause c n vs (c.fnRest fn vs rows) (byPrio fn.clauses) rows
   /-- The clauses in order of priority (`byPrio`), one priority at a time. Of the clauses of the
   first priority (`takeWhile`), every well-sorted match the matcher lists is a candidate, with its
   `requires` evaluated (`some true` without one). The first candidate whose `requires` is `true` and
@@ -236,34 +242,36 @@ mutual
   priority: a clause that applies, every clause of a smaller priority failing, is found whatever
   the evaluation of the others of its priority does. Where every clause fails, the result is
   the function's rest `fr` (`Semantics.fnRest`). -/
-  def firstClause (c : Semantics) : Nat → List GroundTerm → Option GroundTerm → List Clause →
-      Option (Option GroundTerm)
+  def firstClause (c : Semantics) (fuel : Nat) (args : List GroundTerm) (fallback : Option GroundTerm)
+      (clauses : List Clause)
+      (rows : List CellCollection.Row := []) : Option (Option GroundTerm) :=
+    match fuel, args, fallback, clauses with
     | 0, _, _, _ => none
     | _ + 1, _, fr, [] => some fr
     | n + 1, vs, fr, cl :: rest =>
       let vals := ((cl :: rest).takeWhile (·.prio == cl.prio)).flatMap fun cl' =>
-        ((matchL c (patFuel cl'.pats) [] cl'.pats vs).filter (wellSorted c cl'.vars)).map fun σ =>
+        ((matchL c (patFuel cl'.pats) [] cl'.pats vs rows).filter (wellSortedWith c rows cl'.vars)).map fun σ =>
           (cl', σ, match cl'.req with
             | none => some true
-            | some t => (evalT c n σ t).map isTrue)
+            | some t => (evalT c n σ t rows).map isTrue)
       match vals.findSome? fun (cl', σ, b) => if b == some true then
           (match (match cl'.ens with
             | none => some true
-            | some t => (evalT c n σ t).map isTrue) with
-          | some true => evalT c n σ cl'.rhs
+            | some t => (evalT c n σ t rows).map isTrue) with
+          | some true => evalT c n σ cl'.rhs rows
           | some false => some none
           | none => none)
         else none with
       | some r => some r
       | none =>
         if vals.all (·.2.2 == some false) then
-          firstClause c n vs fr ((cl :: rest).dropWhile (·.prio == cl.prio))
+          firstClause c n vs fr ((cl :: rest).dropWhile (·.prio == cl.prio)) rows
         else none
 end
 
 /-- A clause's well-sorted matches at the arguments, as the matcher lists them. -/
-def clauseMatches (c : Semantics) (cl : Clause) (vs : List GroundTerm) : List Subst :=
-  (matchL c (patFuel cl.pats) [] cl.pats vs).filter (wellSorted c cl.vars)
+def clauseMatches (c : Semantics) (cl : Clause) (vs : List GroundTerm) (rows : List CellCollection.Row := []) : List Subst :=
+  (matchL c (patFuel cl.pats) [] cl.pats vs rows).filter (wellSortedWith c rows cl.vars)
 
 /-- A match's `requires` with `n` units of fuel: `some true` without one, `none` out of fuel. -/
 def clauseReq (c : Semantics) (n : Nat) (cl : Clause) (σ : Subst) : Option Bool :=
@@ -356,34 +364,34 @@ theorem mem_takeWhile_of_sorted {p : Nat} : ∀ {l : List Clause} {x : Clause},
 
 /-- A rule's matches at x, each with its `requires`: `some true` (applies), `some false` (does
 not), `none` (out of fuel). -/
-def ruleMatches (c : Semantics) (n : Nat) (r : Rule) (x : GroundTerm) : List (Subst × Option Bool) :=
-  ((matchP c (patFuel [r.lhs]) [] r.lhs x).filter (wellSorted c r.vars)).map fun σ =>
+def ruleMatches (c : Semantics) (n : Nat) (r : Rule) (x : GroundTerm) (rows : List CellCollection.Row := []) : List (Subst × Option Bool) :=
+  ((matchP c (patFuel [r.lhs]) [] r.lhs x rows).filter (wellSortedWith c rows r.vars)).map fun σ =>
     (σ, match r.req with
       | none => some true
-      | some t => (evalT c n σ t).map isTrue)
+      | some t => (evalT c n σ t rows).map isTrue)
 
 /-- A match's `ensures`: `some true` where there is none, else its value read as a Boolean
 (`none`: out of fuel). -/
-def ensVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) : Option Bool :=
+def ensVal (c : Semantics) (n : Nat) (r : Rule) (σ : Subst) (rows : List CellCollection.Row := []) : Option Bool :=
   match r.ens with
   | none => some true
-  | some t => (evalT c n σ t).map isTrue
+  | some t => (evalT c n σ t rows).map isTrue
 
 /-- The successors of a configuration with `n` units of evaluation fuel: among the rules that
 apply (or might, out of fuel), those of the smallest priority; for each of their matches whose
 `requires` is `true`, the configuration the right-hand side evaluates to, where the `ensures` is
 `true`. -/
-def successorsN (c : Semantics) (n : Nat) (x : GroundTerm) : List GroundTerm :=
-  let ms := c.rules.map fun r => (r, ruleMatches c n r x)
+def successorsN (c : Semantics) (n : Nat) (x : GroundTerm) (rows : List CellCollection.Row := []) : List GroundTerm :=
+  let ms := c.rules.map fun r => (r, ruleMatches c n r x rows)
   let applying := ms.filter fun (_, l) => l.any fun (_, b) => b != some false
   match (applying.map (·.1.prio)).min? with
   | none => []
   | some p =>
     (applying.filter (·.1.prio == p)).flatMap fun (r, l) =>
       l.filterMap fun (σ, b) =>
-        if b == some true then match evalT c n σ r.rhs with
+        if b == some true then match evalT c n σ r.rhs rows with
           | some (some y) =>
-            if c.sortOf y == some topCellSort && ensVal c n r σ == some true then some y else none
+            if CellCollection.valueSort c rows y == some topCellSort && ensVal c n r σ rows == some true then some y else none
           | _ => none
         else none
 
@@ -391,7 +399,7 @@ def successorsN (c : Semantics) (n : Nat) (x : GroundTerm) : List GroundTerm :=
 def fuel : Nat := 100000
 
 /-- `successorsN` at a fixed fuel (the differentials). -/
-def successors (c : Semantics) (x : GroundTerm) : List GroundTerm := successorsN c fuel x
+def successors (c : Semantics) (x : GroundTerm) (rows : List CellCollection.Row := []) : List GroundTerm := successorsN c fuel x rows
 
 /- `step_iff`: the executable step lists exactly the `Step` successors of a well-formed definition,
 for some fuel. It is stated and proved in StepIffWf.lean, after the matcher's and the evaluation's

@@ -235,6 +235,19 @@ theorem compiled_projection_match :
       let σ ← (CExec.cmatch s cl.vars cl.pats [.ctor kseq [.inj C I x, .ctor dotk []]] ss).head?
       CExec.patEval s σ cl.rhs ss) = some sx := by decide +kernel
 
+-- Run the generated clauses through function evaluation, including their right sides.
+private def selectorArg := [GroundTerm.ctor kseq [.inj C I x, .ctor dotk []]]
+private def runProjection := do
+  let cl ← projectionClause
+  let label := nRegSyms + 6
+  let fn : Fn := { label, args := [Srt.k], result := Y, clauses := [cl] }
+  let c := { s with fns := [fn] }
+  CExec.evalF c 40 label selectorArg ss
+
+theorem singleton_selector_results :
+    (predOf Y).bind (fun f => CExec.evalF s 40 f selectorArg ss) = some (some (bool true)) ∧
+    runProjection = some (some sx) := by decide +kernel
+
 -- At a Set concatenation, the written injection and the declared element
 -- symbol both contribute the singleton. The frame is the disjoint empty Set.
 private def entry := nRegSyms + 4
@@ -289,6 +302,32 @@ private def certificateValue (map : Bool) (v : GroundTerm) :=
   Cert.groundOf c [row map] (CExec.namesOf c) (v.kore c)
 
 private def configAt (a : Srt) (v : GroundTerm) := GroundTerm.ctor topLabel [.inj a I v]
+
+private def singletonRule : Rule := {
+  vars := [Y], lhs := .app topLabel [.inj Y I (.var 0)],
+  rhs := .app topLabel [.inj Y I (.var 0)], req := none, ens := none, prio := 50 }
+private def singletonRun := { certCore false with rules := [singletonRule] }
+private def singletonConfig : ConfigAt singletonRun ss := ⟨configAt C x, by decide +kernel⟩
+
+theorem singleton_step :
+    StepByAt singletonRun ss singletonRule [(0,sx)] singletonConfig singletonConfig := by
+  refine ⟨by simp [singletonRun], ?_, ?_, by simp [singletonRule], .top, ?_,
+    by simp [singletonRule], .top, ?_⟩
+  · intro i sort h
+    cases i with
+    | zero => cases h; exact ⟨sx,rfl,by decide +kernel⟩
+    | succ i => simp [singletonRule] at h
+  · exact CExec.patEval_sound (by decide +kernel)
+  · exact .ctor (by decide +kernel) (.cons (.inj .var) .nil)
+  · intro r hr hp
+    have : r = singletonRule := by simpa [singletonRun] using hr
+    subst r
+    exact False.elim ((Nat.lt_irrefl _) hp)
+
+theorem singleton_successors :
+    CExec.readyL singletonRun singletonRule.vars [singletonRule.lhs] = true ∧
+    Exec.successorsN singletonRun 40 singletonConfig.val ss = [singletonConfig.val] ∧
+    CExec.successorsN singletonRun 40 singletonConfig.val ss = [singletonConfig.val] := by decide +kernel
 
 -- A certificate can spell its singleton as an injection or a collection element.
 -- Above the collection both yield the cell's direct injection. A Map with a different
